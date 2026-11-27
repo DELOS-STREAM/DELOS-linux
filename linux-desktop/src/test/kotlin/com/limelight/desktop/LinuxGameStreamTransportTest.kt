@@ -104,6 +104,8 @@ class LinuxGameStreamTransportTest {
         val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val launchRequest = java.util.concurrent.atomic.AtomicReference<String>()
         val resumeRequest = java.util.concurrent.atomic.AtomicReference<String>()
+        val cancelCount = AtomicInteger(0)
+        val stopAllowed = java.util.concurrent.atomic.AtomicBoolean(true)
         val runningAppId = AtomicInteger(0)
         https.httpsConfigurator = object : HttpsConfigurator(serverTls) {
             override fun configure(parameters: HttpsParameters) {
@@ -141,6 +143,13 @@ class LinuxGameStreamTransportTest {
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
+        https.createContext("/cancel") { exchange ->
+            cancelCount.incrementAndGet()
+            if (stopAllowed.get()) runningAppId.set(0)
+            val body = "<root status_code=\"200\" status_message=\"OK\"><cancel>1</cancel></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
         http.start()
         https.start()
         try {
@@ -173,7 +182,12 @@ class LinuxGameStreamTransportTest {
             assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(), "").verb)
             assertTrue(resumeRequest.get().contains("appid=42"))
             runningAppId.set(99)
+            assertEquals("launch", client.prepareSession(app, LinuxStreamRequest(), "").verb)
+            assertEquals(1, cancelCount.get())
+            runningAppId.set(99)
+            stopAllowed.set(false)
             assertThrows(java.io.IOException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
+            assertEquals(2, cancelCount.get())
         } finally {
             http.stop(0)
             https.stop(0)

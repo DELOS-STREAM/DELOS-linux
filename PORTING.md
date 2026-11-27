@@ -159,9 +159,12 @@ preview.
   entries. Network requests run off the UI thread and disconnect on leaving
   Pair or Apps.
 - Added paired session preparation that rechecks host pairing and running-app
-  state, refuses to terminate a different running game, and sends the DELOS
-  launch/resume query with resolution, audio, controller, HDR/virtual-display,
-  core-version and fresh remote-input key parameters. It retains the accepted
+  state, resumes the selected app when it is already active, and otherwise uses
+  the Android DELOS `/cancel` then `/launch` path for a different active app.
+  After cancel, Linux re-queries pinned serverinfo and only proceeds when the
+  host confirms that no app remains active. It sends the DELOS launch/resume
+  query with resolution, audio, controller, HDR/virtual-display, core-version
+  and fresh remote-input key parameters. It retains the accepted
   RTSP URL, server/GFE versions, codec capability flags, AES key and Android-
   compatible 16-byte input IV only in memory
   for future `SERVER_INFORMATION`/`LiStartConnection` setup. A
@@ -365,6 +368,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
 | Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; a different running app is refused; no real game was launched |
+| Existing-app stop/switch loopback test | PASS: `/cancel` is followed by authenticated state recheck; a cleared host proceeds to launch, while an app still reported active is refused; no real game was stopped/launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
@@ -408,9 +412,9 @@ behavior and isolated preview storage.
   compilation and local protocol tests only.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
-- Session setup currently refuses to switch away from a different running host
-  app; Android DELOS stops that app before launching the selection. Implement a
-  matching explicit stop/switch path before claiming full app-launch parity.
+- The DELOS `/cancel`/launch switching path is covered by the local TLS host;
+  real Sunshine/Apollo behavior and the protection against stopping another
+  client's session still require live-host verification.
 - Native `LiStartConnection`/`LiStopConnection` and callback plumbing are
   implemented. FFmpeg H.264/HEVC decoding, BGRA conversion, Skia buffer
   allocation, and Compose aspect-fit presentation are present and tested with

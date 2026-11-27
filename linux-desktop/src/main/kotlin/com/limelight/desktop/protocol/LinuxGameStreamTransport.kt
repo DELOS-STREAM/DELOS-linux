@@ -201,10 +201,21 @@ class LinuxGameStreamTransport(
         val runningId = if (serverBusy) extractXmlString(info, "currentgame", false)?.toIntOrNull() ?: 0 else 0
         val runningUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
         val alreadyRunning = runningId != 0 || runningUuid.isNotBlank()
-        if (alreadyRunning && runningId != app.id && runningUuid != app.uuid) {
-            throw IOException("Another host app is running; DELOS will not terminate it automatically")
+        val selectedAppAlreadyRunning = alreadyRunning && (runningId == app.id || runningUuid == app.uuid)
+        if (alreadyRunning && !selectedAppAlreadyRunning) {
+            val cancel = request("https", requireHttpsPort(), "cancel", null, 7000)
+            if (extractXmlString(cancel, "cancel", true) == "0") {
+                throw IOException("The host refused to stop its running app")
+            }
+            val afterCancel = serverInfo()
+            val remainsBusy = extractXmlString(afterCancel, "state", false).orEmpty().endsWith("_SERVER_BUSY")
+            val remainingId = extractXmlString(afterCancel, "currentgame", false)?.toIntOrNull() ?: 0
+            val remainingUuid = extractXmlString(afterCancel, "currentgameuuid", false).orEmpty()
+            if (remainsBusy || remainingId != 0 || remainingUuid.isNotBlank()) {
+                throw IOException("The host still reports an active app after the stop request")
+            }
         }
-        val verb = if (alreadyRunning) "resume" else "launch"
+        val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
         val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
         val remoteInputKeyId = SecureRandom().nextInt()
         val remoteInputIv = ByteArray(16).also { ByteBuffer.wrap(it).putInt(remoteInputKeyId) }
