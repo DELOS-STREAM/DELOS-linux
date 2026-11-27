@@ -50,6 +50,9 @@ complete streaming client. The original Android application is retained.
   original `HomeScreen` remains Android-coupled to repositories, artwork stores,
   metadata services and overlays, so this is an adapted screen composition, not
   yet the full shared `GameLibrary` implementation.
+- Reused original `HomeStandard` and `HomeCompact` geometry directly and added
+  the upstream home-layout tests to the desktop build. The 720×720 compact home
+  raster and a real Compose right-arrow focus transition are covered in tests.
 - Added `LinuxProfileStore`: XDG config-root profile records, profile-scoped
   original `Appearance` settings, validation, profile creation/selection/rename/
   deletion, inherited settings, owner-only POSIX permissions and atomic writes.
@@ -147,9 +150,10 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 47 tests: desktop preview 6, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 48 tests: desktop preview 7, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
+| Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
 | CMake SDL2 JNI build | PASS with `--parallel 2`; x86-64 ELF and all `ldd` dependencies resolved |
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
 | Linux mDNS adapter compile | PASS as part of the desktop build against existing JmDNS 3.6.5; no LAN host was available/tested |

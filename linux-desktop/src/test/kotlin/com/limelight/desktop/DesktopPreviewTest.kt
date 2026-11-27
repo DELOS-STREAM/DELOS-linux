@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import com.limelight.shell.screens.BootContent
+import com.limelight.desktop.HomePreviewContent
 import kotlinx.coroutines.Dispatchers
 
 class DesktopPreviewTest {
@@ -86,10 +87,34 @@ class DesktopPreviewTest {
         assertEquals("Hades", games.first().name)
         assertTrue(games.first().lastPlayed)
         assertTrue(games.single { it.id == 4 }.running)
-        val image = ImageIO.read(ByteArrayInputStream(renderPreview(DesktopOptions(homePreview = true))))
-        assertEquals(1280, image.width)
-        assertEquals(720, image.height)
-        assertTrue("Home preview must contain the fixed game library UI", (0 until image.height step 5).flatMap { y -> (0 until image.width step 5).map { x -> image.getRGB(x, y) } }.toSet().size > 300)
+        for ((width, height) in listOf(1280 to 720, 720 to 720)) {
+            val image = ImageIO.read(ByteArrayInputStream(renderPreview(DesktopOptions(width, height, homePreview = true))))
+            assertEquals(width, image.width)
+            assertEquals(height, image.height)
+            assertTrue("Home preview must contain the fixed game library UI at ${width}x$height", (0 until image.height step 5).flatMap { y -> (0 until image.width step 5).map { x -> image.getRGB(x, y) } }.toSet().size > 300)
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun originalHomeCoverFocusRespondsToRightArrow() {
+        val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+        try {
+            scene.setContent {
+                CompositionLocalProvider(
+                    LocalDelosColors provides delosColors(Appearance(), null),
+                    LocalReducedMotion provides true,
+                ) {
+                    Stage { HomePreviewContent(onBack = {}, onUnavailableAction = {}) }
+                }
+            }
+            repeat(4) { scene.render(it * 100_000_000L).close() }
+            val before = scene.render(500_000_000L).use { it.encodeToData()!!.bytes }
+            scene.sendKeyEvent(KeyEvent(Key.DirectionRight, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.DirectionRight, KeyEventType.KeyUp))
+            repeat(3) { scene.render((600L + it * 100L) * 1_000_000L).close() }
+            val after = scene.render(1_000_000_000L).use { it.encodeToData()!!.bytes }
+            assertFalse("Right must focus the next home game and update its details", before.contentEquals(after))
+        } finally { scene.close() }
     }
 
     @Test fun rejectsUnsupportedArgumentsInsteadOfPretendingToImplementThem() {
