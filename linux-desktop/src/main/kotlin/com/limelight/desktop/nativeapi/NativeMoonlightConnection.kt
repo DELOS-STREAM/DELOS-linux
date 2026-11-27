@@ -13,6 +13,8 @@ interface NativeConnectionListener {
     fun onConnectionStarted()
     fun onConnectionTerminated(errorCode: Int)
     fun onStatusUpdate(status: Int)
+    fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int)
+    fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int)
 }
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */

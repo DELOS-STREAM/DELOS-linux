@@ -8,18 +8,23 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscal
 pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 
-add_library(delos-sdl-controller SHARED sdl_controller.cpp)
-target_compile_features(delos-sdl-controller PRIVATE cxx_std_17)
-target_include_directories(delos-sdl-controller PRIVATE ${JNI_INCLUDE_DIRS})
-target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2)
-set_target_properties(delos-sdl-controller PROPERTIES CXX_VISIBILITY_PRESET hidden)
-
 get_filename_component(DELOS_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 find_library(MOONLIGHT_COMMON_C_LIBRARY
     NAMES moonlight-common-c
     PATHS "${DELOS_REPO_ROOT}/build-linux/core"
     NO_DEFAULT_PATH
     REQUIRED)
+
+add_library(delos-sdl-controller SHARED sdl_controller.cpp)
+target_compile_features(delos-sdl-controller PRIVATE cxx_std_17)
+target_include_directories(delos-sdl-controller PRIVATE
+    ${JNI_INCLUDE_DIRS}
+    "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core/moonlight-common-c/src")
+target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2 "${MOONLIGHT_COMMON_C_LIBRARY}")
+set_target_properties(delos-sdl-controller PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    BUILD_RPATH "${DELOS_REPO_ROOT}/build-linux/core")
+
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp)
 target_compile_features(delos-core-bridge PRIVATE cxx_std_17)
 target_include_directories(delos-core-bridge PRIVATE

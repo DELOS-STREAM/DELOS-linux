@@ -30,6 +30,8 @@ jmethodID g_stage_failed = nullptr;
 jmethodID g_connection_started = nullptr;
 jmethodID g_connection_terminated = nullptr;
 jmethodID g_status_update = nullptr;
+jmethodID g_rumble = nullptr;
+jmethodID g_rumble_triggers = nullptr;
 jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
@@ -96,6 +98,22 @@ void cbConnectionStarted() {
 }
 void cbConnectionTerminated(int error) { listenerVoid(g_connection_terminated, error); }
 void cbStatusUpdate(int status) { listenerVoid(g_status_update, status); }
+void cbRumble(unsigned short controller, unsigned short low, unsigned short high) {
+    if (g_listener == nullptr || g_rumble == nullptr) return;
+    bool detach;
+    JNIEnv* env = callbackEnv(detach);
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_listener, g_rumble, static_cast<jint>(controller), static_cast<jint>(low), static_cast<jint>(high));
+    finishCallback(env, detach);
+}
+void cbRumbleTriggers(uint16_t controller, uint16_t left, uint16_t right) {
+    if (g_listener == nullptr || g_rumble_triggers == nullptr) return;
+    bool detach;
+    JNIEnv* env = callbackEnv(detach);
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_listener, g_rumble_triggers, static_cast<jint>(controller), static_cast<jint>(left), static_cast<jint>(right));
+    finishCallback(env, detach);
+}
 void cbStageFailed(int stage, int error) {
     if (g_listener == nullptr || g_stage_failed == nullptr) return;
     bool detach;
@@ -231,7 +249,7 @@ void cbAudioSubmit(char* data, int length) {
 CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .stageStarting = cbStageStarting, .stageComplete = cbStageComplete, .stageFailed = cbStageFailed,
     .connectionStarted = cbConnectionStarted, .connectionTerminated = cbConnectionTerminated,
-    .connectionStatusUpdate = cbStatusUpdate,
+    .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .rumbleTriggers = cbRumbleTriggers,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
     .setup = cbVideoSetup, .start = cbVideoStart, .stop = cbVideoStop, .cleanup = cbVideoCleanup,
@@ -266,6 +284,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_connection_started = env->GetMethodID(listenerClass, "onConnectionStarted", "()V");
     g_connection_terminated = env->GetMethodID(listenerClass, "onConnectionTerminated", "(I)V");
     g_status_update = env->GetMethodID(listenerClass, "onStatusUpdate", "(I)V");
+    g_rumble = env->GetMethodID(listenerClass, "onRumble", "(III)V");
+    g_rumble_triggers = env->GetMethodID(listenerClass, "onRumbleTriggers", "(III)V");
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
@@ -275,6 +295,7 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     env->DeleteLocalRef(rendererClass);
     if (env->ExceptionCheck() || g_stage_starting == nullptr || g_stage_complete == nullptr || g_stage_failed == nullptr ||
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
+        g_rumble == nullptr || g_rumble_triggers == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
         g_video_present == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
@@ -347,6 +368,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbStageComplete(STAGE_RTSP_HANDSHAKE);
     cbConnectionStarted();
     cbStatusUpdate(1);
+    cbRumble(0, 1000, 2000);
+    cbRumbleTriggers(0, 3000, 4000);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709);

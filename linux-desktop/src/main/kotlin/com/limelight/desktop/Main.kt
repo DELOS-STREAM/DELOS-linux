@@ -213,6 +213,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hostCertificates = remember { LinuxHostCertificateStore() }
     fun disconnectStream() {
         streamJob?.cancel()
+        SdlController.setStreamingForwarding(false)
         coroutineScope.launch(IO) {
             nativeConnection.getAndSet(null)?.close()
             streamRenderer?.cleanupVideo()
@@ -236,6 +237,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     DisposableEffect(nativeConnection) {
         onDispose {
             streamJob?.cancel()
+            SdlController.setStreamingForwarding(false)
             runCatching { nativeConnection.getAndSet(null)?.close() }
             runCatching { streamRenderer?.cleanupVideo() }
         }
@@ -255,7 +257,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     LaunchedEffect(showHome, screen) {
         SdlController.actions.collect { action ->
             if (showHome) HomePreviewController.actions.emit(action)
-            else when (action) {
+            else if (screen == DesktopScreen.STREAM) {
+                if (action == ControllerAction.EXIT_STREAM) disconnectStream()
+            } else when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
@@ -267,6 +271,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
                     DesktopScreen.STREAM -> disconnectStream()
                 }
+                ControllerAction.EXIT_STREAM -> Unit
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showNotice = true
             }
         }
@@ -274,7 +279,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { drawContent(); onFrame() }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown || it.key != Key.Escape) false
+                if (it.type != KeyEventType.KeyDown) false
+                else if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
+                    disconnectStream(); true
+                } else if (it.key != Key.Escape) false
                 else if (showNotice) { showNotice = false; true }
                 else if (showHome) false
                 else { when (screen) {
@@ -382,9 +390,21 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     override fun onStageStarting(stage: Int) { streamStatus.value = "Connecting to host (stage $stage)…" }
                                     override fun onStageComplete(stage: Int) { streamStatus.value = "Host connection stage $stage complete" }
                                     override fun onStageFailed(stage: Int, errorCode: Int) { streamStatus.value = "Connection stage $stage failed (error $errorCode)" }
-                                    override fun onConnectionStarted() { streamStatus.value = "Connected — waiting for video frames" }
-                                    override fun onConnectionTerminated(errorCode: Int) { streamStatus.value = "Connection ended (error $errorCode)" }
+                                    override fun onConnectionStarted() {
+                                        SdlController.setStreamingForwarding(true)
+                                        streamStatus.value = "Connected — waiting for video frames"
+                                    }
+                                    override fun onConnectionTerminated(errorCode: Int) {
+                                        SdlController.setStreamingForwarding(false)
+                                        streamStatus.value = "Connection ended (error $errorCode)"
+                                    }
                                     override fun onStatusUpdate(status: Int) { if (status != 0) streamStatus.value = "Stream status $status" }
+                                    override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
+                                        SdlController.rumble(lowFrequency, highFrequency, Int.MAX_VALUE)
+                                    }
+                                    override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) {
+                                        SdlController.rumbleTriggers(left, right, Int.MAX_VALUE)
+                                    }
                                 }
                                 val connection = NativeMoonlightConnection(session, settings, listener = listener, renderer = renderer)
                                 nativeConnection.set(connection)
@@ -393,6 +413,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 if (result != 0) streamStatus.value = "Native connection stopped with code $result"
                                 else if (streamStatus.value.startsWith("Starting")) streamStatus.value = "Native session ended"
                             } catch (failure: Exception) {
+                                SdlController.setStreamingForwarding(false)
                                 streamStatus.value = "Stream could not start: ${failure.message ?: failure.javaClass.simpleName}"
                             }
                         }

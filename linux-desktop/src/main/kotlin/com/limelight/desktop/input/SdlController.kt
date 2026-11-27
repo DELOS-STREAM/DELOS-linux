@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import java.nio.file.Files
 import java.nio.file.Path
 
-enum class ControllerAction { LEFT, RIGHT, UP, DOWN, ACCEPT, BACK, SECONDARY, MENU }
+enum class ControllerAction { LEFT, RIGHT, UP, DOWN, ACCEPT, BACK, SECONDARY, MENU, EXIT_STREAM }
 
 /** Optional SDL2 game-controller adapter. It uses SDL's standardized Xbox mapping and owns no UI/platform code. */
 object SdlController {
@@ -52,6 +52,13 @@ object SdlController {
     /** Low and high motor strengths use SDL's 0–65535 range. */
     fun rumble(low: Int, high: Int, milliseconds: Int): Boolean =
         initialized && runCatching { nativeRumble(low, high, milliseconds) }.getOrDefault(false)
+    fun rumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean =
+        initialized && runCatching { nativeRumbleTriggers(left, right, milliseconds) }.getOrDefault(false)
+
+    /** Enables forwarding the primary mapped pad's full state to Moonlight during an active stream. */
+    fun setStreamingForwarding(enabled: Boolean) {
+        if (initialized) runCatching { nativeSetStreamingForwarding(enabled) }
+    }
 
     internal fun mapAction(code: Int): ControllerAction? = when (code) {
         1 -> ControllerAction.LEFT
@@ -62,6 +69,7 @@ object SdlController {
         6 -> ControllerAction.BACK
         7 -> ControllerAction.SECONDARY
         8, 9 -> ControllerAction.MENU
+        10 -> ControllerAction.EXIT_STREAM
         else -> null
     }
 
@@ -84,6 +92,8 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeRumble(low: Int, high: Int, milliseconds: Int): Boolean
+    private external fun nativeRumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
+    private external fun nativeSetStreamingForwarding(enabled: Boolean)
     private external fun nativeClose()
 }

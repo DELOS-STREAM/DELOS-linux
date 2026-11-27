@@ -24,6 +24,8 @@ class NativeMoonlightCoreTest {
             override fun onConnectionStarted() { events += "connected" }
             override fun onConnectionTerminated(errorCode: Int) { events += "terminated:$errorCode" }
             override fun onStatusUpdate(status: Int) { events += "status:$status" }
+            override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) { events += "rumble:$controllerNumber:$lowFrequency:$highFrequency" }
+            override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) { events += "trigger-rumble:$controllerNumber:$left:$right" }
         }
         val renderer = object : NativeStreamRenderer {
             override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
@@ -38,6 +40,6 @@ class NativeMoonlightCoreTest {
             }
         }
         assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer))
-        assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))
+        assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "rumble:0:1000:2000", "trigger-rumble:0:3000:4000", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))
     }
 }

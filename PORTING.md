@@ -79,6 +79,14 @@ Android app is retained.
   focus/action handlers, supports SDL rumble and hotplug, and does not become a
   mandatory dependency for headless UI compilation. The adapter is built with
   CMake and a maximum of two jobs.
+- Extended SDL2 streaming input to forward the primary mapped controller's
+  buttons, D-pad, shoulders, stick clicks, triggers and analogue sticks through
+  `LiSendControllerEvent`, sending only changed states with deadzone filtering.
+  It sends neutral state on detach/session teardown to prevent stuck inputs.
+  Host rumble and trigger-rumble callbacks reach SDL, and Select+Start exits a
+  stream while either button alone remains available to the game. Standard SDL
+  GameController mappings cover Xbox/PlayStation-compatible devices. Physical
+  input, multiple simultaneous gamepads and remote rumble have not been tested.
 - Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
   `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
   discovery with screen lifecycle, supports refresh, and lists resolved names,
@@ -191,10 +199,11 @@ Android app is retained.
    native code. Native stream encryption
    follows Android's AES-acceleration policy (all streams with x86 AES-NI,
    audio-only otherwise); no key data is sent to app logs.
-9. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
-   the UI remains responsible for focus, activation and back behavior. SDL's
-   built-in mapping database is used instead of Xbox-specific HID code. SDL2 is
-   loaded opportunistically so the UI can still start if the adapter is absent.
+9. Native input is an SDL2 C++ JNI library; Kotlin owns the UI navigation action
+   flow, while the adapter forwards primary SDL-mapped controller state directly
+   through Moonlight common during active streams. Host rumble routes back through
+   Kotlin to SDL. SDL's built-in mapping database avoids vendor-specific HID
+   code. SDL2 is loaded opportunistically so the UI can still start if absent.
 10. Linux profile/config files live under `$XDG_CONFIG_HOME/delos` (or
    `~/.config/delos`) as versioned Java Properties files. Each profile has its
    own appearance file. Writes use a temporary file, `fsync`, and atomic rename;
@@ -266,10 +275,11 @@ until ported. All eight original palette identifiers are accepted.
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
 | CMake SDL2 JNI build | PASS with `--parallel 2`; x86-64 ELF and all `ldd` dependencies resolved |
 | Current `./linux-desktop/gradlew buildNativeAdapters --console=plain` | PASS; CMake configured and both SDL controller and Moonlight core JNI adapters are up to date; native compilation remains capped at two jobs |
-| `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
+| `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 plus the Moonlight-linked streaming adapter initialized and polled; 0 mapped controllers attached during this run |
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
 | `./linux-desktop/gradlew run --args='--connection-smoke'` | PASS: real native initialization functions populated `SERVER_INFORMATION`, `STREAM_CONFIGURATION`, and callback tables; explicitly no host contacted |
-| Native callback JNI test | PASS: lifecycle/status/error and synthetic video decode unit reached Kotlin; no host contacted |
+| Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit, rumble and trigger-rumble reached Kotlin; no host contacted |
+| SDL Moonlight input adapter | PASS: native SDL adapter links Moonlight common and builds; JNI callback test verifies host rumble and trigger-rumble dispatch; no physical controller or live input stream available |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
 | libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
 | Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
@@ -311,9 +321,12 @@ behavior and isolated preview storage.
   metadata, game overview, launch, filters and hide/reorder are not connected.
 - Profile/config persistence exists as a tested service and loads appearance at
   windowed startup, but profile UI and writing edits from Settings are missing.
-- SDL2 D-pad/stick/button event plumbing and rumble API compile; physical Xbox
-  input, button mapping, hotplug and rumble are not hardware-tested. Streaming
-  input is not connected to Moonlight's input protocol.
+- SDL2 navigation and primary controller forwarding are connected to Moonlight;
+  physical Xbox/PlayStation input, detach/reconnect, button mapping and haptics
+  remain hardware-unverified. Additional connected pads are detected by SDL but
+  are not yet mapped to distinct remote controller slots.
+- Keyboard and mouse forwarding are not connected. The stream exit shortcuts are
+  Escape, Ctrl+Alt+Q, and controller Select+Start.
 - Linux GameStream mDNS starts cleanly, but this LAN advertised no host; host
   selection, PIN exchange, and app-list retrieval have not been exercised
   against a real PC. Pairing/TLS/app retrieval are covered by shared-source
@@ -365,7 +378,7 @@ behavior and isolated preview storage.
    through extracted DELOS repository boundaries; profile per-host selection and
    game settings still need UI integration.
 6. Verify audio playback through PulseAudio and PipeWire-Pulse; exercise
-   underruns, sink changes and teardown. Then verify the new UI session route and
+   underruns, sink changes and teardown. Then verify the UI session route and
    native start/stop behavior against Sunshine, including controller input.
 7. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
    presentation, and add frame pacing, HDR/color handling and resize polish.

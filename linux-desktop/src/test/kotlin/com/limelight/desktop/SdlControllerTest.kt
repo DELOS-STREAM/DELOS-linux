@@ -16,6 +16,7 @@ class SdlControllerTest {
         assertEquals(ControllerAction.BACK, SdlController.mapAction(6))
         assertEquals(ControllerAction.SECONDARY, SdlController.mapAction(7))
         assertEquals(ControllerAction.MENU, SdlController.mapAction(9))
+        assertEquals(ControllerAction.EXIT_STREAM, SdlController.mapAction(10))
         assertNull(SdlController.mapAction(99))
     }
 }

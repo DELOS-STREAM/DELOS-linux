@@ -64,6 +64,7 @@ fun HomePreviewContent(uiScale: Float = 1f, onBack: () -> Unit, onUnavailableAct
                 ControllerAction.ACCEPT -> if (showDetails) showDetails = false else onUnavailableAction()
                 ControllerAction.SECONDARY, ControllerAction.MENU -> onUnavailableAction()
                 ControllerAction.BACK -> if (showDetails) showDetails = false else onBack()
+                ControllerAction.EXIT_STREAM -> Unit
             }
         }
     }
