@@ -41,4 +41,6 @@ data class LinuxPendingSession(
     /** 128-bit remote-input key, kept in memory for transfer to Moonlight common. */
     val remoteInputKey: ByteArray,
     val remoteInputKeyId: Int,
+    /** Android's MoonBridge encodes the key ID as the first big-endian int of the 16-byte IV. */
+    val remoteInputIv: ByteArray,
 )

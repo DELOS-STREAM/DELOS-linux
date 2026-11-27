@@ -91,7 +91,8 @@ client. The original Android app is retained.
   state, refuses to terminate a different running game, and sends the DELOS
   launch/resume query with resolution, audio, controller, HDR/virtual-display,
   core-version and fresh remote-input key parameters. It retains the accepted
-  RTSP URL, server/GFE versions, codec capability flags and key only in memory
+  RTSP URL, server/GFE versions, codec capability flags, AES key and Android-
+  compatible 16-byte input IV only in memory
   for future `SERVER_INFORMATION`/`LiStartConnection` setup. A
   mutual-TLS loopback host verifies `/launch` and response parsing; no real PC
   launch has been attempted.

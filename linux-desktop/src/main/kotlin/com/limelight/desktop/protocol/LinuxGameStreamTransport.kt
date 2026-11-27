@@ -207,6 +207,7 @@ class LinuxGameStreamTransport(
         val verb = if (alreadyRunning) "resume" else "launch"
         val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
         val remoteInputKeyId = SecureRandom().nextInt()
+        val remoteInputIv = ByteArray(16).also { ByteBuffer.wrap(it).putInt(remoteInputKeyId) }
         val audioInfo = (settings.audioChannelMask shl 16) or settings.audioChannels
         val query = buildString {
             append("appid=").append(app.id)
@@ -230,7 +231,7 @@ class LinuxGameStreamTransport(
         if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request")
         return LinuxPendingSession(
             app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
-            settings, remoteInputKey, remoteInputKeyId,
+            settings, remoteInputKey, remoteInputKeyId, remoteInputIv,
         )
     }
 
