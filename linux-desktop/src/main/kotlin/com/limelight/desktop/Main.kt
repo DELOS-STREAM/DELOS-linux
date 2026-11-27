@@ -21,11 +21,14 @@ import com.limelight.desktop.input.ControllerAction
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.WindowsKeyCode
 import com.limelight.desktop.storage.LinuxProfileStore
+import com.limelight.desktop.storage.LinuxDesktopSettings
+import com.limelight.desktop.storage.LinuxDesktopSettingsStore
+import com.limelight.desktop.storage.LinuxVideoCodec
+import com.limelight.desktop.storage.LinuxDecoderPreference
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
-import com.limelight.desktop.protocol.LinuxStreamRequest
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.nio.file.Path
@@ -56,6 +59,7 @@ data class DesktopOptions(
     val homePreview: Boolean = false,
     val devicesPreview: Boolean = false,
     val appearanceOverrides: Set<String> = emptySet(),
+    val streamSettings: LinuxDesktopSettings = LinuxDesktopSettings(),
 ) {
     companion object {
         fun parse(args: Array<String>): DesktopOptions {
@@ -153,6 +157,8 @@ fun main(args: Array<String>) {
             )
             options = options.copy(appearance = merged)
         }
+        val streamSettings = LinuxDesktopSettingsStore().load()
+        options = options.copy(streamSettings = streamSettings, fullscreen = options.fullscreen || streamSettings.fullscreen)
     }
     options.render?.let { path ->
         System.setProperty("java.awt.headless", "true")
@@ -178,7 +184,8 @@ fun main(args: Array<String>) {
             },
         ) {
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
-                onFrame = { firstFrame.complete(Unit) })
+                onFrame = { firstFrame.complete(Unit) },
+                onFullscreenChange = { state.placement = if (it) WindowPlacement.Fullscreen else WindowPlacement.Floating })
             if (options.smokeWindow) LaunchedEffect(Unit) {
                 withTimeout(10_000) { firstFrame.await() }
                 check(window.isShowing) { "Desktop window was not visible" }
@@ -190,8 +197,15 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, onFullscreenChange: (Boolean) -> Unit = {}) {
     val appearance = options.appearance
+    var streamSettings by remember { mutableStateOf(options.streamSettings) }
+    val streamSettingsStore = remember { LinuxDesktopSettingsStore() }
+    fun updateStreamSettings(updated: LinuxDesktopSettings) {
+        streamSettings = updated
+        streamSettingsStore.save(updated)
+        onFullscreenChange(updated.fullscreen)
+    }
     val colors = animateDelosColors(delosColors(appearance, null))
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
@@ -270,6 +284,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
                     DesktopScreen.STREAM -> disconnectStream()
                 }
                 ControllerAction.EXIT_STREAM -> Unit
@@ -303,10 +318,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
                     DesktopScreen.STREAM -> disconnectStream()
                 }; true }
             }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.STREAM)) false
+                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.SETTINGS, DesktopScreen.STREAM)) false
                 else when (it.key) {
                     Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
                     Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
@@ -318,7 +334,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 if (screen == DesktopScreen.DEVICES) DevicesDesktopContent(
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
-                    onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
+                    onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
+                    onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
                     onApps = {
@@ -380,7 +397,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onLaunch = {
                         val host = checkNotNull(selectedHost)
                         val app = loadedApps.firstOrNull { it.id == selectedAppId } ?: return@AppsDesktopContent
-                        val settings = LinuxStreamRequest()
+                        val settings = streamSettings.streamRequest()
                         val renderer = FfmpegVideoRenderer()
                         streamRenderer?.cleanupVideo()
                         streamRenderer = renderer
@@ -418,7 +435,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         SdlController.rumbleTriggers(left, right, Int.MAX_VALUE)
                                     }
                                 }
-                                val connection = NativeMoonlightConnection(session, settings, listener = listener, renderer = renderer)
+                                val connection = NativeMoonlightConnection(
+                                    session, settings,
+                                    supportedVideoFormats = if (streamSettings.codec == LinuxVideoCodec.HEVC) NativeMoonlightConnection.VIDEO_FORMAT_H265 else NativeMoonlightConnection.VIDEO_FORMAT_H264,
+                                    preferHardwareDecoder = streamSettings.decoder == LinuxDecoderPreference.AUTO,
+                                    listener = listener, renderer = renderer,
+                                )
                                 nativeConnection.set(connection)
                                 streamStatus.value = "Starting native Moonlight session…"
                                 val result = withContext(IO) { connection.startBlocking(host.addresses.first()) }
@@ -438,6 +460,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onMousePosition = { x, y, width, height -> nativeConnection.get()?.sendMousePosition(x, y, width, height) },
                     onMouseButton = { button, down -> nativeConnection.get()?.sendMouseButton(button, down) },
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
+                else if (screen == DesktopScreen.SETTINGS) SettingsDesktopContent(
+                    settings = streamSettings, onChange = ::updateStreamSettings,
+                    onBack = { screen = DesktopScreen.DEVICES },
+                )
                 else BootContent(
                         DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",
                         onBegin = { showNotice = false; showHome = true }, onSkip = { screen = DesktopScreen.DEVICES },
@@ -504,4 +530,4 @@ fun renderPreview(options: DesktopOptions): ByteArray {
     } finally { scene.close() }
 }
 
-enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS, STREAM }
+enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS, SETTINGS, STREAM }

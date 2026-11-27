@@ -24,6 +24,9 @@ connection plus media callbacks to Kotlin. FFmpeg H.264/HEVC decoding, Skia
 triple-buffer surfaces, and an aspect-fit Compose video surface are implemented
 and locally sample-tested. Moonlight audio callbacks now decode Opus and
 initialize a low-latency PulseAudio-protocol sink, including PipeWire-Pulse.
+Stream defaults now persist through an owner-only XDG file and a DELOS-styled
+settings screen controls resolution, frame rate, bitrate, codec, software versus
+automatic VA-API preference, audio channels and fullscreen behavior.
 The UI exposes a launch path for live testing; actual playback and a Sunshine
 session have not been verified. This is a
 **Linux port in development**, not a complete streaming client. The original
@@ -96,6 +99,12 @@ Android app is retained.
   is disposed. JNI serializes input and connection stop; key and mouse presses
   are released during normal native teardown. Live host input and behavior of
   particular keyboard layouts have not been verified.
+- Added an XDG `desktop.properties` settings store with atomic owner-only writes,
+  validation and round-trip tests. The host screen links a controller-navigable
+  settings screen; its resolution, FPS, bitrate, codec, audio-channel count and
+  decoder preference feed launch/session construction. Fullscreen toggles apply
+  immediately to the desktop window. Settings changes are saved without putting
+  secrets into this file.
 - Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
   `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
   discovery with screen lifecycle, supports refresh, and lists resolved names,
@@ -278,7 +287,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 63 tests: desktop preview 9, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 66 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -290,6 +299,7 @@ until ported. All eight original palette identifiers are accepted.
 | Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit, rumble and trigger-rumble reached Kotlin; no host contacted |
 | SDL Moonlight input adapter | PASS: native SDL adapter links Moonlight common and builds; JNI callback test verifies host rumble and trigger-rumble dispatch; no physical controller or live input stream available |
 | Keyboard and mouse mapping | PASS: test suite includes AWT/Win32 key translation and aspect-fit pointer coordinates; native input route compiles; no Sunshine host available for end-to-end confirmation |
+| XDG stream settings | PASS: round-trip, defaults, range validation and owner-only permission tests; settings feed the selected stream request |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
 | libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
 | Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
@@ -364,7 +374,9 @@ behavior and isolated preview storage.
   pixels; only the JVM byte-array frame copy is avoided. HDR tone mapping, color
   management, frame pacing, Wayland latency and 4K performance are unimplemented
   or unverified.
-- No stream overlays/settings, on-screen keyboard or launch/exit flow yet.
+- No in-stream menu/overlay, on-screen keyboard or original animated launch/exit
+  transition yet. Current settings are global defaults rather than per-game
+  overrides.
 - English resource reader currently serves the boot strings only; full locale,
   plurals and formatted-resource handling remain to be ported.
 - Desktop pill/stage adapters retain the original dimensions and motion constants

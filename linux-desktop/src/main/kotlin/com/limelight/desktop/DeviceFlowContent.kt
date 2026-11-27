@@ -28,7 +28,7 @@ import com.limelight.shell.ui.*
 @Composable
 fun DevicesDesktopContent(
     hosts: List<LinuxDiscoveredHost>, error: String?, onRefresh: () -> Unit,
-    onSelect: (LinuxDiscoveredHost) -> Unit, onBack: () -> Unit,
+    onSelect: (LinuxDiscoveredHost) -> Unit, onSettings: () -> Unit, onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
     CenterColumn(gap = 14f) {
@@ -45,9 +45,62 @@ fun DevicesDesktopContent(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
             PillButton("Search again", Symbols.REFRESH, onRefresh, primary = true, initialFocus = hosts.isEmpty())
+            PillButton("Settings", Symbols.SETTINGS, onSettings)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
         FlowFootnote("Host selection does not authenticate or pair automatically.")
+    }
+}
+
+@Composable
+fun SettingsDesktopContent(
+    settings: com.limelight.desktop.storage.LinuxDesktopSettings,
+    onChange: (com.limelight.desktop.storage.LinuxDesktopSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    CenterColumn(gap = 9f) {
+        FlowHeading("SETTINGS", "Stream and display")
+        FlowMessage("Changes are saved in your private XDG configuration directory and used for the next session.")
+        SettingRow("Resolution", "${settings.width} × ${settings.height}") {
+            val next = when (settings.width to settings.height) {
+                1280 to 720 -> 1920 to 1080
+                1920 to 1080 -> 2560 to 1440
+                2560 to 1440 -> 3840 to 2160
+                else -> 1280 to 720
+            }
+            onChange(settings.copy(width = next.first, height = next.second))
+        }
+        SettingRow("Frame rate", "${settings.framesPerSecond} FPS") {
+            onChange(settings.copy(framesPerSecond = when (settings.framesPerSecond) { 30 -> 60; 60 -> 90; 90 -> 120; else -> 30 }))
+        }
+        SettingRow("Bitrate", "${settings.bitrateKbps / 1000} Mbps") {
+            onChange(settings.copy(bitrateKbps = when (settings.bitrateKbps) { 10_000 -> 20_000; 20_000 -> 35_000; 35_000 -> 50_000; else -> 10_000 }))
+        }
+        SettingRow("Codec", settings.codec.name) {
+            onChange(settings.copy(codec = if (settings.codec == com.limelight.desktop.storage.LinuxVideoCodec.H264) com.limelight.desktop.storage.LinuxVideoCodec.HEVC else com.limelight.desktop.storage.LinuxVideoCodec.H264))
+        }
+        SettingRow("Decoder", if (settings.decoder == com.limelight.desktop.storage.LinuxDecoderPreference.AUTO) "Automatic VA-API, software fallback" else "Software") {
+            onChange(settings.copy(decoder = if (settings.decoder == com.limelight.desktop.storage.LinuxDecoderPreference.AUTO) com.limelight.desktop.storage.LinuxDecoderPreference.SOFTWARE else com.limelight.desktop.storage.LinuxDecoderPreference.AUTO))
+        }
+        SettingRow("Audio channels", when (settings.audioChannels) { 2 -> "Stereo"; 6 -> "5.1"; else -> "7.1" }) {
+            onChange(settings.copy(audioChannels = when (settings.audioChannels) { 2 -> 6; 6 -> 8; else -> 2 }))
+        }
+        SettingRow("Fullscreen", if (settings.fullscreen) "On" else "Off") {
+            onChange(settings.copy(fullscreen = !settings.fullscreen))
+        }
+        PillButton("Back to hosts", Symbols.ARROW_BACK, onBack, primary = true, initialFocus = true)
+        BasicText("HEVC support depends on the host and installed decoder. VA-API falls back to software if initialization fails.",
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 13.tpx))
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(.82f), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        BasicText(label, style = TextStyle(color = LocalDelosColors.current.text, fontFamily = Figtree, fontSize = 17.tpx))
+        PillButton(value, Symbols.ARROW_FORWARD, onClick, primary = false)
     }
 }
 

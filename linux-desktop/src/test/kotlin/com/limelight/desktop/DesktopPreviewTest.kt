@@ -164,6 +164,32 @@ class DesktopPreviewTest {
         } finally { scene.close() }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun settingsScreenIsControllerNavigableFromHostDiscovery() {
+        val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+        try {
+            scene.setContent {
+                CompositionLocalProvider(
+                    LocalDelosColors provides delosColors(Appearance(), null),
+                    LocalReducedMotion provides true,
+                ) {
+                    DesktopPreview(DesktopOptions(), animate = false, initiallyDevices = true)
+                }
+            }
+            repeat(4) { scene.render(it * 100_000_000L).close() }
+            fun press(key: Key) {
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                repeat(3) { scene.render((600L + it * 100L) * 1_000_000L).close() }
+            }
+            val devices = scene.render(1_000_000_000L).use { it.encodeToData()!!.bytes }
+            press(Key.DirectionRight)
+            press(Key.Enter)
+            val settings = scene.render(1_500_000_000L).use { it.encodeToData()!!.bytes }
+            assertFalse("Controller focus reaches persisted stream settings", devices.contentEquals(settings))
+        } finally { scene.close() }
+    }
+
     @Test fun rejectsUnsupportedArgumentsInsteadOfPretendingToImplementThem() {
         for (args in listOf(arrayOf("--stream"), arrayOf("--size", "99999x720"), arrayOf("--palette", "missing"))) {
             assertThrows(Exception::class.java) { DesktopOptions.parse(args) }

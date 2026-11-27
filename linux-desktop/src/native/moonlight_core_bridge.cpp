@@ -45,6 +45,7 @@ int g_video_format = 0;
 int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
+bool g_prefer_hardware_decoder = true;
 std::mutex g_input_mutex;
 std::set<std::pair<short, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
@@ -195,7 +196,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
         [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
             presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
         });
-    if (!g_video_decoder->open(format, width, height)) {
+    if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder)) {
         g_video_decoder.reset();
         return -1;
     }
@@ -495,7 +496,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     JNIEnv* env, jobject owner, jstring address, jstring appVersion, jstring gfeVersion, jstring sessionUrl,
     jint codecSupport, jint width, jint height, jint fps, jint bitrate, jint packetSize, jint audioConfiguration,
     jint supportedFormats, jint refreshRate, jbyteArray inputKey, jbyteArray inputIv,
-    jobject listener, jobject renderer) {
+    jobject listener, jobject renderer, jboolean preferHardwareDecoder) {
     if (address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
         width < 640 || height < 360 || width > 8192 || height > 8192 || (width & 1) || (height & 1) ||
@@ -543,6 +544,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     stream.colorSpace = COLORSPACE_REC_709;
     stream.colorRange = COLOR_RANGE_LIMITED;
     stream.encryptionFlags = streamEncryptionFlags();
+    g_prefer_hardware_decoder = preferHardwareDecoder == JNI_TRUE;
     env->GetByteArrayRegion(inputKey, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesKey));
     env->GetByteArrayRegion(inputIv, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesIv));
 

@@ -66,6 +66,34 @@ Delos streams games from your PC to an Android handheld. It is built for the han
 
 Download the APK for your device from the [releases page](https://github.com/DELOS-STREAM/DELOS-android/releases): `arm64-v8a` for almost every handheld and phone, `armeabi-v7a` only for old 32-bit devices. `SHA256SUMS.txt` on the same page lists the checksums. To get updates, add the repository to [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/DELOS-STREAM/DELOS-android). Delos can also check for a new release itself once a day (it contacts only api.github.com, can be switched off in Settings → About) and, when you agree, download, verify and install it; [docs/UPDATES.md](docs/UPDATES.md). The updater has not been tested with a real release yet.
 
+## 🐧 Native Linux port
+
+A native Linux desktop port is under active development on the `linux-native`
+branch. It reuses DELOS Compose UI and GameStream code and links the original
+Moonlight common C engine; it is not Moonlight Qt, Android emulation, or a
+release-ready client. The current preview supports host discovery and pairing,
+app enumeration, a native session-start path, Intel-first VA-API/software video
+decode, Opus playback, and SDL controller plus keyboard/mouse forwarding. A real
+Sunshine host and Intel HD 630 stream have not yet been verified. See
+[PORTING.md](PORTING.md) for exact current status and hardware test instructions.
+
+On CachyOS/Arch, development builds need JDK 17, CMake, a C/C++ toolchain,
+pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
+`libswscale`), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers.
+From the repository root, build and run the Linux client with:
+
+```sh
+./linux-desktop/gradlew test jar --console=plain
+./linux-desktop/gradlew run --console=plain
+```
+
+The desktop Gradle project is independent of the Android SDK. Host pairing and
+stream settings are stored below `${XDG_CONFIG_HOME:-~/.config}/delos`; private
+identity and certificate files are owner-only. At present, the Linux native
+core and JNI adapters must also be built from the repository sources, so this
+is a developer build rather than a standalone installation. CachyOS packages,
+AppImage and checksummed release artifacts are not available yet.
+
 ## 🤝 Community and contributing
 
 The goal is to maintain Delos for the long term, build a community around it and keep improving it from your feedback. Found a problem or have an idea? Open an [issue](https://github.com/DELOS-STREAM/DELOS-android/issues/new/choose). Code contributions are welcome too: see [CONTRIBUTING.md](CONTRIBUTING.md); building from source is described in [docs/BUILDING.md](docs/BUILDING.md) and the rest of the documentation starts at [docs/README.md](docs/README.md). Security problems are reported privately: [SECURITY.md](SECURITY.md). Delos keeps a small diagnostic log on your device (never uploaded); details in [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md).

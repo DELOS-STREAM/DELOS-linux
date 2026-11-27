@@ -36,6 +36,7 @@ class NativeMoonlightConnection(
     private val session: LinuxPendingSession,
     private val settings: LinuxStreamRequest = session.request,
     private val supportedVideoFormats: Int = VIDEO_FORMAT_H264,
+    private val preferHardwareDecoder: Boolean = true,
     private val listener: NativeConnectionListener,
     private val renderer: NativeStreamRenderer,
 ) : AutoCloseable {
@@ -59,7 +60,7 @@ class NativeMoonlightConnection(
                     audioConfiguration(settings.audioChannels, settings.audioChannelMask),
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     session.remoteInputKey, session.remoteInputIv,
-                    listener, renderer,
+                    listener, renderer, preferHardwareDecoder,
                 )
                 state.set(if (result == 0) State.RUNNING else State.STOPPED)
                 wipeInputSecrets()
@@ -117,6 +118,7 @@ class NativeMoonlightConnection(
         width: Int, height: Int, fps: Int, bitrateKbps: Int, packetSize: Int,
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
+        preferHardwareDecoder: Boolean,
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()
