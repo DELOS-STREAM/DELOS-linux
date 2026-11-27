@@ -158,6 +158,7 @@ fun main(args: Array<String>) {
     var options = DesktopOptions.parse(args)
     if (options.render == null) {
         val store = LinuxProfileStore()
+        if (store.profiles().current == null) store.create("Player")
         store.profiles().current?.let { profile ->
             val saved = store.appearance(profile.id)
             val merged = saved.copy(
@@ -209,7 +210,13 @@ fun main(args: Array<String>) {
 
 @Composable
 fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, onFullscreenChange: (Boolean) -> Unit = {}) {
-    val appearance = options.appearance
+    var appearance by remember { mutableStateOf(options.appearance) }
+    val profileStore = remember { LinuxProfileStore() }
+    var profileState by remember { mutableStateOf(profileStore.profiles()) }
+    fun updateAppearance(updated: Appearance) {
+        appearance = updated
+        profileStore.saveAppearance(updated)
+    }
     var streamSettings by remember { mutableStateOf(options.streamSettings) }
     val streamSettingsStore = remember { LinuxDesktopSettingsStore() }
     fun updateStreamSettings(updated: LinuxDesktopSettings) {
@@ -480,6 +487,18 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else if (screen == DesktopScreen.SETTINGS) SettingsDesktopContent(
                     settings = streamSettings, onChange = ::updateStreamSettings,
+                    appearance = appearance, onAppearanceChange = ::updateAppearance,
+                    profiles = profileState.profiles, currentProfileId = profileState.currentId,
+                    onSelectProfile = { profile ->
+                        profileState = profileStore.profiles().let { profileStore.select(profile.id); profileStore.profiles() }
+                        appearance = profileStore.appearance(profile.id)
+                    },
+                    onCreateProfile = {
+                        val next = (profileState.profiles.size + 1).coerceAtLeast(2)
+                        val profile = profileStore.create("Player $next")
+                        profileState = profileStore.profiles()
+                        appearance = profileStore.appearance(profile.id)
+                    },
                     onBack = { screen = DesktopScreen.DEVICES },
                 )
                 else BootContent(

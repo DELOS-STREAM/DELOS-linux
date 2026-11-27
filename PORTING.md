@@ -85,8 +85,12 @@ preview.
 - Added `LinuxProfileStore`: XDG config-root profile records, profile-scoped
   original `Appearance` settings, validation, profile creation/selection/rename/
   deletion, inherited settings, owner-only POSIX permissions and atomic writes.
-  Windowed startup reads the selected profile's appearance; profile-management UI
-  and writing appearance changes from settings are still pending.
+  First windowed launch creates a `Player` profile when none exists and reads its
+  appearance. Settings now edits and immediately saves palette, light/dark theme,
+  animated background, reduced motion and UI scale back to that active profile.
+  The Settings screen can cycle through existing profiles and create another
+  profile with an incrementing Player name; rename/delete/avatar selection still
+  need the full original controller-first profile screen.
 - Added an optional SDL2 JNI adapter using SDL's standardized game-controller
   mapping. It routes D-pad and left-stick edges, A/B/X/Y/Start through Compose
   focus/action handlers, supports SDL rumble and hotplug, and does not become a
@@ -326,6 +330,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` | PASS, 67 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, native bundle extraction 1, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after manual host UI | PASS, 70 tests; includes 3 manual host address/port parser cases; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 72 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions; 0 failures, errors or skips |
+| Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -386,8 +391,9 @@ behavior and isolated preview storage.
 
 - Home is a fixed-data preview; host-backed game library, real artwork loading,
   metadata, game overview, launch, filters and hide/reorder are not connected.
-- Profile/config persistence exists as a tested service and loads appearance at
-  windowed startup, but profile UI and writing edits from Settings are missing.
+- Profile/config persistence exists as a tested service; Settings can switch and
+  create profiles, while rename/delete and original avatar/profile artwork flows
+  remain unimplemented.
 - SDL2 navigation and primary controller forwarding are connected to Moonlight;
   physical Xbox/PlayStation input, detach/reconnect, button mapping and haptics
   remain hardware-unverified. Additional connected pads are detected by SDL but
@@ -442,8 +448,7 @@ behavior and isolated preview storage.
 
 1. Validate the native window, controller focus and animated backgrounds under
    KDE Wayland; exercise the Xbox pad/rumble when connected.
-2. Wire profile storage into profile selection and persisted Linux appearance;
-   add profile UI using the original screens and avatar assets.
+2. Finish profile UI with rename/delete and original profile avatar assets.
 3. Replace the adapted library preview with the shared Android home/library
    screen by extracting repository/resource/artwork interfaces incrementally.
 4. Validate the shared pairing state machine against a real GameStream PC and

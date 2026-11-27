@@ -4,6 +4,8 @@ package com.limelight.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -25,6 +27,7 @@ import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import com.limelight.desktop.discovery.parseManualGameStreamHost
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.ui.*
 
 /** DELOS shell-style desktop adapter for the original device → pairing → library flow. */
@@ -77,12 +80,28 @@ fun DevicesDesktopContent(
 fun SettingsDesktopContent(
     settings: com.limelight.desktop.storage.LinuxDesktopSettings,
     onChange: (com.limelight.desktop.storage.LinuxDesktopSettings) -> Unit,
+    appearance: com.limelight.shell.settings.Appearance,
+    onAppearanceChange: (com.limelight.shell.settings.Appearance) -> Unit,
+    profiles: List<com.limelight.desktop.storage.LinuxProfile>,
+    currentProfileId: String?,
+    onSelectProfile: (com.limelight.desktop.storage.LinuxProfile) -> Unit,
+    onCreateProfile: () -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
-    CenterColumn(gap = 9f) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 42.px),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(9.px),
+    ) {
         FlowHeading("SETTINGS", "Stream and display")
         FlowMessage("Changes are saved in your private XDG configuration directory and used for the next session.")
+        val activeProfile = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.firstOrNull()
+        if (activeProfile != null) SettingRow("Active profile", activeProfile.name) {
+            val index = profiles.indexOfFirst { it.id == activeProfile.id }
+            onSelectProfile(profiles[(index + 1) % profiles.size])
+        }
+        PillButton("Create profile", Symbols.PERSON_ADD, onCreateProfile, primary = false)
         SettingRow("Resolution", "${settings.width} × ${settings.height}") {
             val next = when (settings.width to settings.height) {
                 1280 to 720 -> 1920 to 1080
@@ -109,6 +128,26 @@ fun SettingsDesktopContent(
         }
         SettingRow("Fullscreen", if (settings.fullscreen) "On" else "Off") {
             onChange(settings.copy(fullscreen = !settings.fullscreen))
+        }
+        SettingRow("Palette", appearance.palette.name) {
+            val palettes = com.limelight.shell.settings.Palette.entries
+            val index = palettes.indexOf(appearance.palette)
+            onAppearanceChange(appearance.copy(palette = palettes[(index + 1) % palettes.size]))
+        }
+        SettingRow("Theme", if (appearance.dark) "Dark" else "Light") {
+            onAppearanceChange(appearance.copy(dark = !appearance.dark))
+        }
+        SettingRow("Animated background", appearance.background.name) {
+            val backgrounds = listOf(BackgroundKind.CONTOUR, BackgroundKind.NEBULA, BackgroundKind.PLASMA,
+                BackgroundKind.LAVA, BackgroundKind.CAUSTICS, BackgroundKind.BOKEH, BackgroundKind.ORBIT, BackgroundKind.STILL)
+            val index = backgrounds.indexOf(appearance.background).coerceAtLeast(0)
+            onAppearanceChange(appearance.copy(background = backgrounds[(index + 1) % backgrounds.size]))
+        }
+        SettingRow("Reduced motion", if (appearance.reducedMotion) "On" else "Off") {
+            onAppearanceChange(appearance.copy(reducedMotion = !appearance.reducedMotion))
+        }
+        SettingRow("Interface scale", "${appearance.uiScale}%") {
+            onAppearanceChange(appearance.copy(uiScale = if (appearance.uiScale >= 130) 100 else appearance.uiScale + 10))
         }
         PillButton("Back to hosts", Symbols.ARROW_BACK, onBack, primary = true, initialFocus = true)
         BasicText("HEVC support depends on the host and installed decoder. VA-API falls back to software if initialization fails.",
