@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Reuse DELOS's checked-in wrapper JAR, with independent Linux properties.
+set -eu
+desktop_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo_dir=$(dirname -- "$desktop_dir")
+export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$repo_dir/.gradle-linux}"
+bootstrap_dir="$GRADLE_USER_HOME/delos-wrapper"
+mkdir -p "$bootstrap_dir"
+cp "$repo_dir/gradle/wrapper/gradle-wrapper.jar" "$bootstrap_dir/gradle-wrapper.jar"
+cp "$desktop_dir/gradle-wrapper.properties" "$bootstrap_dir/gradle-wrapper.properties"
+if [ -n "${JAVA_HOME:-}" ]; then
+    java_cmd="$JAVA_HOME/bin/java"
+else
+    java_cmd=java
+fi
+exec "$java_cmd" -Xmx64m -classpath "$bootstrap_dir/gradle-wrapper.jar" \
+    org.gradle.wrapper.GradleWrapperMain --project-dir "$desktop_dir" "$@"

@@ -1,0 +1,113 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    kotlin("jvm") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.compose") version "1.12.2"
+}
+
+group = "io.github.delosstream"
+version = "1.3.3-linux-dev"
+
+kotlin { jvmToolchain(17) }
+
+// Compile an explicit set of original sources. Copies are generated build outputs,
+// never a second maintained implementation and never an Android source set.
+val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
+    from("../app/src/main/java") {
+        include(
+            "com/limelight/shell/ui/Colors.kt",
+            "com/limelight/shell/ui/Motion.kt",
+            "com/limelight/shell/ui/StagePlanner.kt",
+            "com/limelight/shell/ui/Compact.kt",
+            "com/limelight/shell/ui/FocusSpacing.kt",
+            "com/limelight/shell/ui/Symbols.kt",
+            "com/limelight/shell/ui/BackgroundShaderSources.kt",
+            "com/limelight/shell/ui/Art.kt",
+            "com/limelight/shell/screens/BootContent.kt",
+            "com/limelight/shell/screens/HomeCompactLayout.kt",
+            "com/limelight/shell/screens/HomeStandardInfo.kt",
+        )
+    }
+    into(layout.buildDirectory.dir("generated/delos"))
+}
+kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
+tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
+
+val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
+    from("../app/src/test/java") {
+        include("com/limelight/shell/ui/StagePlannerTest.kt", "com/limelight/shell/ui/MotionTest.kt")
+        include("com/limelight/shell/screens/HomeCompactLayoutTest.kt", "com/limelight/shell/screens/HomeStandardInfoTest.kt")
+    }
+    into(layout.buildDirectory.dir("generated/delosTests"))
+}
+kotlin.sourceSets.test { kotlin.srcDir(syncDelosTests.map { it.destinationDir }) }
+tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.compose.foundation:foundation:1.12.2")
+    implementation("org.jetbrains.compose.animation:animation:1.12.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("org.jmdns:jmdns:3.6.5")
+    testImplementation(kotlin("test-junit"))
+    testImplementation("junit:junit:4.13.2")
+}
+
+tasks.processResources {
+    from("../app/src/main/res/font") { into("fonts") }
+    from("../app/src/main/res/values/strings.xml") { into("delos") }
+    from("../app/src/main/res/values/strings_firstrun.xml") { into("delos") }
+    from("../LICENSE") { into("licenses/delos") }
+    from("../app/src/main/assets/licenses") { into("licenses/upstream") }
+    from("../app/src/main/assets/artwork") { into("artwork") }
+    from("../third_party") {
+        include("**/*LICENSE*", "**/*OFL*", "**/*NOTICE*")
+        into("licenses/third_party")
+    }
+}
+
+tasks.test {
+    maxHeapSize = "768m"
+    maxParallelForks = 1
+    systemProperty("java.awt.headless", "true")
+    testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
+val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
+val nativeLibraryDirectory = layout.buildDirectory.dir("native")
+val configureSdlController = tasks.register<Exec>("configureSdlController") {
+    workingDir(projectDir)
+    commandLine("cmake", "-S", "src/native", "-B", nativeBuildDirectory.get().asFile.absolutePath,
+        "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}")
+}
+val buildSdlController = tasks.register<Exec>("buildSdlController") {
+    dependsOn(configureSdlController)
+    workingDir(projectDir)
+    commandLine("cmake", "--build", nativeBuildDirectory.get().asFile.absolutePath, "--parallel", "2")
+    inputs.files(fileTree("src/native"))
+    outputs.file(nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") })
+}
+
+tasks.withType<JavaExec>().configureEach {
+    if (name != "run") return@configureEach
+    dependsOn(buildSdlController)
+    systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.limelight.desktop.MainKt"
+        jvmArgs += listOf("-Xmx768m")
+        nativeDistributions {
+            targetFormats(TargetFormat.Deb)
+            packageName = "delos-linux-preview"
+            packageVersion = "1.3.3"
+            description = "DELOS native Linux port — development preview"
+            vendor = "DELOS contributors"
+            licenseFile.set(project.file("../LICENSE"))
+            modules("java.desktop", "java.xml")
+        }
+    }
+}

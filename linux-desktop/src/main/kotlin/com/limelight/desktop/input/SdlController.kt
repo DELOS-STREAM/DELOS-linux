@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.input
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import java.nio.file.Files
+import java.nio.file.Path
+
+enum class ControllerAction { LEFT, RIGHT, UP, DOWN, ACCEPT, BACK, SECONDARY, MENU }
+
+/** Optional SDL2 game-controller adapter. It uses SDL's standardized Xbox mapping and owns no UI/platform code. */
+object SdlController {
+    private val mutableActions = MutableSharedFlow<ControllerAction>(extraBufferCapacity = 32)
+    val actions = mutableActions.asSharedFlow()
+    @Volatile private var initialized = false
+    @Volatile private var libraryLoaded = false
+
+    fun isAvailable(): Boolean = initialized
+    fun connectedControllers(): Int = if (initialized) nativeControllerCount() else 0
+
+    fun initialize(): Boolean {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        if (!libraryLoaded) return false
+        return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
+    }
+
+    suspend fun pollUntilCancelled() {
+        if (!initialized) return
+        try {
+            while (true) {
+                pollOnce().forEach { mutableActions.emit(it) }
+                delay(12)
+            }
+        } finally {
+            close()
+        }
+    }
+
+    fun pollOnce(): List<ControllerAction> {
+        if (!initialized) return emptyList()
+        val actions = ArrayList<ControllerAction>()
+        for (code in nativePoll()) mapAction(code)?.let(actions::add)
+        return actions
+    }
+
+    fun close() {
+        if (initialized) runCatching { nativeClose() }
+        initialized = false
+    }
+
+    /** Low and high motor strengths use SDL's 0–65535 range. */
+    fun rumble(low: Int, high: Int, milliseconds: Int): Boolean =
+        initialized && runCatching { nativeRumble(low, high, milliseconds) }.getOrDefault(false)
+
+    internal fun mapAction(code: Int): ControllerAction? = when (code) {
+        1 -> ControllerAction.LEFT
+        2 -> ControllerAction.RIGHT
+        3 -> ControllerAction.UP
+        4 -> ControllerAction.DOWN
+        5 -> ControllerAction.ACCEPT
+        6 -> ControllerAction.BACK
+        7 -> ControllerAction.SECONDARY
+        8, 9 -> ControllerAction.MENU
+        else -> null
+    }
+
+    private fun loadNativeLibrary(): Boolean {
+        val explicit = System.getProperty("delos.sdl.library")?.let(Path::of)
+        val candidates = listOfNotNull(
+            explicit,
+            Path.of("build/native/libdelos-sdl-controller.so"),
+            Path.of("linux-desktop/build/native/libdelos-sdl-controller.so"),
+        )
+        val local = candidates.firstOrNull(Files::isRegularFile)
+        return try {
+            if (local != null) System.load(local.toAbsolutePath().toString()) else System.loadLibrary("delos-sdl-controller")
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+    }
+
+    private external fun nativeInit(): Boolean
+    private external fun nativePoll(): IntArray
+    private external fun nativeRumble(low: Int, high: Int, milliseconds: Int): Boolean
+    private external fun nativeControllerCount(): Int
+    private external fun nativeClose()
+}

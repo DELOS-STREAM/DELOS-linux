@@ -1,0 +1,214 @@
+# DELOS native Linux port
+
+Target: DELOS Android 1.3.3 → CachyOS x86-64, Intel i5-7500 / HD 630,
+8 GB RAM, KDE Plasma Wayland, Xbox Elite Series 2, 4K television.
+Branch: `linux-native`. GPL-3.0 and original attribution are retained.
+
+## Current status (2026-11-27)
+
+The independent Compose Desktop build, original boot screen, fixture-backed home
+library preview, Linux profile/appearance storage API and SDL2 controller adapter
+are implemented. This remains an explicitly labelled **UI preview**, not a
+complete streaming client. The original Android application is retained.
+
+## Completed work
+
+- Audited the Android build, shell design system and fixed-data preview harness.
+  The upstream version is 1.3.3. Read the GUI architecture, boot/home, shape,
+  controls, motion/palette specifications and relevant settings/stream sections.
+- Confirmed existing core/PyroWave ELF x86-64 libraries and resolved dependencies.
+  Preserved the pre-existing PyroWave CMake fix for two missing test source files.
+- Added persistent project instructions in `AGENTS.md` and ignored native outputs
+  and workspace-local Gradle downloads/caches.
+- Bootstrapped a separate Gradle 9.7.0 project without loading the Android build.
+  Pinned Kotlin and Compose compiler 2.4.21, Compose Multiplatform 1.12.2, JDK 17.
+- Extracted the original boot composition and background shader strings into
+  platform-independent source files. Android still uses these same components.
+  Moved only the Android wallpaper-color lookup out of `Colors.kt`.
+- Desktop compiles an explicit selection of original DELOS sources: boot content,
+  colors, motion, stage planner, compact geometry, focus spacing, icons and shader
+  programs. These are copied by Gradle into ignored generated directories, not
+  maintained as forks.
+- Added desktop resource loading for the original Unbounded/Figtree variable
+  fonts, Regular/Fill Phosphor subsets, English strings and bundled licenses.
+- Added desktop stage, Skia shader, Haze glass and pill input adapters, a windowed
+  preview and a display-independent PNG rendering entry point.
+- Fixed directional keyboard navigation in the desktop pill adapter. Compose's
+  fixed-data scene test sends arrow keys directly to the focused node; the
+  platform-neutral `FocusRow` only lays out children and does not itself provide
+  desktop D-pad traversal. Desktop pills now register their ordered focus targets
+  and explicitly route left/right/up/down to the adjacent target. The original
+  failing assertion remains unchanged and passes.
+- Generated and visually inspected the original 1280×720 boot raster. The DELOS
+  logo, Contour shader, Unbounded wordmark, Figtree text and palette render in the
+  headless Skia scene.
+- Added a fixture-backed home/library preview using the Android debug fixture's
+  12 visible games, running/last-played state, metadata, original `PlaceholderArt`
+  component, original Phosphor glyphs, original stage sizing, wide first cover,
+  keyboard/controller focus and game-information hierarchy. The fixture profile
+  and host are marked as preview data; no launch or connection is faked. The
+  original `HomeScreen` remains Android-coupled to repositories, artwork stores,
+  metadata services and overlays, so this is an adapted screen composition, not
+  yet the full shared `GameLibrary` implementation.
+- Added `LinuxProfileStore`: XDG config-root profile records, profile-scoped
+  original `Appearance` settings, validation, profile creation/selection/rename/
+  deletion, inherited settings, owner-only POSIX permissions and atomic writes.
+  Windowed startup reads the selected profile's appearance; profile-management UI
+  and writing appearance changes from settings are still pending.
+- Added an optional SDL2 JNI adapter using SDL's standardized game-controller
+  mapping. It routes D-pad and left-stick edges, A/B/X/Y/Start through Compose
+  focus/action handlers, supports SDL rumble and hotplug, and does not become a
+  mandatory dependency for headless UI compilation. The adapter is built with
+  CMake and a maximum of two jobs.
+- Reused the Android project's existing JmDNS 3.6.5 dependency for a Linux
+  `_nvstream._tcp.local.` discovery service. It resolves service addresses,
+  maintains an observable host list, handles removal and releases its resolver;
+  it does not yet feed the real start/devices UI or pair with a host.
+
+## Architecture decisions
+
+1. `linux-desktop/` is a separate Gradle root. No AGP, Android SDK, NDK, emulator,
+   Moonlight Qt or Qt runtime is required for the desktop UI. The existing root
+   Android Gradle wrapper/configuration is unchanged.
+2. Reuse the checked-in Gradle wrapper JAR through a workspace-local bootstrap
+   copy. Linux pins its own checksum-verified Gradle distribution. Gradle 9.7.0
+   falls within Kotlin 2.4.21's documented compatibility range; the Android
+   wrapper's 9.9.1 is beyond that range. References:
+   [Kotlin compatibility](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html),
+   [Compose compatibility](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html).
+3. Compose Foundation/UI/Animation and DELOS's own components implement the UI.
+   No Material widgets are used. Skia compiles the exact original AGSL/SkSL
+   programs. Haze 2.1.0 supplies real desktop backdrop blur.
+4. Share original source selectively before attempting a wholesale Android
+   module migration. Desktop `Appearance.kt` is an explicitly attributed copy of
+   the original model with Android resource/storage dependencies removed;
+   desktop typography and controls adapt their original equivalents. This
+   duplication must be reduced when resource/storage abstractions are extracted.
+5. A Compose Desktop JVM application is a native Linux desktop application with
+   native Skia and future JNI streaming bindings, not a Kotlin/Native executable.
+   Window-system behavior under KDE Wayland/XWayland requires hardware testing.
+6. Build limits: two Gradle workers, in-process Kotlin compiler, 1536 MB Gradle
+   heap, 768 MB test/application heap. All native builds use at most two jobs.
+7. Planned streaming boundary: preserve DELOS `nvstream` protocol/pairing logic;
+   replace Android platform calls with Linux adapters. Use a small JNI library
+   for the existing common C/PyroWave engines, FFmpeg+VA-API, SDL and audio. Do not
+   copy Moonlight Qt's application or make it a dependency. The actual decode,
+   presentation and audio architecture still needs validation.
+8. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
+   the UI remains responsible for focus, activation and back behavior. SDL's
+   built-in mapping database is used instead of Xbox-specific HID code. SDL2 is
+   loaded opportunistically so the UI can still start if the adapter is absent.
+9. Linux profile/config files live under `$XDG_CONFIG_HOME/delos` (or
+   `~/.config/delos`) as versioned Java Properties files. Each profile has its
+    own appearance file. Writes use a temporary file, `fsync`, and atomic rename;
+    POSIX permissions are set to owner-only where supported.
+10. Preserve SGSR shaders and licensing. Spatial SGSR and the existing video
+   reconstruction modes need independent Linux GPU tests; ordinary temporal
+   game SGSR inputs are not available from a decoded stream.
+
+## Build and preview commands
+
+Run from the repository root with OpenJDK 17. First use downloads pinned Gradle
+and Maven dependencies. No system package installation occurs. Unless the caller
+sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
+
+```sh
+./linux-desktop/gradlew --version
+./linux-desktop/gradlew test jar --console=plain
+./linux-desktop/gradlew buildSdlController --console=plain
+./linux-desktop/gradlew run
+./linux-desktop/gradlew run --args='--fullscreen'
+./linux-desktop/gradlew run --args='--render build/previews/boot.png --size 1280x720'
+./linux-desktop/gradlew run --args='--home-preview --render build/previews/home.png --size 1280x720'
+./linux-desktop/gradlew run --args='--controller-smoke'
+./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
+```
+
+`run` paths are relative to `linux-desktop/`. The preview title identifies it as a
+preview. F11 toggles full screen. Keyboard focus, Enter/Space and pointer clicks
+exercise the boot pill; Get started opens the fixture-backed home preview. The
+home screen reports that host discovery and launch are not implemented. It does
+not fake pairing or start a game. Escape dismisses notices and returns from home.
+`--controller-smoke` loads SDL2, initializes and polls the native adapter without
+opening a graphical window; it reports the count of connected mapped controllers.
+
+Current shader backgrounds: CONTOUR (original default), NEBULA, PLASMA, LAVA,
+CAUSTICS, BOKEH, ORBIT, STILL. Other original backgrounds are rejected explicitly
+until ported. All eight original palette identifiers are accepted.
+
+## Tests and evidence
+
+| Check | Result |
+|---|---|
+| Initial branch/status audit | `linux-native`; only tracked pre-existing edit was PyroWave CMake; native outputs were untracked |
+| `file` + `ldd` for existing core and PyroWave | PASS: x86-64 shared objects, all dependencies resolved |
+| User's previous Intel PyroWave validation | User-reported exit 0, before this session; not a new measured streaming result |
+| Sandboxed PyroWave `--vid 8086 --roundtrip --timeout 30` | Exit 2 with no output; `/dev/dri` is absent in the sandbox. Elevated retry interrupted by server restart |
+| Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
+| Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
+| Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 47 tests: desktop preview 6, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
+| Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
+| Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
+| CMake SDL2 JNI build | PASS with `--parallel 2`; x86-64 ELF and all `ldd` dependencies resolved |
+| `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
+| Linux mDNS adapter compile | PASS as part of the desktop build against existing JmDNS 3.6.5; no LAN host was available/tested |
+| Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
+| Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
+
+Installed pkg-config versions observed: libavcodec 63.24.100, libavutil 61.19.100,
+libva 1.24.0, SDL2 2.32.74, SDL3 3.4.20, PipeWire 1.6.11, Opus 1.6.1.
+Development library availability is not evidence of hardware decoding.
+
+## Preview reuse findings
+
+`app/src/debug/java/com/limelight/shell/ScreenPreviews.kt` has boot, start,
+home, devices, pairing, settings, overlays and keyboard previews. Its
+`PreviewFixtures.kt` contains a fixed 14-game library, five PCs, three profiles
+and metadata. It also writes Android bitmaps and uses Android Context/preferences,
+so the whole harness cannot simply be compiled on desktop. Boot shares its actual
+composition; the visible 12-game home fixture is now ported into the desktop
+preview. Next share more of the original `GameLibrary` composition and extract
+repository/resource/artwork adapters while retaining explicit preview-only
+behavior and isolated preview storage.
+
+## Known limitations and missing functionality
+
+- Home is a fixed-data preview; host-backed game library, real artwork loading,
+  metadata, game overview, launch, filters and hide/reorder are not connected.
+- Profile/config persistence exists as a tested service and loads appearance at
+  windowed startup, but profile UI and writing edits from Settings are missing.
+- SDL2 D-pad/stick/button event plumbing and rumble API compile; physical Xbox
+  input, button mapping, hotplug and rumble are not hardware-tested. Streaming
+  input is not connected to Moonlight's input protocol.
+- Linux GameStream mDNS discovery compiles but is not started by the UI; live
+  discovery and certificate-backed pairing have not been exercised.
+- No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
+- No stream overlays/settings, on-screen keyboard or launch/exit flow yet.
+- English resource reader currently serves the boot strings only; full locale,
+  plurals and formatted-resource handling remain to be ported.
+- Desktop pill/stage adapters retain the original dimensions and motion constants
+  but do not yet implement every Android focus/press/entrance behavior.
+- KDE wallpaper palette integration and the three non-shader backgrounds remain.
+- No claims about 1080p/4K latency, HDR, performance, GPU acceleration or Wayland
+  presentation. No CachyOS installation package or AppImage has been validated.
+- Android SDK/build tests have not been run; Android changes are narrow source
+  extractions, with call signatures at the original screen entry point preserved.
+
+## Next tasks
+
+1. Validate the native window, controller focus and animated backgrounds under
+   KDE Wayland; exercise the Xbox pad/rumble when connected.
+2. Wire profile storage into profile selection and persisted Linux appearance;
+   add profile UI using the original screens and avatar assets.
+3. Replace the adapted library preview with the shared Android home/library
+   screen by extracting repository/resource/artwork interfaces incrementally.
+4. Wire Linux mDNS discovery into the original start/device UI and port
+   certificate-backed pairing plus host/app repositories.
+5. Add JNI integration for the existing Moonlight common engine and PyroWave;
+   then implement a real streaming session rather than a stub.
+6. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
+   streaming input, overlays and stream settings.
+7. Integrate PyroWave presentation and feasible SGSR paths.
+8. Test with a real host at 1080p and 4K on the target machine; record actual data.
+9. Produce and test CachyOS packaging, then an AppImage.

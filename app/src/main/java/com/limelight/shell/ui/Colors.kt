@@ -1,7 +1,5 @@
 package com.limelight.shell.ui
 
-import android.content.Context
-import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -69,13 +67,6 @@ fun lerpHue(a: Float, b: Float, k: Float): Float {
 
 /** The system's (wallpaper) Material You hues on Android 12+: its main accent and its tertiary one. */
 data class SystemHues(val accent: Float, val tertiary: Float)
-
-/** The system's Material You hues, null when there is no wallpaper palette (before Android 12). */
-fun systemAccentHue(context: Context): SystemHues? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    fun hue(color: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(context.getColor(color), it) }[0]
-    return SystemHues(hue(android.R.color.system_accent1_500), hue(android.R.color.system_accent3_500))
-}
 
 /** Material You on a device without a wallpaper palette (Android 11 and older): Seafoam's main hue. */
 private const val FALLBACK_SYSTEM_HUE = 150f
