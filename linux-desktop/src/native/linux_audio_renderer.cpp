@@ -30,8 +30,8 @@ struct LinuxAudioRenderer::Impl {
     std::atomic_bool ready{false};
     std::atomic_bool streamFailed{false};
     std::atomic_bool started{false};
-    std::uint64_t underruns = 0;
-    std::uint64_t deviceMoves = 0;
+    std::atomic<std::uint64_t> underruns{0};
+    std::atomic<std::uint64_t> deviceMoves{0};
 };
 
 namespace {
@@ -107,6 +107,7 @@ LinuxAudioRenderer::~LinuxAudioRenderer() { cleanup(); }
 bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, int coupledStreams,
                                     const unsigned char* mapping, int mappingLength) {
     cleanup();
+    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
     if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8 || mapping == nullptr ||
         mappingLength != channels || streams < 1 || coupledStreams < 0 || coupledStreams > streams ||
         streams + coupledStreams > channels) return false;
@@ -114,17 +115,18 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
     int opusError = OPUS_OK;
     impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
     if (opusError != OPUS_OK || impl->decoder == nullptr) {
+        lifecycle.unlock();
         cleanup();
         return false;
     }
     impl->sampleRate = sampleRate;
     impl->channels = channels;
     impl->mainloop = pa_threaded_mainloop_new();
-    if (impl->mainloop == nullptr) { cleanup(); return false; }
+    if (impl->mainloop == nullptr) { lifecycle.unlock(); cleanup(); return false; }
     impl->context = pa_context_new(pa_threaded_mainloop_get_api(impl->mainloop), "DELOS Linux");
-    if (impl->context == nullptr) { cleanup(); return false; }
+    if (impl->context == nullptr) { lifecycle.unlock(); cleanup(); return false; }
     pa_context_set_state_callback(impl->context, contextStateChanged, impl.get());
-    if (pa_threaded_mainloop_start(impl->mainloop) < 0) { cleanup(); return false; }
+    if (pa_threaded_mainloop_start(impl->mainloop) < 0) { lifecycle.unlock(); cleanup(); return false; }
     impl->mainloopStarted = true;
     pa_threaded_mainloop_lock(impl->mainloop);
     bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl.get());
@@ -155,12 +157,13 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
         impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server);
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
-    if (!ok) { cleanup(); return false; }
+    if (!ok) { lifecycle.unlock(); cleanup(); return false; }
     impl->streamFailed = false;
     return true;
 }
 
 bool LinuxAudioRenderer::start() {
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
     if (impl->mainloop == nullptr || impl->stream == nullptr || impl->streamFailed) return false;
     pa_threaded_mainloop_lock(impl->mainloop);
     pa_operation* operation = pa_stream_cork(impl->stream, 0, nullptr, nullptr);
@@ -172,7 +175,9 @@ bool LinuxAudioRenderer::start() {
 }
 
 void LinuxAudioRenderer::stop() {
-    if (impl == nullptr || impl->mainloop == nullptr || impl->stream == nullptr) return;
+    if (impl == nullptr) return;
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    if (impl->mainloop == nullptr || impl->stream == nullptr) return;
     pa_threaded_mainloop_lock(impl->mainloop);
     if (pa_operation* operation = pa_stream_cork(impl->stream, 1, nullptr, nullptr)) pa_operation_unref(operation);
     if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
@@ -182,6 +187,7 @@ void LinuxAudioRenderer::stop() {
 
 void LinuxAudioRenderer::cleanup() {
     if (impl == nullptr) return;
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
     if (impl->mainloop != nullptr && impl->mainloopStarted) pa_threaded_mainloop_lock(impl->mainloop);
     if (impl->stream != nullptr) {
         pa_stream_set_state_callback(impl->stream, nullptr, nullptr);
@@ -240,7 +246,11 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     pa_threaded_mainloop_unlock(impl->mainloop);
 }
 
-std::string LinuxAudioRenderer::backendName() const { return impl == nullptr ? "closed" : impl->backend; }
+std::string LinuxAudioRenderer::backendName() const {
+    if (impl == nullptr) return "closed";
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    return impl->backend;
+}
 
 bool LinuxAudioRenderer::decoderSmoke(int& decodedFrames, int& concealedFrames, std::uint64_t& checksum) {
     constexpr int sampleRate = 48000;

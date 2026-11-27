@@ -40,6 +40,7 @@ jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
+std::mutex g_audio_renderer_mutex;
 FfmpegVideoSurface g_video_surface{};
 int g_video_format = 0;
 int g_video_rate = 60;
@@ -246,6 +247,7 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
     (void)audioConfig;
     if (opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
+    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
     g_audio_renderer = std::make_unique<LinuxAudioRenderer>();
     if (!g_audio_renderer->initialize(opus->sampleRate, opus->channelCount, opus->streams,
             opus->coupledStreams, opus->mapping, opus->channelCount)) {
@@ -255,11 +257,23 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
     return 0;
 }
 void cbAudioStart() {
-    if (g_audio_renderer != nullptr && !g_audio_renderer->start()) LiInterruptConnection();
+    bool started = true;
+    {
+        std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
+        if (g_audio_renderer != nullptr) started = g_audio_renderer->start();
+    }
+    if (!started) LiInterruptConnection();
 }
-void cbAudioStop() { if (g_audio_renderer != nullptr) g_audio_renderer->stop(); }
-void cbAudioCleanup() { if (g_audio_renderer != nullptr) { g_audio_renderer->cleanup(); g_audio_renderer.reset(); } }
+void cbAudioStop() {
+    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
+    if (g_audio_renderer != nullptr) g_audio_renderer->stop();
+}
+void cbAudioCleanup() {
+    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
+    if (g_audio_renderer != nullptr) { g_audio_renderer->cleanup(); g_audio_renderer.reset(); }
+}
 void cbAudioSubmit(char* data, int length) {
+    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
     if (g_audio_renderer == nullptr) return;
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
     g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);

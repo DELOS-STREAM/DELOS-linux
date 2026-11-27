@@ -198,6 +198,10 @@ preview.
   underflows. Pulse timing information and adaptive latency are enabled, but
   video is not yet scheduled against the audio playback clock. Server
   restart/reconnect and true AV sync still need implementation or live validation.
+  Renderer submit, start, stop, reinitialization and teardown are now serialized;
+  the JNI callback also guards renderer ownership so Moonlight cleanup cannot
+  destroy it while an audio packet is being decoded. Pulse underflow and sink-move
+  counters use atomics. This does not demonstrate active audio-server playback.
 - Added `--audio-smoke`, which generates a stereo 440 Hz PCM tone, encodes eight
   20 ms packets with libopus, and decodes them through the production Opus
   multistream decoder. It validates PCM without opening an audio device and does
@@ -328,11 +332,13 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--bundle-smoke' --console=plain` | PASS: loaded the JAR-embedded bridge/core and SDL adapter from a temporary XDG cache; three native Moonlight stage names resolved; no physical controller or host used |
 | `./linux-desktop/gradlew createDistributable --console=plain` | PASS: generated the x86-64 jpackage app-image with bundled Java runtime and DELOS launcher/icon |
 | `./linux-desktop/gradlew writeLinuxTarChecksum --console=plain` | PASS: generated `linux-desktop/build/distributions/delos-linux-1.3.3-preview-x86_64.tar.gz` (68 MiB) and SHA-256 sidecar; checksum verified with `sha256sum -c` |
+| Refreshed portable archive after release notes and native lifecycle hardening | PASS: tar includes release notes and user install scripts; SHA-256 sidecar verifies |
 | Tar installer/uninstaller exercise | PASS in isolated `/tmp` HOME: copied app image, wrote/removes user desktop entry, ran the installed `--bundle-smoke`, removed the app tree |
 | `linux-desktop/package/arch/package-arch.sh` | PASS: built `delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst`; `pacman -Qip`/file listing verified metadata and launcher; SHA-256 sidecar verified; package was not installed |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
+| Audio callback/lifecycle synchronization | PASS: native bridge rebuilt; renderer ownership and submit/lifecycle operations serialize, and Pulse callback counters are atomic; active PulseAudio concurrency remains untested |
 | libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
 | Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
 | Generated H.264 smoke sample | PASS: hardware-preferred and forced-software paths each decoded 6×160×90 frames with non-black BGRA; diagnostics distinguish `requested=vaapi active=vaapi` from `requested=software active=software`; Intel hardware unverified |
