@@ -21,6 +21,7 @@ import com.limelight.desktop.input.ControllerAction
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.storage.LinuxProfileStore
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.nio.file.Path
@@ -102,6 +103,19 @@ fun main(args: Array<String>) {
         println("PASS: moonlight-common-c ${NativeMoonlightCore.connectionSmoke()}")
         return
     }
+    if (args.firstOrNull() == "--video-smoke") {
+        require(args.size == 3) { "Usage: --video-smoke h264|hevc ANNEX_B_FILE" }
+        val format = when (args[1].lowercase()) {
+            "h264" -> NativeMoonlightConnection.VIDEO_FORMAT_H264
+            "hevc", "h265" -> NativeMoonlightConnection.VIDEO_FORMAT_H265
+            else -> error("Video smoke codec must be h264 or hevc")
+        }
+        val samplePath = Path.of(args[2])
+        require(java.nio.file.Files.size(samplePath) in 1..(32L * 1024 * 1024)) { "Video smoke input must be 1 byte to 32 MiB" }
+        val result = NativeMoonlightCore.videoSmoke(format, java.nio.file.Files.readAllBytes(samplePath))
+        println("PASS: FFmpeg decoded local ${args[1].uppercase()} sample $result")
+        return
+    }
     if ("--discovery-smoke" in args) {
         val discovery = LinuxHostDiscovery()
         try {
@@ -112,7 +126,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --connection-smoke --discovery-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --connection-smoke --video-smoke h264|hevc FILE --discovery-smoke")
         return
     }
     var options = DesktopOptions.parse(args)

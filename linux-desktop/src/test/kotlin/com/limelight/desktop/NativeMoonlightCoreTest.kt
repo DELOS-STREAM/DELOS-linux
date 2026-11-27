@@ -17,7 +17,6 @@ class NativeMoonlightCoreTest {
 
     @Test fun nativeCallbacksDispatchLifecycleAndMediaWithoutAHost() {
         val events = mutableListOf<String>()
-        var videoPayload = byteArrayOf()
         var audioPayload = byteArrayOf()
         val listener = object : NativeConnectionListener {
             override fun onStageStarting(stage: Int) { events += "starting:$stage" }
@@ -28,14 +27,15 @@ class NativeMoonlightCoreTest {
             override fun onStatusUpdate(status: Int) { events += "status:$status" }
         }
         val renderer = object : NativeStreamRenderer {
-            override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): Boolean = format == 1 && width == 1280 && height == 720 && frameRate == 60
+            override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
+                events += "video-setup:$format:$width:$height:$frameRate"
+                return longArrayOf(1, 2, 3, width.toLong() * 4)
+            }
             override fun startVideo() { events += "video-start" }
             override fun stopVideo() { events += "video-stop" }
             override fun cleanupVideo() { events += "video-cleanup" }
-            override fun submitVideoFrame(data: ByteArray, frameNumber: Int, frameType: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Int {
-                videoPayload = data
+            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int) {
                 events += "video-frame:$frameNumber"
-                return 0
             }
             override fun initAudio(audioConfiguration: Int, sampleRate: Int, channels: Int, streams: Int, coupledStreams: Int, samplesPerFrame: Int, mapping: ByteArray): Boolean =
                 audioConfiguration == 0x000302CA && sampleRate == 48000 && channels == 2 && streams == 1 && coupledStreams == 1 && samplesPerFrame == 240 && mapping.contentEquals(byteArrayOf(0, 1))
@@ -46,7 +46,6 @@ class NativeMoonlightCoreTest {
         }
         assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer))
         assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "video-start", "video-frame:7", "video-stop", "video-cleanup", "audio-start", "audio-stop", "audio-cleanup", "failed:6:-42", "terminated:0")))
-        assertTrue(videoPayload.contentEquals(byteArrayOf(0, 0, 1, 0x65)))
         assertTrue(audioPayload.contentEquals(byteArrayOf(1, 2, 3)))
     }
 }

@@ -52,9 +52,18 @@ object NativeMoonlightCore {
         return nativeCallbackSmoke(listener, renderer)
     }
 
+    /** Decodes a local Annex-B H.264/HEVC sample; native output is real decoded BGRA data. */
+    fun videoSmoke(codec: Int, annexB: ByteArray): String {
+        require(codec == NativeMoonlightConnection.VIDEO_FORMAT_H264 || codec == NativeMoonlightConnection.VIDEO_FORMAT_H265)
+        require(annexB.isNotEmpty() && annexB.size <= 32 * 1024 * 1024) { "Video smoke sample must be 1 byte to 32 MiB" }
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        return checkNotNull(nativeVideoSmoke(codec, annexB)) { "FFmpeg could not decode the sample" }
+    }
+
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
     private external fun nativeLaunchQueryParameters(): String?
     private external fun nativeConnectionSmoke(): String?
     private external fun nativeCallbackSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer): Boolean
+    private external fun nativeVideoSmoke(codec: Int, annexB: ByteArray): String?
 }

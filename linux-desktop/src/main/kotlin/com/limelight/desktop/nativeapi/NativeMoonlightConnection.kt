@@ -17,11 +17,12 @@ interface NativeConnectionListener {
 
 /** Media boundary for a Linux decoder/audio sink. Video payloads are Annex-B decode units. */
 interface NativeStreamRenderer {
-    fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): Boolean
+    /** Returns three Skia-owned BGRA pixel addresses followed by row bytes; these buffers stay owned by the renderer. */
+    fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray
     fun startVideo()
     fun stopVideo()
     fun cleanupVideo()
-    fun submitVideoFrame(data: ByteArray, frameNumber: Int, frameType: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Int
+    fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int)
     fun initAudio(audioConfiguration: Int, sampleRate: Int, channels: Int, streams: Int, coupledStreams: Int, samplesPerFrame: Int, mapping: ByteArray): Boolean
     fun startAudio()
     fun stopAudio()
@@ -104,6 +105,7 @@ class NativeMoonlightConnection(
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001
+        const val VIDEO_FORMAT_H265 = 0x0100
         private fun audioConfiguration(channels: Int, mask: Int): Int = (mask shl 16) or (channels shl 8) or 0xCA
     }
 }

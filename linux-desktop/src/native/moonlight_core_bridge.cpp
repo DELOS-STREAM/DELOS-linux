@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <jni.h>
 #include "Limelight.h"
+#include "ffmpeg_video_decoder.h"
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+}
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -27,12 +33,18 @@ jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
-jmethodID g_video_submit = nullptr;
+jmethodID g_video_present = nullptr;
 jmethodID g_audio_init = nullptr;
 jmethodID g_audio_start = nullptr;
 jmethodID g_audio_stop = nullptr;
 jmethodID g_audio_cleanup = nullptr;
 jmethodID g_audio_submit = nullptr;
+std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
+FfmpegVideoSurface g_video_surface{};
+int g_video_format = 0;
+int g_video_rate = 60;
+int g_surface_width = 0;
+int g_surface_height = 0;
 
 void secureClear(char* data, size_t length) {
     volatile unsigned char* cursor = reinterpret_cast<volatile unsigned char*>(data);
@@ -96,15 +108,65 @@ void cbStageFailed(int stage, int error) {
     finishCallback(env, detach);
 }
 
-int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
-    if (g_renderer == nullptr || g_video_setup == nullptr) return -1;
+bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
+    if (width == g_surface_width && height == g_surface_height && g_video_surface.rowBytes > 0 &&
+        std::all_of(std::begin(g_video_surface.pixels), std::end(g_video_surface.pixels), [](uintptr_t p) { return p != 0; })) {
+        surface = g_video_surface;
+        return true;
+    }
+    if (g_renderer == nullptr || g_video_setup == nullptr) return false;
     bool detach;
     JNIEnv* env = callbackEnv(detach);
-    if (env == nullptr) return -1;
-    jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_setup, format, width, height, rate);
+    if (env == nullptr) return false;
+    auto buffers = static_cast<jlongArray>(env->CallObjectMethod(g_renderer, g_video_setup, g_video_format, width, height, g_video_rate));
     bool failed = env->ExceptionCheck();
+    bool accepted = false;
+    if (!failed && buffers != nullptr && env->GetArrayLength(buffers) == 4) {
+        jlong addresses[4]{};
+        env->GetLongArrayRegion(buffers, 0, 4, addresses);
+        failed = env->ExceptionCheck();
+        if (!failed && addresses[0] != 0 && addresses[1] != 0 && addresses[2] != 0 && addresses[3] >= width * 4) {
+            for (int i = 0; i < 3; ++i) g_video_surface.pixels[i] = static_cast<uintptr_t>(addresses[i]);
+            g_video_surface.rowBytes = static_cast<int>(addresses[3]);
+            g_surface_width = width;
+            g_surface_height = height;
+            accepted = true;
+        }
+    }
+    if (buffers != nullptr) env->DeleteLocalRef(buffers);
     finishCallback(env, detach);
-    return failed || accepted != JNI_TRUE ? -1 : 0;
+    if (!accepted || failed) return false;
+    surface = g_video_surface;
+    return true;
+}
+void presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
+    if (g_renderer == nullptr || g_video_present == nullptr) return;
+    bool detach;
+    JNIEnv* env = callbackEnv(detach);
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_renderer, g_video_present, slot, width, height, frameNumber,
+                        static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace);
+    finishCallback(env, detach);
+}
+
+int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
+    g_video_decoder.reset();
+    g_video_format = format;
+    g_video_rate = rate;
+    FfmpegVideoSurface surface;
+    if (!setupVideoSurface(width, height, surface)) return -1;
+    g_video_decoder = std::make_unique<FfmpegVideoDecoder>(
+        [](int frameWidth, int frameHeight, FfmpegVideoSurface& target) {
+            return setupVideoSurface(frameWidth, frameHeight, target);
+        },
+        [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
+            presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
+        });
+    if (!g_video_decoder->open(format, width, height)) {
+        g_video_decoder.reset();
+        return -1;
+    }
+    return 0;
 }
 void rendererVoid(jmethodID method) {
     if (g_renderer == nullptr || method == nullptr) return;
@@ -115,12 +177,27 @@ void rendererVoid(jmethodID method) {
     finishCallback(env, detach);
 }
 void cbVideoStart() { rendererVoid(g_video_start); }
-void cbVideoStop() { rendererVoid(g_video_stop); }
-void cbVideoCleanup() { rendererVoid(g_video_cleanup); }
+void cbVideoStop() {
+    if (g_video_decoder != nullptr) g_video_decoder->flush();
+    rendererVoid(g_video_stop);
+}
+void cbVideoCleanup() {
+    g_video_decoder.reset();
+    g_video_surface = {};
+    g_surface_width = 0;
+    g_surface_height = 0;
+    rendererVoid(g_video_cleanup);
+}
 
 int cbVideoSubmit(PDECODE_UNIT unit) {
-    if (g_renderer == nullptr || g_video_submit == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) return DR_NEED_IDR;
-    std::vector<jbyte> bytes(static_cast<size_t>(unit->fullLength));
+    if (g_video_decoder == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) return DR_NEED_IDR;
+    if (unit->bufferList != nullptr && unit->bufferList->next == nullptr && unit->bufferList->data != nullptr &&
+        unit->bufferList->length == unit->fullLength) {
+        return g_video_decoder->submit(reinterpret_cast<const uint8_t*>(unit->bufferList->data),
+            static_cast<size_t>(unit->fullLength), unit->frameNumber, unit->frameType,
+            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    }
+    std::vector<uint8_t> bytes(static_cast<size_t>(unit->fullLength));
     size_t copied = 0;
     for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
         if (entry->data == nullptr || entry->length <= 0 || copied + static_cast<size_t>(entry->length) > bytes.size()) return DR_NEED_IDR;
@@ -128,21 +205,8 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         copied += static_cast<size_t>(entry->length);
     }
     if (copied != bytes.size()) return DR_NEED_IDR;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
-    if (env == nullptr) return DR_NEED_IDR;
-    jbyteArray payload = env->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (payload != nullptr && !bytes.empty()) env->SetByteArrayRegion(payload, 0, static_cast<jsize>(bytes.size()), bytes.data());
-    jint result = DR_NEED_IDR;
-    if (payload != nullptr && !env->ExceptionCheck()) {
-        result = env->CallIntMethod(g_renderer, g_video_submit, payload, unit->frameNumber, unit->frameType,
-                                   static_cast<jlong>(unit->presentationTimeUs), unit->hdrActive ? JNI_TRUE : JNI_FALSE,
-                                   static_cast<jint>(unit->colorspace));
-    }
-    if (payload != nullptr) env->DeleteLocalRef(payload);
-    bool failed = env->ExceptionCheck();
-    finishCallback(env, detach);
-    return failed ? DR_NEED_IDR : result;
+    return g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
+        static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
 }
 
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
@@ -217,11 +281,11 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_connection_started = env->GetMethodID(listenerClass, "onConnectionStarted", "()V");
     g_connection_terminated = env->GetMethodID(listenerClass, "onConnectionTerminated", "(I)V");
     g_status_update = env->GetMethodID(listenerClass, "onStatusUpdate", "(I)V");
-    g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)Z");
+    g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
-    g_video_submit = env->GetMethodID(rendererClass, "submitVideoFrame", "([BIIJZI)I");
+    g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)V");
     g_audio_init = env->GetMethodID(rendererClass, "initAudio", "(IIIIII[B)Z");
     g_audio_start = env->GetMethodID(rendererClass, "startAudio", "()V");
     g_audio_stop = env->GetMethodID(rendererClass, "stopAudio", "()V");
@@ -232,7 +296,7 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (env->ExceptionCheck() || g_stage_starting == nullptr || g_stage_complete == nullptr || g_stage_failed == nullptr ||
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
-        g_video_submit == nullptr || g_audio_init == nullptr || g_audio_start == nullptr || g_audio_stop == nullptr ||
+        g_video_present == nullptr || g_audio_init == nullptr || g_audio_start == nullptr || g_audio_stop == nullptr ||
         g_audio_cleanup == nullptr || g_audio_submit == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         return false;
@@ -306,19 +370,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbStatusUpdate(1);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
-    char videoData[] = {0, 0, 1, 0x65};
-    LENTRY entry{};
-    entry.data = videoData;
-    entry.length = sizeof(videoData);
-    DECODE_UNIT unit{};
-    unit.frameNumber = 7;
-    unit.frameType = FRAME_TYPE_IDR;
-    unit.presentationTimeUs = 123456;
-    unit.fullLength = sizeof(videoData);
-    unit.bufferList = &entry;
-    ok = cbVideoSubmit(&unit) == DR_OK && ok;
+    presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709);
     cbVideoStop();
-    cbVideoCleanup();
     unsigned char mapping[] = {0, 1};
     OPUS_MULTISTREAM_CONFIGURATION opus{};
     opus.sampleRate = 48000;
@@ -335,8 +388,88 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbAudioCleanup();
     cbStageFailed(STAGE_VIDEO_STREAM_INIT, -42);
     cbConnectionTerminated(0);
+    cbVideoCleanup();
     releaseRefs(env);
     return ok ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv* env, jobject, jint codec, jbyteArray sample) {
+    if (sample == nullptr) return nullptr;
+    const jsize length = env->GetArrayLength(sample);
+    if (length <= 0 || length > 32 * 1024 * 1024) return nullptr;
+    std::vector<uint8_t> compressed(static_cast<size_t>(length));
+    env->GetByteArrayRegion(sample, 0, length, reinterpret_cast<jbyte*>(compressed.data()));
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return nullptr;
+    }
+    std::vector<uint8_t> pixels[3];
+    int imageWidth = 0;
+    int imageHeight = 0;
+    uint64_t checksum = 1469598103934665603ULL;
+    bool nonBlack = false;
+    FfmpegVideoDecoder decoder(
+        [&](int width, int height, FfmpegVideoSurface& surface) {
+            if (width != imageWidth || height != imageHeight) {
+                imageWidth = width;
+                imageHeight = height;
+                for (auto& slot : pixels) slot.assign(static_cast<size_t>(width) * height * 4, 0);
+            }
+            surface.rowBytes = width * 4;
+            for (int slot = 0; slot < 3; ++slot) surface.pixels[slot] = reinterpret_cast<uintptr_t>(pixels[slot].data());
+            return true;
+        },
+        [&](int slot, int, int, int, int64_t, bool, int) {
+            if (slot < 0 || slot >= 3) return;
+            const auto& data = pixels[slot];
+            const size_t stride = std::max<size_t>(1, data.size() / 4096);
+            for (size_t index = 0; index < data.size(); index += stride) {
+                checksum = (checksum ^ data[index]) * 1099511628211ULL;
+                if (data[index] != 0) nonBlack = true;
+            }
+        });
+    if (!decoder.open(codec, 320, 180)) return nullptr;
+    const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
+    AVCodecParserContext* parser = av_parser_init(codecId);
+    const AVCodec* parserCodec = avcodec_find_decoder(codecId);
+    AVCodecContext* parserContext = parserCodec == nullptr ? nullptr : avcodec_alloc_context3(parserCodec);
+    if (parser == nullptr || parserContext == nullptr) {
+        if (parser != nullptr) av_parser_close(parser);
+        if (parserContext != nullptr) avcodec_free_context(&parserContext);
+        return nullptr;
+    }
+    int frameNumber = 0;
+    size_t offset = 0;
+    while (offset < compressed.size()) {
+        uint8_t* parsed = nullptr;
+        int parsedLength = 0;
+        const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength,
+            compressed.data() + offset, static_cast<int>(compressed.size() - offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+        if (consumed < 0) break;
+        offset += static_cast<size_t>(consumed);
+        if (parsedLength > 0) {
+            if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
+                               static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
+        }
+        if (consumed == 0 && parsedLength == 0) break;
+    }
+    for (;;) {
+        uint8_t* parsed = nullptr;
+        int parsedLength = 0;
+        const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength, nullptr, 0,
+                                               AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+        if (consumed < 0 || parsedLength == 0) break;
+        if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
+                           static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
+    }
+    av_parser_close(parser);
+    avcodec_free_context(&parserContext);
+    if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || !nonBlack) return nullptr;
+    char result[192]{};
+    std::snprintf(result, sizeof(result), "backend=%s frames=%d size=%dx%d checksum=%016llx",
+                  decoder.backendName().c_str(), decoder.decodedFrameCount(), imageWidth, imageHeight,
+                  static_cast<unsigned long long>(checksum));
+    return env->NewStringUTF(result);
 }
 
 extern "C" JNIEXPORT jint JNICALL

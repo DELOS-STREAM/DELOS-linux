@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+
+struct FfmpegVideoSurface {
+    uintptr_t pixels[3]{};
+    int rowBytes = 0;
+};
+
+/** H.264/HEVC decode with Intel-first VA-API selection and an automatic software fallback. */
+class FfmpegVideoDecoder {
+public:
+    struct Impl;
+    using SurfaceProvider = std::function<bool(int width, int height, FfmpegVideoSurface& surface)>;
+    using FramePresented = std::function<void(int slot, int width, int height, int frameNumber,
+                                               int64_t presentationTimeUs, bool hdr, int colorSpace)>;
+
+    FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented);
+    ~FfmpegVideoDecoder();
+    FfmpegVideoDecoder(const FfmpegVideoDecoder&) = delete;
+    FfmpegVideoDecoder& operator=(const FfmpegVideoDecoder&) = delete;
+
+    bool open(int moonlightVideoFormat, int width, int height);
+    int submit(const uint8_t* data, size_t length, int frameNumber, int frameType,
+               int64_t presentationTimeUs, bool hdr, int colorSpace);
+    int flush();
+    void close();
+
+    bool usingHardware() const;
+    const std::string& backendName() const { return backend; }
+    int decodedFrameCount() const { return framesDecoded; }
+
+private:
+    Impl* impl = nullptr;
+    SurfaceProvider provideSurface;
+    FramePresented presentFrame;
+    std::string backend = "uninitialized";
+    bool hardwareActive = false;
+    int framesDecoded = 0;
+};
