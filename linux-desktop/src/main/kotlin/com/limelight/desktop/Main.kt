@@ -34,6 +34,11 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import com.limelight.desktop.discovery.LinuxHostDiscovery
+import com.limelight.desktop.protocol.LinuxClientIdentity
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.protocol.LinuxHostCertificateStore
+import com.limelight.nvstream.http.PairingManager
+import kotlinx.coroutines.launch
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
@@ -165,6 +170,14 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var screen by remember { mutableStateOf(if (initiallyDevices) DesktopScreen.DEVICES else DesktopScreen.BOOT) }
     var selectedHost by remember { mutableStateOf<com.limelight.desktop.discovery.LinuxDiscoveredHost?>(null) }
     var pin by remember { mutableStateOf("") }
+    var pairMessage by remember { mutableStateOf<String?>(null) }
+    var pairing by remember { mutableStateOf(false) }
+    var appMessage by remember { mutableStateOf<String?>(null) }
+    var loadedApps by remember { mutableStateOf<List<LinuxGameStreamTransport.GameStreamApp>>(emptyList()) }
+    var selectedAppId by remember { mutableStateOf<Int?>(null) }
+    var activeHostTransport by remember { mutableStateOf<LinuxGameStreamTransport?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    val hostCertificates = remember { LinuxHostCertificateStore() }
     var discoveryError by remember { mutableStateOf<String?>(null) }
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
@@ -178,6 +191,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         } else withContext(IO) { discovery.stop() }
     }
     DisposableEffect(discovery) { onDispose { discovery.close() } }
+    DisposableEffect(screen) {
+        onDispose { if (screen == DesktopScreen.PAIR || screen == DesktopScreen.APPS) activeHostTransport?.close() }
+    }
     LaunchedEffect(screen) {
         if (screen != DesktopScreen.BOOT) {
             androidx.compose.runtime.withFrameNanos { }
@@ -198,7 +214,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.BOOT -> if (initiallyDevices) screen = DesktopScreen.BOOT else showHome = false
                     DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
-                    DesktopScreen.PAIR, DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
+                    DesktopScreen.APPS -> screen = DesktopScreen.HOST
                 }
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showNotice = true
             }
@@ -214,7 +231,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.BOOT -> return@onPreviewKeyEvent false
                     DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
-                    DesktopScreen.PAIR, DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
+                    DesktopScreen.APPS -> screen = DesktopScreen.HOST
                 }; true }
             }.onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS)) false
@@ -229,18 +247,69 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 if (screen == DesktopScreen.DEVICES) DevicesDesktopContent(
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
-                    onSelect = { selectedHost = it; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
+                    onSelect = { selectedHost = it; pin = ""; pairMessage = null; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
-                    onApps = { screen = DesktopScreen.APPS }, onBack = { screen = DesktopScreen.DEVICES },
+                    onApps = {
+                        val host = checkNotNull(selectedHost)
+                        screen = DesktopScreen.APPS
+                        appMessage = "Loading the host app list…"
+                        coroutineScope.launch {
+                            val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
+                                pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull())
+                            activeHostTransport = transport
+                            try {
+                                val apps = withContext(IO) {
+                                    val certificate = hostCertificates.load(host) ?: error("Pair with this host before loading its app list")
+                                    transport.setServerCert(certificate)
+                                    transport.serverInfo()
+                                    transport.appList()
+                                }
+                                loadedApps = apps
+                                appMessage = if (apps.isEmpty()) "The paired host returned no launchable apps." else null
+                            } catch (failure: Exception) {
+                                loadedApps = emptyList()
+                                appMessage = failure.message ?: failure.javaClass.simpleName
+                            } finally { transport.close(); if (activeHostTransport === transport) activeHostTransport = null }
+                        }
+                    }, onBack = { screen = DesktopScreen.DEVICES },
                 ) else if (screen == DesktopScreen.PAIR) PairDesktopContent(
                     host = checkNotNull(selectedHost), pin = pin, onPinChange = { pin = it },
-                    onBack = { screen = DesktopScreen.HOST },
+                    status = pairMessage, pairing = pairing,
+                    onPair = {
+                        val host = checkNotNull(selectedHost)
+                        if (!pairing && pin.length == 4) coroutineScope.launch {
+                            pairing = true
+                            pairMessage = "Contacting ${host.name}…"
+                            val enteredPin = pin
+                            val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
+                                pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull())
+                            activeHostTransport = transport
+                            try {
+                                val outcome = withContext(IO) {
+                                    transport.pair(transport.serverInfo(), enteredPin)
+                                }
+                                if (outcome.state == PairingManager.PairState.PAIRED) {
+                                    hostCertificates.save(host, checkNotNull(outcome.serverCertificate) { "The host did not provide a certificate to pin" })
+                                    pairMessage = "Paired with ${host.name}. Open View apps to query its library."
+                                } else pairMessage = when (outcome.state) {
+                                    PairingManager.PairState.PIN_WRONG -> "The host rejected this PIN. Check it and try again."
+                                    PairingManager.PairState.ALREADY_IN_PROGRESS -> "Another pairing request is active on this host."
+                                    else -> "The host did not complete pairing (${outcome.state})."
+                                }
+                            } catch (failure: Exception) {
+                                pairMessage = "Pairing failed: ${failure.message ?: failure.javaClass.simpleName}"
+                            } finally { pairing = false; pin = ""; transport.close(); if (activeHostTransport === transport) activeHostTransport = null }
+                        }
+                    },
+                    onBack = { pin = ""; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
-                    host = checkNotNull(selectedHost), onBack = { screen = DesktopScreen.HOST },
+                    host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
+                    selectedAppId = selectedAppId, onSelectApp = { selectedAppId = it },
+                    onBack = { screen = DesktopScreen.HOST },
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else BootContent(
-                        DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], DelosStrings["firstrun_boot_skip"],
+                        DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",
                         onBegin = { showNotice = false; showHome = true }, onSkip = { screen = DesktopScreen.DEVICES },
                     )
                 if (showNotice) BasicText(

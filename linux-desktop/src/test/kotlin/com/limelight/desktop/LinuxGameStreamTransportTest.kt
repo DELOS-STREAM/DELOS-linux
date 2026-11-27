@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop
+
+import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.protocol.LinuxClientIdentity
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.protocol.LinuxHostCertificateStore
+import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsParameters
+import org.junit.Assert.*
+import org.junit.Test
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
+import java.security.cert.X509Certificate
+import java.security.KeyStore
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+
+class LinuxGameStreamTransportTest {
+    @Test fun clientCertificateAndUniqueIdPersistWithPrivatePermissions() {
+        val directory = Files.createTempDirectory("delos-linux-identity-test")
+        try {
+            val first = LinuxClientIdentity(directory)
+            val certificate = first.clientCertificate
+            val uniqueId = first.uniqueId
+            assertEquals(16, uniqueId.length)
+            assertEquals(uniqueId, LinuxClientIdentity(directory).uniqueId)
+            assertEquals(certificate.serialNumber, LinuxClientIdentity(directory).clientCertificate.serialNumber)
+            assertEquals(certificate.subjectX500Principal, LinuxClientIdentity(directory).clientCertificate.subjectX500Principal)
+            assertEquals(
+                setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+                Files.getPosixFilePermissions(directory.resolve("client.key")),
+            )
+            assertEquals("NVIDIA GameStream Client", certificate.subjectX500Principal.name.substringAfter("CN=").substringBefore(','))
+        } finally { directory.toFile().deleteRecursively() }
+    }
+
+    @Test fun discoversServerInfoOverLoopbackAndBuildsDELOSRequestIdentity() {
+        val captured = java.util.concurrent.atomic.AtomicReference<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/serverinfo") { exchange ->
+            captured.set(exchange.requestURI.toString())
+            val body = "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>47984</HttpsPort><PairStatus>0</PairStatus></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val identityDir = Files.createTempDirectory("delos-linux-transport-test")
+        try {
+            val client = LinuxGameStreamTransport("127.0.0.1", server.address.port, LinuxClientIdentity(identityDir))
+            val info = client.serverInfo()
+            assertEquals(7, client.getServerMajorVersion(info))
+            assertEquals("47984", client.extractXmlString(info, "HttpsPort", true))
+            assertNull(client.extractXmlString(info, "missing", false))
+            assertTrue(captured.get().startsWith("/serverinfo?"))
+            assertTrue(captured.get().contains("devicename=DELOS+Linux"))
+            assertTrue(captured.get().contains("uniqueid="))
+            assertTrue(captured.get().contains("uuid="))
+        } finally {
+            server.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun hostCertificateStoreSurvivesDiscoveredAddressChange() {
+        val root = Files.createTempDirectory("delos-linux-host-cert-test")
+        val identityRoot = Files.createTempDirectory("delos-linux-host-id-test")
+        try {
+            val certificate: X509Certificate = LinuxClientIdentity(identityRoot).clientCertificate
+            val store = LinuxHostCertificateStore(root)
+            val before = LinuxDiscoveredHost("sunshine._nvstream._tcp.local.", 47989, listOf("192.0.2.10"))
+            val after = before.copy(addresses = listOf("192.0.2.11"))
+            store.save(before, certificate)
+            assertEquals(certificate.serialNumber, store.load(after)?.serialNumber)
+        } finally {
+            root.toFile().deleteRecursively()
+            identityRoot.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun usesPinnedMutualTlsAndParsesTheAuthenticatedHostAppList() {
+        val identityDir = Files.createTempDirectory("delos-linux-mtls-test")
+        val identity = LinuxClientIdentity(identityDir)
+        val password = "test-only".toCharArray()
+        val keyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setKeyEntry("server", identity.clientPrivateKey, password, arrayOf(identity.clientCertificate))
+        }
+        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, password) }
+        val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("client", identity.clientCertificate)
+        }
+        val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
+        val serverTls = SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, trustManagers.trustManagers, null) }
+
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = object : HttpsConfigurator(serverTls) {
+            override fun configure(parameters: HttpsParameters) {
+                parameters.setSSLParameters(serverTls.defaultSSLParameters.apply { needClientAuth = true })
+            }
+        }
+        val serverInfo = { port: Int -> "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus></root>" }
+        http.createContext("/serverinfo") { exchange ->
+            val body = serverInfo(https.address.port).toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        https.createContext("/serverinfo") { exchange ->
+            val body = serverInfo(https.address.port).toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        https.createContext("/applist") { exchange ->
+            val body = "<root status_code=\"200\" status_message=\"OK\"><App><AppTitle>DELOS Test Game</AppTitle><UUID>game-uuid</UUID><IDX>0</IDX><ID>42</ID><IsHdrSupported>1</IsHdrSupported></App></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        http.start()
+        https.start()
+        try {
+            val client = LinuxGameStreamTransport("127.0.0.1", http.address.port, identity, pinnedServerCertificate = identity.clientCertificate)
+            client.serverInfo()
+            val app = client.appList().single()
+            assertEquals(42, app.id)
+            assertEquals("DELOS Test Game", app.name)
+            assertEquals("game-uuid", app.uuid)
+            assertTrue(app.hdr)
+        } finally {
+            http.stop(0)
+            https.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun staleHostPinFallsBackToUntrustedServerInfoOnlyForRepair() {
+        val clientDir = Files.createTempDirectory("delos-linux-client-pin-test")
+        val hostDir = Files.createTempDirectory("delos-linux-rotated-host-test")
+        val client = LinuxClientIdentity(clientDir)
+        val newHostIdentity = LinuxClientIdentity(hostDir)
+        val password = "test-only".toCharArray()
+        val keyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setKeyEntry("server", newHostIdentity.clientPrivateKey, password, arrayOf(newHostIdentity.clientCertificate))
+        }
+        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, password) }
+        val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("client", client.clientCertificate)
+        }
+        val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
+        val tls = SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, trustManagers.trustManagers, null) }
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = object : HttpsConfigurator(tls) {
+            override fun configure(parameters: HttpsParameters) {
+                parameters.setSSLParameters(tls.defaultSSLParameters.apply { needClientAuth = true })
+            }
+        }
+        https.createContext("/serverinfo") { exchange ->
+            val body = "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>${https.address.port}</HttpsPort><PairStatus>1</PairStatus></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/serverinfo") { exchange ->
+            val body = "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>${https.address.port}</HttpsPort><PairStatus>0</PairStatus></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        http.start()
+        https.start()
+        try {
+            val transport = LinuxGameStreamTransport("127.0.0.1", http.address.port, client, pinnedServerCertificate = client.clientCertificate)
+            val response = transport.serverInfo()
+            assertEquals("0", transport.extractXmlString(response, "PairStatus", true))
+            assertThrows(IllegalStateException::class.java) { transport.appList() }
+        } finally {
+            http.stop(0)
+            https.stop(0)
+            clientDir.toFile().deleteRecursively()
+            hostDir.toFile().deleteRecursively()
+        }
+    }
+}

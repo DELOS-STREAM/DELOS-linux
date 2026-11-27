@@ -20,6 +20,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.shell.ui.*
 
 /** DELOS shell-style desktop adapter for the original device → pairing → library flow. */
@@ -45,7 +46,7 @@ fun DevicesDesktopContent(
             PillButton("Search again", Symbols.REFRESH, onRefresh, primary = true, initialFocus = hosts.isEmpty())
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("A discovered host is not yet paired. No host credentials or connection are assumed.")
+        FlowFootnote("Host selection does not authenticate or pair automatically.")
     }
 }
 
@@ -60,18 +61,18 @@ fun HostDesktopContent(host: LinuxDiscoveredHost, onPair: () -> Unit, onApps: ()
             PillButton("View apps", Symbols.DESKTOP_APP, onApps)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("Pairing and app-list protocol requests are not connected yet.")
+        FlowFootnote("Pairing and app access use DELOS GameStream protocol. Stream launch is not connected.")
     }
 }
 
 @Composable
-fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, onPinChange: (String) -> Unit, onBack: () -> Unit) {
+fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, onPinChange: (String) -> Unit, status: String?, pairing: Boolean, onPair: () -> Unit, onBack: () -> Unit) {
     val colors = LocalDelosColors.current
     val pinFocus = remember { FocusRequester() }
     LaunchedEffect(host.key) { androidx.compose.runtime.withFrameNanos { }; pinFocus.requestFocus() }
     CenterColumn(gap = 18f) {
         FlowHeading("PAIR WITH PC", host.name)
-        FlowMessage("Enter the PIN shown by the host when pairing is implemented.")
+        FlowMessage("Enter the four-digit PIN shown by ${host.name} to pair this DELOS client.")
         BasicTextField(
             value = pin, onValueChange = { onPinChange(it.filter(Char::isDigit).take(4)) },
             singleLine = true, modifier = Modifier.focusRequester(pinFocus).width(260.px).clip(RoundedCornerShape(18.px))
@@ -79,16 +80,31 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, onPinChange: (Str
             textStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontSize = 30.tpx, fontWeight = FontWeight.SemiBold),
             decorationBox = { inner -> Box(contentAlignment = Alignment.Center) { if (pin.isEmpty()) BasicText("— — — —", style = TextStyle(color = colors.text2, fontFamily = Unbounded, fontSize = 30.tpx)); inner() } },
         )
-        FlowMessage("Pairing transport is not connected. The PIN is kept only in this screen and is not sent or stored.")
-        PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
+        FlowMessage("DELOS certificate-based GameStream pairing. The PIN is held in memory for this request only.")
+        if (status != null) FlowMessage(status)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
+            PillButton(if (pairing) "Pairing…" else "Pair", Symbols.DIALPAD, onPair, primary = true)
+            PillButton("Back to PC", Symbols.ARROW_BACK, onBack)
+        }
     }
 }
 
 @Composable
-fun AppsDesktopContent(host: LinuxDiscoveredHost, onBack: () -> Unit) {
+fun AppsDesktopContent(
+    host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
+    selectedAppId: Int?, onSelectApp: (Int) -> Unit, onBack: () -> Unit,
+) {
     CenterColumn(gap = 18f) {
         FlowHeading("GAME LIBRARY", host.name)
-        FlowMessage("No app list is available yet. DELOS host app enumeration and authenticated session state are not connected.")
+        if (status != null) FlowMessage(status)
+        apps.forEachIndexed { index, app ->
+            PillButton(
+                "${app.name}  ·  ${app.id}${if (app.hdr) "  ·  HDR" else ""}", Symbols.GAMEPAD_BUTTONS,
+                { onSelectApp(app.id) }, Modifier.fillMaxWidth(.76f),
+                primary = app.id == selectedAppId, initialFocus = index == 0,
+            )
+        }
+        if (selectedAppId != null) FlowFootnote("App selected. Session launch and stream negotiation are not connected yet.")
         PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
     }
 }

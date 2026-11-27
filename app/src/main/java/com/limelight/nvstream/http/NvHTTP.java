@@ -63,7 +63,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 
-public class NvHTTP {
+public class NvHTTP implements PairingTransport {
     private String uniqueId;
     private String deviceName;
     private PairingManager pm;
@@ -90,7 +90,8 @@ public class NvHTTP {
     private X509KeyManager keyManager;
     private X509Certificate serverCert;
 
-    void setServerCert(X509Certificate serverCert) {
+    @Override
+    public void setServerCert(X509Certificate serverCert) {
         this.serverCert = serverCert;
     }
 
@@ -266,6 +267,11 @@ public class NvHTTP {
 
     static String getXmlString(String str, String tagname, boolean throwIfMissing) throws XmlPullParserException, IOException {
         return getXmlString(new StringReader(str), tagname, throwIfMissing);
+    }
+
+    @Override
+    public String extractXmlString(String response, String tag, boolean required) throws XmlPullParserException, IOException {
+        return getXmlString(response, tag, required);
     }
 
     static List<String> getXmlArray(Reader r, String tagname, boolean throwIfMissing) throws XmlPullParserException, IOException {
@@ -833,12 +839,14 @@ public class NvHTTP {
         }
     }
 
-    String executePairingCommand(String additionalArguments, boolean enableReadTimeout) throws HostHttpResponseException, IOException {
+    @Override
+    public String executePairingCommand(String additionalArguments, boolean enableReadTimeout) throws HostHttpResponseException, IOException {
         return openHttpConnectionToString(enableReadTimeout ? httpClientLongConnectTimeout : httpClientLongConnectNoReadTimeout,
                 baseUrlHttp, "pair", "updateState=1&" + additionalArguments);
     }
 
-    String executePairingChallenge() throws HostHttpResponseException, IOException {
+    @Override
+    public String executePairingChallenge() throws HostHttpResponseException, IOException {
         return openHttpConnectionToString(httpClientLongConnectTimeout, getHttpsUrl(true),
                 "pair", "updateState=1&phrase=pairchallenge");
     }

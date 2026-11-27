@@ -6,14 +6,14 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-27)
 
-The independent Compose Desktop build now includes the original boot screen, a
-fixture-backed home/library preview, and a DELOS-styled device → selected host →
-PIN pairing scaffold → app-list scaffold. The live Devices screen starts the
-existing GameStream mDNS adapter and lists discovered service names, IP
-addresses and ports. Pairing and app enumeration are not connected. Linux
-profile/appearance storage, SDL2 controller support, and a JNI bridge to
-Moonlight common are also present. This remains an explicitly labelled **UI
-preview**, not a complete streaming client. The original Android app is retained.
+The independent Compose Desktop build includes the original boot screen, a
+fixture-backed home/library preview, live GameStream mDNS host listing, shared
+DELOS PIN/certificate pairing, Linux client identity and pinned mutual TLS, and
+authenticated host app-list retrieval. Host apps can be selected in the DELOS
+screen; game launch and streaming remain disconnected. Linux profile/appearance
+storage, SDL2 controller support, and a JNI bridge to Moonlight common are also
+present. This is a **Linux port in development**, not a complete streaming
+client. The original Android app is retained.
 
 ## Completed work
 
@@ -71,10 +71,19 @@ preview**, not a complete streaming client. The original Android app is retained
   `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
   discovery with screen lifecycle, supports refresh, and lists resolved names,
   IPs and ports. Selecting a host opens a DELOS-styled host action screen,
-  four-digit PIN-entry scaffold and host-specific app-list scaffold. Discovery
-  errors and the empty-network state are visible. PIN input stays in screen
-  state; it is not saved or sent. Certificate pairing and app enumeration remain
-  unwired.
+  four-digit PIN screen and host-specific app list. Discovery errors and the
+  empty-network state are visible.
+- Extracted the original `PairingManager` protocol's transport boundary into
+  `PairingTransport`; Android `NvHTTP` implements it, and Linux compiles and
+  calls that same DELOS pairing state machine. Linux creates a persistent RSA
+  client certificate/private key and stable 16-hex client ID under the XDG
+  configuration directory, with owner-only permissions.
+- Added Linux GameStream HTTP and pinned mutual-TLS transport. It queries
+  `/serverinfo`, pins the host certificate for HTTPS trust and hostname checks,
+  presents the client certificate, runs the original DELOS PIN challenge, stores
+  the paired host certificate privately, and parses authenticated `/applist`
+  entries. Network requests run off the UI thread and disconnect on leaving
+  Pair or Apps. Selecting an app is UI-only until launch/session setup is wired.
 - Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
   `libmoonlight-common-c.so`. The bridge calls real `LiGetStageName`,
   `LiGetLaunchUrlQueryParameters` and `LiGetMillis` exports. `--core-smoke`
@@ -124,6 +133,10 @@ preview**, not a complete streaming client. The original Android app is retained
 11. Preserve SGSR shaders and licensing. Spatial SGSR and the existing video
    reconstruction modes need independent Linux GPU tests; ordinary temporal
    game SGSR inputs are not available from a decoded stream.
+12. Pairing remains the original Android `PairingManager`, using a small shared
+   `PairingTransport` interface. Android `NvHTTP` remains its own transport;
+   Linux uses `HttpURLConnection`, XDG identity files, client-certificate TLS,
+   and exact server-certificate pinning.
 
 ## Build and preview commands
 
@@ -151,8 +164,9 @@ preview. F11 toggles full screen. Keyboard focus, Enter/Space and pointer clicks
 exercise the boot pills; Get started opens the fixture-backed home preview, and
 the second boot action opens live device discovery. Discovery runs only in the
 windowed UI; headless `--render` output is deterministic and shows the offline
-empty state. Selecting a host opens Pair/View apps scaffolds that do not claim
-completed pairing or app enumeration. Escape and controller Back navigate back.
+empty state. Selecting a host opens the shared DELOS PIN pairing path and, after
+pairing, the host's actual app list. Escape and controller Back navigate back
+and disconnect outstanding requests. App selection does not launch a stream.
 `--controller-smoke` loads SDL2, initializes and polls the native adapter without
 opening a graphical window; it reports the count of connected mapped controllers.
 
@@ -171,7 +185,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 50 tests: desktop preview 9 (including discovered-host keyboard selection, Pair and apps/back navigation), profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 55 tests: desktop preview 9, GameStream transport 5, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -181,6 +195,9 @@ until ported. All eight original palette identifiers are accepted.
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
+| Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
+| Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
+| Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
 | Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
@@ -211,10 +228,10 @@ behavior and isolated preview storage.
 - SDL2 D-pad/stick/button event plumbing and rumble API compile; physical Xbox
   input, button mapping, hotplug and rumble are not hardware-tested. Streaming
   input is not connected to Moonlight's input protocol.
-- Linux GameStream mDNS discovery is wired to the live Devices screen, but live
-  LAN discovery and host selection have not been exercised. Certificate-backed
-  pairing, PIN exchange, persisted host identity and app enumeration are not
-  implemented; current selected-host/PIN/app screens are scaffolding only.
+- Linux GameStream mDNS starts cleanly, but this LAN advertised no host; host
+  selection, PIN exchange, and app-list retrieval have not been exercised
+  against a real PC. Pairing/TLS/app retrieval are covered by shared-source
+  compilation and local protocol tests only.
 - Moonlight JNI currently wraps utility APIs only; no `LiStartConnection` lifecycle,
   decoder/render callbacks or native PyroWave session path is wired yet.
 - No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
@@ -238,11 +255,11 @@ behavior and isolated preview storage.
    add profile UI using the original screens and avatar assets.
 3. Replace the adapted library preview with the shared Android home/library
    screen by extracting repository/resource/artwork interfaces incrementally.
-4. Extract the original Android `PairPcScreen`/`PinScreen` repositories and
-   certificate-pairing behavior behind Linux-compatible host/pairing interfaces;
-   exercise it against a real host when available.
-5. Port host app enumeration and replace the fixture-backed home library with
-   real per-host apps/artwork through extracted DELOS repository boundaries.
+4. Validate the shared pairing state machine against a real GameStream PC and
+   fix any server compatibility differences observed.
+5. Replace the fixture-backed home library with real per-host apps/artwork
+   through extracted DELOS repository boundaries; profile per-host selection and
+   game settings still need UI integration.
 6. Complete JNI session lifecycle and callbacks around `LiStartConnection`, then
    add the existing PyroWave decoder path. Do not report a stream until one is
    successfully launched and stopped against a real host.

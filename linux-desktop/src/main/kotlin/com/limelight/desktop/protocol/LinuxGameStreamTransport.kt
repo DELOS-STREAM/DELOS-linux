@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.protocol
+
+import com.limelight.nvstream.http.LimelightCryptoProvider
+import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.PairingTransport
+import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.cert.X509v3CertificateBuilder
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.openssl.jcajce.JcaPEMWriter
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.xmlpull.v1.XmlPullParserException
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.Proxy
+import java.net.URI
+import java.net.URLEncoder
+import java.net.HttpURLConnection
+import java.nio.charset.StandardCharsets
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.attribute.PosixFilePermission
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.SecureRandom
+import java.security.cert.CertificateFactory
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Base64
+import java.util.Date
+import java.util.UUID
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.KeyManager
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509KeyManager
+import javax.net.ssl.X509TrustManager
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.XMLConstants
+
+/** Persistent DELOS client identity, compatible with the certificate material used by Android. */
+class LinuxClientIdentity(directory: Path = defaultIdentityDirectory()) : LimelightCryptoProvider {
+    private val root = directory.toAbsolutePath().normalize()
+    private val certPath = root.resolve("client.crt")
+    private val keyPath = root.resolve("client.key")
+    private val uniqueIdPath = root.resolve("uniqueid")
+    private val identity by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadOrCreate() }
+    val uniqueId: String by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { loadOrCreateUniqueId() }
+
+    override fun getClientCertificate(): X509Certificate = identity.certificate
+    override fun getClientPrivateKey(): PrivateKey = identity.privateKey
+    override fun getPemEncodedClientCertificate(): ByteArray = identity.pemCertificate
+    override fun encodeBase64String(data: ByteArray): String = Base64.getEncoder().encodeToString(data)
+
+    private data class Material(val certificate: X509Certificate, val privateKey: PrivateKey, val pemCertificate: ByteArray)
+
+    private fun loadOrCreate(): Material {
+        Files.createDirectories(root)
+        restrict(root, DIRECTORY_PERMISSIONS)
+        if (Files.exists(certPath) && Files.exists(keyPath)) {
+            val pem = Files.readAllBytes(certPath)
+            val certificate = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(pem)) as X509Certificate
+            val key = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(Files.readAllBytes(keyPath)))
+            return Material(certificate, key, pem)
+        }
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val now = Date()
+        val expiry = Date(now.time + 20L * 365 * 24 * 60 * 60 * 1000)
+        val signer = JcaContentSignerBuilder("SHA256withRSA").build(pair.private)
+        val name = X500Name("CN=NVIDIA GameStream Client")
+        val serial = java.math.BigInteger(1, ByteArray(8).also(SecureRandom()::nextBytes))
+        val holder = X509v3CertificateBuilder(name, serial, now, expiry, name, SubjectPublicKeyInfo.getInstance(pair.public.encoded)).build(signer)
+        val certificate = JcaX509CertificateConverter().getCertificate(holder)
+        val pem = java.io.StringWriter().also { JcaPEMWriter(it).use { writer -> writer.writeObject(certificate) } }.toString().replace("\r", "").toByteArray(StandardCharsets.US_ASCII)
+        storeAtomic(certPath, pem)
+        storeAtomic(keyPath, pair.private.encoded)
+        return Material(certificate, pair.private, pem)
+    }
+
+    private fun loadOrCreateUniqueId(): String {
+        Files.createDirectories(root)
+        restrict(root, DIRECTORY_PERMISSIONS)
+        if (Files.exists(uniqueIdPath)) {
+            val loaded = Files.readString(uniqueIdPath).trim()
+            require(loaded.matches(Regex("[0-9A-Fa-f]{16}"))) { "Stored DELOS client id is invalid" }
+            return loaded
+        }
+        val bytes = ByteArray(8).also(SecureRandom()::nextBytes)
+        val generated = bytes.joinToString("") { "%02x".format(it) }
+        storeAtomic(uniqueIdPath, generated.toByteArray(StandardCharsets.US_ASCII))
+        return generated
+    }
+
+    private fun storeAtomic(destination: Path, bytes: ByteArray) {
+        val temporary = Files.createTempFile(root, ".delos-identity-", ".tmp")
+        try {
+            restrict(temporary, FILE_PERMISSIONS)
+            FileChannel.open(temporary, java.nio.file.StandardOpenOption.WRITE).use { channel ->
+                val buffer = ByteBuffer.wrap(bytes)
+                while (buffer.hasRemaining()) channel.write(buffer)
+                channel.force(true)
+            }
+            try { Files.move(temporary, destination, ATOMIC_MOVE, REPLACE_EXISTING) }
+            catch (_: java.nio.file.AtomicMoveNotSupportedException) { Files.move(temporary, destination, REPLACE_EXISTING) }
+            restrict(destination, FILE_PERMISSIONS)
+        } finally { Files.deleteIfExists(temporary) }
+    }
+
+    private fun restrict(path: Path, permissions: Set<PosixFilePermission>) {
+        runCatching { Files.setPosixFilePermissions(path, permissions) }
+    }
+
+    companion object {
+        private val DIRECTORY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+        private val FILE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+        fun defaultIdentityDirectory(): Path = Path.of(System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: Path.of(System.getProperty("user.home"), ".config").toString(), "delos", "identity")
+    }
+}
+
+/** HTTP and pinned-certificate TLS transport for the shared DELOS GameStream pairing state machine. */
+class LinuxGameStreamTransport(
+    private val address: String,
+    private val httpPort: Int,
+    private val identity: LinuxClientIdentity,
+    private val deviceName: String = "DELOS Linux",
+    pinnedServerCertificate: X509Certificate? = null,
+) : PairingTransport, AutoCloseable {
+    @Volatile private var serverCertificate: X509Certificate? = pinnedServerCertificate
+    @Volatile private var httpsPort: Int = 0
+    @Volatile private var activeConnection: HttpURLConnection? = null
+    @Volatile private var closed = false
+    private val connectionLock = Any()
+
+    init { require(httpPort in 1..65535) }
+
+    fun serverInfo(): String {
+        val response = request("http", httpPort, "serverinfo", null, readTimeoutMs = 7000)
+        httpsPort = runCatching { checkNotNull(extractXmlString(response, "HttpsPort", true)).toInt() }.getOrDefault(47984)
+        require(httpsPort in 1..65535) { "Host advertised an invalid HTTPS port" }
+        if (serverCertificate == null) return response
+        return try { request("https", httpsPort, "serverinfo", null, 7000) }
+        catch (failure: SSLHandshakeException) {
+            val certificateMismatch = generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }
+            if (!certificateMismatch) throw failure
+            // Match DELOS NvHTTP: HTTP serverinfo may indicate that the stored host pin needs re-pairing,
+            // but it never replaces the saved pin. PairingManager verifies the new certificate itself.
+            serverCertificate = null
+            response
+        }
+    }
+
+    data class PairingOutcome(val state: PairingManager.PairState, val serverCertificate: X509Certificate?)
+
+    fun pair(serverInfo: String, pin: String): PairingOutcome {
+        require(pin.matches(Regex("[0-9]{4}"))) { "Pairing PIN must contain four digits" }
+        if (serverCertificate != null && extractXmlString(serverInfo, "PairStatus", false) == "1") {
+            return PairingOutcome(PairingManager.PairState.PAIRED, serverCertificate)
+        }
+        val manager = PairingManager(this, identity)
+        return PairingOutcome(manager.pair(serverInfo, pin, null), manager.pairedCert)
+    }
+
+    data class GameStreamApp(val id: Int, val index: Int, val name: String, val uuid: String, val hdr: Boolean)
+
+    fun appList(): List<GameStreamApp> {
+        check(serverCertificate != null) { "This host has no saved DELOS pairing certificate" }
+        val xml = request("https", requireHttpsPort(), "applist", null, 7000)
+        val root = parseResponseXml(xml)
+        val entries = root.getElementsByTagName("App")
+        return (0 until entries.length).mapNotNull { index ->
+            val app = entries.item(index) as? org.w3c.dom.Element ?: return@mapNotNull null
+            fun text(tag: String): String? = app.getElementsByTagName(tag).item(0)?.textContent
+            val id = text("ID")?.toIntOrNull() ?: return@mapNotNull null
+            GameStreamApp(id, text("IDX")?.toIntOrNull() ?: index, text("AppTitle").orEmpty(), text("UUID").orEmpty(), text("IsHdrSupported") == "1")
+        }
+    }
+
+    override fun getServerMajorVersion(serverInfo: String): Int = checkNotNull(extractXmlString(serverInfo, "appversion", true)).substringBefore('.').toInt()
+    override fun extractXmlString(response: String, tag: String, required: Boolean): String? {
+        try {
+            val root = parseResponseXml(response)
+            val nodes = root.getElementsByTagName(tag)
+            if (nodes.length > 0) return nodes.item(0).textContent
+            if (!required) return null
+            throw XmlPullParserException("Missing mandatory field in host response: $tag")
+        } catch (failure: XmlPullParserException) { throw failure }
+        catch (failure: IOException) { throw failure }
+        catch (failure: Exception) { throw XmlPullParserException("Invalid GameStream XML: ${failure.message}") }
+    }
+
+    private fun parseXml(response: String): org.w3c.dom.Element {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        }
+        return factory.newDocumentBuilder().parse(ByteArrayInputStream(response.toByteArray(StandardCharsets.UTF_8))).documentElement
+    }
+
+    private fun parseResponseXml(response: String): org.w3c.dom.Element = parseXml(response).also { root ->
+        if (root.tagName == "root") {
+            val status = root.getAttribute("status_code").toLongOrNull()?.toInt()
+                ?: throw IOException("GameStream host response has no valid status code")
+            if (status != 200) throw IOException("GameStream host returned status $status")
+        }
+    }
+
+    override fun setServerCert(certificate: X509Certificate) { serverCertificate = certificate }
+
+    override fun executePairingCommand(arguments: String, enableReadTimeout: Boolean): String {
+        val scheme = if (serverCertificate == null) "http" else "https"
+        val port = if (scheme == "http") httpPort else requireHttpsPort()
+        return request(scheme, port, "pair", "updateState=1&$arguments", if (enableReadTimeout) 7000 else 0)
+    }
+
+    override fun executePairingChallenge(): String = request("https", requireHttpsPort(), "pair", "updateState=1&phrase=pairchallenge", 7000)
+    override fun unpair() { request("http", httpPort, "unpair", null, 7000) }
+
+    /** Disconnects an in-flight blocking request when the user leaves the pairing/app screen. */
+    override fun close() {
+        synchronized(connectionLock) {
+            closed = true
+            activeConnection?.disconnect()
+        }
+    }
+
+    private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
+
+    private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String {
+        val query = buildList {
+            if (!arguments.isNullOrEmpty()) add(arguments)
+            add("devicename=${encode(deviceName)}")
+            add("uniqueid=${identity.uniqueId}")
+            add("uuid=${UUID.randomUUID()}")
+        }.joinToString("&")
+        val uri = URI(scheme, null, address, port, "/$path", query, null)
+        val connection = uri.toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        connection.connectTimeout = 3000
+        connection.readTimeout = readTimeoutMs
+        connection.instanceFollowRedirects = false
+        connection.setRequestProperty("Connection", "close")
+        if (connection is HttpsURLConnection) {
+            val pinned = checkNotNull(serverCertificate) { "The host certificate is not pinned" }
+            connection.sslSocketFactory = createTlsContext(pinned).socketFactory
+            connection.hostnameVerifier = HostnameVerifier { _, session ->
+                runCatching { session.peerCertificates.firstOrNull() == pinned }.getOrDefault(false)
+            }
+        }
+        synchronized(connectionLock) {
+            if (closed) throw IOException("GameStream request was cancelled")
+            activeConnection = connection
+        }
+        try {
+            val status = connection.responseCode
+            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
+            if (status !in 200..299) throw IOException("GameStream $path request failed with HTTP $status")
+            return body
+        } finally {
+            synchronized(connectionLock) { if (activeConnection === connection) activeConnection = null }
+            connection.disconnect()
+        }
+    }
+
+    private fun createTlsContext(pinned: X509Certificate): SSLContext {
+        val keyManager = object : X509KeyManager {
+            override fun getClientAliases(keyType: String?, issuers: Array<out java.security.Principal>?): Array<String> = arrayOf(CLIENT_ALIAS)
+            override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out java.security.Principal>?, socket: java.net.Socket?): String = CLIENT_ALIAS
+            override fun getCertificateChain(alias: String?): Array<X509Certificate> = arrayOf(identity.getClientCertificate())
+            override fun getPrivateKey(alias: String?): PrivateKey = identity.getClientPrivateKey()
+            override fun getServerAliases(keyType: String?, issuers: Array<out java.security.Principal>?): Array<String>? = null
+            override fun chooseServerAlias(keyType: String?, issuers: Array<out java.security.Principal>?, socket: java.net.Socket?): String? = null
+        }
+        val trustManager = object : X509TrustManager {
+            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf(pinned)
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw CertificateException("Client trust is not used")
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                if (chain.isNullOrEmpty() || chain[0] != pinned) throw CertificateException("GameStream host certificate does not match the paired certificate")
+            }
+        }
+        return SSLContext.getInstance("TLS").apply { init(arrayOf<KeyManager>(keyManager), arrayOf(trustManager), SecureRandom()) }
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    companion object { private const val CLIENT_ALIAS = "DELOS-RSA" }
+}
+
+/** Per-discovered-service certificate pin store, keyed by a non-reversible stable service digest. */
+class LinuxHostCertificateStore(directory: Path = LinuxClientIdentity.defaultIdentityDirectory().parent.resolve("hosts")) {
+    private val root = directory.toAbsolutePath().normalize()
+    fun save(host: LinuxDiscoveredHost, certificate: X509Certificate) {
+        Files.createDirectories(root)
+        runCatching { Files.setPosixFilePermissions(root, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)) }
+        val path = root.resolve("${key(host)}.crt")
+        val tmp = Files.createTempFile(root, ".host-cert-", ".tmp")
+        try {
+            runCatching { Files.setPosixFilePermissions(tmp, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)) }
+            FileChannel.open(tmp, java.nio.file.StandardOpenOption.WRITE).use { channel ->
+                val buffer = ByteBuffer.wrap(certificate.encoded)
+                while (buffer.hasRemaining()) channel.write(buffer)
+                channel.force(true)
+            }
+            try { Files.move(tmp, path, ATOMIC_MOVE, REPLACE_EXISTING) }
+            catch (_: java.nio.file.AtomicMoveNotSupportedException) { Files.move(tmp, path, REPLACE_EXISTING) }
+        } finally { Files.deleteIfExists(tmp) }
+    }
+    fun load(host: LinuxDiscoveredHost): X509Certificate? {
+        val path = root.resolve("${key(host)}.crt")
+        if (!Files.exists(path)) return null
+        return CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(Files.readAllBytes(path))) as X509Certificate
+    }
+    private fun key(host: LinuxDiscoveredHost): String = MessageDigest.getInstance("SHA-256").digest("${host.name.lowercase()}:${host.port}".toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
+}

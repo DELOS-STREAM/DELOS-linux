@@ -27,11 +27,15 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
             "com/limelight/shell/screens/BootContent.kt",
             "com/limelight/shell/screens/HomeCompactLayout.kt",
             "com/limelight/shell/screens/HomeStandardInfo.kt",
+            "com/limelight/nvstream/http/PairingTransport.java",
+            "com/limelight/nvstream/http/PairingManager.java",
+            "com/limelight/nvstream/http/LimelightCryptoProvider.java",
         )
     }
     into(layout.buildDirectory.dir("generated/delos"))
 }
 kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
+sourceSets.main { java.srcDir(syncDelosSources.map { it.destinationDir }) }
 tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
 
 val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
@@ -51,6 +55,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
     implementation("org.jmdns:jmdns:3.6.5")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
+    implementation("xmlpull:xmlpull:1.1.3.1")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
