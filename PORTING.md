@@ -207,7 +207,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
-| Paired `/launch` loopback test | PASS: validated settings and fresh remote-input key sent over pinned mutual TLS; RTSP URL returned by local host; no real game was launched |
+| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; a different already-running app is refused; RTSP URL returned by local host; no real game was launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
@@ -243,6 +243,9 @@ behavior and isolated preview storage.
   selection, PIN exchange, and app-list retrieval have not been exercised
   against a real PC. Pairing/TLS/app retrieval are covered by shared-source
   compilation and local protocol tests only.
+- Session setup currently refuses to switch away from a different running host
+  app; Android DELOS stops that app before launching the selection. Implement a
+  matching explicit stop/switch path before claiming full app-launch parity.
 - Session preparation now reaches the original paired `/launch` or `/resume`
   endpoint, but Moonlight JNI still wraps utility APIs only; no `LiStartConnection`
   lifecycle, decoder/render callbacks or native PyroWave session path is wired.

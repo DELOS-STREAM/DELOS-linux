@@ -15,6 +15,7 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
+import java.util.concurrent.atomic.AtomicInteger
 import java.security.cert.X509Certificate
 import java.security.KeyStore
 import javax.net.ssl.KeyManagerFactory
@@ -102,12 +103,17 @@ class LinuxGameStreamTransportTest {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val launchRequest = java.util.concurrent.atomic.AtomicReference<String>()
+        val resumeRequest = java.util.concurrent.atomic.AtomicReference<String>()
+        val runningAppId = AtomicInteger(0)
         https.httpsConfigurator = object : HttpsConfigurator(serverTls) {
             override fun configure(parameters: HttpsParameters) {
                 parameters.setSSLParameters(serverTls.defaultSSLParameters.apply { needClientAuth = true })
             }
         }
-        val serverInfo = { port: Int -> "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus></root>" }
+        val serverInfo = { port: Int ->
+            val current = runningAppId.get()
+            "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus><state>${if (current == 0) "ONLINE" else "APP_SERVER_BUSY"}</state><currentgame>$current</currentgame><currentgameuuid>${if (current == 42) "game-uuid" else ""}</currentgameuuid></root>"
+        }
         http.createContext("/serverinfo") { exchange ->
             val body = serverInfo(https.address.port).toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -126,6 +132,12 @@ class LinuxGameStreamTransportTest {
         https.createContext("/launch") { exchange ->
             launchRequest.set(exchange.requestURI.toString())
             val body = "<root status_code=\"200\" status_message=\"OK\"><gamesession>1</gamesession><sessionUrl0>rtsp://127.0.0.1/session/1</sessionUrl0></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        https.createContext("/resume") { exchange ->
+            resumeRequest.set(exchange.requestURI.toString())
+            val body = "<root status_code=\"200\" status_message=\"OK\"><resume>1</resume><sessionUrl0>rtsp://127.0.0.1/session/1</sessionUrl0></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
@@ -152,6 +164,11 @@ class LinuxGameStreamTransportTest {
             assertTrue(launchRequest.get().contains("mode=1920x1080x60"))
             assertTrue(launchRequest.get().contains("gcpersist=1"))
             assertTrue(launchRequest.get().contains("corever=1"))
+            runningAppId.set(42)
+            assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(), "").verb)
+            assertTrue(resumeRequest.get().contains("appid=42"))
+            runningAppId.set(99)
+            assertThrows(java.io.IOException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
         } finally {
             http.stop(0)
             https.stop(0)
