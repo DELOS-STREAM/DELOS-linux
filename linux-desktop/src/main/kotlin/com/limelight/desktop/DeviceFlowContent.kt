@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.shell.ui.*
 
 /** DELOS shell-style desktop adapter for the original device → pairing → library flow. */
@@ -61,7 +62,7 @@ fun HostDesktopContent(host: LinuxDiscoveredHost, onPair: () -> Unit, onApps: ()
             PillButton("View apps", Symbols.DESKTOP_APP, onApps)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("Pairing and app access use DELOS GameStream protocol. Video and audio streaming are still in development.")
+        FlowFootnote("Pairing and app access use DELOS GameStream protocol. Select a paired app to prepare a native session.")
     }
 }
 
@@ -92,7 +93,7 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, onPinChange: (Str
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, onSelectApp: (Int) -> Unit, onBack: () -> Unit,
+    selectedAppId: Int?, onSelectApp: (Int) -> Unit, onLaunch: () -> Unit, onBack: () -> Unit,
 ) {
     CenterColumn(gap = 18f) {
         FlowHeading("GAME LIBRARY", host.name)
@@ -104,8 +105,29 @@ fun AppsDesktopContent(
                 primary = app.id == selectedAppId, initialFocus = index == 0,
             )
         }
-        if (selectedAppId != null) FlowFootnote("App selected. The paired session request is implemented; video and audio output are still in development.")
+        if (selectedAppId != null) {
+            PillButton("Launch ${apps.firstOrNull { it.id == selectedAppId }?.name.orEmpty()}", Symbols.PLAY_ARROW, onLaunch, primary = true)
+            FlowFootnote("Prepares a native DELOS GameStream session with FFmpeg video and Opus audio output.")
+        }
         PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
+    }
+}
+
+@Composable
+fun StreamDesktopContent(renderer: FfmpegVideoRenderer?, status: String, onDisconnect: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (renderer != null) {
+            com.limelight.desktop.GameStreamVideoSurface(renderer, Modifier.weight(1f).fillMaxWidth())
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BasicText("PREPARING VIDEO OUTPUT", style = TextStyle(color = Color.White, fontFamily = Unbounded, fontSize = 21.tpx))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.px, vertical = 12.px), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(status, style = TextStyle(color = Color.White.copy(alpha = .78f), fontFamily = Figtree, fontSize = 15.tpx))
+            PillButton("Disconnect", Symbols.POWER_SETTINGS_NEW, onDisconnect, primary = true)
+        }
     }
 }
 

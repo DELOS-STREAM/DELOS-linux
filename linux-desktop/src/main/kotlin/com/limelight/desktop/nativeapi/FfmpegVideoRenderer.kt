@@ -20,7 +20,7 @@ data class PresentedVideoFrame(
     val colorSpace: Int,
 )
 
-/** Triple-buffered Skia raster target for FFmpeg's BGRA output. Audio remains intentionally unavailable. */
+/** Triple-buffered Skia raster target for FFmpeg's BGRA output. Native audio is decoded and played separately. */
 class FfmpegVideoRenderer : NativeStreamRenderer {
     private data class Slot(val bitmap: Bitmap, val image: ImageBitmap)
 
@@ -79,10 +79,4 @@ class FfmpegVideoRenderer : NativeStreamRenderer {
         mutableFrame.value = PresentedVideoFrame(target.image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace)
     }
 
-    /** No silent audio sink: native connection setup fails until a real Linux audio renderer is supplied. */
-    override fun initAudio(audioConfiguration: Int, sampleRate: Int, channels: Int, streams: Int, coupledStreams: Int, samplesPerFrame: Int, mapping: ByteArray): Boolean = false
-    override fun startAudio() = Unit
-    override fun stopAudio() = Unit
-    override fun cleanupAudio() = Unit
-    override fun submitAudioSample(data: ByteArray) = Unit
 }

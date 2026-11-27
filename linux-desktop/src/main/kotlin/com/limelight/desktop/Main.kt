@@ -22,6 +22,9 @@ import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.storage.LinuxProfileStore
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
+import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.NativeConnectionListener
+import com.limelight.desktop.protocol.LinuxStreamRequest
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.nio.file.Path
@@ -40,6 +43,8 @@ import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxHostCertificateStore
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicReference
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
@@ -116,6 +121,11 @@ fun main(args: Array<String>) {
         println("PASS: FFmpeg decoded local ${args[1].uppercase()} sample $result")
         return
     }
+    if ("--audio-smoke" in args) {
+        require(args.size == 1) { "Usage: --audio-smoke" }
+        println("PASS: generated Opus decoder smoke ${NativeMoonlightCore.audioSmoke()}")
+        return
+    }
     if ("--discovery-smoke" in args) {
         val discovery = LinuxHostDiscovery()
         try {
@@ -126,7 +136,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --connection-smoke --video-smoke h264|hevc FILE --discovery-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke")
         return
     }
     var options = DesktopOptions.parse(args)
@@ -158,7 +168,7 @@ fun main(args: Array<String>) {
         val firstFrame = remember { CompletableDeferred<Unit>() }
         val state = rememberWindowState(width = options.width.dp, height = options.height.dp,
             placement = if (options.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating)
-        Window(onCloseRequest = ::exitApplication, title = "DELOS 1.3.3 — Linux UI preview", state = state,
+        Window(onCloseRequest = ::exitApplication, title = "DELOS 1.3.3 — Linux", state = state,
             onPreviewKeyEvent = {
                 if (it.key == Key.F11 && it.type == KeyEventType.KeyDown) {
                     state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
@@ -194,8 +204,22 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var loadedApps by remember { mutableStateOf<List<LinuxGameStreamTransport.GameStreamApp>>(emptyList()) }
     var selectedAppId by remember { mutableStateOf<Int?>(null) }
     var activeHostTransport by remember { mutableStateOf<LinuxGameStreamTransport?>(null) }
+    var streamRenderer by remember { mutableStateOf<FfmpegVideoRenderer?>(null) }
+    val streamStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("Preparing the GameStream session…") }
+    val visibleStreamStatus by streamStatus.collectAsState()
+    val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
+    var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
     val hostCertificates = remember { LinuxHostCertificateStore() }
+    fun disconnectStream() {
+        streamJob?.cancel()
+        coroutineScope.launch(IO) {
+            nativeConnection.getAndSet(null)?.close()
+            streamRenderer?.cleanupVideo()
+            streamRenderer = null
+            withContext(Dispatchers.Main) { screen = DesktopScreen.APPS }
+        }
+    }
     var discoveryError by remember { mutableStateOf<String?>(null) }
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
@@ -209,6 +233,13 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         } else withContext(IO) { discovery.stop() }
     }
     DisposableEffect(discovery) { onDispose { discovery.close() } }
+    DisposableEffect(nativeConnection) {
+        onDispose {
+            streamJob?.cancel()
+            runCatching { nativeConnection.getAndSet(null)?.close() }
+            runCatching { streamRenderer?.cleanupVideo() }
+        }
+    }
     DisposableEffect(screen) {
         onDispose { if (screen == DesktopScreen.PAIR || screen == DesktopScreen.APPS) activeHostTransport?.close() }
     }
@@ -234,6 +265,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.STREAM -> disconnectStream()
                 }
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showNotice = true
             }
@@ -251,9 +283,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                    DesktopScreen.STREAM -> disconnectStream()
                 }; true }
             }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS)) false
+                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.STREAM)) false
                 else when (it.key) {
                     Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
                     Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
@@ -265,7 +298,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 if (screen == DesktopScreen.DEVICES) DevicesDesktopContent(
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
-                    onSelect = { selectedHost = it; pin = ""; pairMessage = null; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
+                    onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
                     onApps = {
@@ -324,7 +357,51 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
                     selectedAppId = selectedAppId, onSelectApp = { selectedAppId = it },
+                    onLaunch = {
+                        val host = checkNotNull(selectedHost)
+                        val app = loadedApps.firstOrNull { it.id == selectedAppId } ?: return@AppsDesktopContent
+                        val settings = LinuxStreamRequest()
+                        val renderer = FfmpegVideoRenderer()
+                        streamRenderer?.cleanupVideo()
+                        streamRenderer = renderer
+                        streamStatus.value = "Preparing a 1280×720 H.264 session with the host…"
+                        screen = DesktopScreen.STREAM
+                        streamJob?.cancel()
+                        streamJob = coroutineScope.launch {
+                            try {
+                                val session = withContext(IO) {
+                                    val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
+                                        pinnedServerCertificate = hostCertificates.load(host))
+                                    try {
+                                        transport.setServerCert(checkNotNull(hostCertificates.load(host)) { "Pair with this host before launching an app" })
+                                        transport.serverInfo()
+                                        transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters)
+                                    } finally { transport.close() }
+                                }
+                                val listener = object : NativeConnectionListener {
+                                    override fun onStageStarting(stage: Int) { streamStatus.value = "Connecting to host (stage $stage)…" }
+                                    override fun onStageComplete(stage: Int) { streamStatus.value = "Host connection stage $stage complete" }
+                                    override fun onStageFailed(stage: Int, errorCode: Int) { streamStatus.value = "Connection stage $stage failed (error $errorCode)" }
+                                    override fun onConnectionStarted() { streamStatus.value = "Connected — waiting for video frames" }
+                                    override fun onConnectionTerminated(errorCode: Int) { streamStatus.value = "Connection ended (error $errorCode)" }
+                                    override fun onStatusUpdate(status: Int) { if (status != 0) streamStatus.value = "Stream status $status" }
+                                }
+                                val connection = NativeMoonlightConnection(session, settings, listener = listener, renderer = renderer)
+                                nativeConnection.set(connection)
+                                streamStatus.value = "Starting native Moonlight session…"
+                                val result = withContext(IO) { connection.startBlocking(host.addresses.first()) }
+                                if (result != 0) streamStatus.value = "Native connection stopped with code $result"
+                                else if (streamStatus.value.startsWith("Starting")) streamStatus.value = "Native session ended"
+                            } catch (failure: Exception) {
+                                streamStatus.value = "Stream could not start: ${failure.message ?: failure.javaClass.simpleName}"
+                            }
+                        }
+                    },
                     onBack = { screen = DesktopScreen.HOST },
+                ) else if (screen == DesktopScreen.STREAM) StreamDesktopContent(
+                    renderer = streamRenderer,
+                    status = visibleStreamStatus,
+                    onDisconnect = ::disconnectStream,
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else BootContent(
                         DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",
@@ -392,4 +469,4 @@ fun renderPreview(options: DesktopOptions): ByteArray {
     } finally { scene.close() }
 }
 
-enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS }
+enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS, STREAM }

@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "linux_audio_renderer.h"
+
+#include <opus/opus.h>
+#include <opus/opus_multistream.h>
+#include <pulse/error.h>
+#include <pulse/pulseaudio.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+struct LinuxAudioRenderer::Impl {
+    OpusMSDecoder* decoder = nullptr;
+    pa_threaded_mainloop* mainloop = nullptr;
+    pa_context* context = nullptr;
+    pa_stream* stream = nullptr;
+    bool mainloopStarted = false;
+    int sampleRate = 0;
+    int channels = 0;
+    std::string backend = "closed";
+    std::mutex submitMutex;
+    std::atomic_bool ready{false};
+    std::atomic_bool streamFailed{false};
+    std::atomic_bool started{false};
+    std::uint64_t underruns = 0;
+    std::uint64_t deviceMoves = 0;
+};
+
+namespace {
+constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
+constexpr std::uint32_t kTargetBufferUsec = 30000;
+constexpr std::uint32_t kMaximumBufferUsec = 120000;
+constexpr auto kConnectTimeout = std::chrono::seconds(5);
+
+void signalMainloop(pa_context*, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    if (state->mainloop != nullptr) pa_threaded_mainloop_signal(state->mainloop, 0);
+}
+
+void contextStateChanged(pa_context* context, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    if (pa_context_get_state(context) == PA_CONTEXT_FAILED || pa_context_get_state(context) == PA_CONTEXT_TERMINATED) {
+        state->streamFailed = true;
+    }
+    signalMainloop(context, userdata);
+}
+
+void streamStateChanged(pa_stream* stream, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    const auto streamState = pa_stream_get_state(stream);
+    if (streamState == PA_STREAM_FAILED || streamState == PA_STREAM_TERMINATED) state->streamFailed = true;
+    if (streamState == PA_STREAM_READY) state->ready = true;
+    signalMainloop(nullptr, userdata);
+}
+
+void streamUnderflow(pa_stream*, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    ++state->underruns;
+}
+
+void streamMoved(pa_stream*, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    ++state->deviceMoves;
+}
+
+bool waitForContext(LinuxAudioRenderer::Impl* state) {
+    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
+    while (pa_context_get_state(state->context) != PA_CONTEXT_READY &&
+           PA_CONTEXT_IS_GOOD(pa_context_get_state(state->context))) {
+        if (std::chrono::steady_clock::now() >= deadline) return false;
+        pa_threaded_mainloop_wait(state->mainloop);
+    }
+    return pa_context_get_state(state->context) == PA_CONTEXT_READY;
+}
+
+bool waitForStream(LinuxAudioRenderer::Impl* state) {
+    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
+    while (!state->ready && !state->streamFailed && PA_STREAM_IS_GOOD(pa_stream_get_state(state->stream))) {
+        if (std::chrono::steady_clock::now() >= deadline) return false;
+        pa_threaded_mainloop_wait(state->mainloop);
+    }
+    return state->ready && !state->streamFailed;
+}
+
+bool decodeOpus(OpusMSDecoder* decoder, int channels, const unsigned char* packet, int length,
+                std::vector<std::int16_t>& pcm, int& frames) {
+    if (decoder == nullptr || channels < 1 || channels > 8 || length < 0 || (length > 0 && packet == nullptr)) return false;
+    pcm.resize(static_cast<size_t>(kMaximumOpusFrames) * static_cast<size_t>(channels));
+    frames = opus_multistream_decode(decoder, packet, length, pcm.data(), kMaximumOpusFrames, 0);
+    if (frames < 0) return false;
+    pcm.resize(static_cast<size_t>(frames) * static_cast<size_t>(channels));
+    return true;
+}
+} // namespace
+
+LinuxAudioRenderer::LinuxAudioRenderer() : impl(std::make_unique<Impl>()) {}
+LinuxAudioRenderer::~LinuxAudioRenderer() { cleanup(); }
+
+bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, int coupledStreams,
+                                    const unsigned char* mapping, int mappingLength) {
+    cleanup();
+    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8 || mapping == nullptr ||
+        mappingLength != channels || streams < 1 || coupledStreams < 0 || coupledStreams > streams ||
+        streams + coupledStreams > channels) return false;
+
+    int opusError = OPUS_OK;
+    impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
+    if (opusError != OPUS_OK || impl->decoder == nullptr) {
+        cleanup();
+        return false;
+    }
+    impl->sampleRate = sampleRate;
+    impl->channels = channels;
+    impl->mainloop = pa_threaded_mainloop_new();
+    if (impl->mainloop == nullptr) { cleanup(); return false; }
+    impl->context = pa_context_new(pa_threaded_mainloop_get_api(impl->mainloop), "DELOS Linux");
+    if (impl->context == nullptr) { cleanup(); return false; }
+    pa_context_set_state_callback(impl->context, contextStateChanged, impl.get());
+    if (pa_threaded_mainloop_start(impl->mainloop) < 0) { cleanup(); return false; }
+    impl->mainloopStarted = true;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl.get());
+    if (ok) {
+        pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
+        if (!pa_sample_spec_valid(&spec)) ok = false;
+        else {
+            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec, nullptr);
+            if (impl->stream == nullptr) ok = false;
+        }
+    }
+    if (ok) {
+        pa_stream_set_state_callback(impl->stream, streamStateChanged, impl.get());
+        pa_stream_set_underflow_callback(impl->stream, streamUnderflow, impl.get());
+        pa_stream_set_moved_callback(impl->stream, streamMoved, impl.get());
+        const pa_buffer_attr attributes{
+            .maxlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kMaximumBufferUsec, pa_stream_get_sample_spec(impl->stream))),
+            .tlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kTargetBufferUsec, pa_stream_get_sample_spec(impl->stream))),
+            .prebuf = 0,
+            .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(10000, pa_stream_get_sample_spec(impl->stream))),
+            .fragsize = static_cast<std::uint32_t>(-1),
+        };
+        const auto flags = static_cast<pa_stream_flags_t>(PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_START_CORKED);
+        ok = pa_stream_connect_playback(impl->stream, nullptr, &attributes, flags, nullptr, nullptr) >= 0 && waitForStream(impl.get());
+    }
+    if (ok) {
+        const char* server = pa_context_get_server(impl->context);
+        impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server);
+    }
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    if (!ok) { cleanup(); return false; }
+    impl->streamFailed = false;
+    return true;
+}
+
+bool LinuxAudioRenderer::start() {
+    if (impl->mainloop == nullptr || impl->stream == nullptr || impl->streamFailed) return false;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    pa_operation* operation = pa_stream_cork(impl->stream, 0, nullptr, nullptr);
+    const int result = operation == nullptr ? -1 : 0;
+    if (operation != nullptr) pa_operation_unref(operation);
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    impl->started = result >= 0;
+    return impl->started;
+}
+
+void LinuxAudioRenderer::stop() {
+    if (impl == nullptr || impl->mainloop == nullptr || impl->stream == nullptr) return;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    if (pa_operation* operation = pa_stream_cork(impl->stream, 1, nullptr, nullptr)) pa_operation_unref(operation);
+    if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    impl->started = false;
+}
+
+void LinuxAudioRenderer::cleanup() {
+    if (impl == nullptr) return;
+    if (impl->mainloop != nullptr && impl->mainloopStarted) pa_threaded_mainloop_lock(impl->mainloop);
+    if (impl->stream != nullptr) {
+        pa_stream_set_state_callback(impl->stream, nullptr, nullptr);
+        pa_stream_set_underflow_callback(impl->stream, nullptr, nullptr);
+        pa_stream_set_moved_callback(impl->stream, nullptr, nullptr);
+        pa_stream_disconnect(impl->stream);
+        pa_stream_unref(impl->stream);
+        impl->stream = nullptr;
+    }
+    if (impl->context != nullptr) {
+        pa_context_set_state_callback(impl->context, nullptr, nullptr);
+        pa_context_disconnect(impl->context);
+        pa_context_unref(impl->context);
+        impl->context = nullptr;
+    }
+    if (impl->mainloop != nullptr && impl->mainloopStarted) {
+        pa_threaded_mainloop_unlock(impl->mainloop);
+        pa_threaded_mainloop_stop(impl->mainloop);
+        impl->mainloopStarted = false;
+    }
+    if (impl->mainloop != nullptr) {
+        pa_threaded_mainloop_free(impl->mainloop);
+        impl->mainloop = nullptr;
+    }
+    if (impl->decoder != nullptr) opus_multistream_decoder_destroy(impl->decoder);
+    impl->decoder = nullptr;
+    impl->ready = false;
+    impl->streamFailed = false;
+    impl->started = false;
+    impl->sampleRate = 0;
+    impl->channels = 0;
+    impl->backend = "closed";
+}
+
+void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
+    if (impl == nullptr || !impl->started || impl->streamFailed || length < 0 ||
+        (length > 0 && packet == nullptr) || length > 65536) return;
+    std::lock_guard<std::mutex> guard(impl->submitMutex);
+    std::vector<std::int16_t> pcm;
+    int frames = 0;
+    if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames) || frames == 0) return;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    if (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
+        const size_t bytes = pcm.size() * sizeof(std::int16_t);
+        const size_t writable = pa_stream_writable_size(impl->stream);
+        // If the server queue backs up, discard stale queued audio to restore interactivity.
+        pa_usec_t queuedUsec = 0;
+        int negativeLatency = 0;
+        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 && queuedUsec > kMaximumBufferUsec) {
+            if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
+        }
+        if (writable == static_cast<size_t>(-1) || writable >= bytes) {
+            pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE);
+        }
+    }
+    pa_threaded_mainloop_unlock(impl->mainloop);
+}
+
+std::string LinuxAudioRenderer::backendName() const { return impl == nullptr ? "closed" : impl->backend; }
+
+bool LinuxAudioRenderer::decoderSmoke(int& decodedFrames, int& concealedFrames, std::uint64_t& checksum) {
+    constexpr int sampleRate = 48000;
+    constexpr int channels = 2;
+    constexpr int frameSize = 960;
+    constexpr int packets = 8;
+    const unsigned char mapping[]{0, 1};
+    int encoderError = OPUS_OK;
+    OpusEncoder* encoder = opus_encoder_create(sampleRate, channels, OPUS_APPLICATION_AUDIO, &encoderError);
+    if (encoderError != OPUS_OK || encoder == nullptr) return false;
+    int decoderError = OPUS_OK;
+    OpusMSDecoder* decoder = opus_multistream_decoder_create(sampleRate, channels, 1, 1, mapping, &decoderError);
+    if (decoderError != OPUS_OK || decoder == nullptr) { opus_encoder_destroy(encoder); return false; }
+    decodedFrames = 0;
+    concealedFrames = 0;
+    checksum = 1469598103934665603ULL;
+    std::array<std::int16_t, frameSize * channels> input{};
+    std::array<std::int16_t, frameSize * channels> output{};
+    std::array<unsigned char, 4096> packet{};
+    for (int index = 0; index < packets; ++index) {
+        for (int frame = 0; frame < frameSize; ++frame) {
+            const double phase = 2.0 * 3.141592653589793 * 440.0 * (index * frameSize + frame) / sampleRate;
+            const auto value = static_cast<std::int16_t>(std::sin(phase) * 8000.0);
+            input[frame * 2] = value;
+            input[frame * 2 + 1] = value;
+        }
+        const int packetLength = opus_encode(encoder, input.data(), frameSize, packet.data(), static_cast<opus_int32>(packet.size()));
+        if (packetLength < 0) { opus_multistream_decoder_destroy(decoder); opus_encoder_destroy(encoder); return false; }
+        const int frames = opus_multistream_decode(decoder, packet.data(), packetLength, output.data(), frameSize, 0);
+        if (frames <= 0) { opus_multistream_decoder_destroy(decoder); opus_encoder_destroy(encoder); return false; }
+        ++decodedFrames;
+        for (int sample = 0; sample < frames * channels; sample += 17) {
+            const auto value = static_cast<std::uint16_t>(output[sample]);
+            checksum = (checksum ^ value) * 1099511628211ULL;
+        }
+        if (index == 3) {
+            const int concealed = opus_multistream_decode(decoder, nullptr, 0, output.data(), frameSize, 0);
+            if (concealed <= 0) { opus_multistream_decoder_destroy(decoder); opus_encoder_destroy(encoder); return false; }
+            ++concealedFrames;
+            for (int sample = 0; sample < concealed * channels; sample += 17) {
+                const auto value = static_cast<std::uint16_t>(output[sample]);
+                checksum = (checksum ^ value) * 1099511628211ULL;
+            }
+        }
+    }
+    opus_multistream_decoder_destroy(decoder);
+    opus_encoder_destroy(encoder);
+    return decodedFrames == packets && concealedFrames == 1 && checksum != 1469598103934665603ULL;
+}

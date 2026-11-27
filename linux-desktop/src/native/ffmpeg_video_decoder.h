@@ -24,7 +24,7 @@ public:
     FfmpegVideoDecoder(const FfmpegVideoDecoder&) = delete;
     FfmpegVideoDecoder& operator=(const FfmpegVideoDecoder&) = delete;
 
-    bool open(int moonlightVideoFormat, int width, int height);
+    bool open(int moonlightVideoFormat, int width, int height, bool preferVaapi = true);
     int submit(const uint8_t* data, size_t length, int frameNumber, int frameType,
                int64_t presentationTimeUs, bool hdr, int colorSpace);
     int flush();
@@ -40,5 +40,6 @@ private:
     FramePresented presentFrame;
     std::string backend = "uninitialized";
     bool hardwareActive = false;
+    bool hardwareRequested = false;
     int framesDecoded = 0;
 };

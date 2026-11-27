@@ -30,8 +30,12 @@ class FfmpegVideoDecoderTest {
                 val decoded = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample))
                 val frames = Regex("frames=(\\d+)").find(decoded)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 assertTrue("$encoder output was not decoded: $decoded", frames >= 4)
-                assertTrue("Decoded sample should identify a tested backend", decoded.contains("backend=vaapi") || decoded.contains("backend=software"))
+                assertTrue("Diagnostics must distinguish requested VA-API from active decoding: $decoded", decoded.contains("backend=requested=vaapi active="))
                 assertTrue("Decoded sample should contain non-black BGRA pixels", Regex("checksum=(?!0{16})[0-9a-f]{16}").containsMatchIn(decoded))
+                val software = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample), forceSoftware = true)
+                assertTrue("Explicit software fallback did not decode $encoder output: $software", software.contains("backend=requested=software active=software"))
+                val softwareFrames = Regex("frames=(\\d+)").find(software)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                assertTrue("Software output sample was not fully decoded: $software", softwareFrames >= 4)
             }
         } finally {
             directory.toFile().deleteRecursively()

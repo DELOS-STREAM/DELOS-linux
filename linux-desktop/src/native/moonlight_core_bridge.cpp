@@ -2,6 +2,7 @@
 #include <jni.h>
 #include "Limelight.h"
 #include "ffmpeg_video_decoder.h"
+#include "linux_audio_renderer.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -34,12 +35,8 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
-jmethodID g_audio_init = nullptr;
-jmethodID g_audio_start = nullptr;
-jmethodID g_audio_stop = nullptr;
-jmethodID g_audio_cleanup = nullptr;
-jmethodID g_audio_submit = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
+std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
 FfmpegVideoSurface g_video_surface{};
 int g_video_format = 0;
 int g_video_rate = 60;
@@ -210,37 +207,25 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
 }
 
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
-    if (g_renderer == nullptr || g_audio_init == nullptr || opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
-    if (env == nullptr) return -1;
-    jbyteArray mapping = env->NewByteArray(opus->channelCount);
-    if (mapping != nullptr) env->SetByteArrayRegion(mapping, 0, opus->channelCount, reinterpret_cast<const jbyte*>(opus->mapping));
-    jboolean accepted = JNI_FALSE;
-    if (mapping != nullptr && !env->ExceptionCheck()) {
-        accepted = env->CallBooleanMethod(g_renderer, g_audio_init, audioConfig, opus->sampleRate, opus->channelCount,
-                                          opus->streams, opus->coupledStreams, opus->samplesPerFrame, mapping);
+    (void)audioConfig;
+    if (opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
+    g_audio_renderer = std::make_unique<LinuxAudioRenderer>();
+    if (!g_audio_renderer->initialize(opus->sampleRate, opus->channelCount, opus->streams,
+            opus->coupledStreams, opus->mapping, opus->channelCount)) {
+        g_audio_renderer.reset();
+        return -1;
     }
-    if (mapping != nullptr) env->DeleteLocalRef(mapping);
-    bool failed = env->ExceptionCheck();
-    finishCallback(env, detach);
-    return failed || accepted != JNI_TRUE ? -1 : 0;
+    return 0;
 }
-void cbAudioStart() { rendererVoid(g_audio_start); }
-void cbAudioStop() { rendererVoid(g_audio_stop); }
-void cbAudioCleanup() { rendererVoid(g_audio_cleanup); }
+void cbAudioStart() {
+    if (g_audio_renderer != nullptr && !g_audio_renderer->start()) LiInterruptConnection();
+}
+void cbAudioStop() { if (g_audio_renderer != nullptr) g_audio_renderer->stop(); }
+void cbAudioCleanup() { if (g_audio_renderer != nullptr) { g_audio_renderer->cleanup(); g_audio_renderer.reset(); } }
 void cbAudioSubmit(char* data, int length) {
-    if (g_renderer == nullptr || g_audio_submit == nullptr || data == nullptr || length <= 0 || length > 16 * 1024 * 1024) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
-    if (env == nullptr) return;
-    jbyteArray payload = env->NewByteArray(length);
-    if (payload != nullptr) {
-        env->SetByteArrayRegion(payload, 0, length, reinterpret_cast<const jbyte*>(data));
-        if (!env->ExceptionCheck()) env->CallVoidMethod(g_renderer, g_audio_submit, payload);
-        env->DeleteLocalRef(payload);
-    }
-    finishCallback(env, detach);
+    if (g_audio_renderer == nullptr) return;
+    if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
+    g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);
 }
 
 CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
@@ -286,18 +271,12 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
     g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)V");
-    g_audio_init = env->GetMethodID(rendererClass, "initAudio", "(IIIIII[B)Z");
-    g_audio_start = env->GetMethodID(rendererClass, "startAudio", "()V");
-    g_audio_stop = env->GetMethodID(rendererClass, "stopAudio", "()V");
-    g_audio_cleanup = env->GetMethodID(rendererClass, "cleanupAudio", "()V");
-    g_audio_submit = env->GetMethodID(rendererClass, "submitAudioSample", "([B)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
     if (env->ExceptionCheck() || g_stage_starting == nullptr || g_stage_complete == nullptr || g_stage_failed == nullptr ||
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
-        g_video_present == nullptr || g_audio_init == nullptr || g_audio_start == nullptr || g_audio_stop == nullptr ||
-        g_audio_cleanup == nullptr || g_audio_submit == nullptr) {
+        g_video_present == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         return false;
     }
@@ -372,20 +351,6 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709);
     cbVideoStop();
-    unsigned char mapping[] = {0, 1};
-    OPUS_MULTISTREAM_CONFIGURATION opus{};
-    opus.sampleRate = 48000;
-    opus.channelCount = 2;
-    opus.streams = 1;
-    opus.coupledStreams = 1;
-    opus.samplesPerFrame = 240;
-    std::memcpy(opus.mapping, mapping, sizeof(mapping));
-    ok = cbAudioInit(AUDIO_CONFIGURATION_STEREO, &opus, nullptr, 0) == 0 && ok;
-    cbAudioStart();
-    char audioData[] = {1, 2, 3};
-    cbAudioSubmit(audioData, sizeof(audioData));
-    cbAudioStop();
-    cbAudioCleanup();
     cbStageFailed(STAGE_VIDEO_STREAM_INIT, -42);
     cbConnectionTerminated(0);
     cbVideoCleanup();
@@ -393,7 +358,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv* env, jobject, jint codec, jbyteArray sample) {
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv* env, jobject, jint codec, jbyteArray sample, jboolean forceSoftware) {
     if (sample == nullptr) return nullptr;
     const jsize length = env->GetArrayLength(sample);
     if (length <= 0 || length > 32 * 1024 * 1024) return nullptr;
@@ -428,7 +393,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
                 if (data[index] != 0) nonBlack = true;
             }
         });
-    if (!decoder.open(codec, 320, 180)) return nullptr;
+    if (!decoder.open(codec, 320, 180, forceSoftware != JNI_TRUE)) return nullptr;
     const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
     AVCodecParserContext* parser = av_parser_init(codecId);
     const AVCodec* parserCodec = avcodec_find_decoder(codecId);
@@ -469,6 +434,18 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     std::snprintf(result, sizeof(result), "backend=%s frames=%d size=%dx%d checksum=%016llx",
                   decoder.backendName().c_str(), decoder.decodedFrameCount(), imageWidth, imageHeight,
                   static_cast<unsigned long long>(checksum));
+    return env->NewStringUTF(result);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeAudioSmoke(JNIEnv* env, jobject) {
+    int decodedFrames = 0;
+    int concealedFrames = 0;
+    std::uint64_t checksum = 0;
+    if (!LinuxAudioRenderer::decoderSmoke(decodedFrames, concealedFrames, checksum)) return nullptr;
+    char result[128]{};
+    std::snprintf(result, sizeof(result), "decoder=opus-multistream frames=%d plc=%d channels=2 rate=48000 checksum=%016llx playback=not-attempted",
+                  decodedFrames, concealedFrames, static_cast<unsigned long long>(checksum));
     return env->NewStringUTF(result);
 }
 
@@ -538,7 +515,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
     if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
     g_is_connected = result == 0;
-    if (result != 0) releaseRefs(env);
+    if (result != 0) {
+        cbVideoCleanup();
+        cbAudioCleanup();
+        releaseRefs(env);
+    }
     return result;
 }
 
@@ -557,5 +538,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv
         if (g_owner == nullptr || !env->IsSameObject(g_owner, owner)) return;
     }
     if (g_is_connected) LiStopConnection();
+    cbVideoCleanup();
+    cbAudioCleanup();
     releaseRefs(env);
 }

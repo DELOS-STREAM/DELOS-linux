@@ -15,7 +15,7 @@ interface NativeConnectionListener {
     fun onStatusUpdate(status: Int)
 }
 
-/** Media boundary for a Linux decoder/audio sink. Video payloads are Annex-B decode units. */
+/** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
     /** Returns three Skia-owned BGRA pixel addresses followed by row bytes; these buffers stay owned by the renderer. */
     fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray
@@ -23,11 +23,6 @@ interface NativeStreamRenderer {
     fun stopVideo()
     fun cleanupVideo()
     fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int)
-    fun initAudio(audioConfiguration: Int, sampleRate: Int, channels: Int, streams: Int, coupledStreams: Int, samplesPerFrame: Int, mapping: ByteArray): Boolean
-    fun startAudio()
-    fun stopAudio()
-    fun cleanupAudio()
-    fun submitAudioSample(data: ByteArray)
 }
 
 /**

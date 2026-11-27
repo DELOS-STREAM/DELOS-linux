@@ -30,6 +30,7 @@ struct FfmpegVideoDecoder::Impl {
     SwsContext* scaler = nullptr;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
     bool hardwareFormatSelected = false;
+    int hardwareFrames = 0;
     AVCodecID codecId = AV_CODEC_ID_NONE;
     bool hardware = false;
     int width = 0;
@@ -116,6 +117,7 @@ void closeCodec(FfmpegVideoDecoder::Impl* state) {
     if (state->hardwareDevice != nullptr) av_buffer_unref(&state->hardwareDevice);
     state->hardwarePixelFormat = AV_PIX_FMT_NONE;
     state->hardwareFormatSelected = false;
+    state->hardwareFrames = 0;
     state->hardware = false;
 }
 
@@ -175,7 +177,7 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
 }
 } // namespace
 
-bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height) {
+bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferVaapi) {
     close();
     if (width < 1 || height < 1 || width > 8192 || height > 8192) return false;
     if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H264) != 0) impl->codecId = AV_CODEC_ID_H264;
@@ -185,12 +187,13 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height) {
     impl->height = height;
 
     av_log_set_level(AV_LOG_ERROR);
-    if (openCodec(impl, true)) {
+    hardwareRequested = preferVaapi;
+    if (preferVaapi && openCodec(impl, true)) {
         hardwareActive = true;
-        backend = "vaapi";
+        backend = "requested=vaapi active=pending";
     } else if (openCodec(impl, false)) {
         hardwareActive = false;
-        backend = "software";
+        backend = preferVaapi ? "requested=vaapi active=software" : "requested=software active=software";
     } else {
         backend = "unavailable";
         return false;
@@ -211,6 +214,7 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
         av_frame_unref(state->softwareFrame);
         if (av_hwframe_transfer_data(state->softwareFrame, decoded, 0) < 0) return false;
         av_frame_copy_props(state->softwareFrame, decoded);
+        ++state->hardwareFrames;
         source = state->softwareFrame;
     }
 
@@ -280,13 +284,19 @@ int FfmpegVideoDecoder::submit(const uint8_t* data, size_t length, int frameNumb
         closeCodec(impl);
         if (openCodec(impl, false)) {
             hardwareActive = false;
-            backend = "software-fallback";
+            backend = "requested=vaapi active=software-fallback";
             result = submitPacket(impl, data, static_cast<int>(length), provideSurface, presentFrame,
                                   frameNumber, presentationTimeUs, hdr, colorSpace, impl->frameSlot, framesDecoded);
         }
     }
-    if (hardwareActive && !impl->hardwareFormatSelected) backend = "software";
-    else if (hardwareActive) backend = "vaapi";
+    if (hardwareRequested) {
+        backend = backend == "requested=vaapi active=software-fallback" ? backend
+            : hardwareActive && impl->hardwareFrames > 0
+                ? "requested=vaapi active=vaapi decoded-frames=" + std::to_string(impl->hardwareFrames)
+                : "requested=vaapi active=software";
+    } else {
+        backend = "requested=software active=software";
+    }
     (void)before;
     if (result < 0) return DR_NEED_IDR;
     return DR_OK;
@@ -306,7 +316,7 @@ int FfmpegVideoDecoder::flush() {
 }
 
 bool FfmpegVideoDecoder::usingHardware() const {
-    return hardwareActive && impl != nullptr && impl->hardwareFormatSelected;
+    return hardwareActive && impl != nullptr && impl->hardwareFrames > 0;
 }
 
 void FfmpegVideoDecoder::close() {
@@ -315,5 +325,6 @@ void FfmpegVideoDecoder::close() {
     impl->codecId = AV_CODEC_ID_NONE;
     impl->frameSlot = 0;
     hardwareActive = false;
+    hardwareRequested = false;
     backend = "closed";
 }

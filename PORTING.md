@@ -12,15 +12,18 @@ DELOS PIN/certificate pairing, Linux client identity and pinned mutual TLS, and
 authenticated host app-list retrieval. Host apps can be selected in the DELOS
 screen. The paired transport now prepares the original DELOS `/launch` or
 `/resume` request and returns the accepted RTSP URL plus ephemeral remote-input
-key/settings for native startup. The UI does not expose launch until the native
-media path can be started and stopped safely. Linux profile/appearance
+key/settings for native startup. The app list now exposes an initial native
+stream attempt using the FFmpeg/Skia video renderer and Opus/Pulse sink, with a
+disconnect action. Linux profile/appearance
 storage, SDL2 controller support, and a JNI bridge to Moonlight common are also
 present. The bridge now constructs native server/stream configuration, exposes
 the original `LiStartConnection`/`LiStopConnection` lifecycle, and dispatches
 connection plus media callbacks to Kotlin. FFmpeg H.264/HEVC decoding, Skia
 triple-buffer surfaces, and an aspect-fit Compose video surface are implemented
-and locally sample-tested. Audio is still unavailable, so the UI does not start
-sessions and renderer setup refuses audio initialization. This is a
+and locally sample-tested. Moonlight audio callbacks now decode Opus and
+initialize a low-latency PulseAudio-protocol sink, including PipeWire-Pulse.
+The UI exposes a launch path for live testing; actual playback and a Sunshine
+session have not been verified. This is a
 **Linux port in development**, not a complete streaming client. The original
 Android app is retained.
 
@@ -107,15 +110,16 @@ Android app is retained.
   versions/codec flags, stream request, audio layout and the exact remote-input
   AES key/IV. It calls real `LiStartConnection`, `LiInterruptConnection` and
   `LiStopConnection` with serialized single-session ownership and interrupt
-  handling. Lifecycle stage/error/start/termination/status callbacks and the
-  Annex-B video/Opus audio renderer callbacks cross JNI into explicit Kotlin
-  interfaces. JNI callbacks do not forward native log messages or credentials;
+  handling. Lifecycle stage/error/start/termination/status callbacks and
+  Annex-B video callbacks cross JNI into explicit Kotlin interfaces; Opus is
+  decoded and played natively from Moonlight's audio callbacks. JNI does not
+  forward native log messages or credentials;
   Kotlin key/IV arrays are zeroed immediately after the native start returns and
   on failure/close. The caller must provide real renderer callbacks and run
   startup off the UI thread.
 - Added a host-free native ABI/configuration smoke (`--connection-smoke`) and
-  synthetic JNI callback tests for lifecycle events, decode-unit bytes, Opus
-  setup/sample bytes, and cleanup. These initialize the structures/callback
+  synthetic JNI callback tests for lifecycle events, decode-unit bytes and
+  cleanup. These initialize the structures/callback
   bridge only; they do not perform a GameStream handshake or claim a stream.
 - Added FFmpeg/libavcodec H.264 and HEVC decoding to the native Moonlight bridge.
   VA-API is preferred when FFmpeg exposes a compatible codec/device path; Linux
@@ -129,11 +133,24 @@ Android app is retained.
   allocation, frame metadata delivery, and an aspect-fit Compose stream surface.
   Added generated H.264/HEVC tests and `--video-smoke h264|hevc FILE`; the local
   generated samples each decoded six 160×90 frames with non-black output. FFmpeg
-  reported `backend=vaapi` for both, but `/dev/dri` is not exposed to the shell
-  environment, so the VA-API device/vendor and Intel HD 630 acceleration are
-  **not verified**. A `vaapi` API-path report does not establish physical GPU
-  acceleration. Audio initialization intentionally refuses until a real Linux
-  audio renderer exists, so a real stream remains unavailable.
+  diagnostics distinguish requested acceleration from active decoding and count
+  successfully transferred hardware frames. This environment reports active
+  VA-API frames, but `/dev/dri` is not exposed to the shell, so the device/vendor
+  and Intel HD 630 acceleration are **not verified**.
+- Added native `libopus` multistream decode to Moonlight's audio callbacks, with
+  PulseAudio-protocol playback through `libpulse`. This supports PulseAudio and
+  PipeWire's `pipewire-pulse` compatibility server without a direct `libpipewire`
+  dependency. Playback uses interleaved S16LE, defaults to the OS-selected output,
+  caps the queue at 120 ms with a 30 ms target, handles Moonlight null-packet Opus
+  loss concealment, and flushes stale queued audio if latency exceeds the cap.
+  PulseAudio moves streams when sinks change; callbacks track sink moves and
+  underflows. Pulse timing information and adaptive latency are enabled, but
+  video is not yet scheduled against the audio playback clock. Server
+  restart/reconnect and true AV sync still need implementation or live validation.
+- Added `--audio-smoke`, which generates a stereo 440 Hz PCM tone, encodes eight
+  20 ms packets with libopus, and decodes them through the production Opus
+  multistream decoder. It validates PCM without opening an audio device and does
+  not claim speaker playback.
 
 ## Architecture decisions
 
@@ -163,14 +180,15 @@ Android app is retained.
    Android platform calls with Linux adapters. JNI links the existing common C
    engine and FFmpeg/libavcodec H.264/HEVC with Intel-first VA-API discovery and
    software fallback. SDL handles desktop controllers. Skia-owned raster surfaces
-   receive BGRA output. PipeWire or another native audio output remains to be
-   implemented. Do not copy Moonlight Qt's application or make it a dependency.
+   receive BGRA output. Native audio decodes Opus via libopus and outputs through
+   libpulse, including PipeWire's Pulse-compatible server. Do not copy Moonlight
+   Qt's application or make it a dependency.
    VA-API selection and physical Intel acceleration need target-machine validation.
 8. Native JNI is split into an SDL2 controller adapter and a Moonlight bridge
    linked to `build-linux/core/libmoonlight-common-c.so`. A single native
-   connection owns the global Moonlight core at a time. JNI callback interfaces
-   carry compressed decode units and Opus samples to platform renderers; no
-   decoder or audio sink is implied by that boundary. Native stream encryption
+   connection owns the global Moonlight core at a time. JNI carries video frame
+   metadata to the Skia renderer; Moonlight callbacks decode and play Opus in
+   native code. Native stream encryption
    follows Android's AES-acceleration policy (all streams with x86 AES-NI,
    audio-only otherwise); no key data is sent to app logs.
 9. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
@@ -209,6 +227,7 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ./linux-desktop/gradlew run --args='--connection-smoke'
 ./linux-desktop/gradlew run --args='--video-smoke h264 /path/to/sample.h264'
 ./linux-desktop/gradlew run --args='--video-smoke hevc /path/to/sample.hevc'
+./linux-desktop/gradlew run --args='--audio-smoke'
 ./linux-desktop/gradlew run --args='--discovery-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
 ```
@@ -218,9 +237,11 @@ preview. F11 toggles full screen. Keyboard focus, Enter/Space and pointer clicks
 exercise the boot pills; Get started opens the fixture-backed home preview, and
 the second boot action opens live device discovery. Discovery runs only in the
 windowed UI; headless `--render` output is deterministic and shows the offline
-empty state. Selecting a host opens the shared DELOS PIN pairing path and, after
-pairing, the host's actual app list. Escape and controller Back navigate back
-and disconnect outstanding requests. App selection does not launch a stream.
+  empty state. Selecting a host opens the shared DELOS PIN pairing path and, after
+  pairing, the host's actual app list. Selecting a game and activating Launch
+  prepares the DELOS session, starts native Moonlight, and opens the FFmpeg/Skia
+  video plus Opus audio screen. Escape, controller Back or Disconnect attempts
+  clean native teardown. No live Sunshine session has been verified.
 `--controller-smoke` loads SDL2, initializes and polls the native adapter without
 opening a graphical window; it reports the count of connected mapped controllers.
 
@@ -239,7 +260,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 59 tests: desktop preview 9, FFmpeg decoder sample test 1, Skia renderer 1, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 60 tests: desktop preview 9, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -248,10 +269,13 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
 | `./linux-desktop/gradlew run --args='--connection-smoke'` | PASS: real native initialization functions populated `SERVER_INFORMATION`, `STREAM_CONFIGURATION`, and callback tables; explicitly no host contacted |
-| Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit and Opus callbacks reached Kotlin; no host contacted |
-| Generated H.264 smoke sample | PASS: 6 decoded 160×90 frames, non-black BGRA checksum; FFmpeg reported `backend=vaapi`, physical device/vendor unverified |
-| Generated HEVC smoke sample | PASS: 6 decoded 160×90 frames, non-black BGRA checksum; FFmpeg reported `backend=vaapi`, physical device/vendor unverified |
-| Skia video renderer test | PASS: triple surface allocation, frame publication, and 1280×720 → 1920×1080 reallocation; audio initialization refuses as intended |
+| Native callback JNI test | PASS: lifecycle/status/error and synthetic video decode unit reached Kotlin; no host contacted |
+| Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
+| libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
+| Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
+| Generated H.264 smoke sample | PASS: hardware-preferred and forced-software paths each decoded 6×160×90 frames with non-black BGRA; diagnostics distinguish `requested=vaapi active=vaapi` from `requested=software active=software`; Intel hardware unverified |
+| Generated HEVC smoke sample | PASS: hardware-preferred and forced-software paths each decoded 6×160×90 frames with non-black BGRA; diagnostics distinguish requested from active decoder; Intel hardware unverified |
+| Skia video renderer test | PASS: triple surface allocation, frame publication, and 1280×720 → 1920×1080 reallocation |
 | Intel HD 630 VA-API | NOT VERIFIED: `/dev/dri` is absent in this shell environment; smoke output does not establish hardware acceleration |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
@@ -302,8 +326,15 @@ behavior and isolated preview storage.
   allocation, and Compose aspect-fit presentation are present and tested with
   local samples. The lifecycle has only been exercised with synthetic callback
   data; a Sunshine handshake/session is untested.
-- No Linux audio output exists. Audio init deliberately fails, blocking session
-  start. The reported VA-API path has not been verified against the target Intel
+- Native Opus and PulseAudio-protocol output are implemented and connected to
+  Moonlight's callbacks, but playback has not been attempted. PipeWire-Pulse
+  compatibility, audible output, server restart recovery and sink-change behavior
+  remain unverified. The stream request currently uses stereo; the decoder
+  accepts multistream layouts up to eight channels for future surround support.
+- Video frames are presented as soon as decode completes; there is no audio-clock
+  video pacer yet. PulseAudio timing and buffering are active, but end-to-end AV
+  synchronization has not been implemented or measured.
+- The reported VA-API frames have not been verified against the target Intel
   HD 630. Hardware-to-system-memory transfer and BGRA conversion still copy
   pixels; only the JVM byte-array frame copy is avoided. HDR tone mapping, color
   management, frame pacing, Wayland latency and 4K performance are unimplemented
@@ -333,9 +364,9 @@ behavior and isolated preview storage.
 5. Replace the fixture-backed home library with real per-host apps/artwork
    through extracted DELOS repository boundaries; profile per-host selection and
    game settings still need UI integration.
-6. Implement a real PipeWire audio sink and route Opus output; then connect
-   session preparation, native startup, controller input and stop/back behavior
-   to the DELOS UI. Keep launch blocked until the media path is viable.
+6. Verify audio playback through PulseAudio and PipeWire-Pulse; exercise
+   underruns, sink changes and teardown. Then verify the new UI session route and
+   native start/stop behavior against Sunshine, including controller input.
 7. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
    presentation, and add frame pacing, HDR/color handling and resize polish.
 8. Integrate PyroWave presentation and feasible SGSR paths; add stream overlays
