@@ -14,6 +14,7 @@ extern "C" {
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <vector>
 
 namespace {
@@ -44,6 +45,16 @@ int g_video_format = 0;
 int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
+std::mutex g_input_mutex;
+std::set<std::pair<short, unsigned char>> g_pressed_keys;
+std::set<int> g_pressed_mouse_buttons;
+
+void releaseForwardedInput() {
+    for (const auto& key : g_pressed_keys) LiSendKeyboardEvent(key.first, KEY_ACTION_UP, static_cast<char>(key.second));
+    for (int button : g_pressed_mouse_buttons) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
+    g_pressed_keys.clear();
+    g_pressed_mouse_buttons.clear();
+}
 
 void secureClear(char* data, size_t length) {
     volatile unsigned char* cursor = reinterpret_cast<volatile unsigned char*>(data);
@@ -96,7 +107,14 @@ void cbConnectionStarted() {
     env->CallVoidMethod(g_listener, g_connection_started);
     finishCallback(env, detach);
 }
-void cbConnectionTerminated(int error) { listenerVoid(g_connection_terminated, error); }
+void cbConnectionTerminated(int error) {
+    {
+        std::lock_guard<std::mutex> guard(g_input_mutex);
+        if (g_is_connected) releaseForwardedInput();
+        g_is_connected = false;
+    }
+    listenerVoid(g_connection_terminated, error);
+}
 void cbStatusUpdate(int status) { listenerVoid(g_status_update, status); }
 void cbRumble(unsigned short controller, unsigned short low, unsigned short high) {
     if (g_listener == nullptr || g_rumble == nullptr) return;
@@ -537,7 +555,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     if (version) env->ReleaseStringUTFChars(appVersion, version);
     if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
     if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
-    g_is_connected = result == 0;
+    { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = result == 0; }
     if (result != 0) {
         cbVideoCleanup();
         cbAudioCleanup();
@@ -560,8 +578,57 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv
         std::lock_guard<std::mutex> guard(g_refs_mutex);
         if (g_owner == nullptr || !env->IsSameObject(g_owner, owner)) return;
     }
-    if (g_is_connected) LiStopConnection();
+    bool stopConnection = false;
+    {
+        std::lock_guard<std::mutex> guard(g_input_mutex);
+        if (g_is_connected) {
+            releaseForwardedInput();
+            g_is_connected = false;
+            stopConnection = true;
+        }
+    }
+    if (stopConnection) LiStopConnection();
     cbVideoCleanup();
     cbAudioCleanup();
     releaseRefs(env);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKey(JNIEnv*, jobject, jint keyCode, jint action, jint modifiers) {
+    if (keyCode <= 0 || keyCode > 0xffff || (action != KEY_ACTION_DOWN && action != KEY_ACTION_UP) || modifiers < 0 || modifiers > 0xff) return;
+    const auto key = std::make_pair(static_cast<short>(keyCode), static_cast<unsigned char>(modifiers));
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (!g_is_connected) return;
+    LiSendKeyboardEvent(key.first, static_cast<char>(action), static_cast<char>(key.second));
+    if (action == KEY_ACTION_DOWN) g_pressed_keys.insert(key);
+    else {
+        for (auto it = g_pressed_keys.begin(); it != g_pressed_keys.end();) {
+            if (it->first == key.first) it = g_pressed_keys.erase(it); else ++it;
+        }
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseMove(JNIEnv*, jobject, jint deltaX, jint deltaY) {
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendMouseMoveAsMousePositionEvent(static_cast<short>(std::clamp(deltaX, -32768, 32767)),
+        static_cast<short>(std::clamp(deltaY, -32768, 32767)), 65535, 65535);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMousePosition(JNIEnv*, jobject, jint x, jint y, jint width, jint height) {
+    if (width < 1 || width > 32767 || height < 1 || height > 32767) return;
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendMousePositionEvent(static_cast<short>(std::clamp(x, 0, width - 1)),
+        static_cast<short>(std::clamp(y, 0, height - 1)), static_cast<short>(width), static_cast<short>(height));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseButton(JNIEnv*, jobject, jint button, jint action) {
+    if (button < BUTTON_LEFT || button > BUTTON_X2 || (action != BUTTON_ACTION_PRESS && action != BUTTON_ACTION_RELEASE)) return;
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (!g_is_connected) return;
+    LiSendMouseButtonEvent(static_cast<char>(action), button);
+    if (action == BUTTON_ACTION_PRESS) g_pressed_mouse_buttons.insert(button);
+    else g_pressed_mouse_buttons.erase(button);
 }

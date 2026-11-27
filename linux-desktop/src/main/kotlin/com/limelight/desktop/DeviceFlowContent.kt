@@ -114,10 +114,14 @@ fun AppsDesktopContent(
 }
 
 @Composable
-fun StreamDesktopContent(renderer: FfmpegVideoRenderer?, status: String, onDisconnect: () -> Unit) {
+fun StreamDesktopContent(
+    renderer: FfmpegVideoRenderer?, status: String, onDisconnect: () -> Unit,
+    onMousePosition: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onMouseButton: (Int, Boolean) -> Unit = { _, _ -> },
+) {
     Column(Modifier.fillMaxSize().background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally) {
         if (renderer != null) {
-            com.limelight.desktop.GameStreamVideoSurface(renderer, Modifier.weight(1f).fillMaxWidth())
+            com.limelight.desktop.GameStreamVideoSurface(renderer, Modifier.weight(1f).fillMaxWidth(), onMousePosition, onMouseButton)
         } else {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BasicText("PREPARING VIDEO OUTPUT", style = TextStyle(color = Color.White, fontFamily = Unbounded, fontSize = 21.tpx))

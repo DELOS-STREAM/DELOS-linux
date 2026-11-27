@@ -19,6 +19,7 @@ import com.limelight.shell.settings.Palette
 import com.limelight.shell.ui.*
 import com.limelight.desktop.input.ControllerAction
 import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.input.WindowsKeyCode
 import com.limelight.desktop.storage.LinuxProfileStore
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
@@ -279,10 +280,21 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { drawContent(); onFrame() }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown) false
-                else if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
-                    disconnectStream(); true
-                } else if (it.key != Key.Escape) false
+                if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
+                    if (it.type == KeyEventType.KeyDown) disconnectStream()
+                    true
+                } else if (screen == DesktopScreen.STREAM) {
+                    val awtEvent = it.nativeKeyEvent as? java.awt.event.KeyEvent
+                    val nativeKey = awtEvent?.let { event -> WindowsKeyCode.fromAwt(event.keyCode) }
+                    if (nativeKey == null) false else {
+                        val modifiers = (if (it.isShiftPressed) 0x01 else 0) or
+                            (if (it.isCtrlPressed) 0x02 else 0) or (if (it.isAltPressed) 0x04 else 0) or
+                            (if (it.isMetaPressed) 0x08 else 0)
+                        nativeConnection.get()?.sendKey(nativeKey, it.type == KeyEventType.KeyDown, modifiers)
+                        true
+                    }
+                } else if (it.type != KeyEventType.KeyDown) false
+                else if (it.key != Key.Escape) false
                 else if (showNotice) { showNotice = false; true }
                 else if (showHome) false
                 else { when (screen) {
@@ -423,6 +435,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     renderer = streamRenderer,
                     status = visibleStreamStatus,
                     onDisconnect = ::disconnectStream,
+                    onMousePosition = { x, y, width, height -> nativeConnection.get()?.sendMousePosition(x, y, width, height) },
+                    onMouseButton = { button, down -> nativeConnection.get()?.sendMouseButton(button, down) },
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else BootContent(
                         DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",

@@ -72,6 +72,27 @@ class NativeMoonlightConnection(
         }
     }
 
+    /** Sends Win32 virtual-key events through Moonlight while this connection is active. */
+    fun sendKey(keyCode: Int, down: Boolean, modifiers: Int) {
+        require(keyCode in 1..0xffff && modifiers in 0..0xff)
+        nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers)
+    }
+
+    fun sendMouseMove(deltaX: Int, deltaY: Int) {
+        nativeSendMouseMove(deltaX.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()),
+            deltaY.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+    }
+
+    fun sendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int) {
+        if (referenceWidth !in 1..Short.MAX_VALUE || referenceHeight !in 1..Short.MAX_VALUE) return
+        nativeSendMousePosition(x.coerceIn(0, referenceWidth - 1), y.coerceIn(0, referenceHeight - 1), referenceWidth, referenceHeight)
+    }
+
+    fun sendMouseButton(button: Int, down: Boolean) {
+        require(button in 1..5)
+        nativeSendMouseButton(button, if (down) 0x07 else 0x08)
+    }
+
     /** Interrupts a pending handshake, then serializes LiStopConnection after start returns. */
     override fun close() {
         if (state.get() == State.STARTING && NativeMoonlightCore.load()) nativeInterrupt()
@@ -99,6 +120,10 @@ class NativeMoonlightConnection(
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()
+    private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int)
+    private external fun nativeSendMouseMove(deltaX: Int, deltaY: Int)
+    private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
+    private external fun nativeSendMouseButton(button: Int, action: Int)
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001

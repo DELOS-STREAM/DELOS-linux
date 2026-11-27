@@ -16,7 +16,9 @@ key/settings for native startup. The app list now exposes an initial native
 stream attempt using the FFmpeg/Skia video renderer and Opus/Pulse sink, with a
 disconnect action. Linux profile/appearance
 storage, SDL2 controller support, and a JNI bridge to Moonlight common are also
-present. The bridge now constructs native server/stream configuration, exposes
+present. The stream surface forwards keyboard events and fitted video mouse
+position/buttons through the original Moonlight input API. The bridge constructs
+native server/stream configuration, exposes
 the original `LiStartConnection`/`LiStopConnection` lifecycle, and dispatches
 connection plus media callbacks to Kotlin. FFmpeg H.264/HEVC decoding, Skia
 triple-buffer surfaces, and an aspect-fit Compose video surface are implemented
@@ -87,6 +89,13 @@ Android app is retained.
   stream while either button alone remains available to the game. Standard SDL
   GameController mappings cover Xbox/PlayStation-compatible devices. Physical
   input, multiple simultaneous gamepads and remote rumble have not been tested.
+- Added active-stream keyboard forwarding to Moonlight using tested AWT-to-Win32
+  virtual-key mappings, including modifier state and stream-exit shortcuts.
+  The fitted video surface maps mouse coordinates back into source-video space,
+  forwards left/middle/right buttons, and releases held buttons when the surface
+  is disposed. JNI serializes input and connection stop; key and mouse presses
+  are released during normal native teardown. Live host input and behavior of
+  particular keyboard layouts have not been verified.
 - Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
   `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
   discovery with screen lifecycle, supports refresh, and lists resolved names,
@@ -269,7 +278,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 60 tests: desktop preview 9, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 63 tests: desktop preview 9, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -280,6 +289,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--connection-smoke'` | PASS: real native initialization functions populated `SERVER_INFORMATION`, `STREAM_CONFIGURATION`, and callback tables; explicitly no host contacted |
 | Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit, rumble and trigger-rumble reached Kotlin; no host contacted |
 | SDL Moonlight input adapter | PASS: native SDL adapter links Moonlight common and builds; JNI callback test verifies host rumble and trigger-rumble dispatch; no physical controller or live input stream available |
+| Keyboard and mouse mapping | PASS: test suite includes AWT/Win32 key translation and aspect-fit pointer coordinates; native input route compiles; no Sunshine host available for end-to-end confirmation |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
 | libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
 | Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
@@ -325,8 +335,10 @@ behavior and isolated preview storage.
   physical Xbox/PlayStation input, detach/reconnect, button mapping and haptics
   remain hardware-unverified. Additional connected pads are detected by SDL but
   are not yet mapped to distinct remote controller slots.
-- Keyboard and mouse forwarding are not connected. The stream exit shortcuts are
-  Escape, Ctrl+Alt+Q, and controller Select+Start.
+- Keyboard, mouse position and primary mouse buttons are routed to Moonlight.
+  Live host behavior, non-US layouts, wheel forwarding, and focus-loss recovery
+  beyond surface disposal remain unverified. Exit shortcuts are Escape,
+  Ctrl+Alt+Q and controller Select+Start.
 - Linux GameStream mDNS starts cleanly, but this LAN advertised no host; host
   selection, PIN exchange, and app-list retrieval have not been exercised
   against a real PC. Pairing/TLS/app retrieval are covered by shared-source
