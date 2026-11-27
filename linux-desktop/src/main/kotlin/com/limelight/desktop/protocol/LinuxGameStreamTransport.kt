@@ -194,6 +194,9 @@ class LinuxGameStreamTransport(
         val info = serverInfo()
         check(extractXmlString(info, "PairStatus", true) == "1") { "The host no longer reports this DELOS identity as paired" }
         val serverVersion = checkNotNull(extractXmlString(info, "appversion", true))
+        val gfeVersion = extractXmlString(info, "GfeVersion", false)
+        val codecModeSupport = extractXmlString(info, "ServerCodecModeSupport", false)?.toLongOrNull()
+            ?.also { require(it in 0..Int.MAX_VALUE.toLong()) { "Host advertised invalid codec support flags" } }?.toInt() ?: 0
         val serverBusy = extractXmlString(info, "state", false).orEmpty().endsWith("_SERVER_BUSY")
         val runningId = if (serverBusy) extractXmlString(info, "currentgame", false)?.toIntOrNull() ?: 0 else 0
         val runningUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
@@ -226,7 +229,7 @@ class LinuxGameStreamTransport(
         val resultTag = if (verb == "launch") "gamesession" else "resume"
         if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request")
         return LinuxPendingSession(
-            app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion,
+            app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
             settings, remoteInputKey, remoteInputKeyId,
         )
     }

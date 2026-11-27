@@ -112,7 +112,7 @@ class LinuxGameStreamTransportTest {
         }
         val serverInfo = { port: Int ->
             val current = runningAppId.get()
-            "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus><state>${if (current == 0) "ONLINE" else "APP_SERVER_BUSY"}</state><currentgame>$current</currentgame><currentgameuuid>${if (current == 42) "game-uuid" else ""}</currentgameuuid></root>"
+            "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><GfeVersion>3.28.0</GfeVersion><ServerCodecModeSupport>16843009</ServerCodecModeSupport><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus><state>${if (current == 0) "ONLINE" else "APP_SERVER_BUSY"}</state><currentgame>$current</currentgame><currentgameuuid>${if (current == 42) "game-uuid" else ""}</currentgameuuid></root>"
         }
         http.createContext("/serverinfo") { exchange ->
             val body = serverInfo(https.address.port).toByteArray()
@@ -158,6 +158,8 @@ class LinuxGameStreamTransportTest {
             )
             assertEquals("launch", session.verb)
             assertEquals("rtsp://127.0.0.1/session/1", session.sessionUrl)
+            assertEquals("3.28.0", session.serverGfeVersion)
+            assertEquals(16843009, session.serverCodecModeSupport)
             assertEquals(16, session.remoteInputKey.size)
             assertTrue(launchRequest.get().contains("appid=42"))
             assertTrue(launchRequest.get().contains("appuuid=game-uuid"))

@@ -34,6 +34,9 @@ data class LinuxPendingSession(
     val verb: String,
     val sessionUrl: String?,
     val serverAppVersion: String,
+    val serverGfeVersion: String?,
+    /** GameStream ServerCodecModeSupport bits consumed by native SERVER_INFORMATION. */
+    val serverCodecModeSupport: Int,
     val request: LinuxStreamRequest,
     /** 128-bit remote-input key, kept in memory for transfer to Moonlight common. */
     val remoteInputKey: ByteArray,

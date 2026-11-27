@@ -91,7 +91,8 @@ client. The original Android app is retained.
   state, refuses to terminate a different running game, and sends the DELOS
   launch/resume query with resolution, audio, controller, HDR/virtual-display,
   core-version and fresh remote-input key parameters. It retains the accepted
-  RTSP URL and key only in memory for future `LiStartConnection` startup. A
+  RTSP URL, server/GFE versions, codec capability flags and key only in memory
+  for future `SERVER_INFORMATION`/`LiStartConnection` setup. A
   mutual-TLS loopback host verifies `/launch` and response parsing; no real PC
   launch has been attempted.
 - Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
@@ -207,7 +208,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
-| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; a different already-running app is refused; RTSP URL returned by local host; no real game was launched |
+| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input key and RTSP URL are retained; a different running app is refused; no real game was launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
