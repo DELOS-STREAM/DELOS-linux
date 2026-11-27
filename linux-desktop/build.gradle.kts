@@ -107,6 +107,10 @@ tasks.withType<JavaExec>().configureEach {
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
 }
+tasks.withType<Test>().configureEach {
+    dependsOn(buildNativeAdapters)
+    systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
+}
 
 compose.desktop {
     application {

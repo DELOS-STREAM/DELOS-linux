@@ -15,8 +15,12 @@ screen. The paired transport now prepares the original DELOS `/launch` or
 key/settings for native startup. The UI does not expose launch until the native
 media path can be started and stopped safely. Linux profile/appearance
 storage, SDL2 controller support, and a JNI bridge to Moonlight common are also
-present. This is a **Linux port in development**, not a complete streaming
-client. The original Android app is retained.
+present. The bridge now constructs native server/stream configuration, exposes
+the original `LiStartConnection`/`LiStopConnection` lifecycle, and dispatches
+connection plus media callbacks to Kotlin. The UI still does not start sessions
+because a concrete Linux decoder/audio renderer is not implemented. This is a
+**Linux port in development**, not a complete streaming client. The original
+Android app is retained.
 
 ## Completed work
 
@@ -96,10 +100,21 @@ client. The original Android app is retained.
   for future `SERVER_INFORMATION`/`LiStartConnection` setup. A
   mutual-TLS loopback host verifies `/launch` and response parsing; no real PC
   launch has been attempted.
-- Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
-  `libmoonlight-common-c.so`. The bridge calls real `LiGetStageName`,
-  `LiGetLaunchUrlQueryParameters` and `LiGetMillis` exports. `--core-smoke`
-  validates those calls and the clock; it does not start `LiStartConnection`.
+- Extended `libdelos-core-bridge.so` to build `SERVER_INFORMATION` and
+  `STREAM_CONFIGURATION` from the prepared Linux session, including server
+  versions/codec flags, stream request, audio layout and the exact remote-input
+  AES key/IV. It calls real `LiStartConnection`, `LiInterruptConnection` and
+  `LiStopConnection` with serialized single-session ownership and interrupt
+  handling. Lifecycle stage/error/start/termination/status callbacks and the
+  Annex-B video/Opus audio renderer callbacks cross JNI into explicit Kotlin
+  interfaces. JNI callbacks do not forward native log messages or credentials;
+  Kotlin key/IV arrays are zeroed immediately after the native start returns and
+  on failure/close. The caller must provide real renderer callbacks and run
+  startup off the UI thread.
+- Added a host-free native ABI/configuration smoke (`--connection-smoke`) and
+  synthetic JNI callback tests for lifecycle events, decode-unit bytes, Opus
+  setup/sample bytes, and cleanup. These initialize the structures/callback
+  bridge only; they do not perform a GameStream handshake or claim a stream.
 
 ## Architecture decisions
 
@@ -130,10 +145,13 @@ client. The original Android app is retained.
    for the existing common C/PyroWave engines, FFmpeg+VA-API, SDL and audio. Do not
    copy Moonlight Qt's application or make it a dependency. The actual decode,
    presentation and audio architecture still needs validation.
-8. Native JNI is split into an SDL2 controller adapter and a narrow bridge linked
-   to the repository's `build-linux/core/libmoonlight-common-c.so`. The bridge
-   currently validates public utility APIs; the session lifecycle/callbacks are
-   not implemented.
+8. Native JNI is split into an SDL2 controller adapter and a Moonlight bridge
+   linked to `build-linux/core/libmoonlight-common-c.so`. A single native
+   connection owns the global Moonlight core at a time. JNI callback interfaces
+   carry compressed decode units and Opus samples to platform renderers; no
+   decoder or audio sink is implied by that boundary. Native stream encryption
+   follows Android's AES-acceleration policy (all streams with x86 AES-NI,
+   audio-only otherwise); no key data is sent to app logs.
 9. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
    the UI remains responsible for focus, activation and back behavior. SDL's
    built-in mapping database is used instead of Xbox-specific HID code. SDL2 is
@@ -167,6 +185,7 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ./linux-desktop/gradlew run --args='--devices-preview --render build/previews/devices.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--controller-smoke'
 ./linux-desktop/gradlew run --args='--core-smoke'
+./linux-desktop/gradlew run --args='--connection-smoke'
 ./linux-desktop/gradlew run --args='--discovery-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
 ```
@@ -197,7 +216,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 55 tests: desktop preview 9, GameStream transport 5, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 57 tests: desktop preview 9, GameStream transport 5, native core/callback 2, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -205,6 +224,8 @@ until ported. All eight original palette identifiers are accepted.
 | Current `./linux-desktop/gradlew buildNativeAdapters --console=plain` | PASS; CMake configured and both SDL controller and Moonlight core JNI adapters are up to date; native compilation remains capped at two jobs |
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
+| `./linux-desktop/gradlew run --args='--connection-smoke'` | PASS: real native initialization functions populated `SERVER_INFORMATION`, `STREAM_CONFIGURATION`, and callback tables; explicitly no host contacted |
+| Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit and Opus callbacks reached Kotlin; no host contacted |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
@@ -249,9 +270,10 @@ behavior and isolated preview storage.
 - Session setup currently refuses to switch away from a different running host
   app; Android DELOS stops that app before launching the selection. Implement a
   matching explicit stop/switch path before claiming full app-launch parity.
-- Session preparation now reaches the original paired `/launch` or `/resume`
-  endpoint, but Moonlight JNI still wraps utility APIs only; no `LiStartConnection`
-  lifecycle, decoder/render callbacks or native PyroWave session path is wired.
+- Native `LiStartConnection`/`LiStopConnection` and callback plumbing are
+  implemented, but no concrete Linux video decoder/presenter or audio sink
+  implements the renderer interfaces yet. The lifecycle has only been exercised
+  with synthetic callback data; a real Sunshine handshake/session is untested.
 - No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
 - No stream overlays/settings, on-screen keyboard or launch/exit flow yet.
 - English resource reader currently serves the boot strings only; full locale,
@@ -278,11 +300,11 @@ behavior and isolated preview storage.
 5. Replace the fixture-backed home library with real per-host apps/artwork
    through extracted DELOS repository boundaries; profile per-host selection and
    game settings still need UI integration.
-6. Implement native session configuration and callback lifecycle around
-   `LiStartConnection`; provide real video/audio renderer callbacks before
-   exposing launch in the UI. Then add the existing PyroWave decoder path. Do
-   not report a stream until one is successfully launched and stopped against
-   a real host.
+6. Implement a concrete FFmpeg/VA-API video renderer and PipeWire audio sink for
+   the new callback interfaces. Then connect session preparation, native startup,
+   controller input and stop/back behavior to the DELOS UI. Keep launch hidden
+   until both media sinks work. Do not report a stream until one is successfully
+   launched and stopped against a real host.
 7. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
    streaming input, overlays and stream settings.
 8. Integrate PyroWave presentation and feasible SGSR paths.

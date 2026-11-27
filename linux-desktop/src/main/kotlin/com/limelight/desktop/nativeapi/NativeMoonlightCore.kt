@@ -40,7 +40,21 @@ object NativeMoonlightCore {
         return MoonlightCoreProbe(stages, parameters, first, second)
     }
 
+    /** ABI dry-run: initializes native connection/configuration/callback structures without a host. */
+    fun connectionSmoke(): String {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        return checkNotNull(nativeConnectionSmoke()) { "Native connection configuration smoke check failed" }
+    }
+
+    /** Exercises JNI callback attachment/dispatch with synthetic media; it does not contact a host. */
+    fun callbackSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer): Boolean {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        return nativeCallbackSmoke(listener, renderer)
+    }
+
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
     private external fun nativeLaunchQueryParameters(): String?
+    private external fun nativeConnectionSmoke(): String?
+    private external fun nativeCallbackSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer): Boolean
 }

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.nativeapi
+
+import com.limelight.desktop.protocol.LinuxPendingSession
+import com.limelight.desktop.protocol.LinuxStreamRequest
+import java.util.concurrent.atomic.AtomicReference
+
+/** Connection events emitted by moonlight-common-c. No credentials or key material are included. */
+interface NativeConnectionListener {
+    fun onStageStarting(stage: Int)
+    fun onStageComplete(stage: Int)
+    fun onStageFailed(stage: Int, errorCode: Int)
+    fun onConnectionStarted()
+    fun onConnectionTerminated(errorCode: Int)
+    fun onStatusUpdate(status: Int)
+}
+
+/** Media boundary for a Linux decoder/audio sink. Video payloads are Annex-B decode units. */
+interface NativeStreamRenderer {
+    fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): Boolean
+    fun startVideo()
+    fun stopVideo()
+    fun cleanupVideo()
+    fun submitVideoFrame(data: ByteArray, frameNumber: Int, frameType: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Int
+    fun initAudio(audioConfiguration: Int, sampleRate: Int, channels: Int, streams: Int, coupledStreams: Int, samplesPerFrame: Int, mapping: ByteArray): Boolean
+    fun startAudio()
+    fun stopAudio()
+    fun cleanupAudio()
+    fun submitAudioSample(data: ByteArray)
+}
+
+/**
+ * Owns one native Moonlight connection. Call [startBlocking] on an IO thread: the native call
+ * performs DNS and the RTSP/control/audio/video/input handshakes before it returns. The caller
+ * must provide real media callbacks; no discard renderer is substituted.
+ */
+class NativeMoonlightConnection(
+    private val session: LinuxPendingSession,
+    private val settings: LinuxStreamRequest = session.request,
+    private val supportedVideoFormats: Int = VIDEO_FORMAT_H264,
+    private val listener: NativeConnectionListener,
+    private val renderer: NativeStreamRenderer,
+) : AutoCloseable {
+    private enum class State { NEW, STARTING, RUNNING, STOPPED }
+    private val state = AtomicReference(State.NEW)
+    private val lifecycleLock = Any()
+
+    /** Synchronous because LiStartConnection owns its setup sequence. Run from a background thread. */
+    fun startBlocking(address: String): Int {
+        synchronized(lifecycleLock) {
+            check(state.compareAndSet(State.NEW, State.STARTING)) { "Native connection can only be started once" }
+            try {
+                check(NativeMoonlightCore.load()) { "The DELOS Moonlight native bridge could not be loaded" }
+                require(session.serverCodecModeSupport != 0) { "Host did not advertise GameStream codec support" }
+                require(address.isNotBlank())
+                require(supportedVideoFormats != 0) { "At least one supported video format must be selected" }
+                val result = nativeStart(
+                    address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
+                    session.serverCodecModeSupport, settings.width, settings.height,
+                    settings.framesPerSecond, settings.bitrateKbps, 1392,
+                    audioConfiguration(settings.audioChannels, settings.audioChannelMask),
+                    supportedVideoFormats, settings.framesPerSecond * 100,
+                    session.remoteInputKey, session.remoteInputIv,
+                    listener, renderer,
+                )
+                state.set(if (result == 0) State.RUNNING else State.STOPPED)
+                wipeInputSecrets()
+                return result
+            } catch (failure: Throwable) {
+                state.set(State.STOPPED)
+                wipeInputSecrets()
+                throw failure
+            }
+        }
+    }
+
+    /** Interrupts a pending handshake, then serializes LiStopConnection after start returns. */
+    override fun close() {
+        if (state.get() == State.STARTING && NativeMoonlightCore.load()) nativeInterrupt()
+        synchronized(lifecycleLock) {
+            when (state.get()) {
+                State.RUNNING -> nativeStop()
+                State.NEW, State.STOPPED -> Unit
+                State.STARTING -> error("Lifecycle lock invariant violated")
+            }
+            state.set(State.STOPPED)
+            wipeInputSecrets()
+        }
+    }
+
+    private fun wipeInputSecrets() {
+        session.remoteInputKey.fill(0)
+        session.remoteInputIv.fill(0)
+    }
+
+    private external fun nativeStart(
+        address: String, appVersion: String, gfeVersion: String?, sessionUrl: String?, codecSupport: Int,
+        width: Int, height: Int, fps: Int, bitrateKbps: Int, packetSize: Int,
+        audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
+        inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
+    ): Int
+    private external fun nativeInterrupt()
+    private external fun nativeStop()
+
+    companion object {
+        const val VIDEO_FORMAT_H264 = 0x0001
+        private fun audioConfiguration(channels: Int, mask: Int): Int = (mask shl 16) or (channels shl 8) or 0xCA
+    }
+}
