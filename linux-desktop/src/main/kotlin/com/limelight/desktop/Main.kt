@@ -93,8 +93,17 @@ fun main(args: Array<String>) {
         println("PASS: moonlight-common-c JNI bridge called ${probe.stages.size} stage names, launch query parameters, and clock ${probe.firstClockMillis} -> ${probe.secondClockMillis} ms")
         return
     }
+    if ("--discovery-smoke" in args) {
+        val discovery = LinuxHostDiscovery()
+        try {
+            discovery.start()
+            Thread.sleep(5_000)
+            println("PASS: GameStream mDNS listener started; ${discovery.hosts.value.size} host service(s) resolved")
+        } finally { discovery.close() }
+        return
+    }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --discovery-smoke")
         return
     }
     var options = DesktopOptions.parse(args)

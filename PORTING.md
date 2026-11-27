@@ -142,6 +142,7 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ./linux-desktop/gradlew run --args='--devices-preview --render build/previews/devices.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--controller-smoke'
 ./linux-desktop/gradlew run --args='--core-smoke'
+./linux-desktop/gradlew run --args='--discovery-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
 ```
 
@@ -178,9 +179,9 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
-| Linux mDNS adapter compile | PASS as part of the desktop build against existing JmDNS 3.6.5; no LAN host was available/tested |
+| Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
+| `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
-| Live LAN mDNS host discovery | NOT TESTED in this run; no discovered service was available for host selection |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
 | Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
 | `./gradlew :app:compileDebugKotlin --max-workers=2 --console=plain` | BLOCKED: Gradle 9.9.1 ran, but Android SDK location is unavailable (`ANDROID_HOME`/`sdk.dir` not configured). No SDK was installed or system configuration changed. |
