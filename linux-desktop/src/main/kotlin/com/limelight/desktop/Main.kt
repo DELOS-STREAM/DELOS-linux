@@ -23,6 +23,7 @@ import com.limelight.desktop.input.WindowsKeyCode
 import com.limelight.desktop.storage.LinuxProfileStore
 import com.limelight.desktop.storage.LinuxDesktopSettings
 import com.limelight.desktop.storage.LinuxDesktopSettingsStore
+import com.limelight.desktop.storage.LinuxKnownHostStore
 import com.limelight.desktop.storage.LinuxVideoCodec
 import com.limelight.desktop.storage.LinuxDecoderPreference
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
@@ -249,7 +250,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var discoveryError by remember { mutableStateOf<String?>(null) }
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
-    val visibleHosts = discoveredHosts ?: hosts
+    val knownHostStore = remember { LinuxKnownHostStore() }
+    var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
+    val visibleHosts = (discoveredHosts ?: hosts) + if (discoveredHosts == null) savedHosts.filterNot { saved -> (discoveredHosts ?: hosts).any { it.key == saved.key } } else emptyList()
     LaunchedEffect(screen, discoveryEnabled) {
         if (!discoveryEnabled) return@LaunchedEffect
         if (screen == DesktopScreen.DEVICES) {
@@ -345,7 +348,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
                     onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
-                    onAddHost = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
+                    onAddHost = { addedHost ->
+                        runCatching { knownHostStore.add(addedHost); knownHostStore.load() }
+                            .onSuccess { savedHosts = it; selectedHost = addedHost; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST }
+                            .onFailure { discoveryError = "Could not save host: ${it.message ?: it.javaClass.simpleName}" }
+                    },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
