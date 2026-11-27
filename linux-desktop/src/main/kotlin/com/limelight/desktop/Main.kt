@@ -345,6 +345,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
                     onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
+                    onAddHost = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },

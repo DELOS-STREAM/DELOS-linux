@@ -136,6 +136,11 @@ preview.
   IPs and ports. Selecting a host opens a DELOS-styled host action screen,
   four-digit PIN screen and host-specific app list. Discovery errors and the
   empty-network state are visible.
+- Added a manual GameStream host entry on the same original-styled Devices
+  screen. DNS names, IPv4, bracketed IPv6, and explicit ports are validated and
+  route through the same host select, pair and app-list paths as mDNS results.
+  The entry is currently session-only; known-host persistence and a controller-
+  navigable on-screen keyboard for entering addresses remain outstanding.
 - Extracted the original `PairingManager` protocol's transport boundary into
   `PairingTransport`; Android `NvHTTP` implements it, and Linux compiles and
   calls that same DELOS pairing state machine. Linux creates a persistent RSA
@@ -317,6 +322,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
 | `./linux-desktop/gradlew test jar --console=plain` | PASS, 67 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, native bundle extraction 1, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` after manual host UI | PASS, 70 tests; includes 3 manual host address/port parser cases; 0 failures, errors or skips |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -391,6 +397,9 @@ behavior and isolated preview storage.
   selection, PIN exchange, and app-list retrieval have not been exercised
   against a real PC. Pairing/TLS/app retrieval are covered by shared-source
   compilation and local protocol tests only.
+- Manual host entries are not saved across application launches. Entering an
+  address currently uses a keyboard; the original DELOS on-screen keyboard and
+  controller-first text entry have not yet been ported.
 - Session setup currently refuses to switch away from a different running host
   app; Android DELOS stops that app before launching the selection. Implement a
   matching explicit stop/switch path before claiming full app-launch parity.

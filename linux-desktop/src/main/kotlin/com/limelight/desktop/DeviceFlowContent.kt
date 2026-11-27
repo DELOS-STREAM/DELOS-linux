@@ -10,6 +10,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.discovery.parseManualGameStreamHost
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.shell.ui.*
@@ -28,9 +31,12 @@ import com.limelight.shell.ui.*
 @Composable
 fun DevicesDesktopContent(
     hosts: List<LinuxDiscoveredHost>, error: String?, onRefresh: () -> Unit,
-    onSelect: (LinuxDiscoveredHost) -> Unit, onSettings: () -> Unit, onBack: () -> Unit,
+    onSelect: (LinuxDiscoveredHost) -> Unit, onAddHost: (LinuxDiscoveredHost) -> Unit,
+    onSettings: () -> Unit, onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
+    var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
+    var manualError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     CenterColumn(gap = 14f) {
         FlowHeading("FIND A PC", "GameStream hosts discovered on this network")
         when {
@@ -43,12 +49,27 @@ fun DevicesDesktopContent(
                 BasicText("${host.addresses.joinToString(" · ")}  ·  ${host.port}", Modifier.padding(top = 3.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
             }
         }
+        Row(Modifier.fillMaxWidth(.76f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            BasicTextField(
+                value = manualAddress, onValueChange = { manualAddress = it.take(300); manualError = null },
+                singleLine = true, modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.px))
+                    .background(colors.surface.copy(alpha = .86f)).border(1.px, colors.line, RoundedCornerShape(18.px)).padding(17.px),
+                textStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 16.tpx),
+                decorationBox = { inner -> Box { if (manualAddress.isEmpty()) BasicText("Host name or IP address[:port]", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 16.tpx)); inner() } },
+            )
+            PillButton("Add host", Symbols.ADD_LINK, {
+                runCatching { parseManualGameStreamHost(manualAddress) }
+                    .onSuccess { manualError = null; onAddHost(it) }
+                    .onFailure { manualError = it.message ?: "Invalid host address" }
+            }, primary = true)
+        }
+        if (manualError != null) FlowMessage(manualError!!)
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
             PillButton("Search again", Symbols.REFRESH, onRefresh, primary = true, initialFocus = hosts.isEmpty())
             PillButton("Settings", Symbols.SETTINGS, onSettings)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("Host selection does not authenticate or pair automatically.")
+        FlowFootnote("Add a host by name or IP (optional port; IPv6 uses [address]:port). Select a host to continue to pairing.")
     }
 }
 
