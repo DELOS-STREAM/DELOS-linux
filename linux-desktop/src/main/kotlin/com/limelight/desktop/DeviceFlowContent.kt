@@ -61,7 +61,7 @@ fun HostDesktopContent(host: LinuxDiscoveredHost, onPair: () -> Unit, onApps: ()
             PillButton("View apps", Symbols.DESKTOP_APP, onApps)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("Pairing and app access use DELOS GameStream protocol. Stream launch is not connected.")
+        FlowFootnote("Pairing and app access use DELOS GameStream protocol. Video and audio streaming are still in development.")
     }
 }
 
@@ -104,7 +104,7 @@ fun AppsDesktopContent(
                 primary = app.id == selectedAppId, initialFocus = index == 0,
             )
         }
-        if (selectedAppId != null) FlowFootnote("App selected. Session launch and stream negotiation are not connected yet.")
+        if (selectedAppId != null) FlowFootnote("App selected. The paired session request is implemented; video and audio output are still in development.")
         PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
     }
 }
