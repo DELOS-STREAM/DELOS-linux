@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.nativeapi
+
+import java.nio.file.Files
+import java.nio.file.Path
+
+data class MoonlightCoreProbe(val stages: List<String>, val launchQueryParameters: String, val firstClockMillis: Long, val secondClockMillis: Long)
+
+/** Narrow JNI access to actual moonlight-common-c exports; it deliberately does not claim to start a session. */
+object NativeMoonlightCore {
+    @Volatile private var loaded = false
+
+    @Synchronized
+    fun load(): Boolean {
+        if (loaded) return true
+        val explicit = System.getProperty("delos.core.library")?.let(Path::of)
+        val candidates = listOfNotNull(
+            explicit,
+            Path.of("build/native/libdelos-core-bridge.so"),
+            Path.of("linux-desktop/build/native/libdelos-core-bridge.so"),
+        )
+        val local = candidates.firstOrNull(Files::isRegularFile)
+        loaded = try {
+            if (local != null) System.load(local.toAbsolutePath().toString()) else System.loadLibrary("delos-core-bridge")
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+        return loaded
+    }
+
+    fun probe(): MoonlightCoreProbe {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        val stages = (1..3).map { stage -> checkNotNull(nativeStageName(stage)) { "Unknown Moonlight connection stage $stage" } }
+        val parameters = checkNotNull(nativeLaunchQueryParameters()) { "Moonlight launch-query parameters unavailable" }
+        val first = nativeClockMillis()
+        Thread.sleep(25)
+        val second = nativeClockMillis()
+        check(second > first) { "Moonlight native clock did not advance: $first -> $second" }
+        return MoonlightCoreProbe(stages, parameters, first, second)
+    }
+
+    private external fun nativeStageName(stage: Int): String?
+    private external fun nativeClockMillis(): Long
+    private external fun nativeLaunchQueryParameters(): String?
+}

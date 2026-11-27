@@ -7,7 +7,8 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 ## Current status (2026-11-27)
 
 The independent Compose Desktop build, original boot screen, fixture-backed home
-library preview, Linux profile/appearance storage API and SDL2 controller adapter
+library preview, Linux profile/appearance storage, SDL2 controller adapter,
+GameStream mDNS adapter and JNI bridge to the existing Moonlight common library
 are implemented. This remains an explicitly labelled **UI preview**, not a
 complete streaming client. The original Android application is retained.
 
@@ -67,6 +68,10 @@ complete streaming client. The original Android application is retained.
   `_nvstream._tcp.local.` discovery service. It resolves service addresses,
   maintains an observable host list, handles removal and releases its resolver;
   it does not yet feed the real start/devices UI or pair with a host.
+- Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
+  `libmoonlight-common-c.so`. The bridge calls real `LiGetStageName`,
+  `LiGetLaunchUrlQueryParameters` and `LiGetMillis` exports. `--core-smoke`
+  validates those calls and the clock; it does not start `LiStartConnection`.
 
 ## Architecture decisions
 
@@ -88,7 +93,7 @@ complete streaming client. The original Android application is retained.
    desktop typography and controls adapt their original equivalents. This
    duplication must be reduced when resource/storage abstractions are extracted.
 5. A Compose Desktop JVM application is a native Linux desktop application with
-   native Skia and future JNI streaming bindings, not a Kotlin/Native executable.
+   native Skia and planned JNI session bindings, not a Kotlin/Native executable.
    Window-system behavior under KDE Wayland/XWayland requires hardware testing.
 6. Build limits: two Gradle workers, in-process Kotlin compiler, 1536 MB Gradle
    heap, 768 MB test/application heap. All native builds use at most two jobs.
@@ -97,15 +102,19 @@ complete streaming client. The original Android application is retained.
    for the existing common C/PyroWave engines, FFmpeg+VA-API, SDL and audio. Do not
    copy Moonlight Qt's application or make it a dependency. The actual decode,
    presentation and audio architecture still needs validation.
-8. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
+8. Native JNI is split into an SDL2 controller adapter and a narrow bridge linked
+   to the repository's `build-linux/core/libmoonlight-common-c.so`. The bridge
+   currently validates public utility APIs; the session lifecycle/callbacks are
+   not implemented.
+9. Native input is an SDL2 C++ JNI library; Kotlin owns a small action flow and
    the UI remains responsible for focus, activation and back behavior. SDL's
    built-in mapping database is used instead of Xbox-specific HID code. SDL2 is
    loaded opportunistically so the UI can still start if the adapter is absent.
-9. Linux profile/config files live under `$XDG_CONFIG_HOME/delos` (or
+10. Linux profile/config files live under `$XDG_CONFIG_HOME/delos` (or
    `~/.config/delos`) as versioned Java Properties files. Each profile has its
-    own appearance file. Writes use a temporary file, `fsync`, and atomic rename;
-    POSIX permissions are set to owner-only where supported.
-10. Preserve SGSR shaders and licensing. Spatial SGSR and the existing video
+   own appearance file. Writes use a temporary file, `fsync`, and atomic rename;
+   POSIX permissions are set to owner-only where supported.
+11. Preserve SGSR shaders and licensing. Spatial SGSR and the existing video
    reconstruction modes need independent Linux GPU tests; ordinary temporal
    game SGSR inputs are not available from a decoded stream.
 
@@ -118,12 +127,13 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ```sh
 ./linux-desktop/gradlew --version
 ./linux-desktop/gradlew test jar --console=plain
-./linux-desktop/gradlew buildSdlController --console=plain
+./linux-desktop/gradlew buildNativeAdapters --console=plain
 ./linux-desktop/gradlew run
 ./linux-desktop/gradlew run --args='--fullscreen'
 ./linux-desktop/gradlew run --args='--render build/previews/boot.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--home-preview --render build/previews/home.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--controller-smoke'
+./linux-desktop/gradlew run --args='--core-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
 ```
 
@@ -156,9 +166,12 @@ until ported. All eight original palette identifiers are accepted.
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
 | CMake SDL2 JNI build | PASS with `--parallel 2`; x86-64 ELF and all `ldd` dependencies resolved |
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
+| `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
+| Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of the desktop build against existing JmDNS 3.6.5; no LAN host was available/tested |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
 | Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
+| `./gradlew :app:compileDebugKotlin --max-workers=2 --console=plain` | BLOCKED: Gradle 9.9.1 ran, but Android SDK location is unavailable (`ANDROID_HOME`/`sdk.dir` not configured). No SDK was installed or system configuration changed. |
 
 Installed pkg-config versions observed: libavcodec 63.24.100, libavutil 61.19.100,
 libva 1.24.0, SDL2 2.32.74, SDL3 3.4.20, PipeWire 1.6.11, Opus 1.6.1.
@@ -187,6 +200,8 @@ behavior and isolated preview storage.
   input is not connected to Moonlight's input protocol.
 - Linux GameStream mDNS discovery compiles but is not started by the UI; live
   discovery and certificate-backed pairing have not been exercised.
+- Moonlight JNI currently wraps utility APIs only; no `LiStartConnection` lifecycle,
+  decoder/render callbacks or native PyroWave session path is wired yet.
 - No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
 - No stream overlays/settings, on-screen keyboard or launch/exit flow yet.
 - English resource reader currently serves the boot strings only; full locale,
@@ -196,8 +211,9 @@ behavior and isolated preview storage.
 - KDE wallpaper palette integration and the three non-shader backgrounds remain.
 - No claims about 1080p/4K latency, HDR, performance, GPU acceleration or Wayland
   presentation. No CachyOS installation package or AppImage has been validated.
-- Android SDK/build tests have not been run; Android changes are narrow source
-  extractions, with call signatures at the original screen entry point preserved.
+- Android Kotlin compilation did not start because this environment lacks an
+  Android SDK; the original app source changes are narrow extractions, with call
+  signatures at the original screen entry point preserved.
 
 ## Next tasks
 
@@ -209,8 +225,9 @@ behavior and isolated preview storage.
    screen by extracting repository/resource/artwork interfaces incrementally.
 4. Wire Linux mDNS discovery into the original start/device UI and port
    certificate-backed pairing plus host/app repositories.
-5. Add JNI integration for the existing Moonlight common engine and PyroWave;
-   then implement a real streaming session rather than a stub.
+5. Complete JNI session lifecycle and callbacks around `LiStartConnection`, then
+   add the existing PyroWave decoder path. Do not report a stream until one is
+   successfully launched and stopped against a real host.
 6. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
    streaming input, overlays and stream settings.
 7. Integrate PyroWave presentation and feasible SGSR paths.

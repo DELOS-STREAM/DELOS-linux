@@ -82,18 +82,23 @@ val configureSdlController = tasks.register<Exec>("configureSdlController") {
     commandLine("cmake", "-S", "src/native", "-B", nativeBuildDirectory.get().asFile.absolutePath,
         "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}")
 }
-val buildSdlController = tasks.register<Exec>("buildSdlController") {
+val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     dependsOn(configureSdlController)
     workingDir(projectDir)
     commandLine("cmake", "--build", nativeBuildDirectory.get().asFile.absolutePath, "--parallel", "2")
     inputs.files(fileTree("src/native"))
-    outputs.file(nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") })
+    outputs.files(
+        nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
+        nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },
+    )
 }
+tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
 
 tasks.withType<JavaExec>().configureEach {
     if (name != "run") return@configureEach
-    dependsOn(buildSdlController)
+    dependsOn(buildNativeAdapters)
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
+    systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
 }
 
 compose.desktop {

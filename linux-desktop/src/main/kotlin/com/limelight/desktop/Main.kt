@@ -20,6 +20,7 @@ import com.limelight.shell.ui.*
 import com.limelight.desktop.input.ControllerAction
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.storage.LinuxProfileStore
+import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.nio.file.Path
@@ -82,8 +83,13 @@ fun main(args: Array<String>) {
         } finally { SdlController.close() }
         return
     }
+    if ("--core-smoke" in args) {
+        val probe = NativeMoonlightCore.probe()
+        println("PASS: moonlight-common-c JNI bridge called ${probe.stages.size} stage names, launch query parameters, and clock ${probe.firstClockMillis} -> ${probe.secondClockMillis} ms")
+        return
+    }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --controller-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --controller-smoke --core-smoke")
         return
     }
     var options = DesktopOptions.parse(args)
