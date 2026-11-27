@@ -10,7 +10,10 @@ The independent Compose Desktop build includes the original boot screen, a
 fixture-backed home/library preview, live GameStream mDNS host listing, shared
 DELOS PIN/certificate pairing, Linux client identity and pinned mutual TLS, and
 authenticated host app-list retrieval. Host apps can be selected in the DELOS
-screen; game launch and streaming remain disconnected. Linux profile/appearance
+screen. The paired transport now prepares the original DELOS `/launch` or
+`/resume` request and returns the accepted RTSP URL plus ephemeral remote-input
+key/settings for native startup. The UI does not expose launch until the native
+media path can be started and stopped safely. Linux profile/appearance
 storage, SDL2 controller support, and a JNI bridge to Moonlight common are also
 present. This is a **Linux port in development**, not a complete streaming
 client. The original Android app is retained.
@@ -83,7 +86,14 @@ client. The original Android app is retained.
   presents the client certificate, runs the original DELOS PIN challenge, stores
   the paired host certificate privately, and parses authenticated `/applist`
   entries. Network requests run off the UI thread and disconnect on leaving
-  Pair or Apps. Selecting an app is UI-only until launch/session setup is wired.
+  Pair or Apps.
+- Added paired session preparation that rechecks host pairing and running-app
+  state, refuses to terminate a different running game, and sends the DELOS
+  launch/resume query with resolution, audio, controller, HDR/virtual-display,
+  core-version and fresh remote-input key parameters. It retains the accepted
+  RTSP URL and key only in memory for future `LiStartConnection` startup. A
+  mutual-TLS loopback host verifies `/launch` and response parsing; no real PC
+  launch has been attempted.
 - Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
   `libmoonlight-common-c.so`. The bridge calls real `LiGetStageName`,
   `LiGetLaunchUrlQueryParameters` and `LiGetMillis` exports. `--core-smoke`
@@ -197,6 +207,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
+| Paired `/launch` loopback test | PASS: validated settings and fresh remote-input key sent over pinned mutual TLS; RTSP URL returned by local host; no real game was launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
@@ -232,8 +243,9 @@ behavior and isolated preview storage.
   selection, PIN exchange, and app-list retrieval have not been exercised
   against a real PC. Pairing/TLS/app retrieval are covered by shared-source
   compilation and local protocol tests only.
-- Moonlight JNI currently wraps utility APIs only; no `LiStartConnection` lifecycle,
-  decoder/render callbacks or native PyroWave session path is wired yet.
+- Session preparation now reaches the original paired `/launch` or `/resume`
+  endpoint, but Moonlight JNI still wraps utility APIs only; no `LiStartConnection`
+  lifecycle, decoder/render callbacks or native PyroWave session path is wired.
 - No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
 - No stream overlays/settings, on-screen keyboard or launch/exit flow yet.
 - English resource reader currently serves the boot strings only; full locale,
@@ -260,9 +272,11 @@ behavior and isolated preview storage.
 5. Replace the fixture-backed home library with real per-host apps/artwork
    through extracted DELOS repository boundaries; profile per-host selection and
    game settings still need UI integration.
-6. Complete JNI session lifecycle and callbacks around `LiStartConnection`, then
-   add the existing PyroWave decoder path. Do not report a stream until one is
-   successfully launched and stopped against a real host.
+6. Implement native session configuration and callback lifecycle around
+   `LiStartConnection`; provide real video/audio renderer callbacks before
+   exposing launch in the UI. Then add the existing PyroWave decoder path. Do
+   not report a stream until one is successfully launched and stopped against
+   a real host.
 7. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
    streaming input, overlays and stream settings.
 8. Integrate PyroWave presentation and feasible SGSR paths.

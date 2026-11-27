@@ -5,6 +5,7 @@ import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxHostCertificateStore
+import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsServer
 import com.sun.net.httpserver.HttpsConfigurator
@@ -100,6 +101,7 @@ class LinuxGameStreamTransportTest {
 
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val launchRequest = java.util.concurrent.atomic.AtomicReference<String>()
         https.httpsConfigurator = object : HttpsConfigurator(serverTls) {
             override fun configure(parameters: HttpsParameters) {
                 parameters.setSSLParameters(serverTls.defaultSSLParameters.apply { needClientAuth = true })
@@ -121,6 +123,12 @@ class LinuxGameStreamTransportTest {
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
+        https.createContext("/launch") { exchange ->
+            launchRequest.set(exchange.requestURI.toString())
+            val body = "<root status_code=\"200\" status_message=\"OK\"><gamesession>1</gamesession><sessionUrl0>rtsp://127.0.0.1/session/1</sessionUrl0></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
         http.start()
         https.start()
         try {
@@ -131,6 +139,19 @@ class LinuxGameStreamTransportTest {
             assertEquals("DELOS Test Game", app.name)
             assertEquals("game-uuid", app.uuid)
             assertTrue(app.hdr)
+            val session = client.prepareSession(
+                app,
+                LinuxStreamRequest(width = 1920, height = 1080, framesPerSecond = 60, controllerMask = 1),
+                "&corever=1",
+            )
+            assertEquals("launch", session.verb)
+            assertEquals("rtsp://127.0.0.1/session/1", session.sessionUrl)
+            assertEquals(16, session.remoteInputKey.size)
+            assertTrue(launchRequest.get().contains("appid=42"))
+            assertTrue(launchRequest.get().contains("appuuid=game-uuid"))
+            assertTrue(launchRequest.get().contains("mode=1920x1080x60"))
+            assertTrue(launchRequest.get().contains("gcpersist=1"))
+            assertTrue(launchRequest.get().contains("corever=1"))
         } finally {
             http.stop(0)
             https.stop(0)

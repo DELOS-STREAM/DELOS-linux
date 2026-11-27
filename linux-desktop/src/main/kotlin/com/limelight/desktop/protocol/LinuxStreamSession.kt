@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.protocol
+
+/** Request values sent by DELOS's GameStream launch endpoint before native RTSP/stream startup. */
+data class LinuxStreamRequest(
+    val width: Int = 1280,
+    val height: Int = 720,
+    val framesPerSecond: Int = 60,
+    val bitrateKbps: Int = 10_000,
+    val resolutionScalePercent: Int = 100,
+    val enableSops: Boolean = true,
+    val localAudio: Boolean = true,
+    val audioChannels: Int = 2,
+    val audioChannelMask: Int = 0x3,
+    val controllerMask: Int = 0,
+    val persistController: Boolean = true,
+    val virtualDisplay: Boolean = false,
+    val hdr: Boolean = false,
+) {
+    init {
+        require(width in 640..4096 && height in 360..4096) { "Unsupported stream dimensions" }
+        require(framesPerSecond in 30..240) { "Frame rate must be between 30 and 240 Hz" }
+        require(bitrateKbps in 1000..1_000_000) { "Bitrate must be between 1 and 1000 Mbps" }
+        require(resolutionScalePercent in 25..200) { "Resolution scale must be between 25 and 200 percent" }
+        require(audioChannels in setOf(2, 6, 8)) { "Audio must use stereo, 5.1, or 7.1 channels" }
+        require(audioChannelMask in 0..0xffff) { "Invalid audio channel mask" }
+        require(controllerMask in 0..0xffff) { "Invalid controller mask" }
+    }
+}
+
+/** Server-accepted launch parameters, ready for the later `LiStartConnection` integration. */
+data class LinuxPendingSession(
+    val app: LinuxGameStreamTransport.GameStreamApp,
+    val verb: String,
+    val sessionUrl: String?,
+    val serverAppVersion: String,
+    val request: LinuxStreamRequest,
+    /** 128-bit remote-input key, kept in memory for transfer to Moonlight common. */
+    val remoteInputKey: ByteArray,
+    val remoteInputKeyId: Int,
+)

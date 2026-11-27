@@ -185,6 +185,52 @@ class LinuxGameStreamTransport(
         }
     }
 
+    /**
+     * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
+     * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
+     */
+    fun prepareSession(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession {
+        check(serverCertificate != null) { "Pair with this host before starting a session" }
+        val info = serverInfo()
+        check(extractXmlString(info, "PairStatus", true) == "1") { "The host no longer reports this DELOS identity as paired" }
+        val serverVersion = checkNotNull(extractXmlString(info, "appversion", true))
+        val serverBusy = extractXmlString(info, "state", false).orEmpty().endsWith("_SERVER_BUSY")
+        val runningId = if (serverBusy) extractXmlString(info, "currentgame", false)?.toIntOrNull() ?: 0 else 0
+        val runningUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
+        val alreadyRunning = runningId != 0 || runningUuid.isNotBlank()
+        if (alreadyRunning && runningId != app.id && runningUuid != app.uuid) {
+            throw IOException("Another host app is running; DELOS will not terminate it automatically")
+        }
+        val verb = if (alreadyRunning) "resume" else "launch"
+        val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
+        val remoteInputKeyId = SecureRandom().nextInt()
+        val audioInfo = (settings.audioChannelMask shl 16) or settings.audioChannels
+        val query = buildString {
+            append("appid=").append(app.id)
+            if (app.uuid.isNotBlank()) append("&appuuid=").append(encode(app.uuid))
+            append("&mode=").append(settings.width).append('x').append(settings.height).append('x').append(settings.framesPerSecond)
+            append("&scaleFactor=").append(settings.resolutionScalePercent)
+            append("&additionalStates=1&sops=").append(if (settings.enableSops) 1 else 0)
+            append("&rikey=").append(remoteInputKey.joinToString("") { "%02X".format(it) })
+            append("&rikeyid=").append(remoteInputKeyId)
+            append("&localAudioPlayMode=").append(if (settings.localAudio) 1 else 0)
+            append("&surroundAudioInfo=").append(audioInfo)
+            append("&remoteControllersBitmap=").append(settings.controllerMask)
+            append("&gcmap=").append(settings.controllerMask)
+            append("&gcpersist=").append(if (settings.persistController) 1 else 0)
+            if (settings.virtualDisplay) append("&virtualDisplay=1")
+            if (settings.hdr) append("&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0")
+            append(coreQueryParameters)
+        }
+        val response = request("https", requireHttpsPort(), verb, query, 0)
+        val resultTag = if (verb == "launch") "gamesession" else "resume"
+        if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request")
+        return LinuxPendingSession(
+            app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion,
+            settings, remoteInputKey, remoteInputKeyId,
+        )
+    }
+
     override fun getServerMajorVersion(serverInfo: String): Int = checkNotNull(extractXmlString(serverInfo, "appversion", true)).substringBefore('.').toInt()
     override fun extractXmlString(response: String, tag: String, required: Boolean): String? {
         try {
