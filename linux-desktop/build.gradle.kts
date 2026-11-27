@@ -1,4 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.gradle.api.tasks.bundling.Tar
+import org.gradle.api.tasks.bundling.Compression
+import java.security.MessageDigest
 
 plugins {
     kotlin("jvm") version "2.4.21"
@@ -84,7 +87,28 @@ tasks.test {
 
 val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
 val nativeLibraryDirectory = layout.buildDirectory.dir("native")
+val moonlightCoreSource = file("../app/src/main/jni/moonlight-core/moonlight-common-c")
+val moonlightCoreBuild = file("../build-linux/core")
+val moonlightCoreLibrary = file("../build-linux/core/libmoonlight-common-c.so")
+val configureMoonlightCore = tasks.register<Exec>("configureMoonlightCore") {
+    workingDir(projectDir)
+    commandLine("cmake", "-S", moonlightCoreSource.absolutePath, "-B", moonlightCoreBuild.absolutePath,
+        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_BUILD_RPATH=\$ORIGIN", "-DCMAKE_INSTALL_RPATH=\$ORIGIN")
+    inputs.dir(moonlightCoreSource)
+    inputs.property("nativeBuildType", "Release")
+    inputs.property("nativeRpath", "\$ORIGIN")
+    outputs.file(moonlightCoreBuild.resolve("CMakeCache.txt"))
+}
+val buildMoonlightCore = tasks.register<Exec>("buildMoonlightCore") {
+    dependsOn(configureMoonlightCore)
+    workingDir(projectDir)
+    commandLine("cmake", "--build", moonlightCoreBuild.absolutePath, "--parallel", "2")
+    inputs.dir(moonlightCoreSource)
+    inputs.property("nativeBuildType", "Release")
+    outputs.file(moonlightCoreLibrary)
+}
 val configureSdlController = tasks.register<Exec>("configureSdlController") {
+    dependsOn(buildMoonlightCore)
     workingDir(projectDir)
     commandLine("cmake", "-S", "src/native", "-B", nativeBuildDirectory.get().asFile.absolutePath,
         "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}")
@@ -100,6 +124,21 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     )
 }
 tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
+
+val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") {
+    dependsOn(buildNativeAdapters)
+    from(moonlightCoreLibrary)
+    from(nativeLibraryDirectory) {
+        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so")
+    }
+    into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
+}
+tasks.processResources {
+    dependsOn(bundledNativeResources)
+    from(bundledNativeResources.map { it.destinationDir }) {
+        into("native/linux-x86_64")
+    }
+}
 
 tasks.withType<JavaExec>().configureEach {
     if (name != "run") return@configureEach
@@ -124,6 +163,44 @@ compose.desktop {
             vendor = "DELOS contributors"
             licenseFile.set(project.file("../LICENSE"))
             modules("java.desktop", "java.xml")
+            linux {
+                iconFile.set(project.file("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"))
+            }
+        }
+    }
+}
+
+val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
+val linuxTarball = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-x86_64.tar.gz")
+val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
+    dependsOn("createDistributable")
+    inputs.property("executableFileMode", "0755-bin-runtime-installer")
+    from(linuxAppImage)
+    from("package/linux")
+    into("delos-linux-1.3.3-preview-x86_64")
+    archiveFileName.set("delos-linux-1.3.3-preview-x86_64.tar.gz")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    compression = Compression.GZIP
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    eachFile {
+        if (name.endsWith(".sh") || path.startsWith("bin/") || path.contains("/bin/")) {
+            permissions { unix("0755") }
+        }
+    }
+}
+tasks.register("writeLinuxTarChecksum") {
+    dependsOn(packageLinuxTar)
+    inputs.file(linuxTarball)
+    val checksumFile = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-x86_64.tar.gz.sha256")
+    outputs.file(checksumFile)
+    doLast {
+        val archive = linuxTarball.get().asFile
+        val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        checksumFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("$digest  ${archive.name}\n")
         }
     }
 }

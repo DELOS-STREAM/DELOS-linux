@@ -32,6 +32,14 @@ session have not been verified. This is a
 **Linux port in development**, not a complete streaming client. The original
 Android app is retained.
 
+The Linux build now configures/builds the original Moonlight common C library
+itself and embeds the core plus DELOS JNI adapters into the application JAR.
+The native cache loader extracts those libraries beside each other so `$ORIGIN`
+dependencies work outside the source tree. A jpackage app-image includes the
+Java runtime; a checksummed tarball and user-scoped install/uninstall scripts are
+produced. This packaging was exercised locally, but remains a development
+preview.
+
 ## Completed work
 
 - Audited the Android build, shell design system and fixed-data preview harness.
@@ -105,6 +113,23 @@ Android app is retained.
   decoder preference feed launch/session construction. Fullscreen toggles apply
   immediately to the desktop window. Settings changes are saved without putting
   secrets into this file.
+- Made the standalone desktop build configure and compile the original
+  `moonlight-common-c` source when needed, with the same two-job cap, and set
+  relocatable `$ORIGIN` paths for the bridge/core libraries. Gradle embeds
+  `libmoonlight-common-c.so`, `libdelos-core-bridge.so` and
+  `libdelos-sdl-controller.so`; an XDG cache extractor checks bundled bytes
+  and places them together so the JNI bridge resolves its Moonlight dependency
+  without the ignored development build tree.
+- Added a jpackage app-image with the Java runtime and upstream DELOS icon, plus
+  a reproducible-order x86-64 tar archive, generated SHA-256 sidecar, desktop
+  entry, and user-scope install/uninstall scripts. Install/uninstall and bundled
+  native loading were exercised in isolated `/tmp` paths; no user or system
+  installation was changed.
+- Added an Arch/CachyOS `PKGBUILD` and helper which require and verify the
+  tarball's SHA-256 sidecar, calculate the package source hash, and build a
+  pacman package without installing it. The generated x86-64 package contains
+  the app image, launcher, icon and runtime dependencies and has its own
+  SHA-256 sidecar.
 - Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
   `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
   discovery with screen lifecycle, supports refresh, and lists resolved names,
@@ -287,7 +312,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 66 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 67 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, native bundle extraction 1, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -300,6 +325,13 @@ until ported. All eight original palette identifiers are accepted.
 | SDL Moonlight input adapter | PASS: native SDL adapter links Moonlight common and builds; JNI callback test verifies host rumble and trigger-rumble dispatch; no physical controller or live input stream available |
 | Keyboard and mouse mapping | PASS: test suite includes AWT/Win32 key translation and aspect-fit pointer coordinates; native input route compiles; no Sunshine host available for end-to-end confirmation |
 | XDG stream settings | PASS: round-trip, defaults, range validation and owner-only permission tests; settings feed the selected stream request |
+| `./linux-desktop/gradlew run --args='--bundle-smoke' --console=plain` | PASS: loaded the JAR-embedded bridge/core and SDL adapter from a temporary XDG cache; three native Moonlight stage names resolved; no physical controller or host used |
+| `./linux-desktop/gradlew createDistributable --console=plain` | PASS: generated the x86-64 jpackage app-image with bundled Java runtime and DELOS launcher/icon |
+| `./linux-desktop/gradlew writeLinuxTarChecksum --console=plain` | PASS: generated `linux-desktop/build/distributions/delos-linux-1.3.3-preview-x86_64.tar.gz` (68 MiB) and SHA-256 sidecar; checksum verified with `sha256sum -c` |
+| Tar installer/uninstaller exercise | PASS in isolated `/tmp` HOME: copied app image, wrote/removes user desktop entry, ran the installed `--bundle-smoke`, removed the app tree |
+| `linux-desktop/package/arch/package-arch.sh` | PASS: built `delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst`; `pacman -Qip`/file listing verified metadata and launcher; SHA-256 sidecar verified; package was not installed |
+| `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
+| jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
 | libpulse output adapter | PASS: native adapter compiles and links `libpulse`; no playback was attempted, so server connection and audible output are unverified |
 | Integrated paired-app launch route | PASS: desktop app selection now prepares `/launch`, constructs `NativeMoonlightConnection` with the Skia video renderer, and provides native disconnect; no real host was contacted |
@@ -383,7 +415,8 @@ behavior and isolated preview storage.
   but do not yet implement every Android focus/press/entrance behavior.
 - KDE wallpaper palette integration and the three non-shader backgrounds remain.
 - No claims about 1080p/4K latency, HDR, performance, GPU acceleration or Wayland
-  presentation. No CachyOS installation package or AppImage has been validated.
+  presentation. The jpackage tar and Arch package are smoke-tested; Debian and
+  AppImage outputs are not available with the installed packaging tools.
 - Android Kotlin compilation did not start because this environment lacks an
   Android SDK; the original app source changes are narrow extractions, with call
   signatures at the original screen entry point preserved.
@@ -410,4 +443,8 @@ behavior and isolated preview storage.
    and settings.
 9. Test with a real Sunshine host at 1080p and 4K on the target machine; record
    actual decoder, latency and performance results.
-10. Produce and test CachyOS packaging, then an AppImage.
+10. Test the app-image launcher on the target DELOS machine; address the
+    environment jpackage shutdown warning with a supported JDK/runtime.
+11. Produce an AppImage when AppImage tooling and a publishable release input
+    become available; Debian packaging likewise needs a supported jpackage
+    package type and its native package tools.

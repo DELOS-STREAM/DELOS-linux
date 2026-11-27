@@ -23,7 +23,9 @@ target_include_directories(delos-sdl-controller PRIVATE
 target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2 "${MOONLIGHT_COMMON_C_LIBRARY}")
 set_target_properties(delos-sdl-controller PROPERTIES
     CXX_VISIBILITY_PRESET hidden
-    BUILD_RPATH "${DELOS_REPO_ROOT}/build-linux/core")
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE)
 
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp)
 target_compile_features(delos-core-bridge PRIVATE cxx_std_17)
@@ -34,4 +36,6 @@ target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" 
 target_link_options(delos-core-bridge PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-core-bridge PROPERTIES
     CXX_VISIBILITY_PRESET hidden
-    BUILD_RPATH "${DELOS_REPO_ROOT}/build-linux/core")
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE)

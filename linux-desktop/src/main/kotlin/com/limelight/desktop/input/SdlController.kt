@@ -4,6 +4,7 @@ package com.limelight.desktop.input
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import com.limelight.desktop.nativeapi.NativeLibraryBundle
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -21,6 +22,12 @@ object SdlController {
 
     fun initialize(): Boolean {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        if (!libraryLoaded) return false
+        return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
+    }
+
+    fun initializeBundled(): Boolean {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary(bundledOnly = true)
         if (!libraryLoaded) return false
         return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
     }
@@ -73,7 +80,12 @@ object SdlController {
         else -> null
     }
 
-    private fun loadNativeLibrary(): Boolean {
+    private fun loadNativeLibrary(bundledOnly: Boolean = false): Boolean {
+        if (bundledOnly) {
+            val library = NativeLibraryBundle.extract("libdelos-sdl-controller.so") ?: return false
+            if (!NativeLibraryBundle.loadMoonlightDependency(library)) return false
+            return runCatching { System.load(library.toAbsolutePath().toString()); true }.getOrDefault(false)
+        }
         val explicit = System.getProperty("delos.sdl.library")?.let(Path::of)
         val candidates = listOfNotNull(
             explicit,
@@ -82,9 +94,15 @@ object SdlController {
         )
         val local = candidates.firstOrNull(Files::isRegularFile)
         return try {
-            if (local != null) System.load(local.toAbsolutePath().toString()) else System.loadLibrary("delos-sdl-controller")
+            val library = local ?: NativeLibraryBundle.extract("libdelos-sdl-controller.so")
+            if (library != null) {
+                if (!NativeLibraryBundle.loadMoonlightDependency(library)) return false
+                System.load(library.toAbsolutePath().toString())
+            } else System.loadLibrary("delos-sdl-controller")
             true
         } catch (_: UnsatisfiedLinkError) {
+            false
+        } catch (_: Exception) {
             false
         }
     }

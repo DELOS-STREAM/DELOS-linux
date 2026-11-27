@@ -96,6 +96,16 @@ data class DesktopOptions(
 }
 
 fun main(args: Array<String>) {
+    if ("--bundle-smoke" in args) {
+        check(NativeMoonlightCore.loadBundled()) { "Bundled DELOS Moonlight libraries failed to load from the XDG cache" }
+        check(SdlController.initializeBundled()) { "Bundled SDL controller adapter failed to load or initialize" }
+        try {
+            val probe = NativeMoonlightCore.probe()
+            repeat(3) { SdlController.pollOnce() }
+            println("PASS: packaged JNI bridge loaded its adjacent Moonlight core; ${probe.stages.size} core stages available; SDL initialized with ${SdlController.connectedControllers()} controller(s)")
+        } finally { SdlController.close() }
+        return
+    }
     if ("--controller-smoke" in args) {
         check(SdlController.initialize()) { "The SDL2 controller library failed to load or initialize" }
         try {
@@ -141,7 +151,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke")
         return
     }
     var options = DesktopOptions.parse(args)

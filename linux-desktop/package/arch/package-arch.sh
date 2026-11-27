@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+repo_root=$(cd -- "$script_dir/../../.." && pwd)
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-x86_64.tar.gz"}
+archive=$(realpath -- "$archive")
+checksum_file="$archive.sha256"
+if [[ ! -f "$archive" || ! -f "$checksum_file" ]]; then
+    printf 'Expected a tarball and its .sha256 sidecar. Build them with writeLinuxTarChecksum.\n' >&2
+    exit 2
+fi
+(cd -- "$(dirname -- "$archive")" && sha256sum -c "$(basename -- "$checksum_file")")
+archive_sha256=$(sha256sum "$archive" | cut -d ' ' -f1)
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/delos-arch-package.XXXXXX")
+trap 'rm -rf -- "$build_dir"' EXIT
+cp "$script_dir/PKGBUILD" "$build_dir/PKGBUILD"
+package_destination="$repo_root/linux-desktop/build/distributions/arch"
+mkdir -p "$package_destination"
+DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" PKGDEST="$package_destination" \
+    makepkg --force --nodeps --noconfirm --dir "$build_dir"
+package_file=$(find "$package_destination" -maxdepth 1 -type f -name 'delos-linux-preview-*.pkg.tar.zst' -print -quit)
+if [[ -z "$package_file" ]]; then
+    printf 'makepkg did not produce the expected Arch package.\n' >&2
+    exit 1
+fi
+sha256sum "$package_file" > "$package_file.sha256"
+printf 'Arch package written to %s\n' "$package_destination"

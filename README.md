@@ -87,12 +87,46 @@ From the repository root, build and run the Linux client with:
 ./linux-desktop/gradlew run --console=plain
 ```
 
-The desktop Gradle project is independent of the Android SDK. Host pairing and
-stream settings are stored below `${XDG_CONFIG_HOME:-~/.config}/delos`; private
-identity and certificate files are owner-only. At present, the Linux native
-core and JNI adapters must also be built from the repository sources, so this
-is a developer build rather than a standalone installation. CachyOS packages,
-AppImage and checksummed release artifacts are not available yet.
+The desktop Gradle project is independent of the Android SDK and builds the
+original Moonlight C core and JNI adapters with at most two native jobs. For a
+portable app-image directory bundled with a Java runtime, project native
+libraries, CachyOS user launcher installer and SHA-256 sidecar:
+
+```sh
+./linux-desktop/gradlew writeLinuxTarChecksum --console=plain
+cd linux-desktop/build/distributions
+sha256sum -c delos-linux-1.3.3-preview-x86_64.tar.gz.sha256
+tar -xzf delos-linux-1.3.3-preview-x86_64.tar.gz
+cd delos-linux-1.3.3-preview-x86_64
+./install-user.sh
+```
+
+This development preview installs under `~/.local/opt/delos-linux-preview` and
+adds a launcher under `~/.local/share/applications`; it does not write system
+paths. Use `./uninstall-user.sh` from the extracted archive to remove those
+application files. Configuration, paired certificates and the native cache
+remain under XDG directories.
+
+On Arch Linux or CachyOS, build a local pacman package from that verified
+tarball (the script builds a package but does not install it):
+
+```sh
+./linux-desktop/package/arch/package-arch.sh
+pacman -Qip linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst
+sha256sum -c linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst.sha256
+```
+
+When you choose to install it, use `sudo pacman -U <package-file>`; remove it
+with `sudo pacman -R delos-linux-preview`. The package declares SDL2, FFmpeg,
+Opus, libpulse, OpenSSL and libva runtime dependencies.
+
+At runtime, the host needs SDL2, FFmpeg (`libavcodec`, `libavutil`,
+`libswscale`), Opus, the PulseAudio client library, OpenSSL and a VA-API driver
+for hardware decode. PipeWire-Pulse is supported through its Pulse-compatible
+server. The JRE and DELOS native libraries are in the archive; distro multimedia
+libraries are system dependencies. This is still a development preview, not a
+release-ready streaming client. JDK 17 jpackage cannot create the configured
+Debian package in this environment, and AppImage tooling is not installed.
 
 ## 🤝 Community and contributing
 

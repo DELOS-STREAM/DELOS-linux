@@ -21,12 +21,39 @@ object NativeMoonlightCore {
         )
         val local = candidates.firstOrNull(Files::isRegularFile)
         loaded = try {
-            if (local != null) System.load(local.toAbsolutePath().toString()) else System.loadLibrary("delos-core-bridge")
-            true
+            val library = local ?: NativeLibraryBundle.extract("libdelos-core-bridge.so")
+            if (library != null) {
+                if (!NativeLibraryBundle.loadMoonlightDependency(library)) false
+                else {
+                    System.load(library.toAbsolutePath().toString())
+                    true
+                }
+            } else {
+                System.loadLibrary("delos-core-bridge")
+                true
+            }
         } catch (_: UnsatisfiedLinkError) {
+            false
+        } catch (_: Exception) {
             false
         }
         return loaded
+    }
+
+    @Synchronized
+    fun loadBundled(): Boolean {
+        if (loaded) return true
+        return try {
+            checkNotNull(NativeLibraryBundle.extract("libmoonlight-common-c.so"))
+            val bridge = checkNotNull(NativeLibraryBundle.extract("libdelos-core-bridge.so"))
+            System.load(bridge.toAbsolutePath().toString())
+            loaded = true
+            true
+        } catch (_: Exception) {
+            false
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
     }
 
     fun probe(): MoonlightCoreProbe {
