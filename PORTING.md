@@ -202,6 +202,7 @@ until ported. All eight original palette identifiers are accepted.
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
 | CMake SDL2 JNI build | PASS with `--parallel 2`; x86-64 ELF and all `ldd` dependencies resolved |
+| Current `./linux-desktop/gradlew buildNativeAdapters --console=plain` | PASS; CMake configured and both SDL controller and Moonlight core JNI adapters are up to date; native compilation remains capped at two jobs |
 | `./linux-desktop/gradlew run --args='--controller-smoke'` | PASS: SDL2 initialized and polled; 0 mapped controllers attached during this run |
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
@@ -209,7 +210,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
-| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input key and RTSP URL are retained; a different running app is refused; no real game was launched |
+| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; a different running app is refused; no real game was launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
