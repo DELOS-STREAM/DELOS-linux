@@ -6,11 +6,14 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-27)
 
-The independent Compose Desktop build, original boot screen, fixture-backed home
-library preview, Linux profile/appearance storage, SDL2 controller adapter,
-GameStream mDNS adapter and JNI bridge to the existing Moonlight common library
-are implemented. This remains an explicitly labelled **UI preview**, not a
-complete streaming client. The original Android application is retained.
+The independent Compose Desktop build now includes the original boot screen, a
+fixture-backed home/library preview, and a DELOS-styled device → selected host →
+PIN pairing scaffold → app-list scaffold. The live Devices screen starts the
+existing GameStream mDNS adapter and lists discovered service names, IP
+addresses and ports. Pairing and app enumeration are not connected. Linux
+profile/appearance storage, SDL2 controller support, and a JNI bridge to
+Moonlight common are also present. This remains an explicitly labelled **UI
+preview**, not a complete streaming client. The original Android app is retained.
 
 ## Completed work
 
@@ -64,10 +67,14 @@ complete streaming client. The original Android application is retained.
   focus/action handlers, supports SDL rumble and hotplug, and does not become a
   mandatory dependency for headless UI compilation. The adapter is built with
   CMake and a maximum of two jobs.
-- Reused the Android project's existing JmDNS 3.6.5 dependency for a Linux
-  `_nvstream._tcp.local.` discovery service. It resolves service addresses,
-  maintains an observable host list, handles removal and releases its resolver;
-  it does not yet feed the real start/devices UI or pair with a host.
+- Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
+  `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
+  discovery with screen lifecycle, supports refresh, and lists resolved names,
+  IPs and ports. Selecting a host opens a DELOS-styled host action screen,
+  four-digit PIN-entry scaffold and host-specific app-list scaffold. Discovery
+  errors and the empty-network state are visible. PIN input stays in screen
+  state; it is not saved or sent. Certificate pairing and app enumeration remain
+  unwired.
 - Added `libdelos-core-bridge.so`, a JNI library linked to the verified existing
   `libmoonlight-common-c.so`. The bridge calls real `LiGetStageName`,
   `LiGetLaunchUrlQueryParameters` and `LiGetMillis` exports. `--core-smoke`
@@ -132,6 +139,7 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ./linux-desktop/gradlew run --args='--fullscreen'
 ./linux-desktop/gradlew run --args='--render build/previews/boot.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--home-preview --render build/previews/home.png --size 1280x720'
+./linux-desktop/gradlew run --args='--devices-preview --render build/previews/devices.png --size 1280x720'
 ./linux-desktop/gradlew run --args='--controller-smoke'
 ./linux-desktop/gradlew run --args='--core-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
@@ -139,9 +147,11 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 
 `run` paths are relative to `linux-desktop/`. The preview title identifies it as a
 preview. F11 toggles full screen. Keyboard focus, Enter/Space and pointer clicks
-exercise the boot pill; Get started opens the fixture-backed home preview. The
-home screen reports that host discovery and launch are not implemented. It does
-not fake pairing or start a game. Escape dismisses notices and returns from home.
+exercise the boot pills; Get started opens the fixture-backed home preview, and
+the second boot action opens live device discovery. Discovery runs only in the
+windowed UI; headless `--render` output is deterministic and shows the offline
+empty state. Selecting a host opens Pair/View apps scaffolds that do not claim
+completed pairing or app enumeration. Escape and controller Back navigate back.
 `--controller-smoke` loads SDL2, initializes and polls the native adapter without
 opening a graphical window; it reports the count of connected mapped controllers.
 
@@ -160,7 +170,7 @@ until ported. All eight original palette identifiers are accepted.
 | Linux wrapper `--version` | PASS: Gradle 9.7.0 on OpenJDK 17.0.21.1, amd64 |
 | Linux runtime dependency graph | PASS: pinned Compose/Kotlin dependency graph resolved; no Android SDK required |
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
-| `./linux-desktop/gradlew test jar --console=plain` | PASS, 48 tests: desktop preview 7, profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
+| `./linux-desktop/gradlew test jar --console=plain` | PASS, 50 tests: desktop preview 9 (including discovered-host keyboard selection, Pair and apps/back navigation), profile store 2, SDL mapping 1, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
 | Compact home raster, 720×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home-compact.png` (ignored build output) |
@@ -169,6 +179,8 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--core-smoke'` | PASS: JNI called three real core stage-name exports, launch query export and advancing native clock (0→25 ms); no connection was started |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of the desktop build against existing JmDNS 3.6.5; no LAN host was available/tested |
+| Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
+| Live LAN mDNS host discovery | NOT TESTED in this run; no discovered service was available for host selection |
 | Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
 | Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
 | `./gradlew :app:compileDebugKotlin --max-workers=2 --console=plain` | BLOCKED: Gradle 9.9.1 ran, but Android SDK location is unavailable (`ANDROID_HOME`/`sdk.dir` not configured). No SDK was installed or system configuration changed. |
@@ -198,8 +210,10 @@ behavior and isolated preview storage.
 - SDL2 D-pad/stick/button event plumbing and rumble API compile; physical Xbox
   input, button mapping, hotplug and rumble are not hardware-tested. Streaming
   input is not connected to Moonlight's input protocol.
-- Linux GameStream mDNS discovery compiles but is not started by the UI; live
-  discovery and certificate-backed pairing have not been exercised.
+- Linux GameStream mDNS discovery is wired to the live Devices screen, but live
+  LAN discovery and host selection have not been exercised. Certificate-backed
+  pairing, PIN exchange, persisted host identity and app enumeration are not
+  implemented; current selected-host/PIN/app screens are scaffolding only.
 - Moonlight JNI currently wraps utility APIs only; no `LiStartConnection` lifecycle,
   decoder/render callbacks or native PyroWave session path is wired yet.
 - No Linux audio/video output, VA-API decoder or PyroWave session integration yet.
@@ -223,13 +237,16 @@ behavior and isolated preview storage.
    add profile UI using the original screens and avatar assets.
 3. Replace the adapted library preview with the shared Android home/library
    screen by extracting repository/resource/artwork interfaces incrementally.
-4. Wire Linux mDNS discovery into the original start/device UI and port
-   certificate-backed pairing plus host/app repositories.
-5. Complete JNI session lifecycle and callbacks around `LiStartConnection`, then
+4. Extract the original Android `PairPcScreen`/`PinScreen` repositories and
+   certificate-pairing behavior behind Linux-compatible host/pairing interfaces;
+   exercise it against a real host when available.
+5. Port host app enumeration and replace the fixture-backed home library with
+   real per-host apps/artwork through extracted DELOS repository boundaries.
+6. Complete JNI session lifecycle and callbacks around `LiStartConnection`, then
    add the existing PyroWave decoder path. Do not report a stream until one is
    successfully launched and stopped against a real host.
-6. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
+7. Implement VA-API/FFmpeg decode, presentation, PipeWire audio, controller
    streaming input, overlays and stream settings.
-7. Integrate PyroWave presentation and feasible SGSR paths.
-8. Test with a real host at 1080p and 4K on the target machine; record actual data.
-9. Produce and test CachyOS packaging, then an AppImage.
+8. Integrate PyroWave presentation and feasible SGSR paths.
+9. Test with a real host at 1080p and 4K on the target machine; record actual data.
+10. Produce and test CachyOS packaging, then an AppImage.

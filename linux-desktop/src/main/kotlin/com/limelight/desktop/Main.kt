@@ -31,6 +31,9 @@ import androidx.compose.ui.draw.drawWithContent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.withContext
+import com.limelight.desktop.discovery.LinuxHostDiscovery
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
@@ -39,6 +42,7 @@ data class DesktopOptions(
     val fullscreen: Boolean = false,
     val smokeWindow: Boolean = false,
     val homePreview: Boolean = false,
+    val devicesPreview: Boolean = false,
     val appearanceOverrides: Set<String> = emptySet(),
 ) {
     companion object {
@@ -64,6 +68,7 @@ data class DesktopOptions(
                     "--fullscreen" -> result = result.copy(fullscreen = true)
                     "--smoke-window" -> result = result.copy(smokeWindow = true)
                     "--home-preview" -> result = result.copy(homePreview = true)
+                    "--devices-preview" -> result = result.copy(devicesPreview = true)
                     else -> error("Unknown option: $option")
                 }
                 i++
@@ -89,7 +94,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --controller-smoke --core-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke")
         return
     }
     var options = DesktopOptions.parse(args)
@@ -110,7 +115,8 @@ fun main(args: Array<String>) {
         System.setProperty("java.awt.headless", "true")
         path.toAbsolutePath().parent.toFile().mkdirs()
             path.writeBytes(renderPreview(options))
-            println("Rendered original DELOS ${if (options.homePreview) "home" else "boot"} preview to $path (${options.width}x${options.height})")
+            val rendered = when { options.devicesPreview -> "devices"; options.homePreview -> "home"; else -> "boot" }
+            println("Rendered original DELOS $rendered preview to $path (${options.width}x${options.height})")
         return
     }
     check(!java.awt.GraphicsEnvironment.isHeadless()) {
@@ -128,7 +134,7 @@ fun main(args: Array<String>) {
                 } else false
             },
         ) {
-            DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused,
+            DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
                 onFrame = { firstFrame.complete(Unit) })
             if (options.smokeWindow) LaunchedEffect(Unit) {
                 withTimeout(10_000) { firstFrame.await() }
@@ -141,23 +147,50 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null) {
     val appearance = options.appearance
     val colors = animateDelosColors(delosColors(appearance, null))
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
     var showHome by remember { mutableStateOf(initiallyHome) }
+    var screen by remember { mutableStateOf(if (initiallyDevices) DesktopScreen.DEVICES else DesktopScreen.BOOT) }
+    var selectedHost by remember { mutableStateOf<com.limelight.desktop.discovery.LinuxDiscoveredHost?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var discoveryError by remember { mutableStateOf<String?>(null) }
+    val discovery = remember { LinuxHostDiscovery() }
+    val hosts by discovery.hosts.collectAsState()
+    val visibleHosts = discoveredHosts ?: hosts
+    LaunchedEffect(screen, discoveryEnabled) {
+        if (!discoveryEnabled) return@LaunchedEffect
+        if (screen == DesktopScreen.DEVICES) {
+            discoveryError = null
+            try { withContext(IO) { discovery.start() } }
+            catch (failure: Exception) { discoveryError = failure.message ?: failure.javaClass.simpleName }
+        } else withContext(IO) { discovery.stop() }
+    }
+    DisposableEffect(discovery) { onDispose { discovery.close() } }
+    LaunchedEffect(screen) {
+        if (screen != DesktopScreen.BOOT) {
+            androidx.compose.runtime.withFrameNanos { }
+            LocalPillFocusOrder.focusFirst()
+        }
+    }
     LaunchedEffect(Unit) {
         if (SdlController.initialize()) SdlController.pollUntilCancelled()
     }
-    LaunchedEffect(showHome) {
+    LaunchedEffect(showHome, screen) {
         SdlController.actions.collect { action ->
             if (showHome) HomePreviewController.actions.emit(action)
             else when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
-                ControllerAction.BACK -> if (showNotice) showNotice = false else showHome = false
+                ControllerAction.BACK -> if (showNotice) showNotice = false else when (screen) {
+                    DesktopScreen.BOOT -> if (initiallyDevices) screen = DesktopScreen.BOOT else showHome = false
+                    DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
+                    DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
+                    DesktopScreen.PAIR, DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                }
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showNotice = true
             }
         }
@@ -165,14 +198,41 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { drawContent(); onFrame() }.onPreviewKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.key == Key.Escape && showNotice) { showNotice = false; true }
-                else false
+                if (it.type != KeyEventType.KeyDown || it.key != Key.Escape) false
+                else if (showNotice) { showNotice = false; true }
+                else if (showHome) false
+                else { when (screen) {
+                    DesktopScreen.BOOT -> return@onPreviewKeyEvent false
+                    DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
+                    DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
+                    DesktopScreen.PAIR, DesktopScreen.APPS -> screen = DesktopScreen.HOST
+                }; true }
+            }.onPreviewKeyEvent {
+                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS)) false
+                else when (it.key) {
+                    Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
+                    Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
+                    Key.Enter, Key.Spacebar -> LocalPillFocusOrder.activate()
+                    else -> false
+                }
             }) {
                 DesktopBackdrop(appearance, colors, Modifier.hazeSource(haze), animate)
-                if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
+                if (screen == DesktopScreen.DEVICES) DevicesDesktopContent(
+                    hosts = visibleHosts, error = discoveryError,
+                    onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
+                    onSelect = { selectedHost = it; screen = DesktopScreen.HOST }, onBack = { screen = DesktopScreen.BOOT },
+                ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
+                    host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
+                    onApps = { screen = DesktopScreen.APPS }, onBack = { screen = DesktopScreen.DEVICES },
+                ) else if (screen == DesktopScreen.PAIR) PairDesktopContent(
+                    host = checkNotNull(selectedHost), pin = pin, onPinChange = { pin = it },
+                    onBack = { screen = DesktopScreen.HOST },
+                ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
+                    host = checkNotNull(selectedHost), onBack = { screen = DesktopScreen.HOST },
+                ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else BootContent(
                         DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], DelosStrings["firstrun_boot_skip"],
-                        onBegin = { showNotice = false; showHome = true }, onSkip = null,
+                        onBegin = { showNotice = false; showHome = true }, onSkip = { screen = DesktopScreen.DEVICES },
                     )
                 if (showNotice) BasicText(
                     "UI preview · This action is not connected to a host. Press Esc to dismiss.",
@@ -213,8 +273,10 @@ object LocalPillFocusOrder {
         return runCatching { ordered[next].requester.requestFocus() }.getOrDefault(false)
     }
 
+    @Synchronized fun focusFirst(): Boolean = ordered.firstOrNull()?.let { runCatching { it.requester.requestFocus() }.getOrDefault(false) } ?: false
+
     @Synchronized fun activate(): Boolean {
-        val item = ordered.firstOrNull { it.requester === focused } ?: return false
+        val item = ordered.firstOrNull { it.requester === focused } ?: ordered.firstOrNull() ?: return false
         item.activate()
         return true
     }
@@ -233,3 +295,5 @@ fun renderPreview(options: DesktopOptions): ByteArray {
         }
     } finally { scene.close() }
 }
+
+enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS }

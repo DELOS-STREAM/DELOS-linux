@@ -70,6 +70,11 @@ class LinuxHostDiscovery : AutoCloseable {
         instance.removeServiceListener(SERVICE_TYPE, listener)
     }
 
+    @Synchronized
+    fun rescan() {
+        resolver?.requestServiceInfo(SERVICE_TYPE, null, RESOLVE_TIMEOUT_MS.toLong())
+    }
+
     override fun close() {
         stop()
         runCatching { JmmDNS.Factory.close() }

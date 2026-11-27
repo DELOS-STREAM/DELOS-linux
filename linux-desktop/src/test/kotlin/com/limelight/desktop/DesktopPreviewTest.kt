@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import com.limelight.shell.screens.BootContent
 import com.limelight.desktop.HomePreviewContent
+import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import kotlinx.coroutines.Dispatchers
 
 class DesktopPreviewTest {
@@ -93,6 +94,52 @@ class DesktopPreviewTest {
             assertEquals(height, image.height)
             assertTrue("Home preview must contain the fixed game library UI at ${width}x$height", (0 until image.height step 5).flatMap { y -> (0 until image.width step 5).map { x -> image.getRGB(x, y) } }.toSet().size > 300)
         }
+    }
+
+    @Test fun deviceDiscoveryScreenRendersOfflineWithoutStartingNetworkDiscovery() {
+        val options = DesktopOptions(width = 1280, height = 720, devicesPreview = true)
+        val image = ImageIO.read(ByteArrayInputStream(renderPreview(options)))
+        assertEquals(1280, image.width)
+        assertEquals(720, image.height)
+        assertTrue("DELOS device screen should render its title, discovery state, and controls", (0 until image.height step 4).flatMap { y -> (0 until image.width step 4).map { x -> image.getRGB(x, y) } }.toSet().size > 200)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun discoveredHostCanBeSelectedAndOpensPairingScaffoldByKeyboard() {
+        val host = LinuxDiscoveredHost("Living Room PC", 47989, listOf("192.0.2.10"))
+        val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+        try {
+            scene.setContent {
+                CompositionLocalProvider(
+                    LocalDelosColors provides delosColors(Appearance(), null),
+                    LocalReducedMotion provides true,
+                ) {
+                    DesktopPreview(DesktopOptions(), animate = false, initiallyDevices = true, discoveredHosts = listOf(host))
+                }
+            }
+            repeat(4) { scene.render(it * 100_000_000L).close() }
+            fun screenshot() = scene.render(1_000_000_000L).use { it.encodeToData()!!.bytes }
+            fun press(key: Key) {
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                repeat(3) { scene.render((1_100L + it * 100L) * 1_000_000L).close() }
+            }
+            val devices = screenshot()
+            press(Key.Enter)
+            val selectedHost = screenshot()
+            assertFalse("Selecting a discovered host opens its DELOS host actions", devices.contentEquals(selectedHost))
+            press(Key.Enter)
+            val pairing = screenshot()
+            assertFalse("Pair with PIN opens the host-specific pairing scaffold", selectedHost.contentEquals(pairing))
+            press(Key.Escape)
+            assertTrue("Back returns from PIN entry to the selected host", selectedHost.contentEquals(screenshot()))
+            press(Key.DirectionRight)
+            press(Key.Enter)
+            val apps = screenshot()
+            assertFalse("Directional focus reaches the host app-list scaffold", selectedHost.contentEquals(apps))
+            press(Key.Escape)
+            assertTrue("Back returns from app selection to the selected host", selectedHost.contentEquals(screenshot()))
+        } finally { scene.close() }
     }
 
     @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)

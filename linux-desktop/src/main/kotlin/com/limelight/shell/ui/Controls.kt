@@ -86,7 +86,7 @@ fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
  */
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false) {
+fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, initialFocus: Boolean = false) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val interaction = remember { MutableInteractionSource() }
@@ -94,6 +94,7 @@ fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modi
     var focused by remember { mutableStateOf(false) }
     val requester = remember { FocusRequester() }
     SideEffect { com.limelight.desktop.LocalPillFocusOrder.register(requester, onClick) }
+    if (initialFocus) InitialFocus(requester)
     DisposableEffect(requester) {
         onDispose { com.limelight.desktop.LocalPillFocusOrder.unregister(requester) }
     }
