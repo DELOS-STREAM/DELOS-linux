@@ -4,6 +4,7 @@ package com.limelight.desktop
 import com.limelight.desktop.discovery.DiscoveredGameStreamHosts
 import com.limelight.desktop.discovery.GameStreamHostProbe
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.discovery.LinuxMdnsNetworkTopology
 import com.limelight.desktop.discovery.combineGameStreamHosts
 import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
@@ -43,6 +44,28 @@ class GameStreamHostProbeTest {
         assertThrows(IOException::class.java) { probe.parse(serverInfo(version = "Sunshine")) }
     }
 
+    @Test fun acceptsPhysicalSunshineServerInfoFixtureAndLeavesUnpairedOnlineHostVisible() {
+        val details = GameStreamHostProbe().parse(SUNSHINE_SERVER_INFO)
+        assertEquals("7B07F9D9-F6F6-FE2C-7310-325CCFC2A465", details.serverId)
+        assertEquals("Lees-Pc", details.hostname)
+        assertEquals("7.1.431.-1", details.appVersion)
+        assertEquals(47984, details.httpsPort)
+        val online = LinuxDiscoveredHost(
+            "Lees-Pc._nvstream._tcp.local.", 47989, listOf("192.168.0.42"),
+            serverId = details.serverId, displayName = details.hostname,
+        )
+        val visible = combineGameStreamHosts(listOf(online), emptyList()) { false }
+        assertEquals(1, visible.size)
+        assertTrue(visible.single().online)
+        assertEquals(false, visible.single().paired)
+    }
+
+    @Test fun mdnsInterfacePolicyMatchesAndroidAndIncludesUpEthernetAndVirtualInterfaces() {
+        assertTrue(LinuxMdnsNetworkTopology.accepts(isUp = true, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts(isUp = false, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts(isUp = true, isLoopback = true))
+    }
+
     @Test fun deduplicatesServiceAliasesByHostIdAndRetainsRemainingServiceUntilLastRemoval() {
         val hosts = DiscoveredGameStreamHosts()
         val first = LinuxDiscoveredHost("alias-one", 47989, listOf("192.0.2.1"), serverId = "same-id", displayName = "GAME-PC")
@@ -70,4 +93,9 @@ class GameStreamHostProbeTest {
 
     private fun serverInfo(id: String = "host-uuid-01", status: String = "200", version: String = "7.1.431"): String =
         "<root status_code=\"$status\"><hostname>GAME-PC</hostname><uniqueid>$id</uniqueid><appversion>$version</appversion><state>ONLINE</state><HttpsPort>47995</HttpsPort></root>"
+
+    private companion object {
+        const val SUNSHINE_SERVER_INFO = """<?xml version="1.0" encoding="utf-8"?>
+<root status_code="200"><hostname>Lees-Pc</hostname><appversion>7.1.431.-1</appversion><GfeVersion>3.23.0.74</GfeVersion><uniqueid>7B07F9D9-F6F6-FE2C-7310-325CCFC2A465</uniqueid><HttpsPort>47984</HttpsPort><ExternalPort>47989</ExternalPort><MaxLumaPixelsHEVC>1869449984</MaxLumaPixelsHEVC><mac>00:00:00:00:00:00</mac><LocalIP>192.168.0.42</LocalIP><ServerCodecModeSupport>262913</ServerCodecModeSupport><PairStatus>0</PairStatus><currentgame>0</currentgame><state>SUNSHINE_SERVER_FREE</state></root>"""
+    }
 }

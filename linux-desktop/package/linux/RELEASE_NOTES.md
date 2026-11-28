@@ -6,6 +6,11 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 3 fixes Sunshine discovery for valid server versions such as
+  `7.1.431.-1`, retains validated hosts that are not paired yet, and logs the
+  selected mDNS interfaces and serverinfo validation outcome. Verified against
+  a real Sunshine host on Ethernet; this verifies discovery only, not streaming.
+
 - DELOS boot, home/library preview, host discovery, PIN pairing and host app
   enumeration.
 - Native GameStream connection setup, H.264/HEVC FFmpeg decode, VA-API
@@ -21,8 +26,9 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Known limits
 
-- No live Sunshine host, physical controller, audible playback, or Intel HD 630
-  stream was available for verification.
+- Sunshine mDNS discovery and `/serverinfo` validation were verified against a
+  live host. Pairing, game launch, playback, controller forwarding, and Intel
+  HD 630 acceleration still need live-session verification.
 - Host-backed DELOS game artwork/library, per-game settings, stream overlays and
   on-screen keyboard are incomplete.
 - H.264/HEVC decode, audio output and input paths need live-session testing.

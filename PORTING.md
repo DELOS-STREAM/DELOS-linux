@@ -141,7 +141,11 @@ preview.
   is probed at its advertised HTTP port and shown only when `/serverinfo` returns
   a valid GameStream response with version and host identity. Probe requests have
   bounded timeouts and run on a two-thread executor. Results deduplicate by
-  GameStream `uniqueid` and merge addresses. The live Devices screen starts/stops
+  GameStream `uniqueid` and merge addresses. JmDNS uses the same active,
+  non-loopback interface policy as Android DELOS, including its deliberate
+  omission of the unreliable multicast-capability check. Diagnostics report
+  selected/ignored interfaces, service records, candidate addresses, and
+  serverinfo acceptance or rejection reasons. The live Devices screen starts/stops
   discovery with screen lifecycle and supports refresh. Selecting a host opens a DELOS-styled host action screen,
   four-digit PIN screen and host-specific app list. Discovery errors and the
   empty-network state are visible.
@@ -345,6 +349,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after manual host UI | PASS, 70 tests; includes 3 manual host address/port parser cases; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 73 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions plus high-resolution wheel mapping; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-001 discovery validation | PASS: 80 tests, 0 failures/errors/skips; covers exact service/serverinfo validation, custom advertised/manual ports, malformed/non-GameStream responses, unique server-id deduplication, offline paired-host visibility, saved identity/certificate aliases, and normal boot without fixtures |
+| `./linux-desktop/gradlew test jar --console=plain` after Sunshine serverinfo compatibility fix | PASS: 82 tests, 0 failures/errors/skips; includes the exact physical Sunshine XML fixture (`7.1.431.-1`, all-zero MAC, `PairStatus=0`), asserts the host remains visible while unpaired, and checks the Android-compatible interface policy |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -365,6 +370,7 @@ until ported. All eight original palette identifiers are accepted.
 | Refreshed portable archive after release notes and native lifecycle hardening | PASS: tar includes release notes and user install scripts; SHA-256 sidecar verifies |
 | Tar installer/uninstaller exercise | PASS in isolated `/tmp` HOME: copied app image, wrote/removes user desktop entry, ran the installed `--bundle-smoke`, removed the app tree |
 | `linux-desktop/package/arch/package-arch.sh` | PASS: built `delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst`; `pacman -Qip`/file listing verified metadata and launcher; SHA-256 sidecar verified; package was not installed |
+| Preview 3 `writeLinuxTarChecksum` and Arch package build | PASS: built `delos-linux-preview-1.3.3.preview-3-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-3`, and the SHA-256 sidecar verifies. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
@@ -376,8 +382,9 @@ until ported. All eight original palette identifiers are accepted.
 | Skia video renderer test | PASS: triple surface allocation, frame publication, and 1280×720 → 1920×1080 reallocation |
 | Intel HD 630 VA-API | NOT VERIFIED: `/dev/dri` is absent in this shell environment; smoke output does not establish hardware acceleration |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
-| Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
-| `./linux-desktop/gradlew run --args='--discovery-smoke'` | JmDNS listener initialized and reported 0 compatible hosts during the five-second shell run; no compatible PC was observed. The smoke output appeared, but its Gradle process did not return promptly and was interrupted; the automated tests do not depend on this smoke mode. |
+| Linux mDNS adapter and interface selection | PASS against JmDNS 3.6.5. With network access, `enp2s0` (192.168.0.141) and active veth/bridge/Tailscale interfaces were selected, matching Android's policy; `lo` and the down `docker0` were ignored. Docker/Tailscale did not block Ethernet discovery. |
+| `timeout 30s ./linux-desktop/gradlew run --args='--discovery-smoke' --console=plain` | PASS, process exit 0: discovered and validated physical Sunshine host `Lees-Pc` at 192.168.0.42:47989; the probe accepted appversion `7.1.431.-1`, host id `7B07F9D9-F6F6-FE2C-7310-325CCFC2A465`, and HTTPS port 47984. Smoke found 1 compatible host. |
+| `curl -v --connect-timeout 5 http://192.168.0.42:47989/serverinfo` | PASS outside the network sandbox: connection from 192.168.0.141, HTTP 200, exact Sunshine XML supplied by the user. No network configuration was changed. |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
 | Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; no real game was launched |
@@ -419,11 +426,10 @@ behavior and isolated preview storage.
   Moonlight. Live host behavior, non-US layouts, and focus-loss recovery beyond
   surface disposal remain unverified. Exit shortcuts are Escape,
   Ctrl+Alt+Q and controller Select+Start.
-- Linux GameStream mDNS starts and filters `_nvstream._tcp.local.` records
-  through bounded `/serverinfo` validation. No compatible PC was observed in
-  this session's short smoke run; host selection, PIN exchange, and app-list
-  retrieval have not been exercised against a real PC. Pairing/TLS/app retrieval
-  are covered by shared-source compilation and local protocol tests only.
+- Linux GameStream mDNS now discovers and validates the physical Sunshine host
+  on `enp2s0`. Host selection, PIN exchange, app-list retrieval and streaming
+  still need a real session test. Pairing/TLS/app retrieval are covered by
+  shared-source compilation and local protocol tests only.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;

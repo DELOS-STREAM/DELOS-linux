@@ -57,7 +57,9 @@ class GameStreamHostProbe(
             throw IOException("GameStream serverinfo has an invalid host id")
         }
         val appVersion = field("appversion")
-        if (!APP_VERSION.matches(appVersion)) throw IOException("GameStream serverinfo has an invalid app version")
+        // Android DELOS consumes the major version and accepts host builds such as
+        // Sunshine's "7.1.431.-1". The final -1 is a valid unknown patch/build value.
+        if (!APP_VERSION.matches(appVersion)) throw IOException("GameStream serverinfo has an invalid app version: ${appVersion.take(64)}")
         val httpsPort = field("HttpsPort").toIntOrNull()?.takeIf { it in 1..65535 } ?: DEFAULT_HTTPS_PORT
         val hostname = field("hostname").ifBlank { id }
         if (hostname.length > 255 || hostname.any(Char::isISOControl) || field("state").isBlank()) {
@@ -69,7 +71,7 @@ class GameStreamHostProbe(
     companion object {
         private const val MAX_RESPONSE_BYTES = 256 * 1024
         private const val DEFAULT_HTTPS_PORT = 47984
-        private val APP_VERSION = Regex("[0-9]+(?:\\.[0-9]+){1,3}")
+        private val APP_VERSION = Regex("[0-9]+(?:\\.-?[0-9]+){1,3}")
         private val HOST_ID = Regex("[A-Za-z0-9-]{1,64}")
     }
 }

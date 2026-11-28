@@ -8,6 +8,7 @@ import java.net.Inet6Address
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import javax.jmdns.JmmDNS
+import javax.jmdns.NetworkTopologyDiscovery
 import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceListener
 
@@ -38,11 +39,13 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
     private val listener = object : ServiceListener {
         override fun serviceAdded(event: ServiceEvent) {
             if (event.type != SERVICE_TYPE) return
+            diagnostic("service appeared: ${event.name} (${event.type})")
             resolver?.requestServiceInfo(SERVICE_TYPE, event.name, RESOLVE_TIMEOUT_MS.toLong())
         }
 
         override fun serviceRemoved(event: ServiceEvent) {
             if (event.type != SERVICE_TYPE) return
+            diagnostic("service disappeared: ${event.name}")
             synchronized(lock) {
                 serviceTokens.remove(event.name)
                 mutableHosts.value = registry.remove(event.name)
@@ -58,14 +61,23 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                 .sortedWith(compareBy<java.net.InetAddress> { if (it is Inet6Address && it.isLinkLocalAddress) 1 else 0 }
                     .thenBy { if (it is Inet6Address) 1 else 0 })
                 .map { it.hostAddress }.distinct()
-            if (addresses.isEmpty() || info.port !in 1..65535) return
+            if (addresses.isEmpty() || info.port !in 1..65535) {
+                diagnostic("rejected service ${info.name}: no usable address or invalid port ${info.port}")
+                return
+            }
+            diagnostic("resolved service ${info.name}: ${addresses.joinToString()} port ${info.port}; validating serverinfo")
             val token = tokenSequence.incrementAndGet()
             synchronized(lock) {
                 serviceTokens[info.name] = token
             }
             probeExecutor.submit {
                 val verified = addresses.firstNotNullOfOrNull { address ->
-                    runCatching { address to probe.probe(address, info.port) }.getOrNull()
+                    try {
+                        address to probe.probe(address, info.port)
+                    } catch (failure: Exception) {
+                        diagnostic("rejected ${info.name} at $address:${info.port}: ${failure.message ?: failure.javaClass.simpleName}")
+                        null
+                    }
                 } ?: return@submit
                 val (workingAddress, details) = verified
                 val host = LinuxDiscoveredHost(
@@ -73,9 +85,17 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                     addresses = listOf(workingAddress) + addresses.filterNot { it == workingAddress },
                     serverId = details.serverId, displayName = details.hostname, online = true,
                 )
-                synchronized(lock) {
-                    if (serviceTokens[info.name] != token || resolver == null) return@synchronized
-                    mutableHosts.value = registry.update(info.name, host)
+                val published = synchronized(lock) {
+                    if (serviceTokens[info.name] != token || resolver == null) false
+                    else {
+                        mutableHosts.value = registry.update(info.name, host)
+                        true
+                    }
+                }
+                if (published) {
+                    diagnostic("accepted ${info.name} as ${details.hostname} (${details.serverId}) at $workingAddress:${info.port}; appversion=${details.appVersion}")
+                } else {
+                    diagnostic("discarded stale validation result for ${info.name} at $workingAddress:${info.port}")
                 }
             }
         }
@@ -84,6 +104,9 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
     @Synchronized
     fun start() {
         if (resolver != null) return
+        // Android DELOS applies this same policy; the default JmDNS topology can
+        // discard interfaces whose multicast capability is incorrectly reported.
+        NetworkTopologyDiscovery.Factory.setClassDelegate { LinuxMdnsNetworkTopology() }
         val instance = JmmDNS.Factory.getInstance()
         resolver = instance
         try {
@@ -122,5 +145,9 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
     companion object {
         const val SERVICE_TYPE = "_nvstream._tcp.local."
         private const val RESOLVE_TIMEOUT_MS = 2500
+
+        private fun diagnostic(message: String) {
+            System.err.println("[DELOS mDNS] $message")
+        }
     }
 }
