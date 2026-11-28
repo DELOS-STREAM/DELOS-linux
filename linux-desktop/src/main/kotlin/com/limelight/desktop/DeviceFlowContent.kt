@@ -221,11 +221,15 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, onSelectApp: (Int) -> Unit, onLaunch: () -> Unit, onBack: () -> Unit,
+    selectedAppId: Int?, loading: Boolean, onSelectApp: (Int) -> Unit, onLaunch: () -> Unit,
+    onRetry: () -> Unit, onBack: () -> Unit,
 ) {
     CenterColumn(gap = 18f) {
         FlowHeading("GAME LIBRARY", host.name)
         if (status != null) FlowMessage(status)
+        if (apps.isEmpty() && !loading) {
+            PillButton("Retry loading apps", Symbols.REFRESH, onRetry, primary = true, initialFocus = true)
+        }
         apps.forEachIndexed { index, app ->
             PillButton(
                 "${app.name}  ·  ${app.id}${if (app.hdr) "  ·  HDR" else ""}", Symbols.GAMEPAD_BUTTONS,
@@ -237,6 +241,7 @@ fun AppsDesktopContent(
             PillButton("Launch ${apps.firstOrNull { it.id == selectedAppId }?.name.orEmpty()}", Symbols.PLAY_ARROW, onLaunch, primary = true)
             FlowFootnote("Prepares a native DELOS GameStream session with FFmpeg video and Opus audio output.")
         }
+        if (apps.isNotEmpty() && !loading) PillButton("Reload apps", Symbols.REFRESH, onRetry, primary = false)
         PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
     }
 }

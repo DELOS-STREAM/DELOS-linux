@@ -250,6 +250,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var pairing by remember { mutableStateOf(false) }
     var appMessage by remember { mutableStateOf<String?>(null) }
     var loadedApps by remember { mutableStateOf<List<LinuxGameStreamTransport.GameStreamApp>>(emptyList()) }
+    var loadingApps by remember { mutableStateOf(false) }
     var selectedAppId by remember { mutableStateOf<Int?>(null) }
     var activeHostTransport by remember { mutableStateOf<LinuxGameStreamTransport?>(null) }
     var streamRenderer by remember { mutableStateOf<FfmpegVideoRenderer?>(null) }
@@ -291,6 +292,40 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hosts by discovery.hosts.collectAsState()
     val knownHostStore = remember { LinuxKnownHostStore() }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
+    fun loadHostApps(host: com.limelight.desktop.discovery.LinuxDiscoveredHost) {
+        screen = DesktopScreen.APPS
+        loadedApps = emptyList()
+        selectedAppId = null
+        loadingApps = true
+        appMessage = "Verifying the saved client certificate and loading the host's apps…"
+        coroutineScope.launch {
+            val transport = LinuxGameStreamTransport(
+                host.addresses.first(), host.port, LinuxClientIdentity(),
+                pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull(),
+                initialHttpsPort = host.httpsPort,
+            )
+            activeHostTransport = transport
+            try {
+                val apps = withContext(IO) {
+                    val certificate = hostCertificates.load(host)
+                        ?: error("Pair with this host before loading its app list")
+                    transport.setServerCert(certificate)
+                    transport.serverInfo()
+                    transport.appList()
+                }
+                loadedApps = apps
+                appMessage = if (apps.isEmpty()) "The authenticated host returned no launchable apps." else null
+            } catch (failure: Exception) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                loadedApps = emptyList()
+                appMessage = "Could not verify the paired host or load its apps: ${failure.message ?: failure.javaClass.simpleName}"
+            } finally {
+                loadingApps = false
+                transport.close()
+                if (activeHostTransport === transport) activeHostTransport = null
+            }
+        }
+    }
     LaunchedEffect(screen, selectedHost?.key, pairingAttempt) {
         if (!pairingEnabled || screen != DesktopScreen.PAIR) return@LaunchedEffect
         val host = selectedHost ?: run { screen = DesktopScreen.DEVICES; return@LaunchedEffect }
@@ -303,6 +338,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         val transport = LinuxGameStreamTransport(
             host.addresses.first(), host.port, LinuxClientIdentity(),
             pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull(),
+            initialHttpsPort = host.httpsPort,
         )
         activeHostTransport = transport
         pairing = true
@@ -318,6 +354,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 savedHosts = knownHostStore.load()
                 pairMessage = pairingStateMessage(host.displayName, outcome.state)
                 try {
+                    loadingApps = true
                     val apps = withContext(IO) {
                         transport.serverInfo()
                         transport.appList()
@@ -328,6 +365,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     if (failure is kotlinx.coroutines.CancellationException) throw failure
                     loadedApps = emptyList()
                     appMessage = "Paired successfully, but could not load the host's apps: ${failure.message ?: failure.javaClass.simpleName}"
+                } finally {
+                    loadingApps = false
                 }
                 selectedAppId = null
                 screen = DesktopScreen.APPS
@@ -468,7 +507,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                             discoveryError = "Checking ${addedHost.name} with GameStream serverinfo…"
                             try {
                                 val details = withContext(IO) { GameStreamHostProbe().probe(addedHost.addresses.first(), addedHost.port) }
-                                val verified = addedHost.copy(serverId = details.serverId, displayName = details.hostname, online = true)
+                                val verified = addedHost.copy(serverId = details.serverId, displayName = details.hostname, online = true, httpsPort = details.httpsPort)
                                 knownHostStore.add(verified)
                                 savedHosts = knownHostStore.load()
                                 selectedHost = verified
@@ -495,27 +534,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         screen = DesktopScreen.PAIR
                     },
                     onApps = {
-                        val host = checkNotNull(selectedHost)
-                        screen = DesktopScreen.APPS
-                        appMessage = "Loading the host app list…"
-                        coroutineScope.launch {
-                            val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
-                                pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull())
-                            activeHostTransport = transport
-                            try {
-                                val apps = withContext(IO) {
-                                    val certificate = hostCertificates.load(host) ?: error("Pair with this host before loading its app list")
-                                    transport.setServerCert(certificate)
-                                    transport.serverInfo()
-                                    transport.appList()
-                                }
-                                loadedApps = apps
-                                appMessage = if (apps.isEmpty()) "The paired host returned no launchable apps." else null
-                            } catch (failure: Exception) {
-                                loadedApps = emptyList()
-                                appMessage = failure.message ?: failure.javaClass.simpleName
-                            } finally { transport.close(); if (activeHostTransport === transport) activeHostTransport = null }
-                        }
+                        loadHostApps(checkNotNull(selectedHost))
                     }, onBack = { screen = DesktopScreen.DEVICES },
                 ) else if (screen == DesktopScreen.PAIR) PairDesktopContent(
                     host = checkNotNull(selectedHost), pin = pin,
@@ -532,7 +551,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onCancel = { pin = ""; pairing = false; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
-                    selectedAppId = selectedAppId, onSelectApp = { selectedAppId = it },
+                    selectedAppId = selectedAppId, loading = loadingApps,
+                    onSelectApp = { selectedAppId = it }, onRetry = { loadHostApps(checkNotNull(selectedHost)) },
                     onLaunch = {
                         val host = checkNotNull(selectedHost)
                         val app = loadedApps.firstOrNull { it.id == selectedAppId } ?: return@AppsDesktopContent
@@ -547,7 +567,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                             try {
                                 val session = withContext(IO) {
                                     val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
-                                        pinnedServerCertificate = hostCertificates.load(host))
+                                        pinnedServerCertificate = hostCertificates.load(host), initialHttpsPort = host.httpsPort)
                                     try {
                                         transport.setServerCert(checkNotNull(hostCertificates.load(host)) { "Pair with this host before launching an app" })
                                         transport.serverInfo()

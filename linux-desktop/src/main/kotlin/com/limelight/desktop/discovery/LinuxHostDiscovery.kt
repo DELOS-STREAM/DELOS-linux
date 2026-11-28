@@ -20,6 +20,7 @@ data class LinuxDiscoveredHost(
     val displayName: String = name,
     val online: Boolean = true,
     val paired: Boolean = false,
+    val httpsPort: Int = 47984,
 ) {
     /** Stable host id deduplicates aliases and address changes; unvalidated/manual entries use name+port. */
     val key: String get() = serverId?.lowercase() ?: "${name.lowercase()}:$port"
@@ -84,6 +85,7 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                     name = info.name, port = info.port,
                     addresses = listOf(workingAddress) + addresses.filterNot { it == workingAddress },
                     serverId = details.serverId, displayName = details.hostname, online = true,
+                    httpsPort = details.httpsPort,
                 )
                 val published = synchronized(lock) {
                     if (serviceTokens[info.name] != token || resolver == null) false

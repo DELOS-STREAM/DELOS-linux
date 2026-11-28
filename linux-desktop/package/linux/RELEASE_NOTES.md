@@ -6,6 +6,15 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 6 verifies saved pairs with the same pinned HTTPS `/serverinfo` request
+  used by Android DELOS. Some hosts report `PairStatus=0` over unauthenticated
+  HTTP even after pairing. Only authenticated HTTPS status can authorize app-list
+  and launch requests; certificate mismatch/HTTP 401 falls back to unverified
+  HTTP for repair discovery without replacing the saved pin. A failed app-list
+  fetch can be retried without repeating PIN pairing, and custom HTTPS ports
+  persist for reconnects. mDNS interface selection logs are emitted once per
+  interface decision. Successful app retrieval is covered by a mutual-TLS local
+  regression test; real Vibepollo app-list retrieval still needs physical check.
 - Preview 5 fixes the Android-compatible pairing endpoint sequence: all intermediate
   certificate exchanges use the host HTTP port, and the final pair challenge uses
   pinned HTTPS. Pairing diagnostics report the stage and endpoint without logging

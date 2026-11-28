@@ -12,14 +12,19 @@ internal class LinuxMdnsNetworkTopology : NetworkTopologyDiscoveryImpl() {
         val accepted = try {
             accepts(networkInterface.isUp, networkInterface.isLoopback)
         } catch (failure: Exception) {
-            System.err.println("[DELOS mDNS] ignored interface $label: ${failure.javaClass.simpleName}")
+            logOnce("failure:$label", "[DELOS mDNS] ignored interface $label: ${failure.javaClass.simpleName}")
             return false
         }
-        System.err.println("[DELOS mDNS] ${if (accepted) "selected" else "ignored"} interface $label")
+        logOnce("$accepted:$label", "[DELOS mDNS] ${if (accepted) "selected" else "ignored"} interface $label")
         return accepted
     }
 
     companion object {
+        private val loggedDecisions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         internal fun accepts(isUp: Boolean, isLoopback: Boolean): Boolean = isUp && !isLoopback
+
+        private fun logOnce(key: String, message: String) {
+            if (loggedDecisions.add(key)) System.err.println(message)
+        }
     }
 }

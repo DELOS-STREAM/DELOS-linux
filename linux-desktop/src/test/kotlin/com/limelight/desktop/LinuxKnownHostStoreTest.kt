@@ -46,4 +46,14 @@ class LinuxKnownHostStoreTest {
             assertEquals(host.copy(online = false), store.load().single())
         } finally { root.toFile().deleteRecursively() }
     }
+
+    @Test fun persistsDiscoveredHttpsPortForPinnedReconnects() {
+        val root = Files.createTempDirectory("delos-known-host-https-port")
+        try {
+            val host = LinuxDiscoveredHost("host", 47989, listOf("192.0.2.55"), httpsPort = 48234)
+            val store = LinuxKnownHostStore(root)
+            store.add(host)
+            assertEquals(48234, store.load().single().httpsPort)
+        } finally { root.toFile().deleteRecursively() }
+    }
 }

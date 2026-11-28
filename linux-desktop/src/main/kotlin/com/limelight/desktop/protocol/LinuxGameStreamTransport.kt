@@ -136,47 +136,66 @@ class LinuxGameStreamTransport(
     private val deviceName: String = "DELOS Linux",
     pinnedServerCertificate: X509Certificate? = null,
     private val pairingPinWaitTimeoutMs: Int = DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS,
+    initialHttpsPort: Int = DEFAULT_HTTPS_PORT,
 ) : PairingTransport, AutoCloseable {
     @Volatile private var serverCertificate: X509Certificate? = pinnedServerCertificate
-    @Volatile private var httpsPort: Int = 0
+    @Volatile private var httpsPort: Int = initialHttpsPort
     @Volatile private var hostReportsPaired: Boolean = false
+    @Volatile private var serverInfoAuthenticated: Boolean = false
     @Volatile private var activeConnection: HttpURLConnection? = null
     @Volatile private var closed = false
     private val connectionLock = Any()
 
     init {
         require(httpPort in 1..65535)
+        require(initialHttpsPort in 1..65535)
         require(pairingPinWaitTimeoutMs in MIN_PAIRING_PIN_WAIT_TIMEOUT_MS..MAX_PAIRING_PIN_WAIT_TIMEOUT_MS)
     }
 
     fun serverInfo(): String {
-        diagnostic("stage serverinfo via HTTP $address:$httpPort started")
-        val response = try { request("http", httpPort, "serverinfo", null, readTimeoutMs = 7000) }
-        catch (failure: IOException) {
-            diagnostic("stage serverinfo via HTTP failed: ${failure.message ?: failure.javaClass.simpleName}")
-            throw failure
-        }
-        httpsPort = runCatching { checkNotNull(extractXmlString(response, "HttpsPort", true)).toInt() }.getOrDefault(47984)
-        require(httpsPort in 1..65535) { "Host advertised an invalid HTTPS port" }
-        val pairStatus = extractXmlString(response, "PairStatus", false)
-        hostReportsPaired = pairStatus == "1"
-        diagnostic("stage serverinfo via HTTP completed (PairStatus=${pairStatus ?: "unknown"}, HTTPS port $httpsPort)")
-        if (serverCertificate == null || pairStatus != "1") {
-            if (serverCertificate != null && pairStatus != "1") {
-                diagnostic("host is not paired with this client; skipping authenticated HTTPS serverinfo")
-            }
+        val pin = serverCertificate
+        serverInfoAuthenticated = false
+        hostReportsPaired = false
+        if (pin == null) {
+            diagnostic("stage serverinfo via HTTP $address:$httpPort started (no host certificate is pinned)")
+            val response = request("http", httpPort, "serverinfo", null, 7000)
+            updateHttpsPort(response)
+            hostReportsPaired = extractXmlString(response, "PairStatus", false) == "1"
+            diagnostic("stage serverinfo via HTTP completed without authentication (PairStatus=${if (hostReportsPaired) 1 else 0}, HTTPS port $httpsPort)")
             return response
         }
-        diagnostic("stage authenticated serverinfo via HTTPS $address:$httpsPort started")
-        return try { request("https", httpsPort, "serverinfo", null, 7000) }
-        catch (failure: SSLHandshakeException) {
-            val certificateMismatch = generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }
-            if (!certificateMismatch) throw failure
-            // Match DELOS NvHTTP: HTTP serverinfo may indicate that the stored host pin needs re-pairing,
-            // but it never replaces the saved pin. PairingManager verifies the new certificate itself.
-            serverCertificate = null
-            response
+
+        require(httpsPort in 1..65535) { "A validated GameStream HTTPS port is required" }
+        diagnostic("stage authenticated serverinfo via pinned HTTPS $address:$httpsPort started")
+        try {
+            val response = request("https", httpsPort, "serverinfo", null, 7000)
+            // Android NvHTTP validates the essential host version after TLS. The pinned
+            // HTTPS response, not an HTTP PairStatus value, is authoritative here.
+            checkNotNull(extractXmlString(response, "appversion", true))
+            serverInfoAuthenticated = true
+            hostReportsPaired = extractXmlString(response, "PairStatus", false) == "1"
+            diagnostic("stage authenticated serverinfo via pinned HTTPS completed (PairStatus=${if (hostReportsPaired) 1 else 0})")
+            return response
+        } catch (failure: IOException) {
+            val certificateMismatch = failure is SSLHandshakeException &&
+                generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }
+            val unauthorized = failure is GameStreamHttpException && failure.statusCode == 401
+            if (!certificateMismatch && !unauthorized) {
+                diagnostic("stage authenticated serverinfo via pinned HTTPS failed: ${failure.message ?: failure.javaClass.simpleName}")
+                throw failure
+            }
+            diagnostic("pinned HTTPS serverinfo could not authenticate (${if (certificateMismatch) "certificate mismatch" else "HTTP 401"}); falling back to unverified HTTP; saved certificate pin is retained")
+            val response = request("http", httpPort, "serverinfo", null, 7000)
+            updateHttpsPort(response)
+            hostReportsPaired = extractXmlString(response, "PairStatus", false) == "1"
+            diagnostic("stage unverified serverinfo via HTTP completed (PairStatus=${if (hostReportsPaired) 1 else 0}); authenticated operations remain disabled")
+            return response
         }
+    }
+
+    private fun updateHttpsPort(response: String) {
+        httpsPort = runCatching { checkNotNull(extractXmlString(response, "HttpsPort", true)).toInt() }.getOrDefault(47984)
+        require(httpsPort in 1..65535) { "Host advertised an invalid HTTPS port" }
     }
 
     data class PairingOutcome(val state: PairingManager.PairState, val serverCertificate: X509Certificate?)
@@ -194,7 +213,9 @@ class LinuxGameStreamTransport(
 
     fun appList(): List<GameStreamApp> {
         check(serverCertificate != null) { "This host has no saved DELOS pairing certificate" }
-        check(hostReportsPaired) { "The host does not report this DELOS identity as paired; refusing authenticated app-list request" }
+        check(serverInfoAuthenticated && hostReportsPaired) {
+            "The host has not confirmed this DELOS identity over pinned HTTPS; refusing authenticated app-list request"
+        }
         val xml = request("https", requireHttpsPort(), "applist", null, 7000)
         val root = parseResponseXml(xml)
         val entries = root.getElementsByTagName("App")
@@ -213,7 +234,9 @@ class LinuxGameStreamTransport(
     fun prepareSession(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession {
         check(serverCertificate != null) { "Pair with this host before starting a session" }
         val info = serverInfo()
-        check(extractXmlString(info, "PairStatus", true) == "1") { "The host no longer reports this DELOS identity as paired" }
+        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
+            "The host did not confirm this DELOS identity as paired over pinned HTTPS"
+        }
         val serverVersion = checkNotNull(extractXmlString(info, "appversion", true))
         val gfeVersion = extractXmlString(info, "GfeVersion", false)
         val codecModeSupport = extractXmlString(info, "ServerCodecModeSupport", false)?.toLongOrNull()
@@ -297,7 +320,7 @@ class LinuxGameStreamTransport(
         if (root.tagName == "root") {
             val status = root.getAttribute("status_code").toLongOrNull()?.toInt()
                 ?: throw IOException("GameStream host response has no valid status code")
-            if (status != 200) throw IOException("GameStream host returned status $status")
+            if (status != 200) throw GameStreamHttpException(status, "GameStream host returned status $status")
         }
     }
 
@@ -382,7 +405,7 @@ class LinuxGameStreamTransport(
         try {
             val status = connection.responseCode
             val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
-            if (status !in 200..299) throw IOException("GameStream $path request to $scheme://$address:$port failed with HTTP $status")
+            if (status !in 200..299) throw GameStreamHttpException(status, "GameStream $path request to $scheme://$address:$port failed with HTTP $status")
             return body
         } finally {
             synchronized(connectionLock) { if (activeConnection === connection) activeConnection = null }
@@ -415,8 +438,11 @@ class LinuxGameStreamTransport(
         System.err.println("[DELOS pairing] $message")
     }
 
+    private class GameStreamHttpException(val statusCode: Int, message: String) : IOException(message)
+
     companion object {
         private const val CLIENT_ALIAS = "DELOS-RSA"
+        private const val DEFAULT_HTTPS_PORT = 47984
         const val DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS = 120_000
         private const val MIN_PAIRING_PIN_WAIT_TIMEOUT_MS = 100
         private const val MAX_PAIRING_PIN_WAIT_TIMEOUT_MS = 300_000
