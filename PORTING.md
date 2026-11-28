@@ -6,6 +6,14 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-28)
 
+Preview 12 is built on the previous clean `linux-native` release. The user
+physically confirmed pinned HTTPS and RTSP worked reliably in tested sessions,
+and that the two observed sessions ended only after explicit Disconnect and
+Exit DELOS actions. BUG-014's launch/resume decision and game-switch confirmation
+are implemented and covered locally; the changed flow awaits physical
+verification. The prior session's 1080p VA-API first-frame log is user-reported,
+not a new hardware test in this build session.
+
 BUG-010 investigation: the exact shutdown message is emitted by
 `NativeMoonlightConnection.close()`. Its callers are deliberate Disconnect,
 keyboard/controller exit shortcuts, confirmed Exit DELOS, owner-composition
@@ -21,9 +29,9 @@ session ID, explicit reason and Java caller stack trace. Native decoder setup
 and first-frame logs include epoch-millisecond timestamps and that same session
 ID, so a physical trace can correlate first frame to teardown. Regression tests
 cover stable session identity and idempotent intentional shutdown. The reported
-immediate post-frame shutdown has not yet been reproduced on the CachyOS host;
-new Preview 9 diagnostics are intended to identify its concrete caller if it
-recurs.
+the user confirmed the observed sessions stopped only through explicit
+Disconnect and Exit DELOS, not an unexpected termination. Preview 9 diagnostics
+remain available if another shutdown needs tracing.
 
 Preview 8 adds direct activation of each real host app, pinned-MTLS host box-art
 retrieval/cache, 1080p60 H.264/20 Mbps defaults, authenticated existing-session
@@ -181,6 +189,33 @@ lifecycle regression test checks stable session identity and repeated
 intentional close. The physical immediate post-frame shutdown has not yet been
 reproduced, so Preview 9 instrumentation should identify its trigger if it
 recurs. BUG-005/006/007 and SteamGridDB/IGDB remain outstanding.
+
+## Preview 12: BUG-014 launch/resume and host game selection
+
+Compared Linux launch decisions with Android `NvConnection` and `NvHTTP`.
+Before selecting a request, Linux now logs the authenticated host's raw
+`currentgame`, server `state`, normalized active game ID and selected app ID.
+Game IDs and UUIDs are treated as active only while the host reports a busy
+state, so a free host launches even if it leaves stale game fields in XML. An
+idle host receives `/launch`; a matching active app receives `/resume`. A
+different active app raises a conflict and presents controller-accessible
+choices to resume the existing library app or confirm Quit Game and Launch.
+Declining the dialog sends no `/cancel` and no launch request.
+
+The stream screen now has separate Disconnect and Quit Game actions.
+Disconnect tears down the client RTSP/Moonlight connection but leaves the host
+application alone. Quit Game requires confirmation, performs authenticated
+`/cancel`, then verifies the paired host reports a non-busy state before
+returning to the library. Switching games after explicit confirmation similarly
+checks the host is idle before sending `/launch`; rejected quit requests or a
+host that remains busy never launch the selected game. Existing apps are
+preserved if native startup fails after `/resume`. The library labels the
+currently running host app. Tests cover idle launch, matching resume,
+different-app prompt/cancel, rejected quit, post-quit verification and the
+explicit quit path. User physical testing had already confirmed the prior
+sessions ended through explicit Disconnect and Exit DELOS, not unexpected
+cleanup. Preview 12's changed game-switch workflow still needs physical
+verification against Lees-Pc.
 
 ## Preview 11: BUG-013 authenticated HTTPS transport audit
 
@@ -591,8 +626,10 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 10 request coordination | PASS: 103 tests, 0 failures/errors/skips; includes discovery cancellation, artwork concurrency/preemption and launch timeout host-state recovery without a second launch |
 | `./linux-desktop/gradlew test jar --console=plain` with Preview 11 transport changes | PASS: 103 tests, 0 failures/errors/skips; sequential pinned serverinfo regression performs 20 requests before authenticated app-list and artwork checks |
+| `./linux-desktop/gradlew test jar --console=plain` with Preview 12 game-selection changes | PASS: 103 tests, 0 failures/errors/skips; local mutual-TLS coverage includes idle launch, matching resume, declined switch, rejected quit, busy-state post-quit verification and explicit Quit Game |
 | `./linux-desktop/gradlew run --args='--transport-diagnostics 20' --console=plain` | PASS against physical Lees-Pc at 192.168.0.42:47984 using existing paired identity/pin; 20/20 sequential HTTPS serverinfo requests (360 ms first, 61–93 ms remaining), 16 authenticated apps (58 ms), Cemu artwork 1,673,259 bytes (236 ms); each request opened a new HTTP/1.1 connection |
 | Preview 11 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-11`. Tar SHA-256 `6246079efe3f9c615fd2a650b483d5a27e6fbedd161077c78cdaafa673c9ad49`; Arch package SHA-256 `c3ffc6adde403f0c5c69db802936b0587b47120c3b1ad9f218bd20a6c261bf82`; both checksum sidecars verified. Package was not installed. |
+| Preview 12 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-12`. Final tar SHA-256 `f06b6f1382ff101dd09b3be9e1c781d8e7d15f62834e00af1ad55cef08a9dd16`; Arch package SHA-256 `c785959829c2edc0c3621f538857caa935ec3fadd4184a4fd713e6b41a70dd49`; both checksum sidecars verified. Package was not installed. |
 | Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
 | Preview 10 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-10`; Arch package SHA-256 `a0dd37588dd74f60cb1553abd58a274d5b49fc8767ee4e568f8a039f6590be77` and portable tar SHA-256 `c5d5af1a21640b237e3396224451c54bdcf25cc6d6f3c4dbb9000ec0dae69df6` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
@@ -655,8 +692,12 @@ behavior and isolated preview storage.
   on `enp2s0`. The user physically confirmed Vibepollo PIN pairing. Preview 6
   corrects post-pair pinned HTTPS verification and app-list retries. The user
   physically confirmed the host's 16 real applications load. Apollo pairing
-  and game launch/streaming still need live host tests. BUG-013's duplicate
+  still needs live verification. Preview 11 HTTPS and RTSP were physically
+  reliable in tested sessions, with first video frames decoded; sustained
+  gameplay and audio/input quality remain to be checked. BUG-013's duplicate
   serverinfo and HTTP transport differences have been fixed and live-tested.
+  Preview 12 changes the different-running-app flow and awaits physical
+  verification.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;
@@ -665,8 +706,9 @@ behavior and isolated preview storage.
 - Native `LiStartConnection`/`LiStopConnection` and callback plumbing are
   implemented. FFmpeg H.264/HEVC decoding, BGRA conversion, Skia buffer
   allocation, and Compose aspect-fit presentation are present and tested with
-  local samples. The lifecycle has only been exercised with synthetic callback
-  data; a Sunshine handshake/session is untested.
+  local samples. The user confirmed authenticated HTTPS/RTSP connection and
+  decoded first frame in physical Preview 11 sessions; sustained gameplay,
+  audio and input quality still need a complete physical verification pass.
 - Native Opus and PulseAudio-protocol output are implemented and connected to
   Moonlight's callbacks, but playback has not been attempted. PipeWire-Pulse
   compatibility, audible output, server restart recovery and sink-change behavior
@@ -697,8 +739,9 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Install Preview 11 manually on the physical CachyOS machine and verify the
-   launch/appasset coordination during sustained 1080p60 gameplay; capture the
+1. Install Preview 12 manually on the physical CachyOS machine and verify the
+   launch/resume/switch choices and appasset coordination during sustained
+   1080p60 gameplay; capture the
    timestamped session/first-frame/shutdown logs.
 2. Keep BUG-005/006/007 open until each issue is checked against its acceptance
    criteria and physical behavior; BUG-010/011/012 need live confirmation.

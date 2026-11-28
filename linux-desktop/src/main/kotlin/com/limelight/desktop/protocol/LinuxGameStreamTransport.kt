@@ -283,7 +283,15 @@ class LinuxGameStreamTransport(
         }
     }
 
-    /** Cancels a host app only after a pinned HTTPS identity check; used when RTSP startup fails after /launch succeeds. */
+    enum class ExistingGameAction { ASK, QUIT_AND_LAUNCH }
+
+    class ExistingGameConflictException(
+        val currentGameId: Int,
+        val currentGameUuid: String,
+        val serverState: String,
+    ) : IOException("The host is already running app ${currentGameId.takeIf { it != 0 } ?: currentGameUuid}; choose Resume Existing or Quit Game and Launch")
+
+    /** Cancels only the session started by this client when native RTSP startup failed. */
     fun cancelSession() = requestLock.withLock {
         check(serverCertificate != null) { "Pair with this host before stopping its session" }
         val info = serverInfo()
@@ -296,14 +304,43 @@ class LinuxGameStreamTransport(
         streamDiagnostic("authenticated /cancel request accepted")
     }
 
+    /** Explicit Quit Game action; verifies the pinned host reports no active app after /cancel. */
+    fun quitGame() = requestLock.withLock {
+        check(serverCertificate != null) { "Pair with this host before quitting a game" }
+        val info = serverInfo()
+        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
+            "The host did not confirm this DELOS identity over pinned HTTPS; refusing to quit its game"
+        }
+        val state = extractXmlString(info, "state", true).orEmpty()
+        val currentId = currentGameId(info)
+        val currentUuid = currentGameUuid(info)
+        streamDiagnostic("explicit Quit Game requested; host state=$state currentgame=${extractXmlString(info, "currentgame", false).orEmpty()} activeId=$currentId")
+        check(currentId != 0 || currentUuid.isNotBlank()) { "The host does not report a running game to quit" }
+        val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+        check(extractXmlString(response, "cancel", true) != "0") { "The host refused to quit the running game" }
+        val after = serverInfo()
+        check(serverInfoAuthenticated && extractXmlString(after, "PairStatus", true) == "1") {
+            "Could not verify the host's game state after the quit request"
+        }
+        val afterState = extractXmlString(after, "state", true).orEmpty()
+        val afterId = currentGameId(after)
+        streamDiagnostic("post-quit verification; host state=$afterState currentgame=${extractXmlString(after, "currentgame", false).orEmpty()} activeId=$afterId")
+        if (afterState.endsWith("_SERVER_BUSY") || afterId != 0) throw IOException("The host accepted /cancel but still reports a running game")
+    }
+
     /**
      * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
      * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
      */
-    fun prepareSession(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession =
-        requestLock.withLock { prepareSessionLocked(app, settings, coreQueryParameters) }
+    fun prepareSession(
+        app: GameStreamApp,
+        settings: LinuxStreamRequest,
+        coreQueryParameters: String,
+        existingGameAction: ExistingGameAction = ExistingGameAction.ASK,
+    ): LinuxPendingSession = requestLock.withLock { prepareSessionLocked(app, settings, coreQueryParameters, existingGameAction) }
 
-    private fun prepareSessionLocked(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession {
+    private fun prepareSessionLocked(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String,
+                                     existingGameAction: ExistingGameAction): LinuxPendingSession {
         check(serverCertificate != null) { "Pair with this host before starting a session" }
         val info = serverInfo()
         check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
@@ -313,23 +350,32 @@ class LinuxGameStreamTransport(
         val gfeVersion = extractXmlString(info, "GfeVersion", false)
         val codecModeSupport = extractXmlString(info, "ServerCodecModeSupport", false)?.toLongOrNull()
             ?.also { require(it in 0..Int.MAX_VALUE.toLong()) { "Host advertised invalid codec support flags" } }?.toInt() ?: 0
-        val serverBusy = extractXmlString(info, "state", false).orEmpty().endsWith("_SERVER_BUSY")
-        val runningId = if (serverBusy) extractXmlString(info, "currentgame", false)?.toIntOrNull() ?: 0 else 0
-        val runningUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
+        val serverState = extractXmlString(info, "state", false).orEmpty()
+        val serverBusy = serverState.endsWith("_SERVER_BUSY")
+        val reportedCurrentGameId = extractXmlString(info, "currentgame", false)?.toIntOrNull() ?: 0
+        val runningId = if (serverBusy) reportedCurrentGameId else 0
+        val reportedCurrentGameUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
+        val runningUuid = if (serverBusy) reportedCurrentGameUuid else ""
+        streamDiagnostic("session selection: host state=$serverState host currentgame=$reportedCurrentGameId activeId=$runningId selected appId=${app.id}")
         val alreadyRunning = runningId != 0 || runningUuid.isNotBlank()
         val selectedAppAlreadyRunning = alreadyRunning && (runningId == app.id || runningUuid == app.uuid)
         if (alreadyRunning && !selectedAppAlreadyRunning) {
-            streamDiagnostic("existing host session belongs to another app; requesting authenticated cancel before launch appId=${app.id}")
+            if (existingGameAction == ExistingGameAction.ASK) {
+                streamDiagnostic("another host app is active; waiting for the user's Resume Existing or Quit Game and Launch choice")
+                throw ExistingGameConflictException(runningId, runningUuid, serverState)
+            }
+            streamDiagnostic("user confirmed Quit Game and Launch; requesting authenticated /cancel before launch appId=${app.id}")
             val cancel = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
             if (extractXmlString(cancel, "cancel", true) == "0") {
                 throw IOException("The host refused to stop its running app")
             }
             val afterCancel = serverInfo()
-            val remainsBusy = extractXmlString(afterCancel, "state", false).orEmpty().endsWith("_SERVER_BUSY")
-            val remainingId = extractXmlString(afterCancel, "currentgame", false)?.toIntOrNull() ?: 0
-            val remainingUuid = extractXmlString(afterCancel, "currentgameuuid", false).orEmpty()
-            if (remainsBusy || remainingId != 0 || remainingUuid.isNotBlank()) {
-                throw IOException("The host still reports an active app after the stop request")
+            val afterState = extractXmlString(afterCancel, "state", false).orEmpty()
+            val remainsBusy = afterState.endsWith("_SERVER_BUSY")
+            val remainingId = currentGameId(afterCancel)
+            streamDiagnostic("post-switch quit verification: host state=$afterState host currentgame=${extractXmlString(afterCancel, "currentgame", false).orEmpty()} activeId=$remainingId")
+            if (remainsBusy || remainingId != 0) {
+                throw IOException("The host still reports an active app after the quit request; selected app was not launched")
             }
         }
         val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
@@ -388,6 +434,12 @@ class LinuxGameStreamTransport(
     }
 
     override fun getServerMajorVersion(serverInfo: String): Int = checkNotNull(extractXmlString(serverInfo, "appversion", true)).substringBefore('.').toInt()
+    fun currentGameId(serverInfo: String): Int = if (extractXmlString(serverInfo, "state", true).orEmpty().endsWith("_SERVER_BUSY")) {
+        extractXmlString(serverInfo, "currentgame", false)?.toIntOrNull() ?: 0
+    } else 0
+    fun currentGameUuid(serverInfo: String): String = if (extractXmlString(serverInfo, "state", true).orEmpty().endsWith("_SERVER_BUSY")) {
+        extractXmlString(serverInfo, "currentgameuuid", false).orEmpty()
+    } else ""
     override fun extractXmlString(response: String, tag: String, required: Boolean): String? {
         try {
             val root = parseResponseXml(response)

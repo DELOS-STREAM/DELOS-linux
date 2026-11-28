@@ -369,7 +369,7 @@ class LinuxGameStreamTransportTest {
         }
     }
 
-    @Test fun usesPinnedMutualTlsAndParsesTheAuthenticatedHostAppList() {
+    @Test fun selectsLaunchResumeAndConfirmedSwitchUsingAuthenticatedHostState() {
         val identityDir = Files.createTempDirectory("delos-linux-mtls-test")
         val identity = LinuxClientIdentity(identityDir)
         val password = "test-only".toCharArray()
@@ -397,6 +397,7 @@ class LinuxGameStreamTransportTest {
         val activateAppOnTimeout = java.util.concurrent.atomic.AtomicBoolean(true)
         val cancelCount = AtomicInteger(0)
         val stopAllowed = java.util.concurrent.atomic.AtomicBoolean(true)
+        val quitAccepted = java.util.concurrent.atomic.AtomicBoolean(true)
         val runningAppId = AtomicInteger(0)
         val boxArtRequests = AtomicInteger()
         val boxArtAuthenticated = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -453,8 +454,8 @@ class LinuxGameStreamTransportTest {
         }
         https.createContext("/cancel") { exchange ->
             cancelCount.incrementAndGet()
-            if (stopAllowed.get()) runningAppId.set(0)
-            val body = "<root status_code=\"200\" status_message=\"OK\"><cancel>1</cancel></root>".toByteArray()
+            if (quitAccepted.get() && stopAllowed.get()) runningAppId.set(0)
+            val body = "<root status_code=\"200\" status_message=\"OK\"><cancel>${if (quitAccepted.get()) 1 else 0}</cancel></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
@@ -468,7 +469,12 @@ class LinuxGameStreamTransportTest {
                 val info = client.serverInfo()
                 assertEquals("Every sequential pinned serverinfo response remains authenticated (request ${index + 1})",
                     "1", client.extractXmlString(info, "PairStatus", true))
+                assertEquals("Idle host reports no active game", 0, client.currentGameId(info))
+                assertEquals("Idle host ignores stale game UUID", "", client.currentGameUuid(info))
             }
+            val staleIdle = "<root status_code=\"200\"><state>SUNSHINE_SERVER_FREE</state><currentgame>42</currentgame><currentgameuuid>old-game</currentgameuuid></root>"
+            assertEquals("A free host launches instead of resuming stale currentgame", 0, client.currentGameId(staleIdle))
+            assertEquals("A free host does not treat stale currentgameuuid as active", "", client.currentGameUuid(staleIdle))
             val app = client.appList().single()
             assertEquals(42, app.id)
             assertEquals("DELOS Test Game", app.name)
@@ -499,12 +505,29 @@ class LinuxGameStreamTransportTest {
             assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(), "").verb)
             assertTrue(resumeRequest.get().contains("appid=42"))
             runningAppId.set(99)
-            assertEquals("launch", client.prepareSession(app, LinuxStreamRequest(), "").verb)
+            val cancelledSwitch = assertThrows(LinuxGameStreamTransport.ExistingGameConflictException::class.java) {
+                client.prepareSession(app, LinuxStreamRequest(), "")
+            }
+            assertEquals(99, cancelledSwitch.currentGameId)
+            assertEquals("A declined switch must not quit the current host app", 0, cancelCount.get())
+            assertEquals("A declined switch must not launch the newly selected app", 1, launchCount.get())
+            assertEquals("launch", client.prepareSession(app, LinuxStreamRequest(), "",
+                LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH).verb)
             assertEquals(1, cancelCount.get())
             runningAppId.set(99)
+            quitAccepted.set(false)
+            assertThrows(java.io.IOException::class.java) {
+                client.prepareSession(app, LinuxStreamRequest(), "", LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
+            }
+            assertEquals("A rejected /cancel must not launch the selected app", 2, launchCount.get())
+            quitAccepted.set(true)
+            runningAppId.set(99)
             stopAllowed.set(false)
-            assertThrows(java.io.IOException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
-            assertEquals(2, cancelCount.get())
+            assertThrows(java.io.IOException::class.java) {
+                client.prepareSession(app, LinuxStreamRequest(), "", LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
+            }
+            assertEquals(3, cancelCount.get())
+            assertEquals("A failed quit verification must prevent launching the selected app", 2, launchCount.get())
             runningAppId.set(0)
             timeOutNextLaunch.set(true)
             val recovered = client.prepareSession(app, LinuxStreamRequest(), "")
@@ -517,6 +540,11 @@ class LinuxGameStreamTransportTest {
             assertThrows(SocketTimeoutException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
             assertEquals("An idle host after timeout does not receive another launch", 4, launchCount.get())
             assertEquals("No resume is sent unless the host confirms the app is active", 2, resumeCount.get())
+            stopAllowed.set(true)
+            runningAppId.set(42)
+            client.quitGame()
+            assertEquals("Explicit Quit Game verifies the host is idle before returning", 0, runningAppId.get())
+            assertEquals(4, cancelCount.get())
         } finally {
             http.stop(0)
             https.stop(0)

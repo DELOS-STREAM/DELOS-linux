@@ -6,6 +6,15 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 12 fixes BUG-014 launch selection. Linux logs the authenticated host
+  state/current game and selected app before choosing `/launch` or `/resume`;
+  stale game IDs on a free host no longer cause resume. If a different app is
+  active, DELOS offers Resume Existing or a confirmed Quit Game and Launch
+  action. Disconnect only stops the client stream. Quit Game has separate
+  confirmation and verifies the host is no longer busy. The library marks the
+  active app. Local mutual-TLS regressions cover idle launch, matching resume,
+  cancelled switches and failed quit verification. This flow still needs
+  physical verification against Lees-Pc.
 - Preview 11 addresses BUG-013 after auditing Linux networking against the
   original Android `NvHTTP`. Both now use OkHttp 5.5.1, the same paired client
   certificate, exact host-certificate pin, no-proxy setting, short-lived

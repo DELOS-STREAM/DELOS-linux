@@ -183,7 +183,7 @@ class DesktopPreviewTest {
                             artwork = null,
                             loading = false,
                             onSelectApp = {},
-                            onLaunch = {},
+                            onLaunch = { _, _ -> },
                             onRetry = { retries++ },
                             onBack = { backs++ },
                         )
@@ -221,7 +221,7 @@ class DesktopPreviewTest {
                         AppsDesktopContent(
                             host = LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
                             apps = apps, status = null, selectedAppId = 41, artwork = null, loading = false,
-                            onSelectApp = {}, onLaunch = { launched += it }, onRetry = {}, onBack = {},
+                            onSelectApp = {}, onLaunch = { app, _ -> launched += app.id }, onRetry = {}, onBack = {},
                         )
                     }
                 }

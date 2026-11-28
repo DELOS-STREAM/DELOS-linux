@@ -306,6 +306,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var loadedApps by remember { mutableStateOf<List<LinuxGameStreamTransport.GameStreamApp>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(false) }
     var selectedAppId by remember { mutableStateOf<Int?>(null) }
+    var runningAppId by remember { mutableStateOf<Int?>(null) }
+    var runningAppUuid by remember { mutableStateOf("") }
+    var pendingGameSwitch by remember { mutableStateOf<Pair<Int, LinuxGameStreamTransport.ExistingGameConflictException>?>(null) }
     var activeHostTransport by remember { mutableStateOf<LinuxGameStreamTransport?>(null) }
     var streamRenderer by remember { mutableStateOf<FfmpegVideoRenderer?>(null) }
     val streamStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("Preparing the GameStream session…") }
@@ -413,23 +416,27 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             )
             activeHostTransport = transport
             try {
-                val apps = withTimeout(HOST_APP_LIBRARY_TIMEOUT_MS) {
+                val (apps, activeState) = withTimeout(HOST_APP_LIBRARY_TIMEOUT_MS) {
                     withContext(IO) {
                         val certificate = hostCertificates.load(host)
                             ?: error("Pair with this host before loading its app list")
                         transport.setServerCert(certificate)
-                        transport.serverInfo()
-                        transport.appList()
+                        val info = transport.serverInfo()
+                        transport.appList() to (transport.currentGameId(info) to transport.currentGameUuid(info))
                     }
                 }
                 withContext(IO) { runCatching { hostAppCache.save(host, apps) } }
                 if (screen == DesktopScreen.APPS && selectedHost?.key == host.key) {
                     loadedApps = apps
+                    runningAppId = activeState.first.takeIf { it != 0 }
+                    runningAppUuid = activeState.second
                     appMessage = if (apps.isEmpty()) "The authenticated host returned no launchable apps." else null
                 }
             } catch (failure: TimeoutCancellationException) {
                 if (screen == DesktopScreen.APPS && selectedHost?.key == host.key) {
                     loadedApps = cachedApps
+                    runningAppId = null
+                    runningAppUuid = ""
                     appMessage = if (cachedApps.isEmpty()) "Loading the host's apps timed out. Retry or go back to the PC."
                         else "Refreshing the host's apps timed out. Showing the last successfully loaded library."
                 }
@@ -699,10 +706,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
                     selectedAppId = selectedAppId, artwork = selectedHostArtwork, loading = loadingApps,
+                    runningAppId = runningAppId, runningAppUuid = runningAppUuid, pendingSwitch = pendingGameSwitch,
+                    onDismissSwitch = { pendingGameSwitch = null },
                     onSelectApp = { selectedAppId = it }, onRetry = { loadHostApps(checkNotNull(selectedHost)) },
-                    onLaunch = { appId ->
+                    onLaunch = { app, existingGameAction ->
                         val host = checkNotNull(selectedHost)
-                        val app = loadedApps.firstOrNull { it.id == appId } ?: return@AppsDesktopContent
                         if (streamJob?.isActive == true || nativeConnection.get()?.isActive() == true) {
                             System.err.println("[DELOS stream ${java.time.Instant.now()}] rejecting duplicate app activation while the current launch/session is active")
                             return@AppsDesktopContent
@@ -739,11 +747,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         pinnedServerCertificate = hostCertificates.load(host), initialHttpsPort = host.httpsPort)
                                     try {
                                         transport.setServerCert(checkNotNull(hostCertificates.load(host)) { "Pair with this host before launching an app" })
-                                        transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters)
+                                        transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters, existingGameAction)
                                     } finally { transport.close() }
                                 }
-                                hostLaunchAccepted = true
-                                System.err.println("[DELOS stream] launch accepted for appId=${app.id}; passing server-returned session data to moonlight-common RTSP startup")
+                                hostLaunchAccepted = session.verb == "launch"
+                                System.err.println("[DELOS stream] authenticated /${session.verb} accepted for appId=${session.app.id} (${session.app.name}); passing server-returned session data to moonlight-common RTSP startup")
                                 val streamSessionId = java.util.UUID.randomUUID().toString()
                                 val listener = object : NativeConnectionListener {
                                     override fun onStageStarting(stage: Int) {
@@ -792,12 +800,20 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 val result = withContext(IO) { connection.startBlocking(host.addresses.first()) }
                                 if (result != 0) {
                                     System.err.println("[DELOS stream] native Moonlight startup failed with code $result")
-                                    val cancel = runCatching { cancelRemoteLaunch() }
-                                    if (cancel.isSuccess) hostLaunchAccepted = false
-                                    else System.err.println("[DELOS stream] authenticated cleanup after RTSP startup failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
+                                    if (hostLaunchAccepted) {
+                                        val cancel = runCatching { cancelRemoteLaunch() }
+                                        if (cancel.isSuccess) hostLaunchAccepted = false
+                                        else System.err.println("[DELOS stream] authenticated cleanup after RTSP startup failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
+                                    } else {
+                                        System.err.println("[DELOS stream] preserving the host's pre-existing app after resume startup failure")
+                                    }
                                     hostArtworkCoordinator.resumeLibrary(host.key)
                                     streamStatus.value = "Stream startup failed (native error $result). Disconnect to return to the library."
-                                } else if (streamStatus.value.startsWith("Negotiating")) streamStatus.value = "Native session ended before media started"
+                                } else {
+                                    runningAppId = app.id
+                                    runningAppUuid = app.uuid
+                                    if (streamStatus.value.startsWith("Negotiating")) streamStatus.value = "Native session ended before media started"
+                                }
                             } catch (failure: Exception) {
                                 if (failure is kotlinx.coroutines.CancellationException) {
                                     System.err.println("[DELOS stream ${java.time.Instant.now()}] stream coroutine cancelled for appId=${app.id}; screen=$screen; cancellation=${failure.message ?: "no message"}")
@@ -808,6 +824,17 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         hostArtworkCoordinator.resumeLibrary(host.key)
                                     }
                                     throw failure
+                                }
+                                if (failure is LinuxGameStreamTransport.ExistingGameConflictException) {
+                                    renderer.cleanupVideo()
+                                    streamRenderer = null
+                                    hostArtworkCoordinator.resumeLibrary(host.key)
+                                    selectedAppId = app.id
+                                    pendingGameSwitch = app.id to failure
+                                    streamStatus.value = "Another game is running on ${host.displayName}. Choose how to continue."
+                                    screen = DesktopScreen.APPS
+                                    System.err.println("[DELOS stream] game switch paused for user confirmation: currentgame=${failure.currentGameId}, state=${failure.serverState}, selected=${app.id}")
+                                    return@launch
                                 }
                                 SdlController.setStreamingForwarding(false)
                                 nativeConnection.getAndSet(null)?.close("launch/connect failure: ${failure.javaClass.simpleName}")
@@ -828,6 +855,25 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     renderer = streamRenderer,
                     status = visibleStreamStatus,
                     onDisconnect = { disconnectStream("stream screen Disconnect button") },
+                    onQuitGame = {
+                        val host = checkNotNull(selectedHost)
+                        coroutineScope.launch(IO) {
+                            try {
+                                val certificate = checkNotNull(hostCertificates.load(host)) { "The paired host certificate is unavailable" }
+                                LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
+                                    pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort).use { it.quitGame() }
+                                withContext(Dispatchers.Main) {
+                                    runningAppId = null
+                                    runningAppUuid = ""
+                                    disconnectStream("Quit Game confirmation")
+                                }
+                            } catch (failure: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    streamStatus.value = "Could not quit the host game: ${failure.message ?: failure.javaClass.simpleName}. The stream remains connected."
+                                }
+                            }
+                        }
+                    },
                     onMousePosition = { x, y, width, height -> nativeConnection.get()?.sendMousePosition(x, y, width, height) },
                     onMouseButton = { button, down -> nativeConnection.get()?.sendMouseButton(button, down) },
                     onMouseScroll = { amount -> nativeConnection.get()?.sendMouseScroll(amount) },

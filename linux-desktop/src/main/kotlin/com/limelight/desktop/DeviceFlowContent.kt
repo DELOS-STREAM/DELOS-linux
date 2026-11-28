@@ -235,7 +235,10 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, onSelectApp: (Int) -> Unit, onLaunch: (Int) -> Unit,
+    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, runningAppId: Int? = null, runningAppUuid: String = "",
+    pendingSwitch: Pair<Int, LinuxGameStreamTransport.ExistingGameConflictException>? = null,
+    onSelectApp: (Int) -> Unit, onLaunch: (LinuxGameStreamTransport.GameStreamApp, LinuxGameStreamTransport.ExistingGameAction) -> Unit,
+    onDismissSwitch: () -> Unit = {},
     onRetry: () -> Unit, onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
@@ -265,10 +268,11 @@ fun AppsDesktopContent(
                 apps.forEachIndexed { index, app ->
                     GameLibraryTile(
                         host, app, selected = app.id == selectedAppId,
+                        running = app.id == runningAppId || (runningAppUuid.isNotBlank() && app.uuid == runningAppUuid),
                         artwork = if (app.id == selectedAppId) artwork else null,
                         initialFocus = index == 0,
                         onFocus = { onSelectApp(app.id) },
-                        onActivate = { onLaunch(app.id) },
+                        onActivate = { onLaunch(app, LinuxGameStreamTransport.ExistingGameAction.ASK) },
                     )
                 }
             }
@@ -280,6 +284,33 @@ fun AppsDesktopContent(
             PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
         }
     }
+    if (pendingSwitch != null) {
+        val (targetAppId, conflict) = pendingSwitch
+        val target = apps.firstOrNull { it.id == targetAppId }
+        val running = apps.firstOrNull {
+            (conflict.currentGameId != 0 && it.id == conflict.currentGameId) ||
+                (conflict.currentGameUuid.isNotBlank() && it.uuid == conflict.currentGameUuid)
+        } ?: conflict.currentGameId.takeIf { it != 0 }?.let {
+            LinuxGameStreamTransport.GameStreamApp(it, -1, "Host app $it", conflict.currentGameUuid, false)
+        }
+        androidx.compose.ui.window.Dialog(onDismissRequest = onDismissSwitch) {
+            Column(Modifier.width(620.px).clip(RoundedCornerShape(24.dp)).background(colors.surface2).padding(32.px),
+                verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {
+                FlowHeading("GAME ALREADY RUNNING", running?.name ?: "Another host app is active")
+                FlowMessage("${host.displayName} reports state ${conflict.serverState} and currentgame ${conflict.currentGameId}. Choose whether to resume that game or quit it before launching ${target?.name ?: "the selected app"}.")
+                if (running != null) PillButton("Resume ${running.name}", Symbols.PLAY_ARROW, {
+                    onDismissSwitch()
+                    onLaunch(running, LinuxGameStreamTransport.ExistingGameAction.ASK)
+                }, primary = true, initialFocus = true)
+                else FlowMessage("The active app is not present in this library, so DELOS cannot safely resume it by app ID.")
+                if (target != null) PillButton("Quit Game and Launch ${target.name}", Symbols.POWER_SETTINGS_NEW, {
+                    onDismissSwitch()
+                    onLaunch(target, LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
+                }, primary = false)
+                PillButton("Cancel", Symbols.CLOSE, onDismissSwitch, primary = false)
+            }
+        }
+    }
 }
 
 @Composable
@@ -287,6 +318,7 @@ private fun GameLibraryTile(
     host: LinuxDiscoveredHost,
     app: LinuxGameStreamTransport.GameStreamApp,
     selected: Boolean,
+    running: Boolean,
     artwork: ImageBitmap?,
     initialFocus: Boolean,
     onFocus: () -> Unit,
@@ -324,6 +356,11 @@ private fun GameLibraryTile(
         } else {
             Image(artwork, contentDescription = "${app.name} box art from ${host.name}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
+        if (running) {
+            Box(Modifier.align(Alignment.TopStart).padding(12.px).clip(RoundedCornerShape(8.dp)).background(colors.accent).padding(horizontal = 10.px, vertical = 5.px)) {
+                BasicText("RUNNING", style = TextStyle(color = colors.bg, fontFamily = Figtree, fontSize = 12.tpx, fontWeight = FontWeight.Bold))
+            }
+        }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 14.px, vertical = 8.px)) {
             BasicText("APP ${app.id}${if (app.hdr) "  ·  HDR" else ""}", style = TextStyle(color = Color.White.copy(alpha = .9f), fontFamily = Figtree, fontSize = 13.tpx, fontWeight = FontWeight.SemiBold))
         }
@@ -332,11 +369,12 @@ private fun GameLibraryTile(
 
 @Composable
 fun StreamDesktopContent(
-    renderer: FfmpegVideoRenderer?, status: String, onDisconnect: () -> Unit,
+    renderer: FfmpegVideoRenderer?, status: String, onDisconnect: () -> Unit, onQuitGame: () -> Unit,
     onMousePosition: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     onMouseButton: (Int, Boolean) -> Unit = { _, _ -> },
     onMouseScroll: (Int) -> Unit = {},
 ) {
+    var showQuitConfirmation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally) {
         if (renderer != null) {
             com.limelight.desktop.GameStreamVideoSurface(renderer, Modifier.weight(1f).fillMaxWidth(), onMousePosition, onMouseButton, onMouseScroll)
@@ -348,7 +386,21 @@ fun StreamDesktopContent(
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.px, vertical = 12.px), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(status, style = TextStyle(color = Color.White.copy(alpha = .78f), fontFamily = Figtree, fontSize = 15.tpx))
-            PillButton("Disconnect", Symbols.POWER_SETTINGS_NEW, onDisconnect, primary = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                PillButton("Disconnect", Symbols.POWER_SETTINGS_NEW, onDisconnect, primary = true)
+                PillButton("Quit Game", Symbols.CLOSE, { showQuitConfirmation = true }, primary = false)
+            }
+        }
+    }
+    if (showQuitConfirmation) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showQuitConfirmation = false }) {
+            Column(Modifier.width(560.px).clip(RoundedCornerShape(24.dp)).background(LocalDelosColors.current.surface2).padding(32.px),
+                verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {
+                FlowHeading("QUIT GAME", "Close the running host application?")
+                FlowMessage("This sends an authenticated GameStream quit request and ends the current stream.")
+                PillButton("Confirm Quit Game", Symbols.CLOSE, { showQuitConfirmation = false; onQuitGame() }, primary = true, initialFocus = true)
+                PillButton("Keep Playing", Symbols.ARROW_BACK, { showQuitConfirmation = false }, primary = false)
+            }
         }
     }
 }
