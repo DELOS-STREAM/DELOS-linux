@@ -53,6 +53,7 @@ class NativeMoonlightConnection(
                 require(session.serverCodecModeSupport != 0) { "Host did not advertise GameStream codec support" }
                 require(address.isNotBlank())
                 require(supportedVideoFormats != 0) { "At least one supported video format must be selected" }
+                System.err.println("[DELOS stream] LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "VA-API preferred" else "software"}; session URL and input keys omitted")
                 val result = nativeStart(
                     address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
                     session.serverCodecModeSupport, settings.width, settings.height,
@@ -63,6 +64,7 @@ class NativeMoonlightConnection(
                     listener, renderer, preferHardwareDecoder,
                 )
                 state.set(if (result == 0) State.RUNNING else State.STOPPED)
+                System.err.println("[DELOS stream] LiStartConnection returned $result for appId=${session.app.id}")
                 wipeInputSecrets()
                 return result
             } catch (failure: Throwable) {
@@ -103,6 +105,7 @@ class NativeMoonlightConnection(
 
     /** Interrupts a pending handshake, then serializes LiStopConnection after start returns. */
     override fun close() {
+        System.err.println("[DELOS stream] stopping Moonlight connection; releasing forwarded input, decoder and audio resources")
         if (state.get() == State.STARTING && NativeMoonlightCore.load()) nativeInterrupt()
         synchronized(lifecycleLock) {
             when (state.get()) {

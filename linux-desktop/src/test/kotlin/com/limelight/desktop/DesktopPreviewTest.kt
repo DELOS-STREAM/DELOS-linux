@@ -180,6 +180,7 @@ class DesktopPreviewTest {
                             apps = emptyList(),
                             status = "Loading the host's apps timed out. Retry or go back to the PC.",
                             selectedAppId = null,
+                            artwork = null,
                             loading = false,
                             onSelectApp = {},
                             onLaunch = {},
@@ -200,6 +201,40 @@ class DesktopPreviewTest {
             press(Key.DirectionRight)
             press(Key.Enter)
             assertEquals("The controller can back out after a timeout", 1, backs)
+        } finally { scene.close() }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun activatingARealHostLibraryTileLaunchesItsExactAppId() {
+        val launched = mutableListOf<Int>()
+        val apps = (41..56).map { id ->
+            com.limelight.desktop.protocol.LinuxGameStreamTransport.GameStreamApp(id, id - 41, "Host app $id", "uuid-$id", id % 2 == 0)
+        }
+        val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+        try {
+            scene.setContent {
+                CompositionLocalProvider(
+                    LocalDelosColors provides delosColors(Appearance(), null),
+                    LocalReducedMotion provides true,
+                ) {
+                    Stage {
+                        AppsDesktopContent(
+                            host = LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
+                            apps = apps, status = null, selectedAppId = 41, artwork = null, loading = false,
+                            onSelectApp = {}, onLaunch = { launched += it }, onRetry = {}, onBack = {},
+                        )
+                    }
+                }
+            }
+            repeat(4) { scene.render(it * 100_000_000L).close() }
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+            scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+            assertEquals("A/Enter on a focused real app starts the exact host app instead of only selecting it", listOf(41), launched)
+            LocalPillFocusOrder.focusFirst()
+            LocalPillFocusOrder.move(1)
+            repeat(2) { scene.render((600L + it * 100L) * 1_000_000L).close() }
+            LocalPillFocusOrder.activate()
+            assertEquals("The Xbox A action uses the same focused app activation route", listOf(41, 42), launched)
         } finally { scene.close() }
     }
 

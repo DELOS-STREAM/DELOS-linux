@@ -93,6 +93,9 @@ object NativeMoonlightCore {
         return checkNotNull(nativeAudioSmoke()) { "Generated Opus audio sample could not be decoded" }
     }
 
+    /** Stable upstream Moonlight stage name, including the RTSP handshake stage. */
+    fun stageName(stage: Int): String = nativeStageName(stage) ?: "stage $stage"
+
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
     private external fun nativeLaunchQueryParameters(): String?

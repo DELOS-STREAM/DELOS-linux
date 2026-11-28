@@ -242,6 +242,36 @@ class LinuxGameStreamTransport(
         }
     }
 
+    /** Downloads the host-provided box art for a real app, using the same pinned mutual-TLS identity as `/applist`. */
+    fun appBoxArt(app: GameStreamApp): ByteArray = requestLock.withLock {
+        check(serverCertificate != null && serverInfoAuthenticated && hostReportsPaired) {
+            "The host has not confirmed this DELOS identity over pinned HTTPS; refusing authenticated artwork request"
+        }
+        streamDiagnostic("host box-art request started for appId=${app.id} at $address:${requireHttpsPort()}")
+        try {
+            val bytes = requestBytes("https", requireHttpsPort(), "appasset", "appid=${app.id}&AssetType=2&AssetIdx=0", 7000, MAX_APP_ASSET_BYTES)
+            require(bytes.size in 1..MAX_APP_ASSET_BYTES) { "The host returned invalid or oversized box art" }
+            streamDiagnostic("host box-art request completed for appId=${app.id}; ${bytes.size} bytes")
+            bytes
+        } catch (failure: IOException) {
+            streamDiagnostic("host box-art request failed for appId=${app.id}: ${failure.message ?: failure.javaClass.simpleName}")
+            throw failure
+        }
+    }
+
+    /** Cancels a host app only after a pinned HTTPS identity check; used when RTSP startup fails after /launch succeeds. */
+    fun cancelSession() = requestLock.withLock {
+        check(serverCertificate != null) { "Pair with this host before stopping its session" }
+        val info = serverInfo()
+        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
+            "The host did not confirm this DELOS identity over pinned HTTPS; refusing to cancel its session"
+        }
+        streamDiagnostic("authenticated /cancel request started at $address:${requireHttpsPort()}")
+        val response = request("https", requireHttpsPort(), "cancel", null, 12_000)
+        check(extractXmlString(response, "cancel", true) != "0") { "The host refused to cancel its active session" }
+        streamDiagnostic("authenticated /cancel request accepted")
+    }
+
     /**
      * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
      * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
@@ -265,6 +295,7 @@ class LinuxGameStreamTransport(
         val alreadyRunning = runningId != 0 || runningUuid.isNotBlank()
         val selectedAppAlreadyRunning = alreadyRunning && (runningId == app.id || runningUuid == app.uuid)
         if (alreadyRunning && !selectedAppAlreadyRunning) {
+            streamDiagnostic("existing host session belongs to another app; requesting authenticated cancel before launch appId=${app.id}")
             val cancel = request("https", requireHttpsPort(), "cancel", null, 7000)
             if (extractXmlString(cancel, "cancel", true) == "0") {
                 throw IOException("The host refused to stop its running app")
@@ -278,6 +309,7 @@ class LinuxGameStreamTransport(
             }
         }
         val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
+        streamDiagnostic("authenticated /$verb request started for appId=${app.id} (${app.name}) at $address:${requireHttpsPort()} using ${settings.width}x${settings.height}@${settings.framesPerSecond} H.264/HEVC settings")
         val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
         val remoteInputKeyId = SecureRandom().nextInt()
         val remoteInputIv = ByteArray(16).also { ByteBuffer.wrap(it).putInt(remoteInputKeyId) }
@@ -299,9 +331,10 @@ class LinuxGameStreamTransport(
             if (settings.hdr) append("&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0")
             append(coreQueryParameters)
         }
-        val response = request("https", requireHttpsPort(), verb, query, 0)
+        val response = request("https", requireHttpsPort(), verb, query, 12_000)
         val resultTag = if (verb == "launch") "gamesession" else "resume"
-        if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request")
+        if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request for ${app.name}")
+        streamDiagnostic("authenticated /$verb request accepted for appId=${app.id}; RTSP session data received")
         return LinuxPendingSession(
             app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
             settings, remoteInputKey, remoteInputKeyId, remoteInputIv,
@@ -397,9 +430,15 @@ class LinuxGameStreamTransport(
     private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
 
     private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String =
-        requestLock.withLock { performRequest(scheme, port, path, arguments, readTimeoutMs) }
+        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES), StandardCharsets.UTF_8) }
 
-    private fun performRequest(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String {
+    private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): ByteArray =
+        requestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES)
+
+    private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int, maxResponseBytes: Int): ByteArray =
+        requestLock.withLock { performRequestBytes(scheme, port, path, arguments, readTimeoutMs, maxResponseBytes) }
+
+    private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int, maxResponseBytes: Int): ByteArray {
         val query = buildList {
             if (!arguments.isNullOrEmpty()) add(arguments)
             add("devicename=${encode(deviceName)}")
@@ -425,7 +464,8 @@ class LinuxGameStreamTransport(
         }
         try {
             val status = connection.responseCode
-            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
+            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readNBytes(maxResponseBytes + 1) } ?: ByteArray(0)
+            if (body.size > maxResponseBytes) throw IOException("GameStream $path response exceeds the $maxResponseBytes-byte limit")
             if (status !in 200..299) throw GameStreamHttpException(status, "GameStream $path request to $scheme://$address:$port failed with HTTP $status")
             return body
         } finally {
@@ -459,6 +499,10 @@ class LinuxGameStreamTransport(
         System.err.println("[DELOS pairing] $message")
     }
 
+    private fun streamDiagnostic(message: String) {
+        System.err.println("[DELOS stream] $message")
+    }
+
     private class GameStreamHttpException(val statusCode: Int, message: String) : IOException(message)
 
     companion object {
@@ -468,6 +512,8 @@ class LinuxGameStreamTransport(
         private const val MIN_PAIRING_PIN_WAIT_TIMEOUT_MS = 100
         private const val MAX_PAIRING_PIN_WAIT_TIMEOUT_MS = 300_000
         private const val FOLLOW_UP_PAIRING_TIMEOUT_MS = 7_000
+        private const val MAX_APP_ASSET_BYTES = 16 * 1024 * 1024
+        private const val MAX_XML_RESPONSE_BYTES = 4 * 1024 * 1024
     }
 }
 

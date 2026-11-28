@@ -35,6 +35,12 @@ class LinuxDesktopSettingsStoreTest {
         try {
             val store = LinuxDesktopSettingsStore(root)
             assertEquals(LinuxDesktopSettings(), store.load())
+            assertEquals(1920, store.load().width)
+            assertEquals(1080, store.load().height)
+            assertEquals(20_000, store.load().bitrateKbps)
+            Files.writeString(root.resolve("desktop.properties"), "version=2\nwidth=1280\nheight=720\nfps=60\nbitrateKbps=10000\ncodec=H264\n")
+            assertEquals(LinuxDesktopSettings(), store.load(),
+                "The previous out-of-box preset migrates to the requested 1080p60 H.264 20 Mbps preset")
             Files.writeString(root.resolve("desktop.properties"), "version=1\nwidth=100000\nfps=999\ncodec=INVALID\naudioChannels=7\n")
             val loaded = store.load()
             assertEquals(4096, loaded.width)

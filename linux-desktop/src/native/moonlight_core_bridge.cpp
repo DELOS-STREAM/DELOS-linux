@@ -11,6 +11,7 @@ extern "C" {
 #include <algorithm>
 #include <atomic>
 #include <climits>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -48,6 +49,7 @@ int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
+std::atomic<bool> g_first_video_frame_logged{false};
 std::mutex g_input_mutex;
 std::set<std::pair<short, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
@@ -186,6 +188,7 @@ void presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
 }
 
 int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
+    g_first_video_frame_logged.store(false);
     g_video_decoder.reset();
     g_video_format = format;
     g_video_rate = rate;
@@ -199,9 +202,15 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
             presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
         });
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder)) {
+        const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
+        std::fprintf(stderr, "[DELOS stream] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
+                     codec, width, height, g_prefer_hardware_decoder ? "yes" : "no");
         g_video_decoder.reset();
         return -1;
     }
+    const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : "HEVC";
+    std::fprintf(stderr, "[DELOS stream] FFmpeg decoder initialized: codec=%s size=%dx%d fps=%d %s\n",
+                 codec, width, height, rate, g_video_decoder->backendName().c_str());
     return 0;
 }
 void rendererVoid(jmethodID method) {
@@ -227,22 +236,29 @@ void cbVideoCleanup() {
 
 int cbVideoSubmit(PDECODE_UNIT unit) {
     if (g_video_decoder == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) return DR_NEED_IDR;
+    int result;
     if (unit->bufferList != nullptr && unit->bufferList->next == nullptr && unit->bufferList->data != nullptr &&
         unit->bufferList->length == unit->fullLength) {
-        return g_video_decoder->submit(reinterpret_cast<const uint8_t*>(unit->bufferList->data),
+        result = g_video_decoder->submit(reinterpret_cast<const uint8_t*>(unit->bufferList->data),
             static_cast<size_t>(unit->fullLength), unit->frameNumber, unit->frameType,
             static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    } else {
+        std::vector<uint8_t> bytes(static_cast<size_t>(unit->fullLength));
+        size_t copied = 0;
+        for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
+            if (entry->data == nullptr || entry->length <= 0 || copied + static_cast<size_t>(entry->length) > bytes.size()) return DR_NEED_IDR;
+            std::memcpy(bytes.data() + copied, entry->data, static_cast<size_t>(entry->length));
+            copied += static_cast<size_t>(entry->length);
+        }
+        if (copied != bytes.size()) return DR_NEED_IDR;
+        result = g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
+            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
     }
-    std::vector<uint8_t> bytes(static_cast<size_t>(unit->fullLength));
-    size_t copied = 0;
-    for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
-        if (entry->data == nullptr || entry->length <= 0 || copied + static_cast<size_t>(entry->length) > bytes.size()) return DR_NEED_IDR;
-        std::memcpy(bytes.data() + copied, entry->data, static_cast<size_t>(entry->length));
-        copied += static_cast<size_t>(entry->length);
+    if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
+        std::fprintf(stderr, "[DELOS stream] first decoded video frame: %dx%d backend=%s\n",
+                     g_surface_width, g_surface_height, g_video_decoder->backendName().c_str());
     }
-    if (copied != bytes.size()) return DR_NEED_IDR;
-    return g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
-        static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    return result;
 }
 
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
@@ -252,9 +268,13 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
     g_audio_renderer = std::make_unique<LinuxAudioRenderer>();
     if (!g_audio_renderer->initialize(opus->sampleRate, opus->channelCount, opus->streams,
             opus->coupledStreams, opus->mapping, opus->channelCount)) {
+        std::fprintf(stderr, "[DELOS stream] Opus/PulseAudio-compatible output initialization failed: rate=%d channels=%d\n",
+                     opus->sampleRate, opus->channelCount);
         g_audio_renderer.reset();
         return -1;
     }
+    std::fprintf(stderr, "[DELOS stream] Opus audio initialized: rate=%d channels=%d backend=%s\n",
+                 opus->sampleRate, opus->channelCount, g_audio_renderer->backendName().c_str());
     return 0;
 }
 void cbAudioStart() {

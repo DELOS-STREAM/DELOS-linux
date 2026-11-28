@@ -7,6 +7,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.TextStyle
@@ -27,12 +29,14 @@ import com.limelight.desktop.storage.LinuxKnownHostStore
 import com.limelight.desktop.storage.LinuxVideoCodec
 import com.limelight.desktop.storage.LinuxDecoderPreference
 import com.limelight.desktop.storage.LinuxHostAppCache
+import com.limelight.desktop.storage.LinuxHostArtworkStore
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import org.jetbrains.skia.Image
 import java.nio.file.Path
 import kotlin.io.path.writeBytes
 import androidx.compose.ui.ImageComposeScene
@@ -296,6 +300,42 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hosts by discovery.hosts.collectAsState()
     val knownHostStore = remember { LinuxKnownHostStore() }
     val hostAppCache = remember { LinuxHostAppCache() }
+    val hostArtworkStore = remember { LinuxHostArtworkStore() }
+    var selectedHostArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(screen, selectedHost?.key, selectedAppId, loadedApps) {
+        val host = selectedHost
+        val app = loadedApps.firstOrNull { it.id == selectedAppId }
+        if (screen != DesktopScreen.APPS || host == null || app == null) {
+            selectedHostArtwork = null
+            return@LaunchedEffect
+        }
+        selectedHostArtwork = null
+        try {
+            val bytes = withContext(IO) {
+                hostArtworkStore.load(host, app.id) ?: run {
+                    val certificate = hostCertificates.load(host)
+                        ?: error("Pair with this host before loading its artwork")
+                    LinuxGameStreamTransport(
+                        host.addresses.first(), host.port, LinuxClientIdentity(),
+                        pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
+                    ).use { transport ->
+                        transport.serverInfo()
+                        transport.appBoxArt(app).also { hostArtworkStore.save(host, app.id, it) }
+                    }
+                }
+            }
+            selectedHostArtwork = withContext(IO) {
+                val image = Image.makeFromEncoded(bytes)
+                require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
+                    "The host artwork dimensions exceed the safe decode limit"
+                }
+                image.toComposeImageBitmap()
+            }
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            System.err.println("[DELOS artwork] no host box art for appId=${app.id}; using the original DELOS fallback art (${failure.message ?: failure.javaClass.simpleName})")
+        }
+    }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
     fun loadHostApps(host: com.limelight.desktop.discovery.LinuxDiscoveredHost) {
         if (loadingApps || libraryLoadJob?.isActive == true) return
@@ -468,8 +508,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 else -> Unit
             }
             else if (showHome) HomePreviewController.actions.emit(action)
-            else if (screen == DesktopScreen.STREAM) {
-                if (action == ControllerAction.EXIT_STREAM) disconnectStream()
+            else if (screen == DesktopScreen.STREAM) when (action) {
+                ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
+                ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
+                ControllerAction.BACK, ControllerAction.EXIT_STREAM -> disconnectStream()
             } else when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
@@ -593,19 +636,33 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onCancel = { pin = ""; pairing = false; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
-                    selectedAppId = selectedAppId, loading = loadingApps,
+                    selectedAppId = selectedAppId, artwork = selectedHostArtwork, loading = loadingApps,
                     onSelectApp = { selectedAppId = it }, onRetry = { loadHostApps(checkNotNull(selectedHost)) },
-                    onLaunch = {
+                    onLaunch = { appId ->
                         val host = checkNotNull(selectedHost)
-                        val app = loadedApps.firstOrNull { it.id == selectedAppId } ?: return@AppsDesktopContent
+                        val app = loadedApps.firstOrNull { it.id == appId } ?: return@AppsDesktopContent
+                        selectedAppId = app.id
+                        System.err.println("[DELOS stream] application activation from library: appId=${app.id} title=${app.name} host=${host.displayName}")
                         val settings = streamSettings.streamRequest()
+                        System.err.println("[DELOS stream] requested ${settings.width}x${settings.height}@${settings.framesPerSecond}, ${settings.bitrateKbps} kbps, ${streamSettings.codec}; decoder=${streamSettings.decoder}")
                         val renderer = FfmpegVideoRenderer()
                         streamRenderer?.cleanupVideo()
                         streamRenderer = renderer
-                        streamStatus.value = "Preparing a 1280×720 H.264 session with the host…"
+                        streamStatus.value = "Starting ${app.name} on ${host.displayName}…"
                         screen = DesktopScreen.STREAM
                         streamJob?.cancel()
                         streamJob = coroutineScope.launch {
+                            var hostLaunchAccepted = false
+                            suspend fun cancelRemoteLaunch() = withContext(IO) {
+                                val certificate = checkNotNull(hostCertificates.load(host)) { "The paired host certificate is unavailable" }
+                                LinuxGameStreamTransport(
+                                    host.addresses.first(), host.port, LinuxClientIdentity(),
+                                    pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
+                                ).use { transport ->
+                                    transport.serverInfo()
+                                    transport.cancelSession()
+                                }
+                            }
                             try {
                                 val session = withContext(IO) {
                                     val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
@@ -616,16 +673,32 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters)
                                     } finally { transport.close() }
                                 }
+                                hostLaunchAccepted = true
+                                System.err.println("[DELOS stream] launch accepted for appId=${app.id}; passing server-returned session data to moonlight-common RTSP startup")
                                 val listener = object : NativeConnectionListener {
-                                    override fun onStageStarting(stage: Int) { streamStatus.value = "Connecting to host (stage $stage)…" }
-                                    override fun onStageComplete(stage: Int) { streamStatus.value = "Host connection stage $stage complete" }
-                                    override fun onStageFailed(stage: Int, errorCode: Int) { streamStatus.value = "Connection stage $stage failed (error $errorCode)" }
+                                    override fun onStageStarting(stage: Int) {
+                                        val name = NativeMoonlightCore.stageName(stage)
+                                        System.err.println("[DELOS stream] RTSP/connection stage started: $name")
+                                        streamStatus.value = "Connecting: $name…"
+                                    }
+                                    override fun onStageComplete(stage: Int) {
+                                        val name = NativeMoonlightCore.stageName(stage)
+                                        System.err.println("[DELOS stream] RTSP/connection stage completed: $name")
+                                        streamStatus.value = "Connected: $name"
+                                    }
+                                    override fun onStageFailed(stage: Int, errorCode: Int) {
+                                        val name = NativeMoonlightCore.stageName(stage)
+                                        System.err.println("[DELOS stream] RTSP/connection stage failed: $name (error $errorCode)")
+                                        streamStatus.value = "Could not connect: $name (error $errorCode)"
+                                    }
                                     override fun onConnectionStarted() {
                                         SdlController.setStreamingForwarding(true)
-                                        streamStatus.value = "Connected — waiting for video frames"
+                                        System.err.println("[DELOS stream] native Moonlight connection started; SDL input forwarding enabled with ${SdlController.connectedControllers()} connected controller(s)")
+                                        streamStatus.value = "Connected — waiting for the first video frame"
                                     }
                                     override fun onConnectionTerminated(errorCode: Int) {
                                         SdlController.setStreamingForwarding(false)
+                                        System.err.println("[DELOS stream] native connection terminated (error $errorCode); controller forwarding disabled")
                                         streamStatus.value = "Connection ended (error $errorCode)"
                                     }
                                     override fun onStatusUpdate(status: Int) { if (status != 0) streamStatus.value = "Stream status $status" }
@@ -643,13 +716,27 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     listener = listener, renderer = renderer,
                                 )
                                 nativeConnection.set(connection)
-                                streamStatus.value = "Starting native Moonlight session…"
+                                streamStatus.value = "Negotiating the GameStream RTSP session…"
                                 val result = withContext(IO) { connection.startBlocking(host.addresses.first()) }
-                                if (result != 0) streamStatus.value = "Native connection stopped with code $result"
-                                else if (streamStatus.value.startsWith("Starting")) streamStatus.value = "Native session ended"
+                                if (result != 0) {
+                                    System.err.println("[DELOS stream] native Moonlight startup failed with code $result")
+                                    val cancel = runCatching { cancelRemoteLaunch() }
+                                    if (cancel.isSuccess) hostLaunchAccepted = false
+                                    else System.err.println("[DELOS stream] authenticated cleanup after RTSP startup failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
+                                    streamStatus.value = "Stream startup failed (native error $result). Disconnect to return to the library."
+                                } else if (streamStatus.value.startsWith("Negotiating")) streamStatus.value = "Native session ended before media started"
                             } catch (failure: Exception) {
+                                if (failure is kotlinx.coroutines.CancellationException) throw failure
                                 SdlController.setStreamingForwarding(false)
-                                streamStatus.value = "Stream could not start: ${failure.message ?: failure.javaClass.simpleName}"
+                                nativeConnection.getAndSet(null)?.close()
+                                renderer.cleanupVideo()
+                                if (hostLaunchAccepted) {
+                                    val cancel = runCatching { cancelRemoteLaunch() }
+                                    if (cancel.isSuccess) hostLaunchAccepted = false
+                                    else System.err.println("[DELOS stream] authenticated cleanup after launch failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
+                                }
+                                System.err.println("[DELOS stream] launch/connect failed for appId=${app.id}: ${failure.message ?: failure.javaClass.simpleName}")
+                                streamStatus.value = "Could not start ${app.name}: ${failure.message ?: failure.javaClass.simpleName}. Disconnect to return to the library."
                             }
                         }
                     },

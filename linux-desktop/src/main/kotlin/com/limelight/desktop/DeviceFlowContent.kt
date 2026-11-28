@@ -3,8 +3,10 @@ package com.limelight.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -17,6 +19,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
@@ -221,28 +235,98 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, loading: Boolean, onSelectApp: (Int) -> Unit, onLaunch: () -> Unit,
+    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, onSelectApp: (Int) -> Unit, onLaunch: (Int) -> Unit,
     onRetry: () -> Unit, onBack: () -> Unit,
 ) {
-    CenterColumn(gap = 18f) {
-        FlowHeading("GAME LIBRARY", host.name)
+    val colors = LocalDelosColors.current
+    val selected = apps.firstOrNull { it.id == selectedAppId }
+    Column(Modifier.fillMaxSize().padding(horizontal = 72.px, vertical = 38.px), verticalArrangement = Arrangement.spacedBy(15.px)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                BasicText("DELOS  /  GAME LIBRARY", style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontSize = 15.tpx, fontWeight = FontWeight.Bold, letterSpacing = .14.em))
+                BasicText(host.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx))
+            }
+            Spacer(Modifier.weight(1f))
+            BasicText("${apps.size} HOST APPS", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx, fontWeight = FontWeight.SemiBold))
+        }
+        if (selected != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+                BasicText(selected.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
+                BasicText("APP ${selected.id}${if (selected.hdr) "  ·  HDR" else "  ·  SDR/UNVERIFIED"}", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
+            }
+        } else if (apps.isEmpty() && !loading) {
+            FlowHeading("GAME LIBRARY", host.name)
+        } else if (loading) {
+            FlowMessage("Verifying the paired PC and loading its library…")
+        }
         if (status != null) FlowMessage(status)
-        if (apps.isEmpty() && !loading) {
+        if (apps.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.CenterVertically) {
+                apps.forEachIndexed { index, app ->
+                    GameLibraryTile(
+                        host, app, selected = app.id == selectedAppId,
+                        artwork = if (app.id == selectedAppId) artwork else null,
+                        initialFocus = index == 0,
+                        onFocus = { onSelectApp(app.id) },
+                        onActivate = { onLaunch(app.id) },
+                    )
+                }
+            }
+        } else if (!loading) {
             PillButton("Retry loading apps", Symbols.REFRESH, onRetry, primary = true, initialFocus = true)
         }
-        apps.forEachIndexed { index, app ->
-            PillButton(
-                "${app.name}  ·  ${app.id}${if (app.hdr) "  ·  HDR" else ""}", Symbols.GAMEPAD_BUTTONS,
-                { onSelectApp(app.id) }, Modifier.fillMaxWidth(.76f),
-                primary = app.id == selectedAppId, initialFocus = index == 0,
+        Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
+            if (apps.isNotEmpty() && !loading) PillButton("Reload apps", Symbols.REFRESH, onRetry, primary = false)
+            PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
+        }
+    }
+}
+
+@Composable
+private fun GameLibraryTile(
+    host: LinuxDiscoveredHost,
+    app: LinuxGameStreamTransport.GameStreamApp,
+    selected: Boolean,
+    artwork: ImageBitmap?,
+    initialFocus: Boolean,
+    onFocus: () -> Unit,
+    onActivate: () -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    val requester = androidx.compose.runtime.remember { FocusRequester() }
+    val hue = ((app.name.hashCode() and 0x7fffffff) % 360).toFloat()
+    val ring = if (selected) colors.accent else colors.line
+    androidx.compose.runtime.SideEffect { LocalPillFocusOrder.register(requester, onActivate) }
+    if (initialFocus) InitialFocus(requester, key = host.key)
+    androidx.compose.runtime.DisposableEffect(requester) { onDispose { LocalPillFocusOrder.unregister(requester) } }
+    Box(
+        Modifier.width(236.px).fillMaxHeight(.88f)
+            .focusRequester(requester)
+            .onFocusChanged { if (it.isFocused) { LocalPillFocusOrder.focus(requester, true); onFocus() } else LocalPillFocusOrder.focus(requester, false) }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) false
+                else when (event.key) {
+                    Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
+                    Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
+                    else -> false
+                }
+            }
+            .clickable(onClick = onActivate)
+            .clip(RoundedCornerShape(22.dp))
+            .border(if (selected) 3.dp else 1.dp, ring, RoundedCornerShape(22.dp)),
+    ) {
+        if (artwork == null) {
+            PlaceholderArt(
+                hue = hue, hue2 = (hue + 35f) % 360f, icon = Symbols.SPORTS_ESPORTS,
+                modifier = Modifier.fillMaxSize(), glyphSize = 180f, glyphAlpha = .22f,
+                title = app.name, titleSize = 23f, titleInset = 16f, titleBottom = 38f, titleFit = true,
             )
+        } else {
+            Image(artwork, contentDescription = "${app.name} box art from ${host.name}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        if (selectedAppId != null) {
-            PillButton("Launch ${apps.firstOrNull { it.id == selectedAppId }?.name.orEmpty()}", Symbols.PLAY_ARROW, onLaunch, primary = true)
-            FlowFootnote("Prepares a native DELOS GameStream session with FFmpeg video and Opus audio output.")
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 14.px, vertical = 8.px)) {
+            BasicText("APP ${app.id}${if (app.hdr) "  ·  HDR" else ""}", style = TextStyle(color = Color.White.copy(alpha = .9f), fontFamily = Figtree, fontSize = 13.tpx, fontWeight = FontWeight.SemiBold))
         }
-        if (apps.isNotEmpty() && !loading) PillButton("Reload apps", Symbols.REFRESH, onRetry, primary = false)
-        PillButton("Back to PC", Symbols.ARROW_BACK, onBack, primary = true)
     }
 }
 

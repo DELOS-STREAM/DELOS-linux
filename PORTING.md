@@ -6,6 +6,20 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-28)
 
+Preview 8 adds direct activation of each real host app, pinned-MTLS host box-art
+retrieval/cache, 1080p60 H.264/20 Mbps defaults, authenticated existing-session
+resume/launch/cancel handling, RTSP stage diagnostics, and controller-accessible
+stream disconnection. The existing launch code already handed server-accepted
+session data to `LiStartConnection`; BUG-009 was caused by library tiles only
+selecting an app while the separate Launch action could fall below the visible
+16-app list. The library is now an original-DELOS-style horizontal cover row
+whose mouse, keyboard and controller activation uses the same direct launch
+callback. The host app title, ID and HDR flag are shown as actual host metadata.
+IGDB/SteamGridDB metadata and remote artwork services remain unported; current
+art comes only from the authenticated host box-art endpoint, with the original
+title-based DELOS fallback when it is missing. Live RTSP, first frame, audio and
+input on Lees-Pc remain unverified.
+
 The independent Compose Desktop build includes the original boot screen, an
 explicit fixture-backed home/library preview, validated GameStream mDNS host listing, shared
 DELOS PIN/certificate pairing, Linux client identity and pinned mutual TLS, and
@@ -96,8 +110,35 @@ log the authenticated `/applist` endpoint and returned application count.
 Discovery also coalesces duplicate service-resolution callbacks, suppresses
 stale validation results, and applies a short retry cooldown after failures, so
 background mDNS events cannot restart a library load or flood the terminal.
-This shell evidence identified no descriptions for BUG-005/006/007; those are
-still awaiting the Preview 7 test notes before their fixes can be included.
+BUG-005/006/007 fixes are present in the prior Preview 7 milestone; the main
+remaining verification is against a live Sunshine/Vibepollo streaming session.
+
+## Preview 8: BUG-009 game launch and library presentation
+
+Android `HomeScreen`/`GameOverview` treats A on the focused game as Play. Linux
+previously only assigned `selectedAppId` and placed a separate Launch button
+after the entire vertical list, so the action could be out of view with the 16
+real Vibepollo apps. The screen is now a horizontally scrolling DELOS cover row;
+activating a real app tile by click, keyboard or SDL A begins the launch and
+keeps the server-provided app ID. Cover art is requested from `/appasset` using
+the same pinned mutual-TLS identity, stored by host/app under the XDG cache, and
+bounded by encoded-byte and decoded-dimension limits. Original DELOS title-based
+fallback art is used when the host has no decodable art. The focused details
+show the real app title, ID and HDR capability without invented genre/year
+metadata. Full SteamGridDB/IGDB services and settings are not part of Preview 8.
+
+Launch first confirms the paired identity over HTTPS, resumes when the selected
+app is already active, cancels a different active app before launch, and sends
+the accepted session URL and remote-input material to the existing native
+Moonlight lifecycle. Session URLs and input keys are never logged. If native
+RTSP startup fails after an accepted launch, Linux attempts authenticated
+`/cancel` cleanup and shows/logs a meaningful failure. The Stream screen maps
+controller B and its Disconnect pill to cleanup and return to the library; the
+Select+Start shortcut remains available. Diagnostics identify launch/resume,
+native connection stages, FFmpeg requested/active decoder and first frame,
+Opus/Pulse output initialization and attached SDL controller count. All media
+and network callbacks are real production paths; automated tests do not report a
+successful live session.
 
 ## Completed work
 
@@ -422,6 +463,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 5 pairing/TV changes | PASS: 90 tests, 0 failures/errors/skips; includes HTTP-vs-HTTPS endpoint regression, stage-aware 401 errors, no pre-pair authenticated app-list request, Android-compatible PEM/identity checks, failed-flow PIN visibility, fullscreen preference persistence, and JAR creation |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 6 post-pair verification | PASS: 92 tests, 0 failures/errors/skips; includes HTTP PairStatus=0 followed by mutual-TLS HTTPS success and app-list retrieval, authentication-failure fallbacks that do not authorize apps, persisted-identity restart/reconnect without PIN pairing, and custom HTTPS-port persistence |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-008 library-loading changes | PASS: 97 tests, 0 failures/errors/skips; includes controller-driven timeout Retry/Back actions, authenticated request serialization and real-app parsing, cached real-library round-trip/replacement and host scoping, mDNS duplicate/stale candidate coalescing and cooldown retry, plus the full prior suite |
+| `./linux-desktop/gradlew test jar --console=plain` after Preview 8 launch/library changes | PASS: 99 tests, 0 failures/errors/skips; includes keyboard/controller activation of exact host app IDs, authenticated host box-art retrieval/cache, old-default migration to 1080p60/20 Mbps, launch/resume/active-app handling, plus the full prior suite |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -445,6 +487,7 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 3 `writeLinuxTarChecksum` and Arch package build | PASS: built `delos-linux-preview-1.3.3.preview-3-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-3`, and the SHA-256 sidecar verifies. Package was not installed. |
 | Preview 5 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` succeeded; `package-arch.sh` built `delos-linux-preview-1.3.3.preview-5-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-5`, and the adjacent SHA-256 sidecar verifies. Package was not installed. |
 | Preview 6 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-6`; package SHA-256 `f37bfda6a29113e6d53d55f79eec4690ff83e82df2c97163d4458faca9b032e9` verified. Package was not installed. |
+| Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
@@ -487,8 +530,9 @@ behavior and isolated preview storage.
 
 ## Known limitations and missing functionality
 
-- Home is a fixed-data preview; host-backed game library, real artwork loading,
-  metadata, game overview, launch, filters and hide/reorder are not connected.
+- Home remains a fixed-data preview. The paired-host app library, host artwork,
+  and direct launch are connected; richer metadata, filters, hide/reorder, and
+  the original full game overview remain unimplemented.
 - Profile/config persistence exists as a tested service; Settings can switch and
   create profiles, while rename/delete and original avatar/profile artwork flows
   remain unimplemented.
@@ -502,9 +546,9 @@ behavior and isolated preview storage.
   Ctrl+Alt+Q and controller Select+Start.
 - Linux GameStream mDNS now discovers and validates the physical Sunshine host
   on `enp2s0`. The user physically confirmed Vibepollo PIN pairing. Preview 6
-  corrects post-pair pinned HTTPS verification and app-list retries; real host
-  app-list retrieval still needs confirmation. Apollo pairing and streaming
-  also need live host tests.
+  corrects post-pair pinned HTTPS verification and app-list retries. The user
+  physically confirmed the host's 16 real applications load. Apollo pairing
+  and game launch/streaming still need live host tests.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;
@@ -548,13 +592,13 @@ behavior and isolated preview storage.
 1. Validate the native window, controller focus and animated backgrounds under
    KDE Wayland; exercise the Xbox pad/rumble when connected.
 2. Finish profile UI with rename/delete and original profile avatar assets.
-3. Replace the adapted library preview with the shared Android home/library
-   screen by extracting repository/resource/artwork interfaces incrementally.
+3. Extend the live host-app library with SteamGridDB artwork and IGDB metadata
+   services, then incrementally reuse more of the shared Android home/library.
 4. Validate the shared pairing state machine against a real GameStream PC and
    fix any server compatibility differences observed.
-5. Replace the fixture-backed home library with real per-host apps/artwork
-   through extracted DELOS repository boundaries; profile per-host selection and
-   game settings still need UI integration.
+5. Continue the actual per-host library port with external game metadata,
+   per-host profiles and per-game settings; preserve the explicit fixture-only
+   preview as a UI test route.
 6. Verify audio playback through PulseAudio and PipeWire-Pulse; exercise
    underruns, sink changes and teardown. Then verify the UI session route and
    native start/stop behavior against Sunshine, including controller input.

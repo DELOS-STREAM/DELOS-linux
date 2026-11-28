@@ -17,10 +17,10 @@ enum class LinuxVideoCodec { H264, HEVC }
 enum class LinuxDecoderPreference { AUTO, SOFTWARE }
 
 data class LinuxDesktopSettings(
-    val width: Int = 1280,
-    val height: Int = 720,
+    val width: Int = 1920,
+    val height: Int = 1080,
     val framesPerSecond: Int = 60,
-    val bitrateKbps: Int = 10_000,
+    val bitrateKbps: Int = 20_000,
     val codec: LinuxVideoCodec = LinuxVideoCodec.H264,
     val decoder: LinuxDecoderPreference = LinuxDecoderPreference.AUTO,
     val audioChannels: Int = 2,
@@ -50,16 +50,20 @@ class LinuxDesktopSettingsStore(
         if (!Files.isRegularFile(file)) return@synchronized LinuxDesktopSettings()
         val values = Properties().also { props -> Files.newInputStream(file).use(props::load) }
         val version = values.getProperty("version")?.toIntOrNull()
-        require(version in setOf(1, 2)) { "Unsupported DELOS desktop settings version" }
+        require(version in setOf(1, 2, 3)) { "Unsupported DELOS desktop settings version" }
         fun integer(key: String, default: Int, range: IntRange) =
             (values.getProperty(key)?.toIntOrNull() ?: default).coerceIn(range)
         fun <T : Enum<T>> choice(key: String, options: Array<T>, default: T) =
             options.firstOrNull { it.name == values.getProperty(key) } ?: default
+        val isPreviousOutOfBoxProfile = version in setOf(1, 2) &&
+            values.getProperty("width") == "1280" && values.getProperty("height") == "720" &&
+            values.getProperty("bitrateKbps") == "10000" && values.getProperty("fps") == "60" &&
+            values.getProperty("codec") == LinuxVideoCodec.H264.name
         LinuxDesktopSettings(
-            width = integer("width", 1280, 640..4096),
-            height = integer("height", 720, 360..4096),
+            width = if (isPreviousOutOfBoxProfile) 1920 else integer("width", 1920, 640..4096),
+            height = if (isPreviousOutOfBoxProfile) 1080 else integer("height", 1080, 360..4096),
             framesPerSecond = integer("fps", 60, 30..240),
-            bitrateKbps = integer("bitrateKbps", 10_000, 1000..1_000_000),
+            bitrateKbps = if (isPreviousOutOfBoxProfile) 20_000 else integer("bitrateKbps", 20_000, 1000..1_000_000),
             codec = choice("codec", LinuxVideoCodec.entries.toTypedArray(), LinuxVideoCodec.H264),
             decoder = choice("decoder", LinuxDecoderPreference.entries.toTypedArray(), LinuxDecoderPreference.AUTO),
             audioChannels = values.getProperty("audioChannels")?.toIntOrNull()?.takeIf { it in setOf(2, 6, 8) } ?: 2,
@@ -72,7 +76,7 @@ class LinuxDesktopSettingsStore(
     fun save(settings: LinuxDesktopSettings) = synchronized(lock) {
         settings.streamRequest()
         val values = Properties().apply {
-            setProperty("version", "2")
+            setProperty("version", "3")
             setProperty("width", settings.width.toString())
             setProperty("height", settings.height.toString())
             setProperty("fps", settings.framesPerSecond.toString())

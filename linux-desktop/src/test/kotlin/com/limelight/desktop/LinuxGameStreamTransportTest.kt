@@ -392,6 +392,9 @@ class LinuxGameStreamTransportTest {
         val cancelCount = AtomicInteger(0)
         val stopAllowed = java.util.concurrent.atomic.AtomicBoolean(true)
         val runningAppId = AtomicInteger(0)
+        val boxArtRequests = AtomicInteger()
+        val boxArtAuthenticated = java.util.concurrent.atomic.AtomicBoolean(false)
+        val hostBoxArt = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())
         https.httpsConfigurator = object : HttpsConfigurator(serverTls) {
             override fun configure(parameters: HttpsParameters) {
                 parameters.setSSLParameters(serverTls.defaultSSLParameters.apply { needClientAuth = true })
@@ -415,6 +418,14 @@ class LinuxGameStreamTransportTest {
             val body = "<root status_code=\"200\" status_message=\"OK\"><App><AppTitle>DELOS Test Game</AppTitle><UUID>game-uuid</UUID><IDX>0</IDX><ID>42</ID><IsHdrSupported>1</IsHdrSupported></App></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
+        }
+        https.createContext("/appasset") { exchange ->
+            boxArtRequests.incrementAndGet()
+            boxArtAuthenticated.set((exchange as com.sun.net.httpserver.HttpsExchange).sslSession.peerCertificates.first() == identity.clientCertificate)
+            assertTrue(exchange.requestURI.query.contains("appid=42"))
+            assertTrue(exchange.requestURI.query.contains("AssetType=2"))
+            exchange.sendResponseHeaders(200, hostBoxArt.size.toLong())
+            exchange.responseBody.use { it.write(hostBoxArt) }
         }
         https.createContext("/launch") { exchange ->
             launchRequest.set(exchange.requestURI.toString())
@@ -446,6 +457,9 @@ class LinuxGameStreamTransportTest {
             assertEquals("DELOS Test Game", app.name)
             assertEquals("game-uuid", app.uuid)
             assertTrue(app.hdr)
+            assertArrayEquals("Artwork must come from the authenticated host appasset endpoint", hostBoxArt, client.appBoxArt(app))
+            assertEquals(1, boxArtRequests.get())
+            assertTrue("The persistent DELOS client certificate authenticates artwork requests", boxArtAuthenticated.get())
             val session = client.prepareSession(
                 app,
                 LinuxStreamRequest(width = 1920, height = 1080, framesPerSecond = 60, controllerMask = 1),

@@ -3,10 +3,10 @@ package com.limelight.desktop.protocol
 
 /** Request values sent by DELOS's GameStream launch endpoint before native RTSP/stream startup. */
 data class LinuxStreamRequest(
-    val width: Int = 1280,
-    val height: Int = 720,
+    val width: Int = 1920,
+    val height: Int = 1080,
     val framesPerSecond: Int = 60,
-    val bitrateKbps: Int = 10_000,
+    val bitrateKbps: Int = 20_000,
     val resolutionScalePercent: Int = 100,
     val enableSops: Boolean = true,
     val localAudio: Boolean = true,

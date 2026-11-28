@@ -6,6 +6,18 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 8 fixes BUG-009: each real host app is an original-DELOS-style
+  horizontally scrolling cover tile, and mouse, keyboard and controller A
+  activation starts the actual GameStream app ID directly. It fetches real box
+  art from the paired host's `/appasset` endpoint over pinned mutual TLS, stores
+  it per host/app in private XDG cache, and uses original DELOS title-based
+  fallback art when the host has none. Host app title, ID and HDR capability are
+  shown without synthetic metadata. Defaults are 1920×1080 at 60 FPS, H.264,
+  20 Mbps, stereo, HDR and PyroWave off, with VA-API preferred and software
+  fallback. Launch/resume, RTSP stages, decoder, first frame, audio and SDL
+  controller diagnostics are included. Live playback, first frame, audio and
+  controller forwarding still require verification against Lees-Pc. Full
+  SteamGridDB/IGDB enrichment remains unported.
 - Preview 7 fixes stalled host library loading: selecting a paired PC starts one
   bounded authenticated load independent of mDNS updates, serializes requests on
   its transport, and offers controller-accessible Retry and Back after timeout
@@ -14,7 +26,7 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
   include the authenticated app-list endpoint and returned count, and duplicate
   mDNS validation callbacks are coalesced. This is covered by local protocol,
   cache, discovery and UI regression tests. Retrieval from the physical
-  Vibepollo host still requires confirmation on the user's CachyOS system.
+  Vibepollo host retrieval was physically confirmed: 16 real applications load.
 - Preview 6 verifies saved pairs with the same pinned HTTPS `/serverinfo` request
   used by Android DELOS. Some hosts report `PairStatus=0` over unauthenticated
   HTTP even after pairing. Only authenticated HTTPS status can authorize app-list
@@ -23,7 +35,7 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
   fetch can be retried without repeating PIN pairing, and custom HTTPS ports
   persist for reconnects. mDNS interface selection logs are emitted once per
   interface decision. Successful app retrieval is covered by a mutual-TLS local
-  regression test; real Vibepollo app-list retrieval still needs physical check.
+  regression test; real Vibepollo app-list retrieval was physically confirmed.
 - Preview 5 fixes the Android-compatible pairing endpoint sequence: all intermediate
   certificate exchanges use the host HTTP port, and the final pair challenge uses
   pinned HTTPS. Pairing diagnostics report the stage and endpoint without logging
@@ -60,8 +72,9 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 - Sunshine mDNS discovery and `/serverinfo` validation were verified against a
   live host. Pairing, game launch, playback, controller forwarding, and Intel
   HD 630 acceleration still need live-session verification.
-- Host-backed DELOS game artwork/library, per-game settings, stream overlays and
-  on-screen keyboard are incomplete.
+- Rich SteamGridDB/IGDB game metadata, per-game settings, stream overlays and
+  on-screen keyboard are incomplete. The host-backed app library and host
+  artwork request/cache are implemented.
 - H.264/HEVC decode, audio output and input paths need live-session testing.
 - This build has not been validated under KDE Wayland or X11. The JDK 17
   jpackage launcher emits a shutdown diagnostic in this environment.
