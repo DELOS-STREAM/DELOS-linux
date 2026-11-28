@@ -656,3 +656,9 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseSc
     std::lock_guard<std::mutex> guard(g_input_mutex);
     if (g_is_connected) LiSendHighResScrollEvent(static_cast<short>(amount));
 }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeReleaseForwardedInput(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) releaseForwardedInput();
+}

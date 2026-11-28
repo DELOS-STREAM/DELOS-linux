@@ -243,6 +243,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
     var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    val desktopWindowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(desktopWindowFocused, screen) {
+        if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
+    }
     val hostCertificates = remember { LinuxHostCertificateStore() }
     fun disconnectStream() {
         streamJob?.cancel()

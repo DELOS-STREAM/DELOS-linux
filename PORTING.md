@@ -107,10 +107,11 @@ preview.
 - Added active-stream keyboard forwarding to Moonlight using tested AWT-to-Win32
   virtual-key mappings, including modifier state and stream-exit shortcuts.
   The fitted video surface maps mouse coordinates back into source-video space,
-  forwards left/middle/right buttons, and releases held buttons when the surface
-  is disposed. JNI serializes input and connection stop; key and mouse presses
-  are released during normal native teardown. Live host input and behavior of
-  particular keyboard layouts have not been verified.
+  forwards left/middle/right buttons and high-resolution vertical wheel deltas,
+  and releases held buttons when the surface is disposed. JNI serializes input
+  and connection stop; keys and buttons are also released on stream-window focus
+  loss and normal native teardown. Live host input and behavior of particular
+  keyboard layouts have not been verified.
 - Added an XDG `desktop.properties` settings store with atomic owner-only writes,
   validation and round-trip tests. The host screen links a controller-navigable
   settings screen; its resolution, FPS, bitrate, codec, audio-channel count and
@@ -345,6 +346,7 @@ until ported. All eight original palette identifiers are accepted.
 | Native callback JNI test | PASS: lifecycle/status/error, synthetic video decode unit, rumble and trigger-rumble reached Kotlin; no host contacted |
 | SDL Moonlight input adapter | PASS: native SDL adapter links Moonlight common and builds; JNI callback test verifies host rumble and trigger-rumble dispatch; no physical controller or live input stream available |
 | Keyboard and mouse mapping | PASS: test suite includes AWT/Win32 key translation and aspect-fit pointer coordinates; native input route compiles; no Sunshine host available for end-to-end confirmation |
+| Wheel and focus-loss input handling | PASS: wheel direction/fraction conversion has unit coverage, native high-resolution scroll and input-release JNI compile; runtime needs a focused live stream to verify |
 | XDG stream settings | PASS: round-trip, defaults, range validation and owner-only permission tests; settings feed the selected stream request |
 | `./linux-desktop/gradlew run --args='--bundle-smoke' --console=plain` | PASS: loaded the JAR-embedded bridge/core and SDL adapter from a temporary XDG cache; three native Moonlight stage names resolved; no physical controller or host used |
 | `./linux-desktop/gradlew createDistributable --console=plain` | PASS: generated the x86-64 jpackage app-image with bundled Java runtime and DELOS launcher/icon |
