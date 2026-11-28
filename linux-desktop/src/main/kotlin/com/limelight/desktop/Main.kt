@@ -189,19 +189,28 @@ fun main(args: Array<String>) {
     }
     application {
         val firstFrame = remember { CompletableDeferred<Unit>() }
+        var closeRequest by remember { mutableIntStateOf(0) }
+        val desktopSettingsStore = remember { LinuxDesktopSettingsStore() }
         val state = rememberWindowState(width = options.width.dp, height = options.height.dp,
             placement = if (options.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating)
-        Window(onCloseRequest = ::exitApplication, title = "DELOS 1.3.3 — Linux", state = state,
+        fun setFullscreen(enabled: Boolean) {
+            state.placement = if (enabled) WindowPlacement.Fullscreen else WindowPlacement.Floating
+            val current = desktopSettingsStore.load()
+            desktopSettingsStore.save(current.copy(fullscreen = enabled))
+        }
+        Window(onCloseRequest = { closeRequest++ }, title = "DELOS 1.3.3 — Linux", state = state,
             onPreviewKeyEvent = {
                 if (it.key == Key.F11 && it.type == KeyEventType.KeyDown) {
-                    state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+                    setFullscreen(state.placement != WindowPlacement.Fullscreen)
                     true
                 } else false
             },
         ) {
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
                 onFrame = { firstFrame.complete(Unit) },
-                onFullscreenChange = { state.placement = if (it) WindowPlacement.Fullscreen else WindowPlacement.Floating })
+                onFullscreenChange = ::setFullscreen,
+                onExit = { exitApplication() },
+                exitRequest = closeRequest)
             if (options.smokeWindow) LaunchedEffect(Unit) {
                 withTimeout(10_000) { firstFrame.await() }
                 check(window.isShowing) { "Desktop window was not visible" }
@@ -213,7 +222,7 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
     var appearance by remember { mutableStateOf(options.appearance) }
     val profileStore = remember { LinuxProfileStore() }
     var profileState by remember { mutableStateOf(profileStore.profiles()) }
@@ -231,6 +240,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val colors = animateDelosColors(delosColors(appearance, null))
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
+    var showExitConfirmation by remember { mutableStateOf(false) }
     var showHome by remember { mutableStateOf(initiallyHome) }
     var screen by remember { mutableStateOf(if (initiallyDevices) DesktopScreen.DEVICES else DesktopScreen.BOOT) }
     var selectedHost by remember { mutableStateOf<com.limelight.desktop.discovery.LinuxDiscoveredHost?>(null) }
@@ -248,6 +258,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
     var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    LaunchedEffect(exitRequest) { if (exitRequest > 0) showExitConfirmation = true }
     val desktopWindowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(desktopWindowFocused, screen) {
         if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
@@ -261,6 +272,18 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             streamRenderer?.cleanupVideo()
             streamRenderer = null
             withContext(Dispatchers.Main) { screen = DesktopScreen.APPS }
+        }
+    }
+    fun exitDelos() {
+        showExitConfirmation = false
+        coroutineScope.launch(IO) {
+            runCatching { activeHostTransport?.close() }
+            runCatching { nativeConnection.getAndSet(null)?.close() }
+            streamJob?.cancel()
+            SdlController.setStreamingForwarding(false)
+            runCatching { streamRenderer?.cleanupVideo() }
+            streamRenderer = null
+            withContext(Dispatchers.Main) { onExit() }
         }
     }
     var discoveryError by remember { mutableStateOf<String?>(null) }
@@ -316,7 +339,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             pairMessage = pairingFailureMessage(host.displayName, failure)
         } finally {
             pairing = false
-            pin = ""
+            if (screen != DesktopScreen.PAIR) pin = ""
             transport.close()
             if (activeHostTransport === transport) activeHostTransport = null
         }
@@ -353,9 +376,17 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     LaunchedEffect(Unit) {
         if (SdlController.initialize()) SdlController.pollUntilCancelled()
     }
-    LaunchedEffect(showHome, screen) {
+    LaunchedEffect(showHome, screen, showExitConfirmation) {
         SdlController.actions.collect { action ->
-            if (showHome) HomePreviewController.actions.emit(action)
+            if (action == ControllerAction.MENU || action == ControllerAction.SECONDARY) showExitConfirmation = true
+            else if (showExitConfirmation) when (action) {
+                ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
+                ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
+                ControllerAction.BACK -> showExitConfirmation = false
+                else -> Unit
+            }
+            else if (showHome) HomePreviewController.actions.emit(action)
             else if (screen == DesktopScreen.STREAM) {
                 if (action == ControllerAction.EXIT_STREAM) disconnectStream()
             } else when (action) {
@@ -372,14 +403,27 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.STREAM -> disconnectStream()
                 }
                 ControllerAction.EXIT_STREAM -> Unit
-                ControllerAction.SECONDARY, ControllerAction.MENU -> showNotice = true
+                ControllerAction.SECONDARY, ControllerAction.MENU -> showExitConfirmation = true
             }
+        }
+    }
+    LaunchedEffect(showExitConfirmation) {
+        if (showExitConfirmation) {
+            androidx.compose.runtime.withFrameNanos { }
+            LocalPillFocusOrder.focusLast()
         }
     }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { drawContent(); onFrame() }.onPreviewKeyEvent {
-                if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
+                if (showExitConfirmation && it.type == KeyEventType.KeyDown) when (it.key) {
+                    Key.Escape -> { showExitConfirmation = false; true }
+                    Key.DirectionRight, Key.DirectionDown -> { LocalPillFocusOrder.move(1); true }
+                    Key.DirectionLeft, Key.DirectionUp -> { LocalPillFocusOrder.move(-1); true }
+                    Key.Enter, Key.Spacebar -> { LocalPillFocusOrder.activate(); true }
+                    else -> false
+                }
+                else if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
                     if (it.type == KeyEventType.KeyDown) disconnectStream()
                     true
                 } else if (screen == DesktopScreen.STREAM) {
@@ -406,7 +450,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.STREAM -> disconnectStream()
                 }; true }
             }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.SETTINGS, DesktopScreen.STREAM)) false
+                if (it.type != KeyEventType.KeyDown || showExitConfirmation || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.SETTINGS, DesktopScreen.STREAM)) false
                 else when (it.key) {
                     Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
                     Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
@@ -440,6 +484,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         }
                     },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
+                    onExit = { showExitConfirmation = true },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = {
                         pin = PairingManager.generatePinString()
@@ -576,6 +621,14 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         onBegin = { showNotice = false; showHome = false; screen = DesktopScreen.DEVICES },
                         onSkip = { showHome = false; screen = DesktopScreen.DEVICES },
                     )
+                if (showExitConfirmation) {
+                    Dialog(onDismissRequest = { showExitConfirmation = false }) {
+                        ExitConfirmationContent(
+                            onConfirm = ::exitDelos,
+                            onCancel = { showExitConfirmation = false },
+                        )
+                    }
+                }
                 if (showNotice) BasicText(
                     "UI preview · This action is not connected to a host. Press Esc to dismiss.",
                     Modifier.align(Alignment.BottomCenter).padding(32.px)
@@ -616,6 +669,8 @@ object LocalPillFocusOrder {
     }
 
     @Synchronized fun focusFirst(): Boolean = ordered.firstOrNull()?.let { runCatching { it.requester.requestFocus() }.getOrDefault(false) } ?: false
+
+    @Synchronized fun focusLast(): Boolean = ordered.lastOrNull()?.let { runCatching { it.requester.requestFocus() }.getOrDefault(false) } ?: false
 
     @Synchronized fun activate(): Boolean {
         val item = ordered.firstOrNull { it.requester === focused } ?: ordered.firstOrNull() ?: return false

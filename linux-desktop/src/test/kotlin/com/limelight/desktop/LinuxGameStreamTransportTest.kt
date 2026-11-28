@@ -89,6 +89,11 @@ class LinuxGameStreamTransportTest {
             val certificate = first.clientCertificate
             val uniqueId = first.uniqueId
             assertEquals(16, uniqueId.length)
+            val pem = first.getPemEncodedClientCertificate().toString(Charsets.US_ASCII)
+            assertTrue(pem.startsWith("-----BEGIN CERTIFICATE-----\n"))
+            assertFalse("The original Android pairing protocol requires Unix PEM line endings", pem.contains('\r'))
+            assertEquals(certificate, java.security.cert.CertificateFactory.getInstance("X.509")
+                .generateCertificate(pem.byteInputStream()))
             assertEquals(uniqueId, LinuxClientIdentity(directory).uniqueId)
             assertEquals(certificate.serialNumber, LinuxClientIdentity(directory).clientCertificate.serialNumber)
             assertEquals(certificate.subjectX500Principal, LinuxClientIdentity(directory).clientCertificate.subjectX500Principal)
@@ -121,6 +126,65 @@ class LinuxGameStreamTransportTest {
             assertTrue(captured.get().contains("devicename=DELOS+Linux"))
             assertTrue(captured.get().contains("uniqueid="))
             assertTrue(captured.get().contains("uuid="))
+        } finally {
+            server.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun followUpCertificatePairingCommandsRemainOnHttpAfterServerCertificateIsReceived() {
+        val capturedPath = java.util.concurrent.atomic.AtomicReference<String>()
+        val capturedQuery = java.util.concurrent.atomic.AtomicReference<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/pair") { exchange ->
+            capturedPath.set(exchange.requestURI.path)
+            capturedQuery.set(exchange.requestURI.rawQuery)
+            val body = "unauthorized".toByteArray()
+            exchange.sendResponseHeaders(401, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val identityDir = Files.createTempDirectory("delos-linux-pair-endpoint-test")
+        try {
+            val identity = LinuxClientIdentity(identityDir)
+            val client = LinuxGameStreamTransport("127.0.0.1", server.address.port, identity)
+            client.setServerCert(identity.clientCertificate)
+            // The payload is deliberately synthetic: this verifies route selection only,
+            // and does not simulate or claim certificate pairing success.
+            val failure = assertThrows(java.io.IOException::class.java) {
+                client.executePairingCommand("clientchallenge=00112233", true)
+            }
+            assertTrue(failure.message.orEmpty().contains("pairing stage clientchallenge over HTTP"))
+            assertTrue(failure.message.orEmpty().contains(":${server.address.port}"))
+            assertEquals("/pair", capturedPath.get())
+            assertTrue(capturedQuery.get().orEmpty().contains("clientchallenge=00112233"))
+            assertTrue(capturedQuery.get().orEmpty().contains("uniqueid=${identity.uniqueId}"))
+            assertTrue(capturedQuery.get().orEmpty().contains("devicename=DELOS+Linux"))
+            assertTrue(capturedQuery.get().orEmpty().contains("uuid="))
+            client.close()
+        } finally {
+            server.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun unpairedServerInfoDoesNotAttemptAuthenticatedHttpsWithStoredCertificate() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/serverinfo") { exchange ->
+            val body = "<root status_code=\"200\"><appversion>7.1.431.-1</appversion><HttpsPort>1</HttpsPort><PairStatus>0</PairStatus></root>".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val identityDir = Files.createTempDirectory("delos-linux-unpaired-info-test")
+        try {
+            val identity = LinuxClientIdentity(identityDir)
+            val client = LinuxGameStreamTransport("127.0.0.1", server.address.port, identity, pinnedServerCertificate = identity.clientCertificate)
+            val info = client.serverInfo()
+            assertEquals("0", client.extractXmlString(info, "PairStatus", true))
+            val failure = assertThrows(IllegalStateException::class.java) { client.appList() }
+            assertTrue(failure.message.orEmpty().contains("refusing authenticated app-list request"))
+            client.close()
         } finally {
             server.stop(0)
             identityDir.toFile().deleteRecursively()

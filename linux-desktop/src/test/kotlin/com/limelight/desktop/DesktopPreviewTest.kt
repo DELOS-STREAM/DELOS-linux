@@ -135,7 +135,7 @@ class DesktopPreviewTest {
     }
 
     @Test fun pairingScreenShowsClientPinInsteadOfAnEditableHostPinField() {
-        fun renderPairing(pin: String): ByteArray {
+        fun renderPairing(pin: String, pairing: Boolean): ByteArray {
             val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
             try {
                 scene.setContent {
@@ -146,7 +146,7 @@ class DesktopPreviewTest {
                         Stage {
                             PairDesktopContent(
                                 LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
-                                pin, "Waiting for Lees-Pc. Enter the displayed PIN on the host.", true,
+                                pin, if (pairing) "Waiting for Lees-Pc." else "GameStream returned HTTP 401.", pairing,
                                 onRetry = {}, onCancel = {},
                             )
                         }
@@ -156,9 +156,11 @@ class DesktopPreviewTest {
                 return scene.render(500_000_000L).use { it.encodeToData()!!.bytes }
             } finally { scene.close() }
         }
-        val pinOne = renderPairing("1234")
-        val pinTwo = renderPairing("5678")
+        val pinOne = renderPairing("1234", true)
+        val pinTwo = renderPairing("5678", true)
+        val ended = renderPairing("1234", false)
         assertFalse("The pairing view must visibly render the client-generated PIN", pinOne.contentEquals(pinTwo))
+        assertFalse("The failed flow must render an ended state while retaining its PIN", pinOne.contentEquals(ended))
     }
 
     @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)

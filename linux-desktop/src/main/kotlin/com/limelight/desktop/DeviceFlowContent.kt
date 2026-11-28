@@ -32,7 +32,7 @@ import com.limelight.shell.ui.*
 fun DevicesDesktopContent(
     hosts: List<LinuxDiscoveredHost>, error: String?, onRefresh: () -> Unit,
     onSelect: (LinuxDiscoveredHost) -> Unit, onAddHost: (LinuxDiscoveredHost) -> Unit,
-    onSettings: () -> Unit, onBack: () -> Unit,
+    onSettings: () -> Unit, onBack: () -> Unit, onExit: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
     var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
@@ -75,7 +75,26 @@ fun DevicesDesktopContent(
             PillButton("Settings", Symbols.SETTINGS, onSettings)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
+        PillButton("Exit DELOS", Symbols.CLOSE, onExit, primary = false)
         FlowFootnote("Discovered hosts are checked against GameStream serverinfo. Manual hosts are checked before pairing; IPv6 uses [address]:port.")
+    }
+}
+
+@Composable
+fun ExitConfirmationContent(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val colors = LocalDelosColors.current
+    Column(
+        Modifier.width(680.px).clip(RoundedCornerShape(32.px))
+            .background(colors.surface.copy(alpha = .98f))
+            .border(1.px, colors.line, RoundedCornerShape(32.px)).padding(38.px),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.px),
+    ) {
+        FlowHeading("EXIT DELOS?", "Close the client and stop any active session.")
+        Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
+            PillButton("Exit DELOS", Symbols.CLOSE, onConfirm, primary = true)
+            PillButton("Stay", Symbols.ARROW_BACK, onCancel, primary = false)
+        }
     }
 }
 
@@ -189,7 +208,8 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
         FlowHeading("PAIR WITH PC", host.displayName)
         FlowMessage("Enter this PIN on ${host.displayName} in Sunshine, Apollo or Vibepollo to pair DELOS.")
         BasicText(pin, Modifier.padding(vertical = 12.px), style = TextStyle(color = colors.accent, fontFamily = Unbounded, fontSize = 76.tpx, fontWeight = FontWeight.Bold))
-        FlowMessage("Certificate-based GameStream pairing is waiting for the host. This PIN stays on this device.")
+        FlowMessage(if (pairing) "Certificate-based GameStream pairing is waiting for the host. This PIN stays on this device."
+            else "This pairing attempt has ended. Review the result below or generate a new PIN.")
         if (status != null) FlowMessage(status)
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
             if (!pairing) PillButton("Generate new PIN", Symbols.REFRESH, onRetry, primary = true)

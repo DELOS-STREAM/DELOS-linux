@@ -24,7 +24,7 @@ data class LinuxDesktopSettings(
     val codec: LinuxVideoCodec = LinuxVideoCodec.H264,
     val decoder: LinuxDecoderPreference = LinuxDecoderPreference.AUTO,
     val audioChannels: Int = 2,
-    val fullscreen: Boolean = false,
+    val fullscreen: Boolean = true,
 ) {
     fun streamRequest() = LinuxStreamRequest(
         width = width, height = height, framesPerSecond = framesPerSecond,
@@ -49,7 +49,8 @@ class LinuxDesktopSettingsStore(
     fun load(): LinuxDesktopSettings = synchronized(lock) {
         if (!Files.isRegularFile(file)) return@synchronized LinuxDesktopSettings()
         val values = Properties().also { props -> Files.newInputStream(file).use(props::load) }
-        require(values.getProperty("version") == "1") { "Unsupported DELOS desktop settings version" }
+        val version = values.getProperty("version")?.toIntOrNull()
+        require(version in setOf(1, 2)) { "Unsupported DELOS desktop settings version" }
         fun integer(key: String, default: Int, range: IntRange) =
             (values.getProperty(key)?.toIntOrNull() ?: default).coerceIn(range)
         fun <T : Enum<T>> choice(key: String, options: Array<T>, default: T) =
@@ -62,14 +63,16 @@ class LinuxDesktopSettingsStore(
             codec = choice("codec", LinuxVideoCodec.entries.toTypedArray(), LinuxVideoCodec.H264),
             decoder = choice("decoder", LinuxDecoderPreference.entries.toTypedArray(), LinuxDecoderPreference.AUTO),
             audioChannels = values.getProperty("audioChannels")?.toIntOrNull()?.takeIf { it in setOf(2, 6, 8) } ?: 2,
-            fullscreen = values.getProperty("fullscreen")?.toBooleanStrictOrNull() ?: false,
+            // Preserve an explicit version 1 windowed choice; new or missing values
+            // use the TV-friendly fullscreen default.
+            fullscreen = values.getProperty("fullscreen")?.toBooleanStrictOrNull() ?: true,
         )
     }
 
     fun save(settings: LinuxDesktopSettings) = synchronized(lock) {
         settings.streamRequest()
         val values = Properties().apply {
-            setProperty("version", "1")
+            setProperty("version", "2")
             setProperty("width", settings.width.toString())
             setProperty("height", settings.height.toString())
             setProperty("fps", settings.framesPerSecond.toString())

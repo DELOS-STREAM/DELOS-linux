@@ -9,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LinuxDesktopSettingsStoreTest {
@@ -40,7 +41,11 @@ class LinuxDesktopSettingsStoreTest {
             assertEquals(240, loaded.framesPerSecond)
             assertEquals(LinuxVideoCodec.H264, loaded.codec)
             assertEquals(2, loaded.audioChannels)
-            assertTrue(!loaded.fullscreen)
+            assertTrue(loaded.fullscreen, "Missing fullscreen preference defaults to fullscreen")
+            Files.writeString(root.resolve("desktop.properties"), "version=1\nfullscreen=false\n")
+            assertFalse(store.load().fullscreen, "An explicit version 1 windowed preference is preserved")
+            store.save(loaded.copy(fullscreen = false))
+            assertFalse(store.load().fullscreen, "The version 2 windowed preference persists")
         } finally { root.toFile().deleteRecursively() }
     }
 }

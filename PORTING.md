@@ -40,6 +40,35 @@ Java runtime; a checksummed tarball and user-scoped install/uninstall scripts ar
 produced. This packaging was exercised locally, but remains a development
 preview.
 
+Preview 5 addresses the pairing failure found during physical Preview 4 testing.
+Comparing the complete exchange to Android `NvHTTP` showed that Android sends
+`getservercert`, `clientchallenge`, `serverchallengeresp`, and
+`clientpairingsecret` over HTTP; only `pairchallenge` uses HTTPS. Linux had
+switched subsequent pair commands to HTTPS immediately after obtaining the host
+certificate. With Sunshine 7.x this causes the 401 at **`clientchallenge`**.
+The Linux transport now preserves Android's HTTP/HTTPS split and refuses an
+authenticated `/applist` request unless the latest `/serverinfo` says
+`PairStatus=1`. It does not disable TLS pinning or authentication. Pair-stage
+diagnostics identify the stage, scheme and endpoint without logging PINs,
+certificates, salts, challenge material, query arguments or keys. The client PIN
+remains visible on failure, and the status changes from waiting to ended.
+Protocol inputs otherwise continue through the shared Android `PairingManager`:
+server-major-version selects SHA-256 for Sunshine 7.x (SHA-1 for older hosts),
+the manager creates its 16-byte `SecureRandom` salt and derives the AES key from
+salt concatenated with UTF-8 PIN; Linux supplies the persisted 16-hex client ID,
+HTTP identity query parameters, and OpenSSL-style PEM certificate bytes with
+Unix line endings. The certificate remains RSA-2048 / PKCS#8 private key. This
+matches the original Android crypto provider. The shared protocol targets
+Sunshine/Apollo/Vibepollo GameStream pairing, but only Sunshine discovery has
+been physically verified; successful pairing still requires the Preview 5
+physical PIN exchange.
+
+Preview 5 also defaults new installations to fullscreen, persists explicit
+fullscreen/windowed choices, toggles with F11, and adds an Exit DELOS control.
+Controller Menu/Secondary and the window close control open a DELOS confirmation;
+confirming closes pending host requests, the native connection, controller
+forwarding and renderer resources before application shutdown.
+
 ## Completed work
 
 - Audited the Android build, shell design system and fixed-data preview harness.
@@ -360,6 +389,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-001 discovery validation | PASS: 80 tests, 0 failures/errors/skips; covers exact service/serverinfo validation, custom advertised/manual ports, malformed/non-GameStream responses, unique server-id deduplication, offline paired-host visibility, saved identity/certificate aliases, and normal boot without fixtures |
 | `./linux-desktop/gradlew test jar --console=plain` after Sunshine serverinfo compatibility fix | PASS: 82 tests, 0 failures/errors/skips; includes the exact physical Sunshine XML fixture (`7.1.431.-1`, all-zero MAC, `PairStatus=0`), asserts the host remains visible while unpaired, and checks the Android-compatible interface policy |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-002 pairing workflow | PASS: 88 tests, 0 failures/errors/skips; covers four-digit Android PIN generation, PIN presentation, timeout and cancellation of an in-flight host request, retry/error messages, XDG identity and certificate persistence |
+| `./linux-desktop/gradlew test jar --console=plain` after Preview 5 pairing/TV changes | PASS: 90 tests, 0 failures/errors/skips; includes HTTP-vs-HTTPS endpoint regression, stage-aware 401 errors, no pre-pair authenticated app-list request, Android-compatible PEM/identity checks, failed-flow PIN visibility, fullscreen preference persistence, and JAR creation |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -381,6 +411,7 @@ until ported. All eight original palette identifiers are accepted.
 | Tar installer/uninstaller exercise | PASS in isolated `/tmp` HOME: copied app image, wrote/removes user desktop entry, ran the installed `--bundle-smoke`, removed the app tree |
 | `linux-desktop/package/arch/package-arch.sh` | PASS: built `delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst`; `pacman -Qip`/file listing verified metadata and launcher; SHA-256 sidecar verified; package was not installed |
 | Preview 3 `writeLinuxTarChecksum` and Arch package build | PASS: built `delos-linux-preview-1.3.3.preview-3-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-3`, and the SHA-256 sidecar verifies. Package was not installed. |
+| Preview 5 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` succeeded; `package-arch.sh` built `delos-linux-preview-1.3.3.preview-5-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-5`, and the adjacent SHA-256 sidecar verifies. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
@@ -437,10 +468,11 @@ behavior and isolated preview storage.
   surface disposal remain unverified. Exit shortcuts are Escape,
   Ctrl+Alt+Q and controller Select+Start.
 - Linux GameStream mDNS now discovers and validates the physical Sunshine host
-  on `enp2s0`. The client PIN screen and real pairing request path are
-  implemented, but the host-side PIN entry and successful certificate exchange
-  have not yet been physically tested. App-list retrieval and streaming also
-  need a real session test.
+  on `enp2s0`. Pairing now follows the Android HTTP command sequence and pinned
+  HTTPS final challenge. Automated endpoint and certificate tests pass, but the
+  Preview 4 status-401 diagnosis and Preview 5 fix have not yet been confirmed
+  by repeating PIN entry against Lees-Pc. Apollo/Vibepollo pairing, app-list
+  retrieval and streaming also need real host tests.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;

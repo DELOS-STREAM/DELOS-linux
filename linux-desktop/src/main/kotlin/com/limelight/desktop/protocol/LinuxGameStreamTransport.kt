@@ -16,6 +16,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.Proxy
 import java.net.URI
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
@@ -138,6 +139,7 @@ class LinuxGameStreamTransport(
 ) : PairingTransport, AutoCloseable {
     @Volatile private var serverCertificate: X509Certificate? = pinnedServerCertificate
     @Volatile private var httpsPort: Int = 0
+    @Volatile private var hostReportsPaired: Boolean = false
     @Volatile private var activeConnection: HttpURLConnection? = null
     @Volatile private var closed = false
     private val connectionLock = Any()
@@ -148,10 +150,24 @@ class LinuxGameStreamTransport(
     }
 
     fun serverInfo(): String {
-        val response = request("http", httpPort, "serverinfo", null, readTimeoutMs = 7000)
+        diagnostic("stage serverinfo via HTTP $address:$httpPort started")
+        val response = try { request("http", httpPort, "serverinfo", null, readTimeoutMs = 7000) }
+        catch (failure: IOException) {
+            diagnostic("stage serverinfo via HTTP failed: ${failure.message ?: failure.javaClass.simpleName}")
+            throw failure
+        }
         httpsPort = runCatching { checkNotNull(extractXmlString(response, "HttpsPort", true)).toInt() }.getOrDefault(47984)
         require(httpsPort in 1..65535) { "Host advertised an invalid HTTPS port" }
-        if (serverCertificate == null) return response
+        val pairStatus = extractXmlString(response, "PairStatus", false)
+        hostReportsPaired = pairStatus == "1"
+        diagnostic("stage serverinfo via HTTP completed (PairStatus=${pairStatus ?: "unknown"}, HTTPS port $httpsPort)")
+        if (serverCertificate == null || pairStatus != "1") {
+            if (serverCertificate != null && pairStatus != "1") {
+                diagnostic("host is not paired with this client; skipping authenticated HTTPS serverinfo")
+            }
+            return response
+        }
+        diagnostic("stage authenticated serverinfo via HTTPS $address:$httpsPort started")
         return try { request("https", httpsPort, "serverinfo", null, 7000) }
         catch (failure: SSLHandshakeException) {
             val certificateMismatch = generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }
@@ -178,6 +194,7 @@ class LinuxGameStreamTransport(
 
     fun appList(): List<GameStreamApp> {
         check(serverCertificate != null) { "This host has no saved DELOS pairing certificate" }
+        check(hostReportsPaired) { "The host does not report this DELOS identity as paired; refusing authenticated app-list request" }
         val xml = request("https", requireHttpsPort(), "applist", null, 7000)
         val root = parseResponseXml(xml)
         val entries = root.getElementsByTagName("App")
@@ -287,14 +304,46 @@ class LinuxGameStreamTransport(
     override fun setServerCert(certificate: X509Certificate) { serverCertificate = certificate }
 
     override fun executePairingCommand(arguments: String, enableReadTimeout: Boolean): String {
-        val scheme = if (serverCertificate == null) "http" else "https"
-        val port = if (scheme == "http") httpPort else requireHttpsPort()
+        // Android NvHTTP sends every PairingManager pair command over HTTP. Only
+        // the final pairchallenge is sent over pinned HTTPS. Switching to HTTPS
+        // immediately after getservercert causes Sunshine to return 401 at clientchallenge.
+        val stage = when {
+            arguments.startsWith("phrase=getservercert") -> "getservercert"
+            arguments.startsWith("clientchallenge=") -> "clientchallenge"
+            arguments.startsWith("serverchallengeresp=") -> "serverchallengeresp"
+            arguments.startsWith("clientpairingsecret=") -> "clientpairingsecret"
+            else -> "pair-command"
+        }
         val timeoutMs = if (enableReadTimeout) FOLLOW_UP_PAIRING_TIMEOUT_MS else pairingPinWaitTimeoutMs
-        return request(scheme, port, "pair", "updateState=1&$arguments", timeoutMs)
+        diagnostic("stage $stage via HTTP $address:$httpPort started")
+        return try {
+            request("http", httpPort, "pair", "updateState=1&$arguments", timeoutMs).also {
+                diagnostic("stage $stage via HTTP completed")
+            }
+        } catch (failure: IOException) {
+            diagnostic("stage $stage via HTTP failed: ${failure.message ?: failure.javaClass.simpleName}")
+            if (failure is SocketTimeoutException) {
+                throw SocketTimeoutException("GameStream pairing stage $stage over HTTP $address:$httpPort timed out").also { it.initCause(failure) }
+            }
+            throw IOException("GameStream pairing stage $stage over HTTP $address:$httpPort failed: ${failure.message ?: failure.javaClass.simpleName}", failure)
+        }
     }
 
-    override fun executePairingChallenge(): String = request("https", requireHttpsPort(), "pair", "updateState=1&phrase=pairchallenge", 7000)
-    override fun unpair() { request("http", httpPort, "unpair", null, 7000) }
+    override fun executePairingChallenge(): String {
+        diagnostic("stage pairchallenge via pinned HTTPS $address:${requireHttpsPort()} started")
+        return try {
+            request("https", requireHttpsPort(), "pair", "updateState=1&phrase=pairchallenge", 7000).also {
+                diagnostic("stage pairchallenge via pinned HTTPS completed")
+            }
+        } catch (failure: IOException) {
+            diagnostic("stage pairchallenge via pinned HTTPS failed: ${failure.message ?: failure.javaClass.simpleName}")
+            throw IOException("GameStream pairing stage pairchallenge over pinned HTTPS $address:${requireHttpsPort()} failed: ${failure.message ?: failure.javaClass.simpleName}", failure)
+        }
+    }
+    override fun unpair() {
+        diagnostic("stage unpair via HTTP $address:$httpPort started")
+        request("http", httpPort, "unpair", null, 7000)
+    }
 
     /** Disconnects an in-flight blocking request when the user leaves the pairing/app screen. */
     override fun close() {
@@ -333,7 +382,7 @@ class LinuxGameStreamTransport(
         try {
             val status = connection.responseCode
             val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readBytes().toString(StandardCharsets.UTF_8) }.orEmpty()
-            if (status !in 200..299) throw IOException("GameStream $path request failed with HTTP $status")
+            if (status !in 200..299) throw IOException("GameStream $path request to $scheme://$address:$port failed with HTTP $status")
             return body
         } finally {
             synchronized(connectionLock) { if (activeConnection === connection) activeConnection = null }
@@ -361,6 +410,10 @@ class LinuxGameStreamTransport(
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
+
+    private fun diagnostic(message: String) {
+        System.err.println("[DELOS pairing] $message")
+    }
 
     companion object {
         private const val CLIENT_ALIAS = "DELOS-RSA"

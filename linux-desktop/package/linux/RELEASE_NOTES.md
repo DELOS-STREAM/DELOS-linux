@@ -6,6 +6,15 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 5 fixes the Android-compatible pairing endpoint sequence: all intermediate
+  certificate exchanges use the host HTTP port, and the final pair challenge uses
+  pinned HTTPS. Pairing diagnostics report the stage and endpoint without logging
+  request parameters, PINs, certificate contents or keys. Failed attempts retain
+  the generated PIN and show an ended state. Physical pairing is still unverified.
+- Starts fullscreen by default, persists windowed/fullscreen preference, supports
+  F11, and provides an Exit DELOS confirmation accessible from controller menu
+  actions and the Devices screen. Confirmed exit closes pending host requests and
+  stops native streaming resources before shutdown.
 - Preview 4 fixes GameStream PIN pairing to generate and display a client PIN,
   wait for the host's certificate response with cancellation and timeout, and
   continue to the host's game list after successful pairing. The real host-side
