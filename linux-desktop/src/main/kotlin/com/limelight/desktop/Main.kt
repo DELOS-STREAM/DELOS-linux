@@ -273,11 +273,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
     }
     val hostCertificates = remember { LinuxHostCertificateStore() }
-    fun disconnectStream() {
+    fun disconnectStream(reason: String = "explicit disconnect") {
+        System.err.println("[DELOS stream ${java.time.Instant.now()}] disconnect requested: reason=$reason screen=$screen")
         streamJob?.cancel()
         SdlController.setStreamingForwarding(false)
         coroutineScope.launch(IO) {
-            nativeConnection.getAndSet(null)?.close()
+            nativeConnection.getAndSet(null)?.close(reason)
             streamRenderer?.cleanupVideo()
             streamRenderer = null
             withContext(Dispatchers.Main) { screen = DesktopScreen.APPS }
@@ -287,7 +288,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         showExitConfirmation = false
         coroutineScope.launch(IO) {
             runCatching { activeHostTransport?.close() }
-            runCatching { nativeConnection.getAndSet(null)?.close() }
+            runCatching { nativeConnection.getAndSet(null)?.close("Exit DELOS confirmation") }
             streamJob?.cancel()
             SdlController.setStreamingForwarding(false)
             runCatching { streamRenderer?.cleanupVideo() }
@@ -473,7 +474,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         onDispose {
             streamJob?.cancel()
             SdlController.setStreamingForwarding(false)
-            runCatching { nativeConnection.getAndSet(null)?.close() }
+            runCatching { nativeConnection.getAndSet(null)?.close("DesktopPreview composition disposed") }
             runCatching { streamRenderer?.cleanupVideo() }
         }
     }
@@ -497,8 +498,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     LaunchedEffect(Unit) {
         if (SdlController.initialize()) SdlController.pollUntilCancelled()
     }
-    LaunchedEffect(showHome, screen, showExitConfirmation) {
+    LaunchedEffect(Unit) {
         SdlController.actions.collect { action ->
+            if (screen == DesktopScreen.STREAM && action in setOf(ControllerAction.BACK, ControllerAction.EXIT_STREAM)) {
+                System.err.println("[DELOS stream ${java.time.Instant.now()}] navigation event while streaming: $action")
+            }
             if (action == ControllerAction.MENU || action == ControllerAction.SECONDARY) showExitConfirmation = true
             else if (showExitConfirmation) when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
@@ -512,7 +516,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
-                ControllerAction.BACK, ControllerAction.EXIT_STREAM -> disconnectStream()
+                ControllerAction.BACK, ControllerAction.EXIT_STREAM -> disconnectStream("SDL controller action $action")
             } else when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
@@ -524,7 +528,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
                     DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
-                    DesktopScreen.STREAM -> disconnectStream()
+                    DesktopScreen.STREAM -> disconnectStream("SDL controller back action")
                 }
                 ControllerAction.EXIT_STREAM -> Unit
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showExitConfirmation = true
@@ -548,7 +552,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     else -> false
                 }
                 else if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
-                    if (it.type == KeyEventType.KeyDown) disconnectStream()
+                    if (it.type == KeyEventType.KeyDown) disconnectStream("keyboard Ctrl+Alt+Q")
                     true
                 } else if (screen == DesktopScreen.STREAM) {
                     val awtEvent = it.nativeKeyEvent as? java.awt.event.KeyEvent
@@ -571,7 +575,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
                     DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
-                    DesktopScreen.STREAM -> disconnectStream()
+                    DesktopScreen.STREAM -> disconnectStream("keyboard Escape")
                 }; true }
             }.onPreviewKeyEvent {
                 if (it.type != KeyEventType.KeyDown || showExitConfirmation || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.SETTINGS, DesktopScreen.STREAM)) false
@@ -641,6 +645,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onLaunch = { appId ->
                         val host = checkNotNull(selectedHost)
                         val app = loadedApps.firstOrNull { it.id == appId } ?: return@AppsDesktopContent
+                        if (streamJob?.isActive == true || nativeConnection.get()?.isActive() == true) {
+                            System.err.println("[DELOS stream ${java.time.Instant.now()}] rejecting duplicate app activation while the current launch/session is active")
+                            return@AppsDesktopContent
+                        }
                         selectedAppId = app.id
                         System.err.println("[DELOS stream] application activation from library: appId=${app.id} title=${app.name} host=${host.displayName}")
                         val settings = streamSettings.streamRequest()
@@ -650,7 +658,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         streamRenderer = renderer
                         streamStatus.value = "Starting ${app.name} on ${host.displayName}…"
                         screen = DesktopScreen.STREAM
-                        streamJob?.cancel()
                         streamJob = coroutineScope.launch {
                             var hostLaunchAccepted = false
                             suspend fun cancelRemoteLaunch() = withContext(IO) {
@@ -675,30 +682,31 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 }
                                 hostLaunchAccepted = true
                                 System.err.println("[DELOS stream] launch accepted for appId=${app.id}; passing server-returned session data to moonlight-common RTSP startup")
+                                val streamSessionId = java.util.UUID.randomUUID().toString()
                                 val listener = object : NativeConnectionListener {
                                     override fun onStageStarting(stage: Int) {
                                         val name = NativeMoonlightCore.stageName(stage)
-                                        System.err.println("[DELOS stream] RTSP/connection stage started: $name")
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] RTSP/connection stage started: $name")
                                         streamStatus.value = "Connecting: $name…"
                                     }
                                     override fun onStageComplete(stage: Int) {
                                         val name = NativeMoonlightCore.stageName(stage)
-                                        System.err.println("[DELOS stream] RTSP/connection stage completed: $name")
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] RTSP/connection stage completed: $name")
                                         streamStatus.value = "Connected: $name"
                                     }
                                     override fun onStageFailed(stage: Int, errorCode: Int) {
                                         val name = NativeMoonlightCore.stageName(stage)
-                                        System.err.println("[DELOS stream] RTSP/connection stage failed: $name (error $errorCode)")
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] RTSP/connection stage failed: $name (error $errorCode)")
                                         streamStatus.value = "Could not connect: $name (error $errorCode)"
                                     }
                                     override fun onConnectionStarted() {
                                         SdlController.setStreamingForwarding(true)
-                                        System.err.println("[DELOS stream] native Moonlight connection started; SDL input forwarding enabled with ${SdlController.connectedControllers()} connected controller(s)")
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] native Moonlight connection started; SDL input forwarding enabled with ${SdlController.connectedControllers()} connected controller(s)")
                                         streamStatus.value = "Connected — waiting for the first video frame"
                                     }
                                     override fun onConnectionTerminated(errorCode: Int) {
                                         SdlController.setStreamingForwarding(false)
-                                        System.err.println("[DELOS stream] native connection terminated (error $errorCode); controller forwarding disabled")
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] native connection terminated (error $errorCode); controller forwarding disabled")
                                         streamStatus.value = "Connection ended (error $errorCode)"
                                     }
                                     override fun onStatusUpdate(status: Int) { if (status != 0) streamStatus.value = "Stream status $status" }
@@ -713,9 +721,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     session, settings,
                                     supportedVideoFormats = if (streamSettings.codec == LinuxVideoCodec.HEVC) NativeMoonlightConnection.VIDEO_FORMAT_H265 else NativeMoonlightConnection.VIDEO_FORMAT_H264,
                                     preferHardwareDecoder = streamSettings.decoder == LinuxDecoderPreference.AUTO,
+                                    sessionId = streamSessionId,
                                     listener = listener, renderer = renderer,
                                 )
                                 nativeConnection.set(connection)
+                                System.err.println("[DELOS stream ${java.time.Instant.now()} session=${connection.sessionId}] native connection object created for appId=${app.id}")
                                 streamStatus.value = "Negotiating the GameStream RTSP session…"
                                 val result = withContext(IO) { connection.startBlocking(host.addresses.first()) }
                                 if (result != 0) {
@@ -726,9 +736,17 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     streamStatus.value = "Stream startup failed (native error $result). Disconnect to return to the library."
                                 } else if (streamStatus.value.startsWith("Negotiating")) streamStatus.value = "Native session ended before media started"
                             } catch (failure: Exception) {
-                                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                                if (failure is kotlinx.coroutines.CancellationException) {
+                                    System.err.println("[DELOS stream ${java.time.Instant.now()}] stream coroutine cancelled for appId=${app.id}; screen=$screen; cancellation=${failure.message ?: "no message"}")
+                                    withContext(kotlinx.coroutines.NonCancellable + IO) {
+                                        SdlController.setStreamingForwarding(false)
+                                        nativeConnection.getAndSet(null)?.close("stream coroutine cancelled: ${failure.message ?: "no message"}")
+                                        renderer.cleanupVideo()
+                                    }
+                                    throw failure
+                                }
                                 SdlController.setStreamingForwarding(false)
-                                nativeConnection.getAndSet(null)?.close()
+                                nativeConnection.getAndSet(null)?.close("launch/connect failure: ${failure.javaClass.simpleName}")
                                 renderer.cleanupVideo()
                                 if (hostLaunchAccepted) {
                                     val cancel = runCatching { cancelRemoteLaunch() }
@@ -744,7 +762,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ) else if (screen == DesktopScreen.STREAM) StreamDesktopContent(
                     renderer = streamRenderer,
                     status = visibleStreamStatus,
-                    onDisconnect = ::disconnectStream,
+                    onDisconnect = { disconnectStream("stream screen Disconnect button") },
                     onMousePosition = { x, y, width, height -> nativeConnection.get()?.sendMousePosition(x, y, width, height) },
                     onMouseButton = { button, down -> nativeConnection.get()?.sendMouseButton(button, down) },
                     onMouseScroll = { amount -> nativeConnection.get()?.sendMouseScroll(amount) },

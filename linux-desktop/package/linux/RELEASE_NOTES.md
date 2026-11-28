@@ -6,6 +6,14 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 9 fixes BUG-010 lifecycle hazards and adds shutdown diagnostics. The
+  controller action collector survives ordinary screen state updates, duplicate
+  app activation is rejected while launch/stream startup is active, and
+  cancellation cleanup is idempotent. Shutdown reports include timestamp,
+  session ID, reason and caller stack; decoder and first-frame diagnostics share
+  the session ID. The immediate post-frame shutdown has not yet been reproduced
+  on the CachyOS machine, so the new trace should identify its caller if it
+  recurs.
 - Preview 8 fixes BUG-009: each real host app is an original-DELOS-style
   horizontally scrolling cover tile, and mouse, keyboard and controller A
   activation starts the actual GameStream app ID directly. It fetches real box
@@ -26,7 +34,7 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
   include the authenticated app-list endpoint and returned count, and duplicate
   mDNS validation callbacks are coalesced. This is covered by local protocol,
   cache, discovery and UI regression tests. Retrieval from the physical
-  Vibepollo host retrieval was physically confirmed: 16 real applications load.
+  The physical Vibepollo host was confirmed to return 16 real applications.
 - Preview 6 verifies saved pairs with the same pinned HTTPS `/serverinfo` request
   used by Android DELOS. Some hosts report `PairStatus=0` over unauthenticated
   HTTP even after pairing. Only authenticated HTTPS status can authorize app-list
@@ -69,6 +77,9 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Known limits
 
+- BUG-005, BUG-006, BUG-007 and BUG-011 remain open tracking items pending
+  issue-specific acceptance criteria and/or physical verification. SteamGridDB
+  and IGDB metadata integration is not implemented.
 - Sunshine mDNS discovery and `/serverinfo` validation were verified against a
   live host. Pairing, game launch, playback, controller forwarding, and Intel
   HD 630 acceleration still need live-session verification.

@@ -6,6 +6,25 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-28)
 
+BUG-010 investigation: the exact shutdown message is emitted by
+`NativeMoonlightConnection.close()`. Its callers are deliberate Disconnect,
+keyboard/controller exit shortcuts, confirmed Exit DELOS, owner-composition
+disposal, and launch/connect error or coroutine-cancellation cleanup. The
+screen-specific `DisposableEffect(screen)` only closes host discovery/transport;
+normal screen recomposition and artwork state updates do not invoke stream
+cleanup. A screen-keyed SDL `LaunchedEffect` was unnecessarily cancelling and
+restarting its controller collector at navigation boundaries; it is now a
+stable collector. Duplicate activation is rejected while launch or native
+connection is active, and cancelled startup jobs perform non-cancellable,
+idempotent resource cleanup. Shutdown requests now log an ISO timestamp, stable
+session ID, explicit reason and Java caller stack trace. Native decoder setup
+and first-frame logs include epoch-millisecond timestamps and that same session
+ID, so a physical trace can correlate first frame to teardown. Regression tests
+cover stable session identity and idempotent intentional shutdown. The reported
+immediate post-frame shutdown has not yet been reproduced on the CachyOS host;
+new Preview 9 diagnostics are intended to identify its concrete caller if it
+recurs.
+
 Preview 8 adds direct activation of each real host app, pinned-MTLS host box-art
 retrieval/cache, 1080p60 H.264/20 Mbps defaults, authenticated existing-session
 resume/launch/cancel handling, RTSP stage diagnostics, and controller-accessible
@@ -110,8 +129,11 @@ log the authenticated `/applist` endpoint and returned application count.
 Discovery also coalesces duplicate service-resolution callbacks, suppresses
 stale validation results, and applies a short retry cooldown after failures, so
 background mDNS events cannot restart a library load or flood the terminal.
-BUG-005/006/007 fixes are present in the prior Preview 7 milestone; the main
-remaining verification is against a live Sunshine/Vibepollo streaming session.
+BUG-005, BUG-006, BUG-007 and BUG-011 remain outstanding tracking items pending
+physical verification or their issue-specific acceptance criteria. Preview 7
+implemented discovery coalescing and a bounded app-library load, but that alone
+does not establish that each separately tracked bug is resolved. No
+SteamGridDB/IGDB metadata integration has been completed.
 
 ## Preview 8: BUG-009 game launch and library presentation
 
@@ -139,6 +161,19 @@ native connection stages, FFmpeg requested/active decoder and first frame,
 Opus/Pulse output initialization and attached SDL controller count. All media
 and network callbacks are real production paths; automated tests do not report a
 successful live session.
+
+## Preview 9: BUG-010 stream lifecycle diagnostics
+
+Preview 9 keeps ordinary controller collection independent of screen state
+changes, rejects duplicate application activation while a launch or native
+connection is active, and makes coroutine-cancellation cleanup explicit,
+non-cancellable and idempotent. Shutdown logs include a human-readable
+timestamp, stable session ID, reason and Java caller stack. Native decoder setup
+and first decoded frame logs include timestamps and the same session ID. A
+lifecycle regression test checks stable session identity and repeated
+intentional close. The physical immediate post-frame shutdown has not yet been
+reproduced, so Preview 9 instrumentation should identify its trigger if it
+recurs. BUG-005/006/007/011 and SteamGridDB/IGDB remain outstanding.
 
 ## Completed work
 
@@ -464,6 +499,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 6 post-pair verification | PASS: 92 tests, 0 failures/errors/skips; includes HTTP PairStatus=0 followed by mutual-TLS HTTPS success and app-list retrieval, authentication-failure fallbacks that do not authorize apps, persisted-identity restart/reconnect without PIN pairing, and custom HTTPS-port persistence |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-008 library-loading changes | PASS: 97 tests, 0 failures/errors/skips; includes controller-driven timeout Retry/Back actions, authenticated request serialization and real-app parsing, cached real-library round-trip/replacement and host scoping, mDNS duplicate/stale candidate coalescing and cooldown retry, plus the full prior suite |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 8 launch/library changes | PASS: 99 tests, 0 failures/errors/skips; includes keyboard/controller activation of exact host app IDs, authenticated host box-art retrieval/cache, old-default migration to 1080p60/20 Mbps, launch/resume/active-app handling, plus the full prior suite |
+| `./linux-desktop/gradlew test jar --console=plain` after BUG-010 lifecycle diagnostics | PASS: 100 tests, 0 failures/errors/skips; lifecycle test covers stable session ID and idempotent intentional shutdown; C++ bridge was rebuilt during the preceding clean test run |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -488,6 +524,7 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 5 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` succeeded; `package-arch.sh` built `delos-linux-preview-1.3.3.preview-5-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-5`, and the adjacent SHA-256 sidecar verifies. Package was not installed. |
 | Preview 6 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-6`; package SHA-256 `f37bfda6a29113e6d53d55f79eec4690ff83e82df2c97163d4458faca9b032e9` verified. Package was not installed. |
 | Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
+| Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
@@ -589,26 +626,27 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Validate the native window, controller focus and animated backgrounds under
+1. Reinstall Preview 9 manually on the physical CachyOS machine and capture the
+   timestamped session/first-frame/shutdown logs during sustained gameplay.
+2. Keep BUG-005/006/007/011 open until each issue is checked against its
+   acceptance criteria and physical behavior; BUG-010 also needs live
+   reproduction or resolution evidence from the new diagnostics.
+3. Verify 1080p60 H.264 video, audio, Xbox input, session stability and clean
+   disconnect against Lees-Pc before expanding the gameplay target.
+4. Extend the live host-app library with SteamGridDB artwork and IGDB metadata;
+   these services remain unported.
+5. Validate the native window, controller focus and animated backgrounds under
    KDE Wayland; exercise the Xbox pad/rumble when connected.
-2. Finish profile UI with rename/delete and original profile avatar assets.
-3. Extend the live host-app library with SteamGridDB artwork and IGDB metadata
-   services, then incrementally reuse more of the shared Android home/library.
-4. Validate the shared pairing state machine against a real GameStream PC and
-   fix any server compatibility differences observed.
-5. Continue the actual per-host library port with external game metadata,
-   per-host profiles and per-game settings; preserve the explicit fixture-only
-   preview as a UI test route.
-6. Verify audio playback through PulseAudio and PipeWire-Pulse; exercise
-   underruns, sink changes and teardown. Then verify the UI session route and
-   native start/stop behavior against Sunshine, including controller input.
-7. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
+6. Finish profile UI with rename/delete and original profile avatar assets.
+7. Verify audio playback through PulseAudio and PipeWire-Pulse, including
+   underruns, sink changes and teardown.
+8. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
    presentation, and add frame pacing, HDR/color handling and resize polish.
-8. Integrate PyroWave presentation and feasible SGSR paths; add stream overlays
-   and settings.
-9. Test with a real Sunshine host at 1080p and 4K on the target machine; record
+9. Integrate PyroWave presentation and feasible SGSR paths; add stream overlays
+   and settings after sustained standard gameplay is stable.
+10. Test with a real Sunshine host at 1080p and 4K on the target machine; record
    actual decoder, latency and performance results.
-10. Test the app-image launcher on the target DELOS machine; address the
+11. Test the app-image launcher on the target DELOS machine; address the
     environment jpackage shutdown warning with a supported JDK/runtime.
 11. Produce an AppImage when AppImage tooling and a publishable release input
     become available; Debian packaging likewise needs a supported jpackage

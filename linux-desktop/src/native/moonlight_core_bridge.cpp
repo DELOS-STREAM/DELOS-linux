@@ -14,9 +14,11 @@ extern "C" {
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -49,10 +51,16 @@ int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
+std::string g_session_id = "unassigned";
 std::atomic<bool> g_first_video_frame_logged{false};
 std::mutex g_input_mutex;
 std::set<std::pair<short, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
+
+long long logTimestampMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
 
 void releaseForwardedInput() {
     for (const auto& key : g_pressed_keys) LiSendKeyboardEvent(key.first, KEY_ACTION_UP, static_cast<char>(key.second));
@@ -203,13 +211,15 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
         });
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder)) {
         const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
-        std::fprintf(stderr, "[DELOS stream] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
+                     logTimestampMs(), g_session_id.c_str(),
                      codec, width, height, g_prefer_hardware_decoder ? "yes" : "no");
         g_video_decoder.reset();
         return -1;
     }
     const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : "HEVC";
-    std::fprintf(stderr, "[DELOS stream] FFmpeg decoder initialized: codec=%s size=%dx%d fps=%d %s\n",
+    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialized: codec=%s size=%dx%d fps=%d %s\n",
+                 logTimestampMs(), g_session_id.c_str(),
                  codec, width, height, rate, g_video_decoder->backendName().c_str());
     return 0;
 }
@@ -255,7 +265,8 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
             static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
     }
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
-        std::fprintf(stderr, "[DELOS stream] first decoded video frame: %dx%d backend=%s\n",
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
+                     logTimestampMs(), g_session_id.c_str(),
                      g_surface_width, g_surface_height, g_video_decoder->backendName().c_str());
     }
     return result;
@@ -528,11 +539,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeAudioSmoke(JNIEnv
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
-    JNIEnv* env, jobject owner, jstring address, jstring appVersion, jstring gfeVersion, jstring sessionUrl,
+    JNIEnv* env, jobject owner, jstring sessionId, jstring address, jstring appVersion, jstring gfeVersion, jstring sessionUrl,
     jint codecSupport, jint width, jint height, jint fps, jint bitrate, jint packetSize, jint audioConfiguration,
     jint supportedFormats, jint refreshRate, jbyteArray inputKey, jbyteArray inputIv,
     jobject listener, jobject renderer, jboolean preferHardwareDecoder) {
-    if (address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
+    if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
         width < 640 || height < 360 || width > 8192 || height > 8192 || (width & 1) || (height & 1) ||
         fps < 30 || fps > 240 || bitrate < 1000 || packetSize < 16 || supportedFormats == 0) {
@@ -545,11 +556,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         return -5;
     }
 
+    const char* session = env->GetStringUTFChars(sessionId, nullptr);
     const char* host = env->GetStringUTFChars(address, nullptr);
     const char* version = env->GetStringUTFChars(appVersion, nullptr);
     const char* gfe = gfeVersion == nullptr ? nullptr : env->GetStringUTFChars(gfeVersion, nullptr);
     const char* rtsp = sessionUrl == nullptr ? nullptr : env->GetStringUTFChars(sessionUrl, nullptr);
-    if (host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) || (sessionUrl != nullptr && rtsp == nullptr)) {
+    if (session == nullptr || host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) || (sessionUrl != nullptr && rtsp == nullptr)) {
+        if (session) env->ReleaseStringUTFChars(sessionId, session);
         if (host) env->ReleaseStringUTFChars(address, host);
         if (version) env->ReleaseStringUTFChars(appVersion, version);
         if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
@@ -557,6 +570,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         releaseRefs(env);
         return -3;
     }
+    g_session_id = session;
+    env->ReleaseStringUTFChars(sessionId, session);
 
     SERVER_INFORMATION server{};
     STREAM_CONFIGURATION stream{};
