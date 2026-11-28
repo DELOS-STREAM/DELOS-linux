@@ -148,6 +148,8 @@ class LinuxGameStreamTransportTest {
         val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
         val tls = SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, trustManagers.trustManagers, null) }
         val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val httpsExecutor = java.util.concurrent.Executors.newCachedThreadPool()
+        https.executor = httpsExecutor
         https.httpsConfigurator = object : HttpsConfigurator(tls) {
             override fun configure(parameters: HttpsParameters) {
                 parameters.setSSLParameters(tls.defaultSSLParameters.apply { needClientAuth = true })
@@ -156,23 +158,34 @@ class LinuxGameStreamTransportTest {
         val httpsInfoRequests = AtomicInteger()
         val appRequests = AtomicInteger()
         val authenticatedClient = java.util.concurrent.atomic.AtomicBoolean(false)
+        val concurrentHttpsRequests = AtomicInteger()
+        val maximumConcurrentHttpsRequests = AtomicInteger()
         fun verifyClient(exchange: com.sun.net.httpserver.HttpExchange) {
             val peer = (exchange as com.sun.net.httpserver.HttpsExchange).sslSession.peerCertificates.first() as X509Certificate
             authenticatedClient.set(peer == identity.clientCertificate)
         }
+        fun requestStarted() {
+            val active = concurrentHttpsRequests.incrementAndGet()
+            maximumConcurrentHttpsRequests.updateAndGet { previous -> maxOf(previous, active) }
+            Thread.sleep(60)
+        }
         https.createContext("/serverinfo") { exchange ->
             httpsInfoRequests.incrementAndGet()
+            requestStarted()
             verifyClient(exchange)
             val body = "<root status_code=\"200\"><appversion>7.1.431.-1</appversion><HttpsPort>${https.address.port}</HttpsPort><PairStatus>1</PairStatus></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
+            concurrentHttpsRequests.decrementAndGet()
         }
         https.createContext("/applist") { exchange ->
             appRequests.incrementAndGet()
+            requestStarted()
             verifyClient(exchange)
             val body = "<root status_code=\"200\"><App><AppTitle>Vibepollo Game</AppTitle><UUID>game-vibe</UUID><IDX>0</IDX><ID>7</ID><IsHdrSupported>0</IsHdrSupported></App></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
+            concurrentHttpsRequests.decrementAndGet()
         }
         val httpInfoRequests = AtomicInteger()
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -214,10 +227,24 @@ class LinuxGameStreamTransportTest {
             assertEquals("A persisted pair must reconnect directly over HTTPS", 1, httpInfoRequests.get())
             assertEquals(2, httpsInfoRequests.get())
             assertEquals(2, appRequests.get())
+
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+            try {
+                val infoFuture = pool.submit<String> { reconnect.serverInfo() }
+                val appsFuture = pool.submit<List<LinuxGameStreamTransport.GameStreamApp>> { reconnect.appList() }
+                assertEquals("1", reconnect.extractXmlString(infoFuture.get(5, TimeUnit.SECONDS), "PairStatus", true))
+                assertEquals("Vibepollo Game", appsFuture.get(5, TimeUnit.SECONDS).single().name)
+            } finally {
+                pool.shutdownNow()
+            }
+            assertEquals(3, httpsInfoRequests.get())
+            assertEquals(3, appRequests.get())
+            assertEquals("A transport must serialize its authenticated requests", 1, maximumConcurrentHttpsRequests.get())
             reconnect.close()
         } finally {
             http.stop(0)
             https.stop(0)
+            httpsExecutor.shutdownNow()
             identityDir.toFile().deleteRecursively()
         }
     }

@@ -39,6 +39,8 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
@@ -145,6 +147,7 @@ class LinuxGameStreamTransport(
     @Volatile private var activeConnection: HttpURLConnection? = null
     @Volatile private var closed = false
     private val connectionLock = Any()
+    private val requestLock = ReentrantLock()
 
     init {
         require(httpPort in 1..65535)
@@ -152,7 +155,9 @@ class LinuxGameStreamTransport(
         require(pairingPinWaitTimeoutMs in MIN_PAIRING_PIN_WAIT_TIMEOUT_MS..MAX_PAIRING_PIN_WAIT_TIMEOUT_MS)
     }
 
-    fun serverInfo(): String {
+    fun serverInfo(): String = requestLock.withLock { serverInfoLocked() }
+
+    private fun serverInfoLocked(): String {
         val pin = serverCertificate
         serverInfoAuthenticated = false
         hostReportsPaired = false
@@ -200,7 +205,9 @@ class LinuxGameStreamTransport(
 
     data class PairingOutcome(val state: PairingManager.PairState, val serverCertificate: X509Certificate?)
 
-    fun pair(serverInfo: String, pin: String): PairingOutcome {
+    fun pair(serverInfo: String, pin: String): PairingOutcome = requestLock.withLock { pairLocked(serverInfo, pin) }
+
+    private fun pairLocked(serverInfo: String, pin: String): PairingOutcome {
         require(pin.matches(Regex("[0-9]{4}"))) { "Pairing PIN must contain four digits" }
         if (serverCertificate != null && extractXmlString(serverInfo, "PairStatus", false) == "1") {
             return PairingOutcome(PairingManager.PairState.PAIRED, serverCertificate)
@@ -211,19 +218,27 @@ class LinuxGameStreamTransport(
 
     data class GameStreamApp(val id: Int, val index: Int, val name: String, val uuid: String, val hdr: Boolean)
 
-    fun appList(): List<GameStreamApp> {
+    fun appList(): List<GameStreamApp> = requestLock.withLock { appListLocked() }
+
+    private fun appListLocked(): List<GameStreamApp> {
         check(serverCertificate != null) { "This host has no saved DELOS pairing certificate" }
         check(serverInfoAuthenticated && hostReportsPaired) {
             "The host has not confirmed this DELOS identity over pinned HTTPS; refusing authenticated app-list request"
         }
-        val xml = request("https", requireHttpsPort(), "applist", null, 7000)
-        val root = parseResponseXml(xml)
-        val entries = root.getElementsByTagName("App")
-        return (0 until entries.length).mapNotNull { index ->
-            val app = entries.item(index) as? org.w3c.dom.Element ?: return@mapNotNull null
-            fun text(tag: String): String? = app.getElementsByTagName(tag).item(0)?.textContent
-            val id = text("ID")?.toIntOrNull() ?: return@mapNotNull null
-            GameStreamApp(id, text("IDX")?.toIntOrNull() ?: index, text("AppTitle").orEmpty(), text("UUID").orEmpty(), text("IsHdrSupported") == "1")
+        diagnostic("stage authenticated applist via pinned HTTPS $address:${requireHttpsPort()} started")
+        return try {
+            val xml = request("https", requireHttpsPort(), "applist", null, 7000)
+            val root = parseResponseXml(xml)
+            val entries = root.getElementsByTagName("App")
+            (0 until entries.length).mapNotNull { index ->
+                val app = entries.item(index) as? org.w3c.dom.Element ?: return@mapNotNull null
+                fun text(tag: String): String? = app.getElementsByTagName(tag).item(0)?.textContent
+                val id = text("ID")?.toIntOrNull() ?: return@mapNotNull null
+                GameStreamApp(id, text("IDX")?.toIntOrNull() ?: index, text("AppTitle").orEmpty(), text("UUID").orEmpty(), text("IsHdrSupported") == "1")
+            }.also { diagnostic("stage authenticated applist completed; host returned ${it.size} application(s)") }
+        } catch (failure: IOException) {
+            diagnostic("stage authenticated applist failed: ${failure.message ?: failure.javaClass.simpleName}")
+            throw failure
         }
     }
 
@@ -231,7 +246,10 @@ class LinuxGameStreamTransport(
      * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
      * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
      */
-    fun prepareSession(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession {
+    fun prepareSession(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession =
+        requestLock.withLock { prepareSessionLocked(app, settings, coreQueryParameters) }
+
+    private fun prepareSessionLocked(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String): LinuxPendingSession {
         check(serverCertificate != null) { "Pair with this host before starting a session" }
         val info = serverInfo()
         check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
@@ -378,7 +396,10 @@ class LinuxGameStreamTransport(
 
     private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
 
-    private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String {
+    private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String =
+        requestLock.withLock { performRequest(scheme, port, path, arguments, readTimeoutMs) }
+
+    private fun performRequest(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String {
         val query = buildList {
             if (!arguments.isNullOrEmpty()) add(arguments)
             add("devicename=${encode(deviceName)}")

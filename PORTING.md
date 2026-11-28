@@ -84,6 +84,21 @@ GameStream default) for reconnects. The Apps screen provides retry/reload withou
 repeating PIN pairing. mDNS interface decisions are logged once per interface
 per process.
 
+Preview 7 addresses BUG-008. Library retrieval now has a single in-flight
+operation guard independent of discovery state, runs against one transport with
+serialized authenticated requests, and is bounded by a 20-second overall
+deadline. Leaving Apps cancels the load and closes its active request; timeout or
+failure leaves Retry and Back available. Only successfully authenticated real
+`/applist` responses are cached under the host's stable id in the XDG cache.
+Cached entries can be displayed while refreshing and are retained after a
+network failure; no fixture or synthetic games are inserted. Diagnostics now
+log the authenticated `/applist` endpoint and returned application count.
+Discovery also coalesces duplicate service-resolution callbacks, suppresses
+stale validation results, and applies a short retry cooldown after failures, so
+background mDNS events cannot restart a library load or flood the terminal.
+This shell evidence identified no descriptions for BUG-005/006/007; those are
+still awaiting the Preview 7 test notes before their fixes can be included.
+
 ## Completed work
 
 - Audited the Android build, shell design system and fixed-data preview harness.
@@ -406,6 +421,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-002 pairing workflow | PASS: 88 tests, 0 failures/errors/skips; covers four-digit Android PIN generation, PIN presentation, timeout and cancellation of an in-flight host request, retry/error messages, XDG identity and certificate persistence |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 5 pairing/TV changes | PASS: 90 tests, 0 failures/errors/skips; includes HTTP-vs-HTTPS endpoint regression, stage-aware 401 errors, no pre-pair authenticated app-list request, Android-compatible PEM/identity checks, failed-flow PIN visibility, fullscreen preference persistence, and JAR creation |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 6 post-pair verification | PASS: 92 tests, 0 failures/errors/skips; includes HTTP PairStatus=0 followed by mutual-TLS HTTPS success and app-list retrieval, authentication-failure fallbacks that do not authorize apps, persisted-identity restart/reconnect without PIN pairing, and custom HTTPS-port persistence |
+| `./linux-desktop/gradlew test jar --console=plain` after BUG-008 library-loading changes | PASS: 97 tests, 0 failures/errors/skips; includes controller-driven timeout Retry/Back actions, authenticated request serialization and real-app parsing, cached real-library round-trip/replacement and host scoping, mDNS duplicate/stale candidate coalescing and cooldown retry, plus the full prior suite |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |

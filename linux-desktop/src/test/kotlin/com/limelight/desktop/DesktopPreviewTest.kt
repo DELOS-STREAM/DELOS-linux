@@ -164,6 +164,46 @@ class DesktopPreviewTest {
     }
 
     @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun failedGameLibraryKeepsRetryAndBackActionsControllerAccessible() {
+        var retries = 0
+        var backs = 0
+        val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+        try {
+            scene.setContent {
+                CompositionLocalProvider(
+                    LocalDelosColors provides delosColors(Appearance(), null),
+                    LocalReducedMotion provides true,
+                ) {
+                    Stage {
+                        AppsDesktopContent(
+                            host = LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
+                            apps = emptyList(),
+                            status = "Loading the host's apps timed out. Retry or go back to the PC.",
+                            selectedAppId = null,
+                            loading = false,
+                            onSelectApp = {},
+                            onLaunch = {},
+                            onRetry = { retries++ },
+                            onBack = { backs++ },
+                        )
+                    }
+                }
+            }
+            repeat(4) { scene.render(it * 100_000_000L).close() }
+            fun press(key: Key) {
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                repeat(2) { scene.render((500L + it * 100L) * 1_000_000L).close() }
+            }
+            press(Key.Enter)
+            assertEquals("The timeout state must offer an actual retry action", 1, retries)
+            press(Key.DirectionRight)
+            press(Key.Enter)
+            assertEquals("The controller can back out after a timeout", 1, backs)
+        } finally { scene.close() }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
     @Test fun discoveredHostCanBeSelectedAndOpensPairingScaffoldByKeyboard() {
         val host = LinuxDiscoveredHost("Living Room PC", 47989, listOf("192.0.2.10"))
         val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)

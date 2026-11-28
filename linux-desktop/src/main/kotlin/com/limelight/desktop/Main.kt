@@ -26,6 +26,7 @@ import com.limelight.desktop.storage.LinuxDesktopSettingsStore
 import com.limelight.desktop.storage.LinuxKnownHostStore
 import com.limelight.desktop.storage.LinuxVideoCodec
 import com.limelight.desktop.storage.LinuxDecoderPreference
+import com.limelight.desktop.storage.LinuxHostAppCache
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
@@ -53,6 +54,8 @@ import com.limelight.desktop.protocol.pairingStateMessage
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.TimeoutCancellationException
 import java.util.concurrent.atomic.AtomicReference
 
 data class DesktopOptions(
@@ -259,6 +262,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
     var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    var libraryLoadJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(exitRequest) { if (exitRequest > 0) showExitConfirmation = true }
     val desktopWindowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(desktopWindowFocused, screen) {
@@ -291,14 +295,18 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
     val knownHostStore = remember { LinuxKnownHostStore() }
+    val hostAppCache = remember { LinuxHostAppCache() }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
     fun loadHostApps(host: com.limelight.desktop.discovery.LinuxDiscoveredHost) {
+        if (loadingApps || libraryLoadJob?.isActive == true) return
+        val cachedApps = runCatching { hostAppCache.load(host) }.getOrNull().orEmpty()
         screen = DesktopScreen.APPS
-        loadedApps = emptyList()
+        loadedApps = cachedApps
         selectedAppId = null
         loadingApps = true
-        appMessage = "Verifying the saved client certificate and loading the host's apps…"
-        coroutineScope.launch {
+        appMessage = if (cachedApps.isEmpty()) "Verifying the saved client certificate and loading the host's apps…"
+            else "Verifying the saved client certificate and refreshing ${cachedApps.size} cached app(s)…"
+        val operation = coroutineScope.launch(start = CoroutineStart.LAZY) {
             val transport = LinuxGameStreamTransport(
                 host.addresses.first(), host.port, LinuxClientIdentity(),
                 pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull(),
@@ -306,25 +314,44 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             )
             activeHostTransport = transport
             try {
-                val apps = withContext(IO) {
-                    val certificate = hostCertificates.load(host)
-                        ?: error("Pair with this host before loading its app list")
-                    transport.setServerCert(certificate)
-                    transport.serverInfo()
-                    transport.appList()
+                val apps = withTimeout(HOST_APP_LIBRARY_TIMEOUT_MS) {
+                    withContext(IO) {
+                        val certificate = hostCertificates.load(host)
+                            ?: error("Pair with this host before loading its app list")
+                        transport.setServerCert(certificate)
+                        transport.serverInfo()
+                        transport.appList()
+                    }
                 }
-                loadedApps = apps
-                appMessage = if (apps.isEmpty()) "The authenticated host returned no launchable apps." else null
+                withContext(IO) { runCatching { hostAppCache.save(host, apps) } }
+                if (screen == DesktopScreen.APPS && selectedHost?.key == host.key) {
+                    loadedApps = apps
+                    appMessage = if (apps.isEmpty()) "The authenticated host returned no launchable apps." else null
+                }
+            } catch (failure: TimeoutCancellationException) {
+                if (screen == DesktopScreen.APPS && selectedHost?.key == host.key) {
+                    loadedApps = cachedApps
+                    appMessage = if (cachedApps.isEmpty()) "Loading the host's apps timed out. Retry or go back to the PC."
+                        else "Refreshing the host's apps timed out. Showing the last successfully loaded library."
+                }
             } catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
-                loadedApps = emptyList()
-                appMessage = "Could not verify the paired host or load its apps: ${failure.message ?: failure.javaClass.simpleName}"
+                if (screen == DesktopScreen.APPS && selectedHost?.key == host.key) {
+                    loadedApps = cachedApps
+                    appMessage = if (cachedApps.isEmpty()) "Could not verify the paired host or load its apps: ${failure.message ?: failure.javaClass.simpleName}"
+                        else "Could not refresh the host's apps: ${failure.message ?: failure.javaClass.simpleName}. Showing the last successfully loaded library."
+                }
             } finally {
-                loadingApps = false
                 transport.close()
                 if (activeHostTransport === transport) activeHostTransport = null
+                if (libraryLoadJob === coroutineContext[Job]) {
+                    libraryLoadJob = null
+                    loadingApps = false
+                }
             }
         }
+        libraryLoadJob = operation
+        operation.start()
     }
     LaunchedEffect(screen, selectedHost?.key, pairingAttempt) {
         if (!pairingEnabled || screen != DesktopScreen.PAIR) return@LaunchedEffect
@@ -355,12 +382,19 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 pairMessage = pairingStateMessage(host.displayName, outcome.state)
                 try {
                     loadingApps = true
-                    val apps = withContext(IO) {
-                        transport.serverInfo()
-                        transport.appList()
+                    val apps = withTimeout(HOST_APP_LIBRARY_TIMEOUT_MS) {
+                        withContext(IO) {
+                            transport.serverInfo()
+                            transport.appList()
+                        }
                     }
+                    withContext(IO) { runCatching { hostAppCache.save(host, apps) } }
                     loadedApps = apps
                     appMessage = if (apps.isEmpty()) "Paired successfully. This host returned no launchable apps." else null
+                } catch (_: TimeoutCancellationException) {
+                    loadedApps = runCatching { hostAppCache.load(host) }.getOrNull().orEmpty()
+                    appMessage = if (loadedApps.isEmpty()) "Pairing succeeded, but loading the host's apps timed out. Retry from the Game Library."
+                        else "Pairing succeeded, but refreshing timed out. Showing the last successfully loaded library."
                 } catch (failure: Exception) {
                     if (failure is kotlinx.coroutines.CancellationException) throw failure
                     loadedApps = emptyList()
@@ -404,7 +438,15 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         }
     }
     DisposableEffect(screen) {
-        onDispose { if (screen == DesktopScreen.PAIR || screen == DesktopScreen.APPS) activeHostTransport?.close() }
+        val screenForEffect = screen
+        onDispose {
+            if (screenForEffect == DesktopScreen.APPS) {
+                libraryLoadJob?.cancel()
+                libraryLoadJob = null
+                loadingApps = false
+            }
+            if (screenForEffect == DesktopScreen.PAIR || screenForEffect == DesktopScreen.APPS) activeHostTransport?.close()
+        }
     }
     LaunchedEffect(screen) {
         if (screen != DesktopScreen.BOOT) {
@@ -714,3 +756,5 @@ fun renderPreview(options: DesktopOptions): ByteArray {
 }
 
 enum class DesktopScreen { BOOT, DEVICES, HOST, PAIR, APPS, SETTINGS, STREAM }
+
+private const val HOST_APP_LIBRARY_TIMEOUT_MS = 20_000L

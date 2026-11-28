@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.net.Inet6Address
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 import javax.jmdns.JmmDNS
 import javax.jmdns.NetworkTopologyDiscovery
 import javax.jmdns.ServiceEvent
@@ -33,13 +32,15 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
     private val lock = Any()
     private val registry = DiscoveredGameStreamHosts()
     private val probeExecutor = Executors.newFixedThreadPool(2) { task -> Thread(task, "DELOS host validation").apply { isDaemon = true } }
-    private val serviceTokens = HashMap<String, Long>()
-    private val tokenSequence = AtomicLong()
+    private val validationGate = ServiceValidationGate()
+    private val announcedServices = HashSet<String>()
     private var resolver: JmmDNS? = null
 
     private val listener = object : ServiceListener {
         override fun serviceAdded(event: ServiceEvent) {
             if (event.type != SERVICE_TYPE) return
+            val isNew = synchronized(lock) { announcedServices.add(event.name) }
+            if (!isNew) return
             diagnostic("service appeared: ${event.name} (${event.type})")
             resolver?.requestServiceInfo(SERVICE_TYPE, event.name, RESOLVE_TIMEOUT_MS.toLong())
         }
@@ -48,7 +49,8 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
             if (event.type != SERVICE_TYPE) return
             diagnostic("service disappeared: ${event.name}")
             synchronized(lock) {
-                serviceTokens.remove(event.name)
+                announcedServices.remove(event.name)
+                validationGate.remove(event.name)
                 mutableHosts.value = registry.remove(event.name)
             }
         }
@@ -66,11 +68,9 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                 diagnostic("rejected service ${info.name}: no usable address or invalid port ${info.port}")
                 return
             }
+            val fingerprint = "${info.port}|${addresses.joinToString("|")}"
+            val token = synchronized(lock) { validationGate.begin(info.name, fingerprint) } ?: return
             diagnostic("resolved service ${info.name}: ${addresses.joinToString()} port ${info.port}; validating serverinfo")
-            val token = tokenSequence.incrementAndGet()
-            synchronized(lock) {
-                serviceTokens[info.name] = token
-            }
             probeExecutor.submit {
                 val verified = addresses.firstNotNullOfOrNull { address ->
                     try {
@@ -79,7 +79,14 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                         diagnostic("rejected ${info.name} at $address:${info.port}: ${failure.message ?: failure.javaClass.simpleName}")
                         null
                     }
-                } ?: return@submit
+                }
+                if (verified == null) {
+                    val currentFailure = synchronized(lock) {
+                        resolver != null && validationGate.complete(info.name, fingerprint, token, succeeded = false)
+                    }
+                    if (currentFailure) diagnostic("rejected service ${info.name}: no address returned valid GameStream serverinfo")
+                    return@submit
+                }
                 val (workingAddress, details) = verified
                 val host = LinuxDiscoveredHost(
                     name = info.name, port = info.port,
@@ -88,7 +95,7 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                     httpsPort = details.httpsPort,
                 )
                 val published = synchronized(lock) {
-                    if (serviceTokens[info.name] != token || resolver == null) false
+                    if (resolver == null || !validationGate.complete(info.name, fingerprint, token, succeeded = true)) false
                     else {
                         mutableHosts.value = registry.update(info.name, host)
                         true
@@ -96,8 +103,6 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                 }
                 if (published) {
                     diagnostic("accepted ${info.name} as ${details.hostname} (${details.serverId}) at $workingAddress:${info.port}; appversion=${details.appVersion}")
-                } else {
-                    diagnostic("discarded stale validation result for ${info.name} at $workingAddress:${info.port}")
                 }
             }
         }
@@ -128,7 +133,8 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
         resolver = null
         instance.removeServiceListener(SERVICE_TYPE, listener)
         synchronized(lock) {
-            serviceTokens.clear()
+            announcedServices.clear()
+            validationGate.clear()
             mutableHosts.value = registry.clear()
         }
     }

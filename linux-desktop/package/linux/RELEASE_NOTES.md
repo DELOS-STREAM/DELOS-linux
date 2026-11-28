@@ -6,6 +6,15 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 7 fixes stalled host library loading: selecting a paired PC starts one
+  bounded authenticated load independent of mDNS updates, serializes requests on
+  its transport, and offers controller-accessible Retry and Back after timeout
+  or failure. Only real `/applist` results are cached per host in the XDG cache;
+  cached results remain visible during refresh or network failure. Diagnostics
+  include the authenticated app-list endpoint and returned count, and duplicate
+  mDNS validation callbacks are coalesced. This is covered by local protocol,
+  cache, discovery and UI regression tests. Retrieval from the physical
+  Vibepollo host still requires confirmation on the user's CachyOS system.
 - Preview 6 verifies saved pairs with the same pinned HTTPS `/serverinfo` request
   used by Android DELOS. Some hosts report `PairStatus=0` over unauthenticated
   HTTP even after pairing. Only authenticated HTTPS status can authorize app-list
