@@ -39,14 +39,36 @@ class FfmpegVideoRenderer : NativeStreamRenderer {
         if (slots.isNotEmpty() && slots.first().bitmap.width == width && slots.first().bitmap.height == height) {
             return addresses()
         }
-        cleanupVideo()
         val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-        rowBytes = Math.multiplyExact(width, 4)
-        slots = List(3) {
-            val bitmap = Bitmap()
-            check(bitmap.setImageInfo(info, rowBytes) && bitmap.allocPixels()) { "Could not allocate a Skia video frame buffer" }
-            Slot(bitmap, bitmap.asComposeImageBitmap())
+        val nextRowBytes = Math.multiplyExact(width, 4)
+        val nextSlots = mutableListOf<Slot>()
+        try {
+            repeat(3) {
+                val bitmap = Bitmap()
+                try {
+                    check(bitmap.setImageInfo(info, nextRowBytes) && bitmap.allocPixels()) {
+                        "Could not allocate a Skia video frame buffer"
+                    }
+                    nextSlots += Slot(bitmap, bitmap.asComposeImageBitmap())
+                } catch (failure: Throwable) {
+                    bitmap.close()
+                    throw failure
+                }
+            }
+        } catch (failure: Throwable) {
+            nextSlots.forEach { it.bitmap.close() }
+            throw failure
         }
+
+        // Keep the old decoder targets alive until all replacement surfaces have
+        // distinct storage. Freeing first lets Skia immediately recycle the same
+        // addresses, which can alias Moonlight's in-flight frame buffers during a
+        // resolution change.
+        val previousSlots = slots
+        slots = nextSlots
+        rowBytes = nextRowBytes
+        mutableFrame.value = null
+        previousSlots.forEach { it.bitmap.close() }
         return addresses()
     }
 

@@ -28,10 +28,27 @@ idempotent resource cleanup. Shutdown requests now log an ISO timestamp, stable
 session ID, explicit reason and Java caller stack trace. Native decoder setup
 and first-frame logs include epoch-millisecond timestamps and that same session
 ID, so a physical trace can correlate first frame to teardown. Regression tests
-cover stable session identity and idempotent intentional shutdown. The reported
-the user confirmed the observed sessions stopped only through explicit
+cover stable session identity and idempotent intentional shutdown. The user
+confirmed the observed sessions stopped only through explicit
 Disconnect and Exit DELOS, not an unexpected termination. Preview 9 diagnostics
 remain available if another shutdown needs tracing.
+
+Use `linux-desktop/package/linux/delos-linux-diagnostics.sh` (installed in the
+Arch package at `/opt/delos-linux-preview/delos-linux-diagnostics.sh`) for a
+streaming session that must be traced. It tees complete Kotlin and native
+stdout/stderr to `${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs/delos-<UTC>.log` and
+sets `-XX:ErrorFile` to a matching per-run `hs_err_pid%p-<UTC>.log` for fatal
+JVM/native crashes. The application already writes the session ID, decoder
+backend and first-frame event, connection termination code, and explicit
+shutdown reason/caller trace to stderr; the script preserves those messages and
+records the process exit status. HotSpot error reports and core dumps remain
+diagnostic artifacts and are not committed.
+
+During release verification on this workstation, an existing HotSpot report
+(`hs_err_pid379588.log`) recorded a SIGSEGV in `libavutil.so.61`. It predates
+the diagnostic launcher and does not establish whether the failure occurred
+during streaming or shutdown. It is preserved locally but ignored by Git; BUG-010
+remains open until the updated build is physically streamed on CachyOS.
 
 Preview 8 adds direct activation of each real host app, pinned-MTLS host box-art
 retrieval/cache, 1080p60 H.264/20 Mbps defaults, authenticated existing-session
@@ -626,10 +643,12 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 10 request coordination | PASS: 103 tests, 0 failures/errors/skips; includes discovery cancellation, artwork concurrency/preemption and launch timeout host-state recovery without a second launch |
 | `./linux-desktop/gradlew test jar --console=plain` with Preview 11 transport changes | PASS: 103 tests, 0 failures/errors/skips; sequential pinned serverinfo regression performs 20 requests before authenticated app-list and artwork checks |
-| `./linux-desktop/gradlew test jar --console=plain` with Preview 12 game-selection changes | PASS: 103 tests, 0 failures/errors/skips; local mutual-TLS coverage includes idle launch, matching resume, declined switch, rejected quit, busy-state post-quit verification and explicit Quit Game |
+| `./linux-desktop/gradlew test jar --rerun-tasks --console=plain` release verification | PASS after fixing the surfaced Skia resize regression: 103 tests, 0 failures/errors/skips; replacement triple buffers are allocated before the prior targets are released, and the previous displayed frame is cleared |
+| `./linux-desktop/gradlew test jar --console=plain` with Preview 12 game-selection changes | PASS previously: 103 tests, 0 failures/errors/skips; local mutual-TLS coverage includes idle launch, matching resume, declined switch, rejected quit, busy-state post-quit verification and explicit Quit Game |
 | `./linux-desktop/gradlew run --args='--transport-diagnostics 20' --console=plain` | PASS against physical Lees-Pc at 192.168.0.42:47984 using existing paired identity/pin; 20/20 sequential HTTPS serverinfo requests (360 ms first, 61–93 ms remaining), 16 authenticated apps (58 ms), Cemu artwork 1,673,259 bytes (236 ms); each request opened a new HTTP/1.1 connection |
 | Preview 11 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-11`. Tar SHA-256 `6246079efe3f9c615fd2a650b483d5a27e6fbedd161077c78cdaafa673c9ad49`; Arch package SHA-256 `c3ffc6adde403f0c5c69db802936b0587b47120c3b1ad9f218bd20a6c261bf82`; both checksum sidecars verified. Package was not installed. |
 | Preview 12 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-12`. Final tar SHA-256 `f06b6f1382ff101dd09b3be9e1c781d8e7d15f62834e00af1ad55cef08a9dd16`; Arch package SHA-256 `c785959829c2edc0c3621f538857caa935ec3fadd4184a4fd713e6b41a70dd49`; both checksum sidecars verified. Package was not installed. |
+| Preview 12 diagnostic rebuild, Arch revision 13 | PASS: forced native bridge rebuild, `test jar`, `createDistributable writeLinuxTarChecksum`, and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-13`. Packaged diagnostic launcher is executable. Embedded bridge SHA-256 matches rebuilt `libdelos-core-bridge.so` (`12f2df463074f22364a05b7432143096ed572c1f66964f3864f44ad684f3b5e8`); SDL bridge also matches. Tar SHA-256 `4819b2bc6aefdc968dea673f1263275782e439797a5241dd8c00c87cfec54f5c`; Arch package SHA-256 `bf8b977cdcf5b98ac87240eb5baf9600770a1dcd582ffee56277860c40a7bf6e`; generated checksum sidecars match. Package was not installed. |
 | Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
 | Preview 10 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-10`; Arch package SHA-256 `a0dd37588dd74f60cb1553abd58a274d5b49fc8767ee4e568f8a039f6590be77` and portable tar SHA-256 `c5d5af1a21640b237e3396224451c54bdcf25cc6d6f3c4dbb9000ec0dae69df6` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |

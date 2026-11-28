@@ -55,6 +55,8 @@ AGENTS.md
 # Native Linux build outputs and the workspace-local Gradle home
 /build-linux/
 /.gradle-linux/
+# JVM fatal-error reports are machine-specific diagnostics; do not commit them.
+hs_err_pid*.log
 # the Delos website: kept local, never pushed (user, 2026-11-13)
 /site/
 # internal working notes and agent context: kept local, not published (user, 2026-11-14)

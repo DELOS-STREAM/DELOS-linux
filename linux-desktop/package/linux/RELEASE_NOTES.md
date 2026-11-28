@@ -6,6 +6,12 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- The Arch package includes `delos-linux-diagnostics.sh`. It tees full Kotlin
+  and native decoder stdout/stderr to an XDG state log, directs HotSpot fatal
+  errors to a per-run `hs_err_pid` file, and records the application exit
+  status. Session IDs, decoder backend, first-frame events and shutdown reasons
+  remain in the captured logs. BUG-010 remains open pending physical streaming
+  verification.
 - Preview 12 fixes BUG-014 launch selection. Linux logs the authenticated host
   state/current game and selected app before choosing `/launch` or `/resume`;
   stale game IDs on a free host no longer cause resume. If a different app is
