@@ -172,6 +172,15 @@ preview.
   the paired host certificate privately, and parses authenticated `/applist`
   entries. Network requests run off the UI thread and disconnect on leaving
   Pair or Apps.
+- Ported the original Android `PcSetup`/`PinScreen` direction of the PIN flow:
+  DELOS generates a cryptographically random four-digit PIN, displays it for
+  entry on the host, and immediately starts the shared certificate-based
+  `PairingManager` sequence while showing a waiting status. The initial host
+  certificate request has a bounded two-minute timeout. Leaving the screen
+  closes the pending request; errors expose retry with a fresh PIN. On a real
+  successful response, the client saves the paired certificate and host record,
+  fetches the host's app list, and advances automatically. No fake pairing
+  success is used. Physical completion of the PIN exchange remains unverified.
 - Added paired session preparation that rechecks host pairing and running-app
   state, resumes the selected app when it is already active, and otherwise uses
   the Android DELOS `/cancel` then `/launch` path for a different active app.
@@ -350,6 +359,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 73 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions plus high-resolution wheel mapping; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-001 discovery validation | PASS: 80 tests, 0 failures/errors/skips; covers exact service/serverinfo validation, custom advertised/manual ports, malformed/non-GameStream responses, unique server-id deduplication, offline paired-host visibility, saved identity/certificate aliases, and normal boot without fixtures |
 | `./linux-desktop/gradlew test jar --console=plain` after Sunshine serverinfo compatibility fix | PASS: 82 tests, 0 failures/errors/skips; includes the exact physical Sunshine XML fixture (`7.1.431.-1`, all-zero MAC, `PairStatus=0`), asserts the host remains visible while unpaired, and checks the Android-compatible interface policy |
+| `./linux-desktop/gradlew test jar --console=plain` after BUG-002 pairing workflow | PASS: 88 tests, 0 failures/errors/skips; covers four-digit Android PIN generation, PIN presentation, timeout and cancellation of an in-flight host request, retry/error messages, XDG identity and certificate persistence |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -427,9 +437,10 @@ behavior and isolated preview storage.
   surface disposal remain unverified. Exit shortcuts are Escape,
   Ctrl+Alt+Q and controller Select+Start.
 - Linux GameStream mDNS now discovers and validates the physical Sunshine host
-  on `enp2s0`. Host selection, PIN exchange, app-list retrieval and streaming
-  still need a real session test. Pairing/TLS/app retrieval are covered by
-  shared-source compilation and local protocol tests only.
+  on `enp2s0`. The client PIN screen and real pairing request path are
+  implemented, but the host-side PIN entry and successful certificate exchange
+  have not yet been physically tested. App-list retrieval and streaming also
+  need a real session test.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;

@@ -134,6 +134,7 @@ class LinuxGameStreamTransport(
     private val identity: LinuxClientIdentity,
     private val deviceName: String = "DELOS Linux",
     pinnedServerCertificate: X509Certificate? = null,
+    private val pairingPinWaitTimeoutMs: Int = DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS,
 ) : PairingTransport, AutoCloseable {
     @Volatile private var serverCertificate: X509Certificate? = pinnedServerCertificate
     @Volatile private var httpsPort: Int = 0
@@ -141,7 +142,10 @@ class LinuxGameStreamTransport(
     @Volatile private var closed = false
     private val connectionLock = Any()
 
-    init { require(httpPort in 1..65535) }
+    init {
+        require(httpPort in 1..65535)
+        require(pairingPinWaitTimeoutMs in MIN_PAIRING_PIN_WAIT_TIMEOUT_MS..MAX_PAIRING_PIN_WAIT_TIMEOUT_MS)
+    }
 
     fun serverInfo(): String {
         val response = request("http", httpPort, "serverinfo", null, readTimeoutMs = 7000)
@@ -285,7 +289,8 @@ class LinuxGameStreamTransport(
     override fun executePairingCommand(arguments: String, enableReadTimeout: Boolean): String {
         val scheme = if (serverCertificate == null) "http" else "https"
         val port = if (scheme == "http") httpPort else requireHttpsPort()
-        return request(scheme, port, "pair", "updateState=1&$arguments", if (enableReadTimeout) 7000 else 0)
+        val timeoutMs = if (enableReadTimeout) FOLLOW_UP_PAIRING_TIMEOUT_MS else pairingPinWaitTimeoutMs
+        return request(scheme, port, "pair", "updateState=1&$arguments", timeoutMs)
     }
 
     override fun executePairingChallenge(): String = request("https", requireHttpsPort(), "pair", "updateState=1&phrase=pairchallenge", 7000)
@@ -357,7 +362,13 @@ class LinuxGameStreamTransport(
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)
 
-    companion object { private const val CLIENT_ALIAS = "DELOS-RSA" }
+    companion object {
+        private const val CLIENT_ALIAS = "DELOS-RSA"
+        const val DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS = 120_000
+        private const val MIN_PAIRING_PIN_WAIT_TIMEOUT_MS = 100
+        private const val MAX_PAIRING_PIN_WAIT_TIMEOUT_MS = 300_000
+        private const val FOLLOW_UP_PAIRING_TIMEOUT_MS = 7_000
+    }
 }
 
 /** Per-discovered-service certificate pin store, keyed by a non-reversible stable service digest. */

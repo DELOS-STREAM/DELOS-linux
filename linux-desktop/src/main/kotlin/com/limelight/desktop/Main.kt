@@ -48,6 +48,8 @@ import com.limelight.desktop.discovery.combineGameStreamHosts
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxHostCertificateStore
+import com.limelight.desktop.protocol.pairingFailureMessage
+import com.limelight.desktop.protocol.pairingStateMessage
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -211,7 +213,7 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, onFullscreenChange: (Boolean) -> Unit = {}) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}) {
     var appearance by remember { mutableStateOf(options.appearance) }
     val profileStore = remember { LinuxProfileStore() }
     var profileState by remember { mutableStateOf(profileStore.profiles()) }
@@ -233,6 +235,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var screen by remember { mutableStateOf(if (initiallyDevices) DesktopScreen.DEVICES else DesktopScreen.BOOT) }
     var selectedHost by remember { mutableStateOf<com.limelight.desktop.discovery.LinuxDiscoveredHost?>(null) }
     var pin by remember { mutableStateOf("") }
+    var pairingAttempt by remember { mutableIntStateOf(0) }
     var pairMessage by remember { mutableStateOf<String?>(null) }
     var pairing by remember { mutableStateOf(false) }
     var appMessage by remember { mutableStateOf<String?>(null) }
@@ -265,6 +268,59 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hosts by discovery.hosts.collectAsState()
     val knownHostStore = remember { LinuxKnownHostStore() }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
+    LaunchedEffect(screen, selectedHost?.key, pairingAttempt) {
+        if (!pairingEnabled || screen != DesktopScreen.PAIR) return@LaunchedEffect
+        val host = selectedHost ?: run { screen = DesktopScreen.DEVICES; return@LaunchedEffect }
+        val pairingPin = pin
+        if (!pairingPin.matches(Regex("[0-9]{4}"))) {
+            pairing = false
+            pairMessage = "Could not generate a four-digit PIN. Try pairing again."
+            return@LaunchedEffect
+        }
+        val transport = LinuxGameStreamTransport(
+            host.addresses.first(), host.port, LinuxClientIdentity(),
+            pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull(),
+        )
+        activeHostTransport = transport
+        pairing = true
+        pairMessage = "Waiting for ${host.displayName}. Enter the displayed PIN on the host."
+        try {
+            val outcome = withContext(IO) { transport.pair(transport.serverInfo(), pairingPin) }
+            if (outcome.state == PairingManager.PairState.PAIRED) {
+                val certificate = checkNotNull(outcome.serverCertificate) { "The host did not provide a certificate to pin" }
+                withContext(IO) {
+                    hostCertificates.save(host, certificate)
+                    knownHostStore.add(host.copy(paired = true, online = true))
+                }
+                savedHosts = knownHostStore.load()
+                pairMessage = pairingStateMessage(host.displayName, outcome.state)
+                try {
+                    val apps = withContext(IO) {
+                        transport.serverInfo()
+                        transport.appList()
+                    }
+                    loadedApps = apps
+                    appMessage = if (apps.isEmpty()) "Paired successfully. This host returned no launchable apps." else null
+                } catch (failure: Exception) {
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    loadedApps = emptyList()
+                    appMessage = "Paired successfully, but could not load the host's apps: ${failure.message ?: failure.javaClass.simpleName}"
+                }
+                selectedAppId = null
+                screen = DesktopScreen.APPS
+            } else {
+                pairMessage = pairingStateMessage(host.displayName, outcome.state)
+            }
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            pairMessage = pairingFailureMessage(host.displayName, failure)
+        } finally {
+            pairing = false
+            pin = ""
+            transport.close()
+            if (activeHostTransport === transport) activeHostTransport = null
+        }
+    }
     val visibleHosts = discoveredHosts ?: combineGameStreamHosts(hosts, savedHosts) { host ->
         runCatching { hostCertificates.load(host) != null }.getOrDefault(false)
     }
@@ -385,7 +441,14 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
-                    host = checkNotNull(selectedHost), onPair = { screen = DesktopScreen.PAIR },
+                    host = checkNotNull(selectedHost), onPair = {
+                        pin = PairingManager.generatePinString()
+                        pairing = pairingEnabled
+                        pairMessage = if (pairingEnabled) "Preparing certificate pairing with ${selectedHost?.displayName ?: "the host"}…"
+                            else "Preview only. No host pairing request was sent."
+                        pairingAttempt++
+                        screen = DesktopScreen.PAIR
+                    },
                     onApps = {
                         val host = checkNotNull(selectedHost)
                         screen = DesktopScreen.APPS
@@ -410,37 +473,18 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         }
                     }, onBack = { screen = DesktopScreen.DEVICES },
                 ) else if (screen == DesktopScreen.PAIR) PairDesktopContent(
-                    host = checkNotNull(selectedHost), pin = pin, onPinChange = { pin = it },
+                    host = checkNotNull(selectedHost), pin = pin,
                     status = pairMessage, pairing = pairing,
-                    onPair = {
-                        val host = checkNotNull(selectedHost)
-                        if (!pairing && pin.length == 4) coroutineScope.launch {
-                            pairing = true
-                            pairMessage = "Contacting ${host.name}…"
-                            val enteredPin = pin
-                            val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
-                                pinnedServerCertificate = runCatching { hostCertificates.load(host) }.getOrNull())
-                            activeHostTransport = transport
-                            try {
-                                val outcome = withContext(IO) {
-                                    transport.pair(transport.serverInfo(), enteredPin)
-                                }
-                                if (outcome.state == PairingManager.PairState.PAIRED) {
-                                    hostCertificates.save(host, checkNotNull(outcome.serverCertificate) { "The host did not provide a certificate to pin" })
-                                    knownHostStore.add(host.copy(paired = true, online = true))
-                                    savedHosts = knownHostStore.load()
-                                    pairMessage = "Paired with ${host.name}. Open View apps to query its library."
-                                } else pairMessage = when (outcome.state) {
-                                    PairingManager.PairState.PIN_WRONG -> "The host rejected this PIN. Check it and try again."
-                                    PairingManager.PairState.ALREADY_IN_PROGRESS -> "Another pairing request is active on this host."
-                                    else -> "The host did not complete pairing (${outcome.state})."
-                                }
-                            } catch (failure: Exception) {
-                                pairMessage = "Pairing failed: ${failure.message ?: failure.javaClass.simpleName}"
-                            } finally { pairing = false; pin = ""; transport.close(); if (activeHostTransport === transport) activeHostTransport = null }
+                    onRetry = {
+                        if (!pairing) {
+                            pin = PairingManager.generatePinString()
+                            pairing = pairingEnabled
+                            pairMessage = if (pairingEnabled) "Waiting for ${selectedHost?.displayName ?: "the host"}. Enter the new PIN on the host."
+                                else "Preview only. No host pairing request was sent."
+                            pairingAttempt++
                         }
                     },
-                    onBack = { pin = ""; screen = DesktopScreen.HOST },
+                    onCancel = { pin = ""; pairing = false; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
                     selectedAppId = selectedAppId, onSelectApp = { selectedAppId = it },

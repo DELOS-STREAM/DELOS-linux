@@ -13,6 +13,7 @@ import com.sun.net.httpserver.HttpsParameters
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import java.util.concurrent.atomic.AtomicInteger
@@ -21,8 +22,66 @@ import java.security.KeyStore
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class LinuxGameStreamTransportTest {
+    @Test fun initialCertificateRequestTimesOutWhileWaitingForHostPin() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/pair") { exchange ->
+            try {
+                Thread.sleep(800)
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.close()
+            } catch (_: Exception) { }
+        }
+        server.start()
+        val identityDir = Files.createTempDirectory("delos-linux-pair-timeout-test")
+        try {
+            val client = LinuxGameStreamTransport("127.0.0.1", server.address.port, LinuxClientIdentity(identityDir), pairingPinWaitTimeoutMs = 100)
+            assertThrows(SocketTimeoutException::class.java) {
+                client.executePairingCommand("phrase=getservercert", false)
+            }
+            client.close()
+        } finally {
+            server.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun closingTransportCancelsPendingCertificateRequest() {
+        val requestReceived = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/pair") { exchange ->
+            requestReceived.countDown()
+            try {
+                Thread.sleep(5000)
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.close()
+            } catch (_: Exception) { }
+        }
+        server.start()
+        val identityDir = Files.createTempDirectory("delos-linux-pair-cancel-test")
+        val client = LinuxGameStreamTransport("127.0.0.1", server.address.port, LinuxClientIdentity(identityDir))
+        val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val requestThread = Thread {
+            try { client.executePairingCommand("phrase=getservercert", false) }
+            catch (caught: Throwable) { failure.set(caught) }
+        }
+        try {
+            requestThread.start()
+            assertTrue("The client reached the pending GameStream certificate request", requestReceived.await(2, TimeUnit.SECONDS))
+            client.close()
+            requestThread.join(2000)
+            assertFalse("Closing the transport must unblock the pending pairing request", requestThread.isAlive)
+            assertNotNull(failure.get())
+        } finally {
+            client.close()
+            server.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun clientCertificateAndUniqueIdPersistWithPrivatePermissions() {
         val directory = Files.createTempDirectory("delos-linux-identity-test")
         try {

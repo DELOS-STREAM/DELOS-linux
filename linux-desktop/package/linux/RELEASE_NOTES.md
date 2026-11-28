@@ -6,6 +6,10 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 4 fixes GameStream PIN pairing to generate and display a client PIN,
+  wait for the host's certificate response with cancellation and timeout, and
+  continue to the host's game list after successful pairing. The real host-side
+  PIN exchange has not yet been physically verified.
 - Preview 3 fixes Sunshine discovery for valid server versions such as
   `7.1.431.-1`, retains validated hosts that are not paired yet, and logs the
   selected mDNS interfaces and serverinfo validation outcome. Verified against

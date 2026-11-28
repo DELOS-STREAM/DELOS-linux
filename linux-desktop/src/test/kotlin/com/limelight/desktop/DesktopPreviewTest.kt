@@ -134,6 +134,33 @@ class DesktopPreviewTest {
         assertTrue("DELOS device screen should render its title, discovery state, and controls", (0 until image.height step 4).flatMap { y -> (0 until image.width step 4).map { x -> image.getRGB(x, y) } }.toSet().size > 200)
     }
 
+    @Test fun pairingScreenShowsClientPinInsteadOfAnEditableHostPinField() {
+        fun renderPairing(pin: String): ByteArray {
+            val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+            try {
+                scene.setContent {
+                    CompositionLocalProvider(
+                        LocalDelosColors provides delosColors(Appearance(), null),
+                        LocalReducedMotion provides true,
+                    ) {
+                        Stage {
+                            PairDesktopContent(
+                                LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
+                                pin, "Waiting for Lees-Pc. Enter the displayed PIN on the host.", true,
+                                onRetry = {}, onCancel = {},
+                            )
+                        }
+                    }
+                }
+                repeat(4) { scene.render(it * 100_000_000L).close() }
+                return scene.render(500_000_000L).use { it.encodeToData()!!.bytes }
+            } finally { scene.close() }
+        }
+        val pinOne = renderPairing("1234")
+        val pinTwo = renderPairing("5678")
+        assertFalse("The pairing view must visibly render the client-generated PIN", pinOne.contentEquals(pinTwo))
+    }
+
     @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
     @Test fun discoveredHostCanBeSelectedAndOpensPairingScaffoldByKeyboard() {
         val host = LinuxDiscoveredHost("Living Room PC", 47989, listOf("192.0.2.10"))

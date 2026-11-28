@@ -10,15 +10,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -186,25 +183,17 @@ fun HostDesktopContent(host: LinuxDiscoveredHost, onPair: () -> Unit, onApps: ()
 }
 
 @Composable
-fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, onPinChange: (String) -> Unit, status: String?, pairing: Boolean, onPair: () -> Unit, onBack: () -> Unit) {
+fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, pairing: Boolean, onRetry: () -> Unit, onCancel: () -> Unit) {
     val colors = LocalDelosColors.current
-    val pinFocus = remember { FocusRequester() }
-    LaunchedEffect(host.key) { androidx.compose.runtime.withFrameNanos { }; pinFocus.requestFocus() }
     CenterColumn(gap = 18f) {
-        FlowHeading("PAIR WITH PC", host.name)
-        FlowMessage("Enter the four-digit PIN shown by ${host.name} to pair this DELOS client.")
-        BasicTextField(
-            value = pin, onValueChange = { onPinChange(it.filter(Char::isDigit).take(4)) },
-            singleLine = true, modifier = Modifier.focusRequester(pinFocus).width(260.px).clip(RoundedCornerShape(18.px))
-                .background(colors.surface.copy(alpha = .86f)).border(1.px, colors.line, RoundedCornerShape(18.px)).padding(20.px),
-            textStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontSize = 30.tpx, fontWeight = FontWeight.SemiBold),
-            decorationBox = { inner -> Box(contentAlignment = Alignment.Center) { if (pin.isEmpty()) BasicText("— — — —", style = TextStyle(color = colors.text2, fontFamily = Unbounded, fontSize = 30.tpx)); inner() } },
-        )
-        FlowMessage("DELOS certificate-based GameStream pairing. The PIN is held in memory for this request only.")
+        FlowHeading("PAIR WITH PC", host.displayName)
+        FlowMessage("Enter this PIN on ${host.displayName} in Sunshine, Apollo or Vibepollo to pair DELOS.")
+        BasicText(pin, Modifier.padding(vertical = 12.px), style = TextStyle(color = colors.accent, fontFamily = Unbounded, fontSize = 76.tpx, fontWeight = FontWeight.Bold))
+        FlowMessage("Certificate-based GameStream pairing is waiting for the host. This PIN stays on this device.")
         if (status != null) FlowMessage(status)
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
-            PillButton(if (pairing) "Pairing…" else "Pair", Symbols.DIALPAD, onPair, primary = true)
-            PillButton("Back to PC", Symbols.ARROW_BACK, onBack)
+            if (!pairing) PillButton("Generate new PIN", Symbols.REFRESH, onRetry, primary = true)
+            PillButton("Cancel", Symbols.CLOSE, onCancel, primary = false)
         }
     }
 }
