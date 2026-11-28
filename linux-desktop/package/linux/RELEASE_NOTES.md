@@ -12,7 +12,11 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
   preference with software fallback, Opus output through PulseAudio-compatible
   servers, and native stream input callbacks.
 - SDL2 controller navigation/forwarding, rumble callbacks, keyboard and mouse
-  forwarding, persistent stream settings, and a bundled Java runtime.
+  forwarding (including high-resolution vertical scrolling and focus-loss key
+  release), persistent stream settings, profile-scoped appearance settings,
+  saved manual GameStream hosts, and a bundled Java runtime.
+- Selecting a different app now follows DELOS Android's `/cancel` then `/launch`
+  path and checks authenticated host state before continuing.
 - Per-user install/uninstall scripts and native library extraction to XDG cache.
 
 ## Known limits
