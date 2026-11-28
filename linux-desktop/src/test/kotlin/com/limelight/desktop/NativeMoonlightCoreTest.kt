@@ -2,8 +2,10 @@
 package com.limelight.desktop
 
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeStreamRenderer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,7 +17,7 @@ class NativeMoonlightCoreTest {
         assertTrue(result.contains("no host contacted"))
     }
 
-    @Test fun nativeCallbacksDispatchLifecycleAndMediaWithoutAHost() {
+    @Test fun nativeCallbacksRepeatRendererSetupStartAndCleanupWithoutAHost() {
         val events = mutableListOf<String>()
         val listener = object : NativeConnectionListener {
             override fun onStageStarting(stage: Int) { events += "starting:$stage" }
@@ -35,11 +37,16 @@ class NativeMoonlightCoreTest {
             override fun startVideo() { events += "video-start" }
             override fun stopVideo() { events += "video-stop" }
             override fun cleanupVideo() { events += "video-cleanup" }
-            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int) {
+            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Boolean {
                 events += "video-frame:$frameNumber"
+                return true
             }
         }
-        assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer))
+        repeat(5) { assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer)) }
         assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "rumble:0:1000:2000", "trigger-rumble:0:3000:4000", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))
+        assertEquals(5, events.count { it == "video-setup:${NativeMoonlightConnection.VIDEO_FORMAT_H264}:1280:720:60" })
+        assertEquals(5, events.count { it == "video-start" })
+        assertEquals(5, events.count { it == "video-stop" })
+        assertEquals(5, events.count { it == "video-cleanup" })
     }
 }

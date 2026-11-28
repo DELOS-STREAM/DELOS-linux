@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import java.nio.file.Files
 
 class FfmpegVideoDecoderTest {
-    @Test fun decodesLocallyGeneratedH264AndHevcThroughTheNativeRendererPath() {
+    @Test fun continuouslyDecodesAndDeliversMultiFrameH264AndHevcAcrossRepeatedDecoderLifecycles() {
         val directory = Files.createTempDirectory("delos-ffmpeg-decoder-test")
         try {
             for ((encoder, codec, output) in listOf(
@@ -19,7 +19,7 @@ class FfmpegVideoDecoderTest {
                 val sample = directory.resolve(output)
                 val command = mutableListOf(
                     "ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                    "testsrc=size=160x90:rate=12", "-frames:v", "6", "-an", "-pix_fmt", "yuv420p",
+                    "testsrc=size=160x90:rate=30", "-frames:v", "36", "-an", "-pix_fmt", "yuv420p",
                     "-c:v", encoder, "-threads", "1", "-preset", "ultrafast",
                 )
                 if (encoder == "libx265") command += listOf("-x265-params", "pools=1:frame-threads=1:wpp=0")
@@ -27,15 +27,18 @@ class FfmpegVideoDecoderTest {
                 val process = ProcessBuilder(command).redirectErrorStream(true).start()
                 val outputText = process.inputStream.bufferedReader().use { it.readText() }
                 assertEquals("Local $encoder sample generation failed: $outputText", 0, process.waitFor())
-                val decoded = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample))
-                val frames = Regex("frames=(\\d+)").find(decoded)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                assertTrue("$encoder output was not decoded: $decoded", frames >= 4)
-                assertTrue("Diagnostics must distinguish requested VA-API from active decoding: $decoded", decoded.contains("backend=requested=vaapi active="))
-                assertTrue("Decoded sample should contain non-black BGRA pixels", Regex("checksum=(?!0{16})[0-9a-f]{16}").containsMatchIn(decoded))
-                val software = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample), forceSoftware = true)
-                assertTrue("Explicit software fallback did not decode $encoder output: $software", software.contains("backend=requested=software active=software"))
-                val softwareFrames = Regex("frames=(\\d+)").find(software)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                assertTrue("Software output sample was not fully decoded: $software", softwareFrames >= 4)
+                repeat(3) { lifecycle ->
+                    val decoded = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample))
+                    assertTrue("$encoder output was not decoded in lifecycle $lifecycle: $decoded", decoded.contains("frames=36 "))
+                    assertTrue("Every decoded frame should reach the native presentation callback: $decoded", decoded.contains("delivered=36 dropped=0"))
+                    assertTrue("Decoder packet/frame diagnostics are missing: $decoded", decoded.contains("packets=") && decoded.contains("errors=0"))
+                    assertTrue("Diagnostics must distinguish requested VA-API from active decoding: $decoded", decoded.contains("backend=requested=vaapi active="))
+                    assertTrue("Decoded sample should contain non-black BGRA pixels", Regex("checksum=(?!0{16})[0-9a-f]{16}").containsMatchIn(decoded))
+
+                    val software = NativeMoonlightCore.videoSmoke(codec, Files.readAllBytes(sample), forceSoftware = true)
+                    assertTrue("Explicit software fallback did not decode $encoder output: $software", software.contains("backend=requested=software active=software"))
+                    assertTrue("Software decoder must deliver all frames and close cleanly: $software", software.contains("frames=36 delivered=36 dropped=0") && software.contains("errors=0"))
+                }
             }
         } finally {
             directory.toFile().deleteRecursively()

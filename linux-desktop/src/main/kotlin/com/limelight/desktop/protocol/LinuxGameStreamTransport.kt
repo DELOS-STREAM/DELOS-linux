@@ -356,9 +356,15 @@ class LinuxGameStreamTransport(
         val runningId = if (serverBusy) reportedCurrentGameId else 0
         val reportedCurrentGameUuid = extractXmlString(info, "currentgameuuid", false).orEmpty()
         val runningUuid = if (serverBusy) reportedCurrentGameUuid else ""
-        streamDiagnostic("session selection: host state=$serverState host currentgame=$reportedCurrentGameId activeId=$runningId selected appId=${app.id}")
-        val alreadyRunning = runningId != 0 || runningUuid.isNotBlank()
-        val selectedAppAlreadyRunning = alreadyRunning && (runningId == app.id || runningUuid == app.uuid)
+        streamDiagnostic("session selection: host state=$serverState host currentgame=$reportedCurrentGameId activeId=$runningId host currentgameuuid=${reportedCurrentGameUuid.ifBlank { "<missing>" }} selected appId=${app.id} selected appuuid=${app.uuid.ifBlank { "<missing>" }}")
+        // BUSY is authoritative even if this host omits currentgame/currentgameuuid.
+        // Treating an unidentified busy session as idle would send /launch while a
+        // different host application (for example Desktop) is still running.
+        val alreadyRunning = serverBusy
+        val selectedAppAlreadyRunning = alreadyRunning && (
+            runningId != 0 && runningId == app.id ||
+                runningUuid.isNotBlank() && app.uuid.isNotBlank() && runningUuid.equals(app.uuid, ignoreCase = true)
+            )
         if (alreadyRunning && !selectedAppAlreadyRunning) {
             if (existingGameAction == ExistingGameAction.ASK) {
                 streamDiagnostic("another host app is active; waiting for the user's Resume Existing or Quit Game and Launch choice")
@@ -379,6 +385,7 @@ class LinuxGameStreamTransport(
             }
         }
         val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
+        streamDiagnostic("session decision: /$verb selected appId=${app.id}; active app match=$selectedAppAlreadyRunning")
         streamDiagnostic("authenticated /$verb request started for appId=${app.id} (${app.name}) at $address:${requireHttpsPort()} using ${settings.width}x${settings.height}@${settings.framesPerSecond} H.264/HEVC settings")
         val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
         val remoteInputKeyId = SecureRandom().nextInt()

@@ -6,6 +6,42 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 15 preserves the Preview 14 decoder ownership fix and session-correlated
+  native/Compose presentation diagnostics. BUG-014 now treats any authenticated
+  `*_SERVER_BUSY` host state as an active session, even when `currentgame` and
+  `currentgameuuid` are absent. An exact selected app match resumes; a different
+  or unidentified active session requires a user decision. Confirmed switching
+  sends `/cancel`, refreshes authenticated serverinfo and launches only after
+  the host reports idle. Regression tests cover idle launch, matching resume,
+  different/unidentified busy sessions, cancellation and quit verification.
+  BUG-010 (sustained visible playback) and BUG-014 (correct physical game
+  selection) remain open pending testing on CachyOS.
+- Preview 14 investigates the native video failure using the provided CachyOS
+  cores. PID 379588 faulted on Moonlight's `VideoDec` thread inside
+  `av_hwframe_transfer_data()` while another thread was executing
+  `LiStopConnection()`. Moonlight calls the renderer stop callback before it
+  joins `VideoDec`; the prior Linux callback flushed the same FFmpeg context at
+  that point. Stop now blocks new submissions without flushing, and decoder
+  setup/submit/cleanup are serialized until Moonlight joins the video thread.
+  VA-API frames now try the read-map path used by Moonlight Qt before the
+  software-frame transfer fallback. These changes require Intel hardware and
+  sustained physical playback verification.
+- Preview 14 emits session-correlated counters every five seconds and at video
+  stop for received packet fragments, submitted decode units, decoded frames,
+  VA-API maps/transfers, JNI-delivered frames, dropped units/frames and errors.
+  The Compose surface separately reports delivered versus actually drawn frame
+  counts and logs its first Compose draw. This distinguishes decoder output
+  from screen rendering.
+- Core PID 607994 is separate from the video failure: GDB identified the main
+  launcher thread aborting in JDK 17 jpackage's `LinuxLauncherLib.cpp:dcon()`
+  unload hook, where its logger dispatches to a destroyed virtual sink. It is a
+  launcher shutdown fault; it does not account for the VideoDec transfer fault.
+- Preview 14 fixes active-app matching when `currentgameuuid` or an app UUID is
+  absent. A busy host resumes only an exact nonzero app ID match or an exact
+  nonempty UUID match; a different active app opens the Resume Existing / Quit
+  Game and Launch confirmation. Quit-and-launch rereads authenticated server
+  info after `/cancel` and launches only after the host reports idle. Disconnect
+  stays client-side; Quit Game is the explicit remote termination action.
 - The Arch package includes `delos-linux-diagnostics.sh`. It tees full Kotlin
   and native decoder stdout/stderr to an XDG state log, directs HotSpot fatal
   errors to a per-run `hs_err_pid` file, and records the application exit

@@ -719,7 +719,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         System.err.println("[DELOS stream] application activation from library: appId=${app.id} title=${app.name} host=${host.displayName}")
                         val settings = streamSettings.streamRequest()
                         System.err.println("[DELOS stream] requested ${settings.width}x${settings.height}@${settings.framesPerSecond}, ${settings.bitrateKbps} kbps, ${streamSettings.codec}; decoder=${streamSettings.decoder}")
-                        val renderer = FfmpegVideoRenderer()
+                        val streamSessionId = java.util.UUID.randomUUID().toString()
+                        val renderer = FfmpegVideoRenderer(streamSessionId)
                         streamRenderer?.cleanupVideo()
                         streamRenderer = renderer
                         streamStatus.value = "Starting ${app.name} on ${host.displayName}…"
@@ -752,7 +753,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 }
                                 hostLaunchAccepted = session.verb == "launch"
                                 System.err.println("[DELOS stream] authenticated /${session.verb} accepted for appId=${session.app.id} (${session.app.name}); passing server-returned session data to moonlight-common RTSP startup")
-                                val streamSessionId = java.util.UUID.randomUUID().toString()
                                 val listener = object : NativeConnectionListener {
                                     override fun onStageStarting(stage: Int) {
                                         val name = NativeMoonlightCore.stageName(stage)

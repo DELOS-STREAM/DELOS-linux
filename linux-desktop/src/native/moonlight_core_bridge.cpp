@@ -43,6 +43,7 @@ jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
+std::mutex g_video_decoder_mutex;
 std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
 std::mutex g_audio_renderer_mutex;
 FfmpegVideoSurface g_video_surface{};
@@ -53,6 +54,13 @@ int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
 std::string g_session_id = "unassigned";
 std::atomic<bool> g_first_video_frame_logged{false};
+std::atomic<uint64_t> g_video_packets_received{0};
+std::atomic<uint64_t> g_video_decode_units_submitted{0};
+std::atomic<uint64_t> g_video_decode_units_dropped{0};
+std::atomic<uint64_t> g_video_frames_delivered{0};
+std::atomic<uint64_t> g_video_frames_dropped{0};
+std::atomic<bool> g_video_accepting{false};
+std::chrono::steady_clock::time_point g_video_metrics_started;
 std::mutex g_input_mutex;
 std::set<std::pair<short, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
@@ -60,6 +68,28 @@ std::set<int> g_pressed_mouse_buttons;
 long long logTimestampMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+void logVideoCounters(const char* reason) {
+    const auto now = std::chrono::steady_clock::now();
+    const auto intervalMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - g_video_metrics_started).count();
+    FfmpegVideoDecoder::Diagnostics stats{};
+    if (g_video_decoder != nullptr) stats = g_video_decoder->diagnostics();
+    std::fprintf(stderr,
+        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu\n",
+        logTimestampMs(), g_session_id.c_str(), reason, static_cast<long long>(intervalMs),
+        static_cast<unsigned long long>(g_video_packets_received.load()),
+        static_cast<unsigned long long>(g_video_decode_units_submitted.load()),
+        static_cast<unsigned long long>(stats.framesDecoded),
+        static_cast<unsigned long long>(stats.hardwareMaps),
+        static_cast<unsigned long long>(stats.hardwareMapAttempts),
+        static_cast<unsigned long long>(stats.hardwareTransfers),
+        static_cast<unsigned long long>(stats.hardwareTransferAttempts),
+        static_cast<unsigned long long>(g_video_frames_delivered.load()),
+        static_cast<unsigned long long>(g_video_decode_units_dropped.load()),
+        static_cast<unsigned long long>(g_video_frames_dropped.load() + stats.droppedFrames),
+        static_cast<unsigned long long>(stats.errors));
+    g_video_metrics_started = now;
 }
 
 void releaseForwardedInput() {
@@ -185,19 +215,31 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
     surface = g_video_surface;
     return true;
 }
-void presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
-    if (g_renderer == nullptr || g_video_present == nullptr) return;
+bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
+    if (g_renderer == nullptr || g_video_present == nullptr) return false;
     bool detach;
     JNIEnv* env = callbackEnv(detach);
-    if (env == nullptr) return;
-    env->CallVoidMethod(g_renderer, g_video_present, slot, width, height, frameNumber,
+    if (env == nullptr) return false;
+    const jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_present, slot, width, height, frameNumber,
                         static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace);
+    const bool delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
     finishCallback(env, detach);
+    if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+    return delivered;
 }
 
 int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
+    std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
+    g_video_accepting.store(false, std::memory_order_release);
     g_first_video_frame_logged.store(false);
     g_video_decoder.reset();
+    g_video_packets_received.store(0);
+    g_video_decode_units_submitted.store(0);
+    g_video_decode_units_dropped.store(0);
+    g_video_frames_delivered.store(0);
+    g_video_frames_dropped.store(0);
+    g_video_metrics_started = std::chrono::steady_clock::now();
     g_video_format = format;
     g_video_rate = rate;
     FfmpegVideoSurface surface;
@@ -207,7 +249,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
             return setupVideoSurface(frameWidth, frameHeight, target);
         },
         [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
-            presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
+            return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
         });
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder)) {
         const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
@@ -231,21 +273,45 @@ void rendererVoid(jmethodID method) {
     env->CallVoidMethod(g_renderer, method);
     finishCallback(env, detach);
 }
-void cbVideoStart() { rendererVoid(g_video_start); }
+void cbVideoStart() {
+    std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
+    g_video_accepting.store(true, std::memory_order_release);
+    rendererVoid(g_video_start);
+}
 void cbVideoStop() {
-    if (g_video_decoder != nullptr) g_video_decoder->flush();
+    // Moonlight invokes stop() before interrupting and joining VideoDec. A
+    // flush here would race avcodec_receive_frame/av_hwframe_transfer_data in
+    // submitDecodeUnit. Keep the decoder alive until cleanup(), which occurs
+    // after Moonlight has joined its decoder thread.
+    {
+        std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
+        g_video_accepting.store(false, std::memory_order_release);
+        logVideoCounters("final-stop");
+    }
     rendererVoid(g_video_stop);
 }
 void cbVideoCleanup() {
-    g_video_decoder.reset();
-    g_video_surface = {};
-    g_surface_width = 0;
-    g_surface_height = 0;
+    {
+        std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
+        g_video_accepting.store(false, std::memory_order_release);
+        g_video_decoder.reset();
+        g_video_surface = {};
+        g_surface_width = 0;
+        g_surface_height = 0;
+    }
     rendererVoid(g_video_cleanup);
 }
 
 int cbVideoSubmit(PDECODE_UNIT unit) {
-    if (g_video_decoder == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) return DR_NEED_IDR;
+    std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
+    if (!g_video_accepting.load(std::memory_order_acquire) || g_video_decoder == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) {
+        g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
+        return DR_NEED_IDR;
+    }
+    g_video_decode_units_submitted.fetch_add(1, std::memory_order_relaxed);
+    for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
+        g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
+    }
     int result;
     if (unit->bufferList != nullptr && unit->bufferList->next == nullptr && unit->bufferList->data != nullptr &&
         unit->bufferList->length == unit->fullLength) {
@@ -268,6 +334,10 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
                      logTimestampMs(), g_session_id.c_str(),
                      g_surface_width, g_surface_height, g_video_decoder->backendName().c_str());
+    }
+    if (result != DR_OK) g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
+    if (std::chrono::steady_clock::now() - g_video_metrics_started >= std::chrono::seconds(5)) {
+        logVideoCounters("periodic");
     }
     return result;
 }
@@ -355,7 +425,7 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
-    g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)V");
+    g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)Z");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
     if (env->ExceptionCheck() || g_stage_starting == nullptr || g_stage_complete == nullptr || g_stage_failed == nullptr ||
@@ -472,14 +542,15 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
             for (int slot = 0; slot < 3; ++slot) surface.pixels[slot] = reinterpret_cast<uintptr_t>(pixels[slot].data());
             return true;
         },
-        [&](int slot, int, int, int, int64_t, bool, int) {
-            if (slot < 0 || slot >= 3) return;
+        [&](int slot, int, int, int, int64_t, bool, int) -> bool {
+            if (slot < 0 || slot >= 3) return false;
             const auto& data = pixels[slot];
             const size_t stride = std::max<size_t>(1, data.size() / 4096);
             for (size_t index = 0; index < data.size(); index += stride) {
                 checksum = (checksum ^ data[index]) * 1099511628211ULL;
                 if (data[index] != 0) nonBlack = true;
             }
+            return true;
         });
     if (!decoder.open(codec, 320, 180, forceSoftware != JNI_TRUE)) return nullptr;
     const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
@@ -518,9 +589,19 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     av_parser_close(parser);
     avcodec_free_context(&parserContext);
     if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || !nonBlack) return nullptr;
-    char result[192]{};
-    std::snprintf(result, sizeof(result), "backend=%s frames=%d size=%dx%d checksum=%016llx",
-                  decoder.backendName().c_str(), decoder.decodedFrameCount(), imageWidth, imageHeight,
+    const auto& stats = decoder.diagnostics();
+    char result[384]{};
+    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d checksum=%016llx",
+                  decoder.backendName().c_str(), decoder.decodedFrameCount(),
+                  static_cast<unsigned long long>(stats.framesDelivered),
+                  static_cast<unsigned long long>(stats.droppedFrames),
+                  static_cast<unsigned long long>(stats.packetsSubmitted),
+                  static_cast<unsigned long long>(stats.hardwareMaps),
+                  static_cast<unsigned long long>(stats.hardwareMapAttempts),
+                  static_cast<unsigned long long>(stats.hardwareTransfers),
+                  static_cast<unsigned long long>(stats.hardwareTransferAttempts),
+                  static_cast<unsigned long long>(stats.errors),
+                  imageWidth, imageHeight,
                   static_cast<unsigned long long>(checksum));
     return env->NewStringUTF(result);
 }

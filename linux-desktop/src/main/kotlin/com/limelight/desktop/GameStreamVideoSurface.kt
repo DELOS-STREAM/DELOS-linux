@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
@@ -23,6 +24,7 @@ import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.tpx
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.input.VideoPointerMapper
+import kotlinx.coroutines.delay
 
 /** Full-window video surface. `Fit` preserves source aspect ratio and letterboxes against black. */
 @Composable
@@ -34,6 +36,15 @@ fun GameStreamVideoSurface(
     onMouseScroll: (Int) -> Unit = {},
 ) {
     val frame by renderer.frame.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(renderer) {
+        while (true) {
+            delay(5_000)
+            renderer.logRenderCounters()
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(renderer) {
+        onDispose { renderer.logRenderCounters() }
+    }
     var viewSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
     var previousButtons by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val latestFrame by androidx.compose.runtime.rememberUpdatedState(frame)
@@ -90,7 +101,10 @@ fun GameStreamVideoSurface(
             Image(
                 bitmap = frame!!.image,
                 contentDescription = "DELOS game stream",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().drawWithContent {
+                    drawContent()
+                    frame?.let(renderer::recordComposeDraw)
+                },
                 contentScale = ContentScale.Fit,
             )
         }

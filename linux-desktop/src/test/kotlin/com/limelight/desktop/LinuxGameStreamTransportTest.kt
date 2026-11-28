@@ -399,6 +399,9 @@ class LinuxGameStreamTransportTest {
         val stopAllowed = java.util.concurrent.atomic.AtomicBoolean(true)
         val quitAccepted = java.util.concurrent.atomic.AtomicBoolean(true)
         val runningAppId = AtomicInteger(0)
+        val forcedServerState = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val serverInfoRequests = AtomicInteger(0)
+        val runningIdAtLaunch = java.util.concurrent.CopyOnWriteArrayList<Int>()
         val boxArtRequests = AtomicInteger()
         val boxArtAuthenticated = java.util.concurrent.atomic.AtomicBoolean(false)
         val hostBoxArt = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())
@@ -409,14 +412,18 @@ class LinuxGameStreamTransportTest {
         }
         val serverInfo = { port: Int ->
             val current = runningAppId.get()
-            "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><GfeVersion>3.28.0</GfeVersion><ServerCodecModeSupport>16843009</ServerCodecModeSupport><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus><state>${if (current == 0) "ONLINE" else "APP_SERVER_BUSY"}</state><currentgame>$current</currentgame><currentgameuuid>${if (current == 42) "game-uuid" else ""}</currentgameuuid></root>"
+            val currentGameFields = if (forcedServerState.get() == "SUNSHINE_SERVER_BUSY" && current == 0) "" else
+                "<currentgame>$current</currentgame><currentgameuuid>${if (current == 42) "game-uuid" else ""}</currentgameuuid>"
+            "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><GfeVersion>3.28.0</GfeVersion><ServerCodecModeSupport>16843009</ServerCodecModeSupport><HttpsPort>$port</HttpsPort><PairStatus>1</PairStatus><state>${forcedServerState.get() ?: if (current == 0) "ONLINE" else "APP_SERVER_BUSY"}</state>$currentGameFields</root>"
         }
         http.createContext("/serverinfo") { exchange ->
+            serverInfoRequests.incrementAndGet()
             val body = serverInfo(https.address.port).toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
         https.createContext("/serverinfo") { exchange ->
+            serverInfoRequests.incrementAndGet()
             val body = serverInfo(https.address.port).toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -436,6 +443,7 @@ class LinuxGameStreamTransportTest {
         }
         https.createContext("/launch") { exchange ->
             launchCount.incrementAndGet()
+            runningIdAtLaunch += runningAppId.get()
             launchRequest.set(exchange.requestURI.toString())
             if (timeOutNextLaunch.compareAndSet(true, false)) {
                 if (activateAppOnTimeout.get()) runningAppId.set(42)
@@ -505,15 +513,41 @@ class LinuxGameStreamTransportTest {
             assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(), "").verb)
             assertTrue(resumeRequest.get().contains("appid=42"))
             runningAppId.set(99)
+            val activeAppWithoutUuid = app.copy(id = 99, uuid = "")
+            assertEquals("A busy host resumes the exact current app ID even if currentgameuuid is absent",
+                "resume", client.prepareSession(activeAppWithoutUuid, LinuxStreamRequest(), "").verb)
+            assertTrue(resumeRequest.get().contains("appid=99"))
+            // A BUSY host must never be treated as idle just because the server
+            // did not identify its active app. Require an explicit user choice;
+            // the UI can offer Quit Game and Launch but cannot safely resume it.
+            runningAppId.set(0)
+            forcedServerState.set("SUNSHINE_SERVER_BUSY")
+            val unidentifiedBusySession = assertThrows(LinuxGameStreamTransport.ExistingGameConflictException::class.java) {
+                client.prepareSession(app, LinuxStreamRequest(), "")
+            }
+            assertEquals(0, unidentifiedBusySession.currentGameId)
+            assertEquals("A BUSY host with missing currentgame must not launch or resume automatically", 1, launchCount.get())
+            assertEquals("An unidentified BUSY app must not receive a speculative /resume", 2, resumeCount.get())
+            forcedServerState.set(null)
+            runningAppId.set(99)
+            val appWithoutUuid = app.copy(id = 43, uuid = "")
+            val missingUuidSwitch = assertThrows(LinuxGameStreamTransport.ExistingGameConflictException::class.java) {
+                client.prepareSession(appWithoutUuid, LinuxStreamRequest(), "")
+            }
+            assertEquals("A missing currentgameuuid cannot make an unrelated selected app look active", 99, missingUuidSwitch.currentGameId)
+            assertEquals("A missing UUID must not silently send resume", 2, resumeCount.get())
             val cancelledSwitch = assertThrows(LinuxGameStreamTransport.ExistingGameConflictException::class.java) {
                 client.prepareSession(app, LinuxStreamRequest(), "")
             }
             assertEquals(99, cancelledSwitch.currentGameId)
             assertEquals("A declined switch must not quit the current host app", 0, cancelCount.get())
             assertEquals("A declined switch must not launch the newly selected app", 1, launchCount.get())
+            val serverInfoBeforeConfirmedSwitch = serverInfoRequests.get()
             assertEquals("launch", client.prepareSession(app, LinuxStreamRequest(), "",
                 LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH).verb)
             assertEquals(1, cancelCount.get())
+            assertEquals("Quit-and-launch refreshes serverinfo before and after cancel", serverInfoBeforeConfirmedSwitch + 2, serverInfoRequests.get())
+            assertEquals("The selected app is launched only after fresh host state is idle", 0, runningIdAtLaunch.last())
             runningAppId.set(99)
             quitAccepted.set(false)
             assertThrows(java.io.IOException::class.java) {
@@ -533,14 +567,16 @@ class LinuxGameStreamTransportTest {
             val recovered = client.prepareSession(app, LinuxStreamRequest(), "")
             assertEquals("resume", recovered.verb)
             assertEquals("The timed-out launch is not repeated", 3, launchCount.get())
-            assertEquals("The host-state check safely recovers with resume", 2, resumeCount.get())
+            assertEquals("The host-state check safely recovers with resume", 3, resumeCount.get())
             runningAppId.set(0)
             activateAppOnTimeout.set(false)
             timeOutNextLaunch.set(true)
             assertThrows(SocketTimeoutException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
             assertEquals("An idle host after timeout does not receive another launch", 4, launchCount.get())
-            assertEquals("No resume is sent unless the host confirms the app is active", 2, resumeCount.get())
+            assertEquals("No resume is sent unless the host confirms the app is active", 3, resumeCount.get())
             stopAllowed.set(true)
+            assertThrows(IllegalStateException::class.java) { client.quitGame() }
+            assertEquals("Quit Game on an idle host must not send /cancel", 3, cancelCount.get())
             runningAppId.set(42)
             client.quitGame()
             assertEquals("Explicit Quit Game verifies the host is idle before returning", 0, runningAppId.get())

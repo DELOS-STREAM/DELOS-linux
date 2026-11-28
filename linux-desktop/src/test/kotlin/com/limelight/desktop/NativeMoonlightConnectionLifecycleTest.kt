@@ -42,7 +42,7 @@ class NativeMoonlightConnectionLifecycleTest {
             override fun startVideo() = Unit
             override fun stopVideo() = Unit
             override fun cleanupVideo() = Unit
-            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int) = Unit
+            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int) = true
         }
         val connection = NativeMoonlightConnection(session, sessionId = sessionId, listener = listener, renderer = renderer)
 

@@ -6,13 +6,17 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-28)
 
-Preview 12 is built on the previous clean `linux-native` release. The user
-physically confirmed pinned HTTPS and RTSP worked reliably in tested sessions,
-and that the two observed sessions ended only after explicit Disconnect and
-Exit DELOS actions. BUG-014's launch/resume decision and game-switch confirmation
-are implemented and covered locally; the changed flow awaits physical
-verification. The prior session's 1080p VA-API first-frame log is user-reported,
-not a new hardware test in this build session.
+Preview 15 is built from the Preview 14 source changes and includes the BUG-014
+busy-session fix, decoder lifetime changes and native/Compose presentation
+diagnostics. The Arch package is version `1.3.3.preview-15`; it has not been
+installed. BUG-010 and BUG-014 remain open until sustained video and correct
+game selection are physically verified on CachyOS.
+The user confirmed both tested sessions completed RTSP, native connection
+startup, Opus initialization and first-frame VA-API H.264 decoding, then ended
+only through explicit Disconnect or Exit DELOS. Continuous visible playback
+has not been verified; BUG-010 remains open. This environment has no `/dev/dri`,
+so software samples and code paths can be tested here, but Intel VA-API changes
+require another physical run.
 
 BUG-010 investigation: the exact shutdown message is emitted by
 `NativeMoonlightConnection.close()`. Its callers are deliberate Disconnect,
@@ -44,11 +48,39 @@ shutdown reason/caller trace to stderr; the script preserves those messages and
 records the process exit status. HotSpot error reports and core dumps remain
 diagnostic artifacts and are not committed.
 
-During release verification on this workstation, an existing HotSpot report
-(`hs_err_pid379588.log`) recorded a SIGSEGV in `libavutil.so.61`. It predates
-the diagnostic launcher and does not establish whether the failure occurred
-during streaming or shutdown. It is preserved locally but ignored by Git; BUG-010
-remains open until the updated build is physically streamed on CachyOS.
+GDB inspection of the physical core dumps identifies two distinct failures.
+PID 607994 aborted in the JDK 17 jpackage launcher unload function
+`LinuxLauncherLib.cpp:dcon()`: its global logger dispatched to a pure virtual
+sink after that sink was destroyed. PID 379588's `VideoDec` thread faulted in
+`av_hwframe_transfer_data()` while a separate thread was in `LiStopConnection()`.
+The `VideoDec`/`LiStopConnection` overlap exposed that our stop callback flushed
+the decoder before Moonlight interrupted and joined `VideoDec`. The older
+HotSpot report `hs_err_pid379588.log` records the same libavutil fault and is
+ignored by Git. Preview 14 removes that concurrent flush, serializes decoder
+access, and follows Moonlight Qt's VA-API read-map-first strategy. Hardware
+stability remains unverified until sustained CachyOS playback.
+
+Preview 14 also corrects active-app matching when `currentgameuuid` or an app
+UUID is absent. A busy host resumes only the selected running ID or a nonempty
+matching UUID; a different active app uses the existing confirmation screen.
+Follow-up BUG-014 state handling closes the remaining unsafe case: BUSY with
+missing/zero app identity is not treated as idle and cannot trigger `/launch`.
+It raises the same explicit switch decision; because the active app cannot be
+identified, the UI allows confirmed Quit Game and Launch but does not offer an
+unsafe guessed `/resume`. Disconnect still closes only the client stream, while
+Quit Game sends `/cancel` and verifies a fresh authenticated serverinfo is idle.
+The Android implementation and Moonlight Qt were reviewed: Android gates
+`currentgame` on `_SERVER_BUSY` and offers quit-and-start/resume-other choices
+in its game menu; Qt uses the same busy-state currentgame rule. Linux keeps this
+explicit confirmation and checks fresh pinned serverinfo after the user
+confirms `/cancel` before sending `/launch`.
+
+The FFmpeg bridge logs five-second and final-stop counters correlated with the
+native session ID: received packet fragments, submitted decode units, decoded
+frames, VA-API maps and transfers, JNI-delivered frames, dropped units and
+frames, and errors. Compose separately logs frames delivered to the renderer
+versus frames drawn by its `Image` draw callback, including the first draw.
+This distinguishes decoder output from screen rendering.
 
 Preview 8 adds direct activation of each real host app, pinned-MTLS host box-art
 retrieval/cache, 1080p60 H.264/20 Mbps defaults, authenticated existing-session
@@ -649,6 +681,10 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 11 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-11`. Tar SHA-256 `6246079efe3f9c615fd2a650b483d5a27e6fbedd161077c78cdaafa673c9ad49`; Arch package SHA-256 `c3ffc6adde403f0c5c69db802936b0587b47120c3b1ad9f218bd20a6c261bf82`; both checksum sidecars verified. Package was not installed. |
 | Preview 12 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-12`. Final tar SHA-256 `f06b6f1382ff101dd09b3be9e1c781d8e7d15f62834e00af1ad55cef08a9dd16`; Arch package SHA-256 `c785959829c2edc0c3621f538857caa935ec3fadd4184a4fd713e6b41a70dd49`; both checksum sidecars verified. Package was not installed. |
 | Preview 12 diagnostic rebuild, Arch revision 13 | PASS: forced native bridge rebuild, `test jar`, `createDistributable writeLinuxTarChecksum`, and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-13`. Packaged diagnostic launcher is executable. Embedded bridge SHA-256 matches rebuilt `libdelos-core-bridge.so` (`12f2df463074f22364a05b7432143096ed572c1f66964f3864f44ad684f3b5e8`); SDL bridge also matches. Tar SHA-256 `4819b2bc6aefdc968dea673f1263275782e439797a5241dd8c00c87cfec54f5c`; Arch package SHA-256 `bf8b977cdcf5b98ac87240eb5baf9600770a1dcd582ffee56277860c40a7bf6e`; generated checksum sidecars match. Package was not installed. |
+| `./linux-desktop/gradlew clean test jar --console=plain --no-daemon --max-workers=1` Preview 15 | PASS: clean rebuild including both native adapters; 104 tests, 0 failures/errors/skips. Coverage includes exactly 36 decoded and delivered H.264/HEVC frames across repeated decoder lifecycles, 8 renderer present/draw/stop/cleanup cycles, 5 native callback lifecycle repetitions, idle launch, matching resume, different-app confirmation, BUSY host with omitted currentgame fields, rejected quit, and fresh authenticated state verification before launch |
+| `coredumpctl info/debug 607994` | PASS: identified SIGABRT in JDK 17 `libapplauncher.so` unload hook `LinuxLauncherLib.cpp:dcon()`; main launcher thread calls `Logger::log()` after the logger sink's lifetime ends. Separate from video decode. |
+| `coredumpctl info/debug 379588` | PASS: `VideoDec` TID 381656 faulted inside `av_hwframe_transfer_data()` from `convertDecodedFrame()` while another thread was in `LiStopConnection()`/`stopVideoStream()`. The earlier HotSpot report has matching `libavutil.so.61` frames. This evidence led to serialized decoder access and removal of the pre-join FFmpeg flush. |
+| Preview 15 desktop distribution and Arch package | PASS: `pacman -Qip` reports `1.3.3.preview-15`; diagnostic launcher is packaged executable. Rebuilt `libdelos-core-bridge.so` SHA-256 `e8aa3433b14f2529ce1a83494180b096aa8e7d5ec4267136886dce0d8390283c`, matching the app JAR and distributable JAR resources byte-for-byte; SDL bridge SHA-256 `27314bd0112091432e9e6ec2815e5379ea9423ed514a6c5d4b1f7d86be75473a`. Portable tar SHA-256 `e93b6a5fa435fed9fa565d28d6c7eac0e420ba9abec7cc20e485c249b8004c02`; Arch package SHA-256 `3c820255d60107fc7ef30fb5a303e61b529249f3676adf7f929fb00074c1cbdb`; package checksum sidecar verified. Not installed. |
 | Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
 | Preview 10 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-10`; Arch package SHA-256 `a0dd37588dd74f60cb1553abd58a274d5b49fc8767ee4e568f8a039f6590be77` and portable tar SHA-256 `c5d5af1a21640b237e3396224451c54bdcf25cc6d6f3c4dbb9000ec0dae69df6` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
@@ -715,8 +751,9 @@ behavior and isolated preview storage.
   reliable in tested sessions, with first video frames decoded; sustained
   gameplay and audio/input quality remain to be checked. BUG-013's duplicate
   serverinfo and HTTP transport differences have been fixed and live-tested.
-  Preview 12 changes the different-running-app flow and awaits physical
-  verification.
+  Preview 15's BUG-014 fix treats BUSY with omitted app identity as
+  an active unknown session; source-level transition tests pass, but the rebuilt
+  package still needs physical verification against Lees-Pc.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;
@@ -758,10 +795,11 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Install Preview 12 manually on the physical CachyOS machine and verify the
-   launch/resume/switch choices and appasset coordination during sustained
-   1080p60 gameplay; capture the
-   timestamped session/first-frame/shutdown logs.
+1. Rebuild/install the follow-up package on the physical CachyOS machine and
+   verify idle launch, matching resume, different-app confirmation, BUSY with
+   unknown app identity, Disconnect preserving the host app, and confirmed
+   Quit Game followed by idle verification. Capture timestamped diagnostics
+   during sustained 1080p60 gameplay.
 2. Keep BUG-005/006/007 open until each issue is checked against its acceptance
    criteria and physical behavior; BUG-010/011/012 need live confirmation.
 3. Verify 1080p60 H.264 video, audio, Xbox input, session stability and clean

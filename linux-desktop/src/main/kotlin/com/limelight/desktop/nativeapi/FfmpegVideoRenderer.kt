@@ -18,10 +18,15 @@ data class PresentedVideoFrame(
     val presentationTimeUs: Long,
     val hdr: Boolean,
     val colorSpace: Int,
+    val presentationId: Long,
 )
 
+data class VideoRenderCounters(val delivered: Long, val composeDrawn: Long, val dropped: Long, val latestFrameNumber: Int?)
+
 /** Triple-buffered Skia raster target for FFmpeg's BGRA output. Native audio is decoded and played separately. */
-class FfmpegVideoRenderer : NativeStreamRenderer {
+class FfmpegVideoRenderer(
+    val sessionId: String = java.util.UUID.randomUUID().toString(),
+) : NativeStreamRenderer {
     private data class Slot(val bitmap: Bitmap, val image: ImageBitmap)
 
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
@@ -29,6 +34,11 @@ class FfmpegVideoRenderer : NativeStreamRenderer {
     private var slots: List<Slot> = emptyList()
     private var rowBytes = 0
     @Volatile private var running = false
+    private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
+    private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()
+    private val composeDrawnFrames = java.util.concurrent.atomic.AtomicLong()
+    private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
+    private val lastDrawnPresentation = java.util.concurrent.atomic.AtomicLong(-1)
 
     /** Allocates Skia-owned pixel memory; JNI/FFmpeg writes into these addresses without a frame copy. */
     @Synchronized
@@ -80,7 +90,9 @@ class FfmpegVideoRenderer : NativeStreamRenderer {
         return try { pixmap.addr } finally { pixmap.close() }
     }
 
+    @Synchronized
     override fun startVideo() { running = true }
+    @Synchronized
     override fun stopVideo() { running = false }
 
     @Synchronized
@@ -92,13 +104,43 @@ class FfmpegVideoRenderer : NativeStreamRenderer {
         rowBytes = 0
     }
 
+    @Synchronized
     override fun onVideoFramePresented(
         slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int,
-    ) {
-        if (!running || slot !in slots.indices) return
+    ): Boolean {
+        if (!running || slot !in slots.indices) {
+            droppedFrames.incrementAndGet()
+            return false
+        }
         val target = slots[slot]
         target.bitmap.notifyPixelsChanged()
-        mutableFrame.value = PresentedVideoFrame(target.image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace)
+        val presentationId = presentationSequence.incrementAndGet()
+        mutableFrame.value = PresentedVideoFrame(target.image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId)
+        deliveredFrames.incrementAndGet()
+        return true
+    }
+
+    fun recordComposeDraw(frame: PresentedVideoFrame) {
+        while (true) {
+            val previous = lastDrawnPresentation.get()
+            if (frame.presentationId <= previous) return
+            if (lastDrawnPresentation.compareAndSet(previous, frame.presentationId)) {
+                composeDrawnFrames.incrementAndGet()
+                if (previous < 0) {
+                    System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first frame drawn by Compose: ${frame.width}x${frame.height} frame=${frame.frameNumber}")
+                }
+                return
+            }
+        }
+    }
+
+    fun renderCounters(): VideoRenderCounters = VideoRenderCounters(
+        deliveredFrames.get(), composeDrawnFrames.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
+    )
+
+    fun logRenderCounters() {
+        val counters = renderCounters()
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawnFrames=${counters.composeDrawn} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"}")
     }
 
 }

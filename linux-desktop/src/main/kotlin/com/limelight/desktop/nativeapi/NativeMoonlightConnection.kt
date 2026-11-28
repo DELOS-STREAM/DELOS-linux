@@ -26,7 +26,7 @@ interface NativeStreamRenderer {
     fun startVideo()
     fun stopVideo()
     fun cleanupVideo()
-    fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int)
+    fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Boolean
 }
 
 /**

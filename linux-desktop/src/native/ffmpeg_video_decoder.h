@@ -16,8 +16,20 @@ class FfmpegVideoDecoder {
 public:
     struct Impl;
     using SurfaceProvider = std::function<bool(int width, int height, FfmpegVideoSurface& surface)>;
-    using FramePresented = std::function<void(int slot, int width, int height, int frameNumber,
+    using FramePresented = std::function<bool(int slot, int width, int height, int frameNumber,
                                                int64_t presentationTimeUs, bool hdr, int colorSpace)>;
+
+    struct Diagnostics {
+        uint64_t packetsSubmitted = 0;
+        uint64_t framesDecoded = 0;
+        uint64_t hardwareMapAttempts = 0;
+        uint64_t hardwareMaps = 0;
+        uint64_t hardwareTransferAttempts = 0;
+        uint64_t hardwareTransfers = 0;
+        uint64_t errors = 0;
+        uint64_t droppedFrames = 0;
+        uint64_t framesDelivered = 0;
+    };
 
     FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented);
     ~FfmpegVideoDecoder();
@@ -33,6 +45,7 @@ public:
     bool usingHardware() const;
     const std::string& backendName() const { return backend; }
     int decodedFrameCount() const { return framesDecoded; }
+    const Diagnostics& diagnostics() const { return stats; }
 
 private:
     Impl* impl = nullptr;
@@ -42,4 +55,5 @@ private:
     bool hardwareActive = false;
     bool hardwareRequested = false;
     int framesDecoded = 0;
+    Diagnostics stats;
 };
