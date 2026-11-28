@@ -163,8 +163,54 @@ fun main(args: Array<String>) {
         } finally { discovery.close() }
         return
     }
+    if (args.firstOrNull() == "--transport-diagnostics") {
+        require(args.size == 2) { "Usage: --transport-diagnostics REQUEST_COUNT (uses the saved Lees-Pc pairing)" }
+        val requestCount = args[1].toInt().also { require(it in 20..100) { "Request count must be 20..100" } }
+        System.setProperty("delos.transport.traceConnections", "true")
+        val host = LinuxKnownHostStore().load().firstOrNull { it.displayName.equals("Lees-Pc", ignoreCase = true) }
+            ?: error("No saved Lees-Pc host was found; diagnostics will not create or replace pairing data")
+        val certificate = LinuxHostCertificateStore().load(host)
+            ?: error("The saved Lees-Pc certificate pin is unavailable; diagnostics will not pair or replace it")
+        val identity = LinuxClientIdentity()
+        val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, identity,
+            pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort)
+        try {
+            var successes = 0
+            repeat(requestCount) { index ->
+                val started = System.nanoTime()
+                try {
+                    val xml = transport.serverInfo()
+                    val paired = transport.extractXmlString(xml, "PairStatus", false) == "1"
+                    check(paired) { "Pinned HTTPS did not confirm this saved client identity as paired" }
+                    successes++
+                    println("[DELOS transport diagnostic] serverinfo ${index + 1}/$requestCount OK ${(System.nanoTime() - started) / 1_000_000} ms PairStatus=1")
+                } catch (failure: Exception) {
+                    println("[DELOS transport diagnostic] serverinfo ${index + 1}/$requestCount FAILED ${(System.nanoTime() - started) / 1_000_000} ms: ${failure.message ?: failure.javaClass.simpleName}")
+                }
+            }
+            check(successes > 0) { "No authenticated serverinfo request succeeded; applist/artwork were not attempted" }
+            if (successes != requestCount) {
+                val started = System.nanoTime()
+                transport.serverInfo()
+                println("[DELOS transport diagnostic] authenticated serverinfo recovery ${(System.nanoTime() - started) / 1_000_000} ms")
+            }
+            val listStarted = System.nanoTime()
+            val apps = transport.appList()
+            println("[DELOS transport diagnostic] authenticated applist OK ${(System.nanoTime() - listStarted) / 1_000_000} ms; ${apps.size} application(s)")
+            val app = apps.firstOrNull { it.name.contains("Cemu", ignoreCase = true) } ?: apps.firstOrNull()
+            if (app == null) {
+                println("[DELOS transport diagnostic] artwork skipped: host returned no applications")
+            } else {
+                val artStarted = System.nanoTime()
+                val bytes = transport.appBoxArt(app)
+                println("[DELOS transport diagnostic] authenticated artwork OK ${(System.nanoTime() - artStarted) / 1_000_000} ms; appId=${app.id}; ${bytes.size} bytes")
+            }
+            println("[DELOS transport diagnostic] sequential serverinfo success=$successes/$requestCount; existing paired identity and pinned host certificate were used")
+        } finally { transport.close() }
+        return
+    }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke --transport-diagnostics COUNT")
         return
     }
     var options = DesktopOptions.parse(args)
@@ -678,7 +724,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     host.addresses.first(), host.port, LinuxClientIdentity(),
                                     pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
                                 ).use { transport ->
-                                    transport.serverInfo()
                                     transport.cancelSession()
                                 }
                             }
@@ -694,7 +739,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         pinnedServerCertificate = hostCertificates.load(host), initialHttpsPort = host.httpsPort)
                                     try {
                                         transport.setServerCert(checkNotNull(hostCertificates.load(host)) { "Pair with this host before launching an app" })
-                                        transport.serverInfo()
                                         transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters)
                                     } finally { transport.close() }
                                 }

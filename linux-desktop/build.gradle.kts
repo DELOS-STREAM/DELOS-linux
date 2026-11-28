@@ -60,6 +60,8 @@ dependencies {
     implementation("org.jmdns:jmdns:3.6.5")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
+    // Keep Linux on the same HTTP implementation and protocol behavior as Android NvHTTP.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("xmlpull:xmlpull:1.1.3.1")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")

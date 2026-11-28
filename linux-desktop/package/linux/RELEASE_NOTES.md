@@ -6,6 +6,19 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 11 addresses BUG-013 after auditing Linux networking against the
+  original Android `NvHTTP`. Both now use OkHttp 5.5.1, the same paired client
+  certificate, exact host-certificate pin, no-proxy setting, short-lived
+  connection-pool policy, per-request timeouts, and fully closed response
+  bodies. The launch UI no longer performs a redundant authenticated
+  `/serverinfo` immediately before `prepareSession()` performs the required
+  single host-state check. A diagnostic mode tests repeated authenticated
+  requests without logging credentials. On Lees-Pc, 20/20 sequential pinned
+  HTTPS serverinfo requests succeeded (first 360 ms, subsequent 61–93 ms),
+  followed by the real 16-app authenticated library and Cemu artwork (1,673,259
+  bytes). Each request used a new HTTP/1.1 connection, consistent with the
+  Android client's zero-idle-connection policy. This verifies GameStream HTTP
+  transport only; a sustained game session still requires physical gameplay.
 - Preview 10 fixes BUG-011/BUG-012 launch traffic contention and timeout
   handling. Discovery probes are quiesced before session setup; background box
   art is capped at two global downloads and paused/preempted for the selected

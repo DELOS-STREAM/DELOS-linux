@@ -14,11 +14,8 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.xmlpull.v1.XmlPullParserException
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.net.Proxy
-import java.net.URI
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
-import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -39,10 +36,18 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
 import java.util.UUID
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.Connection
+import okhttp3.ConnectionPool
+import okhttp3.EventListener
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import javax.net.ssl.HostnameVerifier
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
@@ -145,10 +150,27 @@ class LinuxGameStreamTransport(
     @Volatile private var httpsPort: Int = initialHttpsPort
     @Volatile private var hostReportsPaired: Boolean = false
     @Volatile private var serverInfoAuthenticated: Boolean = false
-    @Volatile private var activeConnection: HttpURLConnection? = null
+    @Volatile private var activeCall: Call? = null
     @Volatile private var closed = false
     private val connectionLock = Any()
     private val requestLock = ReentrantLock()
+    private val observedConnections: MutableSet<Connection> = Collections.newSetFromMap(IdentityHashMap())
+    private val httpClient = OkHttpClient.Builder()
+        // Match NvHTTP's pool policy: keep no idle sockets, avoiding stale host-side sessions.
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
+        .proxy(java.net.Proxy.NO_PROXY)
+        .fastFallback(false)
+        .eventListenerFactory {
+            object : EventListener() {
+                override fun connectionAcquired(call: Call, connection: Connection) {
+                    if (java.lang.Boolean.getBoolean("delos.transport.traceConnections")) {
+                        val reused = synchronized(observedConnections) { !observedConnections.add(connection) }
+                        diagnostic("HTTP connection acquired ${if (reused) "reused" else "new"}; protocol=${connection.protocol()}, peer=${connection.socket().remoteSocketAddress}")
+                    }
+                }
+            }
+        }
+        .build()
 
     init {
         require(httpPort in 1..65535)
@@ -447,7 +469,7 @@ class LinuxGameStreamTransport(
     override fun close() {
         synchronized(connectionLock) {
             closed = true
-            activeConnection?.disconnect()
+            activeCall?.cancel()
         }
     }
 
@@ -465,42 +487,51 @@ class LinuxGameStreamTransport(
 
     private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
                                     maxResponseBytes: Int, connectTimeoutMs: Int): ByteArray {
-        val query = buildList {
-            if (!arguments.isNullOrEmpty()) add(arguments)
-            add("devicename=${encode(deviceName)}")
-            add("uniqueid=${identity.uniqueId}")
-            add("uuid=${UUID.randomUUID()}")
-        }.joinToString("&")
-        val uri = URI(scheme, null, address, port, "/$path", query, null)
-        val connection = uri.toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-        connection.connectTimeout = connectTimeoutMs
-        connection.readTimeout = readTimeoutMs
-        connection.instanceFollowRedirects = false
-        connection.setRequestProperty("Connection", "close")
-        if (connection is HttpsURLConnection) {
-            val pinned = checkNotNull(serverCertificate) { "The host certificate is not pinned" }
-            connection.sslSocketFactory = createTlsContext(pinned).socketFactory
-            connection.hostnameVerifier = HostnameVerifier { _, session ->
-                runCatching { session.peerCertificates.firstOrNull() == pinned }.getOrDefault(false)
+        val url = okhttp3.HttpUrl.Builder()
+            .scheme(scheme)
+            .host(address)
+            .port(port)
+            .addPathSegments(path)
+            .apply {
+                if (!arguments.isNullOrEmpty()) encodedQuery(arguments)
+                addQueryParameter("devicename", deviceName)
+                addQueryParameter("uniqueid", identity.uniqueId)
+                addQueryParameter("uuid", UUID.randomUUID().toString())
             }
+            .build()
+        val request = Request.Builder().url(url).get().build()
+        val clientBuilder = httpClient.newBuilder()
+            .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+        if (scheme == "https") {
+            val pinned = checkNotNull(serverCertificate) { "The host certificate is not pinned" }
+            val tls = createTlsContext(pinned)
+            clientBuilder.sslSocketFactory(tls.first, tls.second)
+            clientBuilder.hostnameVerifier(HostnameVerifier { _, session ->
+                runCatching { session.peerCertificates.firstOrNull() == pinned }.getOrDefault(false)
+            })
         }
+        val call = clientBuilder.build().newCall(request)
         synchronized(connectionLock) {
             if (closed) throw IOException("GameStream request was cancelled")
-            activeConnection = connection
+            activeCall = call
         }
         try {
-            val status = connection.responseCode
-            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.use { it.readNBytes(maxResponseBytes + 1) } ?: ByteArray(0)
-            if (body.size > maxResponseBytes) throw IOException("GameStream $path response exceeds the $maxResponseBytes-byte limit")
-            if (status !in 200..299) throw GameStreamHttpException(status, "GameStream $path request to $scheme://$address:$port failed with HTTP $status")
-            return body
+            call.execute().use { response ->
+                val status = response.code
+                if (!response.isSuccessful) {
+                    throw GameStreamHttpException(status, "GameStream $path request to $scheme://$address:$port failed with HTTP $status")
+                }
+                val body = response.body?.byteStream()?.use { it.readNBytes(maxResponseBytes + 1) } ?: ByteArray(0)
+                if (body.size > maxResponseBytes) throw IOException("GameStream $path response exceeds the $maxResponseBytes-byte limit")
+                return body
+            }
         } finally {
-            synchronized(connectionLock) { if (activeConnection === connection) activeConnection = null }
-            connection.disconnect()
+            synchronized(connectionLock) { if (activeCall === call) activeCall = null }
         }
     }
 
-    private fun createTlsContext(pinned: X509Certificate): SSLContext {
+    private fun createTlsContext(pinned: X509Certificate): Pair<javax.net.ssl.SSLSocketFactory, X509TrustManager> {
         val keyManager = object : X509KeyManager {
             override fun getClientAliases(keyType: String?, issuers: Array<out java.security.Principal>?): Array<String> = arrayOf(CLIENT_ALIAS)
             override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out java.security.Principal>?, socket: java.net.Socket?): String = CLIENT_ALIAS
@@ -516,7 +547,8 @@ class LinuxGameStreamTransport(
                 if (chain.isNullOrEmpty() || chain[0] != pinned) throw CertificateException("GameStream host certificate does not match the paired certificate")
             }
         }
-        return SSLContext.getInstance("TLS").apply { init(arrayOf<KeyManager>(keyManager), arrayOf(trustManager), SecureRandom()) }
+        val context = SSLContext.getInstance("TLS").apply { init(arrayOf<KeyManager>(keyManager), arrayOf(trustManager), SecureRandom()) }
+        return context.socketFactory to trustManager
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8)

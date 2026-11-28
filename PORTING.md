@@ -135,6 +135,13 @@ implemented discovery coalescing and a bounded app-library load, but that alone
 does not establish that each separately tracked bug is resolved. No
 SteamGridDB/IGDB metadata integration has been completed.
 
+Preview 11 fixes BUG-013's redundant pre-launch authenticated request and aligns
+Linux HTTPS transport behavior with the original Android OkHttp client. The
+existing paired identity and certificate pin passed 20 sequential live
+serverinfo requests to Lees-Pc, followed by its 16-app list and real Cemu box
+art. This verifies control-plane HTTPS reliability for this sequence, not game
+launch, RTSP or sustained stream stability.
+
 ## Preview 8: BUG-009 game launch and library presentation
 
 Android `HomeScreen`/`GameOverview` treats A on the focused game as Play. Linux
@@ -174,6 +181,44 @@ lifecycle regression test checks stable session identity and repeated
 intentional close. The physical immediate post-frame shutdown has not yet been
 reproduced, so Preview 9 instrumentation should identify its trigger if it
 recurs. BUG-005/006/007 and SteamGridDB/IGDB remain outstanding.
+
+## Preview 11: BUG-013 authenticated HTTPS transport audit
+
+The Linux HTTP adapter now uses the same OkHttp 5.5.1 client as Android
+`NvHTTP`. The comparison confirmed Android builds a client with proxy disabled,
+a zero-idle-connection pool, TLS mutual authentication, pinned-host certificate
+validation, and fully consumed/closed response bodies. Linux now follows those
+semantics, keeps `Call` ownership for cancellation, serializes access to one
+transport, and logs connection reuse only in explicit diagnostic mode. The
+previous `HttpURLConnection` implementation forced `Connection: close` and
+created a fresh TLS context per request; neither offered pooled connection or
+TLS-context reuse, and this matched Android's intentional no-idle-pool behavior
+rather than explaining the timeout.
+
+The launch failure did contain a redundant request: the UI called
+`serverInfo()` and then `prepareSession()`, which calls `serverInfo()` itself
+before inspecting current game state. The first request could succeed while the
+unnecessary second request timed out before `/launch` was reached. The UI now
+calls only `prepareSession()`, preserving its authenticated state check and
+launch safety. Session cleanup's `cancelSession()` likewise owns its single
+server-state validation. Discovery is stopped and awaited before setup; artwork
+is paused for the session, and the serialized request lock prevents concurrent
+operations on an individual transport.
+
+Live diagnostics used the existing Lees-Pc identity and saved host certificate
+pin without changing pairing material. Twenty consecutive authenticated
+`/serverinfo` requests succeeded: 20/20, first response 360 ms, remaining
+responses 61–93 ms. The transport opened a new HTTP/1.1 connection for each
+request, matching Android's no-idle-pool setting. The following pinned
+`/applist` returned 16 real apps in 58 ms, and Cemu `/appasset` returned
+1,673,259 bytes in 236 ms. No launch or RTSP session was initiated by this
+diagnostic. A sustained gameplay test remains necessary to confirm BUG-011/012
+session behavior end to end.
+
+`--transport-diagnostics 20` repeats this check using the saved Lees-Pc host,
+identity and certificate pin, reports per-request latency and connection reuse,
+then loads the real app list and Cemu artwork. It does not pair or change
+credentials.
 
 ## Preview 10: BUG-011/BUG-012 launch traffic and timeout recovery
 
@@ -545,6 +590,9 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 6 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-6`; package SHA-256 `f37bfda6a29113e6d53d55f79eec4690ff83e82df2c97163d4458faca9b032e9` verified. Package was not installed. |
 | Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 10 request coordination | PASS: 103 tests, 0 failures/errors/skips; includes discovery cancellation, artwork concurrency/preemption and launch timeout host-state recovery without a second launch |
+| `./linux-desktop/gradlew test jar --console=plain` with Preview 11 transport changes | PASS: 103 tests, 0 failures/errors/skips; sequential pinned serverinfo regression performs 20 requests before authenticated app-list and artwork checks |
+| `./linux-desktop/gradlew run --args='--transport-diagnostics 20' --console=plain` | PASS against physical Lees-Pc at 192.168.0.42:47984 using existing paired identity/pin; 20/20 sequential HTTPS serverinfo requests (360 ms first, 61–93 ms remaining), 16 authenticated apps (58 ms), Cemu artwork 1,673,259 bytes (236 ms); each request opened a new HTTP/1.1 connection |
+| Preview 11 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-11`. Tar SHA-256 `6246079efe3f9c615fd2a650b483d5a27e6fbedd161077c78cdaafa673c9ad49`; Arch package SHA-256 `c3ffc6adde403f0c5c69db802936b0587b47120c3b1ad9f218bd20a6c261bf82`; both checksum sidecars verified. Package was not installed. |
 | Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
 | Preview 10 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-10`; Arch package SHA-256 `a0dd37588dd74f60cb1553abd58a274d5b49fc8767ee4e568f8a039f6590be77` and portable tar SHA-256 `c5d5af1a21640b237e3396224451c54bdcf25cc6d6f3c4dbb9000ec0dae69df6` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
@@ -607,7 +655,8 @@ behavior and isolated preview storage.
   on `enp2s0`. The user physically confirmed Vibepollo PIN pairing. Preview 6
   corrects post-pair pinned HTTPS verification and app-list retries. The user
   physically confirmed the host's 16 real applications load. Apollo pairing
-  and game launch/streaming still need live host tests.
+  and game launch/streaming still need live host tests. BUG-013's duplicate
+  serverinfo and HTTP transport differences have been fixed and live-tested.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;
@@ -648,7 +697,7 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Install Preview 10 manually on the physical CachyOS machine and verify the
+1. Install Preview 11 manually on the physical CachyOS machine and verify the
    launch/appasset coordination during sustained 1080p60 gameplay; capture the
    timestamped session/first-frame/shutdown logs.
 2. Keep BUG-005/006/007 open until each issue is checked against its acceptance

@@ -123,7 +123,7 @@ class LinuxGameStreamTransportTest {
             assertEquals("47984", client.extractXmlString(info, "HttpsPort", true))
             assertNull(client.extractXmlString(info, "missing", false))
             assertTrue(captured.get().startsWith("/serverinfo?"))
-            assertTrue(captured.get().contains("devicename=DELOS+Linux"))
+            assertTrue(captured.get().contains("devicename=DELOS%20Linux"))
             assertTrue(captured.get().contains("uniqueid="))
             assertTrue(captured.get().contains("uuid="))
         } finally {
@@ -328,7 +328,7 @@ class LinuxGameStreamTransportTest {
             assertEquals("/pair", capturedPath.get())
             assertTrue(capturedQuery.get().orEmpty().contains("clientchallenge=00112233"))
             assertTrue(capturedQuery.get().orEmpty().contains("uniqueid=${identity.uniqueId}"))
-            assertTrue(capturedQuery.get().orEmpty().contains("devicename=DELOS+Linux"))
+            assertTrue(capturedQuery.get().orEmpty().contains("devicename=DELOS%20Linux"))
             assertTrue(capturedQuery.get().orEmpty().contains("uuid="))
             client.close()
         } finally {
@@ -464,7 +464,11 @@ class LinuxGameStreamTransportTest {
             val client = LinuxGameStreamTransport("127.0.0.1", http.address.port, identity,
                 pinnedServerCertificate = identity.clientCertificate, initialHttpsPort = https.address.port,
                 sessionControlReadTimeoutMs = 700)
-            client.serverInfo()
+            repeat(20) { index ->
+                val info = client.serverInfo()
+                assertEquals("Every sequential pinned serverinfo response remains authenticated (request ${index + 1})",
+                    "1", client.extractXmlString(info, "PairStatus", true))
+            }
             val app = client.appList().single()
             assertEquals(42, app.id)
             assertEquals("DELOS Test Game", app.name)
