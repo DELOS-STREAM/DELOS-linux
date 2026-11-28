@@ -19,11 +19,11 @@ class LinuxKnownHostStoreTest {
             store.add(sunshine)
             store.add(ipv6)
             store.add(sunshine.copy(addresses = listOf("192.168.1.4")))
-            assertEquals(listOf(ipv6, sunshine.copy(addresses = listOf("192.168.1.4"))), store.load())
+            assertEquals(listOf(ipv6.copy(online = false), sunshine.copy(addresses = listOf("192.168.1.4"), online = false)), store.load())
             assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
                 Files.getPosixFilePermissions(root.resolve("known-hosts.properties")))
             store.remove(ipv6.key)
-            assertEquals(listOf(sunshine.copy(addresses = listOf("192.168.1.4"))), store.load())
+            assertEquals(listOf(sunshine.copy(addresses = listOf("192.168.1.4"), online = false)), store.load())
         } finally { root.toFile().deleteRecursively() }
     }
 
@@ -33,6 +33,17 @@ class LinuxKnownHostStoreTest {
             val store = LinuxKnownHostStore(root)
             assertFailsWith<IllegalArgumentException> { store.add(LinuxDiscoveredHost("x", 0, listOf("127.0.0.1"))) }
             assertEquals(emptyList(), store.load())
+        } finally { root.toFile().deleteRecursively() }
+    }
+
+    @Test fun persistsServerIdentityAndReturnsHostsAsOfflineForRestartDecoration() {
+        val root = Files.createTempDirectory("delos-known-hosts")
+        try {
+            val host = LinuxDiscoveredHost("living-room-service", 48010, listOf("192.0.2.40"),
+                serverId = "sunshine-host-uuid", displayName = "LIVING-ROOM-PC")
+            val store = LinuxKnownHostStore(root)
+            store.add(host)
+            assertEquals(host.copy(online = false), store.load().single())
         } finally { root.toFile().deleteRecursively() }
     }
 }

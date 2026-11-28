@@ -43,6 +43,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import com.limelight.desktop.discovery.LinuxHostDiscovery
+import com.limelight.desktop.discovery.GameStreamHostProbe
+import com.limelight.desktop.discovery.combineGameStreamHosts
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxHostCertificateStore
@@ -147,7 +149,7 @@ fun main(args: Array<String>) {
         try {
             discovery.start()
             Thread.sleep(5_000)
-            println("PASS: GameStream mDNS listener started; ${discovery.hosts.value.size} host service(s) resolved")
+            println("PASS: GameStream mDNS listener started; ${discovery.hosts.value.size} compatible host(s) validated")
         } finally { discovery.close() }
         return
     }
@@ -263,7 +265,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hosts by discovery.hosts.collectAsState()
     val knownHostStore = remember { LinuxKnownHostStore() }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
-    val visibleHosts = (discoveredHosts ?: hosts) + if (discoveredHosts == null) savedHosts.filterNot { saved -> (discoveredHosts ?: hosts).any { it.key == saved.key } } else emptyList()
+    val visibleHosts = discoveredHosts ?: combineGameStreamHosts(hosts, savedHosts) { host ->
+        runCatching { hostCertificates.load(host) != null }.getOrDefault(false)
+    }
     LaunchedEffect(screen, discoveryEnabled) {
         if (!discoveryEnabled) return@LaunchedEffect
         if (screen == DesktopScreen.DEVICES) {
@@ -360,9 +364,24 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
                     onSelect = { selectedHost = it; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST },
                     onAddHost = { addedHost ->
-                        runCatching { knownHostStore.add(addedHost); knownHostStore.load() }
-                            .onSuccess { savedHosts = it; selectedHost = addedHost; pin = ""; pairMessage = null; loadedApps = emptyList(); selectedAppId = null; screen = DesktopScreen.HOST }
-                            .onFailure { discoveryError = "Could not save host: ${it.message ?: it.javaClass.simpleName}" }
+                        coroutineScope.launch {
+                            discoveryError = "Checking ${addedHost.name} with GameStream serverinfo…"
+                            try {
+                                val details = withContext(IO) { GameStreamHostProbe().probe(addedHost.addresses.first(), addedHost.port) }
+                                val verified = addedHost.copy(serverId = details.serverId, displayName = details.hostname, online = true)
+                                knownHostStore.add(verified)
+                                savedHosts = knownHostStore.load()
+                                selectedHost = verified
+                                pin = ""
+                                pairMessage = null
+                                loadedApps = emptyList()
+                                selectedAppId = null
+                                discoveryError = null
+                                screen = DesktopScreen.HOST
+                            } catch (failure: Exception) {
+                                discoveryError = "${addedHost.name} is not a compatible GameStream host: ${failure.message ?: failure.javaClass.simpleName}"
+                            }
+                        }
                     },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
@@ -408,6 +427,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 }
                                 if (outcome.state == PairingManager.PairState.PAIRED) {
                                     hostCertificates.save(host, checkNotNull(outcome.serverCertificate) { "The host did not provide a certificate to pin" })
+                                    knownHostStore.add(host.copy(paired = true, online = true))
+                                    savedHosts = knownHostStore.load()
                                     pairMessage = "Paired with ${host.name}. Open View apps to query its library."
                                 } else pairMessage = when (outcome.state) {
                                     PairingManager.PairState.PIN_WRONG -> "The host rejected this PIN. Check it and try again."
@@ -508,7 +529,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 )
                 else BootContent(
                         DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",
-                        onBegin = { showNotice = false; showHome = true }, onSkip = { screen = DesktopScreen.DEVICES },
+                        onBegin = { showNotice = false; showHome = false; screen = DesktopScreen.DEVICES },
+                        onSkip = { showHome = false; screen = DesktopScreen.DEVICES },
                     )
                 if (showNotice) BasicText(
                     "UI preview · This action is not connected to a host. Press Esc to dismiss.",

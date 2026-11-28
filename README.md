@@ -71,8 +71,11 @@ Download the APK for your device from the [releases page](https://github.com/DEL
 A native Linux desktop port is under active development on the `linux-native`
 branch. It reuses DELOS Compose UI and GameStream code and links the original
 Moonlight common C engine; it is not Moonlight Qt, Android emulation, or a
-release-ready client. The current preview supports host discovery and pairing,
-app enumeration, a native session-start path, Intel-first VA-API/software video
+release-ready client. Discovery lists only `_nvstream._tcp.local.` candidates
+that pass GameStream `/serverinfo` validation; paired hosts remain visible with
+online/offline status and manual host entry accepts explicit ports. The current
+preview supports pairing, app enumeration, a native session-start path,
+Intel-first VA-API/software video
 decode, Opus playback, and SDL controller plus keyboard/mouse forwarding. A real
 Sunshine host and Intel HD 630 stream have not yet been verified. See
 [PORTING.md](PORTING.md) for exact current status and hardware test instructions.

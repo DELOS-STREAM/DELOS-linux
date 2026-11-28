@@ -84,6 +84,22 @@ class LinuxGameStreamTransportTest {
         }
     }
 
+    @Test fun hostCertificateCanFollowValidatedServerIdentityAcrossServiceAliases() {
+        val root = Files.createTempDirectory("delos-linux-host-cert-id-test")
+        val identityRoot = Files.createTempDirectory("delos-linux-host-cert-identity-test")
+        try {
+            val certificate = LinuxClientIdentity(identityRoot).clientCertificate
+            val store = LinuxHostCertificateStore(root)
+            val first = LinuxDiscoveredHost("old-service-name", 48010, listOf("192.0.2.50"), serverId = "sunshine-uuid")
+            val rediscovered = LinuxDiscoveredHost("new-service-name", 48010, listOf("192.0.2.51"), serverId = "SUNSHINE-UUID")
+            store.save(first, certificate)
+            assertEquals(certificate.serialNumber, store.load(rediscovered)?.serialNumber)
+        } finally {
+            root.toFile().deleteRecursively()
+            identityRoot.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun usesPinnedMutualTlsAndParsesTheAuthenticatedHostAppList() {
         val identityDir = Files.createTempDirectory("delos-linux-mtls-test")
         val identity = LinuxClientIdentity(identityDir)

@@ -4,10 +4,10 @@ Target: DELOS Android 1.3.3 → CachyOS x86-64, Intel i5-7500 / HD 630,
 8 GB RAM, KDE Plasma Wayland, Xbox Elite Series 2, 4K television.
 Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
-## Current status (2026-11-27)
+## Current status (2026-11-28)
 
-The independent Compose Desktop build includes the original boot screen, a
-fixture-backed home/library preview, live GameStream mDNS host listing, shared
+The independent Compose Desktop build includes the original boot screen, an
+explicit fixture-backed home/library preview, validated GameStream mDNS host listing, shared
 DELOS PIN/certificate pairing, Linux client identity and pinned mutual TLS, and
 authenticated host app-list retrieval. Host apps can be selected in the DELOS
 screen. The paired transport now prepares the original DELOS `/launch` or
@@ -136,14 +136,23 @@ preview.
   the app image, launcher, icon and runtime dependencies and has its own
   SHA-256 sidecar.
 - Reused the Android project's existing JmDNS 3.6.5 dependency for Linux
-  `_nvstream._tcp.local.` discovery. The live Devices screen starts and stops
-  discovery with screen lifecycle, supports refresh, and lists resolved names,
-  IPs and ports. Selecting a host opens a DELOS-styled host action screen,
+  `_nvstream._tcp.local.` discovery, matching the Android `JmDNSDiscoveryAgent`.
+  Only resolved records of that exact service type are considered. Each candidate
+  is probed at its advertised HTTP port and shown only when `/serverinfo` returns
+  a valid GameStream response with version and host identity. Probe requests have
+  bounded timeouts and run on a two-thread executor. Results deduplicate by
+  GameStream `uniqueid` and merge addresses. The live Devices screen starts/stops
+  discovery with screen lifecycle and supports refresh. Selecting a host opens a DELOS-styled host action screen,
   four-digit PIN screen and host-specific app list. Discovery errors and the
   empty-network state are visible.
 - Added a manual GameStream host entry on the same original-styled Devices
   screen. DNS names, IPv4, bracketed IPv6, and explicit ports are validated and
-  route through the same host select, pair and app-list paths as mDNS results.
+  checked against `/serverinfo` at the specified HTTP port before they route
+  through the same host select, pair and app-list paths as mDNS results. Paired
+  known hosts persist their GameStream id and friendly name; when absent from
+  discovery they remain visible with an `OFFLINE · PAIRED` status. Online aliases
+  are reconciled against saved hosts by server id. Unpaired stale manual entries
+  are not presented as previously paired hosts.
   Entries persist in an atomic, owner-only XDG `known-hosts.properties` file;
   paired host certificates remain in their separate protected store. A
   controller-navigable on-screen keyboard for entering addresses remains
@@ -305,8 +314,9 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 
 `run` paths are relative to `linux-desktop/`. The preview title identifies it as a
 preview. F11 toggles full screen. Keyboard focus, Enter/Space and pointer clicks
-exercise the boot pills; Get started opens the fixture-backed home preview, and
-the second boot action opens live device discovery. Discovery runs only in the
+exercise the boot pills; both boot actions open live device discovery. The
+fixture-backed home/library is available only with explicit `--home-preview`.
+Discovery runs only in the
 windowed UI; headless `--render` output is deterministic and shows the offline
   empty state. Selecting a host opens the shared DELOS PIN pairing path and, after
   pairing, the host's actual app list. Selecting a game and activating Launch
@@ -334,6 +344,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` | PASS, 67 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, native bundle extraction 1, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after manual host UI | PASS, 70 tests; includes 3 manual host address/port parser cases; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 73 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions plus high-resolution wheel mapping; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` after BUG-001 discovery validation | PASS: 80 tests, 0 failures/errors/skips; covers exact service/serverinfo validation, custom advertised/manual ports, malformed/non-GameStream responses, unique server-id deduplication, offline paired-host visibility, saved identity/certificate aliases, and normal boot without fixtures |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -366,7 +377,7 @@ until ported. All eight original palette identifiers are accepted.
 | Intel HD 630 VA-API | NOT VERIFIED: `/dev/dri` is absent in this shell environment; smoke output does not establish hardware acceleration |
 | Native core bridge `file` + `ldd` + JNI symbols | PASS: x86-64 ELF; existing core and all transitive dependencies resolved; three JNI exports present |
 | Linux mDNS adapter compile | PASS as part of desktop build against existing JmDNS 3.6.5; no GameStream host service was present on the tested LAN |
-| `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
+| `./linux-desktop/gradlew run --args='--discovery-smoke'` | JmDNS listener initialized and reported 0 compatible hosts during the five-second shell run; no compatible PC was observed. The smoke output appeared, but its Gradle process did not return promptly and was interrupted; the automated tests do not depend on this smoke mode. |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
 | Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; no real game was launched |
@@ -408,10 +419,11 @@ behavior and isolated preview storage.
   Moonlight. Live host behavior, non-US layouts, and focus-loss recovery beyond
   surface disposal remain unverified. Exit shortcuts are Escape,
   Ctrl+Alt+Q and controller Select+Start.
-- Linux GameStream mDNS starts cleanly, but this LAN advertised no host; host
-  selection, PIN exchange, and app-list retrieval have not been exercised
-  against a real PC. Pairing/TLS/app retrieval are covered by shared-source
-  compilation and local protocol tests only.
+- Linux GameStream mDNS starts and filters `_nvstream._tcp.local.` records
+  through bounded `/serverinfo` validation. No compatible PC was observed in
+  this session's short smoke run; host selection, PIN exchange, and app-list
+  retrieval have not been exercised against a real PC. Pairing/TLS/app retrieval
+  are covered by shared-source compilation and local protocol tests only.
 - Entering a manual host address currently uses a keyboard; the original DELOS
   on-screen keyboard and controller-first text entry have not yet been ported.
 - The DELOS `/cancel`/launch switching path is covered by the local TLS host;

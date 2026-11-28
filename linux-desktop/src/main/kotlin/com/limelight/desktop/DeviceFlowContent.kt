@@ -43,13 +43,19 @@ fun DevicesDesktopContent(
     CenterColumn(gap = 14f) {
         FlowHeading("FIND A PC", "GameStream hosts discovered on this network")
         when {
-            error != null -> FlowMessage("Discovery could not start: $error")
+            error != null -> FlowMessage(error)
             hosts.isEmpty() -> FlowMessage("Searching for GameStream PCs…\n\nNo host is currently visible. This screen uses the live local-network discovery adapter.")
         }
         hosts.forEachIndexed { index, host ->
             Column(Modifier.fillMaxWidth(.76f), horizontalAlignment = Alignment.CenterHorizontally) {
-                PillButton(host.name, Symbols.DESKTOP_WINDOWS, { onSelect(host) }, Modifier.fillMaxWidth(), primary = false, initialFocus = index == 0)
-                BasicText("${host.addresses.joinToString(" · ")}  ·  ${host.port}", Modifier.padding(top = 3.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
+                val state = when {
+                    host.online && host.paired -> "PAIRED · ONLINE"
+                    host.online -> "ONLINE · NOT PAIRED"
+                    host.paired -> "OFFLINE · PAIRED"
+                    else -> "OFFLINE"
+                }
+                PillButton("${host.displayName}  ·  $state", Symbols.DESKTOP_WINDOWS, { onSelect(host) }, Modifier.fillMaxWidth(), primary = false, initialFocus = index == 0)
+                BasicText("${host.addresses.joinToString(" · ")}  ·  HTTP ${host.port}", Modifier.padding(top = 3.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
             }
         }
         Row(Modifier.fillMaxWidth(.76f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
@@ -72,7 +78,7 @@ fun DevicesDesktopContent(
             PillButton("Settings", Symbols.SETTINGS, onSettings)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
-        FlowFootnote("Add a host by name or IP (optional port; IPv6 uses [address]:port). Select a host to continue to pairing.")
+        FlowFootnote("Discovered hosts are checked against GameStream serverinfo. Manual hosts are checked before pairing; IPv6 uses [address]:port.")
     }
 }
 

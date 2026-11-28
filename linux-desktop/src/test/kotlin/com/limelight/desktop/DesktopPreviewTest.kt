@@ -96,6 +96,36 @@ class DesktopPreviewTest {
         }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun normalBootGetStartedOpensDevicesInsteadOfFixtureLibrary() {
+        fun devicesRaster(fromBoot: Boolean): ByteArray {
+            val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+            try {
+                scene.setContent {
+                    CompositionLocalProvider(
+                        LocalDelosColors provides delosColors(Appearance(), null),
+                        LocalReducedMotion provides true,
+                    ) {
+                        DesktopPreview(
+                            DesktopOptions(), animate = false, initiallyDevices = !fromBoot,
+                            discoveredHosts = emptyList(),
+                        )
+                    }
+                }
+                repeat(5) { scene.render(it * 100_000_000L).close() }
+                if (fromBoot) {
+                    scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyDown))
+                    scene.sendKeyEvent(KeyEvent(Key.Enter, KeyEventType.KeyUp))
+                    repeat(5) { scene.render((600L + it * 100L) * 1_000_000L).close() }
+                }
+                return scene.render(1_500_000_000L).use { it.encodeToData()!!.bytes }
+            } finally { scene.close() }
+        }
+        assertArrayEquals("Get started must open live devices instead of the fixture-backed home preview",
+            devicesRaster(fromBoot = false), devicesRaster(fromBoot = true))
+        assertFalse("The fixture library remains opt-in", DesktopOptions().homePreview)
+    }
+
     @Test fun deviceDiscoveryScreenRendersOfflineWithoutStartingNetworkDiscovery() {
         val options = DesktopOptions(width = 1280, height = 720, devicesPreview = true)
         val image = ImageIO.read(ByteArrayInputStream(renderPreview(options)))

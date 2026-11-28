@@ -366,7 +366,7 @@ class LinuxHostCertificateStore(directory: Path = LinuxClientIdentity.defaultIde
     fun save(host: LinuxDiscoveredHost, certificate: X509Certificate) {
         Files.createDirectories(root)
         runCatching { Files.setPosixFilePermissions(root, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)) }
-        val path = root.resolve("${key(host)}.crt")
+        val path = root.resolve("${preferredKey(host)}.crt")
         val tmp = Files.createTempFile(root, ".host-cert-", ".tmp")
         try {
             runCatching { Files.setPosixFilePermissions(tmp, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)) }
@@ -380,9 +380,12 @@ class LinuxHostCertificateStore(directory: Path = LinuxClientIdentity.defaultIde
         } finally { Files.deleteIfExists(tmp) }
     }
     fun load(host: LinuxDiscoveredHost): X509Certificate? {
-        val path = root.resolve("${key(host)}.crt")
+        val path = root.resolve("${preferredKey(host)}.crt").takeIf(Files::exists)
+            ?: root.resolve("${legacyKey(host)}.crt")
         if (!Files.exists(path)) return null
         return CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(Files.readAllBytes(path))) as X509Certificate
     }
-    private fun key(host: LinuxDiscoveredHost): String = MessageDigest.getInstance("SHA-256").digest("${host.name.lowercase()}:${host.port}".toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    private fun preferredKey(host: LinuxDiscoveredHost): String = host.serverId?.let { digest("server-id:${it.lowercase()}") } ?: legacyKey(host)
+    private fun legacyKey(host: LinuxDiscoveredHost): String = digest("${host.name.lowercase()}:${host.port}")
+    private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
