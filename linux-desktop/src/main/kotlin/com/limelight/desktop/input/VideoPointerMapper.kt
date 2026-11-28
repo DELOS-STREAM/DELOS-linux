@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
+import kotlin.math.roundToInt
+
 /** Maps a pointer in a letterboxed ContentScale.Fit surface to source-video coordinates. */
 object VideoPointerMapper {
     data class Point(val x: Int, val y: Int)
@@ -15,5 +17,11 @@ object VideoPointerMapper {
         val px = ((x - left) / scale).toInt().coerceIn(0, videoWidth - 1)
         val py = ((y - top) / scale).toInt().coerceIn(0, videoHeight - 1)
         return Point(px, py)
+    }
+
+    /** AWT wheel rotation is positive down; Moonlight's high-resolution wheel is positive up, in 120ths. */
+    fun wheelRotationToMoonlight(rotation: Double): Int {
+        if (!rotation.isFinite()) return 0
+        return (-rotation * 120.0).coerceIn(Short.MIN_VALUE.toDouble(), Short.MAX_VALUE.toDouble()).roundToInt()
     }
 }

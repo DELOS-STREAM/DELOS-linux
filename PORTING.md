@@ -332,7 +332,7 @@ until ported. All eight original palette identifiers are accepted.
 | Initial Kotlin compile | Initial Skia wrapper/pointer API issues were fixed; subsequent full build passes |
 | `./linux-desktop/gradlew test jar --console=plain` | PASS, 67 tests: desktop preview 10, FFmpeg decoder sample test 1, Skia renderer 1, Opus audio test 1, GameStream transport 5, native core/callback 2, profile store 2, desktop settings store 2, native bundle extraction 1, SDL mapping 1, key mapping 1, video pointer mapping 2, original HomeCompact 12, HomeStandard 5, Motion 11 and StagePlanner 10; 0 failures, errors or skips |
 | `./linux-desktop/gradlew test jar --console=plain` after manual host UI | PASS, 70 tests; includes 3 manual host address/port parser cases; 0 failures, errors or skips |
-| `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 72 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions; 0 failures, errors or skips |
+| `./linux-desktop/gradlew test jar --console=plain` after known-host persistence | PASS, 73 tests; includes known-host round-trip, duplicate replacement, removal, validation and owner-only file permissions plus high-resolution wheel mapping; 0 failures, errors or skips |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -367,7 +367,7 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew run --args='--discovery-smoke'` | PASS: JmDNS listener started, ran for 5 seconds and closed cleanly; 0 GameStream host services resolved in this LAN test |
 | Linux identity and `/serverinfo` loopback tests | PASS: RSA certificate and stable ID persist, client key is owner-only, and serverinfo carries the DELOS identity query fields |
 | Pinned mutual-TLS `/applist` loopback test | PASS: client certificate authenticated, paired host certificate pinned, and app title/ID/UUID/HDR parsed; this was a local test host |
-| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; a different running app is refused; no real game was launched |
+| Paired `/launch`/`/resume` loopback test | PASS: launch and same-app resume send the expected parameters over pinned mutual TLS; server/GFE version, codec flags, remote-input AES key, Android-compatible IV and RTSP URL are retained; no real game was launched |
 | Existing-app stop/switch loopback test | PASS: `/cancel` is followed by authenticated state recheck; a cleared host proceeds to launch, while an app still reported active is refused; no real game was stopped/launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
@@ -402,9 +402,9 @@ behavior and isolated preview storage.
   physical Xbox/PlayStation input, detach/reconnect, button mapping and haptics
   remain hardware-unverified. Additional connected pads are detected by SDL but
   are not yet mapped to distinct remote controller slots.
-- Keyboard, mouse position and primary mouse buttons are routed to Moonlight.
-  Live host behavior, non-US layouts, wheel forwarding, and focus-loss recovery
-  beyond surface disposal remain unverified. Exit shortcuts are Escape,
+- Keyboard, mouse position/buttons and vertical wheel events are routed to
+  Moonlight. Live host behavior, non-US layouts, and focus-loss recovery beyond
+  surface disposal remain unverified. Exit shortcuts are Escape,
   Ctrl+Alt+Q and controller Select+Start.
 - Linux GameStream mDNS starts cleanly, but this LAN advertised no host; host
   selection, PIN exchange, and app-list retrieval have not been exercised

@@ -484,6 +484,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onDisconnect = ::disconnectStream,
                     onMousePosition = { x, y, width, height -> nativeConnection.get()?.sendMousePosition(x, y, width, height) },
                     onMouseButton = { button, down -> nativeConnection.get()?.sendMouseButton(button, down) },
+                    onMouseScroll = { amount -> nativeConnection.get()?.sendMouseScroll(amount) },
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else if (screen == DesktopScreen.SETTINGS) SettingsDesktopContent(
                     settings = streamSettings, onChange = ::updateStreamSettings,

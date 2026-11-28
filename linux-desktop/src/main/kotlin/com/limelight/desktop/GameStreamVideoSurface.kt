@@ -31,6 +31,7 @@ fun GameStreamVideoSurface(
     modifier: Modifier = Modifier.fillMaxSize(),
     onMousePosition: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     onMouseButton: (Int, Boolean) -> Unit = { _, _ -> },
+    onMouseScroll: (Int) -> Unit = {},
 ) {
     val frame by renderer.frame.collectAsState()
     var viewSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
@@ -39,6 +40,7 @@ fun GameStreamVideoSurface(
     val latestSize by androidx.compose.runtime.rememberUpdatedState(viewSize)
     val latestMousePosition by androidx.compose.runtime.rememberUpdatedState(onMousePosition)
     val latestMouseButton by androidx.compose.runtime.rememberUpdatedState(onMouseButton)
+    val latestMouseScroll by androidx.compose.runtime.rememberUpdatedState(onMouseScroll)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             for ((mask, button) in listOf(1 to 1, 2 to 3, 4 to 2)) {
@@ -58,6 +60,10 @@ fun GameStreamVideoSurface(
                         ?.let { latestMousePosition(it.x, it.y, currentFrame.width, currentFrame.height) }
                 }
                 val awt = event.nativeEvent as? java.awt.event.MouseEvent
+                if (awt is java.awt.event.MouseWheelEvent) {
+                    val scroll = VideoPointerMapper.wheelRotationToMoonlight(awt.preciseWheelRotation)
+                    if (scroll != 0) latestMouseScroll(scroll)
+                }
                 if (awt != null && (awt.id == java.awt.event.MouseEvent.MOUSE_PRESSED || awt.id == java.awt.event.MouseEvent.MOUSE_RELEASED)) {
                     val mapped = when (awt.button) {
                         java.awt.event.MouseEvent.BUTTON1 -> 1 to 1

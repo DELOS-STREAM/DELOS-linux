@@ -10,6 +10,7 @@ extern "C" {
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -647,4 +648,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseBu
     LiSendMouseButtonEvent(static_cast<char>(action), button);
     if (action == BUTTON_ACTION_PRESS) g_pressed_mouse_buttons.insert(button);
     else g_pressed_mouse_buttons.erase(button);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseScroll(JNIEnv*, jobject, jint amount) {
+    if (amount < SHRT_MIN || amount > SHRT_MAX || amount == 0) return;
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendHighResScrollEvent(static_cast<short>(amount));
 }

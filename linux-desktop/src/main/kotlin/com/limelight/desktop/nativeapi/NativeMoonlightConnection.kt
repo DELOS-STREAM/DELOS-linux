@@ -94,6 +94,10 @@ class NativeMoonlightConnection(
         nativeSendMouseButton(button, if (down) 0x07 else 0x08)
     }
 
+    fun sendMouseScroll(amount: Int) {
+        if (amount != 0) nativeSendMouseScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+    }
+
     /** Interrupts a pending handshake, then serializes LiStopConnection after start returns. */
     override fun close() {
         if (state.get() == State.STARTING && NativeMoonlightCore.load()) nativeInterrupt()
@@ -126,6 +130,7 @@ class NativeMoonlightConnection(
     private external fun nativeSendMouseMove(deltaX: Int, deltaY: Int)
     private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
     private external fun nativeSendMouseButton(button: Int, action: Int)
+    private external fun nativeSendMouseScroll(amount: Int)
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001
