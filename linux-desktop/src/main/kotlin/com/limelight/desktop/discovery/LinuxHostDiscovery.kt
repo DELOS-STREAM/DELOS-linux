@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.net.Inet6Address
 import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import javax.jmdns.JmmDNS
 import javax.jmdns.NetworkTopologyDiscovery
 import javax.jmdns.ServiceEvent
@@ -34,6 +36,9 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
     private val probeExecutor = Executors.newFixedThreadPool(2) { task -> Thread(task, "DELOS host validation").apply { isDaemon = true } }
     private val validationGate = ServiceValidationGate()
     private val announcedServices = HashSet<String>()
+    private val probeLock = ReentrantLock()
+    private val probesIdle = probeLock.newCondition()
+    private var pendingProbes = 0
     private var resolver: JmmDNS? = null
 
     private val listener = object : ServiceListener {
@@ -69,41 +74,59 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
                 return
             }
             val fingerprint = "${info.port}|${addresses.joinToString("|")}"
-            val token = synchronized(lock) { validationGate.begin(info.name, fingerprint) } ?: return
+            val token = synchronized(lock) {
+                if (resolver == null) null else validationGate.begin(info.name, fingerprint)
+            } ?: return
             diagnostic("resolved service ${info.name}: ${addresses.joinToString()} port ${info.port}; validating serverinfo")
-            probeExecutor.submit {
-                val verified = addresses.firstNotNullOfOrNull { address ->
+            probeLock.withLock { pendingProbes++ }
+            try {
+                probeExecutor.submit {
                     try {
-                        address to probe.probe(address, info.port)
-                    } catch (failure: Exception) {
-                        diagnostic("rejected ${info.name} at $address:${info.port}: ${failure.message ?: failure.javaClass.simpleName}")
-                        null
+                        val verified = addresses.firstNotNullOfOrNull { address ->
+                            try {
+                                address to probe.probe(address, info.port)
+                            } catch (failure: Exception) {
+                                diagnostic("rejected ${info.name} at $address:${info.port}: ${failure.message ?: failure.javaClass.simpleName}")
+                                null
+                            }
+                        }
+                        if (verified == null) {
+                            val currentFailure = synchronized(lock) {
+                                resolver != null && validationGate.complete(info.name, fingerprint, token, succeeded = false)
+                            }
+                            if (currentFailure) diagnostic("rejected service ${info.name}: no address returned valid GameStream serverinfo")
+                            return@submit
+                        }
+                        val (workingAddress, details) = verified
+                        val host = LinuxDiscoveredHost(
+                            name = info.name, port = info.port,
+                            addresses = listOf(workingAddress) + addresses.filterNot { it == workingAddress },
+                            serverId = details.serverId, displayName = details.hostname, online = true,
+                            httpsPort = details.httpsPort,
+                        )
+                        val published = synchronized(lock) {
+                            if (resolver == null || !validationGate.complete(info.name, fingerprint, token, succeeded = true)) false
+                            else {
+                                mutableHosts.value = registry.update(info.name, host)
+                                true
+                            }
+                        }
+                        if (published) {
+                            diagnostic("accepted ${info.name} as ${details.hostname} (${details.serverId}) at $workingAddress:${info.port}; appversion=${details.appVersion}")
+                        }
+                    } finally {
+                        probeLock.withLock {
+                            pendingProbes--
+                            if (pendingProbes == 0) probesIdle.signalAll()
+                        }
                     }
                 }
-                if (verified == null) {
-                    val currentFailure = synchronized(lock) {
-                        resolver != null && validationGate.complete(info.name, fingerprint, token, succeeded = false)
-                    }
-                    if (currentFailure) diagnostic("rejected service ${info.name}: no address returned valid GameStream serverinfo")
-                    return@submit
+            } catch (failure: java.util.concurrent.RejectedExecutionException) {
+                probeLock.withLock {
+                    pendingProbes--
+                    if (pendingProbes == 0) probesIdle.signalAll()
                 }
-                val (workingAddress, details) = verified
-                val host = LinuxDiscoveredHost(
-                    name = info.name, port = info.port,
-                    addresses = listOf(workingAddress) + addresses.filterNot { it == workingAddress },
-                    serverId = details.serverId, displayName = details.hostname, online = true,
-                    httpsPort = details.httpsPort,
-                )
-                val published = synchronized(lock) {
-                    if (resolver == null || !validationGate.complete(info.name, fingerprint, token, succeeded = true)) false
-                    else {
-                        mutableHosts.value = registry.update(info.name, host)
-                        true
-                    }
-                }
-                if (published) {
-                    diagnostic("accepted ${info.name} as ${details.hostname} (${details.serverId}) at $workingAddress:${info.port}; appversion=${details.appVersion}")
-                }
+                diagnostic("skipped validation for ${info.name}: discovery is stopping")
             }
         }
     }
@@ -137,6 +160,21 @@ class LinuxHostDiscovery(private val probe: GameStreamHostProbe = GameStreamHost
             validationGate.clear()
             mutableHosts.value = registry.clear()
         }
+    }
+
+    /** Stop new mDNS work, then wait for already-issued bounded serverinfo probes to finish. */
+    fun stopAndAwaitProbes(timeoutMs: Long = 5000): Boolean {
+        stop()
+        probe.cancelInFlight()
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000
+        probeLock.withLock {
+            while (pendingProbes > 0) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0) return false
+                probesIdle.awaitNanos(remaining)
+            }
+        }
+        return true
     }
 
     @Synchronized

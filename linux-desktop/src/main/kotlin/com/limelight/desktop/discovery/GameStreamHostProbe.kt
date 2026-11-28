@@ -7,6 +7,7 @@ import java.net.URI
 import java.net.HttpURLConnection
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -17,6 +18,8 @@ class GameStreamHostProbe(
     private val connectTimeoutMs: Int = 1200,
     private val readTimeoutMs: Int = 1800,
 ) {
+    private val activeConnections = ConcurrentHashMap.newKeySet<HttpURLConnection>()
+
     fun probe(address: String, httpPort: Int): GameStreamServerDetails {
         require(httpPort in 1..65535)
         val query = "devicename=DELOS+Linux&uniqueid=${UUID.randomUUID()}&uuid=${UUID.randomUUID()}"
@@ -26,6 +29,7 @@ class GameStreamHostProbe(
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Connection", "close")
+        activeConnections += connection
         try {
             if (connection.responseCode != 200) throw IOException("GameStream serverinfo returned HTTP ${connection.responseCode}")
             val body = connection.inputStream.use { input ->
@@ -34,8 +38,14 @@ class GameStreamHostProbe(
                 bytes.toString(StandardCharsets.UTF_8)
             }
             return parse(body)
-        } finally { connection.disconnect() }
+        } finally {
+            activeConnections.remove(connection)
+            connection.disconnect()
+        }
     }
+
+    /** Aborts discovery-only serverinfo requests so they cannot contend with session control. */
+    fun cancelInFlight() = activeConnections.toList().forEach { runCatching { it.disconnect() } }
 
     fun parse(xml: String): GameStreamServerDetails {
         val factory = DocumentBuilderFactory.newInstance().apply {

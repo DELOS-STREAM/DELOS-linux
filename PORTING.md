@@ -129,7 +129,7 @@ log the authenticated `/applist` endpoint and returned application count.
 Discovery also coalesces duplicate service-resolution callbacks, suppresses
 stale validation results, and applies a short retry cooldown after failures, so
 background mDNS events cannot restart a library load or flood the terminal.
-BUG-005, BUG-006, BUG-007 and BUG-011 remain outstanding tracking items pending
+BUG-005, BUG-006 and BUG-007 remain outstanding tracking items pending
 physical verification or their issue-specific acceptance criteria. Preview 7
 implemented discovery coalescing and a bounded app-library load, but that alone
 does not establish that each separately tracked bug is resolved. No
@@ -173,7 +173,27 @@ and first decoded frame logs include timestamps and the same session ID. A
 lifecycle regression test checks stable session identity and repeated
 intentional close. The physical immediate post-frame shutdown has not yet been
 reproduced, so Preview 9 instrumentation should identify its trigger if it
-recurs. BUG-005/006/007/011 and SteamGridDB/IGDB remain outstanding.
+recurs. BUG-005/006/007 and SteamGridDB/IGDB remain outstanding.
+
+## Preview 10: BUG-011/BUG-012 launch traffic and timeout recovery
+
+Before session setup, Linux stops mDNS discovery and waits for already-issued
+bounded `/serverinfo` validation probes to finish. A host-scoped artwork
+coordinator limits downloads to two globally and one per host. Launching a game
+pauses that host's artwork work, disconnects an in-flight `/appasset` request,
+waits for its completion and keeps artwork paused through native startup and
+streaming. Artwork resumes when the user returns to the library or session setup
+fails. The existing pinned TLS identity and certificate checks remain in place.
+
+Android `NvHTTP` uses a 5-second connection timeout and no read timeout for
+`/launch` and `/resume`; Linux now matches those values by default while test
+cases can inject a finite read timeout. If a launch attempt raises a socket
+timeout, Linux makes one authenticated pinned-HTTPS `/serverinfo` check. It sends
+`/resume` only if that response confirms the selected app is active. If the app
+is not active or the host state cannot be checked, it reports the uncertain
+result and sends no second `/launch`. Tests cover art preemption and concurrency,
+host-confirmed recovery via resume, and the no-blind-retry path. Live server
+timing and sustained gameplay remain to be physically verified.
 
 ## Completed work
 
@@ -524,7 +544,9 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 5 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` succeeded; `package-arch.sh` built `delos-linux-preview-1.3.3.preview-5-x86_64.pkg.tar.zst`; `pacman -Qip` reports `1.3.3.preview-5`, and the adjacent SHA-256 sidecar verifies. Package was not installed. |
 | Preview 6 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-6`; package SHA-256 `f37bfda6a29113e6d53d55f79eec4690ff83e82df2c97163d4458faca9b032e9` verified. Package was not installed. |
 | Preview 8 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-8`; package SHA-256 `6240f975d2eb0e7790ef168ebb8408d32113636d771c88358bd14d84f2b64567` verified. Package was not installed. |
+| `./linux-desktop/gradlew test jar --console=plain` after Preview 10 request coordination | PASS: 103 tests, 0 failures/errors/skips; includes discovery cancellation, artwork concurrency/preemption and launch timeout host-state recovery without a second launch |
 | Preview 9 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-9`; Arch package SHA-256 `a28f9bc863e8bd1f0ac15fb35caf1896dc4f21902860ccf8635fa87b3153286c` and portable tar SHA-256 `da72590480dc249978b60c4bfcec5bc1001a94d33b87671c679e6ce28d1215c4` verified. Package was not installed. |
+| Preview 10 jpackage/tar and Arch package | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh` succeeded; `pacman -Qip` reports `1.3.3.preview-10`; Arch package SHA-256 `a0dd37588dd74f60cb1553abd58a274d5b49fc8767ee4e568f8a039f6590be77` and portable tar SHA-256 `c5d5af1a21640b237e3396224451c54bdcf25cc6d6f3c4dbb9000ec0dae69df6` verified. Package was not installed. |
 | `./linux-desktop/gradlew packageDeb` | BLOCKED: JDK 17 `jpackage` reports `deb` as an unsupported output type before packaging; `dpkg-deb` and AppImage tooling are unavailable |
 | jpackage launcher exit diagnostic | WARNING: installed JDK 17 launcher prints `pure virtual method called` / `terminate called without an active exception` on exit even for an independent minimal Java app-image; the command returns 0. This is reproducible with the environment's jpackage and is not unique to DELOS. |
 | Generated stereo Opus smoke | PASS: eight 20 ms packets encoded from generated 48 kHz PCM plus one Opus PLC packet decoded to stereo PCM with nonzero checksum; no output device opened |
@@ -626,11 +648,11 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Reinstall Preview 9 manually on the physical CachyOS machine and capture the
-   timestamped session/first-frame/shutdown logs during sustained gameplay.
-2. Keep BUG-005/006/007/011 open until each issue is checked against its
-   acceptance criteria and physical behavior; BUG-010 also needs live
-   reproduction or resolution evidence from the new diagnostics.
+1. Install Preview 10 manually on the physical CachyOS machine and verify the
+   launch/appasset coordination during sustained 1080p60 gameplay; capture the
+   timestamped session/first-frame/shutdown logs.
+2. Keep BUG-005/006/007 open until each issue is checked against its acceptance
+   criteria and physical behavior; BUG-010/011/012 need live confirmation.
 3. Verify 1080p60 H.264 video, audio, Xbox input, session stability and clean
    disconnect against Lees-Pc before expanding the gameplay target.
 4. Extend the live host-app library with SteamGridDB artwork and IGDB metadata;

@@ -6,6 +6,16 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 10 fixes BUG-011/BUG-012 launch traffic contention and timeout
+  handling. Discovery probes are quiesced before session setup; background box
+  art is capped at two global downloads and paused/preempted for the selected
+  host while launching and streaming. Linux launch/resume timing now matches
+  Android DELOS: 5-second connect timeout with no read timeout. If a launch
+  request times out, DELOS checks authenticated pinned host state and resumes
+  only if the host confirms the selected app is already running; it never
+  blindly repeats `/launch`. Artwork resumes after returning to the library.
+  Existing pairing identity and certificate pinning remain in use. Live timing
+  and sustained playback still need verification against Lees-Pc.
 - Preview 9 fixes BUG-010 lifecycle hazards and adds shutdown diagnostics. The
   controller action collector survives ordinary screen state updates, duplicate
   app activation is rejected while launch/stream startup is active, and
@@ -77,9 +87,10 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Known limits
 
-- BUG-005, BUG-006, BUG-007 and BUG-011 remain open tracking items pending
-  issue-specific acceptance criteria and/or physical verification. SteamGridDB
-  and IGDB metadata integration is not implemented.
+- BUG-005, BUG-006 and BUG-007 remain open tracking items pending issue-specific
+  acceptance criteria and/or physical verification. SteamGridDB and IGDB metadata
+  integration is not implemented. BUG-010/011/012 still need physical
+  confirmation under sustained gameplay.
 - Sunshine mDNS discovery and `/serverinfo` validation were verified against a
   live host. Pairing, game launch, playback, controller forwarding, and Intel
   HD 630 acceleration still need live-session verification.

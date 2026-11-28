@@ -387,8 +387,14 @@ class LinuxGameStreamTransportTest {
 
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val hostExecutor = java.util.concurrent.Executors.newCachedThreadPool { task -> Thread(task, "GameStream test host").apply { isDaemon = true } }
+        https.executor = hostExecutor
         val launchRequest = java.util.concurrent.atomic.AtomicReference<String>()
         val resumeRequest = java.util.concurrent.atomic.AtomicReference<String>()
+        val launchCount = AtomicInteger()
+        val resumeCount = AtomicInteger()
+        val timeOutNextLaunch = java.util.concurrent.atomic.AtomicBoolean(false)
+        val activateAppOnTimeout = java.util.concurrent.atomic.AtomicBoolean(true)
         val cancelCount = AtomicInteger(0)
         val stopAllowed = java.util.concurrent.atomic.AtomicBoolean(true)
         val runningAppId = AtomicInteger(0)
@@ -428,12 +434,18 @@ class LinuxGameStreamTransportTest {
             exchange.responseBody.use { it.write(hostBoxArt) }
         }
         https.createContext("/launch") { exchange ->
+            launchCount.incrementAndGet()
             launchRequest.set(exchange.requestURI.toString())
+            if (timeOutNextLaunch.compareAndSet(true, false)) {
+                if (activateAppOnTimeout.get()) runningAppId.set(42)
+                Thread.sleep(1600)
+            }
             val body = "<root status_code=\"200\" status_message=\"OK\"><gamesession>1</gamesession><sessionUrl0>rtsp://127.0.0.1/session/1</sessionUrl0></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
         https.createContext("/resume") { exchange ->
+            resumeCount.incrementAndGet()
             resumeRequest.set(exchange.requestURI.toString())
             val body = "<root status_code=\"200\" status_message=\"OK\"><resume>1</resume><sessionUrl0>rtsp://127.0.0.1/session/1</sessionUrl0></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -450,7 +462,8 @@ class LinuxGameStreamTransportTest {
         https.start()
         try {
             val client = LinuxGameStreamTransport("127.0.0.1", http.address.port, identity,
-                pinnedServerCertificate = identity.clientCertificate, initialHttpsPort = https.address.port)
+                pinnedServerCertificate = identity.clientCertificate, initialHttpsPort = https.address.port,
+                sessionControlReadTimeoutMs = 700)
             client.serverInfo()
             val app = client.appList().single()
             assertEquals(42, app.id)
@@ -488,9 +501,22 @@ class LinuxGameStreamTransportTest {
             stopAllowed.set(false)
             assertThrows(java.io.IOException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
             assertEquals(2, cancelCount.get())
+            runningAppId.set(0)
+            timeOutNextLaunch.set(true)
+            val recovered = client.prepareSession(app, LinuxStreamRequest(), "")
+            assertEquals("resume", recovered.verb)
+            assertEquals("The timed-out launch is not repeated", 3, launchCount.get())
+            assertEquals("The host-state check safely recovers with resume", 2, resumeCount.get())
+            runningAppId.set(0)
+            activateAppOnTimeout.set(false)
+            timeOutNextLaunch.set(true)
+            assertThrows(SocketTimeoutException::class.java) { client.prepareSession(app, LinuxStreamRequest(), "") }
+            assertEquals("An idle host after timeout does not receive another launch", 4, launchCount.get())
+            assertEquals("No resume is sent unless the host confirms the app is active", 2, resumeCount.get())
         } finally {
             http.stop(0)
             https.stop(0)
+            hostExecutor.shutdownNow()
             identityDir.toFile().deleteRecursively()
         }
     }

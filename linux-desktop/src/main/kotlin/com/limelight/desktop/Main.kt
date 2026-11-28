@@ -30,6 +30,7 @@ import com.limelight.desktop.storage.LinuxVideoCodec
 import com.limelight.desktop.storage.LinuxDecoderPreference
 import com.limelight.desktop.storage.LinuxHostAppCache
 import com.limelight.desktop.storage.LinuxHostArtworkStore
+import com.limelight.desktop.storage.LinuxHostArtworkCoordinator
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
@@ -273,14 +274,20 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
     }
     val hostCertificates = remember { LinuxHostCertificateStore() }
+    val hostArtworkCoordinator = remember { LinuxHostArtworkCoordinator() }
     fun disconnectStream(reason: String = "explicit disconnect") {
         System.err.println("[DELOS stream ${java.time.Instant.now()}] disconnect requested: reason=$reason screen=$screen")
+        val artworkHostKey = selectedHost?.key
         streamJob?.cancel()
         SdlController.setStreamingForwarding(false)
         coroutineScope.launch(IO) {
             nativeConnection.getAndSet(null)?.close(reason)
             streamRenderer?.cleanupVideo()
             streamRenderer = null
+            artworkHostKey?.let {
+                hostArtworkCoordinator.resumeLibrary(it)
+                System.err.println("[DELOS artwork ${java.time.Instant.now()}] resumed background artwork after returning to host library")
+            }
             withContext(Dispatchers.Main) { screen = DesktopScreen.APPS }
         }
     }
@@ -293,6 +300,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             SdlController.setStreamingForwarding(false)
             runCatching { streamRenderer?.cleanupVideo() }
             streamRenderer = null
+            selectedHost?.key?.let(hostArtworkCoordinator::resumeLibrary)
             withContext(Dispatchers.Main) { onExit() }
         }
     }
@@ -316,15 +324,19 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 hostArtworkStore.load(host, app.id) ?: run {
                     val certificate = hostCertificates.load(host)
                         ?: error("Pair with this host before loading its artwork")
-                    LinuxGameStreamTransport(
+                    val transport = LinuxGameStreamTransport(
                         host.addresses.first(), host.port, LinuxClientIdentity(),
                         pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
-                    ).use { transport ->
-                        transport.serverInfo()
-                        transport.appBoxArt(app).also { hostArtworkStore.save(host, app.id, it) }
-                    }
+                    )
+                    try {
+                        hostArtworkCoordinator.withArtwork(host.key, transport::close) {
+                            transport.serverInfo()
+                            transport.appBoxArt(app).also { hostArtworkStore.save(host, app.id, it) }
+                        }
+                    } finally { transport.close() }
                 }
             }
+            if (bytes == null) return@LaunchedEffect
             selectedHostArtwork = withContext(IO) {
                 val image = Image.makeFromEncoded(bytes)
                 require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
@@ -671,6 +683,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 }
                             }
                             try {
+                                System.err.println("[DELOS stream ${java.time.Instant.now()}] pausing discovery and host artwork before session control for appId=${app.id}; active host artwork=${hostArtworkCoordinator.activeDownloads(host.key)}")
+                                if (!withContext(IO) { discovery.stopAndAwaitProbes() }) {
+                                    throw java.io.IOException("Host discovery validation did not stop before session setup")
+                                }
+                                hostArtworkCoordinator.pauseForSession(host.key)
+                                System.err.println("[DELOS stream ${java.time.Instant.now()}] discovery idle and host artwork paused; beginning authenticated session setup")
                                 val session = withContext(IO) {
                                     val transport = LinuxGameStreamTransport(host.addresses.first(), host.port, LinuxClientIdentity(),
                                         pinnedServerCertificate = hostCertificates.load(host), initialHttpsPort = host.httpsPort)
@@ -733,6 +751,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     val cancel = runCatching { cancelRemoteLaunch() }
                                     if (cancel.isSuccess) hostLaunchAccepted = false
                                     else System.err.println("[DELOS stream] authenticated cleanup after RTSP startup failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
+                                    hostArtworkCoordinator.resumeLibrary(host.key)
                                     streamStatus.value = "Stream startup failed (native error $result). Disconnect to return to the library."
                                 } else if (streamStatus.value.startsWith("Negotiating")) streamStatus.value = "Native session ended before media started"
                             } catch (failure: Exception) {
@@ -742,6 +761,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         SdlController.setStreamingForwarding(false)
                                         nativeConnection.getAndSet(null)?.close("stream coroutine cancelled: ${failure.message ?: "no message"}")
                                         renderer.cleanupVideo()
+                                        hostArtworkCoordinator.resumeLibrary(host.key)
                                     }
                                     throw failure
                                 }
@@ -753,6 +773,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     if (cancel.isSuccess) hostLaunchAccepted = false
                                     else System.err.println("[DELOS stream] authenticated cleanup after launch failure also failed: ${cancel.exceptionOrNull()?.message ?: "unknown error"}")
                                 }
+                                hostArtworkCoordinator.resumeLibrary(host.key)
                                 System.err.println("[DELOS stream] launch/connect failed for appId=${app.id}: ${failure.message ?: failure.javaClass.simpleName}")
                                 streamStatus.value = "Could not start ${app.name}: ${failure.message ?: failure.javaClass.simpleName}. Disconnect to return to the library."
                             }

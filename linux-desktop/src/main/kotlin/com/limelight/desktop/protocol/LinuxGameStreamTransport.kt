@@ -139,6 +139,7 @@ class LinuxGameStreamTransport(
     pinnedServerCertificate: X509Certificate? = null,
     private val pairingPinWaitTimeoutMs: Int = DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS,
     initialHttpsPort: Int = DEFAULT_HTTPS_PORT,
+    private val sessionControlReadTimeoutMs: Int = ANDROID_NO_READ_TIMEOUT,
 ) : PairingTransport, AutoCloseable {
     @Volatile private var serverCertificate: X509Certificate? = pinnedServerCertificate
     @Volatile private var httpsPort: Int = initialHttpsPort
@@ -153,6 +154,7 @@ class LinuxGameStreamTransport(
         require(httpPort in 1..65535)
         require(initialHttpsPort in 1..65535)
         require(pairingPinWaitTimeoutMs in MIN_PAIRING_PIN_WAIT_TIMEOUT_MS..MAX_PAIRING_PIN_WAIT_TIMEOUT_MS)
+        require(sessionControlReadTimeoutMs in ANDROID_NO_READ_TIMEOUT..MAX_SESSION_CONTROL_READ_TIMEOUT_MS)
     }
 
     fun serverInfo(): String = requestLock.withLock { serverInfoLocked() }
@@ -267,7 +269,7 @@ class LinuxGameStreamTransport(
             "The host did not confirm this DELOS identity over pinned HTTPS; refusing to cancel its session"
         }
         streamDiagnostic("authenticated /cancel request started at $address:${requireHttpsPort()}")
-        val response = request("https", requireHttpsPort(), "cancel", null, 12_000)
+        val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
         check(extractXmlString(response, "cancel", true) != "0") { "The host refused to cancel its active session" }
         streamDiagnostic("authenticated /cancel request accepted")
     }
@@ -296,7 +298,7 @@ class LinuxGameStreamTransport(
         val selectedAppAlreadyRunning = alreadyRunning && (runningId == app.id || runningUuid == app.uuid)
         if (alreadyRunning && !selectedAppAlreadyRunning) {
             streamDiagnostic("existing host session belongs to another app; requesting authenticated cancel before launch appId=${app.id}")
-            val cancel = request("https", requireHttpsPort(), "cancel", null, 7000)
+            val cancel = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
             if (extractXmlString(cancel, "cancel", true) == "0") {
                 throw IOException("The host refused to stop its running app")
             }
@@ -331,12 +333,34 @@ class LinuxGameStreamTransport(
             if (settings.hdr) append("&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0")
             append(coreQueryParameters)
         }
-        val response = request("https", requireHttpsPort(), verb, query, 12_000)
-        val resultTag = if (verb == "launch") "gamesession" else "resume"
+        var effectiveVerb = verb
+        val response = try {
+            request("https", requireHttpsPort(), verb, query, sessionControlReadTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+        } catch (timeout: SocketTimeoutException) {
+            if (verb != "launch") throw timeout
+            streamDiagnostic("authenticated /launch timed out for appId=${app.id}; checking pinned host state before any retry")
+            val stateInfo = try { serverInfo() } catch (stateFailure: Exception) {
+                throw IOException("The /launch result is unknown because the request timed out and authenticated host state could not be checked; no second launch was sent", stateFailure)
+            }
+            check(serverInfoAuthenticated && extractXmlString(stateInfo, "PairStatus", true) == "1") {
+                "The /launch result is unknown; pinned HTTPS did not confirm this client, so no second launch was sent"
+            }
+            val reportedId = extractXmlString(stateInfo, "currentgame", false)?.toIntOrNull() ?: 0
+            val reportedUuid = extractXmlString(stateInfo, "currentgameuuid", false).orEmpty()
+            val hostReportsSelectedApp = extractXmlString(stateInfo, "state", false).orEmpty().endsWith("_SERVER_BUSY") &&
+                (reportedId == app.id || reportedUuid.isNotBlank() && reportedUuid == app.uuid)
+            if (!hostReportsSelectedApp) {
+                throw SocketTimeoutException("The /launch request timed out and the host does not report ${app.name} as running; no second launch was sent. Check the host and retry manually").also { it.initCause(timeout) }
+            }
+            streamDiagnostic("host reports appId=${app.id} active after the timed-out /launch; issuing authenticated /resume, not a second /launch")
+            effectiveVerb = "resume"
+            request("https", requireHttpsPort(), "resume", query, sessionControlReadTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+        }
+        val resultTag = if (effectiveVerb == "launch") "gamesession" else "resume"
         if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request for ${app.name}")
-        streamDiagnostic("authenticated /$verb request accepted for appId=${app.id}; RTSP session data received")
+        streamDiagnostic("authenticated /$effectiveVerb request accepted for appId=${app.id}; RTSP session data received")
         return LinuxPendingSession(
-            app, verb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
+            app, effectiveVerb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
             settings, remoteInputKey, remoteInputKeyId, remoteInputIv,
         )
     }
@@ -429,16 +453,18 @@ class LinuxGameStreamTransport(
 
     private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
 
-    private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): String =
-        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES), StandardCharsets.UTF_8) }
+    private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
+                        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS): String =
+        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES, connectTimeoutMs), StandardCharsets.UTF_8) }
 
     private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): ByteArray =
         requestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES)
 
     private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int, maxResponseBytes: Int): ByteArray =
-        requestLock.withLock { performRequestBytes(scheme, port, path, arguments, readTimeoutMs, maxResponseBytes) }
+        requestLock.withLock { performRequestBytes(scheme, port, path, arguments, readTimeoutMs, maxResponseBytes, DEFAULT_CONNECT_TIMEOUT_MS) }
 
-    private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int, maxResponseBytes: Int): ByteArray {
+    private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
+                                    maxResponseBytes: Int, connectTimeoutMs: Int): ByteArray {
         val query = buildList {
             if (!arguments.isNullOrEmpty()) add(arguments)
             add("devicename=${encode(deviceName)}")
@@ -447,7 +473,7 @@ class LinuxGameStreamTransport(
         }.joinToString("&")
         val uri = URI(scheme, null, address, port, "/$path", query, null)
         val connection = uri.toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-        connection.connectTimeout = 3000
+        connection.connectTimeout = connectTimeoutMs
         connection.readTimeout = readTimeoutMs
         connection.instanceFollowRedirects = false
         connection.setRequestProperty("Connection", "close")
@@ -512,6 +538,10 @@ class LinuxGameStreamTransport(
         private const val MIN_PAIRING_PIN_WAIT_TIMEOUT_MS = 100
         private const val MAX_PAIRING_PIN_WAIT_TIMEOUT_MS = 300_000
         private const val FOLLOW_UP_PAIRING_TIMEOUT_MS = 7_000
+        private const val DEFAULT_CONNECT_TIMEOUT_MS = 3_000
+        private const val ANDROID_LONG_CONNECT_TIMEOUT_MS = 5_000
+        private const val ANDROID_NO_READ_TIMEOUT = 0
+        private const val MAX_SESSION_CONTROL_READ_TIMEOUT_MS = 120_000
         private const val MAX_APP_ASSET_BYTES = 16 * 1024 * 1024
         private const val MAX_XML_RESPONSE_BYTES = 4 * 1024 * 1024
     }

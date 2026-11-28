@@ -44,6 +44,38 @@ class GameStreamHostProbeTest {
         assertThrows(IOException::class.java) { probe.parse(serverInfo(version = "Sunshine")) }
     }
 
+    @Test fun canCancelAnInFlightDiscoveryRequestBeforeSessionSetup() {
+        val requestStarted = java.util.concurrent.CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/serverinfo") { exchange ->
+            requestStarted.countDown()
+            try {
+                Thread.sleep(5000)
+                val body = serverInfo().toByteArray(StandardCharsets.UTF_8)
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            } catch (_: Exception) { }
+        }
+        server.start()
+        val probe = GameStreamHostProbe(connectTimeoutMs = 1000, readTimeoutMs = 7000)
+        val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val worker = Thread {
+            try { probe.probe("127.0.0.1", server.address.port) }
+            catch (caught: Throwable) { failure.set(caught) }
+        }
+        try {
+            worker.start()
+            assertTrue(requestStarted.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            probe.cancelInFlight()
+            worker.join(2000)
+            assertTrue("Discovery probe cancellation unblocks the pending serverinfo request", !worker.isAlive)
+            assertTrue(failure.get() is IOException)
+        } finally {
+            probe.cancelInFlight()
+            server.stop(0)
+        }
+    }
+
     @Test fun acceptsPhysicalSunshineServerInfoFixtureAndLeavesUnpairedOnlineHostVisible() {
         val details = GameStreamHostProbe().parse(SUNSHINE_SERVER_INFO)
         assertEquals("7B07F9D9-F6F6-FE2C-7310-325CCFC2A465", details.serverId)
