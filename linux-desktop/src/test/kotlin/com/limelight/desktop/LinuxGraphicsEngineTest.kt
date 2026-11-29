@@ -164,4 +164,23 @@ class LinuxGraphicsEngineTest {
         assertEquals(VideoRendererBackend.COMPOSE, selected?.renderer?.backend)
         assertTrue(inventory.renderers.single { it.backend == VideoRendererBackend.EGL }.rejectionReason!!.contains("EGL import"))
     }
+
+    @Test fun diagnosticsAndLiveSelectionChooseTheSameEglPathWithOrWithoutSdlBenchmarkCache() {
+        val inventoryText = """
+            software|codec=h264|profiles=baseline,high|pixel_formats=bgra
+            decoder|codec=h264|api=vaapi|profiles=high|pixel_formats=vaapi|device_available=true|methods=0xb
+            hardware_device_apis|vaapi
+            renderer|name=egl_dmabuf|flags=0x6|formats=nv12|initialized=true|interop=vaapi
+            renderer|name=compose|flags=0x4|formats=bgra|initialized=true
+        """.trimIndent()
+        val sdlBenchmark = "renderer|name=opengl|flags=0x6|formats=SDL_PIXELFORMAT_BGRA8888|initialized=true|benchmark_fps=60|jitter_ms=1|upload_ms=2|present_ms=2|latency_ms=5|cpu_percent=10|vsync_active=true|stable=true"
+        val startupSelection = NativeGraphicsProbe.select(NativeGraphicsProbe.parse(inventoryText), request)
+        val liveSelection = NativeGraphicsProbe.select(NativeGraphicsProbe.parse("$inventoryText\n$sdlBenchmark"), request)
+        assertEquals(VideoRendererBackend.EGL, startupSelection?.renderer?.backend)
+        assertEquals(startupSelection?.decoder?.backend, liveSelection?.decoder?.backend)
+        assertEquals(startupSelection?.renderer?.backend, liveSelection?.renderer?.backend)
+        assertEquals("egl", NativeGraphicsProbe.presentationFor(startupSelection))
+        assertEquals("egl", NativeGraphicsProbe.presentationFor(liveSelection))
+        assertEquals("compose", NativeGraphicsProbe.presentationFor(liveSelection, "compose"))
+    }
 }

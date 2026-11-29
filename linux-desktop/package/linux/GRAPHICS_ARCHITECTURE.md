@@ -1,5 +1,20 @@
 # DELOS Linux graphics architecture
 
+## Preview 23 status
+
+Preview 23 uses a single automatic renderer-to-presentation mapping for startup
+diagnostics, live Kotlin renderer setup, and JNI configuration. EGL probes now
+release their temporary contexts explicitly. The stream EGL context is created
+and initialized on the SDL window owner thread, detached, and then bound by a
+dedicated native presentation worker. That worker consumes a bounded,
+latest-frame queue and owns EGL/GLES imports and swaps; frame callbacks do not
+invoke Compose/AWT per frame. Window creation/destruction stays on the UI owner.
+
+The current selection establishes advertised/runtime-probed support, not a
+successful stream import or acceptable sustained performance. Wayland physical
+validation remains outstanding; BUG-010 remains open. Preview 22 is retained as
+the rollback release.
+
 ## Preview 22 status
 
 Preview 22 adds an experimental VA-API DMA-BUF presentation backend alongside

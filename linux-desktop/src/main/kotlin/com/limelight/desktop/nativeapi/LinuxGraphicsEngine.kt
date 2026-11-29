@@ -383,6 +383,16 @@ object NativeGraphicsProbe {
     fun plan(inventory: GraphicsInventory, request: GraphicsRequest): List<GraphicsBackendPair> =
         LinuxGraphicsEngine.rank(request, inventory.decoders, inventory.renderers)
 
+    /** Single mapping shared by live renderer construction and JNI configuration. */
+    fun presentationFor(selection: GraphicsBackendPair?, override: String? = null): String {
+        if (override in setOf("compose", "egl", "sdl", "compare")) return checkNotNull(override)
+        return when (selection?.renderer?.backend) {
+            VideoRendererBackend.EGL, VideoRendererBackend.DMABUF -> "egl"
+            VideoRendererBackend.COMPOSE, null -> "compose"
+            else -> "sdl"
+        }
+    }
+
     /** Pick only a decoder with a present device; the native decoder still validates init and first-frame output. */
     fun select(inventory: GraphicsInventory, request: GraphicsRequest, allowHardware: Boolean = true): GraphicsBackendPair? {
         val candidates = plan(inventory, request).filter { allowHardware || it.decoder.backend == VideoDecoderBackend.SOFTWARE }

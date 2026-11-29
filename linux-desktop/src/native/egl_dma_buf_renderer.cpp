@@ -26,6 +26,7 @@ extern "C" {
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -42,6 +43,7 @@ extern "C" {
 #endif
 
 namespace DelosEglVideo {
+bool renderNewest();
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr size_t INPUT_QUEUE_LIMIT = 2;
@@ -62,6 +64,14 @@ std::deque<GpuFrame> inFlight;
 SDL_Window* window = nullptr;
 SDL_GLContext context = nullptr;
 std::thread::id ownerThread;
+std::thread::id renderThreadId;
+std::thread renderThread;
+std::condition_variable queueChanged;
+std::condition_variable rendererReady;
+std::mutex rendererReadyMutex;
+bool rendererReadyDone = false;
+bool rendererReadyOk = false;
+std::string rendererReadyError;
 EGLDisplay display = EGL_NO_DISPLAY;
 EGLContext eglContext = EGL_NO_CONTEXT;
 EGLSurface eglSurface = EGL_NO_SURFACE;
@@ -77,7 +87,6 @@ GLint textureUniform = -1;
 int streamWidth = 0, streamHeight = 0, targetFps = 60;
 std::atomic<bool> running{false};
 std::atomic<bool> failed{false};
-std::thread::id lastOwner;
 uint64_t nextFrameId = 0, renderedCount = 0, mappedCount = 0, importFailures = 0, renderFailures = 0;
 std::atomic<uint64_t> submittedCount{0}, droppedCount{0};
 uint64_t latencyTotalUs = 0, latencySamples = 0;
@@ -100,6 +109,19 @@ bool onOwner(const char* operation) {
     if (std::this_thread::get_id() == ownerThread) return true;
     std::fprintf(stderr, "[DELOS EGL] rejected %s from non-window-owner thread\n", operation);
     return false;
+}
+
+unsigned long long threadId(const std::thread::id& id) {
+    return static_cast<unsigned long long>(std::hash<std::thread::id>{}(id));
+}
+
+std::string sdlGlError(const char* operation) {
+    const char* raw = SDL_GetError();
+    const std::string sdl = raw ? raw : "no SDL error detail";
+    // SDL's EGL backend consumes eglGetError() while building its message. Keep
+    // that message as the authoritative error; a later EGL_SUCCESS is not the
+    // error from the failed call.
+    return std::string(operation) + " failed: " + sdl;
 }
 
 void freeInputFrame(InputFrame& queued) {
@@ -178,8 +200,8 @@ bool makeProgram() {
     return texture != 0 && textureUniform >= 0 && imageTargetTexture != nullptr && glGetError() == GL_NO_ERROR;
 }
 
-bool initializeWindow(int width, int height, bool hidden) {
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) return false;
+bool initializeWindow(int width, int height, bool hidden, std::string& failure) {
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) { failure = std::string("SDL_InitSubSystem: ") + SDL_GetError(); return false; }
 #if defined(SDL_HINT_VIDEO_X11_FORCE_EGL)
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
 #endif
@@ -193,31 +215,93 @@ bool initializeWindow(int width, int height, bool hidden) {
     if (hidden) flags |= SDL_WINDOW_HIDDEN;
     else flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
     window = SDL_CreateWindow("DELOS — Game Stream", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
-    if (!window) return false;
+    if (!window) { failure = std::string("SDL_CreateWindow: ") + SDL_GetError(); return false; }
     context = SDL_GL_CreateContext(window);
-    if (!context || SDL_GL_MakeCurrent(window, context) != 0) return false;
+    if (!context) { failure = sdlGlError("SDL_GL_CreateContext"); return false; }
+    // SDL_GL_CreateContext makes the new context current on this thread. Avoid
+    // a redundant EGL make-current call, which can fail with EGL_BAD_ACCESS
+    // when another toolkit context is current on this thread.
+    if (SDL_GL_GetCurrentContext() != context && SDL_GL_MakeCurrent(window, context) != 0) {
+        failure = sdlGlError("SDL_GL_MakeCurrent during initialization");
+        return false;
+    }
     display = eglGetCurrentDisplay();
     eglContext = eglGetCurrentContext();
     eglSurface = eglGetCurrentSurface(EGL_DRAW);
-    if (display == EGL_NO_DISPLAY || eglContext == EGL_NO_CONTEXT || eglSurface == EGL_NO_SURFACE) return false;
+    if (display == EGL_NO_DISPLAY || eglContext == EGL_NO_CONTEXT || eglSurface == EGL_NO_SURFACE) {
+        failure = "SDL created a context but EGL display/context/draw surface query returned a null handle";
+        return false;
+    }
     const char* eglExtensions = eglQueryString(display, EGL_EXTENSIONS);
     const char* glExtensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     if (!extensionPresent(eglExtensions, "EGL_EXT_image_dma_buf_import") ||
-        !extensionPresent(glExtensions, "GL_OES_EGL_image_external")) return false;
+        !extensionPresent(glExtensions, "GL_OES_EGL_image_external")) {
+        failure = "required EGL DMA-BUF or GLES external-texture extension is absent";
+        return false;
+    }
     createImage = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
     destroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
     createSync = reinterpret_cast<PFNEGLCREATESYNCKHRPROC>(eglGetProcAddress("eglCreateSyncKHR"));
     destroySync = reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR"));
     clientWaitSync = reinterpret_cast<PFNEGLCLIENTWAITSYNCKHRPROC>(eglGetProcAddress("eglClientWaitSyncKHR"));
-    if (!createImage || !destroyImage) return false;
+    if (!createImage || !destroyImage) { failure = "eglCreateImageKHR/eglDestroyImageKHR entrypoints are unavailable"; return false; }
     const bool modifiers = extensionPresent(eglExtensions, "EGL_EXT_image_dma_buf_import_modifiers");
     const char* vendor = eglQueryString(display, EGL_VENDOR);
-    std::fprintf(stderr, "[DELOS EGL] initialized SDL driver=%s EGL vendor=%s version=%s modifiers=%s GLES=%s vsync=%s\n",
+    std::fprintf(stderr, "[DELOS EGL] context initialized ownerThread=%llu setupThread=%llu SDL driver=%s EGL vendor=%s version=%s modifiers=%s GLES=%s vsync=%s\n",
+        threadId(ownerThread), threadId(std::this_thread::get_id()),
         SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "unknown",
         vendor ? vendor : "unknown", eglQueryString(display, EGL_VERSION), modifiers ? "available" : "unavailable",
         reinterpret_cast<const char*>(glGetString(GL_VERSION)), SDL_GL_SetSwapInterval(1) == 0 ? "enabled" : "unavailable");
-    if (!makeProgram()) return false;
+    if (!makeProgram()) { failure = "GLES shader/texture initialization failed"; return false; }
+    // SDL_GL_CreateContext binds on the creating thread. Release it before
+    // handing context ownership to the dedicated presentation thread.
+    if (SDL_GL_MakeCurrent(window, nullptr) != 0) {
+        failure = sdlGlError("SDL_GL_MakeCurrent(detach after setup)");
+        return false;
+    }
+    std::fprintf(stderr, "[DELOS EGL] context detached after setup ownerThread=%llu; presentation will bind on rendererThread\n", threadId(ownerThread));
     return true;
+}
+
+void rendererLoop() {
+    renderThreadId = std::this_thread::get_id();
+    std::string bindError;
+    const bool bound = SDL_GL_MakeCurrent(window, context) == 0;
+    if (!bound) bindError = sdlGlError("SDL_GL_MakeCurrent(renderer thread)");
+    {
+        std::lock_guard<std::mutex> lock(rendererReadyMutex);
+        rendererReadyOk = bound;
+        rendererReadyError = bindError;
+        rendererReadyDone = true;
+    }
+    rendererReady.notify_one();
+    if (!bound) return;
+    std::fprintf(stderr, "[DELOS EGL] context current rendererThread=%llu windowOwnerThread=%llu display=%p context=%p surface=%p\n",
+        threadId(renderThreadId), threadId(ownerThread), (void*)eglGetCurrentDisplay(),
+        (void*)eglGetCurrentContext(), (void*)eglGetCurrentSurface(EGL_DRAW));
+    while (running.load(std::memory_order_acquire)) {
+        {
+            std::unique_lock<std::mutex> lock(queueMutex);
+            queueChanged.wait_for(lock, std::chrono::milliseconds(100), [] {
+                return !running.load(std::memory_order_acquire) || !inputQueue.empty();
+            });
+        }
+        if (!running.load(std::memory_order_acquire)) break;
+        if (!renderNewest()) {
+            failed.store(true, std::memory_order_release);
+            running.store(false, std::memory_order_release);
+            break;
+        }
+    }
+    drainFrames(true);
+    if (texture) glDeleteTextures(1, &texture);
+    if (program) glDeleteProgram(program);
+    texture = program = 0; textureUniform = -1;
+    if (SDL_GL_MakeCurrent(window, nullptr) != 0)
+        std::fprintf(stderr, "[DELOS EGL] context detach failed on renderer thread: %s\n", SDL_GetError());
+    std::fprintf(stderr, "[DELOS EGL] renderer thread detached context thread=%llu rendered=%llu dropped=%llu\n",
+        threadId(renderThreadId), static_cast<unsigned long long>(renderedCount),
+        static_cast<unsigned long long>(droppedCount.load()));
 }
 
 bool exportVaSurface(const AVFrame* source, GpuFrame& output) {
@@ -345,7 +429,7 @@ std::string probe() {
     SDL_Window* probeWindow = SDL_CreateWindow("DELOS EGL capability probe", 0, 0, 32, 32, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     SDL_GLContext probeContext = probeWindow ? SDL_GL_CreateContext(probeWindow) : nullptr;
     std::string result;
-    if (!probeContext || SDL_GL_MakeCurrent(probeWindow, probeContext) != 0) {
+    if (!probeContext || (SDL_GL_GetCurrentContext() != probeContext && SDL_GL_MakeCurrent(probeWindow, probeContext) != 0)) {
         result = std::string("renderer|name=egl_dmabuf|rejected=context-init:") + SDL_GetError();
     } else {
         EGLDisplay probeDisplay = eglGetCurrentDisplay();
@@ -374,6 +458,12 @@ std::string probe() {
             result = "renderer|name=egl_dmabuf|rejected=missing-extension-or-nv12-format|egl_dma_buf=" + std::string(import ? "true" : "false") + "|external_texture=" + (external ? "true" : "false") + "|nv12=" + (nv12 ? "true" : "false");
         }
     }
+    // A probe context must not remain current on the calling thread. Leaving it
+    // bound can make SDL fail to bind the real stream context with EGL_BAD_ACCESS.
+    if (probeContext && SDL_GL_MakeCurrent(probeWindow, nullptr) != 0) {
+        std::fprintf(stderr, "[DELOS EGL] capability probe context detach failed thread=%llu: %s\n",
+            threadId(callingThread), SDL_GetError());
+    }
     if (probeContext) SDL_GL_DeleteContext(probeContext);
     if (probeWindow) SDL_DestroyWindow(probeWindow);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -382,12 +472,20 @@ std::string probe() {
 }
 
 bool start(int width, int height, int frameRate) {
-    if (running) stop();
+    if (window || context || renderThread.joinable()) stop();
     ownerThread = std::this_thread::get_id();
     streamWidth = width; streamHeight = height; targetFps = std::clamp(frameRate, 1, 240);
-    if (!initializeWindow(width, height, false)) {
-        const char* error = SDL_GetError();
-        std::fprintf(stderr, "[DELOS EGL] initialization rejected: operation=create EGL/GLES DMA-BUF renderer error=%s eglError=0x%x\n", error, eglGetError());
+    std::string failure;
+    if (!initializeWindow(width, height, false, failure)) {
+        std::fprintf(stderr, "[DELOS EGL] initialization rejected thread=%llu: %s\n", threadId(ownerThread), failure.c_str());
+        // Initialization failed on the window owner. It still owns the context
+        // unless setup already detached it; make-current only when necessary.
+        if (context && window && SDL_GL_GetCurrentContext() != context && SDL_GL_MakeCurrent(window, context) != 0)
+            std::fprintf(stderr, "[DELOS EGL] cleanup bind failed: %s\n", SDL_GetError());
+        if (texture) glDeleteTextures(1, &texture);
+        if (program) glDeleteProgram(program);
+        texture = program = 0;
+        if (context && window) SDL_GL_MakeCurrent(window, nullptr);
         if (context) SDL_GL_DeleteContext(context);
         if (window) SDL_DestroyWindow(window);
         context = nullptr; window = nullptr;
@@ -401,6 +499,34 @@ bool start(int width, int height, int frameRate) {
     submittedCount.store(0); droppedCount.store(0);
     latencyTotalUs = latencySamples = intervalSamples = 0; intervalErrorTotalMs = 0;
     startedAt = lastPresent = metricsWindowStarted = Clock::now();
+    {
+        std::lock_guard<std::mutex> lock(rendererReadyMutex);
+        rendererReadyDone = rendererReadyOk = false;
+        rendererReadyError.clear();
+    }
+    renderThread = std::thread(rendererLoop);
+    {
+        std::unique_lock<std::mutex> lock(rendererReadyMutex);
+        rendererReady.wait(lock, [] { return rendererReadyDone; });
+        if (!rendererReadyOk) {
+            const std::string error = rendererReadyError;
+            lock.unlock();
+            running.store(false);
+            if (renderThread.joinable()) renderThread.join();
+            std::fprintf(stderr, "[DELOS EGL] initialization rejected: renderer thread could not bind context: %s\n", error.c_str());
+            if (SDL_GL_MakeCurrent(window, context) != 0)
+                std::fprintf(stderr, "[DELOS EGL] cleanup bind after renderer-thread failure failed: %s\n", SDL_GetError());
+            if (texture) glDeleteTextures(1, &texture);
+            if (program) glDeleteProgram(program);
+            texture = program = 0;
+            SDL_GL_MakeCurrent(window, nullptr);
+            SDL_GL_DeleteContext(context); SDL_DestroyWindow(window);
+            context = nullptr; window = nullptr;
+            display = EGL_NO_DISPLAY; eglContext = EGL_NO_CONTEXT; eglSurface = EGL_NO_SURFACE;
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            return false;
+        }
+    }
     return true;
 }
 
@@ -418,12 +544,12 @@ bool submit(const AVFrame* source) {
     submittedCount.fetch_add(1, std::memory_order_relaxed);
     while (inputQueue.size() >= INPUT_QUEUE_LIMIT) { freeInputFrame(inputQueue.front()); inputQueue.pop_front(); ++droppedCount; }
     inputQueue.push_back({retained, Clock::now(), ++nextFrameId});
+    queueChanged.notify_one();
     return true;
 }
 
 bool renderNewest() {
-    if (!running.load() || failed.load() || !onOwner("render")) return false;
-    if (SDL_GL_MakeCurrent(window, context) != 0) { failed.store(true); return false; }
+    if (!running.load() || failed.load() || std::this_thread::get_id() != renderThreadId) return false;
     if (!reapGpuFrames()) { failed.store(true); return false; }
     InputFrame queued;
     {
@@ -512,12 +638,12 @@ void stop() {
     if (!window && !context && !running.load()) return;
     if (!onOwner("stop")) return;
     running.store(false);
-    if (context && window) SDL_GL_MakeCurrent(window, context);
-    drainFrames(true);
-    if (texture) glDeleteTextures(1, &texture);
-    if (program) glDeleteProgram(program);
+    queueChanged.notify_all();
+    if (renderThread.joinable()) renderThread.join();
+    // If startup failed before a worker was created, the owner still performs
+    // GL resource cleanup while it owns the detached context.
+    renderThreadId = {};
     texture = program = 0; textureUniform = -1;
-    if (window && context) SDL_GL_MakeCurrent(window, nullptr);
     if (context) SDL_GL_DeleteContext(context);
     if (window) SDL_DestroyWindow(window);
     context = nullptr; window = nullptr;

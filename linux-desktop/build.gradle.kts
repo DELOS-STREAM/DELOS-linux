@@ -180,14 +180,14 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val linuxTarball = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-22-x86_64.tar.gz")
+val linuxTarball = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-23-x86_64.tar.gz")
 val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
     dependsOn("createDistributable")
     inputs.property("executableFileMode", "0755-bin-runtime-installer")
     from(linuxAppImage)
     from("package/linux")
     into("delos-linux-1.3.3-preview-x86_64")
-    archiveFileName.set("delos-linux-1.3.3-preview-22-x86_64.tar.gz")
+    archiveFileName.set("delos-linux-1.3.3-preview-23-x86_64.tar.gz")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     compression = Compression.GZIP
     isPreserveFileTimestamps = false
@@ -201,7 +201,7 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
 tasks.register("writeLinuxTarChecksum") {
     dependsOn(packageLinuxTar)
     inputs.file(linuxTarball)
-    val checksumFile = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-22-x86_64.tar.gz.sha256")
+    val checksumFile = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-23-x86_64.tar.gz.sha256")
     outputs.file(checksumFile)
     doLast {
         val archive = linuxTarball.get().asFile

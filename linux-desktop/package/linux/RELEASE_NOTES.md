@@ -1,5 +1,29 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 23 — EGL context ownership and automatic presentation routing
+
+- Fixed an automatic-selection split where startup diagnostics could select
+  VA-API/EGL DMA-BUF while the live session independently mapped that selection
+  to Compose. One shared selection mapping now flows through Kotlin renderer
+  setup and JNI; explicit `DELOS_VIDEO_PRESENTATION` overrides remain usable.
+- EGL capability probes explicitly detach their temporary context before
+  destruction. Stream setup avoids a redundant `SDL_GL_MakeCurrent`, captures
+  SDL's EGL failure text at the failing operation, then detaches the context
+  before handing it to a dedicated native render thread.
+- The native presentation worker owns EGL/GLES rendering, DMA-BUF import and
+  swaps for its lifetime. JNI frame callbacks now enqueue reference-counted
+  frames into the bounded latest-frame queue instead of scheduling per-frame
+  rendering on the AWT/Compose event thread. The SDL window remains created and
+  destroyed on its owner thread.
+- Regression coverage ensures diagnostics and live selection resolve to the
+  same EGL route with or without an SDL benchmark cached, and that explicit
+  Compose overrides are respected.
+- `./linux-desktop/gradlew test jar --console=plain --no-daemon --max-workers=2
+  --offline`: PASS, 125 tests, 0 failures/errors/skips; native bridge compiled.
+- This does not establish successful EGL initialization, DMA-BUF import, or
+  sustained gameplay on Wayland. BUG-010 and direct presentation performance
+  remain open for physical validation. Preview 22 remains the rollback package.
+
 ## Preview 22 — experimental direct video presentation
 
 - Added an experimental NV12 VA-API surface export and direct EGL/GLES renderer

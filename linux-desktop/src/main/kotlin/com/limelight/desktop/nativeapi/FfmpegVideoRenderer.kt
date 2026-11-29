@@ -80,7 +80,6 @@ class FfmpegVideoRenderer(
     private val immutableDiagnosticFrames = java.util.concurrent.atomic.AtomicLong()
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
-    private val eglRenderScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override fun onDecoderStatus(description: String) {
         mutableDecoderStatus.value = description
@@ -193,19 +192,6 @@ class FfmpegVideoRenderer(
     }
 
     /** Called by the decoder callback after a hardware AVFrame reference enters the bounded native queue. */
-    fun onEglFrameQueued() {
-        if (!running || !eglRenderScheduled.compareAndSet(false, true)) return
-        EventQueue.invokeLater {
-            eglRenderScheduled.set(false)
-            if (!running) return@invokeLater
-            val rendered = runCatching { NativeEglVideoPresentation.nativeRender() }.getOrDefault(false)
-            if (!rendered) {
-                System.err.println("[DELOS EGL] presentation failed; the stream will continue on the Compose fallback")
-                runCatching { NativeEglVideoPresentation.nativeStop() }
-            }
-        }
-    }
-
     @Synchronized
     override fun cleanupVideo() {
         running = false

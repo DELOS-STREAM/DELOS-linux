@@ -53,7 +53,6 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
-jmethodID g_video_egl_frame_queued = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
@@ -162,14 +161,6 @@ void finishCallback(JNIEnv* env, bool detach) {
 
 bool submitEglFrame(const AVFrame* frame) {
     if (g_video_presentation != "egl" || !g_egl_direct_active.load(std::memory_order_acquire) || !DelosEglVideo::submit(frame)) return false;
-    if (g_renderer != nullptr && g_video_egl_frame_queued != nullptr) {
-        bool detach;
-        JNIEnv* env = callbackEnv(detach);
-        if (env != nullptr) {
-            env->CallVoidMethod(g_renderer, g_video_egl_frame_queued);
-            finishCallback(env, detach);
-        }
-    }
     g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
@@ -520,10 +511,6 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
     g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)Z");
-    g_video_egl_frame_queued = env->GetMethodID(rendererClass, "onEglFrameQueued", "()V");
-    // Older/test NativeStreamRenderer implementations do not need direct EGL
-    // presentation. This callback is an optional extension to the renderer ABI.
-    if (g_video_egl_frame_queued == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
@@ -866,15 +853,6 @@ Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeStart(JNIE
     if (!started && g_video_presentation == "egl")
         std::fprintf(stderr, "[DELOS EGL] initialization failed; switching future frames to Compose fallback\n");
     return started ? JNI_TRUE : JNI_FALSE;
-}
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeRender(JNIEnv*, jobject) {
-    const bool rendered = DelosEglVideo::renderNewest();
-    if (!rendered && g_video_presentation == "egl") {
-        std::fprintf(stderr, "[DELOS EGL] renderer failed; switching future frames to Compose fallback\n");
-        g_egl_direct_active.store(false, std::memory_order_release);
-    }
-    return rendered ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeStop(JNIEnv*, jobject) {

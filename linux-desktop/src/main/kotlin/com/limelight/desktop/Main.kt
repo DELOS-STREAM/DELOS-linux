@@ -37,7 +37,6 @@ import com.limelight.desktop.nativeapi.LinuxGraphicsDiagnostics
 import com.limelight.desktop.nativeapi.NativeGraphicsProbe
 import com.limelight.desktop.nativeapi.GraphicsRequest
 import com.limelight.desktop.nativeapi.VideoDecoderBackend
-import com.limelight.desktop.nativeapi.VideoRendererBackend
 import com.limelight.desktop.nativeapi.StreamTerminationGate
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
@@ -792,14 +791,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                             graphicsInventory, graphicsRequest,
                             allowHardware = streamSettings.decoder == LinuxDecoderPreference.AUTO,
                         )
-                        val selectedPresentation = when {
-                            System.getenv("DELOS_VIDEO_PRESENTATION") == "egl" -> "egl"
-                            System.getenv("DELOS_VIDEO_PRESENTATION") in setOf("sdl", "compare") -> System.getenv("DELOS_VIDEO_PRESENTATION")!!
-                            graphicsSelection?.renderer?.backend == VideoRendererBackend.EGL -> "egl"
-                            graphicsSelection?.renderer?.backend?.let { it != VideoRendererBackend.COMPOSE } == true -> "sdl"
-                            else -> "compose"
-                        }
-                        System.err.println("[DELOS graphics] live AUTO selection=${graphicsSelection?.decoder?.backend ?: "software"}+$selectedPresentation path=${graphicsSelection?.conversionPath?.joinToString("->") ?: "software/Compose fallback"} eligibility=${graphicsSelection?.eligibility ?: "no compatible advertised path"}; device/renderer init and first-frame validation follow")
+                        val selectedPresentation = NativeGraphicsProbe.presentationFor(
+                            graphicsSelection, System.getenv("DELOS_VIDEO_PRESENTATION"),
+                        )
+                        System.err.println("[DELOS graphics] live selection decoder=${graphicsSelection?.decoder?.backend ?: "software"} renderer=${graphicsSelection?.renderer?.implementation ?: "compose"} presentation=$selectedPresentation source=${if (System.getenv("DELOS_VIDEO_PRESENTATION") != null) "user-override" else "automatic"} path=${graphicsSelection?.conversionPath?.joinToString("->") ?: "software/Compose fallback"} eligibility=${graphicsSelection?.eligibility ?: "no compatible advertised path"}; this exact presentation is sent to Kotlin and JNI")
                         val streamSessionId = java.util.UUID.randomUUID().toString()
                         val terminationGate = StreamTerminationGate()
                         val renderer = FfmpegVideoRenderer(
@@ -886,6 +881,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     preferHardwareDecoder = streamSettings.decoder == LinuxDecoderPreference.AUTO &&
                                         (graphicsSelection?.decoder?.backend?.let { it != VideoDecoderBackend.SOFTWARE } ?: true),
                                     graphicsSelection = graphicsSelection,
+                                    selectedPresentation = selectedPresentation,
                                     sessionId = streamSessionId,
                                     listener = listener, renderer = renderer,
                                 )

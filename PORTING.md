@@ -1,5 +1,48 @@
 # DELOS native Linux port
 
+## Preview 23 — EGL ownership and live renderer selection (2026-11-29)
+
+Preview 23 addresses two reported graphics defects. Startup diagnostics and live
+stream construction now use one renderer-to-presentation mapping, and the exact
+selected route is passed through `NativeMoonlightConnection` to JNI. The
+regression test exercises selection with and without an SDL benchmark entry and
+checks that an explicit Compose override is preserved.
+
+The EGL capability probe now unbinds its temporary context before destroying
+it. Live EGL setup avoids an unnecessary make-current when SDL has already made
+the new context current, records SDL's original EGL error text at the failing
+operation, and unbinds before context transfer. A dedicated native render
+thread binds the context and owns DMA-BUF import, GLES rendering, and swaps;
+frame callbacks enqueue retained AVFrames on the bounded newest-frame queue
+instead of scheduling rendering on the AWT/Compose thread. SDL window creation
+and teardown stay on their owner thread. Preview 22 remains available as the
+rollback release.
+
+Verification: `./linux-desktop/gradlew test jar --console=plain --no-daemon
+--max-workers=2 --offline` passed with 125 tests and zero failures, errors, or
+skips; the native bridge linked successfully. This does not verify EGL context
+handoff, NV12 DMA-BUF import, compositor presentation, or sustained 1080p60
+playback on CachyOS. BUG-010 remains open. The user-provided SIGABRT/pure-virtual
+launcher issue remains a separate investigation and is not masked by this fix.
+
+Preview 23 builds use:
+
+- `linux-desktop/build/distributions/delos-linux-1.3.3-preview-23-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-23-x86_64.pkg.tar.zst`
+
+Verification completed 2026-11-29: `test jar createDistributable
+writeLinuxTarChecksum` passed (125 tests, zero failures/errors/skips); SDL dummy
+video smoke passed with 24/24 frames. Native bridge rebuilt and linked. The
+package diagnostic launcher and graphics/release documentation are present.
+Tarball SHA-256:
+`a4e5f1b0aa1c75b196780ce0505f196467d532739898c5cc9ec32c46d3fff2cc`; package
+SHA-256:
+`6d39d4228c8a97521fee5990ce81b799f073a59038dbacc3ad037c0d555eeb46`.
+Both checksum files verify. The embedded `libdelos-core-bridge.so` matches the
+rebuilt library (`4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`),
+and the controller bridge also matches. Preview 22 remains available for
+rollback; Preview 23 has not been installed or physically tested.
+
 ## Preview 22 — VA-API DMA-BUF presentation and library artwork (2026-11-29)
 
 Preview 22 adds an experimental live presentation route for NV12 VA-API
@@ -14,16 +57,13 @@ falls back to the existing BGRA/Compose route. No VA-API-to-CPU transfer is
 performed after a frame is accepted by the direct EGL route.
 
 This is a first experimental implementation, not a resolution of BUG-010. The
-physical CachyOS Wayland run must establish that the SDL window is successfully
-created on the active display thread, that the NV12 surface imports correctly,
-and that moving gameplay remains visible at 1080p60. The direct renderer uses
-the SDL window/context owner thread for all SDL/EGL/GLES operations and swaps
-with VSync; this is correctness-oriented but can still block that UI owner while
-presenting. EGL probing reports API/format availability, not proof of a live
-VA-API import or panel presentation. Record fallback reason and direct-render
-metrics (`renderedFps`, queue depth/drops, import time, present blocking time,
-queue-to-present latency and interval error). The old software and Compose paths
-remain available for A/B comparison.
+physical CachyOS Wayland run must establish successful context transfer and
+NV12 surface import and confirm moving gameplay remains visible at 1080p60.
+Preview 23 keeps the SDL window lifecycle on its owner thread and moves EGL/GLES
+frame work and swaps to a dedicated context-owning presentation thread. EGL
+probing reports API/format availability, not proof of a live VA-API import or
+panel presentation. The old software and Compose paths remain available for
+fallback/comparison.
 
 Source review used Moonlight Qt 6.2.0 (`v6.2.0`,
 `de2467e433821664cdd2224aad8c89a625be1ad9`), particularly its `vaapi.cpp`,

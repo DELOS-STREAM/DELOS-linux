@@ -7,7 +7,8 @@ initialized at runtime through FFmpeg. If it cannot initialize or produce
 hardware frames, the decoder falls back to FFmpeg software decode. Optional
 vendor APIs are not required dependencies.
 
-Preview 22 adds an experimental VA-API NV12 to DRM PRIME/DMA-BUF/EGLImage/GLES
+Preview 23 corrects automatic routing and EGL context ownership for the
+experimental Preview 22 VA-API NV12 to DRM PRIME/DMA-BUF/EGLImage/GLES
 fullscreen presentation path. It is available only when runtime EGL reports the
 required import interfaces and VA-API produces exportable NV12 surfaces. Frame
 export/import is then validated on live frames; failure falls back to the
