@@ -5,11 +5,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -36,6 +38,8 @@ fun GameStreamVideoSurface(
     onMouseScroll: (Int) -> Unit = {},
 ) {
     val frame by renderer.frame.collectAsState()
+    val decoderStatus by renderer.decoderStatus.collectAsState()
+    val showDiagnostics = java.lang.Boolean.getBoolean("delos.video.diagnosticOverlay")
     androidx.compose.runtime.LaunchedEffect(renderer) {
         while (true) {
             delay(5_000)
@@ -116,6 +120,14 @@ fun GameStreamVideoSurface(
                     }
                 },
                 contentScale = ContentScale.Fit,
+            )
+        }
+        if (showDiagnostics && frame != null) {
+            BasicText(
+                "frame=${frame!!.frameNumber}  ${frame!!.width}x${frame!!.height}  composeDraw=${renderer.composeDrawsPerSecond()}/s\n$decoderStatus  render=${System.getenv("SKIKO_RENDER_API") ?: "Skiko auto"}  drops=${renderer.renderCounters().dropped}\nCompose draw only; compositor presentation is not observable here",
+                Modifier.align(Alignment.TopStart).background(Color.Black.copy(alpha = .72f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                style = TextStyle(color = Color.White, fontFamily = Figtree, fontSize = 12.tpx),
             )
         }
     }

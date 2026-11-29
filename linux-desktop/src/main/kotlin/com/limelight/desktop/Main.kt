@@ -33,6 +33,8 @@ import com.limelight.desktop.storage.LinuxHostArtworkStore
 import com.limelight.desktop.storage.LinuxHostArtworkCoordinator
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
+import com.limelight.desktop.nativeapi.LinuxGraphicsDiagnostics
+import com.limelight.desktop.nativeapi.StreamTerminationGate
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import dev.chrisbanes.haze.HazeState
@@ -137,7 +139,9 @@ fun main(args: Array<String>) {
         return
     }
     if (args.firstOrNull() == "--video-smoke") {
-        require(args.size == 3) { "Usage: --video-smoke h264|hevc ANNEX_B_FILE" }
+        require(args.size in 3..4 && (args.size == 3 || args[3] == "--software")) {
+            "Usage: --video-smoke h264|hevc ANNEX_B_FILE [--software]"
+        }
         val format = when (args[1].lowercase()) {
             "h264" -> NativeMoonlightConnection.VIDEO_FORMAT_H264
             "hevc", "h265" -> NativeMoonlightConnection.VIDEO_FORMAT_H265
@@ -145,8 +149,13 @@ fun main(args: Array<String>) {
         }
         val samplePath = Path.of(args[2])
         require(java.nio.file.Files.size(samplePath) in 1..(32L * 1024 * 1024)) { "Video smoke input must be 1 byte to 32 MiB" }
-        val result = NativeMoonlightCore.videoSmoke(format, java.nio.file.Files.readAllBytes(samplePath))
+        val forceSoftware = args.size == 4
+        val result = NativeMoonlightCore.videoSmoke(format, java.nio.file.Files.readAllBytes(samplePath), forceSoftware)
         println("PASS: FFmpeg decoded local ${args[1].uppercase()} sample $result")
+        return
+    }
+    if ("--graphics-diagnostics" in args) {
+        println(LinuxGraphicsDiagnostics.report())
         return
     }
     if ("--audio-smoke" in args) {
@@ -210,10 +219,11 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE --audio-smoke --discovery-smoke --transport-diagnostics COUNT")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --discovery-smoke --graphics-diagnostics --transport-diagnostics COUNT")
         return
     }
     var options = DesktopOptions.parse(args)
+    System.err.println("[DELOS graphics] ${LinuxGraphicsDiagnostics.report().replace("\n", "; ")}")
     if (options.render == null) {
         val store = LinuxProfileStore()
         if (store.profiles().current == null) store.create("Player")
@@ -749,6 +759,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         val settings = streamSettings.streamRequest()
                         System.err.println("[DELOS stream] requested ${settings.width}x${settings.height}@${settings.framesPerSecond}, ${settings.bitrateKbps} kbps, ${streamSettings.codec}; decoder=${streamSettings.decoder}")
                         val streamSessionId = java.util.UUID.randomUUID().toString()
+                        val terminationGate = StreamTerminationGate()
                         val renderer = FfmpegVideoRenderer(streamSessionId)
                         streamRenderer?.cleanupVideo()
                         streamRenderer = renderer
@@ -805,8 +816,16 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     }
                                     override fun onConnectionTerminated(errorCode: Int) {
                                         SdlController.setStreamingForwarding(false)
-                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] native connection terminated (error $errorCode); controller forwarding disabled")
-                                        streamStatus.value = "Connection ended (error $errorCode)"
+                                        System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] native connection terminated (error $errorCode); controller forwarding disabled; scheduling idempotent library return")
+                                        if (terminationGate.claim()) {
+                                            coroutineScope.launch(Dispatchers.Main.immediate) {
+                                                if (nativeConnection.get()?.sessionId == streamSessionId && !streamStopping) {
+                                                    disconnectStream("remote connection terminated with error $errorCode")
+                                                }
+                                            }
+                                        } else {
+                                            System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] duplicate native termination callback ignored")
+                                        }
                                     }
                                     override fun onStatusUpdate(status: Int) { if (status != 0) streamStatus.value = "Stream status $status" }
                                     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {

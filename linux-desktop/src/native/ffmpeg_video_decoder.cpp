@@ -17,7 +17,6 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -30,6 +29,7 @@ struct FfmpegVideoDecoder::Impl {
     AVFrame* softwareFrame = nullptr;
     SwsContext* scaler = nullptr;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
+    std::string hardwareDevicePath;
     bool hardwareFormatSelected = false;
     int hardwareFrames = 0;
     AVCodecID codecId = AV_CODEC_ID_NONE;
@@ -45,36 +45,26 @@ struct FfmpegVideoDecoder::Impl {
 
 namespace {
 std::vector<std::string> vaapiDeviceCandidates() {
-    std::vector<std::string> intel;
-    std::vector<std::string> other;
+    std::vector<std::string> candidates;
     if (const char* configured = std::getenv("DELOS_VAAPI_DEVICE"); configured != nullptr && configured[0] != '\0') {
-        other.emplace_back(configured);
+        candidates.emplace_back(configured);
     }
 
     std::error_code error;
-    const std::filesystem::path drmClass("/sys/class/drm");
-    if (std::filesystem::exists(drmClass, error)) {
-        for (const auto& entry : std::filesystem::directory_iterator(drmClass, error)) {
+    const char* configuredDirectory = std::getenv("DELOS_DRM_DEVICE_DIR");
+    const std::filesystem::path drmDirectory = configuredDirectory != nullptr && configuredDirectory[0] != '\0'
+        ? configuredDirectory : "/dev/dri";
+    if (std::filesystem::exists(drmDirectory, error)) {
+        for (const auto& entry : std::filesystem::directory_iterator(drmDirectory, error)) {
             const std::string name = entry.path().filename().string();
-            if (name.rfind("renderD", 0) != 0) continue;
-            const std::string path = (std::filesystem::path("/dev/dri") / name).string();
-            std::ifstream vendorFile(entry.path() / "device/vendor");
-            std::string vendor;
-            vendorFile >> vendor;
-            if (vendor == "0x8086") intel.push_back(path);
-            else other.push_back(path);
+            if (name.rfind("renderD", 0) != 0 || name.size() == 7) continue;
+            if (!std::all_of(name.begin() + 7, name.end(), [](unsigned char c) { return c >= '0' && c <= '9'; })) continue;
+            if (!entry.is_character_file(error)) continue;
+            candidates.push_back(entry.path().string());
         }
     }
-
-    if (std::find(intel.begin(), intel.end(), "/dev/dri/renderD128") == intel.end()) {
-        intel.push_back("/dev/dri/renderD128");
-    }
-    std::vector<std::string> result;
-    result.reserve(intel.size() + other.size());
-    result.insert(result.end(), intel.begin(), intel.end());
-    result.insert(result.end(), other.begin(), other.end());
     std::vector<std::string> unique;
-    for (auto& candidate : result) {
+    for (auto& candidate : candidates) {
         if (std::find(unique.begin(), unique.end(), candidate) == unique.end()) unique.push_back(candidate);
     }
     return unique;
@@ -120,6 +110,7 @@ void closeCodec(FfmpegVideoDecoder::Impl* state) {
     state->hardwareFormatSelected = false;
     state->hardwareFrames = 0;
     state->hardware = false;
+    state->hardwareDevicePath.clear();
 }
 
 bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
@@ -145,6 +136,7 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
                 AVBufferRef* hardware = nullptr;
                 if (av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) == 0) {
                     state->hardwareDevice = hardware;
+                    state->hardwareDevicePath = device;
                     break;
                 }
             }
@@ -191,10 +183,10 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, b
     hardwareRequested = preferVaapi;
     if (preferVaapi && openCodec(impl, true)) {
         hardwareActive = true;
-        backend = "requested=vaapi active=pending";
+        backend = "requested=vaapi active=pending device=" + impl->hardwareDevicePath;
     } else if (openCodec(impl, false)) {
         hardwareActive = false;
-        backend = preferVaapi ? "requested=vaapi active=software" : "requested=software active=software";
+        backend = preferVaapi ? "requested=vaapi active=software fallback=no-compatible-runtime-device" : "requested=software active=software";
     } else {
         backend = "unavailable";
         return false;
@@ -363,8 +355,8 @@ int FfmpegVideoDecoder::submit(const uint8_t* data, size_t length, int frameNumb
     if (hardwareRequested) {
         backend = backend == "requested=vaapi active=software-fallback" ? backend
             : hardwareActive && impl->hardwareFrames > 0
-                ? "requested=vaapi active=vaapi decoded-frames=" + std::to_string(impl->hardwareFrames)
-                : "requested=vaapi active=software";
+                ? "requested=vaapi active=vaapi device=" + impl->hardwareDevicePath + " decoded-frames=" + std::to_string(impl->hardwareFrames)
+                : "requested=vaapi active=software fallback=hardware-frames-not-produced";
     } else {
         backend = "requested=software active=software";
     }

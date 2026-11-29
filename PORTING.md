@@ -6,6 +6,56 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-29)
 
+Preview 18 addresses evidence from the physical Preview 17 log without closing
+BUG-010. Remote Xbox Elite Series 2 play, host authentication, and a GoldenEye
+007 launch were physically successful. The log records 6,718 delivered frames,
+5,964 Compose draw callbacks, changing sampled RGB content, zero decoder errors,
+VA-API frame mapping, then native termination error 0 at 11:27:17. The terminal
+callback only changed the status text; it did not switch to the library or run
+cleanup. Preview 18 now dispatches an idempotent termination action to the UI
+thread, which switches to the library before asynchronous teardown and restores
+artwork/controller navigation. This explains and fixes the stuck stream screen
+after termination. It does not establish the root cause of frozen visible video
+while the remote game continued.
+
+Moonlight's upstream `ControlStream.c` maps the extended host reason
+`0x80030023` (server terminated/closed) to error 0 after video frames have
+arrived. Preview 17 did not wire `CONNECTION_LISTENER_CALLBACKS.logMessage`, so
+its trace only captured the normalized 0 and cannot prove which raw host reason
+occurred. Preview 18 selectively forwards only Moonlight's
+`Server notified termination reason` line; all other Moonlight debug output is
+excluded because it can contain session URLs. On the next physical run, this
+will distinguish a host-closed RTSP session from a client-initiated stop. The
+existing 11:27 event is not evidence of a decoder crash.
+
+The render investigation adds `-Ddelos.video.immutableFrames=true`, which makes
+a deep immutable Skia copy of each native-decoded frame. It is diagnostic-only
+because it allocates/copies every frame. Tests confirm the snapshot pixels stay
+unchanged when the reusable source bitmap is overwritten. The production
+triple-buffer path remains default. Renderer diagnostics distinguish native
+delivery, latest-frame state, skipped frames before Compose draw, and draw
+callbacks. Compose/Skia does not expose confirmation that a frame reached the
+Wayland/X11 compositor or panel, so visible presentation remains a physical
+check. An optional overlay reports frame number, size, decoder selection,
+requested Skiko render API, Compose draw rate and drops.
+
+VA-API enumeration is now vendor-agnostic: FFmpeg probes dynamically enumerated
+DRM render nodes; a fixed Intel vendor preference and fixed render-node fallback
+were removed. Initialization failures fall back to software. This is a generic
+VA-API foundation, not completed NVIDIA NVDEC, AV1, Vulkan Video, GPU selection
+across decode/presentation devices, or universal compatibility. See
+`linux-desktop/package/linux/GRAPHICS_COMPATIBILITY.md` for the hardware matrix
+and commands. The physical Xbox input path is now verified for the tested
+GoldenEye session; BUG-014 is only partially verified because other switch and
+resume cases still need physical testing.
+
+The startup `pure virtual method called` message is present before Java's
+`JAVA_TOOL_OPTIONS` startup line. Previous GDB work attributes the independent
+launcher failure to JDK 17 jpackage's `LinuxLauncherLib.cpp:dcon()` logger
+teardown; the Preview 17 run exited status 0. Preview 18 does not suppress it.
+Distribution must validate a supported launcher/runtime and confirm the actual
+process/core behavior again.
+
 Preview 17 is built after Preview 16 testing found that the Elite Series 2
 could navigate DELOS locally but did not control Windows games. Investigation
 found two concrete problems: Linux sent `remoteControllersBitmap=0`/`gcmap=0`
@@ -678,7 +728,9 @@ sets `GRADLE_USER_HOME`, all Gradle caches stay in `.gradle-linux/`.
 ./linux-desktop/gradlew run --args='--core-smoke'
 ./linux-desktop/gradlew run --args='--connection-smoke'
 ./linux-desktop/gradlew run --args='--video-smoke h264 /path/to/sample.h264'
+./linux-desktop/gradlew run --args='--video-smoke h264 /path/to/sample.h264 --software'
 ./linux-desktop/gradlew run --args='--video-smoke hevc /path/to/sample.hevc'
+./linux-desktop/gradlew run --args='--graphics-diagnostics'
 ./linux-desktop/gradlew run --args='--audio-smoke'
 ./linux-desktop/gradlew run --args='--discovery-smoke'
 ./linux-desktop/gradlew run --args='--render build/previews/boot-light.png --light --palette MINT'
@@ -694,7 +746,10 @@ windowed UI; headless `--render` output is deterministic and shows the offline
   pairing, the host's actual app list. Selecting a game and activating Launch
   prepares the DELOS session, starts native Moonlight, and opens the FFmpeg/Skia
   video plus Opus audio screen. Escape, controller Back or Disconnect attempts
-  clean native teardown. No live Sunshine session has been verified.
+  clean native teardown. Preview 17 physically authenticated to Sunshine,
+  launched GoldenEye 007, and forwarded working Xbox controls. The stream's
+  visible video froze and Moonlight later reported a normalized graceful
+  termination; sustained visible playback remains unverified.
 `--controller-smoke` loads SDL2, initializes and polls the native adapter without
 opening a graphical window; it reports the count of connected mapped controllers.
 
@@ -724,6 +779,11 @@ until ported. All eight original palette identifiers are accepted.
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-008 library-loading changes | PASS: 97 tests, 0 failures/errors/skips; includes controller-driven timeout Retry/Back actions, authenticated request serialization and real-app parsing, cached real-library round-trip/replacement and host scoping, mDNS duplicate/stale candidate coalescing and cooldown retry, plus the full prior suite |
 | `./linux-desktop/gradlew test jar --console=plain` after Preview 8 launch/library changes | PASS: 99 tests, 0 failures/errors/skips; includes keyboard/controller activation of exact host app IDs, authenticated host box-art retrieval/cache, old-default migration to 1080p60/20 Mbps, launch/resume/active-app handling, plus the full prior suite |
 | `./linux-desktop/gradlew test jar --console=plain` after BUG-010 lifecycle diagnostics | PASS: 100 tests, 0 failures/errors/skips; lifecycle test covers stable session ID and idempotent intentional shutdown; C++ bridge was rebuilt during the preceding clean test run |
+| Preview 18 clean build `./linux-desktop/gradlew clean test jar packageLinuxTar writeLinuxTarChecksum --console=plain --no-daemon --max-workers=1` | PASS: clean Kotlin/JNI/native build, JAR, bundled-runtime app image and portable tar; 112 tests, 0 failures/errors/skips. Includes independent immutable Skia frame pixel ownership, latest-state renderer delivery, multi-GPU inventory parsing, once-only native termination cleanup, existing H.264/HEVC moving-sample hardware-requested/software comparisons and the complete prior suite |
+| Preview 18 graphics diagnostics | PASS: reports CachyOS/kernel/session, DRM nodes/devices when visible, and Skiko's requested API. The extracted app-image invocation reported no DRM nodes; decoder test initialization logged a device candidate but did not establish hardware frame production. No new hardware capability is inferred. |
+| `--video-smoke h264 … --software` | PASS: generated 320×180 36-frame moving H.264 sample decoded and delivered all 36 frames with 0 drops/errors through the explicit software-only CLI path |
+| Preview 18 tar and Arch package integrity | PASS: tar SHA-256 `65df5a95b05fe91c4b55c47e41704c679accf048212081a2c733a5aaeabb908d`; Arch package SHA-256 `a59445dbf4ee558b3f75827bf009b4caf72b5d5d18d066f90a2adfaa7918872e`; sidecars verify. Metadata reports `1.3.3.preview-18`. Embedded Moonlight core `0b98d08eed77e891d2a48733025b67cef403f5f9d10ec6ba40eff90e506a81b7` and JNI bridge `f49d4b7cb3c74c1b659d3c02c2597a9f748a8de5f569aac7b1ba1f7b804daef0` match clean outputs. Diagnostic launcher and graphics compatibility doc are present. Package was not installed. |
+| Preview 18 packaged native bridge smoke | PASS: extracted package app-image `--bundle-smoke` loaded adjacent Moonlight core and SDL adapter; three Moonlight stages resolved. jpackage still printed the known pure-virtual launcher warning and returned success. |
 | Settings and profile integration | PASS: reuses LinuxProfileStore for profile selection/creation and saves live palette/theme/background/motion/scale edits for the selected profile; settings layout scrolls when it exceeds the window |
 | Original boot headless raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/boot.png` (ignored build output) |
 | Fixture home/library raster, 1280×720 | PASS; generated and visually inspected as `linux-desktop/build/previews/home.png` (ignored build output) |
@@ -788,8 +848,10 @@ until ported. All eight original palette identifiers are accepted.
 | Existing-app stop/switch loopback test | PASS: `/cancel` is followed by authenticated state recheck; a cleared host proceeds to launch, while an app still reported active is refused; no real game was stopped/launched |
 | Changed host-certificate loopback test | PASS: stale pin never replaces the saved pin; only unverified server-info is used to allow DELOS's authenticated re-pair path |
 | Headless DELOS devices-screen raster | PASS; `devices.png` generated and visually inspected; raster mode never starts mDNS |
-| Physical Xbox input/rumble | NOT TESTED: no controller attached to this test session |
-| Actual desktop window under KDE Wayland, audio or streaming | NOT TESTED |
+| Physical Preview 17 controller and launch verification | PASS: Xbox Elite Series 2 buttons, sticks and triggers controlled GoldenEye 007 after Sunshine authentication and launch. Other controller families remain untested. |
+| Sustained physical video presentation | NOT VERIFIED: user reports DELOS video froze while the game continued on Windows; the supplied trace ends with native graceful termination error 0. BUG-010 remains open. |
+| Physical audio quality and A/V sync | NOT VERIFIED |
+| Preview 18 GPU and renderer A/B | NOT RUN: current app build environment had no visible `/dev/dri` nodes or Sunshine display session. Requires CachyOS physical testing. |
 | `./gradlew :app:compileDebugKotlin --max-workers=2 --console=plain` | BLOCKED: Gradle 9.9.1 ran, but Android SDK location is unavailable (`ANDROID_HOME`/`sdk.dir` not configured). No SDK was installed or system configuration changed. |
 
 Installed pkg-config versions observed: libavcodec 63.24.100, libavutil 61.19.100,
@@ -816,10 +878,11 @@ behavior and isolated preview storage.
 - Profile/config persistence exists as a tested service; Settings can switch and
   create profiles, while rename/delete and original avatar/profile artwork flows
   remain unimplemented.
-- SDL2 navigation and primary controller forwarding are connected to Moonlight;
-  physical Xbox/PlayStation input, detach/reconnect, button mapping and haptics
-  remain hardware-unverified. Additional connected pads are detected by SDL but
-  are not yet mapped to distinct remote controller slots.
+- SDL2 navigation and primary controller forwarding are connected to Moonlight.
+  Preview 17 physically verified the Xbox Elite Series 2's buttons, sticks and
+  triggers in GoldenEye 007. Other controller families, multiple remote pads,
+  haptics and hotplug during gameplay remain unverified. Additional connected
+  pads are detected by SDL but are not yet mapped to distinct remote slots.
 - Keyboard, mouse position/buttons and vertical wheel events are routed to
   Moonlight. Live host behavior, non-US layouts, and focus-loss recovery beyond
   surface disposal remain unverified. Exit shortcuts are Escape,
@@ -843,20 +906,23 @@ behavior and isolated preview storage.
 - Native `LiStartConnection`/`LiStopConnection` and callback plumbing are
   implemented. FFmpeg H.264/HEVC decoding, BGRA conversion, Skia buffer
   allocation, and Compose aspect-fit presentation are present and tested with
-  local samples. The user confirmed authenticated HTTPS/RTSP connection and
-  decoded first frame in physical Preview 11 sessions; sustained gameplay,
-  audio and input quality still need a complete physical verification pass.
+  local samples. Preview 17 physically reported active VA-API decoding and
+  6,718 frames delivered before the session ended. The selected DRM/GPU device
+  is absent from that old log; it does not attribute decode to HD 630 versus
+  GTX 1050 Ti, or prove visible presentation. BUG-010 remains open.
 - Native Opus and PulseAudio-protocol output are implemented and connected to
-  Moonlight's callbacks, but playback has not been attempted. PipeWire-Pulse
+  Moonlight's callbacks. Preview 17 reports physical Opus initialization, but
+  audible playback has not been confirmed. PipeWire-Pulse
   compatibility, audible output, server restart recovery and sink-change behavior
   remain unverified. The stream request currently uses stereo; the decoder
   accepts multistream layouts up to eight channels for future surround support.
 - Video frames are presented as soon as decode completes; there is no audio-clock
   video pacer yet. PulseAudio timing and buffering are active, but end-to-end AV
   synchronization has not been implemented or measured.
-- The reported VA-API frames have not been verified against the target Intel
-  HD 630. Hardware-to-system-memory transfer and BGRA conversion still copy
-  pixels; only the JVM byte-array frame copy is avoided. HDR tone mapping, color
+- Physical VA-API frame mapping was reported, but the chosen GPU is not recorded
+  and sustained visible output was not verified. Hardware-to-system-memory
+  transfer and BGRA conversion still copy pixels; only the JVM byte-array frame
+  copy is avoided. HDR tone mapping, color
   management, frame pacing, Wayland latency and 4K performance are unimplemented
   or unverified.
 - No in-stream menu/overlay, on-screen keyboard or original animated launch/exit
@@ -876,15 +942,21 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Rebuild/install the follow-up package on the physical CachyOS machine and
+1. Install Preview 18 on the physical CachyOS machine with
+   `sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst`;
    verify idle launch, matching resume, different-app confirmation, BUSY with
    unknown app identity, Disconnect preserving the host app, and confirmed
    Quit Game followed by idle verification. Capture timestamped diagnostics
    during sustained 1080p60 gameplay.
-2. Keep BUG-005/006/007 open until each issue is checked against its acceptance
-   criteria and physical behavior; BUG-010/011/012 need live confirmation.
-3. Verify 1080p60 H.264 video, audio, Xbox input, session stability and clean
-   disconnect against Lees-Pc before expanding the gameplay target.
+2. Run accelerated/software renderer A/B at identical quality settings. Compare
+   mutable triple buffers with `JAVA_TOOL_OPTIONS=-Ddelos.video.immutableFrames=true`;
+   correlate the overlay and frame checksum with visible motion on the TV. Keep
+   BUG-010 open until sustained visible gameplay is confirmed.
+3. Capture Moonlight's raw host termination reason in the new selective log;
+   verify natural termination returns to the library and allows another launch.
+4. Keep BUG-005/006/007/011/012 open until their acceptance criteria are checked.
+5. Verify 1080p60 H.264 video, audible audio, Xbox input, session stability and
+   clean disconnect against Lees-Pc before expanding the gameplay target.
 4. Extend the live host-app library with SteamGridDB artwork and IGDB metadata;
    these services remain unported.
 5. Validate the native window, controller focus and animated backgrounds under

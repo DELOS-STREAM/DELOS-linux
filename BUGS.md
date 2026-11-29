@@ -1,0 +1,55 @@
+# Linux port bug status
+
+## BUG-010 — video freezes during live playback
+
+**Status: OPEN; not physically resolved.** Preview 17's 2026-11-29 trace shows
+6,718 frames delivered to the Kotlin renderer and 5,964 unique Compose draw
+callbacks, changing RGB checksums, successful VA-API mapping, no decoder errors,
+and a clean native termination callback (error 0) at 11:27:17. The callback did
+not return to the library, leaving the final frame on the stream screen. This
+explains the stuck UI after session end, but does not explain the earlier report
+of frozen visible video while remote gameplay continued.
+
+Moonlight's `ControlStream.c` maps the extended Sunshine termination value
+`0x80030023` (server terminated/closed) to callback error 0 after frames have
+arrived. Preview 17 did not wire Moonlight's log callback, so its trace lacks the
+raw reason and cannot establish which host message caused that termination.
+Preview 18 selectively logs only this non-sensitive termination-reason line;
+other Moonlight debug output is not forwarded because it may include session
+URLs. Capture the next live run to distinguish a host-closed RTSP session from
+a client-initiated stop. The 11:27 event is therefore not evidence of a decoder
+or renderer crash.
+
+Preview 18 schedules idempotent asynchronous cleanup and a library transition
+on native termination. It adds opt-in immutable frame copies to test mutable
+Skia buffer/texture reuse, latest-frame replacement counters, and an optional
+diagnostic overlay. These changes need physical A/B testing. Compose draw
+callbacks are not proof of compositor or panel presentation.
+
+## BUG-014 — application selection and remote session state
+
+**Partially verified; keep open.** The user physically confirmed that Preview
+17 launched GoldenEye 007 and the controller played it remotely. Idle `/launch`
+is therefore verified for that title. Resume of the selected active title,
+confirmed switching from a different active title, quit-state refresh, and
+disconnect/reconnect cases still need host verification. The Preview 15
+state-transition regression tests remain required.
+
+## BUG-015 — JDK launcher `pure virtual method called`
+
+**Known JDK 17 jpackage warning; keep tracked.** The Preview 17 log begins with
+`pure virtual method called` and `terminate called without an active exception`
+before Java's `JAVA_TOOL_OPTIONS` startup message. Prior GDB work attributes
+this to the installed JDK 17 jpackage `LinuxLauncherLib.cpp:dcon()` teardown,
+also reproduced using an independent minimal app-image; DELOS exited with
+status 0. Do not suppress it. Verify with another supported JDK/runtime before
+distribution.
+
+## Physically verified
+
+- Xbox Elite Series 2 local navigation and remote gameplay input (buttons,
+  sticks and triggers) work. Preview 17 controller forwarding is resolved for
+  this physical setup; other controller families remain untested.
+- Sunshine authentication and a GoldenEye 007 launch were successful.
+- The remote game continued running on the Windows host while DELOS's video
+  display froze. This does not count as successful sustained streaming.

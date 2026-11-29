@@ -6,6 +6,40 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 18 records the physical Preview 17 report: local and remote Xbox
+  Elite Series 2 input, Sunshine authentication, and a GoldenEye 007 launch were
+  confirmed. The remote game continued on the Windows display while DELOS video
+  froze. The log shows 6,718 frames delivered and 5,964 Compose draw callbacks
+  before a native clean termination (error 0); the streaming screen stayed up.
+  Those counters do not prove physical presentation. The native termination
+  callback now claims cleanup once, dispatches to the UI thread, returns to the
+  library and reuses asynchronous resource cleanup. This fixes the observed
+  stuck screen after termination, but does not claim sustained playback.
+- An opt-in `-Ddelos.video.immutableFrames=true` mode copies each decoded frame
+  into a distinct immutable Skia bitmap, isolating mutable-buffer and texture
+  caching behavior. A diagnostic overlay can show frame number, dimensions,
+  decoder backend, renderer request, Compose draw rate and dropped frames.
+  Compose explicitly labels draw callbacks as distinct from compositor output.
+  Renderer A/B and immutable-frame mode still require physical testing.
+- VA-API device probing no longer prefers Intel by PCI vendor or assumes a
+  fixed render node. It enumerates runtime DRM render nodes and attempts FFmpeg
+  VA-API initialization; software fallback remains. `--graphics-diagnostics`
+  reports distribution, kernel, session, graphics devices and Skiko's requested
+  API. NVIDIA NVDEC, AV1, Vulkan Video and cross-GPU zero-copy are not included.
+  See `GRAPHICS_COMPATIBILITY.md` for the matrix and A/B instructions.
+- Preview 17 remote controller forwarding is now physically verified on the
+  Xbox Elite Series 2: buttons, sticks and triggers controlled GoldenEye 007.
+  Other controller families remain untested.
+- Startup `pure virtual method called` output remains tracked. The existing
+  investigation attributes it to JDK 17 jpackage `LinuxLauncherLib.cpp:dcon()`;
+  Preview 17 exited with status 0. Preview 18 does not suppress the message.
+- The Preview 17 termination code 0 is Moonlight's normalized graceful
+  termination, not a decoder error. The old bridge omitted Moonlight's log
+  callback and therefore missed the raw Sunshine reason. Preview 18 forwards
+  only the `Server notified termination reason` line; other upstream debug
+  lines remain filtered to avoid logging session URLs. Capture another physical
+  session to identify the host's exact close reason.
+
 - Preview 17 fixes remote controller setup and local action interception. Stream
   launch requests now advertise the primary virtual controller (`gcmap=1`), and
   SDL announces player 0 with its detected Xbox/PlayStation/Nintendo type through
@@ -16,8 +50,8 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
   confirmation. Timestamped, session-correlated counters report SDL-captured
   state changes, native packets queued/accepted/failed, registration attempts,
   state mapping and native API return codes. API return 0 confirms Moonlight
-  queued the event, not that Sunshine acknowledged it; Windows gameplay remains
-  physically unverified.
+  queued the event, not that Sunshine acknowledged it; Preview 17 physical
+  testing subsequently confirmed successful remote Windows gameplay.
 - Preview 16 investigates the Preview 15 fatal JVM report and core dump. PID
   1903392 crashed on `AWT-EventQueue-0` in Skia's
   `SkImages::RasterFromBitmap()` while Compose painted a game-stream

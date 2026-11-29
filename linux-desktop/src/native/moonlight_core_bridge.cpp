@@ -12,6 +12,7 @@ extern "C" {
 #include <atomic>
 #include <climits>
 #include <cstdio>
+#include <cstdarg>
 #include <cstdint>
 #include <cstring>
 #include <chrono>
@@ -42,6 +43,7 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
+jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
 std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
@@ -53,6 +55,7 @@ int g_surface_width = 0;
 int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
 std::string g_session_id = "unassigned";
+std::string g_last_reported_decoder_status;
 std::atomic<bool> g_first_video_frame_logged{false};
 std::atomic<uint64_t> g_video_packets_received{0};
 std::atomic<uint64_t> g_video_decode_units_submitted{0};
@@ -164,6 +167,22 @@ void cbConnectionTerminated(int error) {
     }
     listenerVoid(g_connection_terminated, error);
 }
+// Keep only this non-sensitive Moonlight diagnostic. Forwarding every upstream
+// debug line can expose RTSP/session URLs, while this specific line explains
+// the otherwise ambiguous normalized termination callback code.
+void cbLogMessage(const char* format, ...) {
+    if (format == nullptr) return;
+    char message[512]{};
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    constexpr char prefix[] = "Server notified termination reason:";
+    if (std::strncmp(message, prefix, sizeof(prefix) - 1) == 0) {
+        std::fprintf(stderr, "[DELOS Moonlight ts=%lld session=%s] %s",
+                     logTimestampMs(), g_session_id.c_str(), message);
+    }
+}
 void cbStatusUpdate(int status) { listenerVoid(g_status_update, status); }
 void cbRumble(unsigned short controller, unsigned short low, unsigned short high) {
     if (g_listener == nullptr || g_rumble == nullptr) return;
@@ -235,6 +254,20 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
     return delivered;
 }
 
+void reportDecoderStatusIfChanged() {
+    if (g_video_decoder == nullptr || g_video_decoder_status == nullptr || g_renderer == nullptr) return;
+    const std::string& current = g_video_decoder->backendName();
+    if (current == g_last_reported_decoder_status) return;
+    g_last_reported_decoder_status = current;
+    bool detach;
+    JNIEnv* env = callbackEnv(detach);
+    if (env == nullptr) return;
+    jstring status = env->NewStringUTF(current.c_str());
+    if (status != nullptr) env->CallVoidMethod(g_renderer, g_video_decoder_status, status);
+    if (status != nullptr) env->DeleteLocalRef(status);
+    finishCallback(env, detach);
+}
+
 int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
     g_video_accepting.store(false, std::memory_order_release);
@@ -248,6 +281,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_metrics_started = std::chrono::steady_clock::now();
     g_video_format = format;
     g_video_rate = rate;
+    g_last_reported_decoder_status.clear();
     FfmpegVideoSurface surface;
     if (!setupVideoSurface(width, height, surface)) return -1;
     g_video_decoder = std::make_unique<FfmpegVideoDecoder>(
@@ -269,6 +303,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialized: codec=%s size=%dx%d fps=%d %s\n",
                  logTimestampMs(), g_session_id.c_str(),
                  codec, width, height, rate, g_video_decoder->backendName().c_str());
+    reportDecoderStatusIfChanged();
     return 0;
 }
 void rendererVoid(jmethodID method) {
@@ -336,6 +371,7 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         result = g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
             static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
     }
+    reportDecoderStatusIfChanged();
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
                      logTimestampMs(), g_session_id.c_str(),
@@ -390,6 +426,7 @@ void cbAudioSubmit(char* data, int length) {
 CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .stageStarting = cbStageStarting, .stageComplete = cbStageComplete, .stageFailed = cbStageFailed,
     .connectionStarted = cbConnectionStarted, .connectionTerminated = cbConnectionTerminated,
+    .logMessage = cbLogMessage,
     .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .rumbleTriggers = cbRumbleTriggers,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
@@ -432,13 +469,14 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
     g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)Z");
+    g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
     if (env->ExceptionCheck() || g_stage_starting == nullptr || g_stage_complete == nullptr || g_stage_failed == nullptr ||
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
         g_rumble == nullptr || g_rumble_triggers == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
-        g_video_present == nullptr) {
+        g_video_present == nullptr || g_video_decoder_status == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         return false;
     }

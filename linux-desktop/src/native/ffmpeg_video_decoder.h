@@ -11,7 +11,7 @@ struct FfmpegVideoSurface {
     int rowBytes = 0;
 };
 
-/** H.264/HEVC decode with Intel-first VA-API selection and an automatic software fallback. */
+/** H.264/HEVC decode with runtime-discovered VA-API and an automatic software fallback. */
 class FfmpegVideoDecoder {
 public:
     struct Impl;

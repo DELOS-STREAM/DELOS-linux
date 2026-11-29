@@ -11,6 +11,16 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 
+/** Deep copy used only by the opt-in ownership diagnostic. */
+internal fun immutableDiagnosticImage(source: Bitmap): ImageBitmap {
+    val info = source.imageInfo
+    val copy = Bitmap()
+    val pixels = checkNotNull(source.readPixels(info, source.rowBytes, 0, 0)) { "Could not copy diagnostic frame pixels" }
+    check(copy.installPixels(info, pixels, source.rowBytes)) { "Could not allocate an independent immutable diagnostic frame" }
+    copy.setImmutable()
+    return copy.asComposeImageBitmap()
+}
+
 data class PresentedVideoFrame(
     val image: ImageBitmap,
     val width: Int,
@@ -31,16 +41,21 @@ data class VideoRenderCounters(
     val composeSurfaceAttachments: Int,
     val composeDrawsInFlight: Int,
     val cleanupPending: Boolean,
+    val immutableDiagnosticFrames: Long,
+    val skippedComposeFrames: Long,
 )
 
 /** Triple-buffered Skia raster target for FFmpeg's BGRA output. Native audio is decoded and played separately. */
 class FfmpegVideoRenderer(
     val sessionId: String = java.util.UUID.randomUUID().toString(),
+    private val immutableDiagnosticMode: Boolean = java.lang.Boolean.getBoolean("delos.video.immutableFrames"),
 ) : NativeStreamRenderer {
     private data class Slot(val bitmap: Bitmap, val image: ImageBitmap)
 
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
     val frame: StateFlow<PresentedVideoFrame?> = mutableFrame
+    private val mutableDecoderStatus = MutableStateFlow("decoder status pending")
+    val decoderStatus: StateFlow<String> = mutableDecoderStatus
     private var slots: List<Slot> = emptyList()
     private val retiredSlots = mutableListOf<Slot>()
     private var rowBytes = 0
@@ -54,6 +69,23 @@ class FfmpegVideoRenderer(
     private val composeDrawCallbacks = java.util.concurrent.atomic.AtomicLong()
     private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
     private val lastDrawnPresentation = java.util.concurrent.atomic.AtomicLong(-1)
+    private val immutableDiagnosticFrames = java.util.concurrent.atomic.AtomicLong()
+    private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
+    private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
+
+    override fun onDecoderStatus(description: String) {
+        mutableDecoderStatus.value = description
+    }
+
+    fun composeDrawsPerSecond(): Int {
+        val cutoff = System.nanoTime() - 1_000_000_000L
+        while (true) {
+            val first = composeDrawTimes.peekFirst() ?: break
+            if (first >= cutoff) break
+            composeDrawTimes.pollFirst()
+        }
+        return composeDrawTimes.size
+    }
 
     /** Allocates Skia-owned pixel memory; JNI/FFmpeg writes into these addresses without a frame copy. */
     @Synchronized
@@ -185,7 +217,15 @@ class FfmpegVideoRenderer(
         val target = slots[slot]
         target.bitmap.notifyPixelsChanged()
         val presentationId = presentationSequence.incrementAndGet()
-        mutableFrame.value = PresentedVideoFrame(target.image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId)
+        // Diagnostic mode forces each delivered frame into a new, immutable
+        // Skia allocation. This separates mutable native-buffer reuse and GPU
+        // texture caching from ordinary Compose presentation behavior.
+        val image = if (immutableDiagnosticMode) {
+            immutableDiagnosticImage(target.bitmap).also {
+                immutableDiagnosticFrames.incrementAndGet()
+            }
+        } else target.image
+        mutableFrame.value = PresentedVideoFrame(image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId)
         deliveredFrames.incrementAndGet()
         return true
     }
@@ -195,7 +235,11 @@ class FfmpegVideoRenderer(
             val previous = lastDrawnPresentation.get()
             if (frame.presentationId <= previous) return
             if (lastDrawnPresentation.compareAndSet(previous, frame.presentationId)) {
+                if (previous >= 0 && frame.presentationId > previous + 1) {
+                    skippedComposeFrames.addAndGet(frame.presentationId - previous - 1)
+                }
                 composeDrawCallbacks.incrementAndGet()
+                composeDrawTimes.addLast(System.nanoTime())
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
@@ -208,11 +252,12 @@ class FfmpegVideoRenderer(
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(
         deliveredFrames.get(), composeDrawCallbacks.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
         slots.size + retiredSlots.size, composeSurfaceAttachments, composeDrawsInFlight, cleanupRequested,
+        immutableDiagnosticFrames.get(), skippedComposeFrames.get(),
     )
 
     fun logRenderCounters() {
         val counters = renderCounters()
-        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawCallbacks=${counters.composeDrawCallbacks} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"} retainedNativeBuffers=${counters.retainedNativeBuffers} composeSurfaceAttachments=${counters.composeSurfaceAttachments} composeDrawsInFlight=${counters.composeDrawsInFlight} cleanupPending=${counters.cleanupPending}; draw callbacks are not compositor presentation confirmation")
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawCallbacks=${counters.composeDrawCallbacks} skippedBeforeComposeDraw=${counters.skippedComposeFrames} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"} immutableDiagnosticFrames=${counters.immutableDiagnosticFrames} retainedNativeBuffers=${counters.retainedNativeBuffers} composeSurfaceAttachments=${counters.composeSurfaceAttachments} composeDrawsInFlight=${counters.composeDrawsInFlight} cleanupPending=${counters.cleanupPending}; draw callbacks are not compositor or physical presentation confirmation")
     }
 
 }

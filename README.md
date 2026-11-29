@@ -75,9 +75,11 @@ release-ready client. Discovery lists only `_nvstream._tcp.local.` candidates
 that pass GameStream `/serverinfo` validation; paired hosts remain visible with
 online/offline status and manual host entry accepts explicit ports. The current
 preview supports pairing, app enumeration, a native session-start path,
-Intel-first VA-API/software video
-decode, Opus playback, and SDL controller plus keyboard/mouse forwarding. A real
-Sunshine host and Intel HD 630 stream have not yet been verified. See
+runtime-discovered VA-API/software video decode, Opus playback, and SDL
+controller plus keyboard/mouse forwarding. Sunshine authentication, a GoldenEye
+007 launch, and Xbox Elite Series 2 remote gameplay have been physically
+verified. Sustained visible video playback on Intel HD 630 has not been verified;
+BUG-010 remains open. See
 [PORTING.md](PORTING.md) for exact current status and hardware test instructions.
 
 On CachyOS/Arch, development builds need JDK 17, CMake, a C/C++ toolchain,
@@ -115,8 +117,8 @@ tarball (the script builds a package but does not install it):
 
 ```sh
 ./linux-desktop/package/arch/package-arch.sh
-pacman -Qip linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst
-sha256sum -c linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-1-x86_64.pkg.tar.zst.sha256
+pacman -Qip linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst
+sha256sum -c linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst.sha256
 ```
 
 When you choose to install it, use `sudo pacman -U <package-file>`; remove it
@@ -124,12 +126,22 @@ with `sudo pacman -R delos-linux-preview`. The package declares SDL2, FFmpeg,
 Opus, libpulse, OpenSSL and libva runtime dependencies.
 
 At runtime, the host needs SDL2, FFmpeg (`libavcodec`, `libavutil`,
-`libswscale`), Opus, the PulseAudio client library, OpenSSL and a VA-API driver
-for hardware decode. PipeWire-Pulse is supported through its Pulse-compatible
+`libswscale`), Opus, the PulseAudio client library and OpenSSL. A compatible
+VA-API driver is optional; software decoding is the fallback. PipeWire-Pulse is supported through its Pulse-compatible
 server. The JRE and DELOS native libraries are in the archive; distro multimedia
 libraries are system dependencies. This is still a development preview, not a
 release-ready streaming client. JDK 17 jpackage cannot create the configured
 Debian package in this environment, and AppImage tooling is not installed.
+
+For graphics inventory run `./bin/delos-linux-preview --graphics-diagnostics`
+from the app-image, or use the installed command:
+
+```sh
+/usr/bin/delos-linux-preview --graphics-diagnostics
+```
+
+Decoder/render A/B commands and the compatibility matrix are in
+`linux-desktop/package/linux/GRAPHICS_COMPATIBILITY.md`.
 
 ## 🤝 Community and contributing
 

@@ -17,9 +17,9 @@ trap 'rm -rf -- "$build_dir"' EXIT
 cp "$script_dir/PKGBUILD" "$build_dir/PKGBUILD"
 package_destination="$repo_root/linux-desktop/build/distributions/arch"
 mkdir -p "$package_destination"
-DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" PKGDEST="$package_destination" \
+DELOS_REPO_ROOT="$repo_root" DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" PKGDEST="$package_destination" \
     makepkg --force --nodeps --noconfirm --dir "$build_dir"
-package_file=$(DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" PKGDEST="$package_destination" \
+package_file=$(DELOS_REPO_ROOT="$repo_root" DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" PKGDEST="$package_destination" \
     makepkg --packagelist --dir "$build_dir")
 if [[ -z "$package_file" ]]; then
     printf 'makepkg did not produce the expected Arch package.\n' >&2

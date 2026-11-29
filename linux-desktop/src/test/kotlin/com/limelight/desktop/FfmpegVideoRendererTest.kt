@@ -9,8 +9,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.awt.EventQueue
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ImageInfo
+import androidx.compose.ui.graphics.asSkiaBitmap
+import com.limelight.desktop.nativeapi.immutableDiagnosticImage
 
 class FfmpegVideoRendererTest {
+    @Test fun immutableDiagnosticImagesOwnPixelMemoryIndependently() {
+        val source = Bitmap()
+        val info = ImageInfo(4, 4, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+        try {
+            assertTrue(source.setImageInfo(info) && source.allocPixels())
+            val red = 0xffff0000.toInt()
+            val blue = 0xff0000ff.toInt()
+            source.erase(red)
+            val snapshot = immutableDiagnosticImage(source)
+            try {
+                source.erase(blue)
+                assertEquals(red, snapshot.asSkiaBitmap().getColor(0, 0))
+                assertTrue(snapshot.asSkiaBitmap().isImmutable)
+            } finally {
+                snapshot.asSkiaBitmap().close()
+            }
+        } finally {
+            source.close()
+        }
+    }
+
+    @Test fun diagnosticModePublishesIndependentImagesAndKeepsOnlyTheLatestFrameInState() {
+        val renderer = FfmpegVideoRenderer("immutable-frame-test", immutableDiagnosticMode = true)
+        try {
+            renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 16, 8, 60)
+            renderer.startVideo()
+            repeat(9) { number ->
+                assertTrue(renderer.onVideoFramePresented(number % 3, 16, 8, number + 1, number * 16_667L, false, 1))
+                if (number > 0) {
+                    val prior = renderer.frame.value
+                    renderer.onVideoFramePresented((number + 1) % 3, 16, 8, number + 2, (number + 1) * 16_667L, false, 1)
+                    assertNotEquals(prior?.image, renderer.frame.value?.image)
+                }
+            }
+            assertEquals(17L, renderer.renderCounters().immutableDiagnosticFrames)
+            assertEquals(10, renderer.frame.value?.frameNumber)
+            assertEquals(0, renderer.renderCounters().dropped)
+        } finally {
+            renderer.cleanupVideo()
+        }
+    }
+
     @Test fun allocatesTripleSkiaSurfacesAndTracksAspectRatioResolutionChanges() {
         val renderer = FfmpegVideoRenderer()
         try {

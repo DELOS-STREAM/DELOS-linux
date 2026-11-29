@@ -26,6 +26,7 @@ interface NativeStreamRenderer {
     fun startVideo()
     fun stopVideo()
     fun cleanupVideo()
+    fun onDecoderStatus(description: String) = Unit
     fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Boolean
 }
 
