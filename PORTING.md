@@ -66,7 +66,7 @@ Preview 22 artifact names (after successful rebuild):
 - `linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-22-x86_64.pkg.tar.zst`
 
 Preview 22 SHA-256: tarball
-`beb47ae4eb0d98566b7d60657177284e4d414ce04b1d96f8645ebd455754020d`; Arch
+`c08fd3c35344c0d0f848cfa4afc68ba06e844cd69168a8a0f312ed0598c9cae2`; Arch
 package `02e5113d3fd067d4230423e2c453afcaa42b2e28b87e470e570b53bc2a1bcb3a`.
 
 ## Preview 21 graphics selection and controller navigation (2026-11-29)
