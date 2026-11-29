@@ -267,3 +267,6 @@ pacman package from the tarball.
 - Limits remain: SDL native output is BGRA/copy-based; max decoder dimensions,
   VA-API profile queries, GPU utilization, Vulkan/EGL/DMA-BUF interop and visible
   cross-GPU performance remain unverified or unimplemented. BUG-010 stays open.
+- The packaged runtime smoke loaded the bundled JNI bridge, Moonlight core and
+  SDL adapter. The known jpackage `pure virtual method called` shutdown message
+  still appeared before the smoke success line; startup stability is open.

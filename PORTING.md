@@ -57,17 +57,20 @@ frame pacing remain independently unverified. See
 `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md` and the compatibility
 matrix. BUG-010 remains open.
 
-Preview 20 verification: `./linux-desktop/gradlew test jar --console=plain
+Preview 20 verification: `./linux-desktop/gradlew clean test jar --console=plain
 --no-daemon --max-workers=1 --offline` passed (118 tests, zero failures,
 errors, or skips); the SDL dummy-driver smoke submitted/rendered 24 frames with
 zero skips/errors. The distributable runtime image and Arch package built. Tar
-SHA-256 is `4a77b05d1c7da0187a7a91b4a903c49e84a65fcf537d7cbe7d2851dafe3e9ebf`;
+SHA-256 is `2271bfabb02f05baa82ca6159f0535851d0bdf056539592bd50f02de5c27666e`;
 Arch package SHA-256 is
-`3b8aec1ab3912ae388091c6650a8a530ff00d1dc2076bba04f7973ee22406fd6`. Both
+`2effc74fbe16c23c1f07d09e40975f6db6b7e02b25728db751594f96048d169d`. Both
 sidecars verify, and the packaged JNI bridge matches the rebuilt bridge at
 `1c34d7e5b3bfbe3e743c4454dbfe86a303dd43df7ecf83c520c7d666010dae0e`. The
 package contains the diagnostics launcher and graphics architecture document;
-it has not been installed or physically tested.
+the packaged runtime `--bundle-smoke` loaded the bridge, Moonlight core and SDL
+adapter. It printed the known jpackage `pure virtual method called` shutdown
+message before reporting smoke success; startup stability remains open. The
+package has not been installed or physically tested.
 
 ## Preview 19 native presentation experiment (2026-11-29)
 

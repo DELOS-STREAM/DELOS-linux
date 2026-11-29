@@ -7,7 +7,7 @@ initialized at runtime through FFmpeg. If it cannot initialize or produce
 hardware frames, the decoder falls back to FFmpeg software decode. Optional
 vendor APIs are not required dependencies.
 
-Preview 19 adds an experimental SDL2 fullscreen renderer path in parallel with
+Preview 20 retains the experimental SDL2 fullscreen renderer path in parallel with
 the Compose/Skia stream surface. It currently accepts copied BGRA frames, so it
 does not yet avoid the decoder's YUV-to-RGB conversion. `sdl` selects native
 presentation, `compare` renders identical decoded frames through SDL and Compose,
@@ -19,7 +19,7 @@ event coexistence remain experimental and require physical validation.
 
 | Platform/device | Decode status | Presentation status | Evidence |
 |---|---|---|---|
-| Intel HD/UHD, including HD 630 | The CachyOS test machine has Intel HD 630 only; Preview 17 reported VA-API mapping, though the selected DRM node is not recorded. Sustained visible playback remains unverified | Compose/Skia path receives images; physical display output under investigation; Preview 19 SDL path has only dummy-driver smoke coverage | Physical Preview 17 trace; BUG-010 open |
+| Intel HD/UHD, including HD 630 | The CachyOS test machine has Intel HD 630 only; Preview 17 reported VA-API mapping, though the selected DRM node is not recorded. Sustained visible playback remains unverified | Compose/Skia path receives images; physical display output under investigation; SDL path has only dummy-driver smoke coverage | Physical Preview 17 trace; BUG-010 open |
 | Intel Arc | FFmpeg runtime VA-API config/device attempt | SDL/Compose capability inventory only | Not physically tested |
 | AMD Radeon/APU | FFmpeg runtime VA-API config/device attempt | SDL/Compose capability inventory only | Not physically tested |
 | NVIDIA GTX/RTX/workstation | Optional CUDA/NVDEC attempt if installed FFmpeg exposes codec config; software fallback | SDL/Compose capability inventory; no vendor lock-in | Not physically tested; no NVIDIA dependency bundled |
