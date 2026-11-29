@@ -55,7 +55,10 @@ could not run a graphical benchmark or probe a live EGL window. This is not the
 CachyOS KDE Wayland desktop validation. Preview 21 remains installed because
 the local Preview 22 `pacman -U` operation requires the account password in an
 interactive terminal. The Preview 21 package was copied to `/tmp` before the
-clean build for rollback.
+clean build for rollback. The app-image `--bundle-smoke` passed with a writable
+temporary XDG cache, loading the JNI bridge, bundled Moonlight core and SDL.
+The default cache smoke initially failed only because the sandbox mounts
+`~/.cache` read-only; bundle-load failures now report a sanitized reason.
 
 Preview 22 artifact names (after successful rebuild):
 
@@ -64,7 +67,7 @@ Preview 22 artifact names (after successful rebuild):
 
 Preview 22 SHA-256: tarball
 `beb47ae4eb0d98566b7d60657177284e4d414ce04b1d96f8645ebd455754020d`; Arch
-package `1f1c11c4010cfb4baf87808861aa894d08b4d3dbffbb627fa9ca942b12e33085`.
+package `02e5113d3fd067d4230423e2c453afcaa42b2e28b87e470e570b53bc2a1bcb3a`.
 
 ## Preview 21 graphics selection and controller navigation (2026-11-29)
 

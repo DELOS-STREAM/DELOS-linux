@@ -49,9 +49,11 @@ object NativeMoonlightCore {
             System.load(bridge.toAbsolutePath().toString())
             loaded = true
             true
-        } catch (_: Exception) {
+        } catch (failure: UnsatisfiedLinkError) {
+            System.err.println("[DELOS native bundle] JNI bridge load failed: ${failure.javaClass.simpleName}: ${failure.message?.replace(System.getProperty("user.home"), "~") ?: "no linker detail"}")
             false
-        } catch (_: UnsatisfiedLinkError) {
+        } catch (failure: Exception) {
+            System.err.println("[DELOS native bundle] extraction/load failed: ${failure.javaClass.simpleName}: ${failure.message ?: "no detail"}")
             false
         }
     }
