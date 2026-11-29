@@ -33,6 +33,7 @@ import com.limelight.desktop.storage.LinuxHostArtworkStore
 import com.limelight.desktop.storage.LinuxHostArtworkCoordinator
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
+import com.limelight.desktop.streaming.MoonlightQtWorker
 import com.limelight.desktop.nativeapi.LinuxGraphicsDiagnostics
 import com.limelight.desktop.nativeapi.NativeGraphicsProbe
 import com.limelight.desktop.nativeapi.GraphicsRequest
@@ -285,6 +286,7 @@ fun main(args: Array<String>) {
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
                 onFrame = { firstFrame.complete(Unit) },
                 onFullscreenChange = ::setFullscreen,
+                onExternalStreamWindowVisibility = { state.isMinimized = it },
                 onExit = { exitApplication() },
                 exitRequest = closeRequest)
             if (options.smokeWindow) LaunchedEffect(Unit) {
@@ -298,7 +300,7 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExternalStreamWindowVisibility: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
     var appearance by remember { mutableStateOf(options.appearance) }
     val profileStore = remember { LinuxProfileStore() }
     var profileState by remember { mutableStateOf(profileStore.profiles()) }
@@ -337,6 +339,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val streamStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("Preparing the GameStream session…") }
     val visibleStreamStatus by streamStatus.collectAsState()
     val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
+    val moonlightWorkerSession = remember { AtomicReference<MoonlightQtWorker.Session?>(null) }
     var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
     var libraryLoadJob by remember { mutableStateOf<Job?>(null) }
@@ -349,6 +352,19 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hostArtworkCoordinator = remember { LinuxHostArtworkCoordinator() }
     fun disconnectStream(reason: String = "explicit disconnect") {
         if (streamStopping) return
+        moonlightWorkerSession.getAndSet(null)?.let { worker ->
+            System.err.println("[DELOS stream ${java.time.Instant.now()}] stopping Moonlight Qt worker: reason=$reason log=${worker.logFile}")
+            streamStopping = true
+            screen = DesktopScreen.APPS
+            onExternalStreamWindowVisibility(false)
+            SdlController.setStreamingForwarding(false)
+            coroutineScope.launch(IO) {
+                runCatching { worker.close() }
+                selectedHost?.key?.let(hostArtworkCoordinator::resumeLibrary)
+                withContext(Dispatchers.Main) { streamStopping = false }
+            }
+            return
+        }
         System.err.println("[DELOS stream ${java.time.Instant.now()}] disconnect requested: reason=$reason screen=$screen")
         val artworkHostKey = selectedHost?.key
         val renderer = streamRenderer
@@ -587,10 +603,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         onDispose {
             SdlController.setStreamingForwarding(false)
             val connection = nativeConnection.getAndSet(null)
+            val externalWorker = moonlightWorkerSession.getAndSet(null)
             val launchJob = streamJob
             val renderer = streamRenderer
             Thread({
                 runCatching { connection?.close("DesktopPreview composition disposed") }
+                runCatching { externalWorker?.close() }
                 launchJob?.cancel()
                 runCatching { renderer?.cleanupVideo() }
             }, "DELOS composition shutdown").apply {
@@ -781,6 +799,51 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         val host = checkNotNull(selectedHost)
                         if (streamStopping || streamJob?.isActive == true || nativeConnection.get()?.isActive() == true) {
                             System.err.println("[DELOS stream ${java.time.Instant.now()}] rejecting duplicate app activation while the current launch/session is active")
+                            return@AppsDesktopContent
+                        }
+                        if (System.getenv("DELOS_STREAM_ENGINE") == "moonlight-qt") {
+                            val settings = streamSettings
+                            val worker = MoonlightQtWorker()
+                            streamStatus.value = "Starting ${app.name} with the Moonlight native streaming session…"
+                            appMessage = null
+                            screen = DesktopScreen.STREAM
+                            streamJob = coroutineScope.launch {
+                                var processSession: MoonlightQtWorker.Session? = null
+                                try {
+                                    System.err.println("[DELOS stream] experimental Moonlight Qt worker requested for appId=${app.id} name=${app.name}")
+                                    if (!withContext(IO) { discovery.stopAndAwaitProbes() }) {
+                                        error("Host discovery probes did not stop before worker startup")
+                                    }
+                                    hostArtworkCoordinator.pauseForSession(host.key)
+                                    val certificate = checkNotNull(hostCertificates.load(host)) { "The paired host certificate is unavailable" }
+                                    processSession = withContext(IO) {
+                                        worker.start(MoonlightQtWorker.Request(host, app, certificate, LinuxClientIdentity(), settings))
+                                    }
+                                    check(moonlightWorkerSession.compareAndSet(null, processSession)) { "A Moonlight worker session is already active" }
+                                    System.err.println("[DELOS stream] Moonlight Qt native worker started; log=${processSession.logFile}")
+                                    streamStatus.value = "Connecting to ${host.displayName} with Moonlight…"
+                                    onExternalStreamWindowVisibility(true)
+                                    val exitCode = withContext(IO) { processSession.waitFor() }
+                                    System.err.println("[DELOS stream] Moonlight Qt worker exited with status $exitCode")
+                                    if (exitCode != 0) appMessage = "Moonlight streaming exited with status $exitCode. See ${processSession.logFile}."
+                                } catch (failure: Exception) {
+                                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                                    appMessage = "Could not start the Moonlight native streaming session: ${failure.message ?: failure.javaClass.simpleName}"
+                                    System.err.println("[DELOS stream] Moonlight Qt worker startup failed: ${failure.message ?: failure.javaClass.simpleName}")
+                                } finally {
+                                    withContext(kotlinx.coroutines.NonCancellable + IO) {
+                                        moonlightWorkerSession.compareAndSet(processSession, null)
+                                        runCatching { processSession?.close() }
+                                        hostArtworkCoordinator.resumeLibrary(host.key)
+                                    }
+                                    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
+                                        onExternalStreamWindowVisibility(false)
+                                        if (screen == DesktopScreen.STREAM) screen = DesktopScreen.APPS
+                                        streamStatus.value = "Moonlight streaming session ended"
+                                        loadHostApps(host)
+                                    }
+                                }
+                            }
                             return@AppsDesktopContent
                         }
                         selectedAppId = app.id

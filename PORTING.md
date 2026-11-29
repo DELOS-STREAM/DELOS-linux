@@ -29,6 +29,45 @@ skips). The SDL dummy-driver smoke rendered 24/24 frames. These checks validate
 headless composition and wiring only; no physical screenshot or live Sunshine
 session was run in this build environment.
 
+## Moonlight Qt native session reuse experiment (2026-11-29)
+
+Reviewed the locally downloaded Moonlight Qt v6.2.0 source at commit
+`de2467e433821664cdd2224aad8c89a625be1ad9`, its GPL-3.0 license, Linux build
+configuration, CLI launch path, `Session`, SDL window, FFmpeg renderer/VA-API
+sources and frame pacer. The end-to-end native session is tightly coupled to
+Moonlight's SDL window and lifecycle; extracting only decoder/render classes
+would repeat the ownership/context problems. A full upstream native build
+completed in `/tmp/delos-moonlight-build` with no more than two build jobs.
+This was source compilation only; no streaming session was started.
+
+Added an opt-in `MoonlightQtWorker` process adapter and Kotlin tests. Set
+`DELOS_STREAM_ENGINE=moonlight-qt` and `DELOS_MOONLIGHT_WORKER=/path/to/moonlight`
+to exercise it. It stages DELOS's existing paired identity, pinned host
+certificate and selected real app in a private temporary QSettings profile, then
+lets the upstream CLI own the full SDL/FFmpeg/VA-API/EGL/audio/input session.
+DELOS pauses discovery/artwork and hides its own window for the worker lifetime;
+when the process exits, it removes the staged identity copy and returns to the
+real host library. Default streaming still uses the current DELOS path pending
+physical verification. The experimental subprocess's Qt/QML confirmation UI
+is visible during setup/errors; a reduced DELOS-branded worker target is needed
+before considering this a release architecture. DELOS `AUTO` decoding maps to
+Moonlight's own `auto` policy; a forced-software preference maps to `software`.
+
+The compatibility and license findings, reference pin, current dependency set,
+test command and physical verification status are in
+[`linux-desktop/MOONLIGHT_QT_REUSE.md`](linux-desktop/MOONLIGHT_QT_REUSE.md).
+Moonlight's GPL-3.0 terms are compatible with the repository's GPL-3.0-or-later
+license when the applicable notices and source obligations are retained. The
+reference build and binaries are temporary research output and are not committed
+or packaged. No external repository was changed.
+
+Verification: `./linux-desktop/gradlew test jar --console=plain --no-daemon
+--max-workers=1 --offline` passed with 128 tests, zero failures/errors/skips;
+the SDL dummy video smoke passed 24/24. The experiment's process creation,
+QSettings acceptance by the actual Moonlight binary, live authentication,
+launch/resume, controller handoff, video/audio output and teardown have not yet
+been physically verified.
+
 ## Preview 23 — EGL ownership and live renderer selection (2026-11-29)
 
 Preview 23 addresses two reported graphics defects. Startup diagnostics and live

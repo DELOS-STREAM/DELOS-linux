@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.protocol.LinuxClientIdentity
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.storage.LinuxDesktopSettings
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.security.cert.X509Certificate
+import java.util.Base64
+import java.util.UUID
+
+/**
+ * Experimental process boundary for Moonlight Qt's mature native streaming session.
+ * The worker owns its SDL window, FFmpeg decoder, renderer, pacer, audio and input lifecycle;
+ * DELOS retains its Compose shell and supplies its already-paired identity and pinned host cert.
+ */
+class MoonlightQtWorker(
+    private val executable: Path = Path.of(System.getenv("DELOS_MOONLIGHT_WORKER") ?: "moonlight"),
+    private val logDirectory: Path = Path.of(
+        System.getenv("XDG_STATE_HOME") ?: Path.of(System.getProperty("user.home"), ".local", "state").toString(),
+        "delos", "moonlight-worker",
+    ),
+) {
+    data class Request(
+        val host: LinuxDiscoveredHost,
+        val app: LinuxGameStreamTransport.GameStreamApp,
+        val hostCertificate: X509Certificate,
+        val identity: LinuxClientIdentity,
+        val settings: LinuxDesktopSettings,
+    )
+
+    class Session internal constructor(
+        val process: Process,
+        val logFile: Path,
+        private val profileDirectory: Path,
+    ) : AutoCloseable {
+        fun isAlive(): Boolean = process.isAlive
+        fun waitFor(): Int = process.waitFor()
+        override fun close() {
+            if (process.isAlive) {
+                process.destroy()
+                if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly().waitFor()
+            }
+            deleteTree(profileDirectory)
+        }
+    }
+
+    fun start(request: Request): Session {
+        val resolvedExecutable = resolveExecutable(executable)
+        require(request.host.paired) { "Moonlight Qt worker requires a paired DELOS host" }
+        require(request.host.serverId?.isNotBlank() == true) { "Moonlight Qt worker requires the validated GameStream server ID" }
+        require(request.host.addresses.isNotEmpty()) { "Moonlight Qt worker requires a validated host address" }
+        require(request.app.id > 0 && request.app.name.isNotBlank()) { "Moonlight Qt worker requires a real host application" }
+
+        Files.createDirectories(logDirectory)
+        restrict(logDirectory, DIRECTORY_PERMISSIONS)
+        val profile = Files.createTempDirectory("delos-moonlight-profile-")
+        restrict(profile, DIRECTORY_PERMISSIONS)
+        val configRoot = Files.createDirectories(profile.resolve("config/Moonlight Game Streaming Project"))
+        restrict(configRoot, DIRECTORY_PERMISSIONS)
+        val configPath = configRoot.resolve("Moonlight.conf")
+        Files.writeString(configPath, createQSettingsProfile(request))
+        restrict(configPath, FILE_PERMISSIONS)
+
+        val logFile = logDirectory.resolve("worker-${System.currentTimeMillis()}-${UUID.randomUUID()}.log")
+        val command = command(resolvedExecutable, request)
+        val builder = ProcessBuilder(command)
+            .directory(profile.toFile())
+            .redirectErrorStream(true)
+            .redirectOutput(logFile.toFile())
+        builder.environment()["XDG_CONFIG_HOME"] = profile.resolve("config").toString()
+        builder.environment()["XDG_CACHE_HOME"] = profile.resolve("cache").toString()
+        builder.environment()["XDG_DATA_HOME"] = profile.resolve("data").toString()
+        return try {
+            Session(builder.start(), logFile, profile)
+        } catch (failure: Throwable) {
+            deleteTree(profile)
+            throw failure
+        }
+    }
+
+    fun command(executable: Path, request: Request): List<String> = buildList {
+        add(executable.toString())
+        addAll(listOf("stream", request.host.addresses.first(), request.app.name))
+        addAll(listOf("--resolution", "${request.settings.width}x${request.settings.height}"))
+        addAll(listOf("--fps", request.settings.framesPerSecond.toString()))
+        addAll(listOf("--bitrate", request.settings.bitrateKbps.toString()))
+        addAll(listOf("--display-mode", if (request.settings.fullscreen) "fullscreen" else "windowed"))
+        addAll(listOf("--video-codec", if (request.settings.codec.name == "H264") "H.264" else "HEVC"))
+        addAll(listOf("--video-decoder", if (request.settings.decoder.name == "SOFTWARE") "software" else "auto"))
+        addAll(listOf("--audio-config", when (request.settings.audioChannels) { 2 -> "stereo"; 6 -> "5.1-surround"; 8 -> "7.1-surround"; else -> error("Unsupported Moonlight audio channel count") }))
+        addAll(listOf("--quit-after", "--vsync", "--no-frame-pacing", "--no-hdr"))
+    }
+
+    private fun resolveExecutable(requested: Path): Path {
+        if (requested.parent != null || requested.isAbsolute) {
+            require(Files.isRegularFile(requested) && Files.isExecutable(requested)) {
+                "Moonlight Qt worker is not executable: $requested"
+            }
+            return requested.toAbsolutePath().normalize()
+        }
+        val match = System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator)
+            .asSequence().map { Path.of(it).resolve(requested) }
+            .firstOrNull { Files.isRegularFile(it) && Files.isExecutable(it) }
+        return match ?: error("Moonlight Qt worker '${requested.fileName}' was not found on PATH; set DELOS_MOONLIGHT_WORKER")
+    }
+
+    internal fun createQSettingsProfile(request: Request): String {
+        val identity = request.identity
+        val pemCertificate = identity.getPemEncodedClientCertificate().toString(Charsets.US_ASCII)
+        val privateKeyPem = pem("PRIVATE KEY", identity.getClientPrivateKey().encoded)
+        val host = request.host
+        val app = request.app
+        return buildString {
+            appendLine("[General]")
+            appendLine("certificate=${byteArray(pemCertificate)}")
+            appendLine("key=${byteArray(privateKeyPem)}")
+            appendLine("uniqueid=${value(identity.uniqueId)}")
+            appendLine("width=${request.settings.width}")
+            appendLine("height=${request.settings.height}")
+            appendLine("fps=${request.settings.framesPerSecond}")
+            appendLine("bitrate=${request.settings.bitrateKbps}")
+            appendLine("hdr=false")
+            appendLine("vsync=true")
+            appendLine("framepacing=false")
+            appendLine("windowmode=${if (request.settings.fullscreen) 2 else 0}")
+            appendLine()
+            appendLine("[hosts]")
+            appendLine("size=1")
+            appendLine("1\\hostname=${value(host.name)}")
+            appendLine("1\\customname=true")
+            appendLine("1\\uuid=${value(host.serverId.orEmpty())}")
+            appendLine("1\\mac=${byteArray("")}")
+            appendLine("1\\localaddress=")
+            appendLine("1\\localport=${host.port}")
+            appendLine("1\\remoteaddress=")
+            appendLine("1\\remoteport=${host.port}")
+            appendLine("1\\ipv6address=")
+            appendLine("1\\ipv6port=${host.port}")
+            appendLine("1\\manualaddress=${value(host.addresses.first())}")
+            appendLine("1\\manualport=${host.port}")
+            appendLine("1\\srvcert=${byteArray(pem("CERTIFICATE", request.hostCertificate.encoded))}")
+            appendLine("1\\nvidiasw=false")
+            appendLine("1\\apps\\size=1")
+            appendLine("1\\apps\\1\\name=${value(app.name)}")
+            appendLine("1\\apps\\1\\id=${app.id}")
+            appendLine("1\\apps\\1\\hdr=${app.hdr}")
+            appendLine("1\\apps\\1\\appcollector=false")
+            appendLine("1\\apps\\1\\hidden=false")
+            appendLine("1\\apps\\1\\directlaunch=false")
+        }
+    }
+
+    private fun byteArray(value: String): String = "@ByteArray(${value.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n")})"
+    private fun value(value: String): String = value.replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n")
+    private fun pem(label: String, encoded: ByteArray): String = buildString {
+        appendLine("-----BEGIN $label-----")
+        appendLine(Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(encoded))
+        append("-----END $label-----\n")
+    }
+
+    private fun restrict(path: Path, permissions: Set<PosixFilePermission>) {
+        runCatching { Files.setPosixFilePermissions(path, permissions) }
+    }
+
+    private companion object {
+        val DIRECTORY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+        val FILE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+
+        fun deleteTree(path: Path) {
+            if (!Files.exists(path)) return
+            Files.walk(path).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } }
+        }
+    }
+}

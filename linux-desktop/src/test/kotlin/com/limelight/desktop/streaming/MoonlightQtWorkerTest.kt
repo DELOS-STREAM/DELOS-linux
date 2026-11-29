@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.protocol.LinuxClientIdentity
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.storage.LinuxDesktopSettings
+import com.limelight.desktop.storage.LinuxVideoCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import java.nio.file.Path
+
+class MoonlightQtWorkerTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val temp: Path get() = folder.root.toPath()
+
+    @Test
+    fun streamCommandUsesUpstreamSessionAndDisplayOptionsWithoutCredentials() {
+        val request = request()
+        val command = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs"))
+            .command(Path.of("/tmp/moonlight"), request)
+
+        assertEquals("/tmp/moonlight", command.first())
+        assertTrue(command.containsAll(listOf("stream", "192.0.2.10", "GoldenEye 007", "--resolution", "1920x1080", "--fps", "60", "--bitrate", "20000", "--display-mode", "fullscreen", "--video-codec", "H.264", "--video-decoder", "auto", "--audio-config", "stereo", "--quit-after", "--vsync", "--no-frame-pacing", "--no-hdr")))
+        assertFalse(command.any { it.contains("PRIVATE KEY", ignoreCase = true) || it == request.identity.uniqueId })
+    }
+
+    @Test
+    fun settingsProfileCarriesTheExistingPairedIdentityAndPinnedHost() {
+        val request = request()
+        val config = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs"))
+            .createQSettingsProfile(request)
+
+        assertTrue(config.contains("uniqueid=${request.identity.uniqueId}"))
+        assertTrue(config.contains("1\\uuid=7B07F9D9-F6F6-FE2C-7310-325CCFC2A465"))
+        assertTrue(config.contains("1\\manualaddress=192.0.2.10"))
+        assertTrue(config.contains("1\\manualport=47989"))
+        assertTrue(config.contains("1\\apps\\1\\id=376510212"))
+        assertTrue(config.contains("1\\apps\\1\\name=GoldenEye 007"))
+        assertTrue(config.contains("certificate=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
+        assertTrue(config.contains("key=@ByteArray(-----BEGIN PRIVATE KEY-----\\n"))
+        assertTrue(config.contains("1\\srvcert=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
+    }
+
+    @Test
+    fun profileAndCommandPreserveWindowedAndSoftwareFallbackSettings() {
+        val request = request().copy(settings = LinuxDesktopSettings(fullscreen = false, decoder = com.limelight.desktop.storage.LinuxDecoderPreference.SOFTWARE, codec = LinuxVideoCodec.HEVC))
+        val worker = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs"))
+        val command = worker.command(Path.of("/tmp/moonlight"), request)
+        val config = worker.createQSettingsProfile(request)
+
+        assertTrue(command.containsAll(listOf("--display-mode", "windowed", "--video-codec", "HEVC", "--video-decoder", "software")))
+        assertTrue(config.contains("windowmode=0"))
+    }
+
+    private fun request(): MoonlightQtWorker.Request {
+        val identity = LinuxClientIdentity(temp.resolve("identity"))
+        val host = LinuxDiscoveredHost(
+            name = "Lees-Pc", port = 47989, addresses = listOf("192.0.2.10"),
+            serverId = "7B07F9D9-F6F6-FE2C-7310-325CCFC2A465", paired = true,
+        )
+        val app = LinuxGameStreamTransport.GameStreamApp(376510212, 0, "GoldenEye 007", "app-uuid", false)
+        return MoonlightQtWorker.Request(host, app, identity.clientCertificate, identity, LinuxDesktopSettings())
+    }
+}
