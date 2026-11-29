@@ -8,6 +8,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.awt.EventQueue
 
 class FfmpegVideoRendererTest {
     @Test fun allocatesTripleSkiaSurfacesAndTracksAspectRatioResolutionChanges() {
@@ -34,8 +35,8 @@ class FfmpegVideoRendererTest {
     }
 
     @Test fun repeatedlyStartsPresentsDrawsAndCleansUpWithoutAcceptingLateFrames() {
-        val renderer = FfmpegVideoRenderer("renderer-lifecycle-test")
         repeat(8) { session ->
+            val renderer = FfmpegVideoRenderer("renderer-lifecycle-test-$session")
             val surfaces = renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 60)
             assertEquals(4, surfaces.size)
             assertEquals(3, surfaces.take(3).toSet().size)
@@ -44,12 +45,38 @@ class FfmpegVideoRendererTest {
                 assertTrue(renderer.onVideoFramePresented(frameNumber % 3, 320, 180, frameNumber, frameNumber * 16_667L, false, 1))
                 renderer.recordComposeDraw(checkNotNull(renderer.frame.value))
             }
-            assertEquals((session + 1) * 12L, renderer.renderCounters().delivered)
-            assertEquals((session + 1) * 12L, renderer.renderCounters().composeDrawn)
+            assertEquals(12L, renderer.renderCounters().delivered)
+            assertEquals(12L, renderer.renderCounters().composeDrawCallbacks)
             renderer.stopVideo()
             assertFalse(renderer.onVideoFramePresented(0, 320, 180, 99, 0, false, 1))
             renderer.cleanupVideo()
             assertEquals(null, renderer.frame.value)
+            EventQueue.invokeAndWait { }
+            EventQueue.invokeAndWait { }
+            assertEquals(0, renderer.renderCounters().retainedNativeBuffers)
         }
+    }
+
+    @Test fun keepsBitmapMemoryAliveUntilComposeDetachesAndSkiaQueueDrains() {
+        val renderer = FfmpegVideoRenderer("bitmap-ownership-test")
+        renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 60)
+        renderer.attachComposeSurface()
+        renderer.startVideo()
+        assertTrue(renderer.onVideoFramePresented(0, 320, 180, 1, 16_667, false, 1))
+        val drawing = checkNotNull(renderer.frame.value)
+        renderer.beginComposeDraw(drawing)
+        renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 640, 360, 60)
+        assertEquals(6, renderer.renderCounters().retainedNativeBuffers)
+
+        renderer.stopVideo()
+        renderer.cleanupVideo()
+        assertEquals("Compose still owns displayable images", 6, renderer.renderCounters().retainedNativeBuffers)
+        renderer.detachComposeSurface()
+        assertEquals("Release must be deferred past the current draw queue", 6, renderer.renderCounters().retainedNativeBuffers)
+        renderer.endComposeDraw(drawing)
+        EventQueue.invokeAndWait { }
+        EventQueue.invokeAndWait { }
+        assertEquals(0, renderer.renderCounters().retainedNativeBuffers)
+        assertEquals(0, renderer.renderCounters().composeSurfaceAttachments)
     }
 }

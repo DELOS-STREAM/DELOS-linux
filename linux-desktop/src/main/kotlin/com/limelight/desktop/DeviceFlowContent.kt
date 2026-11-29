@@ -235,7 +235,8 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, runningAppId: Int? = null, runningAppUuid: String = "",
+    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, streamStopping: Boolean = false,
+    runningAppId: Int? = null, runningAppUuid: String = "",
     pendingSwitch: Pair<Int, LinuxGameStreamTransport.ExistingGameConflictException>? = null,
     onSelectApp: (Int) -> Unit, onLaunch: (LinuxGameStreamTransport.GameStreamApp, LinuxGameStreamTransport.ExistingGameAction) -> Unit,
     onDismissSwitch: () -> Unit = {},
@@ -263,6 +264,7 @@ fun AppsDesktopContent(
             FlowMessage("Verifying the paired PC and loading its library…")
         }
         if (status != null) FlowMessage(status)
+        if (streamStopping) FlowMessage("Disconnecting from the stream; keeping the host application running…")
         if (apps.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.CenterVertically) {
                 apps.forEachIndexed { index, app ->

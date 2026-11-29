@@ -6,6 +6,23 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 16 investigates the Preview 15 fatal JVM report and core dump. PID
+  1903392 crashed on `AWT-EventQueue-0` in Skia's
+  `SkImages::RasterFromBitmap()` while Compose painted a game-stream
+  `ImageBitmap`; its backing Skia bitmap could be released by native stream
+  cleanup on another thread. Renderer buffers are now retained across Compose
+  surface disposal and any in-flight draw, then released on the AWT event queue
+  after two queue turns. Resolution-replaced buffers follow the same lifetime.
+  Disconnect switches the UI to the host library before asynchronous native
+  teardown and holds background artwork until teardown finishes. This is a
+  source-level mitigation and still requires physical playback/return-to-menu
+  verification; BUG-010 remains open.
+- Preview 16's local video smoke test samples B/G/R pixels (not alpha), requires
+  changing frame content, and reports a content hash and RGB sample counts.
+  Periodic native diagnostics now report the same content evidence in addition
+  to packet, decode, mapping, delivery, drop and error counters. Compose draw
+  callback counts are explicitly not described as compositor or physical
+  presentation confirmation.
 - Preview 15 preserves the Preview 14 decoder ownership fix and session-correlated
   native/Compose presentation diagnostics. BUG-014 now treats any authenticated
   `*_SERVER_BUSY` host state as an active session, even when `currentgame` and

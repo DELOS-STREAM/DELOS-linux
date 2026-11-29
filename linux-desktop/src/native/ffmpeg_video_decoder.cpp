@@ -269,6 +269,31 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
         ++stats.droppedFrames;
         return false;
     }
+    // Validate actual converted RGB content, excluding alpha (opaque black
+    // pixels have alpha=255 and must not look like visible picture content).
+    uint64_t frameSignature = 1469598103934665603ULL;
+    const int sampleColumns = std::min(width, 8);
+    const int sampleRows = std::min(height, 8);
+    for (int y = 0; y < sampleRows; ++y) {
+        const int py = (y * height) / sampleRows;
+        const auto* row = output[0] + static_cast<size_t>(py) * surface.rowBytes;
+        for (int x = 0; x < sampleColumns; ++x) {
+            const int px = (x * width) / sampleColumns;
+            const auto* pixel = row + static_cast<size_t>(px) * 4;
+            bool nonBlack = false;
+            for (int channel = 0; channel < 3; ++channel) {
+                const uint8_t value = pixel[channel];
+                stats.contentChecksum = (stats.contentChecksum ^ value) * 1099511628211ULL;
+                frameSignature = (frameSignature ^ value) * 1099511628211ULL;
+                nonBlack |= value > 16;
+                ++stats.contentSamples;
+            }
+            if (nonBlack) ++stats.nonBlackRgbSamples;
+        }
+    }
+    static thread_local uint64_t previousFrameSignature = 0;
+    if (stats.contentVariationFrames == 0 || frameSignature != previousFrameSignature) ++stats.contentVariationFrames;
+    previousFrameSignature = frameSignature;
     if (framePresented(slot, width, height, frameNumber, ptsUs, hdr, colorSpace)) ++stats.framesDelivered;
     else ++stats.droppedFrames;
     return true;

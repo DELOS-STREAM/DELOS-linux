@@ -311,6 +311,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var pendingGameSwitch by remember { mutableStateOf<Pair<Int, LinuxGameStreamTransport.ExistingGameConflictException>?>(null) }
     var activeHostTransport by remember { mutableStateOf<LinuxGameStreamTransport?>(null) }
     var streamRenderer by remember { mutableStateOf<FfmpegVideoRenderer?>(null) }
+    var streamStopping by remember { mutableStateOf(false) }
     val streamStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("Preparing the GameStream session…") }
     val visibleStreamStatus by streamStatus.collectAsState()
     val nativeConnection = remember { AtomicReference<NativeMoonlightConnection?>(null) }
@@ -325,19 +326,35 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hostCertificates = remember { LinuxHostCertificateStore() }
     val hostArtworkCoordinator = remember { LinuxHostArtworkCoordinator() }
     fun disconnectStream(reason: String = "explicit disconnect") {
+        if (streamStopping) return
         System.err.println("[DELOS stream ${java.time.Instant.now()}] disconnect requested: reason=$reason screen=$screen")
         val artworkHostKey = selectedHost?.key
-        streamJob?.cancel()
+        val renderer = streamRenderer
+        val connection = nativeConnection.getAndSet(null)
+        val launchJob = streamJob
+        streamStopping = true
+        renderer?.stopVideo()
+        screen = DesktopScreen.APPS
+        System.err.println("[DELOS stream ${java.time.Instant.now()}] host library state requested immediately; frame buffers remain retained until native stop and Compose detachment")
+        if (connection == null) launchJob?.cancel()
         SdlController.setStreamingForwarding(false)
         coroutineScope.launch(IO) {
-            nativeConnection.getAndSet(null)?.close(reason)
-            streamRenderer?.cleanupVideo()
-            streamRenderer = null
+            try { connection?.close(reason) }
+            catch (failure: Exception) {
+                System.err.println("[DELOS stream] native shutdown reported ${failure.javaClass.simpleName}: ${failure.message ?: "no message"}")
+            } finally {
+                launchJob?.cancel()
+                renderer?.cleanupVideo()
+            }
             artworkHostKey?.let {
                 hostArtworkCoordinator.resumeLibrary(it)
-                System.err.println("[DELOS artwork ${java.time.Instant.now()}] resumed background artwork after returning to host library")
+                System.err.println("[DELOS artwork ${java.time.Instant.now()}] resumed background artwork after native shutdown completed")
             }
-            withContext(Dispatchers.Main) { screen = DesktopScreen.APPS }
+            withContext(Dispatchers.Main) {
+                if (streamRenderer === renderer) streamRenderer = null
+                streamStopping = false
+                System.err.println("[DELOS stream ${java.time.Instant.now()}] client shutdown complete; host library is ready")
+            }
         }
     }
     fun exitDelos() {
@@ -360,10 +377,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hostAppCache = remember { LinuxHostAppCache() }
     val hostArtworkStore = remember { LinuxHostArtworkStore() }
     var selectedHostArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(screen, selectedHost?.key, selectedAppId, loadedApps) {
+    LaunchedEffect(screen, selectedHost?.key, selectedAppId, loadedApps, streamStopping) {
         val host = selectedHost
         val app = loadedApps.firstOrNull { it.id == selectedAppId }
-        if (screen != DesktopScreen.APPS || host == null || app == null) {
+        if (screen != DesktopScreen.APPS || streamStopping || host == null || app == null) {
             selectedHostArtwork = null
             return@LaunchedEffect
         }
@@ -537,10 +554,18 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     DisposableEffect(discovery) { onDispose { discovery.close() } }
     DisposableEffect(nativeConnection) {
         onDispose {
-            streamJob?.cancel()
             SdlController.setStreamingForwarding(false)
-            runCatching { nativeConnection.getAndSet(null)?.close("DesktopPreview composition disposed") }
-            runCatching { streamRenderer?.cleanupVideo() }
+            val connection = nativeConnection.getAndSet(null)
+            val launchJob = streamJob
+            val renderer = streamRenderer
+            Thread({
+                runCatching { connection?.close("DesktopPreview composition disposed") }
+                launchJob?.cancel()
+                runCatching { renderer?.cleanupVideo() }
+            }, "DELOS composition shutdown").apply {
+                isDaemon = true
+                start()
+            }
         }
     }
     DisposableEffect(screen) {
@@ -706,12 +731,13 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
                     selectedAppId = selectedAppId, artwork = selectedHostArtwork, loading = loadingApps,
+                    streamStopping = streamStopping,
                     runningAppId = runningAppId, runningAppUuid = runningAppUuid, pendingSwitch = pendingGameSwitch,
                     onDismissSwitch = { pendingGameSwitch = null },
                     onSelectApp = { selectedAppId = it }, onRetry = { loadHostApps(checkNotNull(selectedHost)) },
                     onLaunch = { app, existingGameAction ->
                         val host = checkNotNull(selectedHost)
-                        if (streamJob?.isActive == true || nativeConnection.get()?.isActive() == true) {
+                        if (streamStopping || streamJob?.isActive == true || nativeConnection.get()?.isActive() == true) {
                             System.err.println("[DELOS stream ${java.time.Instant.now()}] rejecting duplicate app activation while the current launch/session is active")
                             return@AppsDesktopContent
                         }
@@ -837,8 +863,10 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     return@launch
                                 }
                                 SdlController.setStreamingForwarding(false)
-                                nativeConnection.getAndSet(null)?.close("launch/connect failure: ${failure.javaClass.simpleName}")
-                                renderer.cleanupVideo()
+                                withContext(kotlinx.coroutines.NonCancellable + IO) {
+                                    nativeConnection.getAndSet(null)?.close("launch/connect failure: ${failure.javaClass.simpleName}")
+                                    renderer.cleanupVideo()
+                                }
                                 if (hostLaunchAccepted) {
                                     val cancel = runCatching { cancelRemoteLaunch() }
                                     if (cancel.isSuccess) hostLaunchAccepted = false

@@ -29,6 +29,10 @@ public:
         uint64_t errors = 0;
         uint64_t droppedFrames = 0;
         uint64_t framesDelivered = 0;
+        uint64_t contentSamples = 0;
+        uint64_t nonBlackRgbSamples = 0;
+        uint64_t contentChecksum = 1469598103934665603ULL;
+        uint64_t contentVariationFrames = 0;
     };
 
     FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented);

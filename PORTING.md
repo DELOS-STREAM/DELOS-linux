@@ -4,12 +4,16 @@ Target: DELOS Android 1.3.3 → CachyOS x86-64, Intel i5-7500 / HD 630,
 8 GB RAM, KDE Plasma Wayland, Xbox Elite Series 2, 4K television.
 Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
-## Current status (2026-11-28)
+## Current status (2026-11-29)
 
-Preview 15 is built from the Preview 14 source changes and includes the BUG-014
-busy-session fix, decoder lifetime changes and native/Compose presentation
-diagnostics. The Arch package is version `1.3.3.preview-15`; it has not been
-installed. BUG-010 and BUG-014 remain open until sustained video and correct
+Preview 16 is built after physical Preview 15 exposed a fatal Skia image
+read during stream teardown and a frozen-looking return to the library. The
+latest core is PID 1903392, not the earlier `VideoDec` failure. Fixes retain
+Skia-backed native frame memory through Compose detachment/draw completion and
+defer release to the AWT queue; UI navigation returns to the library before
+native teardown finishes. Preview 16 also adds actual RGB frame-content
+validation. The Arch package is `1.3.3.preview-16` and has not been installed.
+BUG-010 and BUG-014 remain open until sustained visible playback and correct
 game selection are physically verified on CachyOS.
 The user confirmed both tested sessions completed RTSP, native connection
 startup, Opus initialization and first-frame VA-API H.264 decoding, then ended
@@ -59,6 +63,39 @@ HotSpot report `hs_err_pid379588.log` records the same libavutil fault and is
 ignored by Git. Preview 14 removes that concurrent flush, serializes decoder
 access, and follows Moonlight Qt's VA-API read-map-first strategy. Hardware
 stability remains unverified until sustained CachyOS playback.
+
+Preview 15 crash follow-up: the supplied JVM report
+`hs_err_pid1903392-20261129T093300Z.log` and `coredumpctl` core for PID 1903392
+identify a SIGSEGV in `SkImages::RasterFromBitmap(SkBitmap const&)` on
+`AWT-EventQueue-0`, in Compose's `LayoutNodeDrawScope.drawImage` /
+`PainterNode.draw` path. This is a native Skia use-after-release, not evidence
+of a Compose deadlock. The stream was Cemu H.264/VA-API and had received over
+10,000 decoded frames. VideoDec counters reported 10,041 hardware map
+successes and no transfer/errors; those counts establish decode activity, not
+that the display showed valid pixels. The deliberate BACK action was logged
+before teardown; renderer cleanup then cleared/closed Skia bitmap slots from the
+native shutdown callback while the Compose image could still be rasterized.
+The separate PID 1903394 pure-virtual abort is the JDK jpackage logger-destruction
+issue also seen in earlier cores, not the rendering fault.
+
+Preview 16 addresses that evidence by keeping current and resolution-retired
+Skia bitmaps until the Compose surface has detached and synchronous drawing has
+finished. Bitmap destruction is queued to the AWT event thread and occurs after
+two additional queue turns. Stream disconnection requests the APPS screen
+immediately, performs blocking `LiStopConnection` on the IO dispatcher, and
+resumes artwork only after shutdown. This prevents teardown from blocking the
+visible navigation update. It is a targeted mitigation; only the user's
+physical Preview 16 run can establish whether it resolves the observed crash
+and frozen interface.
+
+Decoder smoke checks now sample RGB values after FFmpeg BGRA conversion and
+ignore alpha. The generated moving sample must contain nonblack RGB samples and
+at least two distinct sampled frame signatures. Live diagnostics include
+sampled RGB count, nonblack sample count, content hash and varied-content frame
+count. `composeDrawCallbacks` is explicitly only a Compose draw callback; it
+does not assert compositor acceptance or physical display. `coredumpctl` and
+GDB commands used for this evidence were `coredumpctl info 1903392` and
+`coredumpctl debug 1903392` with `info threads` / `thread apply all bt full`.
 
 Preview 14 also corrects active-app matching when `currentgameuuid` or an app
 UUID is absent. A busy host resumes only the selected running ID or a nonempty
@@ -682,6 +719,9 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 12 release build | PASS: `createDistributable writeLinuxTarChecksum` and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-12`. Final tar SHA-256 `f06b6f1382ff101dd09b3be9e1c781d8e7d15f62834e00af1ad55cef08a9dd16`; Arch package SHA-256 `c785959829c2edc0c3621f538857caa935ec3fadd4184a4fd713e6b41a70dd49`; both checksum sidecars verified. Package was not installed. |
 | Preview 12 diagnostic rebuild, Arch revision 13 | PASS: forced native bridge rebuild, `test jar`, `createDistributable writeLinuxTarChecksum`, and `package-arch.sh`; `pacman -Qip` reports `1.3.3.preview-13`. Packaged diagnostic launcher is executable. Embedded bridge SHA-256 matches rebuilt `libdelos-core-bridge.so` (`12f2df463074f22364a05b7432143096ed572c1f66964f3864f44ad684f3b5e8`); SDL bridge also matches. Tar SHA-256 `4819b2bc6aefdc968dea673f1263275782e439797a5241dd8c00c87cfec54f5c`; Arch package SHA-256 `bf8b977cdcf5b98ac87240eb5baf9600770a1dcd582ffee56277860c40a7bf6e`; generated checksum sidecars match. Package was not installed. |
 | `./linux-desktop/gradlew clean test jar --console=plain --no-daemon --max-workers=1` Preview 15 | PASS: clean rebuild including both native adapters; 104 tests, 0 failures/errors/skips. Coverage includes exactly 36 decoded and delivered H.264/HEVC frames across repeated decoder lifecycles, 8 renderer present/draw/stop/cleanup cycles, 5 native callback lifecycle repetitions, idle launch, matching resume, different-app confirmation, BUSY host with omitted currentgame fields, rejected quit, and fresh authenticated state verification before launch |
+| Preview 16 `./linux-desktop/gradlew clean test jar --console=plain --no-daemon --max-workers=1` followed by `./linux-desktop/gradlew test jar --console=plain --no-daemon --max-workers=1` | PASS: clean Kotlin/native build and JAR, then complete rerun after adding the black-content rejection test; 106 tests, 0 failures/errors/skips. Includes H.264/HEVC multi-frame RGB-content validation, black video rejection, renderer bitmap-retention through resize/active draw/detach/AWT queue drain, and the existing connection/session regression suite |
+| `XDG_CACHE_HOME=/tmp/delos-linux-native-cache ./linux-desktop/gradlew run --args='--bundle-smoke' --console=plain` | PASS: packaged JNI bridge loads adjacent Moonlight core; 3 core stages available; SDL initialized (0 controllers attached) |
+| Preview 16 distributable / Arch package | PASS: archive checksum verified; `pacman -Qip` reports `1.3.3.preview-16`; diagnostic launcher is executable in package. Core bridge SHA-256 `85f8b58c87a2fd2c951153dd1af08ca0b74fd61bc4263babb03d3f0ced9f3c7b` matches build and packaged application JAR; SDL bridge SHA-256 `27314bd0112091432e9e6ec2815e5379ea9423ed514a6c5d4b1f7d86be75473a` likewise matches. Portable tar SHA-256 `f638df7478f9684ce9a1b3baa76179cc6a3a9dc2151d621db5df619b82e1c7e2`; Arch package SHA-256 `9f81fccafed2c34334c4036bd58de98635fe592a53b4ae8405cab5cd32441687`; both checksum sidecars verified. Package not installed. |
 | `coredumpctl info/debug 607994` | PASS: identified SIGABRT in JDK 17 `libapplauncher.so` unload hook `LinuxLauncherLib.cpp:dcon()`; main launcher thread calls `Logger::log()` after the logger sink's lifetime ends. Separate from video decode. |
 | `coredumpctl info/debug 379588` | PASS: `VideoDec` TID 381656 faulted inside `av_hwframe_transfer_data()` from `convertDecodedFrame()` while another thread was in `LiStopConnection()`/`stopVideoStream()`. The earlier HotSpot report has matching `libavutil.so.61` frames. This evidence led to serialized decoder access and removal of the pre-join FFmpeg flush. |
 | Preview 15 desktop distribution and Arch package | PASS: `pacman -Qip` reports `1.3.3.preview-15`; diagnostic launcher is packaged executable. Rebuilt `libdelos-core-bridge.so` SHA-256 `e8aa3433b14f2529ce1a83494180b096aa8e7d5ec4267136886dce0d8390283c`, matching the app JAR and distributable JAR resources byte-for-byte; SDL bridge SHA-256 `27314bd0112091432e9e6ec2815e5379ea9423ed514a6c5d4b1f7d86be75473a`. Portable tar SHA-256 `e93b6a5fa435fed9fa565d28d6c7eac0e420ba9abec7cc20e485c249b8004c02`; Arch package SHA-256 `3c820255d60107fc7ef30fb5a303e61b529249f3676adf7f929fb00074c1cbdb`; package checksum sidecar verified. Not installed. |

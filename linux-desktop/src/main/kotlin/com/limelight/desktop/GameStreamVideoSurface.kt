@@ -43,7 +43,11 @@ fun GameStreamVideoSurface(
         }
     }
     androidx.compose.runtime.DisposableEffect(renderer) {
-        onDispose { renderer.logRenderCounters() }
+        renderer.attachComposeSurface()
+        onDispose {
+            renderer.logRenderCounters()
+            renderer.detachComposeSurface()
+        }
     }
     var viewSize by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
     var previousButtons by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -102,8 +106,14 @@ fun GameStreamVideoSurface(
                 bitmap = frame!!.image,
                 contentDescription = "DELOS game stream",
                 modifier = Modifier.fillMaxSize().drawWithContent {
-                    drawContent()
-                    frame?.let(renderer::recordComposeDraw)
+                    val drawing = frame
+                    drawing?.let(renderer::beginComposeDraw)
+                    try {
+                        drawContent()
+                        drawing?.let(renderer::recordComposeDraw)
+                    } finally {
+                        drawing?.let(renderer::endComposeDraw)
+                    }
                 },
                 contentScale = ContentScale.Fit,
             )

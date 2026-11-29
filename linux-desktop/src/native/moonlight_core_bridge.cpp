@@ -74,9 +74,11 @@ void logVideoCounters(const char* reason) {
     const auto now = std::chrono::steady_clock::now();
     const auto intervalMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - g_video_metrics_started).count();
     FfmpegVideoDecoder::Diagnostics stats{};
+    // Callers hold g_video_decoder_mutex, serializing this snapshot with the
+    // decoder and its teardown without recursively locking the same mutex.
     if (g_video_decoder != nullptr) stats = g_video_decoder->diagnostics();
     std::fprintf(stderr,
-        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu\n",
+        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu rgbSamples=%llu nonBlackRgbSamples=%llu contentChecksum=%016llx variedContentFrames=%llu\n",
         logTimestampMs(), g_session_id.c_str(), reason, static_cast<long long>(intervalMs),
         static_cast<unsigned long long>(g_video_packets_received.load()),
         static_cast<unsigned long long>(g_video_decode_units_submitted.load()),
@@ -88,7 +90,11 @@ void logVideoCounters(const char* reason) {
         static_cast<unsigned long long>(g_video_frames_delivered.load()),
         static_cast<unsigned long long>(g_video_decode_units_dropped.load()),
         static_cast<unsigned long long>(g_video_frames_dropped.load() + stats.droppedFrames),
-        static_cast<unsigned long long>(stats.errors));
+        static_cast<unsigned long long>(stats.errors),
+        static_cast<unsigned long long>(stats.contentSamples),
+        static_cast<unsigned long long>(stats.nonBlackRgbSamples),
+        static_cast<unsigned long long>(stats.contentChecksum),
+        static_cast<unsigned long long>(stats.contentVariationFrames));
     g_video_metrics_started = now;
 }
 
@@ -530,7 +536,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     int imageWidth = 0;
     int imageHeight = 0;
     uint64_t checksum = 1469598103934665603ULL;
-    bool nonBlack = false;
+    uint64_t nonBlackSamples = 0;
+    uint64_t sampledPixels = 0;
+    uint64_t variedFrames = 0;
+    uint64_t previousFrameHash = 0;
     FfmpegVideoDecoder decoder(
         [&](int width, int height, FfmpegVideoSurface& surface) {
             if (width != imageWidth || height != imageHeight) {
@@ -545,11 +554,27 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
         [&](int slot, int, int, int, int64_t, bool, int) -> bool {
             if (slot < 0 || slot >= 3) return false;
             const auto& data = pixels[slot];
-            const size_t stride = std::max<size_t>(1, data.size() / 4096);
-            for (size_t index = 0; index < data.size(); index += stride) {
-                checksum = (checksum ^ data[index]) * 1099511628211ULL;
-                if (data[index] != 0) nonBlack = true;
+            uint64_t frameHash = 1469598103934665603ULL;
+            const int sampleColumns = std::min(imageWidth, 8);
+            const int sampleRows = std::min(imageHeight, 8);
+            for (int y = 0; y < sampleRows; ++y) {
+                const int py = (y * imageHeight) / sampleRows;
+                for (int x = 0; x < sampleColumns; ++x) {
+                    const int px = (x * imageWidth) / sampleColumns;
+                    const size_t index = (static_cast<size_t>(py) * imageWidth + px) * 4;
+                    bool nonBlack = false;
+                    for (int channel = 0; channel < 3; ++channel) {
+                        const uint8_t value = data[index + channel];
+                        checksum = (checksum ^ value) * 1099511628211ULL;
+                        frameHash = (frameHash ^ value) * 1099511628211ULL;
+                        nonBlack |= value > 16;
+                    }
+                    ++sampledPixels;
+                    if (nonBlack) ++nonBlackSamples;
+                }
             }
+            if (variedFrames == 0 || frameHash != previousFrameHash) ++variedFrames;
+            previousFrameHash = frameHash;
             return true;
         });
     if (!decoder.open(codec, 320, 180, forceSoftware != JNI_TRUE)) return nullptr;
@@ -588,10 +613,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     }
     av_parser_close(parser);
     avcodec_free_context(&parserContext);
-    if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || !nonBlack) return nullptr;
+    if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || nonBlackSamples == 0 || variedFrames < 2) return nullptr;
     const auto& stats = decoder.diagnostics();
     char result[384]{};
-    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d checksum=%016llx",
+    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d contentChecksum=%016llx rgbSamples=%llu nonBlackRgbSamples=%llu variedContentFrames=%llu",
                   decoder.backendName().c_str(), decoder.decodedFrameCount(),
                   static_cast<unsigned long long>(stats.framesDelivered),
                   static_cast<unsigned long long>(stats.droppedFrames),
@@ -602,7 +627,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
                   static_cast<unsigned long long>(stats.hardwareTransferAttempts),
                   static_cast<unsigned long long>(stats.errors),
                   imageWidth, imageHeight,
-                  static_cast<unsigned long long>(checksum));
+                  static_cast<unsigned long long>(checksum),
+                  static_cast<unsigned long long>(sampledPixels * 3),
+                  static_cast<unsigned long long>(nonBlackSamples),
+                  static_cast<unsigned long long>(variedFrames));
     return env->NewStringUTF(result);
 }
 

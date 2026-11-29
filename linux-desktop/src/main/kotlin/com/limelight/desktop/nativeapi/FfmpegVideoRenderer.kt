@@ -3,6 +3,7 @@ package com.limelight.desktop.nativeapi
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import java.awt.EventQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.Bitmap
@@ -21,7 +22,16 @@ data class PresentedVideoFrame(
     val presentationId: Long,
 )
 
-data class VideoRenderCounters(val delivered: Long, val composeDrawn: Long, val dropped: Long, val latestFrameNumber: Int?)
+data class VideoRenderCounters(
+    val delivered: Long,
+    val composeDrawCallbacks: Long,
+    val dropped: Long,
+    val latestFrameNumber: Int?,
+    val retainedNativeBuffers: Int,
+    val composeSurfaceAttachments: Int,
+    val composeDrawsInFlight: Int,
+    val cleanupPending: Boolean,
+)
 
 /** Triple-buffered Skia raster target for FFmpeg's BGRA output. Native audio is decoded and played separately. */
 class FfmpegVideoRenderer(
@@ -32,17 +42,23 @@ class FfmpegVideoRenderer(
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
     val frame: StateFlow<PresentedVideoFrame?> = mutableFrame
     private var slots: List<Slot> = emptyList()
+    private val retiredSlots = mutableListOf<Slot>()
     private var rowBytes = 0
+    private var composeSurfaceAttachments = 0
+    private var composeDrawsInFlight = 0
+    private var cleanupRequested = false
+    private var resourceReleaseQueued = false
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
     private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()
-    private val composeDrawnFrames = java.util.concurrent.atomic.AtomicLong()
+    private val composeDrawCallbacks = java.util.concurrent.atomic.AtomicLong()
     private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
     private val lastDrawnPresentation = java.util.concurrent.atomic.AtomicLong(-1)
 
     /** Allocates Skia-owned pixel memory; JNI/FFmpeg writes into these addresses without a frame copy. */
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
+        check(!cleanupRequested) { "Video renderer has already been cleaned up" }
         require(format == NativeMoonlightConnection.VIDEO_FORMAT_H264 ||
             format and 0x0f00 != 0) { "Linux FFmpeg renderer supports H.264 and HEVC" }
         require(width > 0 && height > 0 && frameRate > 0)
@@ -74,11 +90,10 @@ class FfmpegVideoRenderer(
         // distinct storage. Freeing first lets Skia immediately recycle the same
         // addresses, which can alias Moonlight's in-flight frame buffers during a
         // resolution change.
-        val previousSlots = slots
+        retiredSlots += slots
         slots = nextSlots
         rowBytes = nextRowBytes
         mutableFrame.value = null
-        previousSlots.forEach { it.bitmap.close() }
         return addresses()
     }
 
@@ -99,9 +114,64 @@ class FfmpegVideoRenderer(
     override fun cleanupVideo() {
         running = false
         mutableFrame.value = null
-        slots.forEach { it.bitmap.close() }
-        slots = emptyList()
-        rowBytes = 0
+        cleanupRequested = true
+        scheduleResourceReleaseIfDetached()
+    }
+
+    /** The Compose surface holds a lease while any ImageBitmap can be in a Skia display list. */
+    @Synchronized
+    fun attachComposeSurface() {
+        check(!cleanupRequested) { "Cannot attach a disposed video renderer" }
+        composeSurfaceAttachments++
+    }
+
+    @Synchronized
+    fun detachComposeSurface() {
+        check(composeSurfaceAttachments > 0) { "Compose video surface detached without a matching attach" }
+        composeSurfaceAttachments--
+        scheduleResourceReleaseIfDetached()
+    }
+
+    @Synchronized
+    fun beginComposeDraw(frame: PresentedVideoFrame) {
+        if (frame.presentationId > 0) composeDrawsInFlight++
+    }
+
+    @Synchronized
+    fun endComposeDraw(frame: PresentedVideoFrame) {
+        if (frame.presentationId > 0) {
+            check(composeDrawsInFlight > 0) { "Compose draw lease released without a matching acquire" }
+            composeDrawsInFlight--
+            scheduleResourceReleaseIfDetached()
+        }
+    }
+
+    @Synchronized
+    private fun scheduleResourceReleaseIfDetached() {
+        if (!cleanupRequested || composeSurfaceAttachments != 0 || composeDrawsInFlight != 0 || resourceReleaseQueued) return
+        resourceReleaseQueued = true
+        // Run after the current Compose/Skiko paint event and one further AWT
+        // queue turn. This prevents closing a Skia Bitmap while PainterNode is
+        // rasterizing the corresponding ImageBitmap on AWT-EventQueue-0.
+        EventQueue.invokeLater {
+            EventQueue.invokeLater {
+                val release = synchronized(this) {
+                    resourceReleaseQueued = false
+                    if (!cleanupRequested || composeSurfaceAttachments != 0 || composeDrawsInFlight != 0) {
+                        emptyList()
+                    } else {
+                        (retiredSlots + slots).also {
+                            retiredSlots.clear()
+                            slots = emptyList()
+                            rowBytes = 0
+                            cleanupRequested = false
+                        }
+                    }
+                }
+                release.forEach { slot -> runCatching { slot.bitmap.close() } }
+                synchronized(this) { scheduleResourceReleaseIfDetached() }
+            }
+        }
     }
 
     @Synchronized
@@ -125,22 +195,24 @@ class FfmpegVideoRenderer(
             val previous = lastDrawnPresentation.get()
             if (frame.presentationId <= previous) return
             if (lastDrawnPresentation.compareAndSet(previous, frame.presentationId)) {
-                composeDrawnFrames.incrementAndGet()
+                composeDrawCallbacks.incrementAndGet()
                 if (previous < 0) {
-                    System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first frame drawn by Compose: ${frame.width}x${frame.height} frame=${frame.frameNumber}")
+                    System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
                 return
             }
         }
     }
 
+    @Synchronized
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(
-        deliveredFrames.get(), composeDrawnFrames.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
+        deliveredFrames.get(), composeDrawCallbacks.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
+        slots.size + retiredSlots.size, composeSurfaceAttachments, composeDrawsInFlight, cleanupRequested,
     )
 
     fun logRenderCounters() {
         val counters = renderCounters()
-        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawnFrames=${counters.composeDrawn} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"}")
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawCallbacks=${counters.composeDrawCallbacks} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"} retainedNativeBuffers=${counters.retainedNativeBuffers} composeSurfaceAttachments=${counters.composeSurfaceAttachments} composeDrawsInFlight=${counters.composeDrawsInFlight} cleanupPending=${counters.cleanupPending}; draw callbacks are not compositor presentation confirmation")
     }
 
 }
