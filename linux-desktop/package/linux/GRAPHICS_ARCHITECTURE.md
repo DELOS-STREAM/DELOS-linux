@@ -2,17 +2,43 @@
 
 ## Preview 20 status
 
+Preview 21 carries the corrected selector into the live `LiStartConnection`
+path. An SDL renderer that fails initialization or runtime rendering is stopped
+once for that session while Compose remains the compatibility output. Decoder
+startup continues through FFmpeg hardware candidates before software fallback.
+Manual SDL/Compose and decoder overrides remain available for controlled A/B
+testing. The selector does not claim that TTY or dummy-driver benchmarks
+represent physical compositor presentation.
+
 The graphics architecture separates capability discovery, ranking, decode and
-presentation. `LinuxGraphicsEngine` is a deterministic Kotlin model that ranks
-decoder/renderer pairs only when codecs, known profiles, resolution bounds and
-pixel formats are compatible. It considers measured FPS/latency when present,
-then copies, acceleration and vsync. It does not prefer Vulkan by name. The
-current runtime inventory supplies FFmpeg codec profiles and hardware
-configurations, SDL video/render driver names, flags and texture formats,
-DRM device/driver metadata, display server and reported monitor refresh rates.
-Unknown capabilities stay unknown. The automatic plan printed by diagnostics
-is advisory; the live decoder and SDL renderer still perform their own safe,
-ordered runtime initialization and log each failure.
+presentation. `LinuxGraphicsEngine` ranks compatible decoder/renderer pairs
+using explicit state for application support, FFmpeg codec configuration,
+hardware-device availability, initialization, benchmark results and rejection
+reasons. It does not discard a hardware decoder when its native surface format
+differs from renderer texture formats: candidate paths include hardware-surface
+sharing, transfer to NV12/YUV420P, swscale to BGRA, and native texture upload.
+Possible transfer formats are marked as unvalidated until a decoder produces a
+frame. Unknown profiles and maximum dimensions remain unknown. The inventory
+also reports SDL render-driver formats, DRM device/driver metadata, display
+server and monitor refresh rates.
+
+The previous candidate defect had two causes. The bridge emitted
+`AVCodecHWConfig.methods` as `0x2`, while Kotlin parsed the prefix as part of a
+radix-16 number and treated valid hardware methods as unavailable. The ranking
+also put estimated copies ahead of hardware validation, letting the software
+path win ties. The parser now removes the prefix and requires the
+`HW_DEVICE_CTX` bit; measured throughput, end-to-end latency, jitter and CPU
+precede device validation/acceleration, with copy estimates only a final
+tie-breaker. Software is selected when no usable hardware device is detected.
+Low-throughput and unstable measured paths are rejected with a reason.
+
+The selection is connected to live session startup. On application activation,
+DELOS inventories codec/device capabilities, loads a matching cached renderer
+benchmark if available, selects the best eligible pair, and passes the selected
+hardware API and SDL renderer implementation to Moonlight/SDL. FFmpeg still
+validates codec initialization and actual frame output and falls back safely;
+Compose remains the renderer fallback until an SDL path has a passing benchmark.
+User `DELOS_VIDEO_PRESENTATION` overrides remain explicit overrides.
 
 The live decoder discovers codec-supported FFmpeg hardware device configurations
 and tries the available VA-API, CUDA/NVDEC, Vulkan, DRM and VDPAU APIs; only APIs
@@ -33,14 +59,19 @@ windows below 85% of target FPS or above 50 ms local decode-to-render delay, it
 performs a one-way fallback for that stream; it never cycles back while gameplay
 is active.
 
-The ranking types include VA-API, NVDEC, FFmpeg hardware, Vulkan, DRM, SDL,
-Vulkan, OpenGL, OpenGL ES, EGL, DMA-BUF, software and Compose. Those types do not
-claim each backend is integrated. SDL2 enumeration only discovers SDL renderer
-drivers and their advertised texture formats; it does not enumerate raw EGL,
-DMA-BUF or hardware-surface interoperability. Current BGRA conversion means
-there is no direct hardware-surface sharing. VA-API profile/entrypoint and max
-picture-size queries, zero-copy interop, AVFrame reference transfer to a native
-YUV renderer, and user-selectable renderer settings remain roadmap work.
+SDL renderer enumeration is benchmarked with a moving BGRA pattern at the
+requested resolution and frame rate. The report includes scheduled render FPS,
+frame interval jitter, texture upload time, SDL present blocking time,
+generated-to-present-call latency, process CPU, active vsync flags and
+initialization/rejection errors. A successful hidden-window benchmark is not
+proof that the compositor or physical display presented the image; it is a
+renderer candidate test and is cached under the XDG cache directory, keyed by
+stream request and runtime inventory. Raw EGL, DMA-BUF and hardware-surface
+interoperability are not enumerated as working DELOS renderers. Current native
+stream output remains BGRA conversion, with no direct decoder-surface sharing.
+VA-API profile/entrypoint and max picture-size queries, zero-copy interop,
+AVFrame reference transfer to a native YUV renderer, and user-selectable
+renderer settings remain roadmap work.
 
 ## Metrics and investigation
 
@@ -71,7 +102,12 @@ establish that Vulkan is inherently slower or that the Intel GPU is the cause.
 
 ## Diagnostics and controlled tests
 
-Run the inventory with `./linux-desktop/gradlew run --args='--graphics-diagnostics' --console=plain`.
+Run inventory and benchmark with
+`./linux-desktop/gradlew run --args='--graphics-diagnostics --size 1920x1080 --fps 60' --console=plain`.
+`--graphics-benchmark` is an alias. Set the requested size/FPS to match the
+stream. The benchmark creates a hidden SDL window and tests every render driver
+available in the active display environment; a headless session reports SDL
+initialization as rejected and cannot establish physical renderer support.
 For SDL/Compose simultaneous output, use
 `DELOS_VIDEO_PRESENTATION=compare`; for SDL-only output use `sdl`. Force SDL
 software presentation with `DELOS_SDL_RENDERER=software`; unset that variable

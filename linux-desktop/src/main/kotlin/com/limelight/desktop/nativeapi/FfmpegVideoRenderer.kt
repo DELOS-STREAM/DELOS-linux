@@ -51,6 +51,8 @@ data class VideoRenderCounters(
 class FfmpegVideoRenderer(
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     private val immutableDiagnosticMode: Boolean = java.lang.Boolean.getBoolean("delos.video.immutableFrames"),
+    private val selectedPresentation: String = "compose",
+    private val selectedRendererImplementation: String = "",
 ) : NativeStreamRenderer {
     private data class Slot(val bitmap: Bitmap, val image: ImageBitmap)
 
@@ -149,10 +151,11 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun startVideo() {
         running = true
-        if (System.getenv("DELOS_VIDEO_PRESENTATION") !in setOf("sdl", "compare")) return
+        val presentation = System.getenv("DELOS_VIDEO_PRESENTATION") ?: selectedPresentation
+        if (presentation !in setOf("sdl", "compare")) return
         val startOnUi = Runnable {
             if (!running || sdlTimer != null) return@Runnable
-            val started = runCatching { NativeSdlVideoPresentation.nativeStart(streamWidth, streamHeight, streamFps) }.getOrDefault(false)
+            val started = runCatching { NativeSdlVideoPresentation.nativeStart(streamWidth, streamHeight, streamFps, selectedRendererImplementation) }.getOrDefault(false)
             if (!started) {
                 System.err.println("[DELOS SDL video] UI-thread initialization failed; frames continue through Compose fallback")
                 return@Runnable

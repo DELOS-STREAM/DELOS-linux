@@ -8,6 +8,7 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/pixdesc.h>
 }
@@ -19,8 +20,10 @@ extern "C" {
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <chrono>
 #include <memory>
+#include <map>
 #include <cstdlib>
 #include <sstream>
 #include <mutex>
@@ -60,6 +63,7 @@ int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
+std::string g_preferred_hardware_api;
 std::string g_session_id = "unassigned";
 std::string g_last_reported_decoder_status;
 std::string g_video_presentation = "compose";
@@ -320,7 +324,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
         [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
             return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
         });
-    if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder)) {
+    if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder, g_preferred_hardware_api)) {
         const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
                      logTimestampMs(), g_session_id.c_str(),
@@ -717,7 +721,9 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     JNIEnv* env, jobject owner, jstring sessionId, jstring address, jstring appVersion, jstring gfeVersion, jstring sessionUrl,
     jint codecSupport, jint width, jint height, jint fps, jint bitrate, jint packetSize, jint audioConfiguration,
-    jint supportedFormats, jint refreshRate, jbyteArray inputKey, jbyteArray inputIv,
+    jint supportedFormats, jint refreshRate, jstring preferredHardwareApi, jstring selectedRenderer,
+    jstring selectedRendererImplementation,
+    jbyteArray inputKey, jbyteArray inputIv,
     jobject listener, jobject renderer, jboolean preferHardwareDecoder) {
     if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
@@ -737,23 +743,35 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     const char* version = env->GetStringUTFChars(appVersion, nullptr);
     const char* gfe = gfeVersion == nullptr ? nullptr : env->GetStringUTFChars(gfeVersion, nullptr);
     const char* rtsp = sessionUrl == nullptr ? nullptr : env->GetStringUTFChars(sessionUrl, nullptr);
-    if (session == nullptr || host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) || (sessionUrl != nullptr && rtsp == nullptr)) {
+    const char* selectedApi = preferredHardwareApi == nullptr ? nullptr : env->GetStringUTFChars(preferredHardwareApi, nullptr);
+    const char* rendererChoice = selectedRenderer == nullptr ? nullptr : env->GetStringUTFChars(selectedRenderer, nullptr);
+    const char* rendererImplementation = selectedRendererImplementation == nullptr ? nullptr : env->GetStringUTFChars(selectedRendererImplementation, nullptr);
+    if (session == nullptr || host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) ||
+        (sessionUrl != nullptr && rtsp == nullptr) || (preferredHardwareApi != nullptr && selectedApi == nullptr) ||
+        (selectedRenderer != nullptr && rendererChoice == nullptr) ||
+        (selectedRendererImplementation != nullptr && rendererImplementation == nullptr)) {
         if (session) env->ReleaseStringUTFChars(sessionId, session);
         if (host) env->ReleaseStringUTFChars(address, host);
         if (version) env->ReleaseStringUTFChars(appVersion, version);
         if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
         if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
+        if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
+        if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
+        if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
         releaseRefs(env);
         return -3;
     }
     g_session_id = session;
     const char* presentation = std::getenv("DELOS_VIDEO_PRESENTATION");
-    g_video_presentation = presentation != nullptr ? presentation : "compose";
+    g_video_presentation = presentation != nullptr ? presentation : (rendererChoice ? rendererChoice : "compose");
     if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare") {
         std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
         g_video_presentation = "compose";
     }
-    std::fprintf(stderr, "[DELOS video session=%s] requested presentation=%s\n", g_session_id.c_str(), g_video_presentation.c_str());
+    g_preferred_hardware_api = selectedApi ? selectedApi : "";
+    std::fprintf(stderr, "[DELOS graphics session=%s] selection decoder=%s presentation=%s source=%s (native initialization and first frames remain authoritative)\n",
+        g_session_id.c_str(), g_preferred_hardware_api.empty() ? "AUTO" : g_preferred_hardware_api.c_str(),
+        g_video_presentation.c_str(), presentation != nullptr ? "user-override" : "capability-engine");
     env->ReleaseStringUTFChars(sessionId, session);
 
     SERVER_INFORMATION server{};
@@ -790,6 +808,9 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     if (version) env->ReleaseStringUTFChars(appVersion, version);
     if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
     if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
+    if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
+    if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
+    if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
     { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = result == 0; }
     if (result != 0) {
         cbVideoCleanup();
@@ -800,8 +821,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps) {
-    return DelosSdlVideo::start(width, height, fps) ? JNI_TRUE : JNI_FALSE;
+Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStart(JNIEnv* env, jobject, jint width, jint height, jint fps, jstring rendererName) {
+    const char* name = rendererName == nullptr ? nullptr : env->GetStringUTFChars(rendererName, nullptr);
+    const bool started = DelosSdlVideo::start(width, height, fps, name ? name : "");
+    if (name != nullptr) env->ReleaseStringUTFChars(rendererName, name);
+    return started ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeRender(JNIEnv*, jobject) {
@@ -815,6 +839,7 @@ Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStop(JNIEn
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeInventory(JNIEnv* env, jobject) {
     std::ostringstream report;
+    std::map<AVHWDeviceType, std::pair<bool, std::string>> deviceProbeResults;
     const auto codecLabel = [](AVCodecID id) -> const char* {
         switch (id) { case AV_CODEC_ID_H264: return "h264"; case AV_CODEC_ID_HEVC: return "hevc"; case AV_CODEC_ID_AV1: return "av1"; default: return "unknown"; }
     };
@@ -832,8 +857,42 @@ Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeInventory(JNIEnv*
             if (config == nullptr) break;
             const char* deviceType = av_hwdevice_get_type_name(config->device_type);
             const char* pixelFormat = av_get_pix_fmt_name(config->pix_fmt);
+            auto probe = deviceProbeResults.find(config->device_type);
+            if (probe == deviceProbeResults.end()) {
+                std::vector<std::string> deviceCandidates{std::string{}};
+                const char* configuredDirectory = std::getenv("DELOS_DRM_DEVICE_DIR");
+                const std::filesystem::path deviceDirectory = configuredDirectory != nullptr && configuredDirectory[0] != '\0'
+                    ? configuredDirectory : "/dev/dri";
+                std::error_code filesystemError;
+                if (config->device_type == AV_HWDEVICE_TYPE_VAAPI && std::filesystem::exists(deviceDirectory, filesystemError)) {
+                    for (const auto& entry : std::filesystem::directory_iterator(deviceDirectory, filesystemError)) {
+                        const std::string name = entry.path().filename().string();
+                        if (name.rfind("renderD", 0) == 0 && name.size() > 7 &&
+                            std::all_of(name.begin() + 7, name.end(), [](unsigned char c) { return c >= '0' && c <= '9'; }) &&
+                            entry.is_character_file(filesystemError)) deviceCandidates.push_back(entry.path().string());
+                    }
+                }
+                std::pair<bool, std::string> value{false, "no-device-probe-succeeded"};
+                for (const auto& candidate : deviceCandidates) {
+                    AVBufferRef* device = nullptr;
+                    const int result = av_hwdevice_ctx_create(&device, config->device_type,
+                        candidate.empty() ? nullptr : candidate.c_str(), nullptr, 0);
+                    if (result >= 0) {
+                        value = {true, ""};
+                        if (device != nullptr) av_buffer_unref(&device);
+                        break;
+                    }
+                    char errorText[AV_ERROR_MAX_STRING_SIZE]{};
+                    av_strerror(result, errorText, sizeof(errorText));
+                    value.second = errorText;
+                    if (device != nullptr) av_buffer_unref(&device);
+                }
+                probe = deviceProbeResults.emplace(config->device_type, std::move(value)).first;
+            }
             report << "decoder|codec=" << codecLabel(codecId) << "|api=" << (deviceType ? deviceType : "unknown")
-                   << "|profiles=" << profiles.str() << "|pixel_formats=" << (pixelFormat ? pixelFormat : "unknown")
+                   << "|profiles=unknown|pixel_formats=" << (pixelFormat ? pixelFormat : "unknown")
+                   << "|device_available=" << (probe->second.first ? "true" : "false")
+                   << "|device_error=" << probe->second.second
                    << "|methods=0x" << std::hex << config->methods << std::dec
                    << "|max_resolution=unknown\n";
         }
@@ -875,6 +934,13 @@ Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeInventory(JNIEnv*
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
     return env->NewStringUTF(report.str().c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeBenchmark(
+    JNIEnv* env, jobject, jint width, jint height, jint fps, jint frames) {
+    const std::string result = DelosSdlVideo::benchmark(width, height, fps, frames);
+    return env->NewStringUTF(result.c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL

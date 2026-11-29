@@ -45,6 +45,32 @@ also reproduced using an independent minimal app-image; DELOS exited with
 status 0. Do not suppress it. Verify with another supported JDK/runtime before
 distribution.
 
+## BUG-016 — hardware graphics candidates omitted from automatic plan
+
+**Implementation corrected and included in Preview 21; physical renderer
+verification pending.**
+The FFmpeg bridge writes hardware method masks such as `0x2`, but the Preview
+20 Kotlin parser passed the `0x` prefix to radix-16 parsing. It therefore
+filtered advertised `HW_DEVICE_CTX` decoder configurations. The ranking also
+used copy estimates before hardware status, making software/software appear
+first. The parser now handles prefixed masks, probes FFmpeg device creation,
+models hardware transfer and conversion routes, ranks sustained measurements
+ahead of copy estimates, and selects/passes the candidate into live connection
+startup. The diagnostic mode now reports decoder/renderer states and benchmarks
+synthetic moving frames. Automated regression coverage passes; a graphical
+Wayland/X11 benchmark is still required. Preview 21 contains this fix; manual
+CachyOS testing remains outstanding.
+
+## BUG-017 — analogue stick does not navigate the host list reliably
+
+**Implementation corrected; physical verification pending.** SDL reports axis
+motion when the stick value changes, so the previous edge-only forwarding
+produced a single move and did not repeat while held. Preview 21 samples
+left-stick state on each input poll and repeats after a 360 ms initial hold at
+125 ms intervals. Native smoke regression checks cover horizontal and vertical
+direction mapping and neutral input. Verify movement through multiple
+discovered hosts with the Xbox Elite Series 2 on CachyOS.
+
 ## Physically verified
 
 - Xbox Elite Series 2 local navigation and remote gameplay input (buttons,

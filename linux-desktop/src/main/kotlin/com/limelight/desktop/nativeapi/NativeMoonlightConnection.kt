@@ -40,6 +40,7 @@ class NativeMoonlightConnection(
     private val settings: LinuxStreamRequest = session.request,
     private val supportedVideoFormats: Int = VIDEO_FORMAT_H264,
     private val preferHardwareDecoder: Boolean = true,
+    private val graphicsSelection: GraphicsBackendPair? = null,
     val sessionId: String = UUID.randomUUID().toString(),
     private val listener: NativeConnectionListener,
     private val renderer: NativeStreamRenderer,
@@ -58,13 +59,28 @@ class NativeMoonlightConnection(
                 require(session.serverCodecModeSupport != 0) { "Host did not advertise GameStream codec support" }
                 require(address.isNotBlank())
                 require(supportedVideoFormats != 0) { "At least one supported video format must be selected" }
-                log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "VA-API preferred" else "software"}; session URL and input keys omitted")
+                val selectedApi = graphicsSelection?.decoder?.backend?.takeIf { it != VideoDecoderBackend.SOFTWARE }?.let {
+                    when (it) {
+                        VideoDecoderBackend.VAAPI -> "vaapi"
+                        VideoDecoderBackend.NVDEC -> "cuda"
+                        VideoDecoderBackend.VULKAN -> "vulkan"
+                        VideoDecoderBackend.DRM -> "drm"
+                        VideoDecoderBackend.FFMPEG_HARDWARE -> ""
+                        VideoDecoderBackend.SOFTWARE -> ""
+                    }
+                }.orEmpty()
+                val selectedRenderer = graphicsSelection?.renderer?.backend?.let {
+                    if (it == VideoRendererBackend.COMPOSE) "compose" else "sdl"
+                } ?: "compose"
+                log("graphics selection decoder=${selectedApi.ifBlank { if (preferHardwareDecoder) "AUTO hardware" else "software" }} renderer=$selectedRenderer conversion=${graphicsSelection?.conversionPath?.joinToString("->") ?: "not-probed"} status=${graphicsSelection?.eligibility ?: "fallback"}; FFmpeg initialization and measured frames can still reject this candidate")
+                log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "automatic hardware with software fallback" else "software"}; session URL and input keys omitted")
                 val result = nativeStart(
                     sessionId, address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
                     session.serverCodecModeSupport, settings.width, settings.height,
                     settings.framesPerSecond, settings.bitrateKbps, 1392,
                     audioConfiguration(settings.audioChannels, settings.audioChannelMask),
                     supportedVideoFormats, settings.framesPerSecond * 100,
+                    selectedApi, selectedRenderer, graphicsSelection?.renderer?.implementation.orEmpty(),
                     session.remoteInputKey, session.remoteInputIv,
                     listener, renderer, preferHardwareDecoder,
                 )
@@ -142,6 +158,7 @@ class NativeMoonlightConnection(
         sessionId: String, address: String, appVersion: String, gfeVersion: String?, sessionUrl: String?, codecSupport: Int,
         width: Int, height: Int, fps: Int, bitrateKbps: Int, packetSize: Int,
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
+        preferredHardwareApi: String, selectedRenderer: String, selectedRendererImplementation: String,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
         preferHardwareDecoder: Boolean,
     ): Int

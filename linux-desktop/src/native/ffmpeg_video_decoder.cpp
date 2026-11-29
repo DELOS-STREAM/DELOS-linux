@@ -188,7 +188,8 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
 }
 } // namespace
 
-bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferHardware) {
+bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferHardware,
+                              const std::string& preferredHardwareApi) {
     close();
     if (width < 1 || height < 1 || width > 8192 || height > 8192) return false;
     if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H264) != 0) impl->codecId = AV_CODEC_ID_H264;
@@ -220,6 +221,14 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, b
         }
         for (const AVHWDeviceType type : availableTypes)
             if (std::find(preferredTypes.begin(), preferredTypes.end(), type) == preferredTypes.end()) preferredTypes.push_back(type);
+        if (!preferredHardwareApi.empty()) {
+            const auto selected = std::find_if(preferredTypes.begin(), preferredTypes.end(), [&preferredHardwareApi](AVHWDeviceType type) {
+                const char* name = av_hwdevice_get_type_name(type);
+                return name != nullptr && preferredHardwareApi == name;
+            });
+            if (selected != preferredTypes.end()) std::rotate(preferredTypes.begin(), selected, selected + 1);
+            else std::fprintf(stderr, "[DELOS graphics] selected decoder backend '%s' is unavailable in this FFmpeg build; continuing AUTO fallbacks\n", preferredHardwareApi.c_str());
+        }
         for (const AVHWDeviceType type : preferredTypes) {
             bool codecSupportsType = false;
             const AVCodec* codec = avcodec_find_decoder(impl->codecId);

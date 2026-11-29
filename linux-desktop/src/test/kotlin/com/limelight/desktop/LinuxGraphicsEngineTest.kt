@@ -57,14 +57,79 @@ class LinuxGraphicsEngineTest {
             decoder|codec=h264|api=cuda|profiles=high|pixel_formats=cuda|methods=0x2|max_resolution=unknown
             decoder|codec=hevc|api=vaapi|profiles=main|pixel_formats=vaapi|methods=0x2|max_resolution=unknown
             display|server=wayland|count=2|refresh_hz=60
-            renderer|name=opengl|flags=0x6|formats=SDL_PIXELFORMAT_BGRA8888,SDL_PIXELFORMAT_NV12
+            renderer|name=opengl|flags=0x6|formats=SDL_PIXELFORMAT_BGRA8888,SDL_PIXELFORMAT_NV12|initialized=true|benchmark_fps=60|jitter_ms=1.2|upload_ms=2.3|present_ms=3.4|latency_ms=8.0|cpu_percent=30|vsync_active=true|missed_deadlines=0|stable=true
         """.trimIndent())
         assertEquals("wayland", inventory.displayServer)
         assertEquals(60, inventory.refreshHz)
         assertTrue(inventory.decoders.any { it.backend == VideoDecoderBackend.NVDEC && "h264" in it.codecs })
         assertTrue(inventory.decoders.any { it.backend == VideoDecoderBackend.VAAPI && "hevc" in it.codecs })
         assertTrue(inventory.renderers.any { it.backend == VideoRendererBackend.OPENGL && it.accelerated && it.vsync && "nv12" in it.pixelFormats })
+        val gl = inventory.renderers.single { it.backend == VideoRendererBackend.OPENGL }
+        assertEquals(CapabilityStage.BENCHMARKED, gl.stage)
+        assertEquals(60.0, gl.measurement?.fps ?: 0.0, 0.0)
+        assertEquals(2.3, gl.measurement?.textureUploadMs ?: 0.0, 0.0)
+        assertEquals(true, gl.measurement?.vsyncActive)
         assertTrue(inventory.renderers.any { it.backend == VideoRendererBackend.COMPOSE })
         assertTrue(inventory.decoders.filter { it.backend != VideoDecoderBackend.SOFTWARE }.all { !it.maxResolutionKnown })
+    }
+
+    @Test fun parsesNative0xHardwareDeviceMethodsInsteadOfDroppingAdvertisedDecoder() {
+        val inventory = NativeGraphicsProbe.parse("""
+            decoder|codec=h264|api=vaapi|profiles=high|pixel_formats=vaapi|device_available=true|methods=0x2|max_resolution=unknown
+            hardware_device_apis|vaapi,cuda
+            renderer|name=opengl|flags=0x6|formats=SDL_PIXELFORMAT_BGRA8888
+        """.trimIndent())
+        val vaapi = inventory.decoders.single { it.backend == VideoDecoderBackend.VAAPI }
+        assertTrue("FFmpeg's 0x-prefixed HW_DEVICE_CTX method must be parsed", vaapi.advertised)
+        assertTrue(vaapi.compiledIn)
+        assertTrue(vaapi.apiAvailable == true)
+        assertTrue(vaapi.deviceAvailable == true)
+        assertEquals(CapabilityStage.DEVICE_AVAILABLE, vaapi.stage)
+        assertTrue("Hardware candidates must remain in the compatible plan", NativeGraphicsProbe.plan(inventory, request).any { it.decoder.backend == VideoDecoderBackend.VAAPI })
+    }
+
+    @Test fun createsTransferAndConversionRoutesForHardwareSurfaceToYuvAndBgra() {
+        val hw = DecoderCapability(
+            VideoDecoderBackend.VAAPI, setOf("h264"), setOf("high"), hardwareSurfaceFormats = setOf("vaapi"),
+            deviceAvailable = true, stage = CapabilityStage.DEVICE_AVAILABLE,
+            transferFormats = setOf("nv12", "yuv420p", "bgra"),
+        )
+        val renderers = listOf(
+            RendererCapability(VideoRendererBackend.OPENGL, setOf("nv12"), true, true),
+            RendererCapability(VideoRendererBackend.SDL_ACCELERATED, setOf("yuv420p"), true, true),
+            RendererCapability(VideoRendererBackend.COMPOSE, setOf("bgra"), false, true),
+        )
+        val plan = LinuxGraphicsEngine.rank(request, listOf(hw), renderers)
+        assertTrue(plan.any { it.conversionPath.contains("copy:hardware-surface->nv12") })
+        assertTrue(plan.any { it.conversionPath.contains("copy:hardware-surface->yuv420p") })
+        assertTrue(plan.any { it.conversionPath.any { step -> step.startsWith("route:hardware-surface->bgra") } })
+    }
+
+    @Test fun measuredThroughputAndLatencyOutrankCopyEstimatesAndSoftwareDoesNotWinByZeroCopies() {
+        val hw = DecoderCapability(VideoDecoderBackend.VAAPI, setOf("h264"), setOf("high"),
+            hardwareSurfaceFormats = setOf("vaapi"), deviceAvailable = true, stage = CapabilityStage.DEVICE_AVAILABLE,
+            transferFormats = setOf("bgra"))
+        val fast = GraphicsMeasurement(60.0, 1.0, 2.0, 3.0, 8.0, 30.0, true)
+        val slow = GraphicsMeasurement(19.7, 25.0, 18.0, 15.0, 70.0, 90.0, true)
+        val accelerated = RendererCapability(VideoRendererBackend.OPENGL, setOf("bgra"), true, true,
+            measurement = fast, stage = CapabilityStage.BENCHMARKED)
+        val softwareRenderer = RendererCapability(VideoRendererBackend.SOFTWARE, setOf("bgra"), false, false,
+            measurement = slow, stage = CapabilityStage.BENCHMARKED)
+        val candidates = LinuxGraphicsEngine.rank(request, listOf(software, hw), listOf(accelerated, softwareRenderer))
+        assertEquals(VideoDecoderBackend.VAAPI, candidates.first().decoder.backend)
+        assertEquals(VideoRendererBackend.OPENGL, candidates.first().renderer.backend)
+        assertTrue(candidates.none { it.renderer.backend == VideoRendererBackend.SOFTWARE })
+    }
+
+    @Test fun selectorPrefersDeviceAvailableHardwareButFallsBackToSoftwareWhenDeviceMissing() {
+        val hw = DecoderCapability(VideoDecoderBackend.VAAPI, setOf("h264"), setOf("high"),
+            hardwareSurfaceFormats = setOf("vaapi"), deviceAvailable = true, stage = CapabilityStage.DEVICE_AVAILABLE,
+            transferFormats = setOf("bgra"))
+        val compose = RendererCapability(VideoRendererBackend.COMPOSE, setOf("bgra"), false, true, initialized = true,
+            stage = CapabilityStage.INITIALIZED)
+        val available = GraphicsInventory("wayland", 60, listOf(60), listOf(software, hw), listOf(compose), "")
+        assertEquals(VideoDecoderBackend.VAAPI, NativeGraphicsProbe.select(available, request)?.decoder?.backend)
+        val unavailable = available.copy(decoders = listOf(software, hw.copy(deviceAvailable = false)))
+        assertEquals(VideoDecoderBackend.SOFTWARE, NativeGraphicsProbe.select(unavailable, request)?.decoder?.backend)
     }
 }

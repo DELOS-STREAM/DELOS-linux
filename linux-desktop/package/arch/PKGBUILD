@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 pkgname=delos-linux-preview
 pkgver=1.3.3.preview
-pkgrel=20
+pkgrel=21
 pkgdesc='Native DELOS GameStream client development preview'
 arch=('x86_64')
 url='https://github.com/DELOS-STREAM/DELOS-android'

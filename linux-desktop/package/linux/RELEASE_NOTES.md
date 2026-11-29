@@ -1,5 +1,30 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 21 — graphics selection and controller navigation
+
+- Fixed the graphics inventory parser so FFmpeg hardware configurations with
+  `0x`-prefixed method masks remain eligible. Automatic selection now models
+  API/configuration support, device creation, transfer/conversion paths and
+  measured SDL renderer performance separately. Copy estimates no longer make
+  software/software the default winner.
+- The live session passes the selected FFmpeg hardware API and renderer choice
+  to the decoder and native SDL startup. Decoder initialization/frame output
+  and SDL startup remain runtime gates; failures retain the software decoder
+  and Compose presentation fallback. `DELOS_VIDEO_PRESENTATION` and
+  `DELOS_SDL_RENDERER` diagnostic overrides remain available.
+- Analogue left-stick navigation on host selection now samples controller axis
+  state continuously and repeats navigation after a short hold. D-pad input,
+  local controller navigation and remote gameplay forwarding keep their
+  existing mappings.
+- `--graphics-diagnostics --size WIDTHxHEIGHT --fps N` runs a moving-frame SDL
+  benchmark and reports throughput, pacing, upload/presentation timing and CPU.
+  The benchmark is not a substitute for visible Wayland/X11 or live-game
+  verification. BUG-010 and Vulkan/OpenGL presentation performance remain open.
+
+Build: `./linux-desktop/gradlew clean test jar createDistributable writeLinuxTarChecksum --console=plain --no-daemon --max-workers=2`
+
+Package: `linux-desktop/package/arch/package-arch.sh`
+
 This is an early native Linux development build of DELOS Android 1.3.3, built
 for x86-64 with Compose Desktop, the original Moonlight common C engine, FFmpeg,
 Opus, SDL2 and Skia. It is not a finished game-streaming release.

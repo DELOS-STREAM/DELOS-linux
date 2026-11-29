@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sdl_video_renderer.h"
 #include <chrono>
+#include <cstdio>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -20,5 +22,8 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(17));
     }
     DelosSdlVideo::stop();
+    const std::string benchmark = DelosSdlVideo::benchmark(320, 180, 60, 60);
+    if (benchmark.find("benchmark_fps=") == std::string::npos || benchmark.find("benchmark_frames=60") == std::string::npos) return 5;
+    std::fprintf(stdout, "%s", benchmark.c_str());
     return 0;
 }

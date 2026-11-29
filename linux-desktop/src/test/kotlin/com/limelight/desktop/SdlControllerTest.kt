@@ -24,7 +24,7 @@ class SdlControllerTest {
         val mapped = SdlController.mappingSmoke()
         // A/B + D-pad up + Elite paddle 1, analog triggers, Y-axis orientation,
         // Xbox host type, player 0 and the active mask corresponding to gcmap=1.
-        assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
+        assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1, 2, 3, 0), mapped)
     }
 
     @Test fun gameplayActionsAreNotConsumedByLocalMenuWhileStreaming() {

@@ -1,34 +1,80 @@
 # DELOS native Linux port
 
+## Preview 21 graphics selection and controller navigation (2026-11-29)
+
+Preview 21 includes the corrected manufacturer-independent graphics selector,
+live decoder/renderer selection wiring, SDL/Compose fallback, and analogue
+host-list navigation repeat handling. FFmpeg method masks with `0x` prefixes
+are parsed correctly; available hardware decoder candidates are not dropped for
+native pixel-format mismatches when a transfer/conversion route is possible.
+Measured throughput, latency, jitter and CPU rank before copy estimates.
+Manual Compose/SDL and decoder A/B controls remain available. This remains an
+extensible selection foundation, not a claim of universal GPU support.
+
+The left stick is sampled each controller poll because SDL emits axis-motion
+events only when values change. After its dead zone, host-list navigation sends
+an initial action and repeats after 360 ms at 125 ms intervals. Controller
+disconnect clears axis repeat state. Remote input packet behavior and local
+menu/controller separation are unchanged.
+
+Clean verification command:
+`./linux-desktop/gradlew clean test jar createDistributable writeLinuxTarChecksum --console=plain --no-daemon --max-workers=2 --offline`
+passed: 122 tests, zero failures/errors/skips. The dummy SDL smoke rendered 24
+frames without skips/errors; the moving-frame software renderer benchmark was
+about 60 FPS with zero missed deadlines. This is headless software-renderer
+evidence only.
+
+Preview 21 artifacts:
+
+- Tarball: `linux-desktop/build/distributions/delos-linux-1.3.3-preview-21-x86_64.tar.gz`
+  SHA-256: `00db27f508c5506a1762d2915cdf46a0030e8fb6d9eec6d58b9f4e7cd689238b`.
+- Arch package: `linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-21-x86_64.pkg.tar.zst`
+  SHA-256: `4822289b144a55a858eb770a8db7f26093b149398bdc3727e72c8e2e43acf86f`.
+- Both checksum sidecars verify. The diagnostic launcher is included. The
+  bridge and SDL controller library embedded in the packaged app JAR match the
+  rebuilt native files byte-for-byte: bridge
+  `f763a172f06dcabd4826a6ba9e389f916b37d6a9f151ca25724a998eb27cb6e7`,
+  controller `38319c4344d2edf027471aa52d673ba63cac924f913fe168a76244e78caf9a0b`,
+  Moonlight common C `0b98d08eed77e891d2a48733025b67cef403f5f9d10ec6ba40eff90e506a81b7`.
+  The packaged `--bundle-smoke` loaded Moonlight, the JNI bridge and SDL; the
+  known JDK jpackage pure-virtual teardown warning remains visible.
+- Install manually from the repository root with
+  `sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-21-x86_64.pkg.tar.zst`.
+
+The CachyOS graphical-session renderer benchmark and gameplay A/B remain for
+manual testing. The prior Vulkan ~19.7 FPS report and OpenGL initialization
+failure are unresolved pending captured graphical renderer errors and matched
+physical measurements. BUG-010 remains open.
+
 ## Preview 20 graphics backend architecture (2026-11-29)
 
-Preview 20 adds `LinuxGraphicsEngine`, a pure capability/ranking layer for
-decoder/renderer pairs, a native runtime inventory, and regression coverage for
-codec/profile/size/pixel compatibility, measured ranking, degraded performance,
-initialization failure progression, and loop-free fallback. Startup graphics
-diagnostics now report sysfs DRM device metadata, FFmpeg decoder profiles and
-hardware configurations, SDL video/render drivers and texture formats, active
-SDL display server, and monitor refresh rates when available. SDL renderer
-initialization logs each failed attempt and selected fallback. FFmpeg AUTO now
-enumerates codec-supported hardware device configurations, attempts available
-FFmpeg APIs (including CUDA/NVDEC when the installed FFmpeg build supports it),
-then falls back to software. This path is runtime-dependent and not a claim that
-all APIs initialize or work on all GPUs.
+Preview 20 adds `LinuxGraphicsEngine`, the native runtime inventory and the
+dedicated SDL presentation experiment. The Preview 20 follow-up fixes a defect
+where the hardware-method parser failed to recognize FFmpeg's `0x`-prefixed
+method masks and copy-first tie-breaking put software/software at the top. The
+runtime report now separates bridge/API support, codec configuration,
+device-context availability, decoder initialization, benchmark results,
+rejection reason and selected candidate. It also benchmarks synthetic moving
+BGRA frames through each SDL driver at a requested size/rate.
 
-The selection model treats unknown profiles, limits, interoperability and
-performance as unknown rather than guessed. FFmpeg's `AVCodecHWConfig` does not
-publish max dimensions; VA-API maximum decode dimensions and profile/entrypoint
-queries are a next implementation step. Current output still maps/transfers and
-converts decoded frames to BGRA; no decoder/renderer surface sharing is claimed.
-The planner ranks compatible surfaces/pixel formats, measured FPS, decoder
-initialization, estimated copies, renderer acceleration and vsync; it does not
-award Vulkan an intrinsic preference. The model has fields for latency and
-stability, but latency is not yet incorporated into its ranking, and CPU/frame
-pacing are diagnostics rather than decoder/renderer selection inputs. Runtime
-performance currently records SDL render FPS,
-frame-interval jitter, local decode-to-render delay, queue drops/failures, and
-process CPU percent. Portable GPU utilization is not exposed, so it is explicitly
-reported unavailable. After three consecutive degraded 5-second SDL windows,
+The automatic plan accepts hardware surfaces through supported candidate
+transfer routes (NV12/YUV420P, optional swscale-to-BGRA, texture upload or
+declared surface sharing) and marks unverified paths as potential until actual
+decoder/frame initialization. Ranking prefers measured throughput, latency,
+frame jitter and CPU, then device/renderer validation and acceleration; copy
+estimates are only a last tie-breaker. No Vulkan name bonus is used. The chosen
+decoder API and compatible renderer are passed into `NativeMoonlightConnection`
+and its native FFmpeg/SDL setup. Runtime FFmpeg initialization/first-frame
+validation remains authoritative, with software and Compose fallbacks.
+
+Unknown profiles and limits stay unknown. FFmpeg's `AVCodecHWConfig` does not
+publish max dimensions; VA-API profile/entrypoint and maximum-size queries remain
+future work. Current stream output still maps/transfers and converts decoded
+frames to BGRA; no decoder/renderer surface sharing is claimed. Runtime SDL
+measurements include FPS, frame-interval jitter, texture upload time, present
+blocking time, generated-to-present-call latency, queue drops/failures and
+process CPU. Portable GPU utilization is explicitly unavailable. After three
+consecutive degraded 5-second SDL windows,
 the experimental renderer performs a single one-way, session-preserving fallback
 to Compose; there is no backend cycling during gameplay.
 
@@ -50,14 +96,15 @@ logs, run the same live scene and stream settings, and compare measured frame
 rate, jitter, local delay and process CPU. GPU utilization requires an installed
 vendor tool/desktop monitor and is not currently portable inside DELOS.
 
-Preview 20 package revision is `1.3.3.preview-20`. Hardware API initialization,
+The original Preview 20 package revision is `1.3.3.preview-20`; it predates the
+follow-up selection fix and must not be used to validate this change. Hardware API initialization,
 VA-API profile limits, SDL/Skia actual renderer execution, Vulkan, EGL, DMA-BUF,
 NVDEC, AMD, multiple GPUs, handhelds, X11/Wayland visible presentation and live
 frame pacing remain independently unverified. See
 `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md` and the compatibility
 matrix. BUG-010 remains open.
 
-Preview 20 verification: `./linux-desktop/gradlew clean test jar --console=plain
+Original Preview 20 verification: `./linux-desktop/gradlew clean test jar --console=plain
 --no-daemon --max-workers=1 --offline` passed (118 tests, zero failures,
 errors, or skips); the SDL dummy-driver smoke submitted/rendered 24 frames with
 zero skips/errors. The distributable runtime image and Arch package built. Tar
@@ -71,6 +118,17 @@ the packaged runtime `--bundle-smoke` loaded the bridge, Moonlight core and SDL
 adapter. It printed the known jpackage `pure virtual method called` shutdown
 message before reporting smoke success; startup stability remains open. The
 package has not been installed or physically tested.
+
+Graphics-selection follow-up verification: `./linux-desktop/gradlew test jar
+--console=plain --no-daemon --max-workers=1 --offline` passed (122 tests, zero
+failures/errors/skips). The dummy SDL benchmark rendered changing 320x180 frames
+at approximately 60 FPS and recorded upload/present timing, jitter and CPU. A
+1920x1080@60 runtime inventory on CachyOS reported VA-API and Vulkan device
+contexts available and selected VA-API+Compose. SDL could not initialize because
+that command ran in a TTY without a display, so it did not validate OpenGL,
+Vulkan, Wayland presentation or the prior 19.7 FPS behavior. The application
+selection is connected to live startup; the prior Preview 20 package does not
+contain these changes and no replacement package has been built.
 
 ## Preview 19 native presentation experiment (2026-11-29)
 

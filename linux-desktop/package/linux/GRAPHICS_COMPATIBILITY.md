@@ -7,12 +7,15 @@ initialized at runtime through FFmpeg. If it cannot initialize or produce
 hardware frames, the decoder falls back to FFmpeg software decode. Optional
 vendor APIs are not required dependencies.
 
-Preview 20 retains the experimental SDL2 fullscreen renderer path in parallel with
+Preview 21 retains the experimental SDL2 fullscreen renderer path in parallel with
 the Compose/Skia stream surface. It currently accepts copied BGRA frames, so it
 does not yet avoid the decoder's YUV-to-RGB conversion. `sdl` selects native
 presentation, `compare` renders identical decoded frames through SDL and Compose,
 and unset uses Compose. SDL reports selected video driver/renderer, submitted,
-rendered, skipped and failed frames. These are renderer-call metrics, not proof
+rendered, skipped and failed frames. `--graphics-diagnostics --size 1920x1080
+--fps 60` also runs a moving-frame benchmark for SDL drivers and records upload,
+present-blocking, frame-jitter, local-latency and process-CPU measurements.
+These are renderer-call metrics, not proof
 of compositor or panel presentation. Window operations are confined to the SDL
 owner thread, but the Linux Wayland/X11 event-thread behavior and SDL controller
 event coexistence remain experimental and require physical validation.
@@ -31,6 +34,14 @@ event coexistence remain experimental and require physical validation.
 | Steam Deck/handheld Linux | Software/VA-API expected when runtime exposes compatible support; ARM is outside this x86-64 package | Wayland/X11/SDL behavior unverified | Not tested |
 | Vulkan Video/VDPAU/DRM decode | Optional FFmpeg config initialization attempt | No direct matching renderer integration claimed | Not tested |
 | AV1 | Inventory may report FFmpeg decoder support; DELOS stream negotiation/decoder does not yet support AV1 | N/A | Not implemented for streaming |
+
+Preview 21's automatic selection uses runtime FFmpeg configuration and device
+creation, candidate transfer routes, and a request/inventory-matched SDL moving
+frame benchmark. The selected decoder API and renderer are passed to live stream
+startup. A hardware decoder still must initialize and produce frames; failed
+hardware decoding falls back to software. If selected SDL initialization or
+rendering fails, Compose remains active and SDL is disabled for that session.
+This startup path is automated only; it does not establish physical presentation.
 
 The Preview 19 physical test machine is Intel HD 630 only. The GTX 1050 Ti is
 installed in a separate V AI server and is not evidence of local NVIDIA support.
@@ -72,6 +83,20 @@ it cannot confirm that the compositor or display presented those pixels.
   delay and process CPU. It cannot report GPU utilization portably; use the OS or
   available vendor monitor. Three degraded SDL windows trigger a one-way Compose
   fallback, without switching back during the active session.
+- For a graphical-session capability and moving-frame run, use
+  `./linux-desktop/gradlew run --args='--graphics-diagnostics --size 1920x1080 --fps 60' --console=plain`.
+  `DELOS_VIDEO_PRESENTATION=compose` forces the temporary Compose presentation
+  path, `DELOS_VIDEO_PRESENTATION=sdl` forces experimental SDL output, and
+  `DELOS_VIDEO_PRESENTATION=compare` sends frames to both. Set
+  `DELOS_SDL_RENDERER=software` to isolate SDL software presentation. Use the
+  Stream settings decoder selector for Software versus Automatic decoding.
+  These are diagnostic controls; compare the same live scene and confirm visible
+  motion on the display before drawing performance conclusions.
+
+Preview 21's analogue left-stick host-list navigation samples the current SDL
+axis state each poll because SDL generally emits axis-motion only when values
+change. It has a 360 ms initial hold and 125 ms repeat interval after crossing
+the dead zone. Local navigation is separate from remote controller forwarding.
 
 Generate the same moving H.264 sample and run it once with Automatic decoder
 selection and once forced to software:

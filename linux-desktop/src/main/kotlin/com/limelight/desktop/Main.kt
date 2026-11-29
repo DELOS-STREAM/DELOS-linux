@@ -34,6 +34,10 @@ import com.limelight.desktop.storage.LinuxHostArtworkCoordinator
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.LinuxGraphicsDiagnostics
+import com.limelight.desktop.nativeapi.NativeGraphicsProbe
+import com.limelight.desktop.nativeapi.GraphicsRequest
+import com.limelight.desktop.nativeapi.VideoDecoderBackend
+import com.limelight.desktop.nativeapi.VideoRendererBackend
 import com.limelight.desktop.nativeapi.StreamTerminationGate
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
@@ -154,8 +158,16 @@ fun main(args: Array<String>) {
         println("PASS: FFmpeg decoded local ${args[1].uppercase()} sample $result")
         return
     }
-    if ("--graphics-diagnostics" in args) {
-        println(LinuxGraphicsDiagnostics.report())
+    if ("--graphics-diagnostics" in args || "--graphics-benchmark" in args) {
+        val sizeIndex = args.indexOf("--size")
+        val dimensions = if (sizeIndex >= 0) args.getOrNull(sizeIndex + 1)?.split('x') else null
+        require(dimensions == null || dimensions.size == 2) { "Graphics diagnostic size must be WIDTHxHEIGHT" }
+        val width = dimensions?.get(0)?.toIntOrNull() ?: 1920
+        val height = dimensions?.get(1)?.toIntOrNull() ?: 1080
+        val fpsIndex = args.indexOf("--fps")
+        val fps = if (fpsIndex >= 0) args.getOrNull(fpsIndex + 1)?.toIntOrNull() ?: error("FPS must be an integer") else 60
+        require(width in 64..8192 && height in 64..8192 && fps in 1..240) { "Graphics benchmark dimensions/FPS are out of range" }
+        println(LinuxGraphicsDiagnostics.report(width = width, height = height, fps = fps))
         return
     }
     if ("--audio-smoke" in args) {
@@ -219,7 +231,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --discovery-smoke --graphics-diagnostics --transport-diagnostics COUNT")
+        println("DELOS Linux UI preview: --render FILE.png --size WIDTHxHEIGHT --palette NAME --background NAME --light --reduced-motion --fullscreen --smoke-window --home-preview --devices-preview --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --discovery-smoke --graphics-diagnostics [--size WIDTHxHEIGHT --fps N] --graphics-benchmark --transport-diagnostics COUNT")
         return
     }
     var options = DesktopOptions.parse(args)
@@ -758,9 +770,30 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         System.err.println("[DELOS stream] application activation from library: appId=${app.id} title=${app.name} host=${host.displayName}")
                         val settings = streamSettings.streamRequest()
                         System.err.println("[DELOS stream] requested ${settings.width}x${settings.height}@${settings.framesPerSecond}, ${settings.bitrateKbps} kbps, ${streamSettings.codec}; decoder=${streamSettings.decoder}")
+                        val advertisedGraphics = NativeGraphicsProbe.inventory()
+                        val graphicsRequest = GraphicsRequest(
+                            if (streamSettings.codec == LinuxVideoCodec.HEVC) "hevc" else "h264",
+                            null, settings.width, settings.height, settings.framesPerSecond,
+                        )
+                        val graphicsInventory = NativeGraphicsProbe.parse(
+                            advertisedGraphics + "\n" + NativeGraphicsProbe.cachedBenchmark(graphicsRequest, advertisedGraphics).orEmpty(),
+                        )
+                        val graphicsSelection = NativeGraphicsProbe.select(
+                            graphicsInventory, graphicsRequest,
+                            allowHardware = streamSettings.decoder == LinuxDecoderPreference.AUTO,
+                        )
+                        val selectedPresentation = when {
+                            System.getenv("DELOS_VIDEO_PRESENTATION") in setOf("sdl", "compare") -> System.getenv("DELOS_VIDEO_PRESENTATION")!!
+                            graphicsSelection?.renderer?.backend?.let { it != VideoRendererBackend.COMPOSE } == true -> "sdl"
+                            else -> "compose"
+                        }
+                        System.err.println("[DELOS graphics] live AUTO selection=${graphicsSelection?.decoder?.backend ?: "software"}+$selectedPresentation path=${graphicsSelection?.conversionPath?.joinToString("->") ?: "software/Compose fallback"} eligibility=${graphicsSelection?.eligibility ?: "no compatible advertised path"}; device/renderer init and first-frame validation follow")
                         val streamSessionId = java.util.UUID.randomUUID().toString()
                         val terminationGate = StreamTerminationGate()
-                        val renderer = FfmpegVideoRenderer(streamSessionId)
+                        val renderer = FfmpegVideoRenderer(
+                            streamSessionId, selectedPresentation = selectedPresentation,
+                            selectedRendererImplementation = graphicsSelection?.renderer?.implementation.orEmpty(),
+                        )
                         streamRenderer?.cleanupVideo()
                         streamRenderer = renderer
                         streamStatus.value = "Starting ${app.name} on ${host.displayName}…"
@@ -838,7 +871,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 val connection = NativeMoonlightConnection(
                                     session, settings,
                                     supportedVideoFormats = if (streamSettings.codec == LinuxVideoCodec.HEVC) NativeMoonlightConnection.VIDEO_FORMAT_H265 else NativeMoonlightConnection.VIDEO_FORMAT_H264,
-                                    preferHardwareDecoder = streamSettings.decoder == LinuxDecoderPreference.AUTO,
+                                    preferHardwareDecoder = streamSettings.decoder == LinuxDecoderPreference.AUTO &&
+                                        (graphicsSelection?.decoder?.backend?.let { it != VideoDecoderBackend.SOFTWARE } ?: true),
+                                    graphicsSelection = graphicsSelection,
                                     sessionId = streamSessionId,
                                     listener = listener, renderer = renderer,
                                 )
