@@ -767,6 +767,14 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     selectedAppId = selectedAppId, artworkByAppId = hostArtworkByAppId, loading = loadingApps,
                     streamStopping = streamStopping,
                     runningAppId = runningAppId, runningAppUuid = runningAppUuid, pendingSwitch = pendingGameSwitch,
+                    onSettings = { screen = DesktopScreen.SETTINGS },
+                    onDevices = { screen = DesktopScreen.DEVICES },
+                    profiles = profileState.profiles, currentProfileId = profileState.currentId,
+                    onSelectProfile = { profile ->
+                        profileStore.select(profile.id)
+                        profileState = profileStore.profiles()
+                        appearance = profileStore.appearance(profile.id)
+                    },
                     onDismissSwitch = { pendingGameSwitch = null },
                     onSelectApp = { selectedAppId = it }, onRetry = { loadHostApps(checkNotNull(selectedHost)) },
                     onLaunch = { app, existingGameAction ->

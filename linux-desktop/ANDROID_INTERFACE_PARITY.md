@@ -1,0 +1,56 @@
+# Linux desktop interface parity
+
+The Android interface is the visual and behavioral reference. This adaptation
+tracks Android `origin/main` at `970cc272f319d76ac91b76df3f05ba8178b41516` (2026-11-29).
+The matching screen and design references are `HomeScreen.kt`,
+`DeviceScreens.kt`, `ui/Controls.kt`, `docs/GUI.md`,
+`docs/gui/SHELL_ARCHITECTURE.md`, `docs/gui/START_AND_HOME.md`,
+`docs/gui/SCREEN_SHAPES.md`, `docs/gui/MOTION_AND_COLORS.md`,
+`docs/gui/CONTROLS_AND_TEXT.md`, and `docs/SETTINGS.md`.
+
+## Reuse and adaptation
+
+`linux-desktop/build.gradle.kts` compiles selected original Kotlin design
+sources and layout models from `app/src/main/java`; generated copies remain
+under `build/`. The desktop shell uses the original palette, motion, stage,
+home-cover geometry, typefaces, Phosphor icon fonts and shader sources. The
+Android screens themselves depend on Android resources, shell state and
+services, so the live desktop screens remain thin platform adapters using the
+same Compose foundation/UI patterns and shared geometry instead of maintaining
+an Android SDK dependency in the desktop build.
+
+## Parity implemented in this UI milestone
+
+- Host selection uses Android's centered circle-device visual language,
+  focus ring and online status marker; live discovery, paired/offline state,
+  manual address validation, refresh, settings and exit actions remain wired.
+- The live host library follows the Android home hierarchy: DELOS/host header,
+  centered settings/profile/devices actions, selected-game title and truthful
+  host metadata, a selected-artwork background that crossfades and blurs, and a
+  horizontal cover shelf using the shared 300×450 and first-wide cover geometry.
+- Focused covers animate with the DELOS palette's primary accent ring and lift;
+  the live RUNNING/HDR markers, Xbox A launch prompt, keyboard navigation and
+  host app identifiers remain visible. Selecting a profile from the home header
+  applies that profile's persisted appearance.
+- Settings use Android's Stream, Display, Audio, Controls, Appearance, Covers,
+  Devices and About categories. Only Linux capabilities that currently exist
+  are exposed as controls; provider and device features still missing on Linux
+  are described as unavailable rather than represented by fake settings.
+
+## Remaining parity work
+
+The Linux flow is not yet pixel- or behavior-equivalent to Android. In
+particular, SteamGridDB/IGDB metadata, artwork kinds (separate cover/logo/hero),
+game overview and filters, original animated artwork formats, full profile
+avatar management, Android context menus and settings catalog/help/search are
+not yet ported. The background currently uses the available host box-art image
+as a blurred hero fallback. Focus colors follow the selected official DELOS
+palette. Real graphical comparison at 1080p, television distances, ultrawide
+windows and Steam Deck sizes remains necessary.
+
+## Validation
+
+The desktop test suite covers host selection, library activation, input focus,
+screens and rendering under headless Compose. Passing headless tests does not
+establish screenshot parity or physical display/controller usability; those
+still need visual testing in the CachyOS Wayland session.

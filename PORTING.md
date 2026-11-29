@@ -1,5 +1,34 @@
 # DELOS native Linux port
 
+## Android interface parity — Linux adaptation pass (2026-11-29)
+
+Compared the desktop shell with Android `origin/main` at
+`970cc272f319d76ac91b76df3f05ba8178b41516` and its current GUI, shell, screen
+shape, motion, controls, home and settings specifications. `linux-desktop` now
+uses Android's circle-based host selection, official shared home cover geometry,
+focused-game title/metadata hierarchy, dynamic blurred selected-artwork
+backdrop, animated accent focus, Xbox A launch hint, home navigation actions,
+profile selection and the eight official settings categories. The desktop
+source sync continues to reuse original design tokens, fonts, symbols, stage
+planning and pure layout logic without adding an Android SDK dependency.
+
+This is a parity pass, not a claim of full Android UI equivalence. Linux uses
+the available host box-art as the hero fallback. Separate SteamGridDB cover,
+logo and hero assets, IGDB/SteamGridDB metadata, overview/filter/context-menu
+flows, profile avatar management, and the full Android settings catalog/search
+remain unported. The exact mapping and remaining work are in
+[`linux-desktop/ANDROID_INTERFACE_PARITY.md`](linux-desktop/ANDROID_INTERFACE_PARITY.md).
+Headless Compose checks cannot verify 1080p visual parity, controller comfort
+from television distance, or Steam Deck scaling; physical display review is
+still outstanding.
+
+Verification for this pass: `./linux-desktop/gradlew test jar --console=plain
+--no-daemon --max-workers=1 --offline` passed after retaining the existing
+controller activation regression unchanged (125 tests, 0 failures/errors or
+skips). The SDL dummy-driver smoke rendered 24/24 frames. These checks validate
+headless composition and wiring only; no physical screenshot or live Sunshine
+session was run in this build environment.
+
 ## Preview 23 — EGL ownership and live renderer selection (2026-11-29)
 
 Preview 23 addresses two reported graphics defects. Startup diagnostics and live
