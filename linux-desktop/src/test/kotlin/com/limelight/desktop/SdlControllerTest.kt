@@ -19,4 +19,19 @@ class SdlControllerTest {
         assertEquals(ControllerAction.EXIT_STREAM, SdlController.mapAction(10))
         assertNull(SdlController.mapAction(99))
     }
+
+    @Test fun remoteGameplayInputUsesMoonlightXboxPlayerOnePacketMapping() {
+        val mapped = SdlController.mappingSmoke()
+        // A/B + D-pad up + Elite paddle 1, analog triggers, Y-axis orientation,
+        // Xbox host type, player 0 and the active mask corresponding to gcmap=1.
+        assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
+    }
+
+    @Test fun gameplayActionsAreNotConsumedByLocalMenuWhileStreaming() {
+        ControllerAction.entries.filter { it != ControllerAction.EXIT_STREAM }.forEach { action ->
+            assertFalse("$action must remain gameplay input during streaming", SdlController.shouldHandleLocalActionWhileStreaming(action))
+            assertTrue("The visible controller exit confirmation must accept navigation", SdlController.shouldHandleLocalActionWhileStreaming(action, confirmationVisible = true))
+        }
+        assertTrue(SdlController.shouldHandleLocalActionWhileStreaming(ControllerAction.EXIT_STREAM))
+    }
 }

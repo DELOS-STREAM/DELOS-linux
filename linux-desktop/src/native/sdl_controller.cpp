@@ -4,8 +4,12 @@
 #include "Limelight.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -16,6 +20,22 @@ bool streamForwarding = false;
 std::mutex sdlMutex;
 bool previousControllerStateValid = false;
 bool exitChordDown = false;
+SDL_JoystickID registeredControllerInstance = -1;
+SDL_JoystickID lastArrivalAttemptInstance = -1;
+std::string streamSessionId = "unassigned";
+uint64_t capturedControllerEvents = 0;
+uint64_t capturedButtonChanges = 0;
+uint64_t capturedAxisChanges = 0;
+uint64_t capturedTriggerChanges = 0;
+uint64_t forwardedControllerEvents = 0;
+uint64_t acceptedControllerEvents = 0;
+uint64_t failedControllerEvents = 0;
+uint64_t controllerArrivalAttempts = 0;
+uint64_t controllerArrivalAccepted = 0;
+int lastInputReturnCode = 0;
+int lastArrivalReturnCode = 0;
+std::chrono::steady_clock::time_point lastArrivalAttemptAt{};
+auto controllerDiagnosticsAt = std::chrono::steady_clock::now();
 
 struct ControllerState {
     int buttons = 0;
@@ -62,41 +82,92 @@ int actionForButton(Uint8 button) {
     }
 }
 
-bool pressed(SDL_GameController* controller, SDL_GameControllerButton button) {
-    return SDL_GameControllerGetButton(controller, button) != 0;
+uint32_t buttonFlag(Uint8 button) {
+    switch (button) {
+        case SDL_CONTROLLER_BUTTON_A: return A_FLAG;
+        case SDL_CONTROLLER_BUTTON_B: return B_FLAG;
+        case SDL_CONTROLLER_BUTTON_X: return X_FLAG;
+        case SDL_CONTROLLER_BUTTON_Y: return Y_FLAG;
+        case SDL_CONTROLLER_BUTTON_DPAD_UP: return UP_FLAG;
+        case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return DOWN_FLAG;
+        case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return LEFT_FLAG;
+        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return RIGHT_FLAG;
+        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return LB_FLAG;
+        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return RB_FLAG;
+        case SDL_CONTROLLER_BUTTON_BACK: return BACK_FLAG;
+        case SDL_CONTROLLER_BUTTON_START: return PLAY_FLAG;
+        case SDL_CONTROLLER_BUTTON_LEFTSTICK: return LS_CLK_FLAG;
+        case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return RS_CLK_FLAG;
+        case SDL_CONTROLLER_BUTTON_GUIDE: return SPECIAL_FLAG;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+        case SDL_CONTROLLER_BUTTON_MISC1: return MISC_FLAG;
+        case SDL_CONTROLLER_BUTTON_PADDLE1: return PADDLE1_FLAG;
+        case SDL_CONTROLLER_BUTTON_PADDLE2: return PADDLE2_FLAG;
+        case SDL_CONTROLLER_BUTTON_PADDLE3: return PADDLE3_FLAG;
+        case SDL_CONTROLLER_BUTTON_PADDLE4: return PADDLE4_FLAG;
+#endif
+        default: return 0;
+    }
 }
 
-short stickAxis(SDL_GameController* controller, SDL_GameControllerAxis axis, bool invert = false) {
-    int value = SDL_GameControllerGetAxis(controller, axis);
+Uint8 normalizeTrigger(int value) {
+    const int positive = std::max(0, value);
+    return static_cast<Uint8>(std::clamp((positive * 255 + 16383) / 32767, 0, 255));
+}
+
+short normalizeStick(int value, bool invert = false) {
     if (std::abs(value) < 4096) value = 0;
     if (invert) value = -value;
     return static_cast<short>(std::clamp(value, -32767, 32767));
 }
 
+int mapButtonState(Uint8 button, bool isDown) {
+    return isDown ? static_cast<int>(buttonFlag(button)) : 0;
+}
+
+uint8_t moonlightControllerType(SDL_GameControllerType type) {
+    switch (type) {
+        case SDL_CONTROLLER_TYPE_XBOX360:
+        case SDL_CONTROLLER_TYPE_XBOXONE: return LI_CTYPE_XBOX;
+        case SDL_CONTROLLER_TYPE_PS3:
+        case SDL_CONTROLLER_TYPE_PS4:
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+        case SDL_CONTROLLER_TYPE_PS5:
+#endif
+            return LI_CTYPE_PS;
+        case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO: return LI_CTYPE_NINTENDO;
+        default: return LI_CTYPE_UNKNOWN;
+    }
+}
+
+const char* moonlightControllerTypeName(uint8_t type) {
+    switch (type) {
+        case LI_CTYPE_XBOX: return "XBOX";
+        case LI_CTYPE_PS: return "PLAYSTATION";
+        case LI_CTYPE_NINTENDO: return "NINTENDO";
+        default: return "UNKNOWN";
+    }
+}
+
+bool pressed(SDL_GameController* controller, SDL_GameControllerButton button) {
+    return SDL_GameControllerGetButton(controller, button) != 0;
+}
+
+short stickAxis(SDL_GameController* controller, SDL_GameControllerAxis axis, bool invert = false) {
+    return normalizeStick(SDL_GameControllerGetAxis(controller, axis), invert);
+}
+
 Uint8 triggerAxis(SDL_GameController* controller, SDL_GameControllerAxis axis) {
-    const int value = std::max(0, static_cast<int>(SDL_GameControllerGetAxis(controller, axis)));
-    return static_cast<Uint8>(std::clamp((value * 255 + 16383) / 32767, 0, 255));
+    return normalizeTrigger(SDL_GameControllerGetAxis(controller, axis));
 }
 
 ControllerState readPrimaryController() {
     ControllerState state{};
     for (SDL_GameController* controller : controllers) {
         if (!SDL_GameControllerGetAttached(controller)) continue;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_A)) state.buttons |= A_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_B)) state.buttons |= B_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_X)) state.buttons |= X_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_Y)) state.buttons |= Y_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_DPAD_UP)) state.buttons |= UP_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) state.buttons |= DOWN_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) state.buttons |= LEFT_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) state.buttons |= RIGHT_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) state.buttons |= LB_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) state.buttons |= RB_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_BACK)) state.buttons |= BACK_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_START)) state.buttons |= PLAY_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_LEFTSTICK)) state.buttons |= LS_CLK_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_RIGHTSTICK)) state.buttons |= RS_CLK_FLAG;
-        if (pressed(controller, SDL_CONTROLLER_BUTTON_GUIDE)) state.buttons |= SPECIAL_FLAG;
+        for (Uint8 button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button) {
+            state.buttons |= mapButtonState(button, pressed(controller, static_cast<SDL_GameControllerButton>(button)));
+        }
         state.leftTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
         state.rightTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
         state.leftX = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
@@ -108,9 +179,84 @@ ControllerState readPrimaryController() {
     return state;
 }
 
-void sendControllerState(const ControllerState& state) {
-    LiSendControllerEvent(state.buttons, state.leftTrigger, state.rightTrigger,
-                          state.leftX, state.leftY, state.rightX, state.rightY);
+int sendControllerState(const ControllerState& state) {
+    ++forwardedControllerEvents;
+    lastInputReturnCode = LiSendMultiControllerEvent(0, 0x0001, state.buttons,
+        state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
+    if (lastInputReturnCode == 0) ++acceptedControllerEvents;
+    else {
+        ++failedControllerEvents;
+        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x0001 result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
+            streamSessionId.c_str(), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
+            state.leftX, state.leftY, state.rightX, state.rightY);
+    }
+    return lastInputReturnCode;
+}
+
+void recordCapturedState(const ControllerState& state) {
+    ++capturedControllerEvents;
+    if (!previousControllerStateValid || state.buttons != previousControllerState.buttons) ++capturedButtonChanges;
+    if (!previousControllerStateValid || state.leftX != previousControllerState.leftX || state.leftY != previousControllerState.leftY ||
+        state.rightX != previousControllerState.rightX || state.rightY != previousControllerState.rightY) ++capturedAxisChanges;
+    if (!previousControllerStateValid || state.leftTrigger != previousControllerState.leftTrigger ||
+        state.rightTrigger != previousControllerState.rightTrigger) ++capturedTriggerChanges;
+}
+
+uint32_t supportedButtons(SDL_GameController* controller) {
+    uint32_t flags = 0;
+    for (Uint8 button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button)
+        if (SDL_GameControllerHasButton(controller, static_cast<SDL_GameControllerButton>(button))) flags |= buttonFlag(button);
+    return flags;
+}
+
+void announcePrimaryControllerIfNeeded() {
+    if (!streamForwarding || controllers.empty()) return;
+    SDL_GameController* controller = controllers.front();
+    if (!SDL_GameControllerGetAttached(controller)) return;
+    const SDL_JoystickID instance = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
+    if (instance == registeredControllerInstance) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (lastArrivalReturnCode != 0 && instance == lastArrivalAttemptInstance && now - lastArrivalAttemptAt < std::chrono::seconds(1)) return;
+    lastArrivalAttemptInstance = instance;
+    lastArrivalAttemptAt = now;
+
+    uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS;
+    if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
+#endif
+    const uint32_t flags = supportedButtons(controller);
+    ++controllerArrivalAttempts;
+    const uint8_t type = moonlightControllerType(SDL_GameControllerGetType(controller));
+    lastArrivalReturnCode = LiSendControllerArrivalEvent(0, 0x0001, type, flags, capabilities);
+    if (lastArrivalReturnCode == 0) {
+        ++controllerArrivalAccepted;
+        registeredControllerInstance = instance;
+        previousControllerStateValid = false;
+    }
+    const char* name = SDL_GameControllerName(controller);
+    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=0 type=%s activeMask=0x0001 supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
+        static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
+        streamSessionId.c_str(), name != nullptr ? name : "unknown", SDL_GameControllerGetVendor(controller),
+        SDL_GameControllerGetProduct(controller), static_cast<int>(instance), moonlightControllerTypeName(type), flags, capabilities, lastArrivalReturnCode);
+}
+
+void logControllerDiagnosticsIfDue() {
+    const auto now = std::chrono::steady_clock::now();
+    if (!streamForwarding || now - controllerDiagnosticsAt < std::chrono::seconds(5)) return;
+    controllerDiagnosticsAt = now;
+    const ControllerState state = readPrimaryController();
+    const auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller counters capturedStateChanges=%llu buttonChanges=%llu axisChanges=%llu triggerChanges=%llu forwardedPackets=%llu apiAccepted=%llu apiFailures=%llu arrivalAttempts=%llu arrivalApiAccepted=%llu lastInputResult=%d lastArrivalResult=%d controllerIndex=0 activeMask=0x0001 buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d attached=%zu\n",
+        static_cast<long long>(timestamp), streamSessionId.c_str(), static_cast<unsigned long long>(capturedControllerEvents),
+        static_cast<unsigned long long>(capturedButtonChanges), static_cast<unsigned long long>(capturedAxisChanges),
+        static_cast<unsigned long long>(capturedTriggerChanges),
+        static_cast<unsigned long long>(forwardedControllerEvents), static_cast<unsigned long long>(acceptedControllerEvents),
+        static_cast<unsigned long long>(failedControllerEvents), static_cast<unsigned long long>(controllerArrivalAttempts),
+        static_cast<unsigned long long>(controllerArrivalAccepted), lastInputReturnCode, lastArrivalReturnCode,
+        state.buttons, state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY,
+        static_cast<size_t>(std::count_if(controllers.begin(), controllers.end(), [](SDL_GameController* c) { return SDL_GameControllerGetAttached(c); })));
 }
 }
 
@@ -137,6 +283,13 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
             for (auto it = controllers.begin(); it != controllers.end();) {
                 SDL_GameController* controller = *it;
                 if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == event.cdevice.which) {
+                    if (streamForwarding && event.cdevice.which == registeredControllerInstance && previousControllerStateValid) {
+                        const ControllerState released{};
+                        recordCapturedState(released);
+                        sendControllerState(released);
+                        previousControllerStateValid = false;
+                        registeredControllerInstance = -1;
+                    }
                     SDL_GameControllerClose(controller);
                     axisState.erase(event.cdevice.which);
                     it = controllers.erase(it);
@@ -166,12 +319,15 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     exitChordDown = chord;
 
     if (streamForwarding) {
+        announcePrimaryControllerIfNeeded();
         const ControllerState current = readPrimaryController();
-        if (!previousControllerStateValid || current != previousControllerState) {
+        if (registeredControllerInstance != -1 && !controllers.empty() && (!previousControllerStateValid || current != previousControllerState)) {
+            recordCapturedState(current);
             sendControllerState(current);
             previousControllerState = current;
             previousControllerStateValid = true;
         }
+        logControllerDiagnosticsIfDue();
     }
     jintArray result = env->NewIntArray(static_cast<jsize>(actions.size()));
     if (result && !actions.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(actions.size()), actions.data());
@@ -206,9 +362,16 @@ Java_com_limelight_desktop_input_SdlController_nativeControllerCount(JNIEnv*, jo
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIEnv*, jobject, jboolean enabled) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIEnv* env, jobject, jboolean enabled, jstring sessionId) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     const bool shouldForward = enabled == JNI_TRUE;
+    if (shouldForward && sessionId != nullptr) {
+        const char* utf = env->GetStringUTFChars(sessionId, nullptr);
+        if (utf != nullptr) {
+            if (utf[0] != '\0') streamSessionId = utf;
+            env->ReleaseStringUTFChars(sessionId, utf);
+        }
+    }
     if (streamForwarding && !shouldForward && previousControllerStateValid) {
         sendControllerState(ControllerState{}); // Release held remote buttons and axes before teardown.
     }
@@ -218,6 +381,30 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
     streamForwarding = shouldForward;
     previousControllerStateValid = false;
+    if (shouldForward) {
+        capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
+        forwardedControllerEvents = acceptedControllerEvents = failedControllerEvents = 0;
+        controllerArrivalAttempts = controllerArrivalAccepted = 0;
+        lastInputReturnCode = lastArrivalReturnCode = 0;
+        registeredControllerInstance = -1;
+        lastArrivalAttemptInstance = -1;
+        controllerDiagnosticsAt = std::chrono::steady_clock::now();
+        std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding enabled; SDL primary controller maps to Moonlight index 0, active mask 0x0001\n", streamSessionId.c_str());
+        announcePrimaryControllerIfNeeded();
+        if (registeredControllerInstance != -1) {
+            const ControllerState initial = readPrimaryController();
+            recordCapturedState(initial);
+            sendControllerState(initial);
+            previousControllerState = initial;
+            previousControllerStateValid = true;
+        }
+    } else {
+        registeredControllerInstance = -1;
+        std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding disabled; captured=%llu forwarded=%llu accepted=%llu failures=%llu arrivalAccepted=%llu\n",
+            streamSessionId.c_str(), static_cast<unsigned long long>(capturedControllerEvents),
+            static_cast<unsigned long long>(forwardedControllerEvents), static_cast<unsigned long long>(acceptedControllerEvents),
+            static_cast<unsigned long long>(failedControllerEvents), static_cast<unsigned long long>(controllerArrivalAccepted));
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -234,4 +421,21 @@ Java_com_limelight_desktop_input_SdlController_nativeClose(JNIEnv*, jobject) {
     for (SDL_GameController* controller : controllers) SDL_GameControllerClose(controller);
     controllers.clear();
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, jobject) {
+    uint32_t sampleButtons = static_cast<uint32_t>(mapButtonState(SDL_CONTROLLER_BUTTON_A, true) |
+        mapButtonState(SDL_CONTROLLER_BUTTON_B, true) | mapButtonState(SDL_CONTROLLER_BUTTON_DPAD_UP, true));
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    sampleButtons |= static_cast<uint32_t>(mapButtonState(SDL_CONTROLLER_BUTTON_PADDLE1, true));
+#endif
+    const jint values[] = {
+        static_cast<jint>(sampleButtons),
+        normalizeTrigger(32767), normalizeTrigger(-32768),
+        normalizeStick(-32768), normalizeStick(-32768, true), moonlightControllerType(SDL_CONTROLLER_TYPE_XBOXONE), 0x0001,
+    };
+    jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);
+    return result;
 }

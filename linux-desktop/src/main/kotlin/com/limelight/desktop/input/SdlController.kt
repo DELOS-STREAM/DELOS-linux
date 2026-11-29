@@ -63,8 +63,14 @@ object SdlController {
         initialized && runCatching { nativeRumbleTriggers(left, right, milliseconds) }.getOrDefault(false)
 
     /** Enables forwarding the primary mapped pad's full state to Moonlight during an active stream. */
-    fun setStreamingForwarding(enabled: Boolean) {
-        if (initialized) runCatching { nativeSetStreamingForwarding(enabled) }
+    fun setStreamingForwarding(enabled: Boolean, sessionId: String = "") {
+        if (initialized) runCatching { nativeSetStreamingForwarding(enabled, sessionId) }
+    }
+
+    internal fun mappingSmoke(): IntArray {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        check(libraryLoaded) { "The bundled/native SDL controller bridge could not be loaded" }
+        return nativeMappingSmoke()
     }
 
     internal fun mapAction(code: Int): ControllerAction? = when (code) {
@@ -79,6 +85,10 @@ object SdlController {
         10 -> ControllerAction.EXIT_STREAM
         else -> null
     }
+
+    /** Gameplay buttons belong to the remote game while streaming; only the explicit exit chord opens local UI. */
+    internal fun shouldHandleLocalActionWhileStreaming(action: ControllerAction, confirmationVisible: Boolean = false): Boolean =
+        confirmationVisible || action == ControllerAction.EXIT_STREAM
 
     private fun loadNativeLibrary(bundledOnly: Boolean = false): Boolean {
         if (bundledOnly) {
@@ -112,6 +122,7 @@ object SdlController {
     private external fun nativeRumble(low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeRumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
-    private external fun nativeSetStreamingForwarding(enabled: Boolean)
+    private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String)
+    private external fun nativeMappingSmoke(): IntArray
     private external fun nativeClose()
 }

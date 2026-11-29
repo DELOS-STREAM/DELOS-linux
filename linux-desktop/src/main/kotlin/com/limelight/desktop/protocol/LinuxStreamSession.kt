@@ -12,7 +12,8 @@ data class LinuxStreamRequest(
     val localAudio: Boolean = true,
     val audioChannels: Int = 2,
     val audioChannelMask: Int = 0x3,
-    val controllerMask: Int = 0,
+    // Android DELOS reserves player 1 by default when multi-controller mode is off.
+    val controllerMask: Int = 1,
     val persistController: Boolean = true,
     val virtualDisplay: Boolean = false,
     val hdr: Boolean = false,

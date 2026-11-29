@@ -6,7 +6,21 @@ Branch: `linux-native`. GPL-3.0 and original attribution are retained.
 
 ## Current status (2026-11-29)
 
-Preview 16 is built after physical Preview 15 exposed a fatal Skia image
+Preview 17 is built after Preview 16 testing found that the Elite Series 2
+could navigate DELOS locally but did not control Windows games. Investigation
+found two concrete problems: Linux sent `remoteControllersBitmap=0`/`gcmap=0`
+when building the launch URL, and unlike Android DELOS/Moonlight Qt, it never
+announced controller arrival to Moonlight. The stream UI also interpreted
+gameplay A/B/X/Y, Start and D-pad actions as local navigation, with B able to
+disconnect. Preview 17 reserves player 1, registers the SDL primary pad to
+Moonlight player 0 with SDL's detected controller type, forwards state with `LiSendMultiControllerEvent`
+and isolates gameplay actions from local UI except the explicit Back+Start exit
+confirmation. It adds API result and controller-state counters. Return code 0
+only means Moonlight queued an event, not that Sunshine received it. Arch
+package `1.3.3.preview-17` is built and has not been installed. The Windows host
+test is still required; the controller bug remains open.
+
+Preview 16 was built after physical Preview 15 exposed a fatal Skia image
 read during stream teardown and a frozen-looking return to the library. The
 latest core is PID 1903392, not the earlier `VideoDec` failure. Fixes retain
 Skia-backed native frame memory through Compose detachment/draw completion and
@@ -14,7 +28,8 @@ defer release to the AWT queue; UI navigation returns to the library before
 native teardown finishes. Preview 16 also adds actual RGB frame-content
 validation. The Arch package is `1.3.3.preview-16` and has not been installed.
 BUG-010 and BUG-014 remain open until sustained visible playback and correct
-game selection are physically verified on CachyOS.
+game selection are physically verified on CachyOS. The controller-forwarding
+bug remains open until Xbox input controls a remote Windows game.
 The user confirmed both tested sessions completed RTSP, native connection
 startup, Opus initialization and first-frame VA-API H.264 decoding, then ended
 only through explicit Disconnect or Exit DELOS. Continuous visible playback
@@ -96,6 +111,29 @@ count. `composeDrawCallbacks` is explicitly only a Compose draw callback; it
 does not assert compositor acceptance or physical display. `coredumpctl` and
 GDB commands used for this evidence were `coredumpctl info 1903392` and
 `coredumpctl debug 1903392` with `info threads` / `thread apply all bt full`.
+
+Preview 17 controller audit compared `ControllerHandler` and `NvHTTP` in the
+Android source with Moonlight Qt's `SdlInputHandler`. Both request an active
+player-0 gamepad mask and call `LiSendControllerArrivalEvent` with the mapped
+controller type/capabilities before sending changes. Linux previously passed a
+zero launch mask and only called the legacy `LiSendControllerEvent`, with no
+arrival registration. Linux now requests mask 1, announces SDL's primary
+controller as player 0 with the detected type and analog trigger/rumble
+capabilities, and sends its button/axis/trigger state using
+`LiSendMultiControllerEvent(0, 1, ...)`. SDL controller type detection reports
+Xbox Elite as Xbox, PlayStation pads as PlayStation and Switch Pro pads as
+Nintendo; unknown SDL types remain unknown.
+Capture/forward/accepted/failure and arrival counters include timestamps,
+session ID, mapping values and the actual native API return code. Return code 0
+means the Moonlight common library accepted the event into its packet queue;
+there is no client-side callback confirming Sunshine received it. A live
+Windows game test is still necessary.
+
+The SDL poller still emits local action codes to preserve menu navigation, but
+the Compose action collector now ignores those codes during active gameplay.
+Only the explicit Back+Start chord opens the controller-accessible exit
+confirmation; ordinary A/B/X/Y, Start, D-pad and stick input remain gameplay
+input. Outside streaming, the existing local navigation path is unchanged.
 
 Preview 14 also corrects active-app matching when `currentgameuuid` or an app
 UUID is absent. A busy host resumes only the selected running ID or a nonempty
@@ -722,6 +760,9 @@ until ported. All eight original palette identifiers are accepted.
 | Preview 16 `./linux-desktop/gradlew clean test jar --console=plain --no-daemon --max-workers=1` followed by `./linux-desktop/gradlew test jar --console=plain --no-daemon --max-workers=1` | PASS: clean Kotlin/native build and JAR, then complete rerun after adding the black-content rejection test; 106 tests, 0 failures/errors/skips. Includes H.264/HEVC multi-frame RGB-content validation, black video rejection, renderer bitmap-retention through resize/active draw/detach/AWT queue drain, and the existing connection/session regression suite |
 | `XDG_CACHE_HOME=/tmp/delos-linux-native-cache ./linux-desktop/gradlew run --args='--bundle-smoke' --console=plain` | PASS: packaged JNI bridge loads adjacent Moonlight core; 3 core stages available; SDL initialized (0 controllers attached) |
 | Preview 16 distributable / Arch package | PASS: archive checksum verified; `pacman -Qip` reports `1.3.3.preview-16`; diagnostic launcher is executable in package. Core bridge SHA-256 `85f8b58c87a2fd2c951153dd1af08ca0b74fd61bc4263babb03d3f0ced9f3c7b` matches build and packaged application JAR; SDL bridge SHA-256 `27314bd0112091432e9e6ec2815e5379ea9423ed514a6c5d4b1f7d86be75473a` likewise matches. Portable tar SHA-256 `f638df7478f9684ce9a1b3baa76179cc6a3a9dc2151d621db5df619b82e1c7e2`; Arch package SHA-256 `9f81fccafed2c34334c4036bd58de98635fe592a53b4ae8405cab5cd32441687`; both checksum sidecars verified. Package not installed. |
+| `./linux-desktop/gradlew clean test jar --console=plain --no-daemon --max-workers=1` Preview 17 | PASS: clean Kotlin/native build and JAR; 108 tests, 0 failures/errors/skips. Controller coverage checks primary Xbox A/B/D-pad/paddle mapping, trigger/stick normalization, player 0 and mask 1, default launch `gcmap=1`, non-consumption of gameplay actions, and controller navigation of the explicit exit confirmation |
+| Preview 17 bundled bridge smoke | PASS: bundled JNI bridge loaded its adjacent Moonlight core; 3 core stages available; SDL initialized with 0 controllers in the build environment |
+| Preview 17 distributable / Arch package | PASS: tar and package sidecars verify; `pacman -Qip` reports `1.3.3.preview-17`; diagnostic launcher is executable in the package. SDL bridge SHA-256 `95c370c17db4e2bbb9d4020e9e841dd9ed743db0425572f3f146e9682a29e92d` and core bridge SHA-256 `85f8b58c87a2fd2c951153dd1af08ca0b74fd61bc4263babb03d3f0ced9f3c7b` both match their resources in the packaged app JAR. Tar SHA-256 `9961349708a7c8bd684e6d2919d70f06d0aaaea35371eefee1dd19acf5dc2670`; Arch package SHA-256 `8bd0b889206eade110ab7be3df18f9d35681c8122966dca4f006429d20f316fe`. Not installed; physical remote input remains unverified. |
 | `coredumpctl info/debug 607994` | PASS: identified SIGABRT in JDK 17 `libapplauncher.so` unload hook `LinuxLauncherLib.cpp:dcon()`; main launcher thread calls `Logger::log()` after the logger sink's lifetime ends. Separate from video decode. |
 | `coredumpctl info/debug 379588` | PASS: `VideoDec` TID 381656 faulted inside `av_hwframe_transfer_data()` from `convertDecodedFrame()` while another thread was in `LiStopConnection()`/`stopVideoStream()`. The earlier HotSpot report has matching `libavutil.so.61` frames. This evidence led to serialized decoder access and removal of the pre-join FFmpeg flush. |
 | Preview 15 desktop distribution and Arch package | PASS: `pacman -Qip` reports `1.3.3.preview-15`; diagnostic launcher is packaged executable. Rebuilt `libdelos-core-bridge.so` SHA-256 `e8aa3433b14f2529ce1a83494180b096aa8e7d5ec4267136886dce0d8390283c`, matching the app JAR and distributable JAR resources byte-for-byte; SDL bridge SHA-256 `27314bd0112091432e9e6ec2815e5379ea9423ed514a6c5d4b1f7d86be75473a`. Portable tar SHA-256 `e93b6a5fa435fed9fa565d28d6c7eac0e420ba9abec7cc20e485c249b8004c02`; Arch package SHA-256 `3c820255d60107fc7ef30fb5a303e61b529249f3676adf7f929fb00074c1cbdb`; package checksum sidecar verified. Not installed. |

@@ -6,6 +6,18 @@ Opus, SDL2 and Skia. It is not a finished game-streaming release.
 
 ## Included
 
+- Preview 17 fixes remote controller setup and local action interception. Stream
+  launch requests now advertise the primary virtual controller (`gcmap=1`), and
+  SDL announces player 0 with its detected Xbox/PlayStation/Nintendo type through
+  `LiSendControllerArrivalEvent()` before forwarding changed button, axis and
+  trigger state through `LiSendMultiControllerEvent()` with active mask `0x0001`.
+  During gameplay, ordinary pad actions no longer navigate or activate DELOS UI;
+  the explicit Back+Start chord still opens the controller-accessible exit
+  confirmation. Timestamped, session-correlated counters report SDL-captured
+  state changes, native packets queued/accepted/failed, registration attempts,
+  state mapping and native API return codes. API return 0 confirms Moonlight
+  queued the event, not that Sunshine acknowledged it; Windows gameplay remains
+  physically unverified.
 - Preview 16 investigates the Preview 15 fatal JVM report and core dump. PID
   1903392 crashed on `AWT-EventQueue-0` in Skia's
   `SkImages::RasterFromBitmap()` while Compose painted a game-stream

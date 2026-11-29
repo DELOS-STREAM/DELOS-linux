@@ -590,8 +590,16 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     }
     LaunchedEffect(Unit) {
         SdlController.actions.collect { action ->
-            if (screen == DesktopScreen.STREAM && action in setOf(ControllerAction.BACK, ControllerAction.EXIT_STREAM)) {
-                System.err.println("[DELOS stream ${java.time.Instant.now()}] navigation event while streaming: $action")
+            if (screen == DesktopScreen.STREAM) {
+                if (showExitConfirmation) when (action) {
+                    ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
+                    ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                    ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
+                    ControllerAction.BACK -> showExitConfirmation = false
+                    else -> Unit
+                }
+                else if (SdlController.shouldHandleLocalActionWhileStreaming(action)) showExitConfirmation = true
+                return@collect
             }
             if (action == ControllerAction.MENU || action == ControllerAction.SECONDARY) showExitConfirmation = true
             else if (showExitConfirmation) when (action) {
@@ -602,12 +610,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 else -> Unit
             }
             else if (showHome) HomePreviewController.actions.emit(action)
-            else if (screen == DesktopScreen.STREAM) when (action) {
-                ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
-                ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
-                ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
-                ControllerAction.BACK, ControllerAction.EXIT_STREAM -> disconnectStream("SDL controller action $action")
-            } else when (action) {
+            else when (action) {
                 ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
                 ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
@@ -618,7 +621,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
                     DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
-                    DesktopScreen.STREAM -> disconnectStream("SDL controller back action")
+                    DesktopScreen.STREAM -> Unit
                 }
                 ControllerAction.EXIT_STREAM -> Unit
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showExitConfirmation = true
@@ -796,7 +799,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         streamStatus.value = "Could not connect: $name (error $errorCode)"
                                     }
                                     override fun onConnectionStarted() {
-                                        SdlController.setStreamingForwarding(true)
+                                        SdlController.setStreamingForwarding(true, streamSessionId)
                                         System.err.println("[DELOS stream ${java.time.Instant.now()} session=$streamSessionId] native Moonlight connection started; SDL input forwarding enabled with ${SdlController.connectedControllers()} connected controller(s)")
                                         streamStatus.value = "Connected — waiting for the first video frame"
                                     }
