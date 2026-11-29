@@ -1,5 +1,57 @@
 # DELOS native Linux port
 
+## Preview 19 native presentation experiment (2026-11-29)
+
+An optional SDL2 native presentation path has been added beside the existing
+Compose/Skia renderer. Select it with `DELOS_VIDEO_PRESENTATION=sdl`; select
+`compare` to submit the same decoded BGRA frames to the SDL path and Compose, or
+leave unset for the default Compose renderer. SDL keeps at most two copied frames
+and discards the oldest when saturated, uses an accelerated vsync renderer when
+available, falls back to SDL software rendering, and fits the source aspect ratio
+into a fullscreen desktop window. Decode callbacks only copy into the bounded
+queue; SDL window, event and rendering calls are driven by a Swing UI timer and
+enforce one UI owner thread. This remains experimental and unverified on target
+Wayland. SDL2 does not expose a portable way to dispatch native events through
+every toolkit's UI thread; X11/Wayland window behavior, controller SDL event
+queue coexistence, fullscreen transitions, and keyboard shortcuts while SDL
+owns focus still require physical testing.
+
+The current native decode boundary still converts FFmpeg frames to BGRA in
+`FfmpegVideoDecoder`; Preview 19 does **not** claim native YUV texture upload,
+zero-copy hardware surfaces or cross-GPU direct mapping. The SDL path therefore
+adds a bounded CPU BGRA copy before texture upload. This deliberate first
+experiment isolates whether presentation outside Compose/Skia avoids the observed
+freeze while retaining the stable decoder/connection/audio/input path. The SDL
+renderer should be extended to AVFrame ownership and YUV/NV12 textures only after
+the SDL window/thread path is validated; VA-API frames must be mapped/transferred
+with retained AVBufferRefs before asynchronous consumption. CPU/GPU usage and
+visible presentation are not measured by software counters alone.
+
+Upstream Moonlight Qt renderer review: its renderer abstraction is coupled to
+Qt window/session/overlay/decoder APIs, so extracting the modules would also
+pull in Qt-facing glue rather than just a standalone renderer. Its SDL renderer
+maps/reads hardware frames into software-accessible frames when needed, uploads
+common YUV420/NV12 formats to SDL textures and uses GPU YUV conversion where
+available; it converts less-supported formats to RGB. Its generic SDL backend is
+not treated as safe for arbitrary render-thread use. DELOS reuses this design
+knowledge and system SDL2/FFmpeg APIs, not Qt source files or the Moonlight Qt
+application. Moonlight Qt is GPL-3.0; DELOS is GPL-3.0, but this prototype does
+not copy its source. If future extraction occurs, preserve per-file copyright,
+license headers, attribution and GPL source-distribution obligations. See
+`linux-desktop/package/linux/GRAPHICS_COMPATIBILITY.md` for current A/B controls.
+
+Preview 19 package revision is `1.3.3.preview-19`. SDL versus Compose live
+measurements (visible motion, FPS, pacing, skips, latency, CPU/GPU load) require
+the physical CachyOS test and are intentionally not reported as passed here.
+Verification: clean `./linux-desktop/gradlew clean test jar packageLinuxTar
+writeLinuxTarChecksum --console=plain --no-daemon --max-workers=1 --offline`
+completed successfully; 112 JUnit tests passed with zero failures/errors/skips.
+The test lifecycle also runs `sdlVideoSmoke` using SDL's dummy driver: 24 moving
+frames submitted and rendered, zero skips/failures. The Arch package checksum
+and tarball checksum validate, and the bridge extracted from the packaged app
+JAR has the same SHA-256 as the just-built native library. These are build and
+headless checks only; BUG-010 remains open pending sustained physical playback.
+
 Target: DELOS Android 1.3.3 → CachyOS x86-64, Intel i5-7500 / HD 630,
 8 GB RAM, KDE Plasma Wayland, Xbox Elite Series 2, 4K television.
 Branch: `linux-native`. GPL-3.0 and original attribution are retained.

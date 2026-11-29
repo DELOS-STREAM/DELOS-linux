@@ -4,6 +4,8 @@ package com.limelight.desktop.nativeapi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.awt.EventQueue
+import javax.swing.SwingUtilities
+import javax.swing.Timer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.Bitmap
@@ -59,6 +61,10 @@ class FfmpegVideoRenderer(
     private var slots: List<Slot> = emptyList()
     private val retiredSlots = mutableListOf<Slot>()
     private var rowBytes = 0
+    private var streamWidth = 0
+    private var streamHeight = 0
+    private var streamFps = 60
+    private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
@@ -94,6 +100,9 @@ class FfmpegVideoRenderer(
         require(format == NativeMoonlightConnection.VIDEO_FORMAT_H264 ||
             format and 0x0f00 != 0) { "Linux FFmpeg renderer supports H.264 and HEVC" }
         require(width > 0 && height > 0 && frameRate > 0)
+        streamWidth = width
+        streamHeight = height
+        streamFps = frameRate
         if (slots.isNotEmpty() && slots.first().bitmap.width == width && slots.first().bitmap.height == height) {
             return addresses()
         }
@@ -138,9 +147,29 @@ class FfmpegVideoRenderer(
     }
 
     @Synchronized
-    override fun startVideo() { running = true }
+    override fun startVideo() {
+        running = true
+        if (System.getenv("DELOS_VIDEO_PRESENTATION") !in setOf("sdl", "compare")) return
+        val startOnUi = Runnable {
+            if (!running || sdlTimer != null) return@Runnable
+            val started = runCatching { NativeSdlVideoPresentation.nativeStart(streamWidth, streamHeight, streamFps) }.getOrDefault(false)
+            if (!started) {
+                System.err.println("[DELOS SDL video] UI-thread initialization failed; frames continue through Compose fallback")
+                return@Runnable
+            }
+            sdlTimer = Timer((1000 / streamFps).coerceAtLeast(1)) { NativeSdlVideoPresentation.nativeRender() }.also { it.start() }
+        }
+        if (SwingUtilities.isEventDispatchThread()) startOnUi.run() else EventQueue.invokeLater(startOnUi)
+    }
     @Synchronized
-    override fun stopVideo() { running = false }
+    override fun stopVideo() {
+        running = false
+        EventQueue.invokeLater {
+            sdlTimer?.stop()
+            sdlTimer = null
+            runCatching { NativeSdlVideoPresentation.nativeStop() }
+        }
+    }
 
     @Synchronized
     override fun cleanupVideo() {
@@ -148,6 +177,11 @@ class FfmpegVideoRenderer(
         mutableFrame.value = null
         cleanupRequested = true
         scheduleResourceReleaseIfDetached()
+        EventQueue.invokeLater {
+            sdlTimer?.stop()
+            sdlTimer = null
+            runCatching { NativeSdlVideoPresentation.nativeStop() }
+        }
     }
 
     /** The Compose surface holds a lease while any ImageBitmap can be in a Skia display list. */

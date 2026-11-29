@@ -235,3 +235,19 @@ the extracted archive to install under `~/.local`; run `./uninstall-user.sh` to
 remove the application and launcher. For Arch/CachyOS, use the repository's
 `linux-desktop/package/arch/package-arch.sh` helper to make a checksummed local
 pacman package from the tarball.
+# Preview 19 — Native presentation experiment
+
+- Added an opt-in SDL2 fullscreen video presentation path with a bounded,
+  latest-frame queue, aspect-fit output, vsync request, and software renderer
+  fallback. Compose/Skia remains the default and automatic fallback.
+- Added SDL presentation diagnostics for queue submissions, rendered/skipped
+  frames, failures, render FPS and local decode-to-render delay.
+- Kept the current FFmpeg BGRA output contract, so this preview does not yet
+  provide native YUV textures or zero-copy VA-API presentation. The extra SDL
+  frame copy and Wayland/X11 behavior require physical testing.
+- Moonlight Qt's renderer source was reviewed but not copied; extracting it
+  would retain dependencies on its Qt-facing window, session, overlay and
+  decoder abstractions. DELOS continues to depend only on its existing SDL2 and
+  FFmpeg system libraries.
+- BUG-010 remains open. Preview 19's renderer comparison and sustained visible
+  gameplay have not been physically verified.

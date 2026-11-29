@@ -27,15 +27,21 @@ set_target_properties(delos-sdl-controller PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
-add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp)
+add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp)
 target_compile_features(delos-core-bridge PRIVATE cxx_std_17)
 target_include_directories(delos-core-bridge PRIVATE
     ${JNI_INCLUDE_DIRS}
     "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core/moonlight-common-c/src")
-target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE)
+target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2)
 target_link_options(delos-core-bridge PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-core-bridge PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     BUILD_RPATH "$ORIGIN"
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
+
+# Explicit SDL video renderer smoke program; run with SDL_VIDEODRIVER=dummy
+# for a headless lifecycle/queue check. It is not part of the user package.
+add_executable(delos-sdl-video-smoke sdl_video_renderer_smoke.cpp sdl_video_renderer.cpp)
+target_compile_features(delos-sdl-video-smoke PRIVATE cxx_std_17)
+target_link_libraries(delos-sdl-video-smoke PRIVATE PkgConfig::SDL2)

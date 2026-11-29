@@ -7,9 +7,19 @@ initialized at runtime through FFmpeg. If it cannot initialize or produce
 hardware frames, the decoder falls back to FFmpeg software decode. Optional
 vendor APIs are not required dependencies.
 
+Preview 19 adds an experimental SDL2 fullscreen renderer path in parallel with
+the Compose/Skia stream surface. It currently accepts copied BGRA frames, so it
+does not yet avoid the decoder's YUV-to-RGB conversion. `sdl` selects native
+presentation, `compare` renders identical decoded frames through SDL and Compose,
+and unset uses Compose. SDL reports selected video driver/renderer, submitted,
+rendered, skipped and failed frames. These are renderer-call metrics, not proof
+of compositor or panel presentation. Window operations are confined to the SDL
+owner thread, but the Linux Wayland/X11 event-thread behavior and SDL controller
+event coexistence remain experimental and require physical validation.
+
 | Platform/device | Decode status | Presentation status | Evidence |
 |---|---|---|---|
-| Intel HD/UHD, including HD 630 | A VA-API path physically initialized and mapped frames on CachyOS; the Preview 17 log does not identify which GPU device was selected, so HD 630 attribution and sustained visible playback remain unverified | Compose/Skia path receives images; physical display output under investigation | Physical Preview 17 trace; BUG-010 open |
+| Intel HD/UHD, including HD 630 | The CachyOS test machine has Intel HD 630 only; Preview 17 reported VA-API mapping, though the selected DRM node is not recorded. Sustained visible playback remains unverified | Compose/Skia path receives images; physical display output under investigation; Preview 19 SDL path has only dummy-driver smoke coverage | Physical Preview 17 trace; BUG-010 open |
 | Intel Arc | Expected if installed FFmpeg/driver exposes matching VA-API codec/profile | Skiko-selected backend, not hardware-verified | Not tested |
 | AMD Radeon/APU | Expected if FFmpeg VA-API exposes compatible codec/profile | Skiko-selected backend, not hardware-verified | Not tested |
 | NVIDIA GTX/RTX/workstation | FFmpeg software fallback; NVDEC integration is not implemented | Skiko-selected backend, not hardware-verified | Not tested |
@@ -19,6 +29,9 @@ vendor APIs are not required dependencies.
 | X11 | Expected through Compose Desktop/Skiko | Not physically tested | Expected only |
 | Virtual machine | Software decode expected; passthrough depends on the guest driver | Depends on Skiko/guest graphics support | Not tested |
 | AV1, Vulkan Video, NVDEC | Not implemented/advertised by this client | N/A | Future work |
+
+The Preview 19 physical test machine is Intel HD 630 only. The GTX 1050 Ti is
+installed in a separate V AI server and is not evidence of local NVIDIA support.
 
 `--graphics-diagnostics` reports distro, kernel, session type, DRM nodes and
 device vendor/model/driver metadata. The `SKIKO_RENDER_API` value is the
@@ -40,6 +53,17 @@ it cannot confirm that the compositor or display presented those pixels.
   `-Ddelos.video.immutableFrames=true` to `JAVA_TOOL_OPTIONS`. This diagnostic
   makes an independent immutable copy for every decoded frame and is not a
   production performance mode.
+- SDL comparison mode: launch with `DELOS_VIDEO_PRESENTATION=compare` to create
+  the experimental SDL fullscreen output while Compose receives the same frames;
+  use `DELOS_VIDEO_PRESENTATION=sdl` to bypass Compose frame delivery. The SDL
+  output currently copies BGRA into a bounded queue, and window-close/focus and
+  remote input behavior require physical testing. Restore default behavior by
+  unsetting the variable. Do not compare CPU/GPU performance until the visible
+  SDL path has been verified.
+- Force SDL software rendering with `DELOS_SDL_RENDERER=software`; unset it for
+  automatic accelerated-vsync then accelerated/software fallback. This only
+  selects SDL's presentation backend. Select software video decoding separately
+  in Settings → Stream → Decoder → Software.
 
 Generate the same moving H.264 sample and run it once with Automatic decoder
 selection and once forced to software:

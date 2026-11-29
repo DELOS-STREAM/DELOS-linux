@@ -3,6 +3,7 @@
 #include "Limelight.h"
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
+#include "sdl_video_renderer.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -17,6 +18,7 @@ extern "C" {
 #include <cstring>
 #include <chrono>
 #include <memory>
+#include <cstdlib>
 #include <mutex>
 #include <set>
 #include <string>
@@ -56,6 +58,7 @@ int g_surface_height = 0;
 bool g_prefer_hardware_decoder = true;
 std::string g_session_id = "unassigned";
 std::string g_last_reported_decoder_status;
+std::string g_video_presentation = "compose";
 std::atomic<bool> g_first_video_frame_logged{false};
 std::atomic<uint64_t> g_video_packets_received{0};
 std::atomic<uint64_t> g_video_decode_units_submitted{0};
@@ -241,6 +244,17 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
     return true;
 }
 bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
+    bool nativeAccepted = false;
+    if (g_video_presentation == "sdl" || g_video_presentation == "compare") {
+        const auto* pixels = reinterpret_cast<const uint8_t*>(g_video_surface.pixels[slot]);
+        nativeAccepted = DelosSdlVideo::submitBgra(pixels, width, height, g_video_surface.rowBytes,
+            static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()),
+            static_cast<uint64_t>(static_cast<uint32_t>(frameNumber)));
+        if (nativeAccepted && g_video_presentation == "sdl") {
+            g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+    }
     if (g_renderer == nullptr || g_video_present == nullptr) return false;
     bool detach;
     JNIEnv* env = callbackEnv(detach);
@@ -249,7 +263,7 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
                         static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace);
     const bool delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
     finishCallback(env, detach);
-    if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    if (delivered || nativeAccepted) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
     else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
     return delivered;
 }
@@ -718,6 +732,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         return -3;
     }
     g_session_id = session;
+    const char* presentation = std::getenv("DELOS_VIDEO_PRESENTATION");
+    g_video_presentation = presentation != nullptr ? presentation : "compose";
+    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare") {
+        std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
+        g_video_presentation = "compose";
+    }
+    std::fprintf(stderr, "[DELOS video session=%s] requested presentation=%s\n", g_session_id.c_str(), g_video_presentation.c_str());
     env->ReleaseStringUTFChars(sessionId, session);
 
     SERVER_INFORMATION server{};
@@ -761,6 +782,19 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         releaseRefs(env);
     }
     return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps) {
+    return DelosSdlVideo::start(width, height, fps) ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeRender(JNIEnv*, jobject) {
+    DelosSdlVideo::renderNewest();
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStop(JNIEnv*, jobject) {
+    DelosSdlVideo::stop();
 }
 
 extern "C" JNIEXPORT void JNICALL

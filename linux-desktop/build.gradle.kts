@@ -127,6 +127,13 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
 }
 tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
 
+val sdlVideoSmoke = tasks.register<Exec>("sdlVideoSmoke") {
+    dependsOn(buildNativeAdapters)
+    environment("SDL_VIDEODRIVER", "dummy")
+    commandLine(nativeBuildDirectory.get().file("delos-sdl-video-smoke").asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(sdlVideoSmoke) }
+
 val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") {
     dependsOn(buildNativeAdapters)
     from(moonlightCoreLibrary)
