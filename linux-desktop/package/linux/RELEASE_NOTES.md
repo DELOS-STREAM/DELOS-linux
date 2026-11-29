@@ -251,3 +251,19 @@ pacman package from the tarball.
   FFmpeg system libraries.
 - BUG-010 remains open. Preview 19's renderer comparison and sustained visible
   gameplay have not been physically verified.
+# Preview 20 — Capability-driven graphics foundations
+
+- Added graphics inventory for DRM devices/drivers, FFmpeg decoder profiles and
+  hardware configurations, SDL renderer formats, display server and monitor
+  refresh rates.
+- Added a compatibility-aware decoder/renderer ranking model, runtime failure
+  progression and sustained degradation tests. Vulkan has no API-name ranking
+  bonus; actual measured performance is preferred when available.
+- FFmpeg AUTO now attempts runtime-exposed hardware configurations, including
+  optional CUDA/NVDEC where supported by the system FFmpeg, then software.
+- SDL renderer initialization records failure reasons. SDL presentation reports
+  render FPS, frame-interval jitter, local delay, skips/errors and process CPU;
+  three consecutive degraded windows trigger a one-way Compose fallback.
+- Limits remain: SDL native output is BGRA/copy-based; max decoder dimensions,
+  VA-API profile queries, GPU utilization, Vulkan/EGL/DMA-BUF interop and visible
+  cross-GPU performance remain unverified or unimplemented. BUG-010 stays open.

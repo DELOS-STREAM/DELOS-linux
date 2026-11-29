@@ -36,13 +36,19 @@ object LinuxGraphicsDiagnostics {
             else -> "unknown/headless"
         }
         val renderApi = environment["SKIKO_RENDER_API"] ?: properties["skiko.renderApi"] ?: "Skiko automatic"
+        val nativeInventory = NativeGraphicsProbe.inventory()
+        val inventory = NativeGraphicsProbe.parse(nativeInventory)
+        val plan = NativeGraphicsProbe.plan(inventory, GraphicsRequest("h264", null, 1920, 1080, inventory.refreshHz ?: 60))
         return buildString {
             appendLine("distribution=$os")
             appendLine("kernel=${System.getProperty("os.version", "unknown")}")
             appendLine("session=$session")
+            appendLine("nativeDisplayServer=${inventory.displayServer} monitorRefreshRatesHz=${inventory.monitorRefreshRatesHz.ifEmpty { listOf(-1) }}")
             appendLine("Skiko requested rendering API=$renderApi (actual presentation device not exposed by Compose diagnostics)")
             appendLine("DRM nodes=${nodes.ifEmpty { listOf("unavailable") }.joinToString()}")
-            append("DRM devices=${drmDevices.ifEmpty { listOf("unavailable") }.joinToString("; ")}")
+            appendLine("DRM devices=${drmDevices.ifEmpty { listOf("unavailable") }.joinToString("; ")}")
+            appendLine("Native runtime graphics inventory=${nativeInventory.replace("\n", "; ")}")
+            append("Automatic 1080p H.264 candidate order=${plan.take(6).joinToString { "${it.decoder.backend}+${it.renderer.backend}(copies=${it.estimatedCopies})" }.ifEmpty { "software/Compose capabilities unavailable" }}; this is capability ranking, not benchmark validation")
         }
     }
 

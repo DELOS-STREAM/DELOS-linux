@@ -36,3 +36,12 @@ for GPL/LGPL components as applicable, and verify each native library's
 redistribution terms. The current preview packaging is a local test artifact;
 this roadmap is not a completed legal approval. Do not publish from this repo
 without the explicit project release process.
+# Preview 20 graphics runtime policy
+
+Keep FFmpeg and SDL as host/runtime dependencies so the installed distribution
+supplies graphics-driver integration. Do not bundle kernel drivers or make
+NVIDIA libraries mandatory. Flatpak packaging will need tested render-node
+permissions and driver extensions; AppImage must use the host's VA-API/NVIDIA
+stack rather than bundling incompatible driver binaries. The existing Arch
+package documents detected capabilities and optional paths, but physical GPU
+validation remains limited to the CachyOS Intel HD 630 system.

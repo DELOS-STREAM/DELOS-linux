@@ -157,7 +157,14 @@ class FfmpegVideoRenderer(
                 System.err.println("[DELOS SDL video] UI-thread initialization failed; frames continue through Compose fallback")
                 return@Runnable
             }
-            sdlTimer = Timer((1000 / streamFps).coerceAtLeast(1)) { NativeSdlVideoPresentation.nativeRender() }.also { it.start() }
+            sdlTimer = Timer((1000 / streamFps).coerceAtLeast(1)) {
+                if (!NativeSdlVideoPresentation.nativeRender()) {
+                    System.err.println("[DELOS SDL video] native renderer unavailable/degraded; disabling it for this session; Compose fallback remains active")
+                    sdlTimer?.stop()
+                    sdlTimer = null
+                    NativeSdlVideoPresentation.nativeStop()
+                }
+            }.also { it.start() }
         }
         if (SwingUtilities.isEventDispatchThread()) startOnUi.run() else EventQueue.invokeLater(startOnUi)
     }

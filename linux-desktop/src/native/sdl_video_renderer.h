@@ -9,7 +9,7 @@ namespace DelosSdlVideo {
 bool start(int width, int height, int frameRate);
 bool submitBgra(const uint8_t* pixels, int width, int height, int rowBytes,
                 uint64_t decodedAtNanos, uint64_t frameNumber);
-void renderNewest();
+bool renderNewest();
 void stop();
 bool active();
 }

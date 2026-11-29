@@ -16,7 +16,7 @@ int main() {
             pixels[i + 3] = 255;
         }
         if (!DelosSdlVideo::submitBgra(pixels.data(), 320, 180, 320 * 4, 0, frame)) return 3;
-        DelosSdlVideo::renderNewest();
+        if (!DelosSdlVideo::renderNewest()) return 4;
         std::this_thread::sleep_for(std::chrono::milliseconds(17));
     }
     DelosSdlVideo::stop();

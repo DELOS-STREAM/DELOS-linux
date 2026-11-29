@@ -1,5 +1,74 @@
 # DELOS native Linux port
 
+## Preview 20 graphics backend architecture (2026-11-29)
+
+Preview 20 adds `LinuxGraphicsEngine`, a pure capability/ranking layer for
+decoder/renderer pairs, a native runtime inventory, and regression coverage for
+codec/profile/size/pixel compatibility, measured ranking, degraded performance,
+initialization failure progression, and loop-free fallback. Startup graphics
+diagnostics now report sysfs DRM device metadata, FFmpeg decoder profiles and
+hardware configurations, SDL video/render drivers and texture formats, active
+SDL display server, and monitor refresh rates when available. SDL renderer
+initialization logs each failed attempt and selected fallback. FFmpeg AUTO now
+enumerates codec-supported hardware device configurations, attempts available
+FFmpeg APIs (including CUDA/NVDEC when the installed FFmpeg build supports it),
+then falls back to software. This path is runtime-dependent and not a claim that
+all APIs initialize or work on all GPUs.
+
+The selection model treats unknown profiles, limits, interoperability and
+performance as unknown rather than guessed. FFmpeg's `AVCodecHWConfig` does not
+publish max dimensions; VA-API maximum decode dimensions and profile/entrypoint
+queries are a next implementation step. Current output still maps/transfers and
+converts decoded frames to BGRA; no decoder/renderer surface sharing is claimed.
+The planner ranks compatible surfaces/pixel formats, measured FPS, decoder
+initialization, estimated copies, renderer acceleration and vsync; it does not
+award Vulkan an intrinsic preference. The model has fields for latency and
+stability, but latency is not yet incorporated into its ranking, and CPU/frame
+pacing are diagnostics rather than decoder/renderer selection inputs. Runtime
+performance currently records SDL render FPS,
+frame-interval jitter, local decode-to-render delay, queue drops/failures, and
+process CPU percent. Portable GPU utilization is not exposed, so it is explicitly
+reported unavailable. After three consecutive degraded 5-second SDL windows,
+the experimental renderer performs a single one-way, session-preserving fallback
+to Compose; there is no backend cycling during gameplay.
+
+Moonlight Qt review found its selection is more mature: it builds candidate
+decoder/renderer combinations, checks decoded formats and export interop,
+initializes renderers in ordered passes, records rejected renderer reasons, and
+recreates the renderer across display/window events. Android DELOS initializes
+MediaCodec selection using `MediaCodecHelper` plus the GL renderer preference,
+checks H.264/HEVC/AV1 profiles before advertising formats, and handles Surface
+output and display refresh/VRR planning. DELOS Linux uses these as design
+references; Qt and Android implementations are not pulled into the Linux runtime.
+
+Reports of about 20 FPS with Vulkan and OpenGL initialization failure are now
+tracked as general renderer investigation: the available report gives no full
+renderer initialization error, driver-selected device, frame-time distribution
+or matched A/B trace, so it is not sufficient to attribute the cause to Intel or
+to rank Vulkan above GL. Use `--graphics-diagnostics`, preserve full SDL/Skiko
+logs, run the same live scene and stream settings, and compare measured frame
+rate, jitter, local delay and process CPU. GPU utilization requires an installed
+vendor tool/desktop monitor and is not currently portable inside DELOS.
+
+Preview 20 package revision is `1.3.3.preview-20`. Hardware API initialization,
+VA-API profile limits, SDL/Skia actual renderer execution, Vulkan, EGL, DMA-BUF,
+NVDEC, AMD, multiple GPUs, handhelds, X11/Wayland visible presentation and live
+frame pacing remain independently unverified. See
+`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md` and the compatibility
+matrix. BUG-010 remains open.
+
+Preview 20 verification: `./linux-desktop/gradlew test jar --console=plain
+--no-daemon --max-workers=1 --offline` passed (118 tests, zero failures,
+errors, or skips); the SDL dummy-driver smoke submitted/rendered 24 frames with
+zero skips/errors. The distributable runtime image and Arch package built. Tar
+SHA-256 is `4a77b05d1c7da0187a7a91b4a903c49e84a65fcf537d7cbe7d2851dafe3e9ebf`;
+Arch package SHA-256 is
+`3b8aec1ab3912ae388091c6650a8a530ff00d1dc2076bba04f7973ee22406fd6`. Both
+sidecars verify, and the packaged JNI bridge matches the rebuilt bridge at
+`1c34d7e5b3bfbe3e743c4454dbfe86a303dd43df7ecf83c520c7d666010dae0e`. The
+package contains the diagnostics launcher and graphics architecture document;
+it has not been installed or physically tested.
+
 ## Preview 19 native presentation experiment (2026-11-29)
 
 An optional SDL2 native presentation path has been added beside the existing
@@ -994,8 +1063,8 @@ behavior and isolated preview storage.
 
 ## Next tasks
 
-1. Install Preview 18 on the physical CachyOS machine with
-   `sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst`;
+1. Install Preview 20 on the physical CachyOS machine with
+   `sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-20-x86_64.pkg.tar.zst`;
    verify idle launch, matching resume, different-app confirmation, BUSY with
    unknown app identity, Disconnect preserving the host app, and confirmed
    Quit Game followed by idle verification. Capture timestamped diagnostics
@@ -1007,23 +1076,21 @@ behavior and isolated preview storage.
 3. Capture Moonlight's raw host termination reason in the new selective log;
    verify natural termination returns to the library and allows another launch.
 4. Keep BUG-005/006/007/011/012 open until their acceptance criteria are checked.
-5. Verify 1080p60 H.264 video, audible audio, Xbox input, session stability and
-   clean disconnect against Lees-Pc before expanding the gameplay target.
-4. Extend the live host-app library with SteamGridDB artwork and IGDB metadata;
+5. Extend the live host-app library with SteamGridDB artwork and IGDB metadata;
    these services remain unported.
-5. Validate the native window, controller focus and animated backgrounds under
+6. Validate the native window, controller focus and animated backgrounds under
    KDE Wayland; exercise the Xbox pad/rumble when connected.
-6. Finish profile UI with rename/delete and original profile avatar assets.
-7. Verify audio playback through PulseAudio and PipeWire-Pulse, including
+7. Finish profile UI with rename/delete and original profile avatar assets.
+8. Verify audio playback through PulseAudio and PipeWire-Pulse, including
    underruns, sink changes and teardown.
-8. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
+9. Validate H.264/HEVC VA-API on the target Intel HD 630, optimize transfer and
    presentation, and add frame pacing, HDR/color handling and resize polish.
-9. Integrate PyroWave presentation and feasible SGSR paths; add stream overlays
-   and settings after sustained standard gameplay is stable.
-10. Test with a real Sunshine host at 1080p and 4K on the target machine; record
-   actual decoder, latency and performance results.
-11. Test the app-image launcher on the target DELOS machine; address the
-    environment jpackage shutdown warning with a supported JDK/runtime.
-11. Produce an AppImage when AppImage tooling and a publishable release input
-    become available; Debian packaging likewise needs a supported jpackage
-    package type and its native package tools.
+10. Integrate PyroWave presentation and feasible SGSR paths; add stream overlays
+    and settings after sustained standard gameplay is stable.
+11. Test with a real Sunshine host at 1080p and 4K on the target machine; record
+    actual decoder, latency and performance results.
+12. Test the app-image launcher on target; address the known JDK launcher
+    shutdown warning with a supported runtime. Produce AppImage/deb packages
+    when packaging tools and supported package inputs are available.
+13. Verify 1080p60 H.264 video, audible audio, Xbox input, session stability and
+   clean disconnect against Lees-Pc before expanding the gameplay target.

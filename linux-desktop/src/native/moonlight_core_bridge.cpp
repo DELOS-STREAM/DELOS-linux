@@ -4,9 +4,12 @@
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
 #include "sdl_video_renderer.h"
+#include <SDL.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/pixdesc.h>
 }
 
 #include <algorithm>
@@ -19,6 +22,7 @@ extern "C" {
 #include <chrono>
 #include <memory>
 #include <cstdlib>
+#include <sstream>
 #include <mutex>
 #include <set>
 #include <string>
@@ -67,6 +71,8 @@ std::atomic<uint64_t> g_video_frames_delivered{0};
 std::atomic<uint64_t> g_video_frames_dropped{0};
 std::atomic<bool> g_video_accepting{false};
 std::chrono::steady_clock::time_point g_video_metrics_started;
+uint64_t g_previous_decoded_frames = 0;
+uint64_t g_previous_delivered_frames = 0;
 std::mutex g_input_mutex;
 std::set<std::pair<short, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
@@ -83,9 +89,14 @@ void logVideoCounters(const char* reason) {
     // Callers hold g_video_decoder_mutex, serializing this snapshot with the
     // decoder and its teardown without recursively locking the same mutex.
     if (g_video_decoder != nullptr) stats = g_video_decoder->diagnostics();
+    const double intervalSeconds = std::max(0.001, static_cast<double>(intervalMs) / 1000.0);
+    const uint64_t decodedDelta = stats.framesDecoded >= g_previous_decoded_frames ? stats.framesDecoded - g_previous_decoded_frames : stats.framesDecoded;
+    const uint64_t delivered = g_video_frames_delivered.load();
+    const uint64_t deliveredDelta = delivered >= g_previous_delivered_frames ? delivered - g_previous_delivered_frames : delivered;
     std::fprintf(stderr,
-        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu rgbSamples=%llu nonBlackRgbSamples=%llu contentChecksum=%016llx variedContentFrames=%llu\n",
+        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld decodeFps=%.2f deliveryFps=%.2f packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu rgbSamples=%llu nonBlackRgbSamples=%llu contentChecksum=%016llx variedContentFrames=%llu\n",
         logTimestampMs(), g_session_id.c_str(), reason, static_cast<long long>(intervalMs),
+        decodedDelta / intervalSeconds, deliveredDelta / intervalSeconds,
         static_cast<unsigned long long>(g_video_packets_received.load()),
         static_cast<unsigned long long>(g_video_decode_units_submitted.load()),
         static_cast<unsigned long long>(stats.framesDecoded),
@@ -102,6 +113,8 @@ void logVideoCounters(const char* reason) {
         static_cast<unsigned long long>(stats.contentChecksum),
         static_cast<unsigned long long>(stats.contentVariationFrames));
     g_video_metrics_started = now;
+    g_previous_decoded_frames = stats.framesDecoded;
+    g_previous_delivered_frames = delivered;
 }
 
 void releaseForwardedInput() {
@@ -293,6 +306,8 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_frames_delivered.store(0);
     g_video_frames_dropped.store(0);
     g_video_metrics_started = std::chrono::steady_clock::now();
+    g_previous_decoded_frames = 0;
+    g_previous_delivered_frames = 0;
     g_video_format = format;
     g_video_rate = rate;
     g_last_reported_decoder_status.clear();
@@ -788,13 +803,78 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps) {
     return DelosSdlVideo::start(width, height, fps) ? JNI_TRUE : JNI_FALSE;
 }
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeRender(JNIEnv*, jobject) {
-    DelosSdlVideo::renderNewest();
+    return DelosSdlVideo::renderNewest() ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStop(JNIEnv*, jobject) {
     DelosSdlVideo::stop();
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeInventory(JNIEnv* env, jobject) {
+    std::ostringstream report;
+    const auto codecLabel = [](AVCodecID id) -> const char* {
+        switch (id) { case AV_CODEC_ID_H264: return "h264"; case AV_CODEC_ID_HEVC: return "hevc"; case AV_CODEC_ID_AV1: return "av1"; default: return "unknown"; }
+    };
+    for (const auto codecId : {AV_CODEC_ID_H264, AV_CODEC_ID_HEVC, AV_CODEC_ID_AV1}) {
+        const AVCodec* codec = avcodec_find_decoder(codecId);
+        if (codec == nullptr) continue;
+        std::ostringstream profiles;
+        if (codec->profiles != nullptr) for (const AVProfile* p = codec->profiles; p->profile != AV_PROFILE_UNKNOWN; ++p) {
+            if (profiles.tellp() > 0) profiles << ',';
+            if (p->name) profiles << p->name; else profiles << p->profile;
+        }
+        report << "software|codec=" << codecLabel(codecId) << "|profiles=" << profiles.str() << "|pixel_formats=bgra\n";
+        for (int i = 0;; ++i) {
+            const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i);
+            if (config == nullptr) break;
+            const char* deviceType = av_hwdevice_get_type_name(config->device_type);
+            const char* pixelFormat = av_get_pix_fmt_name(config->pix_fmt);
+            report << "decoder|codec=" << codecLabel(codecId) << "|api=" << (deviceType ? deviceType : "unknown")
+                   << "|profiles=" << profiles.str() << "|pixel_formats=" << (pixelFormat ? pixelFormat : "unknown")
+                   << "|methods=0x" << std::hex << config->methods << std::dec
+                   << "|max_resolution=unknown\n";
+        }
+    }
+    report << "hardware_device_apis|";
+    bool firstDevice = true;
+    for (AVHWDeviceType type = av_hwdevice_iterate_types(AV_HWDEVICE_TYPE_NONE); type != AV_HWDEVICE_TYPE_NONE;
+         type = av_hwdevice_iterate_types(type)) {
+        if (!firstDevice) report << ',';
+        report << av_hwdevice_get_type_name(type);
+        firstDevice = false;
+    }
+    if (firstDevice) report << "none";
+
+    const int initResult = SDL_InitSubSystem(SDL_INIT_VIDEO);
+    report << "\nsdl_init|" << (initResult == 0 ? "ok" : SDL_GetError()) << '\n';
+    if (initResult == 0) {
+        const char* driver = SDL_GetCurrentVideoDriver();
+        report << "display_server|server=" << (driver ? driver : "unknown") << '\n';
+        const int displayCount = SDL_GetNumVideoDisplays();
+        for (int display = 0; display < displayCount; ++display) {
+            SDL_DisplayMode mode{};
+            report << "monitor|index=" << display;
+            if (SDL_GetCurrentDisplayMode(display, &mode) == 0) report << "|refresh_hz=" << mode.refresh_rate << "|width=" << mode.w << "|height=" << mode.h;
+            report << '\n';
+        }
+        report << "monitor_count|" << displayCount << '\n';
+        const int rendererCount = SDL_GetNumRenderDrivers();
+        for (int i = 0; i < rendererCount; ++i) {
+            SDL_RendererInfo info{};
+            if (SDL_GetRenderDriverInfo(i, &info) != 0) continue;
+            report << "renderer|name=" << (info.name ? info.name : "unknown") << "|flags=0x" << std::hex << info.flags << std::dec << "|formats=";
+            for (Uint32 f = 0; f < info.num_texture_formats; ++f) {
+                if (f != 0) report << ',';
+                report << (SDL_GetPixelFormatName(info.texture_formats[f]) ? SDL_GetPixelFormatName(info.texture_formats[f]) : "unknown");
+            }
+            report << '\n';
+        }
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
+    return env->NewStringUTF(report.str().c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL

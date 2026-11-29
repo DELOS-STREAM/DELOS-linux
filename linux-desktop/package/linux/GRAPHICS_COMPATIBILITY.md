@@ -20,21 +20,25 @@ event coexistence remain experimental and require physical validation.
 | Platform/device | Decode status | Presentation status | Evidence |
 |---|---|---|---|
 | Intel HD/UHD, including HD 630 | The CachyOS test machine has Intel HD 630 only; Preview 17 reported VA-API mapping, though the selected DRM node is not recorded. Sustained visible playback remains unverified | Compose/Skia path receives images; physical display output under investigation; Preview 19 SDL path has only dummy-driver smoke coverage | Physical Preview 17 trace; BUG-010 open |
-| Intel Arc | Expected if installed FFmpeg/driver exposes matching VA-API codec/profile | Skiko-selected backend, not hardware-verified | Not tested |
-| AMD Radeon/APU | Expected if FFmpeg VA-API exposes compatible codec/profile | Skiko-selected backend, not hardware-verified | Not tested |
-| NVIDIA GTX/RTX/workstation | FFmpeg software fallback; NVDEC integration is not implemented | Skiko-selected backend, not hardware-verified | Not tested |
-| Hybrid/multiple GPUs | Runtime enumerates available DRM render nodes and tries compatible VA-API devices; cross-GPU copies may occur | Actual presentation GPU is not reported by Compose today | Automated selection foundation only |
+| Intel Arc | FFmpeg runtime VA-API config/device attempt | SDL/Compose capability inventory only | Not physically tested |
+| AMD Radeon/APU | FFmpeg runtime VA-API config/device attempt | SDL/Compose capability inventory only | Not physically tested |
+| NVIDIA GTX/RTX/workstation | Optional CUDA/NVDEC attempt if installed FFmpeg exposes codec config; software fallback | SDL/Compose capability inventory; no vendor lock-in | Not physically tested; no NVIDIA dependency bundled |
+| Hybrid/multiple GPUs | Enumerates DRM render nodes; VA-API attempts each discovered node; other APIs use FFmpeg default device | No cross-GPU surface sharing claimed; BGRA conversion remains | Selection foundation, not physically tested |
 | CPU-only software decode | H.264/HEVC forced-software sample tests pass | Compose software renderer is selectable through Skiko | Automated only |
 | Wayland | KDE Wayland is the target; software/accelerated A/B live playback needed | Actual compositor presentation remains unverified | Partial physical test |
 | X11 | Expected through Compose Desktop/Skiko | Not physically tested | Expected only |
 | Virtual machine | Software decode expected; passthrough depends on the guest driver | Depends on Skiko/guest graphics support | Not tested |
-| AV1, Vulkan Video, NVDEC | Not implemented/advertised by this client | N/A | Future work |
+| Steam Deck/handheld Linux | Software/VA-API expected when runtime exposes compatible support; ARM is outside this x86-64 package | Wayland/X11/SDL behavior unverified | Not tested |
+| Vulkan Video/VDPAU/DRM decode | Optional FFmpeg config initialization attempt | No direct matching renderer integration claimed | Not tested |
+| AV1 | Inventory may report FFmpeg decoder support; DELOS stream negotiation/decoder does not yet support AV1 | N/A | Not implemented for streaming |
 
 The Preview 19 physical test machine is Intel HD 630 only. The GTX 1050 Ti is
 installed in a separate V AI server and is not evidence of local NVIDIA support.
 
-`--graphics-diagnostics` reports distro, kernel, session type, DRM nodes and
-device vendor/model/driver metadata. The `SKIKO_RENDER_API` value is the
+`--graphics-diagnostics` reports distro, kernel, session type, DRM nodes,
+device vendor/model/driver metadata, FFmpeg codec profiles/hardware configs,
+SDL renderer formats, display server and monitor refresh rates. These are
+enumerated capabilities, not proof of successful initialization. The `SKIKO_RENDER_API` value is the
 requested Skiko mode, not confirmation of the active physical renderer. The
 diagnostic overlay likewise reports frame content and Compose draw callbacks;
 it cannot confirm that the compositor or display presented those pixels.
@@ -42,7 +46,7 @@ it cannot confirm that the compositor or display presented those pixels.
 ## A/B test controls
 
 - Decoder: Settings → Stream → Decoder → Automatic or Software. Automatic
-  requests runtime VA-API and safely falls back. The decoder diagnostics record
+  attempts FFmpeg-exposed hardware configurations and safely falls back. The decoder diagnostics record
   requested and active backends separately.
 - Renderer: launch with `SKIKO_RENDER_API=OPENGL` (accelerated request) or
   `SKIKO_RENDER_API=SOFTWARE` (software request). These values are supported by
@@ -64,6 +68,10 @@ it cannot confirm that the compositor or display presented those pixels.
   automatic accelerated-vsync then accelerated/software fallback. This only
   selects SDL's presentation backend. Select software video decoding separately
   in Settings → Stream → Decoder → Software.
+- Preview 20 logs SDL render FPS, frame-interval jitter, local decode-to-render
+  delay and process CPU. It cannot report GPU utilization portably; use the OS or
+  available vendor monitor. Three degraded SDL windows trigger a one-way Compose
+  fallback, without switching back during the active session.
 
 Generate the same moving H.264 sample and run it once with Automatic decoder
 selection and once forced to software:

@@ -16,6 +16,7 @@ extern "C" {
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -30,6 +31,7 @@ struct FfmpegVideoDecoder::Impl {
     SwsContext* scaler = nullptr;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
     std::string hardwareDevicePath;
+    std::string hardwareApi;
     bool hardwareFormatSelected = false;
     int hardwareFrames = 0;
     AVCodecID codecId = AV_CODEC_ID_NONE;
@@ -70,7 +72,7 @@ std::vector<std::string> vaapiDeviceCandidates() {
     return unique;
 }
 
-AVPixelFormat chooseVaapiFormat(AVCodecContext* context, const AVPixelFormat* formats) {
+AVPixelFormat chooseHardwareFormat(AVCodecContext* context, const AVPixelFormat* formats) {
     auto* decoder = static_cast<FfmpegVideoDecoder::Impl*>(context->opaque);
     for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; ++format) {
         if (*format == decoder->hardwarePixelFormat) {
@@ -111,9 +113,11 @@ void closeCodec(FfmpegVideoDecoder::Impl* state) {
     state->hardwareFrames = 0;
     state->hardware = false;
     state->hardwareDevicePath.clear();
+    state->hardwareApi.clear();
 }
 
-bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
+bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
+    const bool preferHardware = hardwareType != AV_HWDEVICE_TYPE_NONE;
     const AVCodec* codec = avcodec_find_decoder(state->codecId);
     if (codec == nullptr) return false;
     state->codecContext = avcodec_alloc_context3(codec);
@@ -122,31 +126,42 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
     state->codecContext->height = state->height;
     state->codecContext->flags |= AV_CODEC_FLAG_LOW_DELAY;
     state->codecContext->thread_type = FF_THREAD_SLICE;
-    state->codecContext->thread_count = preferVaapi ? 1 : std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 4);
+    state->codecContext->thread_count = preferHardware ? 1 : std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 4);
     state->codecContext->opaque = state;
 
-    if (preferVaapi) {
+    if (preferHardware) {
+        bool matchingConfiguration = false;
         for (int index = 0;; ++index) {
             const AVCodecHWConfig* config = avcodec_get_hw_config(codec, index);
             if (config == nullptr) break;
-            if (config->device_type != AV_HWDEVICE_TYPE_VAAPI ||
+            if (config->device_type != hardwareType ||
                 !(config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) continue;
+            matchingConfiguration = true;
             state->hardwarePixelFormat = config->pix_fmt;
-            for (const auto& device : vaapiDeviceCandidates()) {
+            std::vector<std::string> devices = hardwareType == AV_HWDEVICE_TYPE_VAAPI
+                ? vaapiDeviceCandidates() : std::vector<std::string>{""};
+            for (const auto& device : devices) {
                 AVBufferRef* hardware = nullptr;
-                if (av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) == 0) {
+                const char* deviceName = device.empty() ? nullptr : device.c_str();
+                const int deviceResult = av_hwdevice_ctx_create(&hardware, hardwareType, deviceName, nullptr, 0);
+                if (deviceResult == 0) {
                     state->hardwareDevice = hardware;
                     state->hardwareDevicePath = device;
                     break;
                 }
+                std::fprintf(stderr, "[DELOS graphics] decoder init failed: api=%s operation=create-device device=%s error=%s\n",
+                    av_hwdevice_get_type_name(hardwareType), device.empty() ? "default" : device.c_str(), ffmpegError(deviceResult).c_str());
             }
             if (state->hardwareDevice != nullptr) break;
         }
         if (state->hardwareDevice == nullptr) {
+            if (!matchingConfiguration) std::fprintf(stderr, "[DELOS graphics] decoder unavailable: api=%s codec=%s operation=find-hardware-config\n",
+                av_hwdevice_get_type_name(hardwareType), codec->name);
             closeCodec(state);
             return false;
         }
-        state->codecContext->get_format = chooseVaapiFormat;
+        state->hardwareApi = av_hwdevice_get_type_name(hardwareType);
+        state->codecContext->get_format = chooseHardwareFormat;
         state->codecContext->hw_device_ctx = av_buffer_ref(state->hardwareDevice);
         if (state->codecContext->hw_device_ctx == nullptr) {
             closeCodec(state);
@@ -154,7 +169,10 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
         }
     }
 
-    if (avcodec_open2(state->codecContext, codec, nullptr) < 0) {
+    const int openResult = avcodec_open2(state->codecContext, codec, nullptr);
+    if (openResult < 0) {
+        std::fprintf(stderr, "[DELOS graphics] decoder init failed: api=%s operation=open-codec codec=%s error=%s\n",
+            state->hardwareApi.empty() ? "software" : state->hardwareApi.c_str(), codec->name, ffmpegError(openResult).c_str());
         closeCodec(state);
         return false;
     }
@@ -164,13 +182,13 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, bool preferVaapi) {
         closeCodec(state);
         return false;
     }
-    state->hardware = preferVaapi;
+    state->hardware = preferHardware;
     state->hardwareFormatSelected = false;
     return true;
 }
 } // namespace
 
-bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferVaapi) {
+bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferHardware) {
     close();
     if (width < 1 || height < 1 || width > 8192 || height > 8192) return false;
     if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H264) != 0) impl->codecId = AV_CODEC_ID_H264;
@@ -180,13 +198,47 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, b
     impl->height = height;
 
     av_log_set_level(AV_LOG_ERROR);
-    hardwareRequested = preferVaapi;
-    if (preferVaapi && openCodec(impl, true)) {
+    hardwareRequested = preferHardware;
+    hardwareApi.clear();
+    bool openedHardware = false;
+    if (preferHardware) {
+        // Candidates are discovered from each codec's FFmpeg HW configurations.
+        // This is an extensible fallback order, not a GPU-manufacturer guess;
+        // Vulkan receives no automatic score bonus over other APIs.
+        std::vector<AVHWDeviceType> availableTypes;
+        for (AVHWDeviceType type = av_hwdevice_iterate_types(AV_HWDEVICE_TYPE_NONE);
+             type != AV_HWDEVICE_TYPE_NONE; type = av_hwdevice_iterate_types(type)) {
+            availableTypes.push_back(type);
+        }
+        std::vector<AVHWDeviceType> preferredTypes;
+        for (const char* preferredName : {"vaapi", "cuda", "vulkan", "drm", "vdpau"}) {
+            const auto candidate = std::find_if(availableTypes.begin(), availableTypes.end(), [preferredName](AVHWDeviceType type) {
+                const char* name = av_hwdevice_get_type_name(type);
+                return name != nullptr && std::strcmp(name, preferredName) == 0;
+            });
+            if (candidate != availableTypes.end()) preferredTypes.push_back(*candidate);
+        }
+        for (const AVHWDeviceType type : availableTypes)
+            if (std::find(preferredTypes.begin(), preferredTypes.end(), type) == preferredTypes.end()) preferredTypes.push_back(type);
+        for (const AVHWDeviceType type : preferredTypes) {
+            bool codecSupportsType = false;
+            const AVCodec* codec = avcodec_find_decoder(impl->codecId);
+            for (int index = 0; codec != nullptr; ++index) {
+                const AVCodecHWConfig* config = avcodec_get_hw_config(codec, index);
+                if (config == nullptr) break;
+                codecSupportsType |= config->device_type == type && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX);
+            }
+            if (!codecSupportsType) continue;
+            if (openCodec(impl, type)) { openedHardware = true; break; }
+        }
+    }
+    if (openedHardware) {
         hardwareActive = true;
-        backend = "requested=vaapi active=pending device=" + impl->hardwareDevicePath;
-    } else if (openCodec(impl, false)) {
+        hardwareApi = impl->hardwareApi;
+        backend = "requested=auto active=" + impl->hardwareApi + " device=" + (impl->hardwareDevicePath.empty() ? "default" : impl->hardwareDevicePath);
+    } else if (openCodec(impl, AV_HWDEVICE_TYPE_NONE)) {
         hardwareActive = false;
-        backend = preferVaapi ? "requested=vaapi active=software fallback=no-compatible-runtime-device" : "requested=software active=software";
+        backend = preferHardware ? "requested=auto active=software fallback=all-runtime-hardware-candidates-failed" : "requested=software active=software";
     } else {
         backend = "unavailable";
         return false;
@@ -344,19 +396,21 @@ int FfmpegVideoDecoder::submit(const uint8_t* data, size_t length, int frameNumb
     if (result < 0 && hardwareActive) {
         // A replacement decoder has no reference history. Do not feed it the
         // same possibly non-IDR unit; ask Moonlight for a clean recovery frame.
+        const std::string failedApi = hardwareApi;
         closeCodec(impl);
-        if (openCodec(impl, false)) {
+        if (openCodec(impl, AV_HWDEVICE_TYPE_NONE)) {
             hardwareActive = false;
-            backend = "requested=vaapi active=software-fallback";
+            hardwareApi.clear();
+            backend = "requested=auto active=software fallback=decode-error-" + failedApi;
             ++stats.errors;
             return DR_NEED_IDR;
         }
     }
     if (hardwareRequested) {
-        backend = backend == "requested=vaapi active=software-fallback" ? backend
-            : hardwareActive && impl->hardwareFrames > 0
-                ? "requested=vaapi active=vaapi device=" + impl->hardwareDevicePath + " decoded-frames=" + std::to_string(impl->hardwareFrames)
-                : "requested=vaapi active=software fallback=hardware-frames-not-produced";
+        backend = !hardwareActive ? backend
+            : impl->hardwareFrames > 0
+                ? "requested=auto active=" + impl->hardwareApi + " device=" + (impl->hardwareDevicePath.empty() ? "default" : impl->hardwareDevicePath) + " hardware-frames=" + std::to_string(impl->hardwareFrames)
+                : "requested=auto active=hardware-initialized awaiting-hardware-frame api=" + impl->hardwareApi;
     } else {
         backend = "requested=software active=software";
     }
