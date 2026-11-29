@@ -1,5 +1,73 @@
 # DELOS native Linux port
 
+## Preview 22 — VA-API DMA-BUF presentation and library artwork (2026-11-29)
+
+Preview 22 adds an experimental live presentation route for NV12 VA-API
+surfaces: Moonlight Core → FFmpeg VA-API → `vaExportSurfaceHandle()` DRM PRIME
+composed layers → EGL DMA-BUF `EGLImage` → GLES external texture → fullscreen
+SDL window. The decoder retains an `AVFrame` reference, exports/validates the
+DRM object/plane metadata and modifier, and holds its frame, exported descriptors
+and EGL image until the GLES fence signals. The input queue is bounded to two
+latest-wins frames and the in-flight GPU queue to four. Unsupported/nonlinear
+modifier import, export, image creation or GLES rendering rejects this path and
+falls back to the existing BGRA/Compose route. No VA-API-to-CPU transfer is
+performed after a frame is accepted by the direct EGL route.
+
+This is a first experimental implementation, not a resolution of BUG-010. The
+physical CachyOS Wayland run must establish that the SDL window is successfully
+created on the active display thread, that the NV12 surface imports correctly,
+and that moving gameplay remains visible at 1080p60. The direct renderer uses
+the SDL window/context owner thread for all SDL/EGL/GLES operations and swaps
+with VSync; this is correctness-oriented but can still block that UI owner while
+presenting. EGL probing reports API/format availability, not proof of a live
+VA-API import or panel presentation. Record fallback reason and direct-render
+metrics (`renderedFps`, queue depth/drops, import time, present blocking time,
+queue-to-present latency and interval error). The old software and Compose paths
+remain available for A/B comparison.
+
+Source review used Moonlight Qt 6.2.0 (`v6.2.0`,
+`de2467e433821664cdd2224aad8c89a625be1ad9`), particularly its `vaapi.cpp`,
+`eglimagefactory.cpp`, `eglvid.cpp`, `renderer.h` and frame pacer. Its design
+confirms VAAPI composed-layer export, DRM modifier/plane-aware EGL import,
+YUV sampling, retained frame ownership and bounded frame pacing. Moonlight Qt
+is GPL-3.0; no source files were copied into this implementation and the Linux
+application remains GPL-3.0-or-later. References: [Moonlight Qt renderer
+directory](https://github.com/moonlight-stream/moonlight-qt/tree/v6.2.0/app/streaming/video/ffmpeg-renderers)
+and [Moonlight Qt license](https://github.com/moonlight-stream/moonlight-qt/blob/v6.2.0/LICENSE).
+
+The home library now fetches actual paired-host box art progressively for every
+visible app rather than downloading only the focused title. Existing per-host
+serialization, global concurrency limit, XDG artwork cache, session preemption
+and placeholder fallback remain in use. SteamGridDB/IGDB metadata and richer
+Android-equivalent animated library detail panels are still outstanding.
+
+Preview 22 clean verification: `clean test jar createDistributable
+writeLinuxTarChecksum` succeeded with 124 tests, 0 failures/errors/skips. Native
+SDL smoke drew 24 frames; its dummy-driver software benchmark reported about
+60 FPS. The Arch package build succeeded. Package and tar checksums verified.
+The embedded `libdelos-core-bridge.so` hash matches the rebuilt native bridge
+(`28dc39aee1e31b893cc9b093080e3af7da7369af2f9b877971b4f900578d0d4a`), as does
+the controller library. The diagnostic launcher is present in the package.
+
+The `--graphics-diagnostics` run in this Codex session reported `session=tty`
+and SDL `No available video device`; it selected VA-API decode plus Compose and
+could not run a graphical benchmark or probe a live EGL window. This is not the
+CachyOS KDE Wayland desktop validation. Preview 21 remains installed because
+the local Preview 22 `pacman -U` operation requires the account password in an
+interactive terminal. The Preview 21 package was copied to `/tmp` before the
+clean build for rollback.
+
+Preview 22 artifact names (after successful rebuild):
+
+- `linux-desktop/build/distributions/delos-linux-1.3.3-preview-22-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-22-x86_64.pkg.tar.zst`
+
+Preview 22 SHA-256: tarball
+`beb47ae4eb0d98566b7d60657177284e4d414ce04b1d96f8645ebd455754020d`; Arch
+package `1f1c11c4010cfb4baf87808861aa894d08b4d3dbffbb627fa9ca942b12e33085`.
+
+## Preview 21 graphics selection and controller navigation (2026-11-29)
+
 ## Preview 21 graphics selection and controller navigation (2026-11-29)
 
 Preview 21 includes the corrected manufacturer-independent graphics selector,

@@ -1,6 +1,38 @@
 # DELOS Linux graphics architecture
 
-## Preview 20 status
+## Preview 22 status
+
+Preview 22 adds an experimental VA-API DMA-BUF presentation backend alongside
+the previous SDL BGRA and Compose paths. For a candidate EGL renderer that
+reports NV12 DMA-BUF import support, automatic selection can pair it with an
+available VA-API decoder. On actual frames, DELOS exports VA surfaces as
+composed DRM PRIME layers, passes format/plane offsets/strides/modifiers into
+`eglCreateImageKHR`, samples the EGLImage with a GLES external texture, and
+retains the AVFrame, exported FDs, EGLImage and fence until GPU use completes.
+Unsupported layout/import/render operations reject the path; subsequent frames
+return to BGRA/Compose. This reduces the CPU transfers and RGB conversion for
+accepted frames, but is not yet measured or physically verified on the target.
+EGL extension/format probing is only an advertised/initialized API check, not
+proof of compatible VA driver exports. The bounded latest-frame queue is two
+pending frames and four GPU in-flight frames. Runtime metrics report import,
+queue-to-present, present blocking, rendered FPS, interval error and drops.
+
+SDL window, context, EGLImage, GLES and swap operations are owned by the thread
+that creates the SDL window (currently AWT's event thread). SDL swap interval is
+requested at 1. Physical Wayland validation must check SDL's main-thread
+constraints and whether compositor swaps stall the event thread. The renderer
+is experimental and Compose remains the compatibility fallback. Avoid claiming
+physical presentation from EGL initialization or GLES draw counters.
+
+Moonlight Qt 6.2.0 was inspected at commit
+`de2467e433821664cdd2224aad8c89a625be1ad9`. Its VAAPI/EGL implementation has
+more mature export-format probing, separate/composed layer handling, EGLImage
+management, texture color conversion, renderer recreation, pacing and display
+event integration. DELOS uses it as an architectural reference; no Qt runtime
+or source dependency is added. Moonlight Qt is GPL-3.0, compatible with DELOS's
+GPL-3.0-or-later terms. Source: [renderer implementation](https://github.com/moonlight-stream/moonlight-qt/tree/v6.2.0/app/streaming/video/ffmpeg-renderers).
+
+## Preview 21 status
 
 Preview 21 carries the corrected selector into the live `LiStartConnection`
 path. An SDL renderer that fails initialization or runtime rendering is stopped

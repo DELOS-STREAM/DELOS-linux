@@ -64,6 +64,7 @@ import com.limelight.desktop.protocol.pairingFailureMessage
 import com.limelight.desktop.protocol.pairingStateMessage
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
@@ -398,43 +399,52 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val knownHostStore = remember { LinuxKnownHostStore() }
     val hostAppCache = remember { LinuxHostAppCache() }
     val hostArtworkStore = remember { LinuxHostArtworkStore() }
-    var selectedHostArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(screen, selectedHost?.key, selectedAppId, loadedApps, streamStopping) {
+    var hostArtworkByAppId by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    LaunchedEffect(screen, selectedHost?.key, loadedApps, streamStopping) {
         val host = selectedHost
-        val app = loadedApps.firstOrNull { it.id == selectedAppId }
-        if (screen != DesktopScreen.APPS || streamStopping || host == null || app == null) {
-            selectedHostArtwork = null
+        if (screen != DesktopScreen.APPS || streamStopping || host == null || loadedApps.isEmpty()) {
+            if (screen != DesktopScreen.APPS || host == null) hostArtworkByAppId = emptyMap()
             return@LaunchedEffect
         }
-        selectedHostArtwork = null
-        try {
-            val bytes = withContext(IO) {
-                hostArtworkStore.load(host, app.id) ?: run {
-                    val certificate = hostCertificates.load(host)
-                        ?: error("Pair with this host before loading its artwork")
-                    val transport = LinuxGameStreamTransport(
-                        host.addresses.first(), host.port, LinuxClientIdentity(),
-                        pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
-                    )
+        val hostKey = host.key
+        hostArtworkByAppId = emptyMap()
+        // Load actual host box art independently of focus so the entire library
+        // fills in progressively. The shared coordinator caps traffic and lets
+        // launch/session control preempt these background requests.
+        supervisorScope {
+            loadedApps.forEach { app ->
+                launch {
                     try {
-                        hostArtworkCoordinator.withArtwork(host.key, transport::close) {
-                            transport.serverInfo()
-                            transport.appBoxArt(app).also { hostArtworkStore.save(host, app.id, it) }
+                        val artwork = withContext(IO) {
+                            val bytes = hostArtworkStore.load(host, app.id) ?: run {
+                                val certificate = hostCertificates.load(host)
+                                    ?: error("Pair with this host before loading its artwork")
+                                val transport = LinuxGameStreamTransport(
+                                    host.addresses.first(), host.port, LinuxClientIdentity(),
+                                    pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
+                                )
+                                try {
+                                    hostArtworkCoordinator.withArtwork(hostKey, transport::close) {
+                                        transport.serverInfo()
+                                        transport.appBoxArt(app).also { hostArtworkStore.save(host, app.id, it) }
+                                    }
+                                } finally { transport.close() }
+                            } ?: return@withContext null
+                            val image = Image.makeFromEncoded(bytes)
+                            require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
+                                "The host artwork dimensions exceed the safe decode limit"
+                            }
+                            image.toComposeImageBitmap()
                         }
-                    } finally { transport.close() }
+                        if (artwork != null && selectedHost?.key == hostKey && screen == DesktopScreen.APPS) {
+                            hostArtworkByAppId = hostArtworkByAppId + (app.id to artwork)
+                        }
+                    } catch (failure: Exception) {
+                        if (failure is kotlinx.coroutines.CancellationException) throw failure
+                        System.err.println("[DELOS artwork] no host box art for appId=${app.id}; using original DELOS fallback art (${failure.message ?: failure.javaClass.simpleName})")
+                    }
                 }
             }
-            if (bytes == null) return@LaunchedEffect
-            selectedHostArtwork = withContext(IO) {
-                val image = Image.makeFromEncoded(bytes)
-                require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
-                    "The host artwork dimensions exceed the safe decode limit"
-                }
-                image.toComposeImageBitmap()
-            }
-        } catch (failure: Exception) {
-            if (failure is kotlinx.coroutines.CancellationException) throw failure
-            System.err.println("[DELOS artwork] no host box art for appId=${app.id}; using the original DELOS fallback art (${failure.message ?: failure.javaClass.simpleName})")
         }
     }
     var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
@@ -755,7 +765,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onCancel = { pin = ""; pairing = false; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
-                    selectedAppId = selectedAppId, artwork = selectedHostArtwork, loading = loadingApps,
+                    selectedAppId = selectedAppId, artworkByAppId = hostArtworkByAppId, loading = loadingApps,
                     streamStopping = streamStopping,
                     runningAppId = runningAppId, runningAppUuid = runningAppUuid, pendingSwitch = pendingGameSwitch,
                     onDismissSwitch = { pendingGameSwitch = null },
@@ -783,7 +793,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                             allowHardware = streamSettings.decoder == LinuxDecoderPreference.AUTO,
                         )
                         val selectedPresentation = when {
+                            System.getenv("DELOS_VIDEO_PRESENTATION") == "egl" -> "egl"
                             System.getenv("DELOS_VIDEO_PRESENTATION") in setOf("sdl", "compare") -> System.getenv("DELOS_VIDEO_PRESENTATION")!!
+                            graphicsSelection?.renderer?.backend == VideoRendererBackend.EGL -> "egl"
                             graphicsSelection?.renderer?.backend?.let { it != VideoRendererBackend.COMPOSE } == true -> "sdl"
                             else -> "compose"
                         }

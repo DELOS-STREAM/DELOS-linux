@@ -26,6 +26,12 @@ Skia buffer/texture reuse, latest-frame replacement counters, and an optional
 diagnostic overlay. These changes need physical A/B testing. Compose draw
 callbacks are not proof of compositor or panel presentation.
 
+Preview 22 adds an experimental direct VA-API NV12 → DRM PRIME/DMA-BUF →
+EGLImage/GLES presentation path to avoid the prior CPU BGRA conversion and
+Compose/Skia image handoff. Automated tests pass, but no sustained moving-image
+test has validated actual panel presentation. Verify frame content and live
+gameplay on CachyOS Wayland before closing this bug; Compose remains fallback.
+
 ## BUG-014 — application selection and remote session state
 
 **Partially verified; keep open.** The user physically confirmed that Preview

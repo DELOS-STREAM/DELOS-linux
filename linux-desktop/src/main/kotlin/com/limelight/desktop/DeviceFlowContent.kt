@@ -235,7 +235,7 @@ fun PairDesktopContent(host: LinuxDiscoveredHost, pin: String, status: String?, 
 @Composable
 fun AppsDesktopContent(
     host: LinuxDiscoveredHost, apps: List<LinuxGameStreamTransport.GameStreamApp>, status: String?,
-    selectedAppId: Int?, artwork: ImageBitmap?, loading: Boolean, streamStopping: Boolean = false,
+    selectedAppId: Int?, artworkByAppId: Map<Int, ImageBitmap>, loading: Boolean, streamStopping: Boolean = false,
     runningAppId: Int? = null, runningAppUuid: String = "",
     pendingSwitch: Pair<Int, LinuxGameStreamTransport.ExistingGameConflictException>? = null,
     onSelectApp: (Int) -> Unit, onLaunch: (LinuxGameStreamTransport.GameStreamApp, LinuxGameStreamTransport.ExistingGameAction) -> Unit,
@@ -271,7 +271,7 @@ fun AppsDesktopContent(
                     GameLibraryTile(
                         host, app, selected = app.id == selectedAppId,
                         running = app.id == runningAppId || (runningAppUuid.isNotBlank() && app.uuid == runningAppUuid),
-                        artwork = if (app.id == selectedAppId) artwork else null,
+                        artwork = artworkByAppId[app.id],
                         initialFocus = index == 0,
                         onFocus = { onSelectApp(app.id) },
                         onActivate = { onLaunch(app, LinuxGameStreamTransport.ExistingGameAction.ASK) },

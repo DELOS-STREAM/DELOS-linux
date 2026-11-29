@@ -6,6 +6,8 @@
 #include <functional>
 #include <string>
 
+struct AVFrame;
+
 struct FfmpegVideoSurface {
     uintptr_t pixels[3]{};
     int rowBytes = 0;
@@ -18,6 +20,7 @@ public:
     using SurfaceProvider = std::function<bool(int width, int height, FfmpegVideoSurface& surface)>;
     using FramePresented = std::function<bool(int slot, int width, int height, int frameNumber,
                                                int64_t presentationTimeUs, bool hdr, int colorSpace)>;
+    using DirectFrameSubmit = std::function<bool(const AVFrame* frame)>;
 
     struct Diagnostics {
         uint64_t packetsSubmitted = 0;
@@ -29,13 +32,15 @@ public:
         uint64_t errors = 0;
         uint64_t droppedFrames = 0;
         uint64_t framesDelivered = 0;
+        uint64_t directFramesSubmitted = 0;
         uint64_t contentSamples = 0;
         uint64_t nonBlackRgbSamples = 0;
         uint64_t contentChecksum = 1469598103934665603ULL;
         uint64_t contentVariationFrames = 0;
     };
 
-    FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented);
+    FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented,
+                       DirectFrameSubmit directFrameSubmit = {});
     ~FfmpegVideoDecoder();
     FfmpegVideoDecoder(const FfmpegVideoDecoder&) = delete;
     FfmpegVideoDecoder& operator=(const FfmpegVideoDecoder&) = delete;
@@ -56,6 +61,7 @@ private:
     Impl* impl = nullptr;
     SurfaceProvider provideSurface;
     FramePresented presentFrame;
+    DirectFrameSubmit submitDirectFrame;
     std::string backend = "uninitialized";
     std::string hardwareApi;
     bool hardwareActive = false;

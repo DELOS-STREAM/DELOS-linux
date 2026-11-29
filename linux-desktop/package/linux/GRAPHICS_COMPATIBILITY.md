@@ -7,6 +7,13 @@ initialized at runtime through FFmpeg. If it cannot initialize or produce
 hardware frames, the decoder falls back to FFmpeg software decode. Optional
 vendor APIs are not required dependencies.
 
+Preview 22 adds an experimental VA-API NV12 to DRM PRIME/DMA-BUF/EGLImage/GLES
+fullscreen presentation path. It is available only when runtime EGL reports the
+required import interfaces and VA-API produces exportable NV12 surfaces. Frame
+export/import is then validated on live frames; failure falls back to the
+existing BGRA/Compose route. This path is not physically verified and BUG-010
+remains open. Wayland SDL thread behavior, X11, AMD and NVIDIA are untested.
+
 Preview 21 retains the experimental SDL2 fullscreen renderer path in parallel with
 the Compose/Skia stream surface. It currently accepts copied BGRA frames, so it
 does not yet avoid the decoder's YUV-to-RGB conversion. `sdl` selects native

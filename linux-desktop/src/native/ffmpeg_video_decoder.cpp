@@ -91,8 +91,10 @@ std::string ffmpegError(int error) {
 }
 } // namespace
 
-FfmpegVideoDecoder::FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented)
-    : impl(new Impl()), provideSurface(std::move(surfaceProvider)), presentFrame(std::move(framePresented)) {}
+FfmpegVideoDecoder::FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented,
+                                       DirectFrameSubmit directFrameSubmit)
+    : impl(new Impl()), provideSurface(std::move(surfaceProvider)), presentFrame(std::move(framePresented)),
+      submitDirectFrame(std::move(directFrameSubmit)) {}
 
 FfmpegVideoDecoder::~FfmpegVideoDecoder() {
     close();
@@ -261,9 +263,19 @@ namespace {
 bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded,
                          FfmpegVideoDecoder::SurfaceProvider& surfaceProvider,
                          FfmpegVideoDecoder::FramePresented& framePresented,
+                         FfmpegVideoDecoder::DirectFrameSubmit& directFrameSubmit,
                          int frameNumber, int64_t ptsUs, bool hdr, int colorSpace, int& frameSlot,
                          FfmpegVideoDecoder::Diagnostics& stats) {
     AVFrame* source = const_cast<AVFrame*>(decoded);
+    // The direct VA-API path retains the AVFrame's AVBufferRefs and hands the
+    // hardware surface to EGL/DMA-BUF. Only failed or unsupported imports use
+    // the CPU mapping/transfer and BGRA compatibility path below.
+    if (state->hardware && decoded->format == state->hardwarePixelFormat && directFrameSubmit &&
+        directFrameSubmit(decoded)) {
+        ++stats.framesDelivered;
+        ++stats.directFramesSubmitted;
+        return true;
+    }
     if (decoded->format == state->hardwarePixelFormat && state->hardware) {
         state->hardwareFormatSelected = true;
         av_frame_unref(state->softwareFrame);
@@ -353,12 +365,13 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
 }
 
 int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfaceProvider& surfaceProvider,
-                  FfmpegVideoDecoder::FramePresented& framePresented, int frameNumber,
+                  FfmpegVideoDecoder::FramePresented& framePresented,
+                  FfmpegVideoDecoder::DirectFrameSubmit& directFrameSubmit, int frameNumber,
                   int64_t ptsUs, bool hdr, int colorSpace, int& frameSlot, int& framesDecoded,
                   FfmpegVideoDecoder::Diagnostics& stats) {
     int result = 0;
     while ((result = avcodec_receive_frame(state->codecContext, state->decodedFrame)) >= 0) {
-        if (!convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented,
+        if (!convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented, directFrameSubmit,
                                  frameNumber, ptsUs, hdr, colorSpace, frameSlot, stats)) {
             ++stats.errors;
             av_frame_unref(state->decodedFrame);
@@ -374,6 +387,7 @@ int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfacePr
 int submitPacket(FfmpegVideoDecoder::Impl* state, const uint8_t* data, int length,
                  FfmpegVideoDecoder::SurfaceProvider& surfaceProvider,
                  FfmpegVideoDecoder::FramePresented& framePresented,
+                 FfmpegVideoDecoder::DirectFrameSubmit& directFrameSubmit,
                  int frameNumber, int64_t ptsUs, bool hdr, int colorSpace, int& frameSlot, int& framesDecoded,
                  FfmpegVideoDecoder::Diagnostics& stats) {
     AVPacket packet{};
@@ -382,11 +396,11 @@ int submitPacket(FfmpegVideoDecoder::Impl* state, const uint8_t* data, int lengt
     packet.pts = ptsUs;
     int result = avcodec_send_packet(state->codecContext, &packet);
     if (result == AVERROR(EAGAIN)) {
-        result = receiveFrames(state, surfaceProvider, framePresented, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
+        result = receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
         if (result == 0) result = avcodec_send_packet(state->codecContext, &packet);
     }
     if (result < 0) return result;
-    return receiveFrames(state, surfaceProvider, framePresented, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
+    return receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
 }
 } // namespace
 
@@ -400,7 +414,7 @@ int FfmpegVideoDecoder::submit(const uint8_t* data, size_t length, int frameNumb
     impl->lastPtsUs = presentationTimeUs;
     impl->lastHdr = hdr;
     impl->lastColorSpace = colorSpace;
-    int result = submitPacket(impl, data, static_cast<int>(length), provideSurface, presentFrame,
+    int result = submitPacket(impl, data, static_cast<int>(length), provideSurface, presentFrame, submitDirectFrame,
                               frameNumber, presentationTimeUs, hdr, colorSpace, impl->frameSlot, framesDecoded, stats);
     if (result < 0 && hardwareActive) {
         // A replacement decoder has no reference history. Do not feed it the
@@ -435,12 +449,12 @@ int FfmpegVideoDecoder::flush() {
     if (impl->codecContext == nullptr) return 0;
     int result = avcodec_send_packet(impl->codecContext, nullptr);
     if (result == AVERROR(EAGAIN)) {
-        result = receiveFrames(impl, provideSurface, presentFrame, impl->lastFrameNumber,
+        result = receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->lastFrameNumber,
             impl->lastPtsUs, impl->lastHdr, impl->lastColorSpace, impl->frameSlot, framesDecoded, stats);
         if (result == 0) result = avcodec_send_packet(impl->codecContext, nullptr);
     }
     if (result < 0 && result != AVERROR_EOF) return result;
-    return receiveFrames(impl, provideSurface, presentFrame, impl->lastFrameNumber,
+    return receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->lastFrameNumber,
         impl->lastPtsUs, impl->lastHdr, impl->lastColorSpace, impl->frameSlot, framesDecoded, stats);
 }
 

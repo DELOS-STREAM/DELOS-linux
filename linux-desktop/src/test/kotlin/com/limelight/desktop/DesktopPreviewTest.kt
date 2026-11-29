@@ -180,7 +180,7 @@ class DesktopPreviewTest {
                             apps = emptyList(),
                             status = "Loading the host's apps timed out. Retry or go back to the PC.",
                             selectedAppId = null,
-                            artwork = null,
+                            artworkByAppId = emptyMap(),
                             loading = false,
                             onSelectApp = {},
                             onLaunch = { _, _ -> },
@@ -220,7 +220,7 @@ class DesktopPreviewTest {
                     Stage {
                         AppsDesktopContent(
                             host = LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.168.0.42")),
-                            apps = apps, status = null, selectedAppId = 41, artwork = null, loading = false,
+                            apps = apps, status = null, selectedAppId = 41, artworkByAppId = emptyMap(), loading = false,
                             onSelectApp = {}, onLaunch = { app, _ -> launched += app.id }, onRetry = {}, onBack = {},
                         )
                     }

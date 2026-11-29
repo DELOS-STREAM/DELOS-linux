@@ -70,7 +70,11 @@ class NativeMoonlightConnection(
                     }
                 }.orEmpty()
                 val selectedRenderer = graphicsSelection?.renderer?.backend?.let {
-                    if (it == VideoRendererBackend.COMPOSE) "compose" else "sdl"
+                    when (it) {
+                        VideoRendererBackend.COMPOSE -> "compose"
+                        VideoRendererBackend.EGL, VideoRendererBackend.DMABUF -> "egl"
+                        else -> "sdl"
+                    }
                 } ?: "compose"
                 log("graphics selection decoder=${selectedApi.ifBlank { if (preferHardwareDecoder) "AUTO hardware" else "software" }} renderer=$selectedRenderer conversion=${graphicsSelection?.conversionPath?.joinToString("->") ?: "not-probed"} status=${graphicsSelection?.eligibility ?: "fallback"}; FFmpeg initialization and measured frames can still reject this candidate")
                 log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "automatic hardware with software fallback" else "software"}; session URL and input keys omitted")

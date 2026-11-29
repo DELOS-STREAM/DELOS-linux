@@ -81,6 +81,9 @@ controller plus keyboard/mouse forwarding. Sunshine authentication, a GoldenEye
 verified. Sustained visible video playback on Intel HD 630 has not been verified;
 BUG-010 remains open. See
 [PORTING.md](PORTING.md) for exact current status and hardware test instructions.
+Preview 22 adds an experimental VA-API NV12-to-EGL/GLES DMA-BUF presentation
+path alongside the Compose fallback; it must be validated on the physical
+Wayland display before it can be treated as a supported streaming path.
 
 On CachyOS/Arch, development builds need JDK 17, CMake, a C/C++ toolchain,
 pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
@@ -88,7 +91,7 @@ pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
 From the repository root, build and run the Linux client with:
 
 ```sh
-./linux-desktop/gradlew test jar --console=plain
+./linux-desktop/gradlew test jar --console=plain --no-daemon --max-workers=2 --offline
 ./linux-desktop/gradlew run --console=plain
 ```
 
@@ -98,10 +101,10 @@ portable app-image directory bundled with a Java runtime, project native
 libraries, CachyOS user launcher installer and SHA-256 sidecar:
 
 ```sh
-./linux-desktop/gradlew writeLinuxTarChecksum --console=plain
+./linux-desktop/gradlew createDistributable writeLinuxTarChecksum --console=plain --no-daemon --max-workers=2 --offline
 cd linux-desktop/build/distributions
-sha256sum -c delos-linux-1.3.3-preview-x86_64.tar.gz.sha256
-tar -xzf delos-linux-1.3.3-preview-x86_64.tar.gz
+sha256sum -c delos-linux-1.3.3-preview-22-x86_64.tar.gz.sha256
+tar -xzf delos-linux-1.3.3-preview-22-x86_64.tar.gz
 cd delos-linux-1.3.3-preview-x86_64
 ./install-user.sh
 ```
@@ -117,13 +120,18 @@ tarball (the script builds a package but does not install it):
 
 ```sh
 ./linux-desktop/package/arch/package-arch.sh
-pacman -Qip linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst
-sha256sum -c linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-18-x86_64.pkg.tar.zst.sha256
+pacman -Qip linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-22-x86_64.pkg.tar.zst
+(cd linux-desktop/build/distributions/arch && sha256sum -c delos-linux-preview-1.3.3.preview-22-x86_64.pkg.tar.zst.sha256)
 ```
 
-When you choose to install it, use `sudo pacman -U <package-file>`; remove it
-with `sudo pacman -R delos-linux-preview`. The package declares SDL2, FFmpeg,
-Opus, libpulse, OpenSSL and libva runtime dependencies.
+Install it with `sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-22-x86_64.pkg.tar.zst`; remove it with `sudo pacman -R delos-linux-preview`. The package declares SDL2, FFmpeg,
+Opus, libpulse, OpenSSL, VA-API, EGL, GLES and libdrm runtime dependencies.
+
+To capture Kotlin, native decoder and JVM fatal-error diagnostics after
+installation, run `/opt/delos-linux-preview/delos-linux-diagnostics.sh`. For
+the 1080p60 graphics inventory and renderer benchmark, run
+`/opt/delos-linux-preview/delos-linux-diagnostics.sh --graphics-diagnostics --size 1920x1080 --fps 60`.
+Logs are stored in `${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs`.
 
 At runtime, the host needs SDL2, FFmpeg (`libavcodec`, `libavutil`,
 `libswscale`), Opus, the PulseAudio client library and OpenSSL. A compatible

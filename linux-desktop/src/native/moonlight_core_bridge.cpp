@@ -3,6 +3,7 @@
 #include "Limelight.h"
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
+#include "egl_dma_buf_renderer.h"
 #include "sdl_video_renderer.h"
 #include <SDL.h>
 
@@ -52,6 +53,7 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
+jmethodID g_video_egl_frame_queued = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
@@ -67,6 +69,7 @@ std::string g_preferred_hardware_api;
 std::string g_session_id = "unassigned";
 std::string g_last_reported_decoder_status;
 std::string g_video_presentation = "compose";
+std::atomic<bool> g_egl_direct_active{false};
 std::atomic<bool> g_first_video_frame_logged{false};
 std::atomic<uint64_t> g_video_packets_received{0};
 std::atomic<uint64_t> g_video_decode_units_submitted{0};
@@ -155,6 +158,20 @@ JNIEnv* callbackEnv(bool& detach) {
 void finishCallback(JNIEnv* env, bool detach) {
     if (env != nullptr && env->ExceptionCheck()) env->ExceptionClear();
     if (detach) g_vm->DetachCurrentThread();
+}
+
+bool submitEglFrame(const AVFrame* frame) {
+    if (g_video_presentation != "egl" || !g_egl_direct_active.load(std::memory_order_acquire) || !DelosEglVideo::submit(frame)) return false;
+    if (g_renderer != nullptr && g_video_egl_frame_queued != nullptr) {
+        bool detach;
+        JNIEnv* env = callbackEnv(detach);
+        if (env != nullptr) {
+            env->CallVoidMethod(g_renderer, g_video_egl_frame_queued);
+            finishCallback(env, detach);
+        }
+    }
+    g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    return true;
 }
 
 void listenerVoid(jmethodID method, jint value) {
@@ -323,7 +340,8 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
         },
         [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
             return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
-        });
+        },
+        [](const AVFrame* frame) { return submitEglFrame(frame); });
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder, g_preferred_hardware_api)) {
         const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
@@ -502,6 +520,10 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
     g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)Z");
+    g_video_egl_frame_queued = env->GetMethodID(rendererClass, "onEglFrameQueued", "()V");
+    // Older/test NativeStreamRenderer implementations do not need direct EGL
+    // presentation. This callback is an optional extension to the renderer ABI.
+    if (g_video_egl_frame_queued == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
@@ -764,7 +786,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     g_session_id = session;
     const char* presentation = std::getenv("DELOS_VIDEO_PRESENTATION");
     g_video_presentation = presentation != nullptr ? presentation : (rendererChoice ? rendererChoice : "compose");
-    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare") {
+    g_egl_direct_active.store(false, std::memory_order_release);
+    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl") {
         std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
         g_video_presentation = "compose";
     }
@@ -834,6 +857,29 @@ Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeRender(JNI
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeSdlVideoPresentation_nativeStop(JNIEnv*, jobject) {
     DelosSdlVideo::stop();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps) {
+    const bool started = DelosEglVideo::start(width, height, fps);
+    g_egl_direct_active.store(started, std::memory_order_release);
+    if (!started && g_video_presentation == "egl")
+        std::fprintf(stderr, "[DELOS EGL] initialization failed; switching future frames to Compose fallback\n");
+    return started ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeRender(JNIEnv*, jobject) {
+    const bool rendered = DelosEglVideo::renderNewest();
+    if (!rendered && g_video_presentation == "egl") {
+        std::fprintf(stderr, "[DELOS EGL] renderer failed; switching future frames to Compose fallback\n");
+        g_egl_direct_active.store(false, std::memory_order_release);
+    }
+    return rendered ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeEglVideoPresentation_nativeStop(JNIEnv*, jobject) {
+    DelosEglVideo::stop();
+    g_egl_direct_active.store(false, std::memory_order_release);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -931,6 +977,7 @@ Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeInventory(JNIEnv*
             }
             report << '\n';
         }
+        report << DelosEglVideo::probe() << '\n';
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
     return env->NewStringUTF(report.str().c_str());

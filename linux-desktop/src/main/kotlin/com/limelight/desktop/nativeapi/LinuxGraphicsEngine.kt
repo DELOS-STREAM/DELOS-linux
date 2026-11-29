@@ -295,6 +295,14 @@ object NativeGraphicsProbe {
                     ) else null
                     renderers += RendererCapability(backend, parsePixelFormats(values["formats"]),
                         accelerated = flags and 0x2L != 0L, vsync = flags and 0x4L != 0L,
+                        surfaceInterop = values["interop"]?.split(',')?.mapNotNull { api ->
+                            when (api.lowercase()) {
+                                "vaapi" -> VideoDecoderBackend.VAAPI
+                                "cuda", "nvdec" -> VideoDecoderBackend.NVDEC
+                                "vulkan" -> VideoDecoderBackend.VULKAN
+                                else -> null
+                            }
+                        }?.toSet().orEmpty(),
                         stable = values["stable"] != "false",
                         initialized = values["initialized"] == "true",
                         stage = when {
@@ -378,8 +386,19 @@ object NativeGraphicsProbe {
     /** Pick only a decoder with a present device; the native decoder still validates init and first-frame output. */
     fun select(inventory: GraphicsInventory, request: GraphicsRequest, allowHardware: Boolean = true): GraphicsBackendPair? {
         val candidates = plan(inventory, request).filter { allowHardware || it.decoder.backend == VideoDecoderBackend.SOFTWARE }
+        // A capability-tested EGL/DMA-BUF NV12 pair is selected for VA-API only
+        // while no performance measurement exists for that direct path. Generic
+        // SDL BGRA upload measurements are not comparable to direct YUV import.
+        // Actual surface export/import is validated per stream and falls back if
+        // it fails; once EGL has a matching measurement normal ranking applies.
+        candidates.firstOrNull { candidate ->
+            candidate.decoder.backend == VideoDecoderBackend.VAAPI && candidate.decoder.deviceAvailable == true &&
+                candidate.renderer.backend == VideoRendererBackend.EGL && candidate.renderer.initialized &&
+                VideoDecoderBackend.VAAPI in candidate.renderer.surfaceInterop && candidate.renderer.measurement == null
+        }?.let { return it }
         return candidates.firstOrNull { candidate ->
-            candidate.renderer.backend == VideoRendererBackend.COMPOSE || candidate.renderer.measurement != null
+            candidate.renderer.backend == VideoRendererBackend.COMPOSE || candidate.renderer.measurement != null ||
+                (candidate.renderer.initialized && candidate.renderer.accelerated)
         }?.takeIf { candidate ->
             candidate.decoder.backend == VideoDecoderBackend.SOFTWARE || candidate.decoder.deviceAvailable == true
         } ?: candidates.firstOrNull { it.decoder.backend == VideoDecoderBackend.SOFTWARE && it.renderer.backend == VideoRendererBackend.COMPOSE }

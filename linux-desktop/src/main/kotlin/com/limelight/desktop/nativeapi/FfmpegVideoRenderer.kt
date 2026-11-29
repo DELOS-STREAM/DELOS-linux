@@ -80,6 +80,7 @@ class FfmpegVideoRenderer(
     private val immutableDiagnosticFrames = java.util.concurrent.atomic.AtomicLong()
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
+    private val eglRenderScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override fun onDecoderStatus(description: String) {
         mutableDecoderStatus.value = description
@@ -152,6 +153,15 @@ class FfmpegVideoRenderer(
     override fun startVideo() {
         running = true
         val presentation = System.getenv("DELOS_VIDEO_PRESENTATION") ?: selectedPresentation
+        if (presentation == "egl") {
+            val startOnUi = Runnable {
+                if (!running) return@Runnable
+                val started = runCatching { NativeEglVideoPresentation.nativeStart(streamWidth, streamHeight, streamFps) }.getOrDefault(false)
+                if (!started) System.err.println("[DELOS EGL] startup failed; native frame delivery is using the Compose fallback")
+            }
+            if (SwingUtilities.isEventDispatchThread()) startOnUi.run() else EventQueue.invokeLater(startOnUi)
+            return
+        }
         if (presentation !in setOf("sdl", "compare")) return
         val startOnUi = Runnable {
             if (!running || sdlTimer != null) return@Runnable
@@ -178,6 +188,21 @@ class FfmpegVideoRenderer(
             sdlTimer?.stop()
             sdlTimer = null
             runCatching { NativeSdlVideoPresentation.nativeStop() }
+            runCatching { NativeEglVideoPresentation.nativeStop() }
+        }
+    }
+
+    /** Called by the decoder callback after a hardware AVFrame reference enters the bounded native queue. */
+    fun onEglFrameQueued() {
+        if (!running || !eglRenderScheduled.compareAndSet(false, true)) return
+        EventQueue.invokeLater {
+            eglRenderScheduled.set(false)
+            if (!running) return@invokeLater
+            val rendered = runCatching { NativeEglVideoPresentation.nativeRender() }.getOrDefault(false)
+            if (!rendered) {
+                System.err.println("[DELOS EGL] presentation failed; the stream will continue on the Compose fallback")
+                runCatching { NativeEglVideoPresentation.nativeStop() }
+            }
         }
     }
 
@@ -191,6 +216,7 @@ class FfmpegVideoRenderer(
             sdlTimer?.stop()
             sdlTimer = null
             runCatching { NativeSdlVideoPresentation.nativeStop() }
+            runCatching { NativeEglVideoPresentation.nativeStop() }
         }
     }
 

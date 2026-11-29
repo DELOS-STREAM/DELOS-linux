@@ -1,5 +1,24 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 22 — experimental direct video presentation
+
+- Added an experimental NV12 VA-API surface export and direct EGL/GLES renderer
+  using DRM PRIME/DMA-BUF and EGLImage. It retains FFmpeg frame references and
+  exported resources through GPU fences, bounds queued frames, preserves aspect
+  ratio and uses fullscreen VSync presentation.
+- Automatic graphics selection can choose the initialized VA-API/EGL DMA-BUF
+  pair. Failed initialization or frame import leaves Compose/BGRA fallback
+  available. The direct path has not yet been physically verified on Wayland.
+- Library artwork now loads progressively for all actual host applications,
+  independent of current focus, using bounded requests and the existing XDG
+  cache/session pause behavior.
+- Added regressions for direct VA-API/EGL selection, EGL rejection fallback and
+  optional JNI renderer callbacks. BUG-010 remains open pending sustained visible
+  gameplay verification.
+- Clean build verification: 124 automated tests passed with no failures,
+  errors or skips. The headless SDL smoke/benchmark used the dummy video driver;
+  this does not verify Wayland panel presentation.
+
 ## Preview 21 — graphics selection and controller navigation
 
 - Fixed the graphics inventory parser so FFmpeg hardware configurations with

@@ -132,4 +132,36 @@ class LinuxGraphicsEngineTest {
         val unavailable = available.copy(decoders = listOf(software, hw.copy(deviceAvailable = false)))
         assertEquals(VideoDecoderBackend.SOFTWARE, NativeGraphicsProbe.select(unavailable, request)?.decoder?.backend)
     }
+
+    @Test fun selectsInitializedVaapiEglDmabufPathAheadOfUnmeasuredComposeFallback() {
+        val vaapi = DecoderCapability(VideoDecoderBackend.VAAPI, setOf("h264"), setOf("high"),
+            hardwareSurfaceFormats = setOf("vaapi"), deviceAvailable = true,
+            stage = CapabilityStage.DEVICE_AVAILABLE, transferFormats = setOf("nv12"))
+        val egl = RendererCapability(VideoRendererBackend.EGL, setOf("nv12"), accelerated = true, vsync = true,
+            surfaceInterop = setOf(VideoDecoderBackend.VAAPI), initialized = true,
+            stage = CapabilityStage.INITIALIZED, implementation = "egl_dmabuf")
+        val compose = RendererCapability(VideoRendererBackend.COMPOSE, setOf("bgra"), accelerated = false,
+            vsync = true, initialized = true, stage = CapabilityStage.INITIALIZED)
+        val inventory = GraphicsInventory("wayland", 60, listOf(60), listOf(software, vaapi), listOf(egl, compose), "")
+        val selected = NativeGraphicsProbe.select(inventory, request)
+        assertEquals(VideoDecoderBackend.VAAPI, selected?.decoder?.backend)
+        assertEquals(VideoRendererBackend.EGL, selected?.renderer?.backend)
+        assertTrue(selected?.conversionPath?.any { it.startsWith("share:") } == true)
+    }
+
+    @Test fun rejectedEglImportPathFallsBackToCompatibleComposeWithoutChangingDecoderCapability() {
+        val vaapi = DecoderCapability(VideoDecoderBackend.VAAPI, setOf("h264"), setOf("high"),
+            hardwareSurfaceFormats = setOf("vaapi"), deviceAvailable = true,
+            stage = CapabilityStage.DEVICE_AVAILABLE, transferFormats = setOf("nv12"))
+        val rejectedEgl = RendererCapability(VideoRendererBackend.EGL, setOf("nv12"), accelerated = true,
+            vsync = true, surfaceInterop = setOf(VideoDecoderBackend.VAAPI),
+            stage = CapabilityStage.REJECTED, rejectionReason = "EGL import failed")
+        val compose = RendererCapability(VideoRendererBackend.COMPOSE, setOf("bgra"), accelerated = false,
+            vsync = true, initialized = true, stage = CapabilityStage.INITIALIZED)
+        val inventory = GraphicsInventory("wayland", 60, listOf(60), listOf(software, vaapi), listOf(rejectedEgl, compose), "")
+        val selected = NativeGraphicsProbe.select(inventory, request)
+        assertEquals(VideoDecoderBackend.VAAPI, selected?.decoder?.backend)
+        assertEquals(VideoRendererBackend.COMPOSE, selected?.renderer?.backend)
+        assertTrue(inventory.renderers.single { it.backend == VideoRendererBackend.EGL }.rejectionReason!!.contains("EGL import"))
+    }
 }
