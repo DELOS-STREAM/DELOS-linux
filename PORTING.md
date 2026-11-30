@@ -38,16 +38,17 @@ smoke rendered 24/24 frames. The extracted tarball smoke verified `bin/java`,
 `lib/jexec` and `lib/jspawnhelper` as executable, launched a real
 `ProcessBuilder` child, and tested both app-image-root and installed-bin
 diagnostic launcher locations. The Arch package built successfully. Embedded
-Moonlight worker SHA-256 matches the current compiled worker
-(`d41f929caf239865f8c87364735ec036fdbe3e826af1058acf20f1ab6d8a8908`) and
-embedded native core bridge matches its build output
+Moonlight worker SHA-256 matches the known-good Preview 24 worker
+(`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`) restored
+from the checksum-verified Preview 24 package, avoiding an unverified worker
+variant. The embedded native core bridge matches its build output
 (`4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`).
 
 Preview 25 release artifact SHA-256 values:
 
-- Tarball: `99927ad051612223f46dcf0e66469243ac7659d31f91cc97c5a7560e26178785`
+- Tarball: `1cfc7f396ef21073c50dcb819c1d9a9bec1d91885b14dff770533d9f05ee6440`
 - Moonlight Qt corresponding source: `e15dc9274272df98f05fe327d83cd5612e37546ff391846160a7553dbfb19a26`
-- Arch package: `9e93d9f5968533962726f260766275d9bc97484d684c525179ec0a8adf0f51b4`
+- Arch package: `1b5b8fb9fecc77b3716f817d2c2a83012014cfcc944051caa636ce1dc964a024`
 
 All three checksum sidecars verified. Preview 24 tarball and package were
 preserved. The first Compose frame timing target is instrumented but has not
