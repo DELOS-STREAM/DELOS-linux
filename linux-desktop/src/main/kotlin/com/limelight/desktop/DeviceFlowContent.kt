@@ -203,6 +203,8 @@ fun SettingsDesktopContent(
                         SettingRow("Codec", settings.codec.name) { onChange(settings.copy(codec = if (settings.codec == com.limelight.desktop.storage.LinuxVideoCodec.H264) com.limelight.desktop.storage.LinuxVideoCodec.HEVC else com.limelight.desktop.storage.LinuxVideoCodec.H264)) }
                         SettingRow("Decoder", if (settings.decoder == com.limelight.desktop.storage.LinuxDecoderPreference.AUTO) "Automatic" else "Software") { onChange(settings.copy(decoder = if (settings.decoder == com.limelight.desktop.storage.LinuxDecoderPreference.AUTO) com.limelight.desktop.storage.LinuxDecoderPreference.SOFTWARE else com.limelight.desktop.storage.LinuxDecoderPreference.AUTO)) }
                         BasicText("Automatic decoding prefers a compatible hardware path and falls back to software when initialization fails.", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
+                        SettingRow("Frame pacing", if (settings.framePacing) "On" else "Off") { onChange(settings.copy(framePacing = !settings.framePacing)) }
+                        BasicText("Matches Moonlight's default (Off). Enable when the display refresh rate differs from the stream frame rate.", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
                     }
                     "Display" -> {
                         SettingsSection("WINDOW", "Display behavior")

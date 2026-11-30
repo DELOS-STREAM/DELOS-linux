@@ -59,6 +59,18 @@ class MoonlightQtWorkerTest {
         assertTrue(config.contains("windowmode=0"))
     }
 
+    @Test
+    fun framePacingPreferenceMatchesWorkerCliAndProfile() {
+        val request = request().copy(settings = LinuxDesktopSettings(framePacing = true))
+        val worker = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs"))
+        val command = worker.command(Path.of("/tmp/moonlight"), request)
+        val profile = worker.createQSettingsProfile(request)
+
+        assertTrue(command.contains("--frame-pacing"))
+        assertFalse(command.contains("--no-frame-pacing"))
+        assertTrue(profile.contains("framepacing=true"))
+    }
+
     private fun request(): MoonlightQtWorker.Request {
         val identity = LinuxClientIdentity(temp.resolve("identity"))
         val host = LinuxDiscoveredHost(

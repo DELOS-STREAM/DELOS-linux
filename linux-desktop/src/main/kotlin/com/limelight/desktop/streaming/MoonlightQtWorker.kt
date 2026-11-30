@@ -92,7 +92,9 @@ class MoonlightQtWorker(
         addAll(listOf("--video-codec", if (request.settings.codec.name == "H264") "H.264" else "HEVC"))
         addAll(listOf("--video-decoder", if (request.settings.decoder.name == "SOFTWARE") "software" else "auto"))
         addAll(listOf("--audio-config", when (request.settings.audioChannels) { 2 -> "stereo"; 6 -> "5.1-surround"; 8 -> "7.1-surround"; else -> error("Unsupported Moonlight audio channel count") }))
-        addAll(listOf("--delos-worker", "--vsync", "--no-frame-pacing", "--no-hdr"))
+        addAll(listOf("--delos-worker", "--vsync"))
+        add(if (request.settings.framePacing) "--frame-pacing" else "--no-frame-pacing")
+        add("--no-hdr")
     }
 
     private fun resolveExecutable(requested: Path): Path {
@@ -125,7 +127,7 @@ class MoonlightQtWorker(
             appendLine("bitrate=${request.settings.bitrateKbps}")
             appendLine("hdr=false")
             appendLine("vsync=true")
-            appendLine("framepacing=false")
+            appendLine("framepacing=${request.settings.framePacing}")
             appendLine("quitAppAfter=false")
             appendLine("windowmode=${if (request.settings.fullscreen) 2 else 0}")
             appendLine()

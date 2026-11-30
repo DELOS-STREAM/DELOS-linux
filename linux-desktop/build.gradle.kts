@@ -200,7 +200,9 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val linuxTarball = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-24-x86_64.tar.gz")
+val previewVersion = "25"
+val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
+val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchive = layout.buildDirectory.file("distributions/moonlight-qt-v6.2.0-delos-worker-source.tar.gz")
 val packageMoonlightWorkerSource = tasks.register<Tar>("packageMoonlightWorkerSource") {
     from("native/moonlight-qt") {
@@ -215,28 +217,60 @@ val packageMoonlightWorkerSource = tasks.register<Tar>("packageMoonlightWorkerSo
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 }
-val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
+val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
+    inputs.file("package/linux/delos-linux-preview.sh")
+    inputs.file("package/linux/delos-linux-diagnostics.sh")
+    outputs.file(linuxAppImage.map { it.file("bin/delos-linux-preview") })
+    doLast {
+        val appRoot = linuxAppImage.get().asFile
+        val runtimeBin = appRoot.resolve("lib/runtime/bin")
+        val javaSource = file("${System.getProperty("java.home")}/bin/java")
+        check(javaSource.isFile) { "Build JDK java executable not found: $javaSource" }
+        runtimeBin.mkdirs()
+        javaSource.copyTo(runtimeBin.resolve("java"), overwrite = true)
+        runtimeBin.resolve("java").setExecutable(true, false)
+        appRoot.resolve("bin/delos-linux-preview").apply {
+            writeBytes(file("package/linux/delos-linux-preview.sh").readBytes())
+            setExecutable(true, false)
+        }
+        appRoot.resolve("delos-linux-diagnostics.sh").apply {
+            writeBytes(file("package/linux/delos-linux-diagnostics.sh").readBytes())
+            setExecutable(true, false)
+        }
+    }
+}
+val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
+    dependsOn(prepareLinuxLauncher)
     inputs.property("executableFileMode", "0755-bin-runtime-installer")
     from(linuxAppImage)
-    from("package/linux")
-    into("delos-linux-1.3.3-preview-24-x86_64")
-    archiveFileName.set("delos-linux-1.3.3-preview-24-x86_64.tar.gz")
+    from("package/linux") {
+        // The app-image already receives the executable diagnostic launcher in
+        // prepareLinuxLauncher; do not add a second copy at the same archive path.
+        exclude("delos-linux-diagnostics.sh")
+    }
+    into(previewDirectoryName)
+    archiveFileName.set("$previewDirectoryName.tar.gz")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     compression = Compression.GZIP
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
     eachFile {
-        if (name.endsWith(".sh") || path.startsWith("bin/") || path.contains("/bin/")) {
+        if (name.endsWith(".sh") || path.startsWith("bin/") || path.contains("/bin/") ||
+            name == "jspawnhelper" || name == "jexec") {
             permissions { unix("0755") }
         }
     }
+}
+tasks.register<Exec>("packagedRuntimeSmoke") {
+    dependsOn(packageLinuxTar)
+    commandLine("bash", "package/linux/smoke-packaged-runtime.sh", linuxTarball.get().asFile.absolutePath)
 }
 tasks.register("writeLinuxTarChecksum") {
     dependsOn(packageLinuxTar, packageMoonlightWorkerSource)
     inputs.file(linuxTarball)
     inputs.file(moonlightWorkerSourceArchive)
-    val checksumFile = layout.buildDirectory.file("distributions/delos-linux-1.3.3-preview-24-x86_64.tar.gz.sha256")
+    val checksumFile = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz.sha256")
     val sourceChecksumFile = layout.buildDirectory.file("distributions/moonlight-qt-v6.2.0-delos-worker-source.tar.gz.sha256")
     outputs.file(checksumFile)
     outputs.file(sourceChecksumFile)

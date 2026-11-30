@@ -3,7 +3,7 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-24-x86_64.tar.gz"}
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-25-x86_64.tar.gz"}
 archive=$(realpath -- "$archive")
 checksum_file="$archive.sha256"
 source_archive="$repo_root/linux-desktop/build/distributions/moonlight-qt-v6.2.0-delos-worker-source.tar.gz"

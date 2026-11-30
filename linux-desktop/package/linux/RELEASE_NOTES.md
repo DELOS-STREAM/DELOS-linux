@@ -1,5 +1,48 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 25 — runtime packaging and startup readiness
+
+- Preview 24 physical playback on the CachyOS Intel HD 630 / KDE Wayland test
+  system measured incoming and decoded video at 59.06 FPS, rendering at 57.81
+  FPS, 0.00% network frame loss, 0.10% jitter frame loss, 1 ms average network
+  latency, 0.22 ms average frame queue delay and 2.68 ms average render time.
+  VA-API hardware decoding and EGL/GLES presentation were confirmed. These
+  results apply to that tested setup, not all hardware.
+- The bundled Java runtime's `bin/java`, `lib/jspawnhelper` and `lib/jexec`
+  retain executable permissions through the tarball and Arch package. A
+  packaged-runtime smoke test starts a child process through `ProcessBuilder`
+  after extracting the distribution.
+- The app launcher invokes bundled Java directly instead of the JDK jpackage
+  native launcher. The available SIGABRT stack identified
+  `__cxa_pure_virtual` in `Logger::log` from `libapplauncher.so` during native
+  launcher teardown. The packaged ProcessBuilder smoke checks that the launcher
+  teardown diagnostic does not occur on this path.
+- Normal startup skips legacy native graphics probes when the bundled
+  Moonlight worker is selected. Explicit `--graphics-diagnostics` and
+  `--graphics-benchmark` remain available; `DELOS_STREAM_ENGINE=native` keeps
+  the experimental native engine diagnostics.
+- The diagnostic launcher resolves both app-image and installed `bin/`
+  layouts. Frame pacing is persisted and passed consistently using Moonlight's
+  `--frame-pacing` / `--no-frame-pacing` argument and profile setting. It
+  defaults Off, matching Moonlight Qt.
+- Startup logs include JVM entry, Compose launch and first-frame callback
+  timing, with an explicit five-second target result. A Compose callback does
+  not prove compositor presentation.
+
+Preview 24 remains the rollback baseline. Physical testing of Preview 25 is
+still required. Preview 25 verification completed: 129 tests passed with zero
+failures/errors/skips; SDL dummy video drew 24/24 frames; package extraction,
+executable modes, ProcessBuilder launch, and both diagnostic script locations
+passed. The Moonlight worker and native bridges embedded in the package match
+the build outputs. Install manually with:
+
+```sh
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-25-x86_64.pkg.tar.zst
+```
+
+SHA-256 sidecars are provided beside the tarball, Arch package and Moonlight Qt
+corresponding-source archive.
+
 ## Preview 24 — bundled DELOS-owned streaming worker and Android library polish
 
 - The default DELOS game-launch path now starts a bundled, internally managed

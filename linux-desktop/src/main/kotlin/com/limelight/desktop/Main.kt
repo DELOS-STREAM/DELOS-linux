@@ -74,6 +74,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 private fun workerFailureMessage(logFile: Path): String? = runCatching {
     if (!Files.isRegularFile(logFile)) return@runCatching null
@@ -139,6 +140,26 @@ data class DesktopOptions(
 }
 
 fun main(args: Array<String>) {
+    val processStartNanos = System.nanoTime()
+    fun startupTiming(stage: String) {
+        val elapsedMs = (System.nanoTime() - processStartNanos) / 1_000_000
+        val firstFrameStatus = if (stage == "first Compose frame callback") {
+            "; interactive target <5000ms ${if (elapsedMs < 5_000) "met" else "missed"}"
+        } else ""
+        System.err.println("[DELOS startup] $stage at ${elapsedMs}ms$firstFrameStatus")
+    }
+    startupTiming("JVM entered MainKt")
+    if ("--process-builder-smoke" in args) {
+        val process = ProcessBuilder("/bin/sh", "-c", "printf 'child-process-ok\\n'")
+            .redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        val status = process.waitFor()
+        check(status == 0 && output.trim() == "child-process-ok") {
+            "ProcessBuilder smoke failed: exit=$status output=${output.trim()}"
+        }
+        println("PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully")
+        return
+    }
     if ("--bundle-smoke" in args) {
         check(NativeMoonlightCore.loadBundled()) { "Bundled DELOS Moonlight libraries failed to load from the XDG cache" }
         check(SdlController.initializeBundled()) { "Bundled SDL controller adapter failed to load or initialize" }
@@ -259,7 +280,12 @@ fun main(args: Array<String>) {
         return
     }
     var options = DesktopOptions.parse(args)
-    System.err.println("[DELOS graphics] ${LinuxGraphicsDiagnostics.report().replace("\n", "; ")}")
+    val streamEngine = System.getenv("DELOS_STREAM_ENGINE") ?: "moonlight-qt-worker"
+    if (streamEngine == "native") {
+        System.err.println("[DELOS graphics] ${LinuxGraphicsDiagnostics.report().replace("\n", "; ")}")
+    } else {
+        System.err.println("[DELOS graphics] legacy graphics probes skipped for bundled streaming worker (DELOS_STREAM_ENGINE=$streamEngine)")
+    }
     if (options.render == null) {
         val store = LinuxProfileStore()
         if (store.profiles().current == null) store.create("Player")
@@ -287,8 +313,10 @@ fun main(args: Array<String>) {
     check(!java.awt.GraphicsEnvironment.isHeadless()) {
         "No graphical session is available. Run from a terminal in KDE Plasma, or use --render FILE.png."
     }
+    startupTiming("launching Compose application")
     application {
         val firstFrame = remember { CompletableDeferred<Unit>() }
+        val firstFrameLogged = remember { AtomicBoolean(false) }
         var closeRequest by remember { mutableIntStateOf(0) }
         val desktopSettingsStore = remember { LinuxDesktopSettingsStore() }
         val state = rememberWindowState(width = options.width.dp, height = options.height.dp,
@@ -307,7 +335,10 @@ fun main(args: Array<String>) {
             },
         ) {
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
-                onFrame = { firstFrame.complete(Unit) },
+                onFrame = {
+                    firstFrame.complete(Unit)
+                    if (firstFrameLogged.compareAndSet(false, true)) startupTiming("first Compose frame callback")
+                },
                 onFullscreenChange = ::setFullscreen,
                 onExternalStreamWindowVisibility = { state.isMinimized = it },
                 onExit = { exitApplication() },

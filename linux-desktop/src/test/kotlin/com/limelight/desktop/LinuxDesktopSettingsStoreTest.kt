@@ -20,7 +20,7 @@ class LinuxDesktopSettingsStoreTest {
             val expected = LinuxDesktopSettings(
                 width = 3840, height = 2160, framesPerSecond = 120, bitrateKbps = 50_000,
                 codec = LinuxVideoCodec.HEVC, decoder = LinuxDecoderPreference.AUTO,
-                audioChannels = 6, fullscreen = true,
+                audioChannels = 6, fullscreen = true, framePacing = true,
             )
             store.save(expected)
             assertEquals(expected, store.load())
@@ -48,6 +48,7 @@ class LinuxDesktopSettingsStoreTest {
             assertEquals(LinuxVideoCodec.H264, loaded.codec)
             assertEquals(2, loaded.audioChannels)
             assertTrue(loaded.fullscreen, "Missing fullscreen preference defaults to fullscreen")
+            assertFalse(loaded.framePacing, "Frame pacing defaults to Moonlight's default-off behavior")
             Files.writeString(root.resolve("desktop.properties"), "version=1\nfullscreen=false\n")
             assertFalse(store.load().fullscreen, "An explicit version 1 windowed preference is preserved")
             store.save(loaded.copy(fullscreen = false))

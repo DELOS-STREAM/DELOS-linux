@@ -25,6 +25,7 @@ data class LinuxDesktopSettings(
     val decoder: LinuxDecoderPreference = LinuxDecoderPreference.AUTO,
     val audioChannels: Int = 2,
     val fullscreen: Boolean = true,
+    val framePacing: Boolean = false,
 ) {
     fun streamRequest() = LinuxStreamRequest(
         width = width, height = height, framesPerSecond = framesPerSecond,
@@ -50,7 +51,7 @@ class LinuxDesktopSettingsStore(
         if (!Files.isRegularFile(file)) return@synchronized LinuxDesktopSettings()
         val values = Properties().also { props -> Files.newInputStream(file).use(props::load) }
         val version = values.getProperty("version")?.toIntOrNull()
-        require(version in setOf(1, 2, 3)) { "Unsupported DELOS desktop settings version" }
+        require(version in setOf(1, 2, 3, 4)) { "Unsupported DELOS desktop settings version" }
         fun integer(key: String, default: Int, range: IntRange) =
             (values.getProperty(key)?.toIntOrNull() ?: default).coerceIn(range)
         fun <T : Enum<T>> choice(key: String, options: Array<T>, default: T) =
@@ -70,13 +71,14 @@ class LinuxDesktopSettingsStore(
             // Preserve an explicit version 1 windowed choice; new or missing values
             // use the TV-friendly fullscreen default.
             fullscreen = values.getProperty("fullscreen")?.toBooleanStrictOrNull() ?: true,
+            framePacing = values.getProperty("framePacing")?.toBooleanStrictOrNull() ?: false,
         )
     }
 
     fun save(settings: LinuxDesktopSettings) = synchronized(lock) {
         settings.streamRequest()
         val values = Properties().apply {
-            setProperty("version", "3")
+            setProperty("version", "4")
             setProperty("width", settings.width.toString())
             setProperty("height", settings.height.toString())
             setProperty("fps", settings.framesPerSecond.toString())
@@ -85,6 +87,7 @@ class LinuxDesktopSettingsStore(
             setProperty("decoder", settings.decoder.name)
             setProperty("audioChannels", settings.audioChannels.toString())
             setProperty("fullscreen", settings.fullscreen.toString())
+            setProperty("framePacing", settings.framePacing.toString())
         }
         Files.createDirectories(directory)
         runCatching { Files.setPosixFilePermissions(directory, DIRECTORY_PERMISSIONS) }

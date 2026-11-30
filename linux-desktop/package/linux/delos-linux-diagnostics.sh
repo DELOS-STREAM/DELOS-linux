@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_dir=$(cd -- "$(dirname -- "$0")" && pwd)
-app="$app_dir/bin/delos-linux-preview"
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+if [[ -x "$script_dir/delos-linux-preview" ]]; then
+    app="$script_dir/delos-linux-preview"
+elif [[ -x "$script_dir/bin/delos-linux-preview" ]]; then
+    app="$script_dir/bin/delos-linux-preview"
+elif [[ -x "$script_dir/../bin/delos-linux-preview" ]]; then
+    app="$script_dir/../bin/delos-linux-preview"
+else
+    app="$script_dir/bin/delos-linux-preview"
+fi
+app=$(realpath -- "$app")
 if [[ ! -x "$app" ]]; then
     printf 'DELOS launcher not found or not executable: %s\n' "$app" >&2
     exit 127

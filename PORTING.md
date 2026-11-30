@@ -1,5 +1,72 @@
 # DELOS native Linux port
 
+## Preview 25 — release preparation (2026-11-30)
+
+Preview 24 has now been physically tested on the CachyOS Intel HD 630 / KDE
+Wayland machine. Reported gameplay measurements: incoming 59.06 FPS, decoded
+59.06 FPS, rendered 57.81 FPS, network frame loss 0.00%, jitter frame loss
+0.10%, average network latency 1 ms, average queue delay 0.22 ms and average
+render time 2.68 ms. VA-API decoding and EGL/GLES rendering were physically
+confirmed for that system. This does not establish compatibility on other GPUs
+or display servers.
+
+Preview 25 release fixes: a DELOS shell launcher invokes the bundled JDK Java
+executable directly, avoiding the JDK jpackage native launcher. The available
+core-dump stack attributed the reported pure-virtual abort to
+`__cxa_pure_virtual` called by `Logger::log` from `libapplauncher.so` during
+native launcher teardown. The distribution copies the Java executable into
+the runtime and its extracted-package `ProcessBuilder` smoke successfully
+started a child through `lib/jspawnhelper`; no pure-virtual/terminate message
+was emitted. Tar packaging explicitly preserves execute permission for
+`java`, `jspawnhelper`, `jexec` and launchers; the Arch package repeats the mode
+fix and was inspected to confirm all three runtime files are mode 0755.
+
+Normal startup now skips legacy renderer discovery/benchmarks for the bundled
+Moonlight worker, while explicit graphics diagnostics and the experimental
+`DELOS_STREAM_ENGINE=native` path retain them. The diagnostics launcher supports
+both app-image and installed `bin/` locations. Frame pacing is stored as a
+preference, defaults Off (matching Moonlight Qt), and is sent identically in the
+worker command and QSettings profile. Startup diagnostics report JVM entry,
+Compose launch and first Compose frame callback against a five-second target;
+the callback is not proof of compositor presentation.
+
+Verification: the single capped offline build forced the regression suite,
+JAR, distribution and package smoke to run while excluding
+`buildMoonlightQtWorker`, `buildNativeAdapters` and source re-archiving. It
+completed with 129 tests, zero failures/errors/skips; the SDL dummy-driver
+smoke rendered 24/24 frames. The extracted tarball smoke verified `bin/java`,
+`lib/jexec` and `lib/jspawnhelper` as executable, launched a real
+`ProcessBuilder` child, and tested both app-image-root and installed-bin
+diagnostic launcher locations. The Arch package built successfully. Embedded
+Moonlight worker SHA-256 matches the current compiled worker
+(`d41f929caf239865f8c87364735ec036fdbe3e826af1058acf20f1ab6d8a8908`) and
+embedded native core bridge matches its build output
+(`4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`).
+
+Preview 25 release artifact SHA-256 values:
+
+- Tarball: `99927ad051612223f46dcf0e66469243ac7659d31f91cc97c5a7560e26178785`
+- Moonlight Qt corresponding source: `e15dc9274272df98f05fe327d83cd5612e37546ff391846160a7553dbfb19a26`
+- Arch package: `9e93d9f5968533962726f260766275d9bc97484d684c525179ec0a8adf0f51b4`
+
+All three checksum sidecars verified. Preview 24 tarball and package were
+preserved. The first Compose frame timing target is instrumented but has not
+been measured in a physical graphical session. Preview 25 itself still needs
+manual installation/testing. No remote push was performed.
+
+Release repository audit: `origin` still points to the Android repository and
+`linux` to the official Linux repository; neither was contacted or pushed.
+Tracked-file/history scans for private-key headers and common Git/API tokens
+found no embedded credential. The one matching historical commit is the
+Moonlight worker test, which generates its client identity under a JUnit temp
+directory and asserts serialized PEM markers; no real private key is stored.
+The tracked `tools/metadata-worker/set-secrets.ps1` is an uploader that reads
+environment variables or ignored `local.properties`; it contains no values.
+No private key/certificate/config files or native/release build outputs are
+tracked; `gradle/wrapper/gradle-wrapper.jar` is the intentional Gradle wrapper.
+Moonlight Qt v6.2.0 and recursively pinned source, its GPL-3.0 license,
+provenance and DELOS patch are included in the corresponding-source archive.
+
 ## Preview 24 — DELOS-owned Moonlight worker integration (2026-11-30)
 
 Changed the default launch route from DELOS's experimental native renderer to
