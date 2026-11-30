@@ -29,9 +29,10 @@ an Android SDK dependency in the desktop build.
   host metadata, a selected-artwork background that crossfades and blurs, and a
   horizontal cover shelf using the shared 300×450 and first-wide cover geometry.
 - Focused covers animate with the DELOS palette's primary accent ring and lift;
-  the live RUNNING/HDR markers, Xbox A launch prompt, keyboard navigation and
-  host app identifiers remain visible. Selecting a profile from the home header
-  applies that profile's persisted appearance.
+  RUNNING status, Xbox A launch prompt and keyboard navigation remain visible.
+  Raw GameStream IDs and redundant HDR/technical metadata have been removed from
+  library cards. Selected artwork is more visible and the title-to-shelf gap is
+  reduced. Selecting a profile from the home header applies its saved theme.
 - Settings use Android's Stream, Display, Audio, Controls, Appearance, Covers,
   Devices and About categories. Only Linux capabilities that currently exist
   are exposed as controls; provider and device features still missing on Linux

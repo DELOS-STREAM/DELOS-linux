@@ -332,10 +332,10 @@ fun AppsDesktopContent(
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         if (selectedImage != null) {
             Crossfade(selectedImage, animationSpec = tween(if (reducedMotion) 0 else 480), label = "selectedGameHero") { image ->
-                Image(image, "${selected.name} selected game background", Modifier.fillMaxSize().blur(30.px).graphicsLayer { alpha = .25f }, contentScale = ContentScale.Crop)
+                Image(image, "${selected.name} selected game background", Modifier.fillMaxSize().blur(30.px).graphicsLayer { alpha = .42f }, contentScale = ContentScale.Crop)
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .28f), .42f to colors.bg.copy(alpha = .74f), 1f to colors.bg)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .22f), .42f to colors.bg.copy(alpha = .56f), 1f to colors.bg)))
         Box(Modifier.fillMaxSize().drawBehind {
             drawRect(Brush.radialGradient(0f to hsl(hue, 78f, 32f, .24f), 1f to Color.Transparent,
                 center = androidx.compose.ui.geometry.Offset(size.width * .34f, size.height * .28f), radius = size.width * .72f))
@@ -347,16 +347,13 @@ fun AppsDesktopContent(
                 Spacer(Modifier.weight(1f))
                 BasicText("${apps.size} GAMES", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx, fontWeight = FontWeight.SemiBold))
             }
-            Spacer(Modifier.height(76.px))
+            Spacer(Modifier.height(34.px))
             if (selected != null) {
                 Column(Modifier.fillMaxWidth(.74f).padding(start = 24.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
-                        if (selected.id == runningAppId || (runningAppUuid.isNotBlank() && selected.uuid == runningAppUuid)) HomeBadge("RUNNING", colors.accent2)
-                        if (selected.hdr) HomeBadge("HDR", colors.accent3)
+                    if (selected.id == runningAppId || (runningAppUuid.isNotBlank() && selected.uuid == runningAppUuid)) {
+                        HomeBadge("RUNNING", colors.accent2)
                     }
                     BasicText(selected.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx, lineHeight = 1.1.em), maxLines = 2)
-                    BasicText("${host.displayName}  ·  GameStream app ${selected.id}${if (selected.hdr) "  ·  HDR" else ""}",
-                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
                 }
             } else if (loading) FlowMessage("Verifying the paired PC and loading its library…")
             else if (apps.isEmpty()) FlowHeading("GAME LIBRARY", host.name)
@@ -521,9 +518,6 @@ private fun GameLibraryTile(
             Box(Modifier.align(Alignment.TopStart).padding(12.px).clip(RoundedCornerShape(8.dp)).background(colors.accent).padding(horizontal = 10.px, vertical = 5.px)) {
                 BasicText("RUNNING", style = TextStyle(color = colors.bg, fontFamily = Figtree, fontSize = 12.tpx, fontWeight = FontWeight.Bold))
             }
-        }
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 14.px, vertical = 8.px)) {
-            BasicText("APP ${app.id}${if (app.hdr) "  ·  HDR" else ""}", style = TextStyle(color = Color.White.copy(alpha = .9f), fontFamily = Figtree, fontSize = 13.tpx, fontWeight = FontWeight.SemiBold))
         }
     }
 }
