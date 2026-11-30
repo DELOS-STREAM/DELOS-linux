@@ -25,7 +25,8 @@ class MoonlightQtWorkerTest {
             .command(Path.of("/tmp/moonlight"), request)
 
         assertEquals("/tmp/moonlight", command.first())
-        assertTrue(command.containsAll(listOf("stream", "192.0.2.10", "GoldenEye 007", "--resolution", "1920x1080", "--fps", "60", "--bitrate", "20000", "--display-mode", "fullscreen", "--video-codec", "H.264", "--video-decoder", "auto", "--audio-config", "stereo", "--quit-after", "--vsync", "--no-frame-pacing", "--no-hdr")))
+        assertTrue(command.containsAll(listOf("stream", "192.0.2.10", "GoldenEye 007", "--resolution", "1920x1080", "--fps", "60", "--bitrate", "20000", "--display-mode", "fullscreen", "--video-codec", "H.264", "--video-decoder", "auto", "--audio-config", "stereo", "--delos-worker", "--vsync", "--no-frame-pacing", "--no-hdr")))
+        assertFalse("normal disconnect must leave the remote game running", command.contains("--quit-after"))
         assertFalse(command.any { it.contains("PRIVATE KEY", ignoreCase = true) || it == request.identity.uniqueId })
     }
 
@@ -44,6 +45,7 @@ class MoonlightQtWorkerTest {
         assertTrue(config.contains("certificate=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
         assertTrue(config.contains("key=@ByteArray(-----BEGIN PRIVATE KEY-----\\n"))
         assertTrue(config.contains("1\\srvcert=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
+        assertTrue(config.contains("quitAppAfter=false"))
     }
 
     @Test

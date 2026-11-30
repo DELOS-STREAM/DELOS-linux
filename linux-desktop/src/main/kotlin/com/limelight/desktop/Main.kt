@@ -45,6 +45,11 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import org.jetbrains.skia.Image
 import java.nio.file.Path
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption.READ
 import kotlin.io.path.writeBytes
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -69,6 +74,24 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
 import java.util.concurrent.atomic.AtomicReference
+
+private fun workerFailureMessage(logFile: Path): String? = runCatching {
+    if (!Files.isRegularFile(logFile)) return@runCatching null
+    val size = Files.size(logFile)
+    val offset = (size - MAX_WORKER_LOG_TAIL_BYTES).coerceAtLeast(0)
+    val buffer = ByteBuffer.allocate((size - offset).toInt())
+    FileChannel.open(logFile, READ).use { channel ->
+        channel.position(offset)
+        while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
+    }
+    buffer.flip()
+    val text = StandardCharsets.UTF_8.decode(buffer).toString()
+    Regex("DELOS_STREAM_ERROR:([^\\r\\n\\\"]+)").findAll(text).lastOrNull()?.groupValues?.get(1)
+        ?.replace(Regex("[\\p{Cntrl}]+"), " ")?.trim()?.take(MAX_WORKER_ERROR_LENGTH)
+}.getOrNull()
+
+private const val MAX_WORKER_LOG_TAIL_BYTES = 1024 * 1024L
+private const val MAX_WORKER_ERROR_LENGTH = 500
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
@@ -801,35 +824,65 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                             System.err.println("[DELOS stream ${java.time.Instant.now()}] rejecting duplicate app activation while the current launch/session is active")
                             return@AppsDesktopContent
                         }
-                        if (System.getenv("DELOS_STREAM_ENGINE") == "moonlight-qt") {
+                        if (System.getenv("DELOS_STREAM_ENGINE") != "native") {
                             val settings = streamSettings
-                            val worker = MoonlightQtWorker()
-                            streamStatus.value = "Starting ${app.name} with the Moonlight native streaming session…"
+                            selectedAppId = app.id
+                            streamStatus.value = "Starting ${app.name}…"
                             appMessage = null
                             screen = DesktopScreen.STREAM
                             streamJob = coroutineScope.launch {
                                 var processSession: MoonlightQtWorker.Session? = null
                                 try {
-                                    System.err.println("[DELOS stream] experimental Moonlight Qt worker requested for appId=${app.id} name=${app.name}")
+                                    val worker = MoonlightQtWorker()
+                                    System.err.println("[DELOS stream] bundled native session requested for appId=${app.id} name=${app.name}")
                                     if (!withContext(IO) { discovery.stopAndAwaitProbes() }) {
                                         error("Host discovery probes did not stop before worker startup")
                                     }
                                     hostArtworkCoordinator.pauseForSession(host.key)
                                     val certificate = checkNotNull(hostCertificates.load(host)) { "The paired host certificate is unavailable" }
+                                    withContext(IO) {
+                                        LinuxGameStreamTransport(
+                                            host.addresses.first(), host.port, LinuxClientIdentity(),
+                                            pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
+                                        ).use { transport ->
+                                            val serverInfo = transport.serverInfo()
+                                            check(transport.extractXmlString(serverInfo, "PairStatus", true) == "1") {
+                                                "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
+                                            }
+                                            val serverState = transport.extractXmlString(serverInfo, "state", false).orEmpty()
+                                            val currentGameId = transport.currentGameId(serverInfo)
+                                            val currentGameUuid = transport.currentGameUuid(serverInfo)
+                                            val alreadySelected = currentGameId == app.id ||
+                                                (currentGameUuid.isNotBlank() && app.uuid.isNotBlank() && currentGameUuid.equals(app.uuid, ignoreCase = true))
+                                            System.err.println("[DELOS stream] worker session preflight: host state=$serverState currentgame=$currentGameId currentgameuuid=${currentGameUuid.ifBlank { "<missing>" }} selected appId=${app.id} selected appuuid=${app.uuid.ifBlank { "<missing>" }}")
+                                            if (serverState.endsWith("_SERVER_BUSY") && !alreadySelected) {
+                                                if (existingGameAction == LinuxGameStreamTransport.ExistingGameAction.ASK) {
+                                                    throw LinuxGameStreamTransport.ExistingGameConflictException(currentGameId, currentGameUuid, serverState)
+                                                }
+                                                transport.quitGame()
+                                            }
+                                        }
+                                    }
                                     processSession = withContext(IO) {
                                         worker.start(MoonlightQtWorker.Request(host, app, certificate, LinuxClientIdentity(), settings))
                                     }
                                     check(moonlightWorkerSession.compareAndSet(null, processSession)) { "A Moonlight worker session is already active" }
-                                    System.err.println("[DELOS stream] Moonlight Qt native worker started; log=${processSession.logFile}")
-                                    streamStatus.value = "Connecting to ${host.displayName} with Moonlight…"
-                                    onExternalStreamWindowVisibility(true)
+                                    System.err.println("[DELOS stream] bundled native session started; log=${processSession.logFile}")
+                                    streamStatus.value = "Connecting to ${host.displayName}…"
                                     val exitCode = withContext(IO) { processSession.waitFor() }
-                                    System.err.println("[DELOS stream] Moonlight Qt worker exited with status $exitCode")
-                                    if (exitCode != 0) appMessage = "Moonlight streaming exited with status $exitCode. See ${processSession.logFile}."
+                                    System.err.println("[DELOS stream] native session process exited with status $exitCode")
+                                    val workerError = workerFailureMessage(processSession.logFile)
+                                    if (workerError != null) appMessage = workerError
+                                    else if (exitCode != 0) appMessage = "Moonlight streaming exited with status $exitCode. See ${processSession.logFile}."
+                                    else runningAppId = null
+                                } catch (conflict: LinuxGameStreamTransport.ExistingGameConflictException) {
+                                    pendingGameSwitch = app.id to conflict
+                                    appMessage = "Another application is running on ${host.displayName}. Choose how to continue."
+                                    System.err.println("[DELOS stream] Moonlight worker preflight found a different active app: currentgame=${conflict.currentGameId} state=${conflict.serverState}; waiting for DELOS confirmation")
                                 } catch (failure: Exception) {
                                     if (failure is kotlinx.coroutines.CancellationException) throw failure
-                                    appMessage = "Could not start the Moonlight native streaming session: ${failure.message ?: failure.javaClass.simpleName}"
-                                    System.err.println("[DELOS stream] Moonlight Qt worker startup failed: ${failure.message ?: failure.javaClass.simpleName}")
+                                    appMessage = "Could not start ${app.name}: ${failure.message ?: failure.javaClass.simpleName}"
+                                    System.err.println("[DELOS stream] native session startup failed: ${failure.message ?: failure.javaClass.simpleName}")
                                 } finally {
                                     withContext(kotlinx.coroutines.NonCancellable + IO) {
                                         moonlightWorkerSession.compareAndSet(processSession, null)
@@ -839,7 +892,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
                                         onExternalStreamWindowVisibility(false)
                                         if (screen == DesktopScreen.STREAM) screen = DesktopScreen.APPS
-                                        streamStatus.value = "Moonlight streaming session ended"
+                                        showExitConfirmation = false
+                                        streamStatus.value = "Streaming session ended"
                                         loadHostApps(host)
                                     }
                                 }

@@ -1,5 +1,60 @@
 # DELOS native Linux port
 
+## Preview 24 — DELOS-owned Moonlight worker integration (2026-11-30)
+
+Changed the default launch route from DELOS's experimental native renderer to
+an internally bundled Moonlight Qt v6.2.0 streaming worker. The worker source is
+the upstream submodule pinned at `de2467e433821664cdd2224aad8c89a625be1ad9`,
+plus `linux-desktop/native/moonlight-qt-delos-worker.patch`. Worker mode hides
+Moonlight's QML window and dialogs and labels the SDL game window for DELOS.
+DELOS continues to own host selection, library, pairing identity and session
+confirmation. Set `DELOS_STREAM_ENGINE=native` only to use the experimental DELOS
+renderer rollback path.
+
+`MoonlightQtWorker` resolves a bundled executable from the JAR (or the local
+Gradle build output), stages existing pairing material in a private temporary
+profile, and removes the profile after the child exits. It no longer requires a
+separate Moonlight installation or the previous `/tmp/delos-moonlight-build`
+path. Normal Disconnect does not pass `--quit-after` and sets
+`quitAppAfter=false`; the host application remains running. Worker error records
+are consumed by DELOS and shown in the DELOS shell. The worker build script and
+Gradle task cap native builds at two jobs. Runtime Qt, SDL, FFmpeg, audio and
+graphics libraries are package dependencies; they are not bundled.
+
+The application resources include Moonlight Qt's GPL-3.0 license, exact DELOS
+patch and source provenance. The Arch package also carries a checksummed archive
+of the pinned Moonlight Qt tree and recursive dependencies to accompany the
+worker binary. No push or publication has been performed.
+
+Android library parity adjustments in this milestone increase selected hero
+art visibility, reduce the title/shelf gap and remove raw host app IDs and
+redundant technical badges. The full Android library/settings parity work is
+still outstanding; see `linux-desktop/ANDROID_INTERFACE_PARITY.md`.
+
+Build commands: `./linux-desktop/gradlew clean test jar --console=plain
+--no-daemon --max-workers=1 --offline`, then
+`./linux-desktop/gradlew createDistributable writeLinuxTarChecksum
+--console=plain --no-daemon --max-workers=1 --offline`; package with
+`linux-desktop/package/arch/package-arch.sh`. Clean verification passed on
+2026-11-30: 128 tests, zero failures/errors/skips; SDL smoke 24/24; bundled
+worker compiled from the pinned source, JAR creation succeeded, and the native
+bundle smoke loaded the core bridge. The worker linked with no missing `ldd`
+dependencies. The package, tarball and corresponding-source archive checksums
+verified. The installed package contains the diagnostic launcher. Embedded
+worker, core bridge and controller bridge SHA-256 values match their rebuilt
+files exactly. Package checksums:
+
+- Tarball `7648f3cdac55e651bc0449037a985696e09710721a8ee995cc2b98aec02bf6ca`
+- Moonlight worker source `e15dc9274272df98f05fe327d83cd5612e37546ff391846160a7553dbfb19a26`
+- Arch package `361189f4686f741b81bd10f7aeff2e09a6a996449cafae03554363426c7341c5`
+
+Rebuilt embedded hashes: worker `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`,
+core bridge `4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`,
+and SDL controller `38319c4344d2edf027471aa52d673ba63cac924f913fe168a76244e78caf9a0b`.
+Physical CachyOS verification is still required for hidden worker mode,
+integrated game launch, 1080p60 playback, audio/input handoff, disconnect
+behavior and repeated sessions. BUG-010 and BUG-014 remain open.
+
 ## Android interface parity — Linux adaptation pass (2026-11-29)
 
 Compared the desktop shell with Android `origin/main` at

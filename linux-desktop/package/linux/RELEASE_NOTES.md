@@ -1,5 +1,36 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 24 — bundled DELOS-owned streaming worker and Android library polish
+
+- The default DELOS game-launch path now starts a bundled, internally managed
+  Moonlight Qt 6.2.0 worker. DELOS retains host/library UI; worker mode hides
+  Moonlight's QML window and dialogs while Moonlight's SDL/FFmpeg/VA-API/EGL,
+  audio, pacing and controller stack own the gameplay session.
+- The worker is built from the pinned upstream submodule and a maintained DELOS
+  patch with at most two native jobs, then embedded in the DELOS JAR and
+  extracted into the user's private XDG cache. An external Moonlight install
+  and temporary build path are not runtime requirements.
+- The existing paired DELOS identity and pinned host certificate are passed in
+  a private temporary profile. Normal Disconnect no longer requests remote
+  application termination. Worker errors return to DELOS; host switching
+  remains guarded by the DELOS confirmation flow.
+- The home library now gives selected artwork more presence, reduces the gap
+  above the game shelf and removes raw GameStream IDs and redundant technical
+  badges from normal game presentation.
+- Source/build integration is automated, but the Preview 24 bundle, worker
+  launch/error path and user-owned select-to-game-to-library lifecycle require
+  complete regression, package and physical CachyOS verification. BUG-010,
+  BUG-014 and seamless-worker acceptance remain open until physically verified.
+- Clean verification: 128 automated tests passed (0 failures/errors/skips), SDL
+  dummy smoke rendered 24/24 frames, bundled JNI smoke passed, Moonlight Qt
+  worker compiled and JAR/distributable/Arch package builds completed. The
+  package embeds the rebuilt worker and native bridges; their hashes match the
+  build outputs. Tar, source archive and Arch package SHA-256 sidecars verify.
+- Install manually with `sudo pacman -U
+  linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-24-x86_64.pkg.tar.zst`.
+  Launch through the DELOS menu or `/opt/delos-linux-preview/bin/delos-linux-preview`;
+  diagnostic launch is `/opt/delos-linux-preview/bin/delos-linux-diagnostics`.
+
 ## Preview 23 — EGL context ownership and automatic presentation routing
 
 - Fixed an automatic-selection split where startup diagnostics could select

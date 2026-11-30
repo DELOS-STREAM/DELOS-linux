@@ -1,5 +1,18 @@
 # DELOS Linux graphics architecture
 
+## Preview 24 streaming renderer ownership
+
+The default gameplay route now delegates the complete session to the internally
+bundled Moonlight Qt 6.2.0 worker. It uses upstream FFmpeg decode, runtime
+hardware decoder selection, SDL presentation/window ownership, EGL/DMA-BUF and
+other available renderer implementations, frame pacing, audio and controller
+forwarding. This supersedes the DELOS Compose/Skia video path for default live
+sessions; that implementation remains available via `DELOS_STREAM_ENGINE=native`
+for rollback and diagnostics. UI menus remain DELOS Compose. The upstream worker
+is an adaptation of the Moonlight Qt application target with hidden QML UI, not
+a standalone library extraction. CachyOS physical validation of the new default
+packaged route is outstanding.
+
 ## Preview 23 status
 
 Preview 23 uses a single automatic renderer-to-presentation mapping for startup

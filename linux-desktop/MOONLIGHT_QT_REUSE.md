@@ -14,15 +14,21 @@
 
 ## Reuse boundary
 
-`MoonlightQtWorker` is an experimental child-process adapter. When explicitly
-enabled with `DELOS_STREAM_ENGINE=moonlight-qt`, selecting a real host app starts
-the Moonlight Qt `stream` command in its own process. Moonlight then owns its
-proven SDL window/context, FFmpeg decoder, VA-API/EGL/DMA-BUF renderer, frame
-pacer, audio and remote controller lifecycle. DELOS continues to own host and
-library UI, and hides its window while the child session is active. The child
-exits after streaming (`--quit-after`), after which DELOS restores the library.
-The normal DELOS native streaming path remains the default and rollback path
-until physical testing verifies the worker end-to-end.
+`MoonlightQtWorker` is the default streaming engine for Preview 24. Selecting a
+real host app starts the bundled `delos-stream-worker` internally. A small
+patch to the pinned upstream CLI adds worker mode: the Qt/QML window and
+Moonlight dialogs stay hidden, while the established SDL window, FFmpeg
+decoder, VA-API/EGL/DMA-BUF renderer, frame pacer, audio and input stack own the
+gameplay session. DELOS retains its own screens and consumes explicit worker
+error records from its private log. The old DELOS-native renderer remains
+available with `DELOS_STREAM_ENGINE=native` as a rollback/diagnostic route.
+
+The worker is built from the pinned v6.2.0 submodule plus
+`native/moonlight-qt-delos-worker.patch`. The build script enforces at most two
+jobs. The binary is bundled in the application JAR and extracted with
+owner-only permissions into the XDG cache. No external Moonlight installation
+or temporary source/build directory is needed at runtime; Qt and multimedia
+libraries remain package dependencies.
 
 The adapter creates a private temporary XDG settings profile containing the
 existing DELOS client certificate, a PEM encoding of its existing private key,
@@ -32,16 +38,16 @@ removed when the worker exits. The worker log is stored under
 `$XDG_STATE_HOME/delos/moonlight-worker/` (or
 `~/.local/state/delos/moonlight-worker/`); logs do not intentionally include
 private keys or pairing secrets. No credentials are put in command arguments.
-The subprocess uses the upstream launch/resume logic, including confirmation
-before quitting a different running game. Host and artwork discovery are
-stopped/paused during the session.
+The subprocess uses the upstream launch/resume logic. DELOS verifies server
+state and asks before quitting a different running game. Normal Disconnect
+disables `quitAppAfter` and does not pass `--quit-after`, so the host game
+remains running. Host discovery and artwork requests pause during the session.
+Worker errors are reported in DELOS rather than Moonlight dialogs.
 
-Run the experiment from a graphical Linux session after building Moonlight Qt
-v6.2.0 with its native dependencies:
+To override the bundled worker during development:
 
 ```sh
-DELOS_STREAM_ENGINE=moonlight-qt \
-DELOS_MOONLIGHT_WORKER=/path/to/moonlight \
+DELOS_MOONLIGHT_WORKER=/path/to/delos-stream-worker \
 ./linux-desktop/gradlew run --console=plain
 ```
 
@@ -64,14 +70,11 @@ client integration. Exact runtime requirements depend on the build's detected
 features. The tested executable in `/tmp/delos-moonlight-build/app/moonlight`
 is research output only and is not committed or packaged.
 
-The reference's CLI still contains its Qt/QML shell and brings it up for
-connection/error dialogs; it is therefore a process isolation experiment, not a
-minimal-runtime solution. A release-quality design should build a DELOS-named
-worker target from the licensed upstream session/renderer sources, remove the
-unneeded Moonlight menus and settings UI, keep the process boundary, and package
-the resulting worker plus its license/source notices. That source extraction
-must preserve relevant per-file copyright notices, include Moonlight's GPL-3.0
-license, retain third-party notices and be reviewed before public release.
+The executable still contains upstream Qt/QML resources because the session
+launcher depends on that application target. Worker mode hides its QML window
+and bypasses dialogs; this is an internal process adaptation, not an extracted
+decoder library. A slimmer target may reduce package size after physical DELOS
+gameplay is verified.
 
 ## Verification status and limits
 
@@ -81,11 +84,11 @@ license, retain third-party notices and be reviewed before public release.
   client identity fields, pinned certificate placement, fullscreen and decoder
   arguments. `./linux-desktop/gradlew test jar --console=plain --no-daemon
   --max-workers=1 --offline` passed; the SDL dummy renderer smoke passed 24/24.
-- No child stream was started. Configuration compatibility with the actual
-  Moonlight executable, remote launch, controller handoff, audio, video, teardown
-  and the user's physical Sunshine host still require a controlled live test.
-- Moonlight Qt's QML confirmation/progress surfaces appear in the child process;
-  the DELOS screen is hidden during the native SDL session. Replacing those
-  surfaces with a minimal DELOS worker UI is follow-up work, not yet implemented.
+- A user-provided earlier worker log records an approximately 68-second real
+  1080p60 session with VA-API/EGL, audio and Xbox Elite input, with about 58.22
+  reported render FPS. It used the opt-in worker. Preview 24 makes the bundled
+  route default; repeat the DELOS-owned flow on CachyOS before acceptance.
+- Hidden-QML behavior, failure recovery, no-repeat pairing, controller return,
+  repeated sessions and packaged runtime dependencies require physical testing.
 - AMD, NVIDIA, multi-GPU, X11, other Wayland compositors, and other distributions
   remain untested. This experiment does not claim broad hardware compatibility.

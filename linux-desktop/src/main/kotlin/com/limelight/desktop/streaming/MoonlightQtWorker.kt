@@ -18,7 +18,7 @@ import java.util.UUID
  * DELOS retains its Compose shell and supplies its already-paired identity and pinned host cert.
  */
 class MoonlightQtWorker(
-    private val executable: Path = Path.of(System.getenv("DELOS_MOONLIGHT_WORKER") ?: "moonlight"),
+    private val executable: Path = defaultExecutable(),
     private val logDirectory: Path = Path.of(
         System.getenv("XDG_STATE_HOME") ?: Path.of(System.getProperty("user.home"), ".local", "state").toString(),
         "delos", "moonlight-worker",
@@ -92,7 +92,7 @@ class MoonlightQtWorker(
         addAll(listOf("--video-codec", if (request.settings.codec.name == "H264") "H.264" else "HEVC"))
         addAll(listOf("--video-decoder", if (request.settings.decoder.name == "SOFTWARE") "software" else "auto"))
         addAll(listOf("--audio-config", when (request.settings.audioChannels) { 2 -> "stereo"; 6 -> "5.1-surround"; 8 -> "7.1-surround"; else -> error("Unsupported Moonlight audio channel count") }))
-        addAll(listOf("--quit-after", "--vsync", "--no-frame-pacing", "--no-hdr"))
+        addAll(listOf("--delos-worker", "--vsync", "--no-frame-pacing", "--no-hdr"))
     }
 
     private fun resolveExecutable(requested: Path): Path {
@@ -126,6 +126,7 @@ class MoonlightQtWorker(
             appendLine("hdr=false")
             appendLine("vsync=true")
             appendLine("framepacing=false")
+            appendLine("quitAppAfter=false")
             appendLine("windowmode=${if (request.settings.fullscreen) 2 else 0}")
             appendLine()
             appendLine("[hosts]")
@@ -169,6 +170,38 @@ class MoonlightQtWorker(
     private companion object {
         val DIRECTORY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
         val FILE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+        val EXECUTABLE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+
+        fun defaultExecutable(): Path {
+            System.getenv("DELOS_MOONLIGHT_WORKER")?.takeIf(String::isNotBlank)?.let { return Path.of(it) }
+            System.getProperty("delos.moonlight.worker")?.takeIf(String::isNotBlank)?.let { return Path.of(it) }
+            val buildWorker = runCatching {
+                val classes = Path.of(MoonlightQtWorker::class.java.protectionDomain.codeSource.location.toURI())
+                if (Files.isDirectory(classes)) classes.parent.parent.parent.resolve("native/delos-stream-worker") else null
+            }.getOrNull()
+            if (buildWorker != null && Files.isExecutable(buildWorker)) return buildWorker
+
+            MoonlightQtWorker::class.java.getResourceAsStream("/native/linux-x86_64/delos-stream-worker")?.use { bundled ->
+                val cacheRoot = Path.of(
+                    System.getenv("XDG_CACHE_HOME")?.takeIf(String::isNotBlank)
+                        ?: Path.of(System.getProperty("user.home"), ".cache").toString(),
+                    "delos", "moonlight-worker", "6.2.0-delos1",
+                )
+                Files.createDirectories(cacheRoot)
+                runCatching { Files.setPosixFilePermissions(cacheRoot, DIRECTORY_PERMISSIONS) }
+                val target = cacheRoot.resolve("delos-stream-worker")
+                val temporary = Files.createTempFile(cacheRoot, ".worker-", ".tmp")
+                try {
+                    Files.copy(bundled, temporary, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    runCatching { Files.setPosixFilePermissions(temporary, EXECUTABLE_PERMISSIONS) }
+                    try { Files.move(temporary, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+                    catch (_: java.nio.file.AtomicMoveNotSupportedException) { Files.move(temporary, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+                    runCatching { Files.setPosixFilePermissions(target, EXECUTABLE_PERMISSIONS) }
+                    return target
+                } finally { Files.deleteIfExists(temporary) }
+            }
+            error("The bundled DELOS Moonlight streaming worker is unavailable; rebuild or reinstall DELOS. Set DELOS_MOONLIGHT_WORKER only to override it for development.")
+        }
 
         fun deleteTree(path: Path) {
             if (!Files.exists(path)) return
