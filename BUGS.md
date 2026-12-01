@@ -1,5 +1,25 @@
 # Linux port bug status
 
+## Preview 28 GUI status (2026-12-01)
+
+- **Android parity:** the real library now uses Android's responsive `HomeCompact`
+  shelf geometry, clearer selected-game art, original settings tab glyphs, and
+  A/Launch plus B/Back prompts. Host circles shrink on shorter stages. This is
+  automated Compose coverage only; no Preview 28 GUI screenshot or physical
+  CachyOS/Steam Deck test has been performed yet.
+- **Artwork and game information:** live Sunshine portrait artwork is used and
+  remains cached. SteamGridDB/IGDB providers, animated/wide cover variants and
+  metadata/playtime services are still missing; no fixture data is shown in the
+  normal app flow.
+- **BUG-017 / controller focus:** Preview 27's identity-keyed logical focus
+  registry and navigation tests remain. Physical Xbox navigation through paired
+  hosts, asynchronous discovery, library and settings must still be verified.
+- **BUG-014 / application identity:** Preview 27 proved the pinned worker sends
+  `appid=1801956417` for the selected GoldenEye record to an mTLS test host. The
+  Windows Sunshine process/application attribution remains physically open.
+- **Streaming:** Preview 27 streaming and Preview 26 gameplay improvements are
+  preserved without media-path edits. No Preview 28 gameplay run is claimed.
+
 
 ## Preview 27 current status (2026-12-01)
 
@@ -27,9 +47,9 @@
   startup is still untested. The historical jpackage-launcher warning below is
   retained as evidence, not a claim that the current direct launcher still fails.
 - Preview 26 retained hosts/credentials, Docker filtering and Tailscale discovery
-  passed the maintainer's physical test. Preview 27 must repeat the hardware
-  checks, including fullscreen/F11/persistence, audio/VAAPI/EGL/frame pacing and
-  return focus, before any publication. No NVIDIA or Steam Deck test is claimed.
+  passed the maintainer's physical test. Preview 27/28 should repeat host, audio,
+  fullscreen/F11 and controller checks. These hardware checks are pending for
+  Preview 28. No NVIDIA or Steam Deck test is claimed.
 
 ## BUG-010 — video freezes during live playback
 

@@ -27,8 +27,9 @@
 7. Check GPL-3.0/attribution/notices, corresponding worker source and provenance.
    Update BUGS.md, PORTING.md, UPSTREAM_SYNC.md, technical docs and release notes
    with actual results and missing functionality. Record elapsed build time.
-8. Commit only reviewable source/docs locally. Exclude credentials, logs, caches,
-   screenshots, artifacts, unrelated files. Never push, publish or install without
-   authorization. Physical tests (controller-only flows, reboot-cold startup,
-   fullscreen/F11, discovery, Sunshine identity, VAAPI/EGL/audio/gameplay/shutdown)
-   remain a release gate. Headless rendering is not hardware/Steam Deck validation.
+8. Commit only reviewable source/docs. Exclude credentials, logs, caches,
+   screenshots, artifacts, unrelated files. The maintainer's standing instruction
+   requires each completed preview to be published as a pre-release on `linux`
+   with packages, checksums and release notes; never push to Android `origin` or
+   force-push. Do not install automatically. Mark unperformed physical tests as
+   pending; headless rendering is not hardware or Steam Deck validation.

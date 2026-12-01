@@ -37,10 +37,10 @@ and verification details.
 Install the generated local package manually:
 
 ```sh
-sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-25-x86_64.pkg.tar.zst
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-28-x86_64.pkg.tar.zst
 ```
 
-Launch from the application menu or run
+Preview 28 is a development pre-release. Launch from the application menu or run
 `/opt/delos-linux-preview/bin/delos-linux-preview`. For diagnostics, use
 `/opt/delos-linux-preview/bin/delos-linux-diagnostics`; logs are written below
 `${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs` and HotSpot fatal
@@ -54,10 +54,9 @@ general hardware compatibility claim.
 
 ## Current limitations
 
-- Preview 25 still requires physical retesting after the launcher and package
-  mode changes.
-- The interface is not yet fully at Android feature parity.
+- Preview 28 requires physical GUI parity and controller navigation testing;
+  the Steam Deck has not been physically tested.
+- SteamGridDB/IGDB metadata and wide/animated game artwork are not integrated
+  into the Linux library yet.
 - Cross-distribution packages, Flatpak, AppImage and Steam Deck packaging are
   future work.
-- No release has been published. Remote repository pushes require project
-  maintainer approval.

@@ -18,9 +18,56 @@ import androidx.compose.ui.input.key.KeyEventType
 import com.limelight.shell.screens.BootContent
 import com.limelight.desktop.HomePreviewContent
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import kotlinx.coroutines.Dispatchers
 
 class DesktopPreviewTest {
+    @Test fun androidCompactLibraryGeometryScalesForSteamDeck1080pAnd4kStages() {
+        for ((width, height) in listOf(1280f to 800f, 1920f to 1080f, 3840f to 2160f)) {
+            val layout = com.limelight.shell.screens.HomeCompact.layout(width, height)
+            assertTrue("cover dimensions must remain positive at ${width.toInt()}x${height.toInt()}", layout.coverHeight > 0f)
+            assertTrue("Android HomeCompact caps cover height at 40% of stage", layout.coverHeight <= height * .4001f)
+            assertTrue("the hero, info row and cover shelf must fit before the hint bar", layout.coverBottom <= layout.hintTop)
+            assertEquals(
+                com.limelight.shell.screens.HomeCompact.WIDE / com.limelight.shell.screens.HomeCompact.COVER_HEIGHT,
+                (com.limelight.shell.screens.HomeCompact.WIDE * layout.coverScale) / layout.coverHeight,
+                .001f,
+            )
+            assertEquals(
+                com.limelight.shell.screens.HomeCompact.TILE / com.limelight.shell.screens.HomeCompact.COVER_HEIGHT,
+                (com.limelight.shell.screens.HomeCompact.TILE * layout.coverScale) / layout.coverHeight,
+                .001f,
+            )
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+    @Test fun liveGameLibraryRendersAtSteamDeckAndDesktopSizes() {
+        val host = LinuxDiscoveredHost("Lees-Pc", 47989, listOf("192.0.2.10"), paired = true)
+        val app = LinuxGameStreamTransport.GameStreamApp(1801956417, 3, "GoldenEye 007", "", false)
+        for ((width, height) in listOf(1280 to 800, 1920 to 1080)) {
+            val scene = ImageComposeScene(width, height, coroutineContext = Dispatchers.Unconfined)
+            try {
+                scene.setContent {
+                    CompositionLocalProvider(
+                        LocalDelosColors provides delosColors(Appearance(), null),
+                        LocalReducedMotion provides true,
+                    ) {
+                        Stage {
+                            AppsDesktopContent(
+                                host = host, apps = listOf(app), status = null, selectedAppId = app.id,
+                                artworkByAppId = emptyMap(), loading = false, onSelectApp = {},
+                                onLaunch = { _, _ -> }, onRetry = {}, onBack = {},
+                            )
+                        }
+                    }
+                }
+                val image = scene.render(0L).use { it.encodeToData()!!.bytes }
+                assertTrue("the live DELOS library must render at ${width}x$height", image.isNotEmpty())
+            } finally { scene.close() }
+        }
+    }
+
     @Test fun savedPairedHostSkipsFirstRunOnboarding() {
         assertEquals(DesktopScreen.DEVICES, initialDesktopScreen(initiallyDevices = false, pairedHostAvailable = true))
         assertEquals(DesktopScreen.BOOT, initialDesktopScreen(initiallyDevices = false, pairedHostAvailable = false))

@@ -5,6 +5,68 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-01 — Linux Preview 28
+
+- Official Android repository fetched with `git fetch origin --tags --prune`.
+- Latest stable Android release: **1.6.1**, tag commit
+  `05deaf74c04e58781f19933e7859ed03492482d4` (2026-12-01).
+- Previously reviewed upstream tip: `8742cee0efbebc49a1a9a29ceb146f28d89fb941`
+  (Preview 27). The `v1.6.1` release is the current reviewed tip; `origin/main`
+  points to the same commit.
+- Read the v1.6.1 changelog, `CONTRIBUTING.md`, `docs/ENGINEERING_RULES.md`,
+  `docs/SETTINGS.md`, `docs/STREAM_QUALITY.md`, and the GUI documents on shell
+  architecture, home, controls, settings, motion, screen shapes and artwork.
+  Upstream has no `AGENTS.md`. The Android engineering rule now asks for short,
+  plain player-facing release notes. The branch was not merged or rebased.
+
+### Relevant changes reviewed
+
+- Aspect ratio is now a Stream setting and filters resolution choices. Deferred
+  because Linux does not yet persist or pass that choice through its approved
+  worker launch configuration; exposing it now would promise behavior the live
+  backend cannot guarantee.
+- Choice-specific Settings help now explains what a choice does and when to use
+  it. The Linux settings are a smaller desktop adapter and do not share Android's
+  resource-backed settings catalog; this remains UI work for a later parity pass.
+- Android TV controller hints, remote glyphs, Select+Start stream-menu behavior,
+  and TV banner changes depend on Android TV/remote APIs and are not applicable
+  to the current SDL desktop target.
+- Android adds a Back hint in the game library, tab spacing for TV focus rings,
+  and units for typed settings. Linux now shows explicit B/Back in its library;
+  remaining spacing and typography details can be refined after a live visual
+  comparison. Linux currently has no typed FPS/Mbps settings entry.
+- No relevant change to Sunshine host discovery, pairing, or application ID
+  mapping appeared in v1.6.1. Preview 27's launch-identity diagnostics and
+  authenticated validation remain in place.
+
+### Integrated for Preview 28
+
+- The live library now uses Android's shared `HomeCompact.layout` geometry and
+  cover proportions to scale the shelf for Steam Deck 1280×800, 1080p and 4K
+  window stages. Selected host artwork is more visible in the hero background;
+  portrait game tiles still use real Sunshine artwork.
+- Host circles adapt to shorter stages, the game library shows the Android A and
+  B action glyphs, and settings tabs use the exact `SettingsTab` ordering and
+  Phosphor symbols from Android.
+- Added layout geometry and live-library render regression tests. Preview 27's
+  logical focus registry, stable keys, authentication, settings and native worker
+  are preserved.
+
+### Excluded or deferred
+
+- Android's full SteamGridDB/IGDB metadata, logos, animated covers, genre/playtime
+  facts and wide-cover service are still absent from the Linux data providers;
+  no fake facts or artwork were added. Current host-provided portrait art stays
+  visible.
+- Aspect ratio is deferred pending an end-to-end Linux session setting design.
+- TV-only visual cuts, remote-key classification, haptics and stream-menu
+  shortcuts remain platform-specific and are not copied into desktop behavior.
+- No decoder, renderer, audio, streaming transport, Moonlight worker or native
+  library changes are part of Preview 28.
+
+Physical interface and controller validation remain pending. Future reviews must
+compare to `05deaf74c04e58781f19933e7859ed03492482d4`, even if upstream is unchanged.
+
 ## 2026-12-01 — Linux Preview 27
 
 - Official repository: <https://github.com/DELOS-STREAM/DELOS-android>.

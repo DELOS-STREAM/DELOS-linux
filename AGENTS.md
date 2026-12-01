@@ -66,5 +66,10 @@ opt-in with `-PapprovedWorkerRebuild=true` only after that approval. Record evid
 and a proposed fix if it needs changes; continue independent work meanwhile.
 Preserve rollback packages, use new artifact names, verify relative-name checksum
 sidecars, extracted runtime permissions (including jspawnhelper), diagnostics,
-native loading and the embedded worker checksum. Local test packages are not
-permission to install, publish or push; physical acceptance is required first.
+native loading and the embedded worker checksum. Do not install automatically.
+The maintainer's standing instruction requires each completed Linux preview to
+be committed and published as a GitHub pre-release on the `linux` remote, with
+package/source archives, checksums and release notes. Push only `linux-native`
+to `linux`; never push to Android `origin`, force-push or overwrite an earlier
+release. Mark physical acceptance as pending when it was not actually performed;
+it does not block a development pre-release under this publication instruction.

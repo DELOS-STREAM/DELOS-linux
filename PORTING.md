@@ -1,5 +1,48 @@
 # DELOS native Linux port
 
+## Preview 28 — Android GUI parity and upstream v1.6.1 (2026-12-01)
+
+Continues from Preview 27 commit `7ad1f57d7a1ce5c4b7915db0c5a7b3a0eda8b0c7`.
+Android upstream was fetched before changes. The latest stable release and
+reviewed tip are v1.6.1, commit
+`05deaf74c04e58781f19933e7859ed03492482d4`; previous review was
+`8742cee0efbebc49a1a9a29ceb146f28d89fb941`. Review details and exclusions are
+in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md). No Android merge/rebase occurred.
+
+Preview 28 is a UI-only parity pass. The real host library now consumes the
+original Android `HomeCompact` layout to scale shelf card dimensions and spacing
+for short, 1080p and 4K stages. Selected Sunshine art is more visible behind the
+title. The host chooser scales its circles for short displays. Settings tabs use
+the original Android icon order, and the library displays A/Launch and B/Back
+prompts. Existing Preview 27 focus ownership, stable identity, modal navigation,
+authenticated launch verification and settings persistence are preserved.
+No Moonlight worker, decoder, renderer, audio or network code was changed.
+
+Regression coverage checks home geometry at 1280×800, 1920×1080 and 3840×2160,
+and Compose rendering of the live library at Steam Deck and desktop dimensions.
+The full suite passed **151 tests, 0 failures, 0 errors and 0 skipped**. The
+single offline Gradle invocation completed in 3m43s; native adapters and Moonlight
+core were up to date, and no worker or native rebuild occurred. The packaged
+runtime smoke verified executable modes for `java`, `jexec`, and `jspawnhelper`,
+started a `ProcessBuilder` child, and resolved both diagnostic launcher paths.
+The Arch package build completed in 16s. Tarball, Arch package, and worker source
+archive checksum sidecars each verified successfully.
+
+The bundled worker SHA256 remains
+`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`; the packaged
+worker matches it. The packaged `libdelos-core-bridge.so` also matches the built
+bridge (`4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`).
+Artifacts are listed in `linux-desktop/build/distributions/`:
+
+- `delos-linux-1.3.3-preview-28-x86_64.tar.gz`
+- `arch/delos-linux-preview-1.3.3.preview-28-x86_64.pkg.tar.zst`
+- `moonlight-qt-v6.2.0-delos-worker-source-preview-28.tar.gz`
+
+Physical review of the visual changes and controller behavior remains pending;
+the Steam Deck has not been tested. The Compose rendering test is not a physical
+display or gameplay test. Preview 28 is a development pre-release, not a claim of
+complete Android parity.
+
 
 ## Preview 27 — upstream review, controller focus and launch identity (2026-12-01)
 

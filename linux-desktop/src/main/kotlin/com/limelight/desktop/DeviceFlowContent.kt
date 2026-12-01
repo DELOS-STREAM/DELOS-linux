@@ -59,6 +59,8 @@ fun DevicesDesktopContent(
     onSettings: () -> Unit, onBack: () -> Unit, onExit: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
+    val stage = LocalStage.current
+    val hostCircleSize = minOf(220f, stage.stageHeight * .28f).coerceAtLeast(144f)
     var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
     var manualError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var showAddressKeyboard by remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -66,7 +68,7 @@ fun DevicesDesktopContent(
         FlowHeading("DEVICES", "Choose a PC")
         BasicText("Paired and nearby GameStream hosts", Modifier.padding(top = 8.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
         Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(48.px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy((hostCircleSize * .22f).px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             hosts.forEachIndexed { index, host ->
                 val state = when {
                     host.online && host.paired -> "PAIRED · ONLINE"
@@ -75,7 +77,7 @@ fun DevicesDesktopContent(
                     else -> "OFFLINE"
                 }
                 key(host.key) {
-                    DeviceCircle(host.key, index, host.displayName, state, Symbols.DESKTOP_WINDOWS, host.online,
+                    DeviceCircle(host.key, index, host.displayName, state, Symbols.DESKTOP_WINDOWS, host.online, hostCircleSize,
                         host.key == (hosts.firstOrNull { it.paired } ?: hosts.firstOrNull())?.key) { onSelect(host) }
                 }
             }
@@ -150,13 +152,13 @@ internal fun AddressKeyboard(value: String, onChange: (String) -> Unit, error: S
 
 /** Android CircleItem visual language adapted to desktop focus and activation. */
 @Composable
-private fun DeviceCircle(id: String, index: Int, label: String, meta: String, icon: String, online: Boolean, initialFocus: Boolean, onClick: () -> Unit) {
+private fun DeviceCircle(id: String, index: Int, label: String, meta: String, icon: String, online: Boolean, diameter: Float, initialFocus: Boolean, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
-    Column(Modifier.width(236.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.px)) {
+    Column(Modifier.width((diameter * 1.08f).px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((diameter * .055f).px)) {
         Box(
-            Modifier.size(220.px).desktopFocus(id, onClick, row = 0, column = index,
+            Modifier.size(diameter.px).desktopFocus(id, onClick, row = 0, column = index,
                 preferred = initialFocus, onFocus = { focused = it })
                 .clickable(onClick = onClick)
                 .drawBehind { if (focused) {
@@ -169,11 +171,11 @@ private fun DeviceCircle(id: String, index: Int, label: String, meta: String, ic
                 .border(if (focused) 3.px else 1.px, if (focused) colors.accent else colors.line, androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Symbol(icon, 96.tpx, if (focused) colors.accent else colors.text, filled = focused)
-            if (online) Box(Modifier.align(Alignment.BottomEnd).padding(20.px).size(16.px).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF50D890)))
+            Symbol(icon, (diameter * .44f).tpx, if (focused) colors.accent else colors.text, filled = focused)
+            if (online) Box(Modifier.align(Alignment.BottomEnd).padding((diameter * .09f).px).size((diameter * .073f).px).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF50D890)))
         }
-        BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 23.tpx, fontWeight = FontWeight.SemiBold), maxLines = 1)
-        BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 15.tpx), maxLines = 1)
+        BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = (diameter * .105f).tpx, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = (diameter * .068f).tpx), maxLines = 1)
     }
 }
 
@@ -208,7 +210,12 @@ fun SettingsDesktopContent(
     onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
-    val tabs = listOf("Stream", "Display", "Audio", "Controls", "Appearance", "Covers", "Devices", "About")
+    // Android's SettingsTab order and glyphs; Linux adapts actions, not the design vocabulary.
+    val tabs = listOf(
+        "Stream" to Symbols.CAST, "Display" to Symbols.MONITOR, "Audio" to Symbols.GRAPHIC_EQ,
+        "Controls" to Symbols.SPORTS_ESPORTS, "Appearance" to Symbols.APPEARANCE,
+        "Covers" to Symbols.PHOTO_LIBRARY, "Devices" to Symbols.DESKTOP_WINDOWS, "About" to Symbols.INFO,
+    )
     var activeTab by remember { androidx.compose.runtime.mutableStateOf("Stream") }
     val activeProfile = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.firstOrNull()
     Column(
@@ -224,7 +231,7 @@ fun SettingsDesktopContent(
             if (activeProfile != null) BasicText(activeProfile.name, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 17.tpx))
         }
         Row(Modifier.fillMaxWidth().padding(top = 24.px).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.px)) {
-            tabs.forEach { tab -> PillButton(tab, null, { activeTab = tab }, primary = activeTab == tab, initialFocus = tab == "Stream") }
+            tabs.forEach { (tab, icon) -> PillButton(tab, icon, { activeTab = tab }, primary = activeTab == tab, initialFocus = tab == "Stream", focusId = "settings-tab:$tab") }
         }
         CompositionLocalProvider(LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 28.px),
@@ -368,6 +375,13 @@ fun AppsDesktopContent(
     onRetry: () -> Unit, onBack: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
+    val stage = LocalStage.current
+    val libraryLayout = remember(stage.stageWidth, stage.stageHeight, stage.safe.top, stage.safe.bottom) {
+        com.limelight.shell.screens.HomeCompact.layout(
+            stage.stageWidth, stage.stageHeight, 1f, stage.safe.top, stage.safe.bottom,
+        )
+    }
+    val coverScale = libraryLayout.coverScale
     val selected = apps.firstOrNull { it.id == selectedAppId }
     var showProfiles by remember { androidx.compose.runtime.mutableStateOf(false) }
     val reducedMotion = LocalReducedMotion.current
@@ -376,43 +390,58 @@ fun AppsDesktopContent(
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         if (selectedImage != null) {
             Crossfade(selectedImage, animationSpec = tween(if (reducedMotion) 0 else 480), label = "selectedGameHero") { image ->
-                Image(image, "${selected.name} selected game background", Modifier.fillMaxSize().blur(30.px).graphicsLayer { alpha = .42f }, contentScale = ContentScale.Crop)
+                Image(image, "${selected.name} selected game background", Modifier.fillMaxSize().blur(20.px).graphicsLayer { alpha = .60f }, contentScale = ContentScale.Crop)
             }
         }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .22f), .42f to colors.bg.copy(alpha = .56f), 1f to colors.bg)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .12f), .42f to colors.bg.copy(alpha = .38f), 1f to colors.bg.copy(alpha = .82f))))
         Box(Modifier.fillMaxSize().drawBehind {
             drawRect(Brush.radialGradient(0f to hsl(hue, 78f, 32f, .24f), 1f to Color.Transparent,
                 center = androidx.compose.ui.geometry.Offset(size.width * .34f, size.height * .28f), radius = size.width * .72f))
         })
-        Column(Modifier.fillMaxSize().padding(horizontal = 72.px, vertical = 34.px)) {
-            Row(Modifier.fillMaxWidth().height(58.px), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize().padding(horizontal = Compact.SIDE.px)) {
+            Row(Modifier.fillMaxWidth().padding(top = stage.safe.top.px).height(Compact.STATUS_BAR.px), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx, letterSpacing = .1.em))
                 BasicText("  /  ${host.name.uppercase()}", Modifier.padding(start = 14.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx, letterSpacing = .08.em))
                 Spacer(Modifier.weight(1f))
                 BasicText("${apps.size} GAMES", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx, fontWeight = FontWeight.SemiBold))
             }
-            Spacer(Modifier.height(34.px))
+            Spacer(Modifier.height((libraryLayout.titleTop - libraryLayout.statusBottom).coerceAtLeast(0f).px))
             if (selected != null) {
-                Column(Modifier.fillMaxWidth(.74f).padding(start = 24.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
-                    if (selected.id == runningAppId || (runningAppUuid.isNotBlank() && selected.uuid == runningAppUuid)) {
-                        HomeBadge("RUNNING", colors.accent2)
+                Box(Modifier.fillMaxWidth().height(libraryLayout.titleBox.px), contentAlignment = Alignment.CenterStart) {
+                    val titleSize = when {
+                        selected.name.length > 22 -> 44f
+                        selected.name.length > 13 -> 50f
+                        else -> 60f
                     }
-                    BasicText(selected.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx, lineHeight = 1.1.em), maxLines = 2)
+                    BasicText(selected.name, Modifier.fillMaxWidth(.8f), maxLines = 1,
+                        style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold,
+                            fontSize = titleSize.tpx, lineHeight = 1.05.em, letterSpacing = (-.01).em))
                 }
-            } else if (loading) FlowMessage("Verifying the paired PC and loading its library…")
-            else if (apps.isEmpty()) FlowHeading("GAME LIBRARY", host.name)
-            if (status != null) FlowMessage(status)
-            if (streamStopping) FlowMessage("Disconnecting from the stream; keeping the host application running…")
-            Spacer(Modifier.weight(1f))
+            } else Box(Modifier.fillMaxWidth().height(libraryLayout.titleBox.px), contentAlignment = Alignment.CenterStart) {
+                if (loading) FlowMessage("Verifying the paired PC and loading its library…")
+                else if (apps.isEmpty()) FlowHeading("GAME LIBRARY", host.name)
+            }
+            Spacer(Modifier.height(libraryLayout.titleGap.px))
+            Row(Modifier.fillMaxWidth().height(libraryLayout.infoHeight.px), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                if (selected != null) {
+                    if (selected.id == runningAppId || (runningAppUuid.isNotBlank() && selected.uuid == runningAppUuid)) HomeBadge("RUNNING", colors.accent2)
+                    else HomeBadge("GAMESTREAM LIBRARY", colors.accent2)
+                    BasicText(host.displayName, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 16.tpx), maxLines = 1)
+                }
+                if (status != null) BasicText(status, Modifier.weight(1f, fill = false), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx), maxLines = 2)
+                if (streamStopping) FlowMessage("Disconnecting from the stream; keeping the host application running…")
+            }
+            Spacer(Modifier.height((libraryLayout.chipsGap + libraryLayout.ringReach).px))
             if (apps.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().height(com.limelight.shell.screens.HomeCompact.COVER_HEIGHT.px).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(com.limelight.shell.screens.HomeCompact.COVER.gap.px), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth().height(libraryLayout.coverHeight.px).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(com.limelight.shell.screens.HomeCompact.coverGap(coverScale).px), verticalAlignment = Alignment.Bottom) {
                     apps.forEachIndexed { index, app ->
                         key(host.key, app.id) {
                         GameLibraryTile(
                             host, app, selected = app.id == selectedAppId,
                             running = app.id == runningAppId || (runningAppUuid.isNotBlank() && app.uuid == runningAppUuid),
-                            artwork = artworkByAppId[app.id], initialFocus = index == (apps.indexOfFirst { it.id == selectedAppId }.takeIf { it >= 0 } ?: 0), index = index,
+                            artwork = artworkByAppId[app.id], initialFocus = index == (apps.indexOfFirst { it.id == selectedAppId }.takeIf { it >= 0 } ?: 0), index = index, coverScale = coverScale,
                             onFocus = { onSelectApp(app.id) },
                             onActivate = { onLaunch(app, LinuxGameStreamTransport.ExistingGameAction.ASK) },
                         )
@@ -420,12 +449,15 @@ fun AppsDesktopContent(
                     }
                 }
             } else if (!loading) PillButton("Retry loading apps", Symbols.REFRESH, onRetry, primary = true, initialFocus = true)
+            Spacer(Modifier.height((libraryLayout.hintGap + libraryLayout.ringReach).px))
             CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(Compact.HINT_BAR.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
                     Symbol(Symbols.PAD_XBOX_A, 22.tpx, colors.accent2)
-                    BasicText("Launch", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
-                    BasicText("  ·  ← → Browse  ·  ↑ ↓ Navigate  ·  Esc Back", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
+                    BasicText("Launch", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
+                    BasicText("·  ← → Browse  ·  ↑ ↓ Navigate", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
+                    Symbol(Symbols.PAD_XBOX_B, 22.tpx, colors.accent2)
+                    BasicText("Back  /  Esc", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 14.tpx))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
                     if (apps.isNotEmpty() && !loading) PillButton("Refresh", Symbols.REFRESH, onRetry, primary = false)
@@ -510,6 +542,7 @@ private fun GameLibraryTile(
     selected: Boolean,
     running: Boolean,
     artwork: ImageBitmap?,
+    coverScale: Float,
     initialFocus: Boolean,
     index: Int,
     onFocus: () -> Unit,
@@ -520,8 +553,8 @@ private fun GameLibraryTile(
     val k = stageUnit()
     val focusScale by animateFloatAsState(if (selected && !LocalReducedMotion.current) 1.055f else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "gameCoverFocus")
     Box(
-        Modifier.width((if (index == 0) com.limelight.shell.screens.HomeCompact.WIDE else com.limelight.shell.screens.HomeCompact.TILE).px)
-            .height(com.limelight.shell.screens.HomeCompact.COVER_HEIGHT.px)
+        Modifier.width(((if (index == 0) com.limelight.shell.screens.HomeCompact.WIDE else com.limelight.shell.screens.HomeCompact.TILE) * coverScale).px)
+            .height((com.limelight.shell.screens.HomeCompact.COVER_HEIGHT * coverScale).px)
             .desktopFocus("app:${app.id}", onActivate, row = 1, column = index, preferred = initialFocus,
                 onFocus = { if (it) onFocus() })
             .clickable(onClick = onActivate)
@@ -540,8 +573,9 @@ private fun GameLibraryTile(
         if (artwork == null) {
             PlaceholderArt(
                 hue = hue, hue2 = (hue + 35f) % 360f, icon = Symbols.SPORTS_ESPORTS,
-                modifier = Modifier.fillMaxSize(), glyphSize = 180f, glyphAlpha = .22f,
-                title = app.name, titleSize = if (index == 0) 31f else 23f, titleInset = 22f, titleBottom = 28f, titleFit = true,
+                modifier = Modifier.fillMaxSize(), glyphSize = 180f * coverScale, glyphAlpha = .22f,
+                title = app.name, titleSize = (if (index == 0) 31f else 23f) * coverScale,
+                titleInset = 22f * coverScale, titleBottom = 28f * coverScale, titleFit = true,
             )
         } else {
             Image(artwork, contentDescription = "${app.name} box art from ${host.name}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

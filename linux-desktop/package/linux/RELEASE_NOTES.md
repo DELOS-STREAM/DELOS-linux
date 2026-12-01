@@ -1,6 +1,33 @@
 # DELOS Linux 1.3.3 Preview
 
 
+## Preview 28 — Android interface parity pass (2026-12-01)
+
+Preview 28 follows the Android v1.6.1 interface and settings vocabulary while
+keeping the verified Preview 27 streaming worker and media path unchanged.
+
+- The live Game Library now uses Android's shared `HomeCompact` responsive layout
+  geometry for the featured wide card, portrait cards, title/info spacing and
+  controller hint row. Card sizes adapt to 1280×800, 1080p and 4K stages rather
+  than staying at a fixed 450-pixel height.
+- Selected Sunshine artwork remains visible as the background hero, and the
+  selected title, live Running status and host label use original DELOS
+  typography, colors and focus treatments.
+- Settings tabs use the official Android `SettingsTab` icon set and order.
+- Host circles scale for shorter displays. The library footer includes Xbox A
+  launch and B back prompts alongside keyboard guidance.
+- Added responsive geometry and Compose rendering regression tests.
+- No decoder, renderer, audio, network, Moonlight worker or streaming setting
+  behavior changed. The pinned worker hash remains
+  `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+
+The Linux interface remains an adaptation: Android-only SteamGridDB/IGDB
+metadata, dynamic game logos and wide artwork are unavailable in the current
+Linux library data path; host-provided portrait art is used. Physical GUI and
+controller verification on CachyOS and Steam Deck remains pending. Preview 28
+is a development pre-release, not a claim of complete parity or Steam Deck
+support.
+
 ## Preview 27 — controller focus and launch identity (2026-12-01)
 
 Local test build; **not approved for publication until maintainer physical tests**.

@@ -94,16 +94,16 @@ tasks.test {
 val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
 val nativeLibraryDirectory = layout.buildDirectory.dir("native")
 val moonlightWorkerBinary = nativeLibraryDirectory.map { it.file("delos-stream-worker") }
-val verifyPinnedPreview26Worker = tasks.register("verifyPinnedPreview26Worker") {
+val verifyPinnedPreview27Worker = tasks.register("verifyPinnedPreview27Worker") {
     val worker = moonlightWorkerBinary.get().asFile
     inputs.file(worker)
     doLast {
         val digest = MessageDigest.getInstance("SHA-256").digest(worker.readBytes())
             .joinToString("") { "%02x".format(it) }
         check(digest == "620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27") {
-            "Preview 27 must reuse the verified Preview 26 Moonlight worker unchanged; got SHA-256 $digest"
+            "Preview 28 must reuse the verified Preview 27 Moonlight worker unchanged; got SHA-256 $digest"
         }
-        logger.lifecycle("Verified unchanged Preview 26 Moonlight worker SHA-256: $digest")
+        logger.lifecycle("Verified unchanged Preview 27 Moonlight worker SHA-256: $digest")
     }
 }
 val buildMoonlightQtWorker = tasks.register<Exec>("buildMoonlightQtWorker") {
@@ -172,7 +172,7 @@ val sdlVideoSmoke = tasks.register<Exec>("sdlVideoSmoke") {
 tasks.named("test") { dependsOn(sdlVideoSmoke) }
 
 val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") {
-    dependsOn(buildNativeAdapters, verifyPinnedPreview26Worker)
+    dependsOn(buildNativeAdapters, verifyPinnedPreview27Worker)
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
         include("libdelos-core-bridge.so", "libdelos-sdl-controller.so")
@@ -189,7 +189,7 @@ tasks.processResources {
 
 tasks.withType<JavaExec>().configureEach {
     if (name != "run") return@configureEach
-    dependsOn(buildNativeAdapters, verifyPinnedPreview26Worker)
+    dependsOn(buildNativeAdapters, verifyPinnedPreview27Worker)
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
 }
@@ -218,7 +218,7 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "27"
+val previewVersion = "28"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"
