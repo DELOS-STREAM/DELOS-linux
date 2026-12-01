@@ -402,6 +402,7 @@ class LinuxGameStreamTransportTest {
         val forcedServerState = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val serverInfoRequests = AtomicInteger(0)
         val runningIdAtLaunch = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val goldenEyeList = java.util.concurrent.atomic.AtomicBoolean(false)
         val boxArtRequests = AtomicInteger()
         val boxArtAuthenticated = java.util.concurrent.atomic.AtomicBoolean(false)
         val hostBoxArt = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())
@@ -429,7 +430,13 @@ class LinuxGameStreamTransportTest {
             exchange.responseBody.use { it.write(body) }
         }
         https.createContext("/applist") { exchange ->
-            val body = "<root status_code=\"200\" status_message=\"OK\"><App><AppTitle>DELOS Test Game</AppTitle><UUID>game-uuid</UUID><IDX>0</IDX><ID>42</ID><IsHdrSupported>1</IsHdrSupported></App></root>".toByteArray()
+            val body = (if (goldenEyeList.get()) {
+                "<root status_code=\"200\">" + (0 until 16).joinToString("") { index ->
+                    val id = if (index == 0) 1801956417 else index
+                    val title = if (index == 0) "GoldenEye 007" else if (index == 1) "Cemu" else "Host game $index"
+                    "<App><AppTitle>$title</AppTitle><IDX>${15 - index}</IDX><ID>$id</ID></App>"
+                } + "</root>"
+            } else "<root status_code=\"200\" status_message=\"OK\"><App><AppTitle>DELOS Test Game</AppTitle><UUID>game-uuid</UUID><IDX>0</IDX><ID>42</ID><IsHdrSupported>1</IsHdrSupported></App></root>").toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
@@ -583,6 +590,17 @@ class LinuxGameStreamTransportTest {
             client.quitGame()
             assertEquals("Explicit Quit Game verifies the host is idle before returning", 0, runningAppId.get())
             assertEquals(4, cancelCount.get())
+            goldenEyeList.set(true)
+            val actualApps = client.appList()
+            assertEquals(16, actualApps.size)
+            val actualGoldenEye = actualApps.single { it.name == "GoldenEye 007" }
+            assertEquals(1801956417, actualGoldenEye.id)
+            assertEquals(15, actualGoldenEye.index)
+            assertEquals("", actualGoldenEye.uuid)
+            val verified = com.limelight.desktop.protocol.SelectedApplication.verify(actualGoldenEye, actualApps, true)
+            val goldenSession = client.prepareSession(verified, LinuxStreamRequest(), "")
+            assertEquals("launch", goldenSession.verb)
+            assertTrue("The actual authenticated HTTP request uses ID, never list position or IDX", launchRequest.get().contains("appid=1801956417&"))
         } finally {
             http.stop(0)
             https.stop(0)

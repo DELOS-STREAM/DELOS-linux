@@ -1,5 +1,8 @@
 # Native Linux distribution roadmap
 
+Every preview/release must pass [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md),
+including Android upstream synchronization before any implementation/build.
+
 Preview 18 ships a CachyOS/Arch package and a tar archive containing the
 jpackage app-image, Java runtime, DELOS native bridge libraries, launcher,
 diagnostics and graphics compatibility document. System multimedia libraries

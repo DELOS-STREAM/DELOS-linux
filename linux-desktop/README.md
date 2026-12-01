@@ -14,6 +14,11 @@ distribution.
 
 ## Build
 
+Before any preview/release build, follow [the release checklist](package/linux/RELEASE_CHECKLIST.md)
+and record the Android review in [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
+The wrapper rejects concurrent builds; reuse the verified worker without rebuilding it.
+
+
 Build on a supported 64-bit Linux host with JDK 17, Gradle wrapper access,
 CMake, a C/C++ toolchain and the Qt 6 / SDL 2 / FFmpeg development dependencies
 listed in `package/arch/PKGBUILD`. Native builds are capped at two jobs.

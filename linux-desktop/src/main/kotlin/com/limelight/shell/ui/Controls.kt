@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.shell.ui
 
+import com.limelight.desktop.desktopFocus
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -86,18 +87,12 @@ fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
  */
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, initialFocus: Boolean = false) {
+fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, initialFocus: Boolean = false, focusId: String = label) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
-    val requester = remember { FocusRequester() }
-    SideEffect { com.limelight.desktop.LocalPillFocusOrder.register(requester, onClick) }
-    if (initialFocus) InitialFocus(requester)
-    DisposableEffect(requester) {
-        onDispose { com.limelight.desktop.LocalPillFocusOrder.unregister(requester) }
-    }
     val k = stageUnit()
     val lift by animateFloatAsState(
         if (reduced) 1f else if (pressed) Motion.PRESS_SCALE else if (focused) FocusSpacing.PILL.scale else 1f,
@@ -106,19 +101,7 @@ fun PillButton(label: String, icon: String?, onClick: () -> Unit, modifier: Modi
     val focus by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FADE), label = "pillRing")
     val content = if (primary) colors.onAccent else colors.text
     Row(
-        modifier.focusRequester(requester)
-            .onFocusChanged {
-                focused = it.isFocused
-                com.limelight.desktop.LocalPillFocusOrder.focus(requester, it.isFocused)
-            }
-            .onPreviewKeyEvent {
-                if (it.type == KeyEventType.KeyDown) when (it.key) {
-                    Key.DirectionRight, Key.DirectionDown -> com.limelight.desktop.LocalPillFocusOrder.move(1)
-                    Key.DirectionLeft, Key.DirectionUp -> com.limelight.desktop.LocalPillFocusOrder.move(-1)
-                    else -> false
-                } else false
-            }
-            .onPointerEvent(PointerEventType.Move) { requester.requestFocus() }
+        modifier.desktopFocus(focusId, onClick, preferred = initialFocus, onFocus = { focused = it })
             .graphicsLayer { scaleX = lift; scaleY = lift }
             .drawBehind {
                 if (focus > 0f) {

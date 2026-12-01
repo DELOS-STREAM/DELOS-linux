@@ -46,8 +46,19 @@ object SdlController {
 
     fun pollOnce(): List<ControllerAction> {
         if (!initialized) return emptyList()
+        return localActions(nativePoll())
+    }
+
+    /** A D-pad event and sampled stick can report the same direction in one poll. Coalesce only that poll,
+     * preserving deliberate rapid presses and the native held-stick repeat timing across polls. */
+    internal fun localActions(codes: IntArray): List<ControllerAction> {
         val actions = ArrayList<ControllerAction>()
-        for (code in nativePoll()) mapAction(code)?.let(actions::add)
+        for (code in codes) mapAction(code)?.let { action ->
+            if (code !in 1..4 || action !in actions) actions += action
+        }
+        if (System.getenv("DELOS_TRACE_FOCUS") == "1" && actions.isNotEmpty()) {
+            System.err.println("[DELOS input] poll codes=${codes.joinToString(",")} actions=${actions.joinToString(",")}")
+        }
         return actions
     }
 

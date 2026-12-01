@@ -40,3 +40,31 @@ Maintain `PORTING.md` with completed work, current status, architecture decision
 build commands, actual test results, bugs, missing functionality and next tasks.
 Distinguish successful compilation, headless rendering, hardware validation and
 real streaming. Never claim a test passed unless it actually passed.
+
+## Before every Linux preview or release
+
+Fetch official Android upstream commits and release tags before implementing fixes
+or compiling: `git fetch origin --tags --prune` (verify that origin is
+`https://github.com/DELOS-STREAM/DELOS-android.git`). Review the latest release,
+its release notes, repository instructions and all changes since the last entry
+in `UPSTREAM_SYNC.md`. Check whether upstream fixes the issue being worked on.
+Port applicable changes before final packaging; preserve Linux implementations
+and never blindly merge or rebase Android main. Record the date, Android version,
+release SHA, reviewed tip, previous reviewed SHA, integrations, exclusions,
+deferrals/reasons and associated Linux preview in `UPSTREAM_SYNC.md`, even when
+there are no upstream changes. Follow
+`linux-desktop/package/linux/RELEASE_CHECKLIST.md` for every build.
+
+Run one Gradle invocation at a time (the desktop wrapper takes a nonblocking
+checkout lock). Inspect active builds before starting, monitor existing work,
+reuse successful tasks/caches, avoid clean builds and cap Gradle at one worker
+for release verification. Keep native compilation capped at two jobs. Reuse the
+verified Preview 26 worker, SHA256
+`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`;
+never rebuild it without explicit maintainer approval. The worker build task is
+opt-in with `-PapprovedWorkerRebuild=true` only after that approval. Record evidence
+and a proposed fix if it needs changes; continue independent work meanwhile.
+Preserve rollback packages, use new artifact names, verify relative-name checksum
+sidecars, extracted runtime permissions (including jspawnhelper), diagnostics,
+native loading and the embedded worker checksum. Local test packages are not
+permission to install, publish or push; physical acceptance is required first.

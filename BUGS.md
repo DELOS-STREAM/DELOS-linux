@@ -1,5 +1,36 @@
 # Linux port bug status
 
+
+## Preview 27 current status (2026-12-01)
+
+- **BUG-017 / PC focus:** Preview 26 physical testing still skipped the PC with
+  Right while mouse selection worked. Root cause: registration-order global
+  traversal, missing-focus off-by-one, positional identity and competing focus
+  initialization; modal controls also shared the background registry. Preview 27
+  implements keyed row order, focus restoration, modal isolation and same-poll
+  duplicate-direction coalescing. Regression tests added; physical acceptance
+  remains pending. [Trace and test procedure](linux-desktop/package/linux/CONTROLLER_AND_LAUNCH_DIAGNOSTICS.md).
+- **BUG-014 / GoldenEye-Cemu:** remains open. The selected ID is `1801956417`;
+  missing UUID is supported. Parser/cache/artwork/worker handoff were traced.
+  Fresh authenticated identity checks reject stale or ambiguous selection, but
+  the verified worker sent `/launch appid=1801956417` to a 16-app loopback
+  mTLS fixture (see the Preview 27 test in PORTING.md). Windows launch-ID/process
+  evidence is still needed to distinguish client mapping,
+  host configuration and a displayed-name-only mismatch. No worker rebuild.
+- **BUG-010 / default worker playback:** Preview 25 and Preview 26 smooth GoldenEye
+  gameplay and clean shutdown are maintainer-verified on CachyOS/KDE Wayland,
+  i5-7500/HD 630, 8 GB, Xbox Elite. Older legacy-native freeze evidence below does
+  not describe the default verified worker. Other hardware remains unverified.
+- **BUG-015 / startup:** Preview 26's direct-Java launcher and clean application
+  shutdown were physically confirmed. Maintainer reports first Compose frame
+  2,114 ms and visible window 2,885 ms versus earlier P25 43,383 ms. Reboot-cold
+  startup is still untested. The historical jpackage-launcher warning below is
+  retained as evidence, not a claim that the current direct launcher still fails.
+- Preview 26 retained hosts/credentials, Docker filtering and Tailscale discovery
+  passed the maintainer's physical test. Preview 27 must repeat the hardware
+  checks, including fullscreen/F11/persistence, audio/VAAPI/EGL/frame pacing and
+  return focus, before any publication. No NVIDIA or Steam Deck test is claimed.
+
 ## BUG-010 — video freezes during live playback
 
 **Status: OPEN; not physically resolved.** Preview 17's 2026-11-29 trace shows

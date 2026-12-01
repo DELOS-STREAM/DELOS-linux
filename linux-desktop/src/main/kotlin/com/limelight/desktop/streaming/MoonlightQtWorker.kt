@@ -66,6 +66,7 @@ class MoonlightQtWorker(
         restrict(configPath, FILE_PERMISSIONS)
 
         val logFile = logDirectory.resolve("worker-${System.currentTimeMillis()}-${UUID.randomUUID()}.log")
+        System.err.println("[DELOS selection] worker handoff profileAppId=${request.app.id} lookup=case-insensitive-title; HTTP appid is resolved by the unchanged worker")
         val command = command(resolvedExecutable, request)
         val builder = ProcessBuilder(command)
             .directory(profile.toFile())

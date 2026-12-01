@@ -21,6 +21,7 @@ import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.settings.Palette
 import com.limelight.shell.ui.*
+import com.limelight.desktop.protocol.SelectedApplication
 import com.limelight.desktop.input.ControllerAction
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.WindowsKeyCode
@@ -549,11 +550,13 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     }
                                 } finally { transport.close() }
                             } ?: return@withContext null
+                            withContext(ArtworkDecode.dispatcher) {
                             val image = Image.makeFromEncoded(bytes)
                             require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
                                 "The host artwork dimensions exceed the safe decode limit"
                             }
                             image.toComposeImageBitmap()
+                            }
                         }
                         if (artwork != null && selectedHost?.key == hostKey && screen == DesktopScreen.APPS) {
                             hostArtworkByAppId = hostArtworkByAppId + (app.id to artwork)
@@ -571,7 +574,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         val cachedApps = runCatching { hostAppCache.load(host) }.getOrNull().orEmpty()
         screen = DesktopScreen.APPS
         loadedApps = cachedApps
-        selectedAppId = null
+        // Keep the selected identity while refreshing; cached list positions are not identities.
         loadingApps = true
         appMessage = if (cachedApps.isEmpty()) "Verifying the saved client certificate and loading the host's apps…"
             else "Verifying the saved client certificate and refreshing ${cachedApps.size} cached app(s)…"
@@ -731,23 +734,32 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             if (screenForEffect == DesktopScreen.PAIR || screenForEffect == DesktopScreen.APPS) activeHostTransport?.close()
         }
     }
+    val focusRegistries = remember { mutableMapOf<String, DesktopFocusRegistry>() }
     val firstCompositionLogged = remember { AtomicBoolean(false) }
     SideEffect { if (firstCompositionLogged.compareAndSet(false, true)) onComposition() }
-    LaunchedEffect(screen) {
-        if (screen != DesktopScreen.BOOT) {
-            androidx.compose.runtime.withFrameNanos { }
-            LocalPillFocusOrder.focusFirst()
-        }
-    }
     LaunchedEffect(Unit) {
         if (SdlController.initialize()) SdlController.pollUntilCancelled()
     }
     LaunchedEffect(Unit) {
         SdlController.actions.collect { action ->
+            if (LocalPillFocusOrder.modalVisible) {
+                when (action) {
+                    ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
+                    ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
+                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
+                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
+                    ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
+                    ControllerAction.BACK -> LocalPillFocusOrder.dismiss()
+                    else -> Unit
+                }
+                return@collect
+            }
             if (screen == DesktopScreen.STREAM) {
                 if (showExitConfirmation) when (action) {
-                    ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
-                    ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                    ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
+                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
+                    ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
+                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
                     ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
                     ControllerAction.BACK -> showExitConfirmation = false
                     else -> Unit
@@ -757,16 +769,20 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             }
             if (action == ControllerAction.MENU || action == ControllerAction.SECONDARY) showExitConfirmation = true
             else if (showExitConfirmation) when (action) {
-                ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
-                ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
+                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
+                ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
+                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
                 ControllerAction.BACK -> showExitConfirmation = false
                 else -> Unit
             }
             else if (showHome) HomePreviewController.actions.emit(action)
             else when (action) {
-                ControllerAction.RIGHT, ControllerAction.DOWN -> LocalPillFocusOrder.move(1)
-                ControllerAction.LEFT, ControllerAction.UP -> LocalPillFocusOrder.move(-1)
+                ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
+                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
+                ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
+                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
                 ControllerAction.BACK -> if (showNotice) showNotice = false else when (screen) {
                     DesktopScreen.BOOT -> if (initiallyDevices) screen = DesktopScreen.BOOT else showHome = false
@@ -780,12 +796,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ControllerAction.EXIT_STREAM -> Unit
                 ControllerAction.SECONDARY, ControllerAction.MENU -> showExitConfirmation = true
             }
-        }
-    }
-    LaunchedEffect(showExitConfirmation) {
-        if (showExitConfirmation) {
-            androidx.compose.runtime.withFrameNanos { }
-            LocalPillFocusOrder.focusLast()
         }
     }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
@@ -824,16 +834,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.SETTINGS -> screen = DesktopScreen.DEVICES
                     DesktopScreen.STREAM -> disconnectStream("keyboard Escape")
                 }; true }
-            }.onPreviewKeyEvent {
-                if (it.type != KeyEventType.KeyDown || showExitConfirmation || showHome || screen !in setOf(DesktopScreen.DEVICES, DesktopScreen.HOST, DesktopScreen.APPS, DesktopScreen.SETTINGS, DesktopScreen.STREAM)) false
-                else when (it.key) {
-                    Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
-                    Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
-                    Key.Enter, Key.Spacebar -> LocalPillFocusOrder.activate()
-                    else -> false
-                }
             }) {
                 DesktopBackdrop(appearance, colors, Modifier.hazeSource(haze), animate)
+                DesktopFocusScope(focusRegistries.getOrPut("$screen:${if (screen == DesktopScreen.DEVICES) "" else selectedHost?.key.orEmpty()}") { DesktopFocusRegistry() }) {
                 if (screen == DesktopScreen.DEVICES) DevicesDesktopContent(
                     hosts = visibleHosts, error = discoveryError,
                     onRefresh = { runCatching { discovery.rescan() }.onFailure { discoveryError = it.message ?: it.javaClass.simpleName } },
@@ -922,7 +925,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     }
                                     hostArtworkCoordinator.pauseForSession(host.key)
                                     val certificate = checkNotNull(hostCertificates.load(host)) { "The paired host certificate is unavailable" }
-                                    withContext(IO) {
+                                    val verifiedApp = withContext(IO) {
                                         LinuxGameStreamTransport(
                                             host.addresses.first(), host.port, LinuxClientIdentity(),
                                             pinnedServerCertificate = certificate, initialHttpsPort = host.httpsPort,
@@ -931,6 +934,9 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                             check(transport.extractXmlString(serverInfo, "PairStatus", true) == "1") {
                                                 "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
                                             }
+                                            val authenticatedApps = transport.appList()
+                                            val verified = SelectedApplication.verify(app, authenticatedApps, nameLookup = true)
+                                            System.err.println("[DELOS selection] " + SelectedApplication.diagnostic(app, verified, authenticatedApps))
                                             val serverState = transport.extractXmlString(serverInfo, "state", false).orEmpty()
                                             val currentGameId = transport.currentGameId(serverInfo)
                                             val currentGameUuid = transport.currentGameUuid(serverInfo)
@@ -943,10 +949,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                                 }
                                                 transport.quitGame()
                                             }
+                                            verified
                                         }
                                     }
                                     processSession = withContext(IO) {
-                                        worker.start(MoonlightQtWorker.Request(host, app, certificate, LinuxClientIdentity(), settings))
+                                        worker.start(MoonlightQtWorker.Request(host, verifiedApp, certificate, LinuxClientIdentity(), settings))
                                     }
                                     check(moonlightWorkerSession.compareAndSet(null, processSession)) { "A Moonlight worker session is already active" }
                                     System.err.println("[DELOS stream] bundled native session started; log=${processSession.logFile}")
@@ -1035,7 +1042,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         pinnedServerCertificate = hostCertificates.load(host), initialHttpsPort = host.httpsPort)
                                     try {
                                         transport.setServerCert(checkNotNull(hostCertificates.load(host)) { "Pair with this host before launching an app" })
-                                        transport.prepareSession(app, settings, NativeMoonlightCore.probe().launchQueryParameters, existingGameAction)
+                                        transport.serverInfo()
+                                        val authenticatedApps = transport.appList()
+                                        val verified = SelectedApplication.verify(app, authenticatedApps, nameLookup = false)
+                                        System.err.println("[DELOS selection] " + SelectedApplication.diagnostic(app, verified, authenticatedApps))
+                                        transport.prepareSession(verified, settings, NativeMoonlightCore.probe().launchQueryParameters, existingGameAction)
                                     } finally { transport.close() }
                                 }
                                 hostLaunchAccepted = session.verb == "launch"
@@ -1199,12 +1210,15 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         onBegin = { showNotice = false; showHome = false; screen = DesktopScreen.DEVICES },
                         onSkip = { showHome = false; screen = DesktopScreen.DEVICES },
                     )
+                }
                 if (showExitConfirmation) {
                     Dialog(onDismissRequest = { showExitConfirmation = false }) {
+                        DesktopFocusScope(onDismiss = { showExitConfirmation = false }) {
                         ExitConfirmationContent(
                             onConfirm = ::exitDelos,
                             onCancel = { showExitConfirmation = false },
                         )
+                        }
                     }
                 }
                 if (showNotice) BasicText(
@@ -1215,45 +1229,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 )
             }
         }
-    }
-}
-
-/** Published by the shared DELOS boot controls when their ordered row is composed. */
-object LocalPillFocusOrder {
-    private data class Item(val requester: FocusRequester, val activate: () -> Unit)
-    private val ordered = mutableListOf<Item>()
-    private var focused: FocusRequester? = null
-
-    @Synchronized fun register(requester: FocusRequester, activate: () -> Unit) {
-        val index = ordered.indexOfFirst { it.requester === requester }
-        if (index < 0) ordered += Item(requester, activate) else ordered[index] = Item(requester, activate)
-    }
-
-    @Synchronized fun unregister(requester: FocusRequester) {
-        ordered.removeAll { it.requester === requester }
-        if (focused === requester) focused = null
-    }
-
-    @Synchronized fun focus(requester: FocusRequester, isFocused: Boolean) {
-        if (isFocused) focused = requester else if (focused === requester) focused = null
-    }
-
-    @Synchronized fun move(direction: Int): Boolean {
-        if (ordered.isEmpty()) return false
-        val current = ordered.indexOfFirst { it.requester === focused }.let { if (it < 0) 0 else it }
-        val next = (current + direction).coerceIn(0, ordered.lastIndex)
-        if (next == current) return true
-        return runCatching { ordered[next].requester.requestFocus() }.getOrDefault(false)
-    }
-
-    @Synchronized fun focusFirst(): Boolean = ordered.firstOrNull()?.let { runCatching { it.requester.requestFocus() }.getOrDefault(false) } ?: false
-
-    @Synchronized fun focusLast(): Boolean = ordered.lastOrNull()?.let { runCatching { it.requester.requestFocus() }.getOrDefault(false) } ?: false
-
-    @Synchronized fun activate(): Boolean {
-        val item = ordered.firstOrNull { it.requester === focused } ?: ordered.firstOrNull() ?: return false
-        item.activate()
-        return true
     }
 }
 

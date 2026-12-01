@@ -40,7 +40,7 @@ class MoonlightQtWorkerTest {
         assertTrue(config.contains("1\\uuid=7B07F9D9-F6F6-FE2C-7310-325CCFC2A465"))
         assertTrue(config.contains("1\\manualaddress=192.0.2.10"))
         assertTrue(config.contains("1\\manualport=47989"))
-        assertTrue(config.contains("1\\apps\\1\\id=376510212"))
+        assertTrue(config.contains("1\\apps\\1\\id=1801956417"))
         assertTrue(config.contains("1\\apps\\1\\name=GoldenEye 007"))
         assertTrue(config.contains("certificate=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
         assertTrue(config.contains("key=@ByteArray(-----BEGIN PRIVATE KEY-----\\n"))
@@ -77,7 +77,7 @@ class MoonlightQtWorkerTest {
             name = "Lees-Pc", port = 47989, addresses = listOf("192.0.2.10"),
             serverId = "7B07F9D9-F6F6-FE2C-7310-325CCFC2A465", paired = true,
         )
-        val app = LinuxGameStreamTransport.GameStreamApp(376510212, 0, "GoldenEye 007", "app-uuid", false)
+        val app = LinuxGameStreamTransport.GameStreamApp(1801956417, 15, "GoldenEye 007", "app-uuid", false)
         return MoonlightQtWorker.Request(host, app, identity.clientCertificate, identity, LinuxDesktopSettings())
     }
 }

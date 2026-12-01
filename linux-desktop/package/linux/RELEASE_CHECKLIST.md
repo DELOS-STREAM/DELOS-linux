@@ -1,0 +1,34 @@
+# Linux preview and release checklist
+
+1. Work on `linux-native`; read repository instructions and relevant GUI/settings/
+   streaming specifications. Record the last verified milestone and dirty files.
+2. **Before implementing fixes or compiling**, verify the official Android remote,
+   fetch commits/tags, identify the latest stable release and release SHA, review
+   notes/instructions and compare with the last reviewed tip in UPSTREAM_SYNC.md.
+   Investigate upstream solutions first. Integrate applicable changes selectively
+   before final packaging. Record date/version/SHAs/inclusions/exclusions/deferrals/
+   preview even when upstream is unchanged. Never blindly merge/rebase Android.
+3. Preserve rollback archives. Check for active Gradle/native builds; monitor any
+   existing build. The desktop wrapper's nonblocking lock prevents concurrent
+   invocations. Use cached native libraries and the verified worker; check SHA256
+   `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+   Worker rebuilding needs explicit maintainer approval, regardless of task state.
+4. Finish source integration/regression tests before final packaging. Run the
+   complete Linux suite, serially, with one Gradle worker and existing memory caps.
+   Never repeat successful tasks without relevant changes or use a clean build
+   without necessity. Native builds, when authorized, have at most two jobs.
+5. Coordinate tests/JAR/distribution/checksums/smoke in one invocation where possible:
+   `./linux-desktop/gradlew test jar createDistributable writeLinuxTarChecksum packagedRuntimeSmoke --offline --console=plain --no-daemon --max-workers=1 -x buildNativeAdapters -x buildMoonlightQtWorker`.
+   Exclusions require previously verified matching native source/binaries.
+6. Build Arch/CachyOS with `linux-desktop/package/arch/package-arch.sh`; preserve
+   prior previews. Verify relative-name SHA256 sidecars, extracted `java`, `jexec`,
+   `jspawnhelper` and launcher execute permissions; test ProcessBuilder, diagnostics
+   at root and installed-bin paths, JNI/core/SDL and the embedded worker checksum.
+7. Check GPL-3.0/attribution/notices, corresponding worker source and provenance.
+   Update BUGS.md, PORTING.md, UPSTREAM_SYNC.md, technical docs and release notes
+   with actual results and missing functionality. Record elapsed build time.
+8. Commit only reviewable source/docs locally. Exclude credentials, logs, caches,
+   screenshots, artifacts, unrelated files. Never push, publish or install without
+   authorization. Physical tests (controller-only flows, reboot-cold startup,
+   fullscreen/F11, discovery, Sunshine identity, VAAPI/EGL/audio/gameplay/shutdown)
+   remain a release gate. Headless rendering is not hardware/Steam Deck validation.

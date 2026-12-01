@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -59,6 +61,7 @@ fun DevicesDesktopContent(
     val colors = LocalDelosColors.current
     var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
     var manualError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var showAddressKeyboard by remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = Compact.MARGIN.px, vertical = 36.px), horizontalAlignment = Alignment.CenterHorizontally) {
         FlowHeading("DEVICES", "Choose a PC")
         BasicText("Paired and nearby GameStream hosts", Modifier.padding(top = 8.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
@@ -71,11 +74,15 @@ fun DevicesDesktopContent(
                     host.paired -> "OFFLINE · PAIRED"
                     else -> "OFFLINE"
                 }
-                DeviceCircle(host.displayName, state, Symbols.DESKTOP_WINDOWS, host.online, index == 0) { onSelect(host) }
+                key(host.key) {
+                    DeviceCircle(host.key, index, host.displayName, state, Symbols.DESKTOP_WINDOWS, host.online,
+                        host.key == (hosts.firstOrNull { it.paired } ?: hosts.firstOrNull())?.key) { onSelect(host) }
+                }
             }
         }
         if (error != null || hosts.isEmpty()) FlowMessage(error ?: "Searching for compatible GameStream hosts…")
         Spacer(Modifier.weight(1f))
+        CompositionLocalProvider(LocalDesktopFocusRow provides 1) {
         Row(Modifier.fillMaxWidth(.82f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
             BasicTextField(
                 value = manualAddress, onValueChange = { manualAddress = it.take(300); manualError = null },
@@ -85,41 +92,72 @@ fun DevicesDesktopContent(
                 decorationBox = { inner -> Box { if (manualAddress.isEmpty()) BasicText("PC name or IP address[:port]", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 17.tpx)); inner() } },
             )
             PillButton("Add PC", Symbols.ADD_LINK, {
-                runCatching { parseManualGameStreamHost(manualAddress) }
-                    .onSuccess { manualError = null; onAddHost(it) }
-                    .onFailure { manualError = it.message ?: "Invalid host address" }
+                showAddressKeyboard = true
             }, primary = true)
         }
+        }
         if (manualError != null) FlowMessage(manualError!!)
+        CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
         Row(Modifier.padding(top = 15.px), horizontalArrangement = Arrangement.spacedBy(16.px)) {
             PillButton("Refresh", Symbols.REFRESH, onRefresh, primary = false, initialFocus = hosts.isEmpty())
             PillButton("Settings", Symbols.SETTINGS, onSettings)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
             PillButton("Exit DELOS", Symbols.CLOSE, onExit)
         }
+        }
         FlowFootnote("A / Enter Select     ·     D-pad Browse     ·     Hosts are verified with GameStream serverinfo")
+    }
+    if (showAddressKeyboard) androidx.compose.ui.window.Dialog(onDismissRequest = { showAddressKeyboard = false }) {
+        DesktopFocusScope(onDismiss = { showAddressKeyboard = false }) {
+            AddressKeyboard(manualAddress, onChange = { manualAddress = it; manualError = null }, error = manualError,
+                onConnect = {
+                    runCatching { parseManualGameStreamHost(manualAddress) }
+                        .onSuccess { showAddressKeyboard = false; manualError = null; onAddHost(it) }
+                        .onFailure { manualError = it.message ?: "Invalid host address" }
+                }, onCancel = { showAddressKeyboard = false })
+        }
+    }
+}
+
+/** Address entry is available with A/D-pad/B as well as the ordinary text field. */
+@Composable
+internal fun AddressKeyboard(value: String, onChange: (String) -> Unit, error: String?, onConnect: () -> Unit, onCancel: () -> Unit) {
+    var uppercase by remember { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.width(1380.px).clip(RoundedCornerShape(24.px)).background(LocalDelosColors.current.surface2).padding(24.px),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.px)) {
+        FlowHeading("ADD PC", value.ifEmpty { "PC name or IP address[:port]" })
+        if (error != null) FlowMessage(error)
+        "1234567890abcdefghijklmnopqrstuvwxyz.-:[]%_".chunked(10).forEachIndexed { index, characters ->
+            CompositionLocalProvider(LocalDesktopFocusRow provides index) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                    characters.forEach { character ->
+                        val letter = if (uppercase) character.uppercaseChar() else character
+                        PillButton(letter.toString(), null, { onChange((value + letter).take(300)) }, initialFocus = character == '1')
+                    }
+                }
+            }
+        }
+        CompositionLocalProvider(LocalDesktopFocusRow provides 10) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
+                PillButton("Shift", null, { uppercase = !uppercase })
+                PillButton("Delete", null, { onChange(value.dropLast(1)) })
+                PillButton("Connect", null, onConnect, primary = true)
+                PillButton("Cancel", null, onCancel)
+            }
+        }
     }
 }
 
 /** Android CircleItem visual language adapted to desktop focus and activation. */
 @Composable
-private fun DeviceCircle(label: String, meta: String, icon: String, online: Boolean, initialFocus: Boolean, onClick: () -> Unit) {
+private fun DeviceCircle(id: String, index: Int, label: String, meta: String, icon: String, online: Boolean, initialFocus: Boolean, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
-    val requester = remember { FocusRequester() }
     val k = stageUnit()
-    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    SideEffect { LocalPillFocusOrder.register(requester, onClick) }
-    androidx.compose.runtime.DisposableEffect(requester) { onDispose { LocalPillFocusOrder.unregister(requester) } }
-    if (initialFocus) InitialFocus(requester)
+    var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.width(236.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.px)) {
         Box(
-            Modifier.size(220.px).focusRequester(requester)
-                .onFocusChanged { focused = it.isFocused; LocalPillFocusOrder.focus(requester, it.isFocused) }
-                .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown) when (e.key) {
-                    Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
-                    Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
-                    else -> false
-                } else false }
+            Modifier.size(220.px).desktopFocus(id, onClick, row = 0, column = index,
+                preferred = initialFocus, onFocus = { focused = it })
                 .clickable(onClick = onClick)
                 .drawBehind { if (focused) {
                     val outset = 8f * k
@@ -152,7 +190,7 @@ fun ExitConfirmationContent(onConfirm: () -> Unit, onCancel: () -> Unit) {
         FlowHeading("EXIT DELOS?", "Close the client and stop any active session.")
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
             PillButton("Exit DELOS", Symbols.CLOSE, onConfirm, primary = true)
-            PillButton("Stay", Symbols.ARROW_BACK, onCancel, primary = false)
+            PillButton("Stay", Symbols.ARROW_BACK, onCancel, primary = false, initialFocus = true)
         }
     }
 }
@@ -186,8 +224,9 @@ fun SettingsDesktopContent(
             if (activeProfile != null) BasicText(activeProfile.name, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 17.tpx))
         }
         Row(Modifier.fillMaxWidth().padding(top = 24.px).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.px)) {
-            tabs.forEach { tab -> PillButton(tab, null, { activeTab = tab }, primary = activeTab == tab) }
+            tabs.forEach { tab -> PillButton(tab, null, { activeTab = tab }, primary = activeTab == tab, initialFocus = tab == "Stream") }
         }
+        CompositionLocalProvider(LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 28.px),
             verticalArrangement = Arrangement.spacedBy(12.px), horizontalAlignment = Alignment.CenterHorizontally) {
             val rows: @Composable () -> Unit = {
@@ -255,9 +294,12 @@ fun SettingsDesktopContent(
             }
             androidx.compose.runtime.key(activeTab) { rows() }
         }
+        }
+        CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
         Row(Modifier.fillMaxWidth().padding(top = 12.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BasicText("A  Select     ·     ← →  Change value     ·     Esc  Back", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
-            PillButton("Back", Symbols.ARROW_BACK, onBack, primary = false, initialFocus = true)
+            PillButton("Back", Symbols.ARROW_BACK, onBack, primary = false)
+        }
         }
     }
 }
@@ -276,7 +318,7 @@ private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(.82f), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         BasicText(label, style = TextStyle(color = LocalDelosColors.current.text, fontFamily = Figtree, fontSize = 17.tpx))
-        PillButton(value, Symbols.ARROW_FORWARD, onClick, primary = false)
+        PillButton(value, Symbols.ARROW_FORWARD, onClick, primary = false, focusId = "setting:$label")
     }
 }
 
@@ -287,8 +329,8 @@ fun HostDesktopContent(host: LinuxDiscoveredHost, onPair: () -> Unit, onApps: ()
         FlowHeading("PC SELECTED", host.name)
         FlowMessage("${host.addresses.joinToString(" · ")}  ·  GameStream port ${host.port}")
         Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
-            PillButton("Pair with PIN", Symbols.DIALPAD, onPair, primary = true, initialFocus = true)
-            PillButton("View apps", Symbols.DESKTOP_APP, onApps)
+            PillButton("Pair with PIN", Symbols.DIALPAD, onPair, primary = !host.paired, initialFocus = !host.paired)
+            PillButton("View apps", Symbols.DESKTOP_APP, onApps, primary = host.paired, initialFocus = host.paired)
             PillButton("Back", Symbols.ARROW_BACK, onBack)
         }
         FlowFootnote("Pairing and app access use DELOS GameStream protocol. Select a paired app to prepare a native session.")
@@ -366,6 +408,7 @@ fun AppsDesktopContent(
                 Row(Modifier.fillMaxWidth().height(com.limelight.shell.screens.HomeCompact.COVER_HEIGHT.px).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(com.limelight.shell.screens.HomeCompact.COVER.gap.px), verticalAlignment = Alignment.Bottom) {
                     apps.forEachIndexed { index, app ->
+                        key(host.key, app.id) {
                         GameLibraryTile(
                             host, app, selected = app.id == selectedAppId,
                             running = app.id == runningAppId || (runningAppUuid.isNotBlank() && app.uuid == runningAppUuid),
@@ -373,9 +416,11 @@ fun AppsDesktopContent(
                             onFocus = { onSelectApp(app.id) },
                             onActivate = { onLaunch(app, LinuxGameStreamTransport.ExistingGameAction.ASK) },
                         )
+                        }
                     }
                 }
             } else if (!loading) PillButton("Retry loading apps", Symbols.REFRESH, onRetry, primary = true, initialFocus = true)
+            CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
             Row(Modifier.fillMaxWidth().padding(top = 12.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
                     Symbol(Symbols.PAD_XBOX_A, 22.tpx, colors.accent2)
@@ -388,7 +433,8 @@ fun AppsDesktopContent(
                 }
             }
         }
-        // Compose the top-bar actions after the game shelf so controller focus traverses games first, like Android's home row.
+        }
+        // Logical row order is independent of composition and asynchronous library updates.
         Row(Modifier.align(Alignment.TopCenter).padding(top = 38.px), horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.CenterVertically) {
             HomeNavAction(Symbols.SETTINGS, "Settings", onSettings)
             HomeNavAction(Symbols.ACCOUNT_CIRCLE, profiles.firstOrNull { it.id == currentProfileId }?.name ?: "Profile") { showProfiles = true }
@@ -396,6 +442,7 @@ fun AppsDesktopContent(
         }
     }
     if (showProfiles) androidx.compose.ui.window.Dialog(onDismissRequest = { showProfiles = false }) {
+        DesktopFocusScope(onDismiss = { showProfiles = false }) {
         Column(Modifier.width(560.px).clip(RoundedCornerShape(24.dp)).background(colors.surface2).padding(32.px),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.px)) {
             FlowHeading("PROFILES", "Choose a player")
@@ -403,10 +450,11 @@ fun AppsDesktopContent(
                 PillButton(profile.name, if (profile.id == currentProfileId) Symbols.CHECK else Symbols.ACCOUNT_CIRCLE, {
                     onSelectProfile(profile)
                     showProfiles = false
-                }, primary = profile.id == currentProfileId, initialFocus = profile.id == currentProfileId || profiles.firstOrNull()?.id == profile.id)
+                }, primary = profile.id == currentProfileId, initialFocus = profile.id == (currentProfileId ?: profiles.firstOrNull()?.id), focusId = "profile:${profile.id}")
             }
             PillButton("Close", Symbols.CLOSE, { showProfiles = false })
         }
+    }
     }
     if (pendingSwitch != null) {
         val (targetAppId, conflict) = pendingSwitch
@@ -418,6 +466,7 @@ fun AppsDesktopContent(
             LinuxGameStreamTransport.GameStreamApp(it, -1, "Host app $it", conflict.currentGameUuid, false)
         }
         androidx.compose.ui.window.Dialog(onDismissRequest = onDismissSwitch) {
+            DesktopFocusScope(onDismiss = onDismissSwitch) {
             Column(Modifier.width(620.px).clip(RoundedCornerShape(24.dp)).background(colors.surface2).padding(32.px),
                 verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {
                 FlowHeading("GAME ALREADY RUNNING", running?.name ?: "Another host app is active")
@@ -433,6 +482,7 @@ fun AppsDesktopContent(
                 }, primary = false)
                 PillButton("Cancel", Symbols.CLOSE, onDismissSwitch, primary = false)
             }
+            }
         }
     }
 }
@@ -440,17 +490,9 @@ fun AppsDesktopContent(
 @Composable
 private fun HomeNavAction(icon: String, label: String, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
-    val requester = remember { FocusRequester() }
-    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    SideEffect { LocalPillFocusOrder.register(requester, onClick) }
-    androidx.compose.runtime.DisposableEffect(requester) { onDispose { LocalPillFocusOrder.unregister(requester) } }
+    var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
     Row(
-        Modifier.focusRequester(requester).onFocusChanged { focused = it.isFocused; LocalPillFocusOrder.focus(requester, it.isFocused) }
-            .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown) when (e.key) {
-                Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
-                Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
-                else -> false
-            } else false }
+        Modifier.desktopFocus(label, onClick, row = -1, onFocus = { focused = it })
             .clickable(onClick = onClick).clip(RoundedCornerShape(999.px)).glass(colors.surface)
             .border(1.px, if (focused) colors.accent else colors.line, RoundedCornerShape(999.px))
             .padding(horizontal = 15.px, vertical = 9.px),
@@ -474,26 +516,14 @@ private fun GameLibraryTile(
     onActivate: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
-    val requester = androidx.compose.runtime.remember { FocusRequester() }
     val hue = ((app.name.hashCode() and 0x7fffffff) % 360).toFloat()
     val k = stageUnit()
     val focusScale by animateFloatAsState(if (selected && !LocalReducedMotion.current) 1.055f else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "gameCoverFocus")
-    androidx.compose.runtime.SideEffect { LocalPillFocusOrder.register(requester, onActivate) }
-    if (initialFocus) InitialFocus(requester, key = host.key)
-    androidx.compose.runtime.DisposableEffect(requester) { onDispose { LocalPillFocusOrder.unregister(requester) } }
     Box(
         Modifier.width((if (index == 0) com.limelight.shell.screens.HomeCompact.WIDE else com.limelight.shell.screens.HomeCompact.TILE).px)
             .height(com.limelight.shell.screens.HomeCompact.COVER_HEIGHT.px)
-            .focusRequester(requester)
-            .onFocusChanged { if (it.isFocused) { LocalPillFocusOrder.focus(requester, true); onFocus() } else LocalPillFocusOrder.focus(requester, false) }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) false
-                else when (event.key) {
-                    Key.DirectionRight, Key.DirectionDown -> LocalPillFocusOrder.move(1)
-                    Key.DirectionLeft, Key.DirectionUp -> LocalPillFocusOrder.move(-1)
-                    else -> false
-                }
-            }
+            .desktopFocus("app:${app.id}", onActivate, row = 1, column = index, preferred = initialFocus,
+                onFocus = { if (it) onFocus() })
             .clickable(onClick = onActivate)
             .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
             .drawBehind {
@@ -558,12 +588,14 @@ fun StreamDesktopContent(
     }
     if (showQuitConfirmation) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { showQuitConfirmation = false }) {
+            DesktopFocusScope(onDismiss = { showQuitConfirmation = false }) {
             Column(Modifier.width(560.px).clip(RoundedCornerShape(24.dp)).background(LocalDelosColors.current.surface2).padding(32.px),
                 verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {
                 FlowHeading("QUIT GAME", "Close the running host application?")
                 FlowMessage("This sends an authenticated GameStream quit request and ends the current stream.")
                 PillButton("Confirm Quit Game", Symbols.CLOSE, { showQuitConfirmation = false; onQuitGame() }, primary = true, initialFocus = true)
                 PillButton("Keep Playing", Symbols.ARROW_BACK, { showQuitConfirmation = false }, primary = false)
+            }
             }
         }
     }

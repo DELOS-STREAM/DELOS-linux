@@ -1,5 +1,39 @@
 # DELOS Linux 1.3.3 Preview
 
+
+## Preview 27 — controller focus and launch identity (2026-12-01)
+
+Local test build; **not approved for publication until maintainer physical tests**.
+Android 1.6.0 release `f3c5b162f2c414416dd8ee13113f5dc0118c30ce` and upstream
+`8742cee0efbebc49a1a9a29ceb146f28d89fb941` reviewed. See bundled UPSTREAM_SYNC.md.
+
+- PC/game focus uses stable identities and logical rows, preserves focus during
+  discovery/library refresh and restores it on return. Paired PCs are preferred.
+  A opens the focused item; dialogs own controller navigation and B dismissal.
+  Same-poll duplicate directions are coalesced. Add PC has controller text entry.
+- Launch revalidates the selected app against fresh authenticated host data and
+  rejects stale identities or duplicate worker titles. Diagnostic metadata ties
+  title/ID/UUID, artwork ID and worker profile together without logging secrets.
+  The GoldenEye/Cemu report remains open pending Windows evidence; see
+  CONTROLLER_AND_LAUNCH_DIAGNOSTICS.md for exactly what to collect.
+- Android's dedicated background artwork decode policy is adapted to Linux with
+  at most two threads. Animated backgrounds, glass, branding, settings and the
+  fast startup path are preserved. Android TV visual restrictions are deferred.
+- Permanent upstream review and serial-build rules are in AGENTS.md and
+  RELEASE_CHECKLIST.md. The verified P26/P25 worker is unchanged (SHA256
+  `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`).
+- Preview 26 physical evidence: first Compose frame 2,114 ms; visible window
+  2,885 ms; retained pairing, Docker filtering, Tailscale, smooth GoldenEye and
+  clean worker/application shutdown. Reboot-cold startup remains untested.
+  P25 baseline: 59.11 render FPS, 0.57 ms decode, 2.45 ms render, 1 ms network,
+  0% frame loss, 0.05% jitter loss. These are not Preview 27 measurements.
+
+Physical controller navigation, Windows launch identity, reboot-cold startup,
+fullscreen/F11 and sustained VAAPI/EGL/audio/gameplay need P27 retesting. Existing
+SteamGridDB/IGDB enrichment, full per-game settings, stream overlays, streaming
+on-screen keyboard, PyroWave/SGSR UI integration and other hardware remain
+incomplete or unverified. Preserve the Preview 25/26 rollback packages.
+
 ## Preview 26 — startup, fullscreen and discovery reliability (2026-12-01)
 
 - Normal startup now opens PC selection directly when a saved paired host

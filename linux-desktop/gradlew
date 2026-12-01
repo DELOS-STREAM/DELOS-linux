@@ -4,6 +4,13 @@
 set -eu
 desktop_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(dirname -- "$desktop_dir")
+# One wrapper invocation owns this checkout until Gradle exits. Never launch duplicate builds.
+mkdir -p "$desktop_dir/.gradle"
+exec 9>"$desktop_dir/.gradle/delos-build.lock"
+if ! flock -n 9; then
+    printf 'A DELOS desktop Gradle invocation is active; monitor it instead of starting another.\n' >&2
+    exit 75
+fi
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$repo_dir/.gradle-linux}"
 bootstrap_dir="$GRADLE_USER_HOME/delos-wrapper"
 mkdir -p "$bootstrap_dir"

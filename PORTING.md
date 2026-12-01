@@ -1,5 +1,132 @@
 # DELOS native Linux port
 
+
+## Preview 27 — upstream review, controller focus and launch identity (2026-12-01)
+
+Started from Preview 26 commit `cab46a5fb99c41008cf37565428188d99a633aad` on
+`linux-native`. The maintainer's Preview 26 physical results supersede the
+pending-test statements in the historical sections below: first Compose frame
+2,114 ms, visible window 2,885 ms, retained host/pairing credentials, Docker
+interface filtering, Tailscale discovery, smooth GoldenEye gameplay and clean
+worker/application shutdown. Hardware: CachyOS/KDE Wayland, i5-7500, Intel HD 630,
+8 GB, Xbox Elite; no NVIDIA GPU. Reboot-cold startup has not been tested.
+
+Android upstream was fetched before edits/compilation. Latest stable release is
+1.6.0, release SHA `f3c5b162f2c414416dd8ee13113f5dc0118c30ce`, reviewed tip
+`8742cee0efbebc49a1a9a29ceb146f28d89fb941`, prior review
+`970cc272f319d76ac91b76df3f05ba8178b41516`. [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md)
+records the review, adapted background artwork decoder, Android exclusions and
+deferred features. AGENTS.md and the permanent Linux release checklist now
+require this review before every preview/release, even with no upstream changes.
+The Android tree was not merged/rebased or replaced.
+
+Controller root causes: late-composed hosts appended after footer controls;
+no-focus movement skipped index zero; unkeyed host/app loops reused positional
+focus; root/item initial-focus effects competed; overlays shared a global list.
+Preview 27 uses explicit logical row/column order, stable host/app keys, per-screen
+restoration and modal isolation. First focus prefers a paired PC, A activates its
+current callback, discovery refreshes preserve focus and returning restores its
+identity. Keyboard arrows are consumed once by the focused control; SDL coalesces
+identical directional actions within one poll without changing repeat timing.
+Settings/profile/exit/quit flows were audited; Add PC supports controller address
+entry. See [diagnostics](linux-desktop/package/linux/CONTROLLER_AND_LAUNCH_DIAGNOSTICS.md).
+
+GoldenEye/Cemu remains physically unresolved. The selected `1801956417` ID is
+stored with the title/UUID, artwork is keyed by host+ID, and IDX is not a launch
+identifier. The native path sends the ID directly. The pinned worker accepts a
+CLI title and resolves a case-insensitive name to an NvApp ID; its profile is
+seeded with the selected tuple. Fresh authenticated preflight now rejects stale
+or ambiguous mappings and logs non-secret associations. Missing UUID is valid.
+Android uses its selected NvApp ID; standard Moonlight Qt's CLI uses the same
+name lookup as the worker. These are source comparisons, not live A/B results.
+The diagnostics document specifies Windows app-list/config/log evidence needed
+to prove the outgoing worker appid and distinguish a wrong launch from a displayed
+process name. No worker modification was justified or performed.
+
+Build command (offline, one Gradle worker, existing 1536 MiB JVM / 768 MiB test caps):
+
+```sh
+./linux-desktop/gradlew test jar createDistributable writeLinuxTarChecksum packagedRuntimeSmoke --offline --console=plain --no-daemon --max-workers=1 -x buildNativeAdapters -x buildMoonlightQtWorker
+linux-desktop/package/arch/package-arch.sh
+```
+
+The desktop wrapper now holds a checkout lock. A second nonblocking lock attempt
+was rejected while the build ran; no second Gradle invocation was launched.
+The initial sandbox attempt exited before compilation because Gradle could not
+open its local lock socket; the authorised build required sandbox escalation for
+local sockets. One compiler error (focus-registry declaration scope) was fixed
+before retrying the terminated build. Successful native tasks were never rerun.
+No system package/configuration changes, installs, pushes or publication.
+
+Verification completed on 2026-12-01. The full Linux suite passed 149 tests
+(132 prior tests and 17 new tests), with zero failures, errors or skips. SDL's
+dummy renderer presented all 24 submitted frames. The successful Gradle build
+took 201.67 s and Arch packaging took 20.65 s (222.32 s combined). There were
+no concurrent Gradle builds, no clean build and no native compilation. The
+later verification used the existing archives and did not run Gradle again.
+
+Both extracted packages loaded the JNI bridge, adjacent Moonlight core (three
+stages), and SDL. Both launched a ProcessBuilder child. The portable root and
+installed-bin diagnostics paths passed, as did the diagnostics launcher in the
+extracted Arch package. The runtime `bin/java`, `lib/jexec` and `lib/jspawnhelper`
+and launchers were mode 0755. Both app JARs contained the verified worker with
+SHA256 `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+The portable bridges matched the existing native build outputs. The GPL license,
+worker provenance, patch and recursive corresponding sources were present.
+
+One self-closing graphical smoke of the extracted portable package on KDE Plasma
+with isolated preferences and zero saved hosts reached first Compose frame at
+1,981 ms and AWT window mapping at 2,720 ms, measured from JVM entry. The SSH
+environment initially lacked a display setting. The measurement used the active
+local display. Reboot-cold startup and physical presentation remain outstanding.
+
+**Worker wire check.** A standalone integration test ran the pinned executable
+against a loopback test host requiring mutual TLS. The packaged client fetched
+16 app records. The cached GoldenEye tile had a different IDX from the fresh
+record and neither supplied a UUID. The host received exactly `/launch` with
+`appid=1801956417`. Cemu was present under a different ID. The fixture then
+refused streaming. The headless SDL dummy backend could not reach launch; the
+test passed with the local display backend. No live Windows or gameplay
+comparison was made. To reproduce from the repository root in a graphical
+session with JDK 17, set `app` to the extracted portable package directory:
+
+```sh
+java -Xmx256m -cp "$app/lib/app/*" linux-desktop/tools/WorkerLaunchSmoke.java linux-desktop/build/native/delos-stream-worker
+```
+
+Preview 27 artifacts under `linux-desktop/build/distributions/` (all adjacent
+relative-filename SHA256 sidecars verified):
+
+| Artifact | SHA256 |
+| --- | --- |
+| `arch/delos-linux-preview-1.3.3.preview-27-x86_64.pkg.tar.zst` | `a80d55742b9831b1e80b5ba36725c6ec91e43b5f0b61fc8081fffc93718ac89c` |
+| `delos-linux-1.3.3-preview-27-x86_64.tar.gz` | `7684bad2cabce42867524bc59d677bf8bef47b4a7656b169efddbfe86ec6fe03` |
+| `moonlight-qt-v6.2.0-delos-worker-source-preview-27.tar.gz` | `48b3bb99200f61dd4bf83a8a2febfc3daf6897c0976c09cd3caa1fa48864aef1` |
+
+Manual Arch installation and rollback, from the repository root:
+
+```sh
+cd linux-desktop/build/distributions/arch
+sha256sum -c delos-linux-preview-1.3.3.preview-27-x86_64.pkg.tar.zst.sha256
+sudo pacman -U ./delos-linux-preview-1.3.3.preview-27-x86_64.pkg.tar.zst
+# Roll back to the verified Preview 26 when needed
+sudo pacman -U ./delos-linux-preview-1.3.3.preview-26-x86_64.pkg.tar.zst
+```
+
+The original Preview 25 and 26 portable and Arch packages matched their pre-build
+hashes after packaging.
+
+The P25 physical baseline remains 59.11 render FPS, 0.57 ms decode, 2.45 ms render,
+1 ms network, 0% frame loss and 0.05% jitter loss. Unchanged worker/native binaries
+preserve the tested decode/presentation implementation; they do not establish
+Preview 27 live performance. Required next tests: Xbox D-pad/stick/A/B through
+all screens and modal dialogs, discovery updates and return focus, reboot-cold
+startup, fullscreen/F11/persistence, Windows GoldenEye identity, sustained
+VAAPI/EGL/audio/gameplay and clean shutdown. SteamGridDB/IGDB, full per-game
+settings, stream overlays/keyboard and PyroWave/SGSR UI work remain deferred.
+No Steam Deck or other-GPU physical tests were run. **Do not publish Preview 27
+until the maintainer completes physical acceptance.**
+
 ## Preview 26 — startup, fullscreen and discovery (2026-12-01)
 
 Preview 25 has passed physical gameplay testing. Recorded on the CachyOS Intel
