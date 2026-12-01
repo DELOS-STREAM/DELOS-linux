@@ -3,10 +3,10 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-25-x86_64.tar.gz"}
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-26-x86_64.tar.gz"}
 archive=$(realpath -- "$archive")
 checksum_file="$archive.sha256"
-source_archive="$repo_root/linux-desktop/build/distributions/moonlight-qt-v6.2.0-delos-worker-source.tar.gz"
+source_archive="$repo_root/linux-desktop/build/distributions/moonlight-qt-v6.2.0-delos-worker-source-preview-26.tar.gz"
 source_checksum_file="$source_archive.sha256"
 if [[ ! -f "$archive" || ! -f "$checksum_file" || ! -f "$source_archive" || ! -f "$source_checksum_file" ]]; then
     printf 'Expected the preview tarball and worker source archive with .sha256 sidecars. Build them with writeLinuxTarChecksum.\n' >&2
@@ -31,5 +31,5 @@ if [[ -z "$package_file" ]]; then
     printf 'makepkg did not produce the expected Arch package.\n' >&2
     exit 1
 fi
-sha256sum "$package_file" > "$package_file.sha256"
+(cd -- "$(dirname -- "$package_file")" && sha256sum "$(basename -- "$package_file")" > "$(basename -- "$package_file").sha256")
 printf 'Arch package written to %s\n' "$package_destination"

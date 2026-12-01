@@ -18,7 +18,7 @@ import kotlin.math.min
 
 /** SkSL is shared with Android's AGSL; the only translation is the uniform API. */
 internal class DesktopBackgroundShader(kind: BackgroundKind) : AutoCloseable {
-    private val effect = RuntimeEffect.makeForShader(BackgroundShaderSources.PRELUDE + BackgroundShaderSources.SOURCES.getValue(kind))
+    private val effect = compileRuntimeEffect(kind)
     private val builder = RuntimeShaderBuilder(effect)
 
     fun shader(width: Float, height: Float, time: Float, colors: DelosColors): org.jetbrains.skia.Shader {
@@ -39,6 +39,15 @@ internal class DesktopBackgroundShader(kind: BackgroundKind) : AutoCloseable {
 
     private val kindIsContour = kind == BackgroundKind.CONTOUR
     override fun close() { builder.close(); effect.close() }
+
+    private fun compileRuntimeEffect(kind: BackgroundKind): RuntimeEffect {
+        val started = System.nanoTime()
+        return RuntimeEffect.makeForShader(BackgroundShaderSources.PRELUDE + BackgroundShaderSources.SOURCES.getValue(kind))
+            .also {
+                val elapsedMs = (System.nanoTime() - started) / 1_000_000
+                System.err.println("[DELOS startup] Skia background RuntimeEffect compiled for ${kind.name} in ${elapsedMs}ms")
+            }
+    }
 }
 
 /** Time-based original DELOS shader backgrounds; stopped while the window is inactive. */

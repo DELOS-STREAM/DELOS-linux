@@ -1,5 +1,63 @@
 # DELOS native Linux port
 
+## Preview 26 — startup, fullscreen and discovery (2026-12-01)
+
+Preview 25 has passed physical gameplay testing. Recorded on the CachyOS Intel
+HD 630 / KDE Wayland machine at 1080p60: incoming 59.15 FPS, decoding 59.15 FPS,
+rendering 59.11 FPS, average decode 0.57 ms, render 2.45 ms, queue delay
+0.17 ms, network latency 1 ms, network loss 0%, jitter loss 0.05%. The Preview
+25 worker is reused unchanged in Preview 26; verified SHA-256 remains
+`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+
+Preview 26 work: saved known hosts and pinned certificates are inspected before
+startup. When a paired host exists, initial navigation goes directly to PC
+selection; first-run onboarding remains when no paired host exists. Back from
+PC selection offers exit confirmation for a paired installation. The window
+uses the official DELOS icon and persisted fullscreen/windowed choice with F11
+support. Startup timestamps separate configuration read, Compose launch, first
+commit, first draw start, draw completion and AWT window mapping. The packaged
+window smoke waits for AWT mapping (bounded at 12 seconds) rather than assuming
+a draw callback made the window visible. The earlier 43.383-second observation
+occurred during duplicate-build machine contention. A later P25 run measured
+Compose launch at 184 ms and a first draw callback at 4,165 ms, but the prior
+smoke's immediate visibility check did not measure actual window mapping.
+Preview 26's cold graphical smoke mapped at 17.343 s and missed the target; a
+subsequent run mapped at 2.580 s, with first draw callback at 2.359 s. In the
+second run, settings, saved host records and paired identity checks took 1 ms,
+14 ms and 40 ms respectively; profile model loading was 0 ms, and the Contour
+Skia RuntimeEffect compiled in 9 ms. These measurements rule out those
+operations as the source of the 17 s cold delay, but do not identify the cause.
+The packaged runtime has no `jdk.jfr`, so JFR sampling could not be enabled.
+Reliable cold-start under five seconds remains unresolved.
+
+mDNS selection excludes Docker/container bridges while retaining Tailscale,
+WireGuard and other eligible interfaces. Validation is coalesced per service
+while in flight and successful resolution suppresses interface aliases for 60
+seconds. Existing failure cooldown and host probing remain. Regression tests
+cover this policy and paired-host startup routing. The final serial, one-worker
+final code test/JAR/distribution/runtime-smoke run passed 132 tests with zero failures,
+errors or skips in 2m22s. SDL dummy presentation delivered all 24 submitted
+frames. Extracted tar/package smoke confirmed ProcessBuilder child launch,
+JNI/core/SDL loading, launcher resolution and executable `java`, `jexec` and
+`jspawnhelper` (0755). The native bundle task was up-to-date and the explicit
+worker hash assertion passed; no worker or native adapter compilation ran.
+Preview 25 artifacts remain intact. The final Arch package is `1.3.3.preview-26`;
+its runtime modes and diagnostics launcher were inspected, and an extracted
+package smoke launched a ProcessBuilder child and the bundled JNI/core/SDL
+libraries. Packaged and built worker hashes matched exactly.
+
+Preview 26 artifact SHA-256 values (all relative-name sidecars verified):
+
+- Portable tarball: `5bc2a7b24de06e492f523cca8fc39928a920d7389a5d4483a547d3fd8f17f13f`
+- Moonlight Qt corresponding-source archive: `48b3bb99200f61dd4bf83a8a2febfc3daf6897c0976c09cd3caa1fa48864aef1`
+- Arch package: `8421aec4dd0d9a8175da76e9c11f13e734187c9e783d53ea019d824e435209ef`
+
+Install manually with `sudo pacman -U
+linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-26-x86_64.pkg.tar.zst`.
+Rollback with `sudo pacman -U
+linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-25-x86_64.pkg.tar.zst`.
+No installation, system configuration change, or remote publication was made.
+
 ## Preview 25 — release preparation (2026-11-30)
 
 Preview 24 has now been physically tested on the CachyOS Intel HD 630 / KDE
@@ -51,9 +109,9 @@ Preview 25 release artifact SHA-256 values:
 - Arch package: `1b5b8fb9fecc77b3716f817d2c2a83012014cfcc944051caa636ce1dc964a024`
 
 All three checksum sidecars verified. Preview 24 tarball and package were
-preserved. The first Compose frame timing target is instrumented but has not
-been measured in a physical graphical session. Preview 25 itself still needs
-manual installation/testing. No remote push was performed.
+preserved. The Preview 25 Compose draw timing was measured during the Preview 26
+startup investigation, but AWT mapping was not measured. No remote push was
+performed.
 
 Release repository audit: `origin` still points to the Android repository and
 `linux` to the official Linux repository; neither was contacted or pushed.

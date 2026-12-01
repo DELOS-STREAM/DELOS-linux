@@ -208,7 +208,7 @@ fun SettingsDesktopContent(
                     }
                     "Display" -> {
                         SettingsSection("WINDOW", "Display behavior")
-                        SettingRow("Fullscreen on launch", if (settings.fullscreen) "On" else "Off") { onChange(settings.copy(fullscreen = !settings.fullscreen)) }
+                        SettingRow("Display mode", if (settings.fullscreen) "Fullscreen" else "Windowed") { onChange(settings.copy(fullscreen = !settings.fullscreen)) }
                         BasicText("F11 toggles fullscreen while DELOS is open.", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
                     }
                     "Audio" -> {

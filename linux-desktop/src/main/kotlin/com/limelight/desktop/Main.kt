@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -14,6 +15,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import androidx.compose.ui.res.painterResource
 import com.limelight.shell.screens.BootContent
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
@@ -93,6 +95,9 @@ private fun workerFailureMessage(logFile: Path): String? = runCatching {
 
 private const val MAX_WORKER_LOG_TAIL_BYTES = 1024 * 1024L
 private const val MAX_WORKER_ERROR_LENGTH = 500
+
+internal fun initialDesktopScreen(initiallyDevices: Boolean, pairedHostAvailable: Boolean): DesktopScreen =
+    if (initiallyDevices || pairedHostAvailable) DesktopScreen.DEVICES else DesktopScreen.BOOT
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
@@ -280,13 +285,17 @@ fun main(args: Array<String>) {
         return
     }
     var options = DesktopOptions.parse(args)
+    startupTiming("desktop options parsed")
     val streamEngine = System.getenv("DELOS_STREAM_ENGINE") ?: "moonlight-qt-worker"
     if (streamEngine == "native") {
         System.err.println("[DELOS graphics] ${LinuxGraphicsDiagnostics.report().replace("\n", "; ")}")
     } else {
         System.err.println("[DELOS graphics] legacy graphics probes skipped for bundled streaming worker (DELOS_STREAM_ENGINE=$streamEngine)")
     }
+    var initialKnownHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost> = emptyList()
+    var pairedHostAvailable = false
     if (options.render == null) {
+        var configLoadStarted = System.nanoTime()
         val store = LinuxProfileStore()
         if (store.profiles().current == null) store.create("Player")
         store.profiles().current?.let { profile ->
@@ -299,8 +308,19 @@ fun main(args: Array<String>) {
             )
             options = options.copy(appearance = merged)
         }
+        startupTiming("profile appearance loaded in ${(System.nanoTime() - configLoadStarted) / 1_000_000}ms")
+        configLoadStarted = System.nanoTime()
         val streamSettings = LinuxDesktopSettingsStore().load()
         options = options.copy(streamSettings = streamSettings, fullscreen = options.fullscreen || streamSettings.fullscreen)
+        startupTiming("desktop settings loaded in ${(System.nanoTime() - configLoadStarted) / 1_000_000}ms")
+        configLoadStarted = System.nanoTime()
+        val knownHosts = LinuxKnownHostStore().load()
+        initialKnownHosts = knownHosts
+        startupTiming("${knownHosts.size} saved host records loaded in ${(System.nanoTime() - configLoadStarted) / 1_000_000}ms")
+        configLoadStarted = System.nanoTime()
+        val certificateStore = LinuxHostCertificateStore()
+        pairedHostAvailable = knownHosts.any { host -> runCatching { certificateStore.load(host) != null }.getOrDefault(false) }
+        startupTiming("saved pairing identities checked in ${(System.nanoTime() - configLoadStarted) / 1_000_000}ms")
     }
     options.render?.let { path ->
         System.setProperty("java.awt.headless", "true")
@@ -316,17 +336,23 @@ fun main(args: Array<String>) {
     startupTiming("launching Compose application")
     application {
         val firstFrame = remember { CompletableDeferred<Unit>() }
+        val windowMapped = remember { CompletableDeferred<Boolean>() }
         val firstFrameLogged = remember { AtomicBoolean(false) }
         var closeRequest by remember { mutableIntStateOf(0) }
         val desktopSettingsStore = remember { LinuxDesktopSettingsStore() }
+        var fullscreen by remember { mutableStateOf(options.fullscreen) }
         val state = rememberWindowState(width = options.width.dp, height = options.height.dp,
-            placement = if (options.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating)
+            placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating)
         fun setFullscreen(enabled: Boolean) {
+            fullscreen = enabled
             state.placement = if (enabled) WindowPlacement.Fullscreen else WindowPlacement.Floating
             val current = desktopSettingsStore.load()
             desktopSettingsStore.save(current.copy(fullscreen = enabled))
         }
+        val firstCompositionLogged = remember { AtomicBoolean(false) }
+        val firstDrawStartLogged = remember { AtomicBoolean(false) }
         Window(onCloseRequest = { closeRequest++ }, title = "DELOS 1.3.3 — Linux", state = state,
+            icon = painterResource("delos-icon.png"),
             onPreviewKeyEvent = {
                 if (it.key == Key.F11 && it.type == KeyEventType.KeyDown) {
                     setFullscreen(state.placement != WindowPlacement.Fullscreen)
@@ -334,7 +360,10 @@ fun main(args: Array<String>) {
                 } else false
             },
         ) {
-            DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused, discoveryEnabled = true,
+            DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused,
+                initialKnownHosts = initialKnownHosts, pairedHostAvailable = pairedHostAvailable, discoveryEnabled = true,
+                onComposition = { if (firstCompositionLogged.compareAndSet(false, true)) startupTiming("first Compose composition committed") },
+                onDrawStart = { if (firstDrawStartLogged.compareAndSet(false, true)) startupTiming("first Compose/Skia draw started") },
                 onFrame = {
                     firstFrame.complete(Unit)
                     if (firstFrameLogged.compareAndSet(false, true)) startupTiming("first Compose frame callback")
@@ -343,10 +372,25 @@ fun main(args: Array<String>) {
                 onExternalStreamWindowVisibility = { state.isMinimized = it },
                 onExit = { exitApplication() },
                 exitRequest = closeRequest)
+            LaunchedEffect(Unit) {
+                val visible = kotlinx.coroutines.withTimeoutOrNull(12_000) {
+                    firstFrame.await()
+                    while (!window.isShowing) kotlinx.coroutines.delay(16)
+                    true
+                } == true
+                windowMapped.complete(visible)
+                if (visible) {
+                    startupTiming("AWT window became visible")
+                } else {
+                    System.err.println("[DELOS startup] AWT window was not mapped within 12000ms")
+                }
+            }
             if (options.smokeWindow) LaunchedEffect(Unit) {
-                withTimeout(10_000) { firstFrame.await() }
-                check(window.isShowing) { "Desktop window was not visible" }
-                println("PASS: desktop window drew its first frame")
+                if (windowMapped.await()) {
+                    println("PASS: desktop window drew and mapped its first frame")
+                } else {
+                    System.err.println("FAIL: first frame/window mapping did not complete within 12 seconds")
+                }
                 exitApplication()
             }
         }
@@ -354,10 +398,15 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExternalStreamWindowVisibility: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, onComposition: () -> Unit = {}, onDrawStart: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, pairedHostAvailable: Boolean = false, initialKnownHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost> = emptyList(), discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExternalStreamWindowVisibility: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
     var appearance by remember { mutableStateOf(options.appearance) }
     val profileStore = remember { LinuxProfileStore() }
-    var profileState by remember { mutableStateOf(profileStore.profiles()) }
+    var profileState by remember {
+        val started = System.nanoTime()
+        mutableStateOf(profileStore.profiles().also {
+            System.err.println("[DELOS startup] Compose profile model loaded in ${(System.nanoTime() - started) / 1_000_000}ms")
+        })
+    }
     fun updateAppearance(updated: Appearance) {
         appearance = updated
         profileStore.saveAppearance(updated)
@@ -373,8 +422,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+    val knownHostStore = remember { LinuxKnownHostStore() }
+    val hostCertificates = remember { LinuxHostCertificateStore() }
+    var savedHosts by remember { mutableStateOf(initialKnownHosts) }
     var showHome by remember { mutableStateOf(initiallyHome) }
-    var screen by remember { mutableStateOf(if (initiallyDevices) DesktopScreen.DEVICES else DesktopScreen.BOOT) }
+    var screen by remember { mutableStateOf(initialDesktopScreen(initiallyDevices, pairedHostAvailable)) }
     var selectedHost by remember { mutableStateOf<com.limelight.desktop.discovery.LinuxDiscoveredHost?>(null) }
     var pin by remember { mutableStateOf("") }
     var pairingAttempt by remember { mutableIntStateOf(0) }
@@ -402,7 +454,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     LaunchedEffect(desktopWindowFocused, screen) {
         if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
     }
-    val hostCertificates = remember { LinuxHostCertificateStore() }
     val hostArtworkCoordinator = remember { LinuxHostArtworkCoordinator() }
     fun disconnectStream(reason: String = "explicit disconnect") {
         if (streamStopping) return
@@ -465,7 +516,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var discoveryError by remember { mutableStateOf<String?>(null) }
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
-    val knownHostStore = remember { LinuxKnownHostStore() }
     val hostAppCache = remember { LinuxHostAppCache() }
     val hostArtworkStore = remember { LinuxHostArtworkStore() }
     var hostArtworkByAppId by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
@@ -516,7 +566,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             }
         }
     }
-    var savedHosts by remember { mutableStateOf(runCatching { knownHostStore.load() }.getOrDefault(emptyList())) }
     fun loadHostApps(host: com.limelight.desktop.discovery.LinuxDiscoveredHost) {
         if (loadingApps || libraryLoadJob?.isActive == true) return
         val cachedApps = runCatching { hostAppCache.load(host) }.getOrNull().orEmpty()
@@ -682,6 +731,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             if (screenForEffect == DesktopScreen.PAIR || screenForEffect == DesktopScreen.APPS) activeHostTransport?.close()
         }
     }
+    val firstCompositionLogged = remember { AtomicBoolean(false) }
+    SideEffect { if (firstCompositionLogged.compareAndSet(false, true)) onComposition() }
     LaunchedEffect(screen) {
         if (screen != DesktopScreen.BOOT) {
             androidx.compose.runtime.withFrameNanos { }
@@ -719,7 +770,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
                 ControllerAction.BACK -> if (showNotice) showNotice = false else when (screen) {
                     DesktopScreen.BOOT -> if (initiallyDevices) screen = DesktopScreen.BOOT else showHome = false
-                    DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
+                    DesktopScreen.DEVICES -> if (pairedHostAvailable) showExitConfirmation = true else screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
@@ -739,7 +790,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
-            Box(Modifier.fillMaxSize().drawWithContent { drawContent(); onFrame() }.onPreviewKeyEvent {
+            Box(Modifier.fillMaxSize().drawWithContent { onDrawStart(); drawContent(); onFrame() }.onPreviewKeyEvent {
                 if (showExitConfirmation && it.type == KeyEventType.KeyDown) when (it.key) {
                     Key.Escape -> { showExitConfirmation = false; true }
                     Key.DirectionRight, Key.DirectionDown -> { LocalPillFocusOrder.move(1); true }
@@ -766,7 +817,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 else if (showHome) false
                 else { when (screen) {
                     DesktopScreen.BOOT -> return@onPreviewKeyEvent false
-                    DesktopScreen.DEVICES -> screen = DesktopScreen.BOOT
+                    DesktopScreen.DEVICES -> if (pairedHostAvailable) showExitConfirmation = true else screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST

@@ -1,5 +1,54 @@
 # DELOS Linux 1.3.3 Preview
 
+## Preview 26 — startup, fullscreen and discovery reliability (2026-12-01)
+
+- Normal startup now opens PC selection directly when a saved paired host
+  certificate is available. First-run onboarding remains for new users, and
+  backing out from the host screen does not unexpectedly reopen onboarding.
+- The desktop window uses the official DELOS icon, starts in borderless
+  fullscreen by default, and keeps the persisted Fullscreen/Windowed preference
+  and F11 toggle.
+- Startup diagnostics now distinguish initial Compose commit, first draw start,
+  completed frame callback and AWT window mapping. The packaged window smoke
+  waits for mapping instead of assuming that a draw callback means visible.
+- mDNS skips Docker/container bridge interfaces while retaining Tailscale,
+  WireGuard and other VPN interfaces. Duplicate validations are coalesced per
+  service and successful validation is rate-limited for one minute.
+- The verified Preview 25 Moonlight worker is reused byte-for-byte; its expected
+  SHA-256 is `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+- Physical streaming, fullscreen behavior, startup latency and controller
+  navigation require maintainer retest before Preview 26 release. Preview 25
+  gameplay was physically verified at 1080p60 on Intel HD 630: 59.15 incoming
+  and decode FPS, 59.11 render FPS, 0.57 ms decode, 2.45 ms render, 0.17 ms
+  queue delay, 1 ms network latency, 0% network loss and 0.05% jitter loss.
+  Preview 25 remains the rollback baseline.
+- The automated suite currently reports 132 tests passing with no failures,
+  errors or skips. The packaged-runtime smoke confirms `java`, `jexec` and
+  `jspawnhelper` are executable and that `ProcessBuilder` starts a child.
+- A cold graphical smoke took 17.3 seconds to map its window. A subsequent run
+  mapped in 2.58 seconds; the first draw callback was 2.36 seconds. The selected
+  Skia RuntimeEffect compiled in 9 ms, so it does not explain the cold-start
+  outlier. The first-run delay remains unexplained and Preview 26 does not claim
+  a reliable cold-start target below five seconds. JFR could not be used because
+  the trimmed bundled runtime omits `jdk.jfr`.
+
+Install Preview 26 manually with:
+
+```sh
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-26-x86_64.pkg.tar.zst
+```
+
+Rollback to the preserved Preview 25 package with:
+
+```sh
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-25-x86_64.pkg.tar.zst
+```
+
+Build with `./linux-desktop/gradlew test jar createDistributable
+packagedRuntimeSmoke writeLinuxTarChecksum --console=plain --no-daemon
+--max-workers=1 --offline -x buildMoonlightQtWorker -x buildNativeAdapters`,
+then run `linux-desktop/package/arch/package-arch.sh`.
+
 ## Preview 25 — runtime packaging and startup readiness
 
 - Preview 24 physical playback on the CachyOS Intel HD 630 / KDE Wayland test
@@ -29,8 +78,7 @@
   timing, with an explicit five-second target result. A Compose callback does
   not prove compositor presentation.
 
-Preview 24 remains the rollback baseline. Physical testing of Preview 25 is
-still required. Preview 25 verification completed: 129 tests passed with zero
+Preview 25 remains the rollback baseline. Preview 25 verification completed: 129 tests passed with zero
 failures/errors/skips; SDL dummy video drew 24/24 frames; package extraction,
 executable modes, ProcessBuilder launch, and both diagnostic script locations
 passed. The Moonlight worker and native bridges embedded in the package match

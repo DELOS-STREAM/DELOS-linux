@@ -1,5 +1,14 @@
 # Bundled Moonlight worker source provenance
 
+Preview 26 reuses the exact worker executable verified for Preview 25; no
+Moonlight worker rebuild is part of this release. The maintained worker build
+baseline is Moonlight Qt 6.2.0 at upstream commit
+`de2467e433821664cdd2224aad8c89a625be1ad9`, with the DELOS worker patch below.
+The Preview 25/26 executable SHA-256 is
+`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+Each preview ships its own versioned corresponding-source archive; previous
+preview archives are retained and not overwritten.
+
 The Preview 24 worker is built from Moonlight Qt 6.2.0, upstream commit
 `de2467e433821664cdd2224aad8c89a625be1ad9`. Recursive source dependencies are
 pinned by the Moonlight Qt submodule gitlinks: moonlight-common-c

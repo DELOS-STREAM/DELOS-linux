@@ -92,10 +92,16 @@ class GameStreamHostProbeTest {
         assertEquals(false, visible.single().paired)
     }
 
-    @Test fun mdnsInterfacePolicyMatchesAndroidAndIncludesUpEthernetAndVirtualInterfaces() {
-        assertTrue(LinuxMdnsNetworkTopology.accepts(isUp = true, isLoopback = false))
-        assertEquals(false, LinuxMdnsNetworkTopology.accepts(isUp = false, isLoopback = false))
-        assertEquals(false, LinuxMdnsNetworkTopology.accepts(isUp = true, isLoopback = true))
+    @Test fun mdnsInterfacePolicyKeepsReachableEthernetAndVpnButSkipsContainerBridges() {
+        assertTrue(LinuxMdnsNetworkTopology.accepts("enp2s0", isUp = true, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts("enp2s0", isUp = false, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts("lo", isUp = true, isLoopback = true))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts("docker0", isUp = true, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts("veth14af3c", isUp = true, isLoopback = false))
+        assertEquals(false, LinuxMdnsNetworkTopology.accepts("br-012345abcdef", isUp = true, isLoopback = false))
+        assertTrue("Tailscale is a legitimate route for a remote host", LinuxMdnsNetworkTopology.accepts("tailscale0", isUp = true, isLoopback = false))
+        assertTrue("WireGuard and other VPN paths remain discoverable", LinuxMdnsNetworkTopology.accepts("wg0", isUp = true, isLoopback = false))
+        assertTrue("Generic Linux bridges are not assumed to be Docker", LinuxMdnsNetworkTopology.accepts("br-lan", isUp = true, isLoopback = false))
     }
 
     @Test fun deduplicatesServiceAliasesByHostIdAndRetainsRemainingServiceUntilLastRemoval() {

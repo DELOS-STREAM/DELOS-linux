@@ -85,3 +85,22 @@ discovered hosts with the Xbox Elite Series 2 on CachyOS.
 - Sunshine authentication and a GoldenEye 007 launch were successful.
 - The remote game continued running on the Windows host while DELOS's video
   display froze. This does not count as successful sustained streaming.
+
+## Preview 26 verification items
+
+- **Startup timing:** an earlier Preview 25 run reported Compose launch at
+  184 ms and first draw callback at 4,165 ms. Preview 26's first cold smoke
+  mapped at 17.343 s, while a subsequent launch mapped at 2.580 s. The
+  Contour shader took 9 ms, and startup settings/profile reads were fast, so
+  they do not explain the cold delay. The cause remains unresolved; the
+  stripped runtime lacks `jdk.jfr` for flight recording. Do not claim the
+  five-second target consistently met from the warm run alone.
+- **Fullscreen and onboarding:** Preview 26's persisted fullscreen/windowed
+  behavior, F11, borderless presentation, paired-host startup routing and
+  controller back/focus behavior need physical retesting.
+- **mDNS:** container interfaces are excluded and duplicate service probes are
+  coalesced in code/tests. Verify direct Ethernet and Tailscale/VPN discovery
+  after upgrading.
+- **Streaming regression:** Preview 25's physical 1080p60 result is the
+  baseline. Retest gameplay on Preview 26 before release; no Preview 26 physical
+  result is claimed.

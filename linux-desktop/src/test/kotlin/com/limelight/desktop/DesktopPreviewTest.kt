@@ -21,6 +21,12 @@ import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import kotlinx.coroutines.Dispatchers
 
 class DesktopPreviewTest {
+    @Test fun savedPairedHostSkipsFirstRunOnboarding() {
+        assertEquals(DesktopScreen.DEVICES, initialDesktopScreen(initiallyDevices = false, pairedHostAvailable = true))
+        assertEquals(DesktopScreen.BOOT, initialDesktopScreen(initiallyDevices = false, pairedHostAvailable = false))
+        assertEquals(DesktopScreen.DEVICES, initialDesktopScreen(initiallyDevices = true, pairedHostAvailable = false))
+    }
+
     // Synthetic key construction is internal in Compose 1.12; confined to this
     // integration test, with the Compose version pinned by the desktop build.
     @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
@@ -124,6 +130,28 @@ class DesktopPreviewTest {
         assertArrayEquals("Get started must open live devices instead of the fixture-backed home preview",
             devicesRaster(fromBoot = false), devicesRaster(fromBoot = true))
         assertFalse("The fixture library remains opt-in", DesktopOptions().homePreview)
+    }
+
+    @Test fun pairedInstallationOpensTheSameHostScreenAsExplicitDeviceSelection() {
+        fun raster(paired: Boolean, devices: Boolean): ByteArray {
+            val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
+            try {
+                scene.setContent {
+                    CompositionLocalProvider(
+                        LocalDelosColors provides delosColors(Appearance(), null),
+                        LocalReducedMotion provides true,
+                    ) {
+                        DesktopPreview(
+                            DesktopOptions(), animate = false, pairedHostAvailable = paired,
+                            initiallyDevices = devices, discoveredHosts = emptyList(),
+                        )
+                    }
+                }
+                repeat(5) { scene.render(it * 100_000_000L).close() }
+                return scene.render(1_000_000_000L).use { it.encodeToData()!!.bytes }
+            } finally { scene.close() }
+        }
+        assertArrayEquals("A saved paired host should bypass first-run onboarding", raster(paired = true, devices = false), raster(paired = false, devices = true))
     }
 
     @Test fun deviceDiscoveryScreenRendersOfflineWithoutStartingNetworkDiscovery() {
