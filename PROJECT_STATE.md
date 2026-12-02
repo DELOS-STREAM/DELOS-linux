@@ -3,7 +3,7 @@
 Updated 2026-12-02 for Preview 32. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
-## Preview 32 — artwork, metadata and bounded loading
+## Preview 32 published — maintainer/live-service acceptance next
 
 Maintainer authorized continued UI work. Original Android remains the reference.
 LibraryArtwork.kt adapts optional SteamGridDB static cover/wide/hero/logo and DELOS
@@ -17,6 +17,15 @@ of two with selected cover first, retaining disk cache and bounded memory. Actua
 Sunshine art remains available as fallback. Featured wide/logo/hero presentation,
 shared host/game gliding rings and search across supported settings rows added.
 The original worker and all Preview 29/30/31 window/return/launcher fixes remain.
+
+Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)
+at `dcb1bec781bc1d1f2bb8464155527fbbbc0c4515`. Public non-draft pre-release;
+all ten uploaded asset sizes/digests match local bytes and five downloaded
+checksum sidecars verify the archives. Recursive source verification: 3,473 exact
+committed blobs/modes. Full suite: 173 pass, zero failures/errors/skips; both
+extracted runtime checks and virtual KWin normal/immediate-error return pass.
+Twelve comparison PNGs include clearly labelled original artwork fixtures at all
+three requested sizes. All 56 older distribution files retain saved hashes.
 
 Automated/package/publication evidence belongs in PORTING.md. Assets: portable,
 Arch, exact recursive DELOS sources, worker sources, twelve comparison PNGs with

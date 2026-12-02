@@ -1,5 +1,30 @@
 # DELOS native Linux port
 
+## Preview 32 publication verified — 2026-12-02
+
+Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)
+at `dcb1bec781bc1d1f2bb8464155527fbbbc0c4515`. Public non-draft pre-release;
+all ten uploaded asset sizes/digests match local bytes and five downloaded
+checksum sidecars verify the archives. Recursive source verification: 3,473 exact
+committed blobs/modes. Full suite: 173 pass, zero failures/errors/skips; both
+extracted runtime checks and virtual KWin normal/immediate-error return pass.
+Twelve comparison PNGs include clearly labelled original artwork fixtures at all
+three requested sizes. All 56 older distribution files retain saved hashes.
+
+GitHub release API confirmed draft=false, prerelease=true and ten uploaded assets.
+Compared each exact name/size/SHA256 digest with local bytes, then downloaded all
+five sidecars and checked the corresponding archives. `git ls-remote linux`
+confirmed branch and dereferenced preview-32 tag both resolve to the release
+commit above at publication verification. Existing tags/assets unchanged; pushed
+only linux-native and the new preview tag. Exact recursive source verification
+includes all gitlink sources and executable modes.
+
+Packages, DELOS/worker sources, screenshots/checksums and installation/known-issue
+notes are available. No credential or local configuration included. Neither SGDB
+key nor DELOS metadata URL was configured; live provider acceptance remains
+pending. Physical P29–P32, HD 630 performance, audio/input, TV/Steam Deck and actual
+Android-device comparison remain pending. Stop development for maintainer tests.
+
 ## Preview 32 development/package verification — 2026-12-02
 
 Maintainer authorized Preview 32; previous physical acceptance remains pending.
