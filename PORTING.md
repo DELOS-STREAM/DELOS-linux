@@ -44,9 +44,13 @@ Validation: `git diff --check` and the staged equivalent passed. The repository
 Markdown checker passed for all 11 intended documentation files, with no broken
 links/anchors or structure warnings. Staged scope was checked explicitly; all
 19 pre-existing files other than the consolidated AGENTS.md retain their initial
-hashes. The pre-existing application draft remains uncommitted. Documentation
-delivery uses the authorized normal push to `linux`/`linux-native`, without a tag
-or new preview release.
+hashes. The pre-existing application draft remains uncommitted.
+
+Documentation commit `c813ccfdeed4a843056716d5daf8d04e6fd1fcf5` was pushed normally
+to the official `linux` remote's `linux-native` branch. GitHub's branch API returned
+that exact SHA after the push. No tag or new preview release was created. This
+delivery-record follow-up changes documentation only; use the remote branch for
+its final commit SHA.
 
 ## Preview 28 — Android GUI parity and upstream v1.6.1 (2026-12-01)
 

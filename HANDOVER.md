@@ -50,6 +50,7 @@ PORTING entry. Use `git log` and the remote ref for the exact documentation SHA;
 the handover does not claim the pre-existing application draft is committed.
 
 This clone has no configured Git author. Recent Linux commits use
-`Codex <codex@localhost>`; pass `git -c user.name=Codex -c user.email=codex@localhost
-commit ...` when continuing that agent identity. Do not change global/system
+`Codex <codex@localhost>`; use command-local `-c user.name=Codex` and
+`-c user.email=codex@localhost` options with `git commit` when continuing that
+agent identity. Do not change global/system
 configuration or invent a maintainer identity to bypass the error.
