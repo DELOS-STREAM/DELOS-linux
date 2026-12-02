@@ -1,0 +1,301 @@
+--- a/app/app.pro
++++ b/app/app.pro
+@@ -580,3 +580,7 @@
+ 
+ VERSION = "$$cat(version.txt)"
+ DEFINES += VERSION_STR=\\\"$$cat(version.txt)\\\"
++
++# DELOS experimental IPC control plane (no changes to upstream media implementation).
++SOURCES += delosipc.cpp
++HEADERS += delosipc.h
+--- a/app/main.cpp
++++ b/app/main.cpp
+@@ -1,3 +1,8 @@
++#include "delosipc.h"
++#include <sys/prctl.h>
++#include <signal.h>
++#include <unistd.h>
++#include <cstdlib>
+ #include <QGuiApplication>
+ #include <QStyleHints>
+ #include <QQmlApplicationEngine>
+@@ -420,6 +425,13 @@
+ 
+ int main(int argc, char *argv[])
+ {
++    if (qgetenv("DELOS_EXPERIMENTAL_IPC") == "1") {
++        const char* value = std::getenv("DELOS_IPC_PARENT_PID");
++        long expected = value ? std::strtol(value, nullptr, 10) : 0;
++        if (expected <= 1 || getppid() != expected || prctl(PR_SET_PDEATHSIG, SIGTERM) != 0 || getppid() != expected) return 2;
++    }
++
++    if (qgetenv("DELOS_IPC_PROBE") == "1") return DelosIpc::probe();
+     SDL_SetMainReady();
+ 
+     // Set the app version for the QCommandLineParser's showVersion() command
+@@ -998,6 +1010,7 @@
+             StreamingPreferences* preferences = StreamingPreferences::get();
+             StreamCommandLineParser streamParser;
+             streamParser.parse(app.arguments(), preferences);
++            if (!DelosIpc::initialize()) return 2;
+             engine.rootContext()->setContextProperty("delosWorkerMode", streamParser.isDelosWorker());
+             QString host    = streamParser.getHost();
+             QString appName = streamParser.getAppName();
+--- a/app/cli/startstream.cpp
++++ b/app/cli/startstream.cpp
+@@ -1,3 +1,5 @@
++#include "delosipc.h"
++#include "backend/nvhttp.h"
+ #include "startstream.h"
+ #include "backend/computermanager.h"
+ #include "backend/computerseeker.h"
+@@ -99,12 +101,38 @@
+                 int index = getAppIndex();
+                 if (-1 != index) {
+                     app = m_Computer->appList[index];
++                    if (DelosIpc::enabled()) {
++                        // Reuse upstream pinned mutual-TLS requests, not the seeded profile app cache.
++                        // Guard reentrant Qt network event processing while validation is pending.
++                        m_State = StateStartSession;
++                        m_TimeoutTimer->stop();
++                        try {
++                            NvHTTP http(m_Computer);
++                            const auto authenticatedApps = http.getAppList();
++                            int matches = 0;
++                            for (const auto& candidate : authenticatedApps) {
++                                if (candidate.id == DelosIpc::appId()) { app = candidate; ++matches; }
++                            }
++                            if (matches != 1) {
++                                m_State = StateFailure; m_TimeoutTimer->stop();
++                                DelosIpc::failed(-2000000005);
++                                emit q->failed(QObject::tr("The selected application ID is missing or duplicated. Refresh the library."));
++                                return;
++                            }
++                        } catch (...) {
++                            m_State = StateFailure; m_TimeoutTimer->stop();
++                            DelosIpc::failed(-2000000006);
++                            emit q->failed(QObject::tr("Authenticated application validation failed."));
++                            return;
++                        }
++                    }
+                     m_TimeoutTimer->stop();
+                     if (isNotStreaming() || isStreamingApp(app)) {
+                         m_State = StateStartSession;
+                         session = new Session(m_Computer, app, m_Preferences);
+                         emit q->sessionCreated(app.name, session);
+                     } else {
++                        DelosIpc::conflict(m_Computer->currentGameId, app.id);
+                         emit q->appQuitRequired(getCurrentAppName());
+                     }
+                 }
+@@ -128,6 +156,7 @@
+             break;
+         // Occurs when computer or app search timed out
+         case Event::Timedout:
++            DelosIpc::failed(-2000000002);
+             if (m_State == StateSeekComputer) {
+                 m_State = StateFailure;
+                 emit q->failed(QObject::tr("Failed to connect to %1").arg(m_ComputerName));
+@@ -142,8 +171,12 @@
+ 
+     int getAppIndex() const
+     {
++        if (DelosIpc::enabled()) {
++            int count=0; for (const auto& candidate : m_Computer->appList) if(candidate.id==DelosIpc::appId())++count;
++            if(count!=1)return -1;
++        }
+         for (int i = 0; i < m_Computer->appList.length(); i++) {
+-            if (m_Computer->appList[i].name.toLower() == m_AppName.toLower()) {
++            if (DelosIpc::enabled() ? (m_Computer->appList[i].id == DelosIpc::appId()) : (m_Computer->appList[i].name.toLower() == m_AppName.toLower())) {
+                 return i;
+             }
+         }
+--- a/app/streaming/session.cpp
++++ b/app/streaming/session.cpp
+@@ -1,3 +1,4 @@
++#include "delosipc.h"
+ #include "session.h"
+ #include "settings/streamingpreferences.h"
+ #include "streaming/streamutils.h"
+@@ -76,6 +77,7 @@
+ 
+ void Session::clStageFailed(int stage, int errorCode)
+ {
++    DelosIpc::failed(errorCode);
+     // Perform the port test now, while we're on the async connection thread and not blocking the UI.
+     unsigned int portFlags = LiGetPortFlagsFromStage(stage);
+     s_ActiveSession->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+@@ -87,6 +89,7 @@
+ 
+ void Session::clConnectionTerminated(int errorCode)
+ {
++    if (errorCode != 0) DelosIpc::failed(errorCode);
+     unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
+     s_ActiveSession->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+ 
+@@ -342,6 +345,7 @@
+ 
+ int Session::drSetup(int videoFormat, int width, int height, int frameRate, void *, int)
+ {
++    DelosIpc::videoConfigured(videoFormat, width, height, frameRate);
+     s_ActiveSession->m_ActiveVideoFormat = videoFormat;
+     s_ActiveSession->m_ActiveVideoWidth = width;
+     s_ActiveSession->m_ActiveVideoHeight = height;
+@@ -1712,6 +1716,7 @@
+         return false;
+     }
+ 
++    DelosIpc::connected();
+     emit connectionStarted();
+     return true;
+ }
+@@ -1964,6 +1969,7 @@
+     // because we want to suspend all Qt processing until the stream is over.
+     SDL_Event event;
+     for (;;) {
++        DelosIpc::tick(m_Window, m_InputHandler);
+ #if SDL_VERSION_ATLEAST(2, 0, 18) && !defined(STEAM_LINK)
+         // SDL 2.0.18 has a proper wait event implementation that uses platform
+         // support to block on events rather than polling on Windows, macOS, X11,
+@@ -1995,6 +2001,7 @@
+             continue;
+         }
+ #endif
++        if (DelosIpc::intercept(event)) continue;
+         switch (event.type) {
+         case SDL_QUIT:
+             SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+@@ -2064,7 +2071,7 @@
+             presence.runCallbacks();
+ 
+             // Capture the mouse on SDL_WINDOWEVENT_ENTER if needed
+-            if (needsFirstEnterCapture && event.window.event == SDL_WINDOWEVENT_ENTER) {
++            if (needsFirstEnterCapture && event.window.event == SDL_WINDOWEVENT_ENTER && DelosIpc::ownsGameplay()) {
+                 m_InputHandler->setCaptureActive(true);
+                 needsFirstEnterCapture = false;
+             }
+@@ -2226,7 +2233,7 @@
+                 // As of SDL 2.0.12, SDL_RecreateWindow() doesn't carry over mouse capture
+                 // or mouse hiding state to the new window. By capturing after the decoder
+                 // is set up, this ensures the window re-creation is already done.
+-                if (needsPostDecoderCreationCapture) {
++                if (needsPostDecoderCreationCapture && DelosIpc::ownsGameplay()) {
+                     m_InputHandler->setCaptureActive(true);
+                     needsPostDecoderCreationCapture = false;
+                 }
+@@ -2311,6 +2318,8 @@
+     // Switch back to synchronous logging mode
+     StreamUtils::exitAsyncLoggingMode();
+ 
++    if (DelosIpc::enabled()) m_InputHandler->delosReleaseAllInputs();
++
+     // Uncapture the mouse and hide the window immediately,
+     // so we can return to the Qt GUI ASAP.
+     m_InputHandler->setCaptureActive(false);
+--- a/app/streaming/input/input.h
++++ b/app/streaming/input/input.h
+@@ -133,6 +133,8 @@
+     int getAttachedGamepadMask();
+ 
+     void raiseAllKeys();
++    void delosReleaseAllInputs();
++    void delosResumeAxes();
+ 
+     void notifyMouseLeave();
+ 
+--- a/app/streaming/input/input.cpp
++++ b/app/streaming/input/input.cpp
+@@ -428,3 +428,31 @@
+         handleRelativeFingerEvent(event);
+     }
+ }
++
++// Experimental ownership transfer, called only from the native SDL owner thread.
++void SdlInputHandler::delosReleaseAllInputs()
++{
++    raiseAllKeys();
++    for (int button = 1; button <= 5; ++button) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
++    for (auto& state : m_GamepadState) {
++        if (state.controller != nullptr) {
++            state.buttons=0; state.lsX=state.lsY=state.rsX=state.rsY=0; state.lt=state.rt=0;
++            sendGamepadState(&state);
++        }
++    }
++}
++
++// Resynchronize held axes through the original mapping; held buttons require a fresh press.
++void SdlInputHandler::delosResumeAxes()
++{
++    for (auto& state : m_GamepadState) {
++        if (state.controller == nullptr) continue;
++        for (int axis=0; axis<SDL_CONTROLLER_AXIS_MAX; ++axis) {
++            SDL_ControllerAxisEvent event{};
++            event.type=SDL_CONTROLLERAXISMOTION;event.timestamp=SDL_GetTicks();event.which=state.jsId;
++            event.axis=static_cast<Uint8>(axis);
++            event.value=SDL_GameControllerGetAxis(state.controller,static_cast<SDL_GameControllerAxis>(axis));
++            handleControllerAxisEvent(&event);
++        }
++    }
++}
+--- a/app/streaming/video/ffmpeg.cpp
++++ b/app/streaming/video/ffmpeg.cpp
+@@ -1,3 +1,4 @@
++#include "delosipc.h"
+ #include <Limelight.h>
+ #include "ffmpeg.h"
+ #include "utils.h"
+@@ -729,6 +730,8 @@
+         // Allow the renderer to perform final preparations for rendering
+         m_FrontendRenderer->prepareToRender();
+ 
++        DelosIpc::decoderConfigured(m_VideoDecoderCtx->codec->name, QString("%1 / %2").arg(m_FrontendRenderer->getRendererName(), m_BackendRenderer->getRendererName()).toUtf8().constData(), isHardwareAccelerated());
++
+         // Only create the decoder thread when instantiating the decoder for real. It will use APIs from
+         // moonlight-common-c that can only be legally called with an established connection.
+         m_DecoderThread = SDL_CreateThread(FFmpegVideoDecoder::decoderThreadProcThunk, "FFDecoder", (void*)this);
+@@ -2037,6 +2040,7 @@
+                     }
+ 
+                     m_ActiveWndVideoStats.decodedFrames++;
++                    DelosIpc::decoded();
+ 
+                     // Queue the frame for rendering (or render now if pacer is disabled)
+                     m_Pacer->submitFrame(frame);
+--- a/app/streaming/video/ffmpeg-renderers/pacer/pacer.cpp
++++ b/app/streaming/video/ffmpeg-renderers/pacer/pacer.cpp
+@@ -1,3 +1,4 @@
++#include "delosipc.h"
+ #include "pacer.h"
+ #include "streaming/streamutils.h"
+ 
+@@ -341,6 +342,7 @@
+ 
+     m_VideoStats->totalRenderTimeUs += (afterRender - beforeRender);
+     m_VideoStats->renderedFrames++;
++    DelosIpc::presented(afterRender - beforeRender);
+ 
+     // Wait until after next frame to free this one to ensure the GPU
+     // doesn't stall or read garbage if the backing buffer gets returned
+--- a/app/streaming/audio/audio.cpp
++++ b/app/streaming/audio/audio.cpp
+@@ -1,3 +1,4 @@
++#include "delosipc.h"
+ #include "../session.h"
+ #include "renderers/renderer.h"
+ 
+@@ -54,6 +55,7 @@
+ bool Session::initializeAudioRenderer()
+ {
+     int error;
++    DelosIpc::audioState(false, 0, 0);
+ 
+     SDL_assert(m_OriginalAudioConfig.channelCount > 0);
+     SDL_assert(m_AudioRenderer == nullptr);
+@@ -90,6 +92,7 @@
+     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                 "Audio stream has %d channels",
+                 m_ActiveAudioConfig.channelCount);
++    DelosIpc::audioState(true, m_ActiveAudioConfig.channelCount, m_ActiveAudioConfig.sampleRate);
+     return true;
+ }
+ 

@@ -6,13 +6,13 @@ constraints supersede the general preview workflow. The protected worker is
 unchanged. See [interface](INTERFACE_V1.md), [benchmarks](BENCHMARKS.md) and
 [hardware matrix](HARDWARE.md).
 
-## Phase 2 review
+## Phase 2 implementation supersedes the proposal
 
-The [interface review](INTERFACE_REVIEW.md) identifies prototype limitations and
-a reproduced failure-reporting defect. The [developer integration draft](COMPOSE_INTEGRATION.md)
-proposes API 2.0; no API implementation was changed. The [IPC plan](PHASE2_PLAN.md)
-supersedes the earlier descriptor transport sketch. [HD 630 runbook](HD630_BENCHMARK.md)
-is prepared but unexecuted. Worktree relocation evidence belongs in PORTING.md.
+The maintainer authorized provisional API 2 and a separate experimental worker.
+[Implementation](PHASE2_IMPLEMENTATION.md) owns current architecture/limits;
+[integration contract](COMPOSE_INTEGRATION.md) owns the actual Java surface.
+API 1 below is retained for rollback; its fatal-error reporting is fixed.
+The original GUI and protected binary are unchanged. No push/publication.
 
 ## Ownership
 

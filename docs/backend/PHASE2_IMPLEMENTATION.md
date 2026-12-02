@@ -1,0 +1,137 @@
+# Provisional API 2.0 experimental backend
+
+Implemented locally on `backend/phase1-interface`, 2026-12-02. The maintainer
+approved API 2.0 as the working development contract and explicitly authorized a
+separate experimental worker build. Original GUI developer review is still pending.
+This is a local test package, not a published preview or stable release.
+
+## Implemented boundary
+
+`org.delos.backend.v2` is a Java 17 control plane, with Gson 2.11.0 only in the
+IPC/client layer. API models and service do not import Compose, Kotlin, AWT,
+Android or DELOS desktop models. The existing GUI remains on its existing path;
+there is no automatic switch of the GUI to API 2.0.
+
+- `Api`: immutable host/app/credential references, rational frame rate, requested
+  configuration, capability evidence, typed control/results, state snapshots,
+  lifecycle events, metrics and failures with bounded detail maps.
+- `BackendService`: application-owned service with shared admission across its
+  instances in the same application JVM, operation deduplication, generations,
+  readiness timeout, bounded cancellation/reaping/cleanup and explicit quarantine
+  recovery. Launch/wait/cleanup failures, including LinkageError, cannot produce
+  a successful result. Primary and cleanup errors are retained separately.
+- `Handle.watch`: isolated background subscribers, a 64-event history, explicit
+  resync on a sequence gap, retained terminal snapshot and distinct menu-request
+  events. Unsubscribing does not stop the stream. Telemetry is latest-only and
+  cannot grow lifecycle history. Slow subscribers cannot block media or supervision.
+- `IpcWorkerDriver`: validated private paired profile, server UUID/address/port/app
+  binding, experimental worker checksum/marker verification before launch,
+  private runtime lease, authenticated local socket, supervision and orphan cleanup.
+- `Client`: standalone capabilities/probe/profile preparation/streaming commands.
+  No SDK, Gradle or Compose runtime is needed by the packaged client; Java 17+
+  with `jdk.net` and the declared system native dependencies are required.
+
+The original API 1 remains available for rollback/benchmarking. Its fatal-error
+handling is also fixed, with regressions for launch, wait and cleanup. Broader
+API 2 hardening is not retrofitted into the legacy API or the original checkout.
+
+## Native worker integration
+
+Base: pinned Moonlight Qt 6.2.0, commit
+`de2467e433821664cdd2224aad8c89a625be1ad9`, original DELOS worker patch plus a
+focused experimental hook patch and `delosipc.cpp/h`. The protected executable
+SHA256 remains `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+Only `delos-stream-worker-ipc1` is rebuilt and packaged here.
+
+Upstream still owns decoding, AVFrame/surface lifetime, renderer choice, pacing,
+audio, SDL window and gameplay input. No frames, PCM buffers or controller sample
+stream pass through Java/IPC. Media hooks only publish native counters/facts.
+The worker uses numeric app ID and revalidates it against a fresh pinned mutual-TLS
+app list using upstream NvHTTP before launch; cached profile entries are not the
+source of authority. Missing/duplicate IDs and host conflict become structured errors.
+
+IPC 1.0 uses a fresh owner-private Unix socket, same-user peer credentials and a
+256-bit per-launch stdin token. stdout/stderr remain private diagnostics. Frames
+are strict UTF-8 NDJSON, <=64 KiB, bounded depth, duplicate-key rejection, explicit
+major/generation/sequence checks and bounded request/result storage. Native socket
+writes are outside the SDL command lock and media callbacks. Java uses NIO selectors
+rather than periodic 2 ms polling. Parent death terminates the experimental worker;
+known dead leases are conservatively cleaned on a later startup. Unconfirmed leases
+are retained instead of deleting possibly live identity material.
+
+Initial configuration is immutable and applied through upstream's proven CLI/settings
+parser. The IPC start message selects the authoritative app ID; the SDK derives
+both the CLI options and recorded startup options from one immutable request.
+Runtime configuration changes other than advertised controls are not supported.
+A disconnect wire acknowledgement means accepted; the API completion waits for
+native exit, input cleanup, child reaping and private-file cleanup. Final native
+error/state messages are drained before producing a terminal result.
+
+## Readiness, observations and controls
+
+STREAMING requires connection success, a decoded frame and an upstream render call
+returning after submission. `presentationEvidence=upstream-render-call-returned`
+is explicit: this is not compositor/panel presentation or measured input latency.
+No probe fixture emits these video facts. Audio readiness means upstream Opus/SDL
+initialization succeeded, not proof of audible output or audio latency.
+
+At most once per second the worker reports cumulative decoded/submitted frames,
+render-call microseconds, decoder/frontend/backend names, hardware selection,
+negotiated video setup, audio initialization/channels/rate and window/input state.
+GPU time, panel timings, dropped frames and audio latency are unavailable unless
+there is an actual measurement source; null never means zero. Worker timestamps
+are session-relative; service timestamps have a different clock domain.
+
+Input ownership is acknowledged on the native SDL owner thread. GUI mode releases
+keyboard, mouse and gamepad state and suppresses gameplay events; resume requires
+observed focus and successful capture. Held axes resynchronize through upstream
+mapping; held buttons require a fresh press. Guide or Ctrl+Alt+F10 emits a menu
+request. Focus loss releases forwarding without pretending the GUI opened a menu.
+Native window ID is process-local SDL metadata, not a foreign surface/embed token.
+Compositor activation may return FOCUS_REQUIRED/CAPTURE_FAILED. No GUI overlay or
+compositor bypass is implemented. The settings repository remains the sole owner
+of saved fullscreen intent; observed window state is not persisted.
+
+## Supported configuration and explicit limitations
+
+Current adapter: H264/HEVC SDR, integer FPS, automatic/software decoder request,
+upstream automatic renderer, fullscreen/windowed startup, VSync with optional
+frame pacing, fit scaling and 2/6/8 audio channels. Hardware capability evidence
+stays unknown until an actual stream; compiled code is not physical verification.
+Unsupported options are rejected before launch, not silently approximated.
+
+Not implemented: host-side runtime bitrate/remote quit provider, AV1/HDR control,
+fractional-rate application, alternate display/audio routing, live resizing/VRR,
+remote text/keyboard injection and PyroWave/SGSR integration. `quitRemoteApplication`
+and unavailable controls return UNSUPPORTED; disconnect never intentionally
+terminates the host app. App UUID validation is unavailable and nonempty UUID
+requests are rejected; numeric ID plus paired server identity is used.
+
+The built worker has VA-API/EGL, VDPAU and Vulkan/libplacebo paths. Optional CUDA
+interop is not compiled (`HAVE_CUDA` absent); do not advertise NVDEC acceptance.
+NVIDIA/AMD/Steam Deck and Gamescope require separate physical/ABI validation.
+The package targets the build host's CachyOS/Arch x86-64 library ABI, not every
+Linux distribution or an out-of-box SteamOS runtime.
+
+## Validation and next acceptance
+
+Standalone regressions exercise fatal errors, admission, cancellation, late launch,
+cleanup quarantine/recovery (including blocked cleanup), event replay/observer
+isolation, capability rejection, framing and private profile fresh-load binding.
+Compiled-worker probes exercise authentication, telemetry without fake readiness,
+error/end draining, input rejection before a session, parent death/orphan cleanup,
+request replay and malformed/version/generation frames. These are explicitly
+protocol fixtures; no streaming host, real decoder, audio device or display is used.
+Actual counts/commands and package verification belong in the dated PORTING entry.
+
+Physical acceptance remains: real pinned host/app ID, HD 630 VA-API/EGL moving video,
+normal/error termination, focus/capture, Xbox input/rumble, audio sync/routing,
+fullscreen return and sustained matched performance. Keep the published/installed
+DELOS baseline available. Build/install/use: [experimental instructions](EXPERIMENTAL_INSTALL.md).
+
+For benchmarking retain A=standard Moonlight Qt and B=protected direct worker.
+The earlier C=legacy client with protected worker isolates the Phase 1 control
+plane. Add D=API 2 plus experimental IPC worker; do not describe B/D as a pure Java
+overhead comparison because D also contains native instrumentation. Optionally
+compare the experimental binary with IPC disabled as another control, using the
+same private profile/options. Record actual negotiated paths and all process costs.

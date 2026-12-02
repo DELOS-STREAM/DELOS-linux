@@ -1,81 +1,74 @@
-# DELOS Linux backend: integration contract for the GUI developer
+# DELOS API 2.0: integration specification
 
-Review draft, 2026-12-02. This is a proposed API 2.0 contract, not an implemented
-API or an agreed interface. Phase 1 API 1 stays unchanged; the new source-incompatible
-DTOs require a separate major. Native worker IPC is versioned independently as 1.0.
-No separate specification of the new GUI was available; please review this boundary
-against the planned GUI before implementation.
+Working development contract, 2026-12-02; approved by the maintainer, provisional
+until the original GUI developer reviews it. Implemented in
+`org.delos.backend.v2` (Java 17). No Compose/Android/Kotlin model dependencies.
+The current Compose application still uses API 1 and the protected worker.
 
-## Who owns what
+## Ownership
 
-| Owner | Responsibility |
+Create one `BackendService` at application scope, with an `IpcWorkerDriver` and
+injected `Credentials` resolver. `CredentialRef` resolves to an owner-private,
+pinned one-host/one-app profile; it never contains key material. Discovery,
+pairing, shared settings and persistence stay with their existing owners.
+The backend supervises sessions; Moonlight owns decode, native window, pacing,
+audio and SDL controllers. No media buffers cross the JVM.
+
+## Implemented calls
+
+| Java surface | Contract |
 | --- | --- |
-| Compose GUI / ViewModel | Screens, animations, artwork, menus, displayed errors, focus and subscription lifetime |
-| Shared settings repository | Profile/host/app inheritance, saved fullscreen intent, per-codec history, launch snapshot and the original live-menu persistence rules |
-| Backend service, one per app | Admission, host validation, app identity, operation ordering, session state, worker supervision, cancellation and cleanup |
-| Native worker | Decode, native surfaces/window, presentation/pacing, audio and gameplay SDL input; no media buffers cross into Compose |
+| `queryCapabilities()` | CompletionStage of supported paths/control names and unavailable reasons; current adapter reports hardware evidence UNKNOWN before a stream. No host/display parameter or hardware probe yet. |
+| `start(StartRequest)` | CompletionStage of Handle; request carries operationId, HostRef(id/address/port), CredentialRef, AppRef(numeric appId/optional UUID/title), resolved Options, settingsRevision and conflictPolicy. Same ID/request returns the same handle; changed request is rejected. JVM-wide admission rejects another session or quarantined cleanup. |
+| `Handle.snapshot()` / `changes(afterSequence)` | Immutable current state and bounded history with explicit resync when the cursor is too old/invalid. Snapshot retains requested/effective options, sessionId/generation, readiness, window/input facts, diagnostic reference and terminal result. |
+| `Handle.watch(afterSequence, Consumer<Update>)` | Isolated asynchronous observer; close subscription on screen disposal, without stopping the session. At most eight observers, 64 retained events. Late observers can replay terminal state. |
+| `Handle.latestStatistics()` | Latest sample, separate from event history. Poll at most once per second. Null means unavailable; counters are cumulative and source/clock domain are explicit. |
+| `Handle.disconnect(operationId)` / `completion()` | Idempotent CompletionStage<Result>; completes after bounded stop/reap/cleanup attempts. Inspect failures: completion alone does not guarantee successful cleanup. Remote app stays running. |
+| `Handle.applyControl(operationId, Control)` | CompletionStage<ControlResult>; deduplicated, bounded and capability-gated. Implemented `inputMode` GUI/GAMEPLAY; unsupported controls return UNSUPPORTED. |
+| `quitRemoteApplication(HostRef, AppRef, operationId)` | Separate host operation; currently UNSUPPORTED, never silently mapped to disconnect or force launch. |
+| `recoverCleanup(sessionId)` / `closeAsync()` | Explicit recovery from quarantine / application shutdown. Close is not a screen lifecycle operation. Keep the service available when recovery is required. |
 
-Reuse existing pairing, pinned TLS, discovery and settings logic through injected
-services. The backend public API uses neutral identifiers, not Compose or desktop
-model classes. PyroWave/SGSR remain optional, isolated extensions.
+Start/controls return promptly; handle exceptions asynchronously and dispatch
+observer changes onto the Compose UI dispatcher. An optional coroutine facade can
+adapt CompletionStage and watch; none is bundled yet. Keep the session handle in
+an application-owned coordinator/ViewModel, not a composable. Terminal failures
+carry stable code/stage/recoverability/details, with cleanup failures retained
+alongside the primary failure. No raw native logs should be shown automatically.
 
-## Proposed surface
+## Configuration and readiness
 
-| Call or model | Required behaviour |
-| --- | --- |
-| `queryCapabilities(HostRef?, DisplayRef?)` | Async result: codec/device/renderer combinations, host features and control descriptors; distinguish unknown, advertised, initialized and session-confirmed evidence. |
-| `start(StartRequest)` | Async admission result: handle or typed conflict/error. Request has clientOperationId, HostRef, CredentialRef, AppRef(appId, optional UUID, title), resolved options, settings revision and conflict policy ASK/RESUME_SELECTED/QUIT_AND_LAUNCH. |
-| `SessionHandle.snapshot()` | Immutable latest state with sessionId, generation, sequence, app identity, requested/effective config, window/input state, diagnostic reference and terminal result if ended. |
-| `SessionHandle.watch(afterSequence)` | Async lifecycle observation. Subscribe before/at admission; late collectors get snapshot plus a detectable gap/resync. Terminal result is retained until release. Observation cancellation does not stop streaming. |
-| `disconnect(sessionId, operationId)` | Idempotent async stop; leave remote app running. Complete only after input release, child reaping and private-resource cleanup. |
-| `quitRemoteApplication(hostRef, expectedAppRef, operationId)` | Separate, explicitly requested host operation; verify expected current app immediately before quit and return host-confirmed result. A host without atomic conditional quit retains a documented race. |
-| `applyControl(sessionId, operationId, typedControl)` | Capability-gated result: requested and applied value, success/rejected/unsupported/restartRequired and reason. No silent fallback or persistence. |
-| `closeAsync()` | Explicit application shutdown with bounded cancellation and terminal cleanup results. Never call it from recomposition or a disposable screen effect. |
+`Options` carries dimensions, rational FPS, bitrate, codec/decoder/renderer/pacing,
+fullscreen/HDR/display/scaling/VRR/colour, audio channels/route and extensions.
+This adapter accepts integer FPS, H264/HEVC SDR, AUTO/SOFTWARE decode, AUTO renderer,
+FRAME_PACING/VSYNC, default display/route, FIT and 2/6/8 channels. Other requests
+are rejected, not silently converted. Nonempty app UUID, QUIT_AND_LAUNCH, AV1/HDR,
+PyroWave/SGSR and remote runtime bitrate are unavailable. Numeric app ID is
+validated against a freshly authenticated host app list. No destructive retry.
 
-Calls must return promptly and never block the UI thread. Java CompletionStage and
-listener/snapshot interfaces are sufficient; provide an optional Kotlin coroutine
-facade, with StateFlow for latest state and recoverable lifecycle/operation results.
-No Compose dependency in the service or client. Session generation guards stop old
-callbacks/controls affecting a new stream. Start retries are deduplicated by
-operation ID; destructive retries are never automatic.
+States: VALIDATING, CONNECTING, STREAMING, STOPPING, ENDED. Connection success,
+first decoded frame and first upstream render-call return are separate facts;
+STREAMING requires all three. A render-call return proves submission only.
+Audio readiness reports Opus/SDL initialization, not audible output. Actual
+renderer/decoder/hardwareDecode/window/display/focus/capture facts arrive from
+the native worker; they do not certify zero-copy or physical latency.
 
-## Configuration and events
+## External window and input contract
 
-Options cover resolution, rational FPS, bitrate kbps, codec policy, decoder/device
-policy, renderer policy, pacing mode, display/scale/VRR/HDR/colour request, audio
-layout/route, controller/input policy and validated optional extensions. The
-backend validates negotiated combinations and returns unsupported reasons.
-Capabilities gate all new controls; the unchanged legacy worker must stay usable.
-Unknown capability means unverified, not disabled hardware acceleration.
+Worker remains a separate native window; no embedded Compose surface contract.
+Guide/Ctrl+Alt+F10 emits MENU_REQUESTED and transfers to GUI mode after releasing
+gameplay keys/buttons/axes/capture. Observe `menuRequestSerial` as well as events
+so resync cannot lose menu intent. GUI code displays/raises its own menu/window.
+Request GAMEPLAY after restoring native focus; ACK requires focus/capture and may
+reject when the compositor refuses it. Worker suppresses gameplay in GUI mode.
+Physical Wayland/Gamescope overlay ordering and keyboard/controller navigation
+still require acceptance. No automatic Wayland focus stealing is promised.
 
-States: validating, connecting, streaming, stopping, ended. Connection-ready,
-first-decoded-frame and first-presentation-submission are separate facts. Streaming
-requires connection success and a first presentation submission; audio/input
-readiness is reported independently. Submission never proves panel presentation.
-The legacy adapter reports connecting and readiness=unknown until exit.
+Settings remain outside the service. Resolve inheritance once per start, persist
+only through the settings owner, and never replace saved intent with observed
+fallback. Existing F11/settings fullscreen owner must restore its saved mode on
+normal/error exit. Future Android parity uses the same neutral options/capability
+boundary; host/display discovery, device routing, HDR/AV1, remote quit/bitrate,
+text/keyboard and experimental extensions need future capability providers.
 
-Errors have stable code/stage, operation/session identity, recoverability, redacted
-message and separate cleanup errors. Keep full trusted exceptions/private logs
-inside adapters. Host conflict contains expected/current app IDs for GUI prompts.
-Telemetry is a separate latest sample at most 1 Hz, with availability, units,
-window and clock-domain/source; no per-frame events or invented zero values.
-
-## GUI integration rules and review gates
-
-Create/obtain the service at application scope. Resolve a launch snapshot, start
-once, keep the handle in the ViewModel and render its snapshot. Persist only
-through the settings repository. Runtime bitrate stays session-only; menu
-upscaler/gyro requested values follow existing per-app rules. Effective fallback
-does not rewrite intent. F11/settings share one saved fullscreen owner; restore
-its mode after normal/error termination, not from observed compositor state.
-
-Agree how a Compose menu/keyboard gains focus over the separate SDL window on
-Wayland/Gamescope. Worker emits menuRequested; it releases gameplay inputs before
-acknowledging capture transfer. Resuming requires native focus/capture confirmation.
-Do not promise an embedded video surface or send video through the JVM to solve it.
-
-Before integration: approve models/error semantics, settings ownership and
-menu/window behaviour. Before native IPC: separately authorize a worker rebuild.
-Details and unresolved findings: [review](INTERFACE_REVIEW.md) and
-[implementation plan](PHASE2_PLAN.md). No GUI changes, worker rebuild or publication
-are part of this proposal.
+Build, limitations and physical checklist: [implementation](PHASE2_IMPLEMENTATION.md).
+Local installation: [instructions](EXPERIMENTAL_INSTALL.md).

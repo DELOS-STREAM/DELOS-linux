@@ -12,12 +12,17 @@ General runner/client instructions: [BENCHMARKS.md](BENCHMARKS.md).
 | A: standard Moonlight Qt 6.2.0 | Performance reference, ideally native package with the same host libraries | Exact version/package and executable hash; installed Flatpak is a separately labelled reference if that is all available |
 | B: direct protected DELOS worker | Isolate the existing worker/media stack | SHA256 `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27` |
 | C: standalone backend / legacy driver | Measure control-plane overhead around the identical B worker | Java class revision, Java version/heap and same worker hash/profile/options |
+| D: API 2 / experimental IPC worker | Measure the new backend plus native instrumentation | Backend commit, worker SHA, identical resolved options; installation instructions in EXPERIMENTAL_INSTALL.md |
 
 Do not build another worker or install a package to manufacture A. If a matching
 standard binary is unavailable, use the installed Flatpak and label runtime/driver
 extension differences as confounders. Do not attribute A/B differences solely to
-DELOS changes. B/C is the cleaner overhead comparison. A future IPC worker is D
-only after explicit rebuild approval; do not replace B's artifact.
+DELOS changes. B/C is the cleaner overhead comparison. The separately authorized IPC worker is now D; do not replace B's artifact.
+Run at least three D trials alongside A/B/C, with the same warm-up/window and
+randomized order. B/D differences include native instrumentation and cannot be
+attributed solely to Java. Capture D JSON telemetry separately from private logs;
+null timing fields remain unavailable. Record both JVM and worker RSS/CPU and
+actual renderer/hardware decode. Offline probe results are excluded.
 
 ## Operator preflight
 

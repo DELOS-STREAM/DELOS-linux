@@ -5,6 +5,23 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — local API 2 experiment review
+
+Fetched origin with tags/prune during implementation, after initial experimental
+compilation and before final packaging (not a pre-build review). Previous reviewed
+tip b1601e7cc6e3672f6554567c352691c634f10bca; fetched tip
+0c27b877ba20919910b701070eae6d016a97c31d, v1.6.3 peeled to
+9d040dc160ceea0d6c13deb94cfd20a35c8c3616. Reviewed release notes, upstream engineering
+instructions, 17 intervening commits/97 changed paths and relevant native/security/
+diagnostic changes. No common-c gitlink or streaming-protocol change. Android
+AAudio opt-in low-latency renderer/Android.mk excluded: Linux keeps proven SDL audio.
+Phone SteamGridDB key UI/QR, assets/ZXing, update/font/localization and release tooling
+excluded from backend scope. Diagnostic line-by-line scrub optimization deferred:
+this standalone backend has private raw logs, no shared diagnostic export feature.
+No blind merge or Android/GUI edits. New backend uses a separately pinned Moonlight
+Qt 6.2.0 source base and small native patch; provenance in linux-backend/native/SOURCE.md.
+No preview release, push or publication authorized.
+
 ## 2026-12-02 — Preview 32 review
 
 Fetched official Android origin with tags/prune before implementation. Latest

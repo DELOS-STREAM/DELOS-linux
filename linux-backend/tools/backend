@@ -6,9 +6,15 @@ build=${DELOS_BACKEND_BUILD:-"$root/build"}
 mkdir -p "$build/classes"
 exec 9>"$build/build.lock"
 flock -n 9 || exit 75
+gson=${DELOS_GSON_JAR:-"$root/build/deps/gson-2.11.0.jar"}
+[[ -f "$gson" ]] || { echo "Set DELOS_GSON_JAR to the pinned Gson 2.11.0 jar" >&2; exit 2; }
 mapfile -t sources < <(find "$root/src/main/java" "$root/src/test/java" -name '*.java' -print | sort)
-javac -J-Xmx256m --release 17 -d "$build/classes" "${sources[@]}"
+javac -J-Xmx256m --release 17 --add-modules jdk.net -cp "$gson" -d "$build/classes" "${sources[@]}"
 case "${1:-help}" in
- test) java -Xmx256m -ea -cp "$build/classes" org.delos.backend.BackendTest ;;
- *) java -Xmx256m -cp "$build/classes" org.delos.backend.Client "$@" ;;
+ test)
+  for suite in org.delos.backend.BackendTest org.delos.backend.v2.ServiceTest org.delos.backend.v2.WireTest org.delos.backend.v2.ProfileTest; do java -Xmx256m -ea --add-modules jdk.net -cp "$build/classes:$gson" "$suite"; done ;;
+ native-test)
+  shift; worker=${1:?Provide experimental worker path}; for suite in org.delos.backend.v2.NativeWorkerTest org.delos.backend.v2.NativeProtocolTest; do java -Xmx256m -ea --add-modules jdk.net -cp "$build/classes:$gson" "$suite" "$worker"; done ;;
+ v2) shift; java -Xmx256m --add-modules jdk.net -cp "$build/classes:$gson" org.delos.backend.v2.Client "$@" ;;
+ *) java -Xmx256m --add-modules jdk.net -cp "$build/classes:$gson" org.delos.backend.Client "$@" ;;
 esac

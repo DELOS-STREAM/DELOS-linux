@@ -1,6 +1,11 @@
 # Phase 2 implementation plan
 
-Preparation only, 2026-12-02. No changes to GUI/application sources or protected
+Historical preparation plan, 2026-12-02. The maintainer subsequently authorized
+API 2 service hardening and a separate experimental build. Current implemented
+behaviour and deferred features are in [PHASE2_IMPLEMENTATION.md](PHASE2_IMPLEMENTATION.md);
+[IPC_V1.md](IPC_V1.md) defines the implemented wire contract.
+
+Original preparation scope: No changes to GUI/application sources or protected
 worker. Existing API 1 remains implemented; [API 2 integration draft](COMPOSE_INTEGRATION.md)
 is proposed and source-incompatible. Worker IPC 1.0 is an independent version.
 This plan supersedes only the transport sketch in the original

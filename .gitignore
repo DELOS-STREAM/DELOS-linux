@@ -72,3 +72,5 @@ hs_err_pid*.log
 /docs/WINDOWS_SETUP.md
 /linux-backend/build/
 /linux-backend/tools/__pycache__/
+
+/linux-backend/native/__pycache__/

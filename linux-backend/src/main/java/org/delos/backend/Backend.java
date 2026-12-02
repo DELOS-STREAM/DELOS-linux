@@ -109,7 +109,7 @@ public final class Backend implements AutoCloseable {
                             error = new Error(Code.WORKER_FAILED, "worker", detail == null ? "Worker exited with status " + status : detail);
                     }
                 }
-            } catch (Exception failure) {
+            } catch (Throwable failure) {
                 startFailure = failure;
                 if (!cancelled.get()) error = new Error(started.isDone() ? Code.WORKER_FAILED : Code.START_FAILED,
                         started.isDone() ? "worker" : "launch", "Backend operation failed; inspect private diagnostics");
@@ -117,7 +117,7 @@ public final class Backend implements AutoCloseable {
             } finally {
                 synchronized (this) { cleaning = true; Thread.interrupted(); } // No cancellation interrupt during cleanup.
                 emit(State.STOPPING, null);
-                if (running != null) try { running.close(); } catch (Exception failure) {
+                if (running != null) try { running.close(); } catch (Throwable failure) {
                     error = new Error(Code.CLEANUP_FAILED, "cleanup", "Worker cleanup failed");
                 }
                 started.completeExceptionally(new CancellationException("Session cancelled"));

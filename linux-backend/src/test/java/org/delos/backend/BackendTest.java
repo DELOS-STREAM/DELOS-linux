@@ -57,6 +57,19 @@ public final class BackendTest {
             };
             try(Backend b=new Backend(d)){var session=b.start(request("H264"));session.awaitStarted();session.close();require(await(session).cancelled());require(!child.get().isAlive());}
         });
+        for(int phase=0;phase<3;phase++) {
+            final int target=phase;
+            test("LinkageError phase "+phase+" cannot report success",()->{
+                Backend.Driver d=new Backend.Driver(){
+                    public Backend.Capabilities capabilities(){return Backend.legacyCapabilities();}
+                    public Backend.Running launch(Backend.Request r,AtomicBoolean c){
+                        if(target==0)throw new LinkageError("private fixture");
+                        return new Backend.Running(){public int waitFor(){if(target==1)throw new LinkageError("private fixture");return 0;}public Path logFile(){return null;}public void close(){if(target==2)throw new LinkageError("private fixture");}};
+                    }
+                };
+                try(Backend b=new Backend(d)){require(await(b.start(request("H264"))).error()!=null);}
+            });
+        }
         System.out.println("Tests: "+passed+", failures: 0");
     }
 }

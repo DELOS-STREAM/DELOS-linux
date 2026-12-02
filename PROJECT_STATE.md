@@ -1,25 +1,23 @@
 # Current Linux project state
 
-Updated 2026-12-02 for local backend Phase 2 preparation; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
+Updated 2026-12-02 for local backend Phase 2 implementation; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
-## Backend review and Phase 2 preparation — local only
+## Backend Phase 2 — local experimental implementation
 
-Permanent worktree: `/home/lee/projects/delos-linux/DELOS-linux-backend`, branch
-`backend/phase1-interface`. Both Phase 1 commits and all 3,647 worktree files were
-preserved during relocation. Original dirty linux-native source remains untouched.
-Migration evidence and checks belong in PORTING.md.
+Permanent worktree `/home/lee/projects/delos-linux/DELOS-linux-backend`, branch
+`backend/phase1-interface`. Maintainer approved working API 2 (provisional for GUI
+review) and a separate experimental worker build. Original dirty checkout and
+protected worker are preserved; GUI still uses API 1. No push/publication.
 
-[Interface review](docs/backend/INTERFACE_REVIEW.md) finds API 1 unsuitable to freeze
-without service ownership, failure/cancellation and event-contract hardening.
-An offline driver LinkageError reproduced a false successful terminal result;
-recorded as BACKEND-R2 in BUGS.md, not fixed in this documentation-only task.
-[Developer specification](docs/backend/COMPOSE_INTEGRATION.md) proposes API 2.0;
-[IPC plan](docs/backend/PHASE2_PLAN.md) is design only. No new GUI plan or developer
-sign-off was supplied, so compatibility is assessed against existing Android contracts.
-The [physical HD 630 runbook](docs/backend/HD630_BENCHMARK.md) is prepared, unexecuted.
-No source edits, worker rebuild, push or publication. Next: interface agreement,
-then service hardening/fixture IPC; native changes require separate rebuild approval.
+[Implementation](docs/backend/PHASE2_IMPLEMENTATION.md): application-owned service,
+fatal-error fix, neutral models, bounded lifecycle/events/controls, private typed IPC,
+numeric app identity, readiness/telemetry and native input ownership. Reuses existing
+Moonlight media paths. [Integration](docs/backend/COMPOSE_INTEGRATION.md) and
+[installation](docs/backend/EXPERIMENTAL_INSTALL.md) describe the current surface.
+Tests/packages and their actual evidence belong in PORTING.md. Physical HD 630,
+AMD/NVIDIA/Deck streaming, focus/audio/controller and performance acceptance remain
+pending. The [HD 630 runbook](docs/backend/HD630_BENCHMARK.md) now includes path D.
 
 ## Backend Phase 1 — local interface proposal
 

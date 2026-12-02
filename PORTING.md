@@ -2,6 +2,57 @@
 
 
 
+## API 2 Phase 2 implementation — 2026-12-02
+
+Maintainer approved API 2 as provisional working specification and explicitly
+approved a separate experimental native worker build. This supersedes the review
+entry's no-build/no-source scope below. Work remains local on backend/phase1-interface
+in the permanent worktree; no GUI changes, push, tag, publication or system install.
+[Implementation](docs/backend/PHASE2_IMPLEMENTATION.md), [integration](docs/backend/COMPOSE_INTEGRATION.md),
+[IPC contract](docs/backend/IPC_V1.md), [provenance](linux-backend/native/SOURCE.md)
+and [installation](docs/backend/EXPERIMENTAL_INSTALL.md) own current behaviour.
+
+Implemented application-owned API 2, neutral DTOs, bounded asynchronous lifecycle,
+controls/events, generation/admission, late-launch cancellation and cleanup quarantine/
+recovery; fixed API 1 fatal LinkageError handling. New standalone CLI/profile helper,
+authenticated private Unix IPC, numeric app launch with fresh authenticated app list,
+readiness/1 Hz counters, native-window/menu/input ownership. Existing Qt/FFmpeg/media/
+SDL implementations retained, no per-frame Java transfers. Unsupported host controls,
+HDR/AV1/extensions/device routing rejected explicitly; no GUI integration switch.
+
+Experimental worker built incrementally from pinned independent Moonlight source
+with qmake6 release/disable-prebuilts and make -j1. Final unstripped SHA256:
+76342c54ac9ba4b2f6ade2b8fa1322f0319b586dd0c2b941a5da22e5f4db4fb2.
+Protected worker SHA remains 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27
+in both worktrees. No protected rebuild or native JNI/core/PyroWave rebuild. Small
+native hook changes affect only copied experimental source; upstream attribution
+and corresponding sources retained. Intermediate compilation defects were fixed;
+final build completed successfully. CUDA interop not compiled; NVDEC unverified.
+
+Final verification: tools/backend test: API1 18, API2 service 23, wire 13,
+profile 6 = 60 pass. tools/backend native-test against compiled experimental worker:
+8 IPC + 9 parser tests pass in explicit offline probe mode only. Python benchmark
+unittest discovery: 4 pass. Total backend/tool checks 81, zero failures. Logs are
+ignored build/phase2-final-tests.log, not committed. No streaming host/display/audio
+or hardware decoding was exercised by these probes. Capabilities retain unknown
+hardware evidence. Four-way benchmark example now includes experimental D; no
+physical benchmark run or performance equality claim.
+
+Desktop final wrapper invocation: test with five selected suites
+MoonlightQtWorkerTest, SelectedApplicationTest, FullscreenRegressionTest,
+LinuxDesktopSettingsStoreTest, LauncherTest; offline/no-daemon/max-workers=1.
+Unchanged copied native libraries reused via -x configureMoonlightCore,
+buildMoonlightCore, configureSdlController, buildNativeAdapters, sdlVideoSmoke.
+Kotlin/Java compilation and 24 tests pass, zero failures/errors/skips in five XML
+suites; BUILD SUCCESSFUL 1m7s. Prior compileKotlin/compileJava also passed (1m36s).
+No new GUI behaviour or physical window/fullscreen acceptance is inferred.
+Script syntax, Python compilation and git diff --check pass.
+
+Local packaging/extracted-artifact verification follows in the next evidence entry.
+Original dirty-file and protected-byte final checks must be repeated after packaging.
+Physical HD 630 A/B/C/D sustained moving video, audio, Xbox/focus/capture,
+normal/error cleanup, latency/CPU/GPU/RSS and AMD/NVIDIA/Deck remain pending.
+
 ## Permanent backend worktree and Phase 2 review — 2026-12-02
 
 User requested permanent relocation, interface review and Phase 2 preparation;
