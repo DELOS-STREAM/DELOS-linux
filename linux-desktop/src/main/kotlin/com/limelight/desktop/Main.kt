@@ -514,7 +514,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hosts by discovery.hosts.collectAsState()
     val hostAppCache = remember { LinuxHostAppCache() }
     val hostArtworkStore = remember { LinuxHostArtworkStore() }
-    var hostArtworkByAppId by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    var hostArtworkByAppId by remember(selectedHost?.key) { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
     LaunchedEffect(screen, selectedHost?.key, loadedApps, streamStopping) {
         val host = selectedHost
         if (screen != DesktopScreen.APPS || streamStopping || host == null || loadedApps.isEmpty()) {
@@ -522,12 +522,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             return@LaunchedEffect
         }
         val hostKey = host.key
-        hostArtworkByAppId = emptyMap()
+        hostArtworkByAppId = hostArtworkByAppId.filterKeys { id -> loadedApps.any { it.id == id } }
         // Load actual host box art independently of focus so the entire library
         // fills in progressively. The shared coordinator caps traffic and lets
         // launch/session control preempt these background requests.
         supervisorScope {
-            loadedApps.forEach { app ->
+            loadedApps.filter { it.id !in hostArtworkByAppId }.forEach { app ->
                 launch {
                     try {
                         val artwork = withContext(IO) {

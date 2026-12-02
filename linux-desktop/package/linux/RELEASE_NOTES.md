@@ -1,6 +1,29 @@
 # DELOS Linux 1.3.3 Preview
 
 
+## Preview 30 — Android shelf and focus geometry (2026-12-02)
+
+- TV/desktop libraries use Android's standard cover sizes and shelf position;
+  handheld screens retain the shared compact layout solver.
+- Focused covers have room for their ring; rounded corners scale with the stage.
+- Host circles reuse Android size, spacing and focus animation. Settings rows
+  use full-row glass focus targets and the prescribed 18-pixel gap.
+- Loaded Sunshine covers remain visible across library refreshes; all returned
+  apps remain eligible for bounded progressive background loading.
+- Offline Linux comparison captures cover hosts, library, settings and exit at
+  1920×1080, 1280×800 and 3840×2160. They are fixtures, not Android-device captures.
+- Preview 29 fullscreen/disconnect/launcher fixes and pinned worker preserved.
+
+This is a parity increment, not complete Android parity. Profile/start composition,
+SteamGridDB/IGDB, full settings help/search/gliding plates, context menus and some
+background/glass/motion details remain different. See docs/LINUX_UI_PARITY.md in
+corresponding sources for the complete comparison and handover.
+
+Physical Preview 29 acceptance remains pending. Preview 30 likewise needs real
+KDE/4K TV fullscreen and disconnect/focus tests, Xbox navigation, audible audio,
+sustained Intel HD 630 VA-API/EGL gameplay and Steam Deck testing. Automated
+rendering is not hardware or startup/performance acceptance.
+
 ## Preview 29 — fullscreen preferences and installed launchers (2026-12-02)
 
 - F11 and Settings share one saved Display mode. Changing another setting no

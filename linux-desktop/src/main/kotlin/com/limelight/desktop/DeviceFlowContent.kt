@@ -60,15 +60,15 @@ fun DevicesDesktopContent(
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
-    val hostCircleSize = minOf(220f, stage.stageHeight * .28f).coerceAtLeast(144f)
+    val hostCircleSize = CircleRowLayout.BIG_CIRCLE * stage.compactScale
     var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
     var manualError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var showAddressKeyboard by remember { androidx.compose.runtime.mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(horizontal = Compact.MARGIN.px, vertical = 36.px), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().then(if (stage.compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = Compact.MARGIN.px, vertical = 36.px), horizontalAlignment = Alignment.CenterHorizontally) {
         FlowHeading("DEVICES", "Choose a PC")
         BasicText("Paired and nearby GameStream hosts", Modifier.padding(top = 8.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
         Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy((hostCircleSize * .22f).px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 48.px, horizontal = 32.px), horizontalArrangement = Arrangement.spacedBy(CircleRowLayout.GAP.gap.px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             hosts.forEachIndexed { index, host ->
                 val state = when {
                     host.online && host.paired -> "PAIRED · ONLINE"
@@ -156,14 +156,16 @@ private fun DeviceCircle(id: String, index: Int, label: String, meta: String, ic
     val colors = LocalDelosColors.current
     val k = stageUnit()
     var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val lift by animateFloatAsState(if (focused && !LocalReducedMotion.current) CircleRowLayout.FOCUS_SCALE else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "hostFocus")
     Column(Modifier.width((diameter * 1.08f).px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((diameter * .055f).px)) {
         Box(
             Modifier.size(diameter.px).desktopFocus(id, onClick, row = 0, column = index,
                 preferred = initialFocus, onFocus = { focused = it })
                 .clickable(onClick = onClick)
+                .graphicsLayer { scaleX = lift; scaleY = lift }
                 .drawBehind { if (focused) {
                     val outset = 8f * k
-                    drawCircle(colors.glow.copy(alpha = .42f), radius = size.minDimension * .68f)
+                    drawCircle(colors.glow.copy(alpha = .10f), radius = size.minDimension * .68f)
                     drawCircle(colors.accent, radius = size.minDimension / 2f + outset, style = androidx.compose.ui.graphics.drawscope.Stroke(5f * k))
                 } }
                 .clip(androidx.compose.foundation.shape.CircleShape)
@@ -235,7 +237,7 @@ fun SettingsDesktopContent(
         }
         CompositionLocalProvider(LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 28.px),
-            verticalArrangement = Arrangement.spacedBy(12.px), horizontalAlignment = Alignment.CenterHorizontally) {
+            verticalArrangement = Arrangement.spacedBy(18.px), horizontalAlignment = Alignment.CenterHorizontally) {
             val rows: @Composable () -> Unit = {
                 when (activeTab) {
                     "Stream" -> {
@@ -322,10 +324,19 @@ private fun SettingsSection(title: String, subtitle: String) {
 
 @Composable
 private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth(.82f), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        BasicText(label, style = TextStyle(color = LocalDelosColors.current.text, fontFamily = Figtree, fontSize = 17.tpx))
-        PillButton(value, Symbols.ARROW_FORWARD, onClick, primary = false, focusId = "setting:$label")
+    val colors = LocalDelosColors.current
+    var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.px)
+    Row(Modifier.fillMaxWidth(.82f)
+        .desktopFocus("setting:$label", onClick, onFocus = { focused = it })
+        .clickable(onClick = onClick).clip(shape)
+        .glass(if (focused) colors.accent.copy(alpha = .17f) else colors.surface)
+        .border(if (focused) 3.px else 1.px, if (focused) colors.accent else colors.line, shape)
+        .padding(horizontal = 26.px, vertical = 20.px),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.px)) {
+        BasicText(label, Modifier.weight(1f), style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
+        BasicText(value, style = TextStyle(color = if (focused) colors.accent else colors.text2, fontFamily = Figtree, fontSize = 22.tpx, fontWeight = FontWeight.SemiBold))
+        Symbol(Symbols.ARROW_FORWARD, 22.tpx, colors.text2)
     }
 }
 
@@ -377,9 +388,7 @@ fun AppsDesktopContent(
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val libraryLayout = remember(stage.stageWidth, stage.stageHeight, stage.safe.top, stage.safe.bottom) {
-        com.limelight.shell.screens.HomeCompact.layout(
-            stage.stageWidth, stage.stageHeight, 1f, stage.safe.top, stage.safe.bottom,
-        )
+        libraryLayout(stage)
     }
     val coverScale = libraryLayout.coverScale
     val selected = apps.firstOrNull { it.id == selectedAppId }
@@ -432,9 +441,10 @@ fun AppsDesktopContent(
                 if (status != null) BasicText(status, Modifier.weight(1f, fill = false), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx), maxLines = 2)
                 if (streamStopping) FlowMessage("Disconnecting from the stream; keeping the host application running…")
             }
-            Spacer(Modifier.height((libraryLayout.chipsGap + libraryLayout.ringReach).px))
+            Spacer(Modifier.height(libraryLayout.chipsGap.px))
             if (apps.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().height(libraryLayout.coverHeight.px).horizontalScroll(rememberScrollState()),
+                Row(Modifier.fillMaxWidth().height((libraryLayout.coverHeight + 2f * libraryLayout.ringReach).px)
+                    .horizontalScroll(rememberScrollState()).padding(vertical = libraryLayout.ringReach.px, horizontal = libraryLayout.ringReach.px),
                     horizontalArrangement = Arrangement.spacedBy(com.limelight.shell.screens.HomeCompact.coverGap(coverScale).px), verticalAlignment = Alignment.Bottom) {
                     apps.forEachIndexed { index, app ->
                         key(host.key, app.id) {
@@ -449,7 +459,7 @@ fun AppsDesktopContent(
                     }
                 }
             } else if (!loading) PillButton("Retry loading apps", Symbols.REFRESH, onRetry, primary = true, initialFocus = true)
-            Spacer(Modifier.height((libraryLayout.hintGap + libraryLayout.ringReach).px))
+            Spacer(Modifier.height(libraryLayout.hintGap.coerceAtLeast(0f).px))
             CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
             Row(Modifier.fillMaxWidth().height(Compact.HINT_BAR.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
@@ -567,8 +577,8 @@ private fun GameLibraryTile(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f * k))
                 }
             }
-            .clip(RoundedCornerShape(22.dp))
-            .then(if (selected) Modifier else Modifier.border(1.dp, colors.line, RoundedCornerShape(22.dp))),
+            .clip(RoundedCornerShape(22.px))
+            .then(if (selected) Modifier else Modifier.border(1.dp, colors.line, RoundedCornerShape(22.px))),
     ) {
         if (artwork == null) {
             PlaceholderArt(

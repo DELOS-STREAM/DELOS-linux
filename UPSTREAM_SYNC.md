@@ -5,6 +5,15 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — Preview 30 review
+
+Official origin fetched with tags/prune before changes/builds. Android remains
+v1.6.2; reviewed tip b1601e7cc, unchanged from previous post-publication review.
+Release notes reread. Android RuntimeShader class-loading fix remains Android-only;
+no new window/controller/media fix. Reuse existing CircleRowFit.kt as an additional
+shared source; no merge/rebase or Android source edits. UI comparison and remaining
+parity gaps: docs/LINUX_UI_PARITY.md. Preview 29 physical acceptance stays pending.
+
 ## 2026-12-02 — Post-publication continuation review
 
 Fetched official origin with tags/prune. Previous review b44b1e4a38e35f9dc62683c420206a4cfe230c96;

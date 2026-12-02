@@ -23,6 +23,7 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
             "com/limelight/shell/ui/Motion.kt",
             "com/limelight/shell/ui/StagePlanner.kt",
             "com/limelight/shell/ui/Compact.kt",
+            "com/limelight/shell/ui/CircleRowFit.kt",
             "com/limelight/shell/ui/FocusSpacing.kt",
             "com/limelight/shell/ui/Symbols.kt",
             "com/limelight/shell/ui/BackgroundShaderSources.kt",
@@ -221,7 +222,7 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "29"
+val previewVersion = "30"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"

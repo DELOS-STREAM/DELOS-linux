@@ -39,3 +39,12 @@ The compositor and regression evidence is recorded in [PORTING.md](PORTING.md).
 Ownership requirements are in [DECISIONS.md](DECISIONS.md); release readiness is in
 [PROJECT_STATE.md](PROJECT_STATE.md). No streaming-engine change is authorized by
 a shell/window fix.
+
+## Preview 30 UI boundary
+
+[Android comparison and handover](docs/LINUX_UI_PARITY.md) owns the UI differences.
+LibraryLayout.kt selects shared HomeStandard/HomeCompact geometry; the additional
+CircleRowFit.kt allowlist reuses original host sizing/spacing/focus constants.
+DeviceFlowContent.kt adapts host, library and settings; Main.kt retains decoded
+artwork across app-list refreshes. UiComparisonTest captures these real adapters
+with offline fixture data. No worker, protocol, decoder, audio or native changes.

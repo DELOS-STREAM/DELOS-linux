@@ -1,5 +1,51 @@
 # DELOS native Linux port
 
+## Preview 30 UI parity increment — 2026-12-02
+
+Maintainer authorized Preview 30; Preview 29 physical acceptance remains pending.
+Android source/release review: UPSTREAM_SYNC.md. Comprehensive area comparison,
+shared-source map and remaining differences: docs/LINUX_UI_PARITY.md.
+
+Implemented Android standard/compact shelf selection, focus-ring viewport room,
+stage-scaled card corners, shared host-circle size/gap/focus animation, reduced
+host glow, compact host scrolling, full-row settings focus/glass with 18px gaps,
+and retention of decoded Sunshine art across app-list refreshes. No backend,
+native, Android source or worker changes. All 18 saved rollback/native/worker
+hashes in /tmp/delos-preview29-baseline.json still match.
+
+Checks and evidence:
+
+- First test compile failed because CircleRowFit was added after source sync;
+  fixed shared-source allowlist/accessor, then full suite passed (3m31s).
+- After screenshot review corrected host glow/compact scroll and settings row
+  focus. Final coordinated `./linux-desktop/gradlew test jar createDistributable
+  writeLinuxTarChecksum packagedRuntimeSmoke --offline --console=plain
+  --no-daemon --max-workers=1 -x buildNativeAdapters -x buildMoonlightQtWorker`
+  reports BUILD SUCCESSFUL in 4m54s, 12 executed/11 up-to-date tasks. Final XML:
+  165 tests, zero failures/errors/skips. Tool session later reported 143 after
+  the successful summary; all named task outputs and runtime assertions verified.
+- `UiComparisonTest`: 12 real Linux adapter captures, four views at 1920×1080,
+  1280×800, 3840×2160. Offline fixture data; no Android SDK/device capture. Inspected
+  handheld library/hosts/settings, desktop library/settings and 4K library. Initial
+  missing backdrop in fixtures corrected. Remaining source/visual discrepancies
+  documented; screenshots are release assets, never committed.
+- `bash linux-desktop/package/arch/package-arch.sh` succeeded; extracted Arch
+  `smoke-packaged-runtime.sh` passed. Both formats verify executable runtime files,
+  real ProcessBuilder child, root/bin/usr-bin/PATH symlinks, JNI/core/SDL loading
+  and pinned worker SHA. SDL reports zero controllers: not Xbox acceptance.
+- Isolated virtual KWin using final packaged app JARs and FullscreenSmoke.java:
+  fullscreen/decorations/floating-size, normal handoff and immediate-failure return
+  pass in both modes. Cleanup could not remove temporary portal doc/by-app mount;
+  harness cleanup status is not compositor assertion failure. Log in
+  /tmp/delos-p30-compositor/result.log. No physical gameplay claim.
+- Native exclusions justified by unchanged hashes and source diff. No clean,
+  native/worker rebuild, package installation or system configuration change.
+
+Release inputs: portable/Arch, recursive DELOS source, worker source, twelve PNG
+comparison archive, relative SHA256 sidecars. Publication verification follows.
+Physical Xbox, KDE TV, real disconnect/focus, audio, sustained HD 630 VA-API/EGL,
+startup latency and Steam Deck acceptance remain pending for both previews.
+
 ## Preview 29 publication verification recovered — 2026-12-02
 
 Supersedes the publication-next status below. No new application development or

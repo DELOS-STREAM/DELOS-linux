@@ -1,25 +1,26 @@
 # Linux session handover
 
-## 2026-12-02 — Preview 29 publication recovered and verified
+## 2026-12-02 — Preview 30 Android UI parity increment
 
-Preview 29 was already published when this continuation began; the previous
-handover was stale. Release: https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-29
-at `b508183fb1e4ae09362429e3cf616e6170c013b3`. Remote linux-native and annotated
-tag resolve to that exact commit. Pre-release is public/non-draft. All eight
-asset sizes/digests match local bytes; downloaded checksum sidecars verify the
-four archives. Source verification records 3,465 exact committed blobs/modes.
+Maintainer explicitly authorized Preview 30. Preview 29 physical acceptance
+remains pending and has not been marked passed. Current state: PROJECT_STATE.md;
+actual commands/results and publication verification: PORTING.md.
 
-Existing evidence rechecked: 163 JUnit tests, zero failures/errors/skips; both
-package runtime checks and virtual KWin normal/immediate-error restoration pass.
-No repeated build/test run or media/worker changes. See PORTING.md for commands
-and PROJECT_STATE.md for current state. Android now has 1.6.2; reviewed delta is
-Android shader class loading and Discord/release metadata, with no Linux fix.
+Read [UI comparison and architecture](docs/LINUX_UI_PARITY.md) before further UI
+work. It maps Android HomeScreen/DeviceScreens/SettingsScreen and design constants
+to Linux adapters and lists all remaining differences. LibraryLayout.kt selects
+shared HomeStandard/HomeCompact; CircleRowFit.kt is allowlisted unchanged;
+DeviceFlowContent.kt owns host/library/settings; Main.kt retains decoded artwork
+across app-list refresh. UiComparisonTest captures offline real adapters at
+1920×1080, 1280×800 and 3840×2160. Screenshots are release assets only.
 
-Next action is maintainer physical acceptance under TESTING.md: KDE TV/fullscreen,
-restart persistence, real disconnect/error return/focus, Xbox navigation, audible
-audio and sustained Intel HD 630 VA-API/EGL gameplay. These remain pending; no
-physical performance or controller acceptance claimed. Do not begin Preview 30.
+Working streaming/media/native code, worker checksum, Preview 29 window restoration
+and shared fullscreen settings are preserved. No Android edits or worker rebuild.
+Remaining priorities: Android profile/start composition, SteamGridDB/IGDB and wide
+art/logos, full settings help/search/impact chips and gliding plates, context menus,
+launch/exit motion and universal glass. The release is an incremental parity pass.
 
-Preserve unrelated untracked FINAL_REPORT.md, `treaming diagnostics`, and
-`eac0d76f (build(linux): package streaming diagnostics). The working tree is clean.`.
-Pinned worker and rollback packages remain untouched.
+Next: maintainer physical tests in TESTING.md, then a new explicit instruction.
+Do not claim Xbox, audio, VA-API/gameplay, TV or Steam Deck acceptance from renders.
+Preserve unrelated root untracked files listed in PROJECT_STATE.md. Do not stage
+artifacts, local configuration, logs or screenshots. Do not start another preview.
