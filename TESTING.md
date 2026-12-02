@@ -54,7 +54,7 @@ include normal and error worker returns; fake peer assertions do not prove KWin.
 `linux-desktop/tools/FullscreenSmoke.java` checks compositor state with
 a simulated handoff, not real gameplay. Preserve failure output before retrying.
 
-Pending physical acceptance for Preview 29:
+Pending physical acceptance for Previews 29–32:
 
 1. Menu and `/usr/bin` launch on KDE/4K TV; panel/title-bar-free fullscreen.
 2. F11 and Settings in both modes; unrelated setting edit, normal exit, fresh
@@ -69,3 +69,20 @@ Pending physical acceptance for Preview 29:
 Historical Preview 25/26 physical results are in PORTING.md. No new physical
 acceptance is established by this workflow session. Steam Deck, other GPUs,
 other compositors, multi-monitor behavior and other distributions remain untested.
+
+## Preview 32 artwork/provider regression
+
+Use `test --tests '*LibraryArtworkTest' --tests '*UiComparisonTest'` with the
+common wrapper flags/exclusions only when native/source equivalence is verified.
+Local HTTP fixtures exercise SGDB roles/filters, exact unique matching, missing
+configuration, credential isolation, per-provider cache freshness, fresh-load
+cache reuse and cancellation before metadata/image fallback. Texture/window
+limits and original offline representative artwork are covered separately.
+
+Live provider tests require the app launch environment DELOS_STEAMGRIDDB_API_KEY
+and/or DELOS_METADATA_URL. Neither is configured in the development environment;
+Android local.properties has no metadata service configured either. Do not print
+or publish secrets. Physical/live checks remain pending: validate exact title
+matching, provider errors/missing-key Sunshine fallback, hero/logo/wide presentation,
+cache reuse after restart, rapid navigation and launch preemption on HD 630.
+Actual Android-device comparison is not established by fixture screenshots.

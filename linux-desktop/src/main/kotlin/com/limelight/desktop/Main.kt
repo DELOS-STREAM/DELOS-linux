@@ -515,7 +515,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val hostAppCache = remember { LinuxHostAppCache() }
     val hostArtworkStore = remember { LinuxHostArtworkStore() }
     var hostArtworkByAppId by remember(selectedHost?.key) { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
-    LaunchedEffect(screen, selectedHost?.key, loadedApps, streamStopping) {
+    LaunchedEffect(screen, selectedHost?.key, loadedApps, streamStopping, selectedAppId) {
         val host = selectedHost
         if (screen != DesktopScreen.APPS || streamStopping || host == null || loadedApps.isEmpty()) {
             if (screen != DesktopScreen.APPS || host == null) hostArtworkByAppId = emptyMap()
@@ -526,8 +526,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         // Load actual host box art independently of focus so the entire library
         // fills in progressively. The shared coordinator caps traffic and lets
         // launch/session control preempt these background requests.
+        kotlinx.coroutines.delay(120)
+        val wanted = artworkWindow(loadedApps.map { it.id }, selectedAppId)
         supervisorScope {
-            loadedApps.filter { it.id !in hostArtworkByAppId }.forEach { app ->
+            loadedApps.filter { it.id in wanted && it.id !in hostArtworkByAppId }.sortedBy { if (it.id == selectedAppId) 0 else 1 }.chunked(2).forEach { batch ->
+                kotlinx.coroutines.coroutineScope {
+                batch.forEach { app ->
                 launch {
                     try {
                         val artwork = withContext(IO) {
@@ -546,15 +550,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                 } finally { transport.close() }
                             } ?: return@withContext null
                             withContext(ArtworkDecode.dispatcher) {
-                            val image = Image.makeFromEncoded(bytes)
-                            require(image.width in 1..4096 && image.height in 1..4096 && image.width.toLong() * image.height <= 16_777_216L) {
-                                "The host artwork dimensions exceed the safe decode limit"
-                            }
-                            image.toComposeImageBitmap()
+                            decodeLibraryImage(bytes, "cover")
                             }
                         }
                         if (artwork != null && selectedHost?.key == hostKey && screen == DesktopScreen.APPS) {
-                            hostArtworkByAppId = hostArtworkByAppId + (app.id to artwork)
+                            hostArtworkByAppId = (hostArtworkByAppId + (app.id to artwork)).entries.toList().takeLast(48).associate { it.toPair() }
                         }
                     } catch (failure: Exception) {
                         if (failure is kotlinx.coroutines.CancellationException) throw failure
@@ -562,6 +562,31 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     }
                 }
             }
+        }
+        }
+        }
+    }
+    val libraryArtwork = remember { LibraryArtwork() }
+    DisposableEffect(libraryArtwork, screen, selectedHost?.key, selectedAppId, streamStopping) {
+        onDispose { libraryArtwork.cancel() }
+    }
+    var presentations by remember(selectedHost?.key) { mutableStateOf<Map<Int, LibraryPresentation>>(emptyMap()) }
+    LaunchedEffect(screen, selectedHost?.key, selectedAppId, streamStopping) {
+        if (screen != DesktopScreen.APPS || streamStopping) return@LaunchedEffect
+        val app = loadedApps.firstOrNull { it.id == selectedAppId } ?: return@LaunchedEffect
+        if (app.id in presentations) return@LaunchedEffect
+        kotlinx.coroutines.delay(250)
+        try {
+            val hostKey = selectedHost?.key ?: return@LaunchedEffect
+            val data = withContext(IO) { hostArtworkCoordinator.withArtwork(hostKey, libraryArtwork::cancel) { libraryArtwork.load(app.name) } }
+            if (data != null) {
+                val result = withContext(ArtworkDecode.dispatcher) { data.decode() }
+                presentations = (presentations + (app.id to result)).entries.toList().takeLast(4).associate { it.toPair() }
+            }
+        } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            // Never log provider URLs, keys or response bodies; Sunshine remains available.
+            presentations = presentations + (app.id to LibraryPresentation())
         }
     }
     fun loadHostApps(host: com.limelight.desktop.discovery.LinuxDiscoveredHost) {
@@ -892,7 +917,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onCancel = { pin = ""; pairing = false; screen = DesktopScreen.HOST },
                 ) else if (screen == DesktopScreen.APPS) AppsDesktopContent(
                     host = checkNotNull(selectedHost), apps = loadedApps, status = appMessage,
-                    selectedAppId = selectedAppId, artworkByAppId = hostArtworkByAppId, loading = loadingApps,
+                    selectedAppId = selectedAppId, artworkByAppId = hostArtworkByAppId, loading = loadingApps, presentation = presentations[selectedAppId],
                     streamStopping = streamStopping,
                     runningAppId = runningAppId, runningAppUuid = runningAppUuid, pendingSwitch = pendingGameSwitch,
                     onSettings = { screen = DesktopScreen.SETTINGS },

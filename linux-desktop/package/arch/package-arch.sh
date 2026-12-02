@@ -3,10 +3,10 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-31-x86_64.tar.gz"}
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-32-x86_64.tar.gz"}
 archive=$(realpath -- "$archive")
 checksum_file="$archive.sha256"
-source_archive="$repo_root/linux-desktop/build/distributions/moonlight-qt-v6.2.0-delos-worker-source-preview-31.tar.gz"
+source_archive="$repo_root/linux-desktop/build/distributions/moonlight-qt-v6.2.0-delos-worker-source-preview-32.tar.gz"
 source_checksum_file="$source_archive.sha256"
 if [[ ! -f "$archive" || ! -f "$checksum_file" || ! -f "$source_archive" || ! -f "$source_checksum_file" ]]; then
     printf 'Expected the preview tarball and worker source archive with .sha256 sidecars. Build them with writeLinuxTarChecksum.\n' >&2

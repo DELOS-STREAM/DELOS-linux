@@ -70,6 +70,7 @@ fun DevicesDesktopContent(
     var showAddressKeyboard by remember { androidx.compose.runtime.mutableStateOf(false) }
     var showPairOptions by remember { androidx.compose.runtime.mutableStateOf(false) }
     var showProfiles by remember { androidx.compose.runtime.mutableStateOf(false) }
+    GlideFocusHost(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().then(if (stage.compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = Compact.MARGIN.px, vertical = 36.px), horizontalAlignment = Alignment.CenterHorizontally) {
         ProfileChip(profile) { if (profiles.isEmpty()) onProfile() else showProfiles = true }
         Spacer(Modifier.height(36.px))
@@ -143,6 +144,7 @@ fun DevicesDesktopContent(
         }
     }
 }
+}
 
 /** Address entry is available with A/D-pad/B as well as the ordinary text field. */
 @Composable
@@ -186,14 +188,15 @@ private fun DeviceCircle(id: String, index: Int, label: String, meta: String, ic
                 preferred = initialFocus, onFocus = { focused = it })
                 .clickable(onClick = onClick)
                 .graphicsLayer { scaleX = lift; scaleY = lift }
+                .glideFocusTarget(focused, circle = true)
                 .drawBehind { if (focused) {
                     val outset = 8f * k
                     drawCircle(colors.glow.copy(alpha = .10f), radius = size.minDimension * .68f)
-                    drawCircle(colors.accent, radius = size.minDimension / 2f + outset, style = androidx.compose.ui.graphics.drawscope.Stroke(5f * k))
+
                 } }
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .glass(colors.surface2)
-                .border(if (focused) 3.px else 1.px, if (focused) colors.accent else colors.line, androidx.compose.foundation.shape.CircleShape),
+                .border(1.px, colors.line, androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Symbol(icon, (diameter * .44f).tpx, if (focused) colors.accent else colors.text, filled = focused)
@@ -265,14 +268,14 @@ fun SettingsDesktopContent(
         BasicTextField(query, { query = it.take(80) }, Modifier.fillMaxWidth().padding(vertical = 16.px)
             .clip(RoundedCornerShape(24.px)).glass(colors.surface).padding(16.px),
             textStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 20.tpx), singleLine = true,
-            decorationBox = { inner -> if (query.isEmpty()) BasicText("Search this tab", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx)); inner() })
+            decorationBox = { inner -> if (query.isEmpty()) BasicText("Search settings", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx)); inner() })
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.px)) {
         CompositionLocalProvider(LocalSettingQuery provides query, LocalSettingFocus provides { focusedSetting = it }, LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.px),
             verticalArrangement = Arrangement.spacedBy(18.px), horizontalAlignment = Alignment.CenterHorizontally) {
-            val rows: @Composable () -> Unit = {
-                when (activeTab) {
+            val rows: @Composable (String) -> Unit = { tab ->
+                when (tab) {
                     "Stream" -> {
                         SettingsSection("VIDEO QUALITY", "Applied to the next GameStream session")
                         SettingRow("Resolution", "${settings.width} × ${settings.height}") {
@@ -318,7 +321,7 @@ fun SettingsDesktopContent(
                     }
                     "Covers" -> {
                         SettingsSection("GAME ARTWORK", "Sunshine library artwork")
-                        BasicText("DELOS loads artwork supplied by the paired host and caches it in the XDG cache directory. SteamGridDB and IGDB metadata providers are not yet integrated on Linux.", Modifier.widthIn(max = 850.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 19.tpx))
+                        BasicText("DELOS loads artwork supplied by the paired host and caches it in the XDG cache directory. Optional SteamGridDB artwork uses DELOS_STEAMGRIDDB_API_KEY; IGDB uses DELOS_METADATA_URL. Missing credentials keep Sunshine artwork. Configure these in your launch environment; never place secrets in release files.", Modifier.widthIn(max = 850.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 19.tpx))
                     }
                     "Devices" -> {
                         SettingsSection("PROFILES", "Appearance and stream preferences are stored in your Linux user data")
@@ -334,7 +337,7 @@ fun SettingsDesktopContent(
                     }
                 }
             }
-            androidx.compose.runtime.key(activeTab) { rows() }
+            androidx.compose.runtime.key(activeTab, query) { if (query.isBlank()) rows(activeTab) else tabs.forEach { rows(it.first) } }
         }
         }
         if (!compactHelp) SettingHelpPanel(focusedSetting, Modifier.width(520.px).fillMaxHeight())
@@ -426,6 +429,7 @@ fun AppsDesktopContent(
     onSelectApp: (Int) -> Unit, onLaunch: (LinuxGameStreamTransport.GameStreamApp, LinuxGameStreamTransport.ExistingGameAction) -> Unit,
     onDismissSwitch: () -> Unit = {},
     onRetry: () -> Unit, onBack: () -> Unit,
+    presentation: LibraryPresentation? = null,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -436,12 +440,13 @@ fun AppsDesktopContent(
     val selected = apps.firstOrNull { it.id == selectedAppId }
     var showProfiles by remember { androidx.compose.runtime.mutableStateOf(false) }
     val reducedMotion = LocalReducedMotion.current
-    val selectedImage = selected?.let { artworkByAppId[it.id] }
+    val selectedImage = presentation?.images?.get("hero") ?: selected?.let { artworkByAppId[it.id] }
     val hue = selected?.let { ((it.name.hashCode() and 0x7fffffff) % 360).toFloat() } ?: colors.accentHue
+    GlideFocusHost(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         if (selectedImage != null) {
             Crossfade(selectedImage, animationSpec = tween(if (reducedMotion) 0 else 480), label = "selectedGameHero") { image ->
-                Image(image, "${selected.name} selected game background", Modifier.fillMaxSize().blur(20.px).graphicsLayer { alpha = .60f }, contentScale = ContentScale.Crop)
+                Image(image, "${selected?.name ?: "Game"} selected game background", Modifier.fillMaxSize().blur((if (presentation?.images?.containsKey("hero") == true) 0 else 12).px).graphicsLayer { alpha = .60f }, contentScale = ContentScale.Crop)
             }
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .12f), .42f to colors.bg.copy(alpha = .38f), 1f to colors.bg.copy(alpha = .82f))))
@@ -464,7 +469,9 @@ fun AppsDesktopContent(
                         selected.name.length > 13 -> 50f
                         else -> 60f
                     }
-                    BasicText(selected.name, Modifier.fillMaxWidth(.8f), maxLines = 1,
+                    val logo = presentation?.images?.get("logo")
+                    if (logo != null) Image(logo, selected.name, Modifier.fillMaxWidth(.6f).fillMaxHeight().padding(vertical = 10.px), contentScale = ContentScale.Fit)
+                    else BasicText(selected.name, Modifier.fillMaxWidth(.8f), maxLines = 1,
                         style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold,
                             fontSize = titleSize.tpx, lineHeight = 1.05.em, letterSpacing = (-.01).em))
                 }
@@ -478,7 +485,7 @@ fun AppsDesktopContent(
                 if (selected != null) {
                     if (selected.id == runningAppId || (runningAppUuid.isNotBlank() && selected.uuid == runningAppUuid)) HomeBadge("RUNNING", colors.accent2)
                     else HomeBadge("GAMESTREAM LIBRARY", colors.accent2)
-                    BasicText(host.displayName, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 16.tpx), maxLines = 1)
+                    BasicText(presentation?.detail?.take(160)?.takeIf { it.isNotBlank() } ?: host.displayName, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 16.tpx), maxLines = 1)
                 }
                 if (status != null) BasicText(status, Modifier.weight(1f, fill = false), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx), maxLines = 2)
                 if (streamStopping) FlowMessage("Disconnecting from the stream; keeping the host application running…")
@@ -493,7 +500,7 @@ fun AppsDesktopContent(
                         GameLibraryTile(
                             host, app, selected = app.id == selectedAppId,
                             running = app.id == runningAppId || (runningAppUuid.isNotBlank() && app.uuid == runningAppUuid),
-                            artwork = artworkByAppId[app.id], initialFocus = index == (apps.indexOfFirst { it.id == selectedAppId }.takeIf { it >= 0 } ?: 0), index = index, coverScale = coverScale,
+                            artwork = (if (app.id == selectedAppId && index == 0) presentation?.images?.get("wide") else null) ?: artworkByAppId[app.id] ?: (if (app.id == selectedAppId) presentation?.images?.get("cover") else null), initialFocus = index == (apps.indexOfFirst { it.id == selectedAppId }.takeIf { it >= 0 } ?: 0), index = index, coverScale = coverScale,
                             onFocus = { onSelectApp(app.id) },
                             onActivate = { onLaunch(app, LinuxGameStreamTransport.ExistingGameAction.ASK) },
                         )
@@ -570,6 +577,7 @@ fun AppsDesktopContent(
         }
     }
 }
+}
 
 @Composable
 private fun HomeNavAction(icon: String, label: String, onClick: () -> Unit) {
@@ -602,23 +610,17 @@ private fun GameLibraryTile(
 ) {
     val colors = LocalDelosColors.current
     val hue = ((app.name.hashCode() and 0x7fffffff) % 360).toFloat()
+    var cardFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
     val k = stageUnit()
     val focusScale by animateFloatAsState(if (selected && !LocalReducedMotion.current) 1.055f else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "gameCoverFocus")
     Box(
         Modifier.width(((if (index == 0) com.limelight.shell.screens.HomeCompact.WIDE else com.limelight.shell.screens.HomeCompact.TILE) * coverScale).px)
             .height((com.limelight.shell.screens.HomeCompact.COVER_HEIGHT * coverScale).px)
             .desktopFocus("app:${app.id}", onActivate, row = 1, column = index, preferred = initialFocus,
-                onFocus = { if (it) onFocus() })
+                onFocus = { cardFocused = it; if (it) onFocus() })
             .clickable(onClick = onActivate)
             .graphicsLayer { scaleX = focusScale; scaleY = focusScale }
-            .drawBehind {
-                if (selected) {
-                    val outset = 7f * k
-                    drawRoundRect(colors.accent, topLeft = androidx.compose.ui.geometry.Offset(-outset, -outset),
-                        size = androidx.compose.ui.geometry.Size(size.width + outset * 2, size.height + outset * 2),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f * k))
-                }
-            }
+            .glideFocusTarget(cardFocused)
             .clip(RoundedCornerShape(22.px))
             .then(if (selected) Modifier else Modifier.border(1.dp, colors.line, RoundedCornerShape(22.px))),
     ) {

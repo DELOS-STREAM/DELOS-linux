@@ -1,10 +1,54 @@
-# Preview 31 Android interface comparison
+# Preview 32 Android interface comparison
 
 Android source is authoritative. Reviewed 2026-12-02 against Android 1.6.2,
 origin/main b1601e7cc. This is a source/geometry comparison plus Linux Skia
 captures, not paired Android-device screenshots or physical acceptance.
 
-## Preview 31 changes and current limits
+## Preview 32 changes and current limits
+
+Supersedes earlier gap lists below where applicable. Prior comparison reports are
+preserved at their preview tags and in their screenshot release assets.
+
+- LibraryArtwork.kt adapts Android SteamGridDb and IgdbMetadataClient contracts:
+  exact title matches, static cover/wide/hero/logo roles; public DELOS metadata
+  service `/v1/igdb/games?search=` for year/genres/summary. No fuzzy auto-match or
+  invented metadata. Optional runtime environment DELOS_STEAMGRIDDB_API_KEY and
+  DELOS_METADATA_URL; neither is configured during this development session. Android local.properties also has no configured metadata URL.
+  Missing/rejected credentials, provider errors and ambiguous titles retain
+  Sunshine art and existing cache. No credential is written to the cache/build.
+- Selected game's hero crossfades in the existing background; logo fits the
+  original title box, wide art supplies the featured first card, Sunshine retains
+  precedence on portrait covers. Portrait fallback still works without services.
+  Manual artwork picker, editions matching, animated media and IGDB details UI
+  remain incomplete. Live SGDB/IGDB access is unverified without configuration.
+- Selected enrichment debounces 250ms and loads one game through the existing
+  session-preemptible coordinator. Sunshine decodes only +/-8 nearby apps, in
+  batches of two after 120ms. Disk Sunshine cache is preserved; memory retains
+  48 covers and four enriched presentations. Image textures are downscaled by
+  role (300×450 cover, 988×450 wide, 1920×1080 hero, 600×180 logo maxima).
+  This avoids initiating every game request together; row composition remains
+  eager, so very large-library virtualization is still pending.
+- Provider freshness is tracked independently for a day with 60-second failure backoff; atomic bounded static-image writes (16MiB
+  per file) persist under XDG cache/delos/library-art-v1. Images accept only HTTPS
+  SteamGridDB domains; redirects are disabled; Authorization goes only to API
+  requests. Provider image files prune oldest-first above 128MiB; Sunshine disk cache is separate and preserved.
+- Shared gliding ring now spans host circles and game cards as well as settings;
+  circle corners follow the target height, selection scale and reduced-motion
+  snapping retained. Desktop adapter still lacks Android scroll carry/shadows.
+- Settings search filters supported rows across all tabs, with existing callbacks
+  and focus IDs. Full Android ranking/aliases, search on-screen keyboard and
+  complete GPU/latency/network impact catalogue remain incomplete.
+- Original shaders/glass/fonts/icons/spacing, Preview 29 fullscreen/return and
+  Preview 30/31 shell fixes retained. Full Android launch/exit choreography is
+  deferred to preserve the verified worker handoff; no worker/backend edits.
+
+Screenshot library fixtures now include original procedural Aster Valley artwork,
+wide hero, transparent logo and metadata, explicitly marked offline fixture data.
+They demonstrate rendering/fallback presentation, not successful provider downloads.
+Physical acceptance of P29–P32, live provider acceptance, actual Android-device
+comparison and HD 630 scroll/startup measurements remain pending.
+
+## Preview 31 baseline (superseded by Preview 32)
 
 Preview 30's published comparison remains preserved at its preview-30 Git tag and
 in the Preview 30 screenshot asset. This update supersedes its current gap list
@@ -61,8 +105,8 @@ comparison remain pending. Startup/scroll performance on HD 630 is unmeasured.
 
 `UiComparisonTest` renders real Linux host/library/settings/exit adapters with
 explicit offline fixtures. It writes PNGs under linux-desktop/build/ui-comparison.
-The library captures intentionally use the original fallback art: no paired host,
-private artwork or network access is required. Host/library fixture text says
+The library captures use original procedural Aster Valley cover/wide/hero/logo
+fixtures: no paired host, private artwork or network access is required. Host/library fixture text says
 preview. Settings/dialog captures are offline adapter fixtures too. Captures are
 release assets, never committed binaries. Pixel dimensions are checked by tests.
 

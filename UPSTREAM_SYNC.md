@@ -5,6 +5,19 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — Preview 32 review
+
+Fetched official Android origin with tags/prune before implementation. Latest
+release remains v1.6.2, release notes reread; tip b1601e7cc6e3672f6554567c352691c634f10bca
+unchanged from Preview 31. Reviewed SteamGridDb static cover/wide/hero/logo API,
+exact search matching, IgdbMetadataClient/MetadataProxy service contract, HomeScreen
+hero/logo/fallback geometry, settings search/impact and existing RowGlide adapter.
+No new upstream delta to integrate; no blind merge or Android/worker edits.
+Linux adapts HTTP/cache/image APIs; same runtime DELOS_METADATA_URL configuration
+name and optional DELOS_STEAMGRIDDB_API_KEY. Neither configured in this session's
+environment; Android local.properties has no metadata URL either (presence only checked). Values/secrets were not printed, embedded or committed. Live external
+provider acceptance pending; local HTTP fixtures exercise contracts and caching.
+
 ## 2026-12-02 — Preview 31 review
 
 Official origin fetched with tags/prune before edits/builds. Latest Android release

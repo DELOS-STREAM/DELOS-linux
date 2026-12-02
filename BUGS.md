@@ -15,7 +15,7 @@ between the default worker and legacy native rendering. Preview readiness is in
 | BUG-014: GoldenEye/Cemu identity | Pinned worker sent selected `appid=1801956417` to the P27 mTLS fixture. Windows host configuration/process attribution and session switching still need physical evidence. |
 | BUG-015: startup | P26 direct Java launch and smooth shutdown were maintainer-confirmed; reboot-cold latency remains unverified. Old jpackage destructor warnings concern the earlier launcher. |
 | BUG-010/016: legacy native video/graphics | JNI/Compose/SDL/EGL experiments retain unresolved physical-presentation checks. They are not evidence that default-worker playback still freezes; P25/26 worker gameplay was maintainer-verified. |
-| P31-UI: Android comparison | See [UI comparison](docs/LINUX_UI_PARITY.md) for the source-by-source review, implemented geometry/artwork/focus changes and remaining differences. Physical Preview 29, Preview 30 and Preview 31 acceptance remains pending. |
+| P32-UI: Android comparison | See [UI comparison](docs/LINUX_UI_PARITY.md) for the source-by-source review, implemented geometry/artwork/focus changes and remaining differences. Physical acceptance of Previews 29–32 and live external provider acceptance remain pending. |
 | UI/feature gaps | SteamGridDB/IGDB and wide/animated art, full per-game settings, stream menu/keyboard, PyroWave/SGSR integration remain incomplete. Preserve Android parity; do not expose unimplemented actions as working. |
 | Release documentation/assets | P29 notes describe the window/launcher changes and physical limits. Corresponding recursive DELOS sources are a required separate P29 asset; P28 assets remain preserved. |
 

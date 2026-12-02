@@ -56,3 +56,12 @@ resources; GlidingFocus.kt owns the settings ring. DeviceFlowContent.kt consumes
 those adapters; Main.kt wires real profiles and top-modal Escape. Detailed
 Android references/remaining gaps: [UI comparison](docs/LINUX_UI_PARITY.md).
 No native, protocol, worker, fullscreen settings or window restoration changes.
+
+## Preview 32 library boundary
+
+LibraryArtwork.kt adapts Android provider contracts using existing OkHttp and
+Gson (upstream Gson notice bundled). Main.kt owns debounced selected enrichment
+and bounded nearby Sunshine image loading; DeviceFlowContent.kt renders provider
+hero/wide/logo with Sunshine fallback. GlidingFocus.kt supports circles and covers.
+Tests/fixtures and remaining parity: [UI comparison](docs/LINUX_UI_PARITY.md).
+No streaming worker, native, fullscreen intent or restoration changes.

@@ -63,6 +63,7 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     // Keep Linux on the same HTTP implementation and protocol behavior as Android NvHTTP.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.google.code.gson:gson:2.11.0")
     implementation("xmlpull:xmlpull:1.1.3.1")
     // Desktop window-manager requests only; reuse the pinned, cached JNA binding.
     implementation("net.java.dev.jna:jna-platform:5.6.0")
@@ -225,7 +226,7 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "31"
+val previewVersion = "32"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"

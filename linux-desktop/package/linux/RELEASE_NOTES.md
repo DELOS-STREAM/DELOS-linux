@@ -1,6 +1,31 @@
 # DELOS Linux 1.3.3 Preview
 
 
+## Preview 32 — game artwork and optional metadata (2026-12-02)
+
+- Optional SteamGridDB static cover/wide/hero/logo and DELOS IGDB metadata adapters,
+  exact-title matching, persistent caches and graceful Sunshine fallbacks.
+- Featured wide card, game logo and hero background presentation; selected art
+  crossfades while retaining the existing shelf and original fonts/colors.
+- Nearby Sunshine images load progressively in two-item batches; selected-game
+  enrichment is debounced and decoded textures/memory are bounded.
+- Shared gliding focus rings extend to host circles and game cards. Settings
+  search now covers supported rows across tabs.
+- Twelve updated screenshots at 1080p/4K/1280×800 include clearly labelled original
+  offline artwork/metadata fixtures. They are not provider or Android-device proof.
+- Streaming worker and all Preview 29/30/31 window, return and launcher fixes retained.
+
+Optional runtime configuration: DELOS_STEAMGRIDDB_API_KEY and DELOS_METADATA_URL.
+Neither was configured during development; no keys or endpoints are bundled.
+Live external provider acceptance remains pending. Never put keys in release files.
+
+Remaining differences: manual/animated artwork selection, full IGDB game details,
+ranked/alias settings search, full impact chips, eager row composition, provider
+cache management UI, full Android focus carry/shadows and launch/exit choreography. Physical
+acceptance of earlier previews and P32 remains pending (Xbox, real disconnect/focus,
+audio, sustained HD 630 VA-API/EGL, TV/Steam Deck). Actual Android-device comparison
+and startup/scroll performance measurements remain pending. See docs/LINUX_UI_PARITY.md.
+
 ## Preview 31 — welcome, profiles and settings context (2026-12-02)
 
 - Android greeting, original avatar profile chip, real profile switching, and

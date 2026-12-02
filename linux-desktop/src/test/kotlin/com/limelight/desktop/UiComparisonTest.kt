@@ -45,9 +45,11 @@ class UiComparisonTest {
         val destination = Path.of(System.getenv("DELOS_COMPARISON_DIR") ?: "build/ui-comparison")
         Files.createDirectories(destination)
         val host = LinuxDiscoveredHost("Preview PC", 47989, listOf("192.0.2.10"), paired = true)
-        val apps = listOf("GoldenEye 007", "Cemu", "Desktop", "Steam", "A long game title to check fit").mapIndexed { i, name ->
+        val apps = listOf("Aster Valley", "Aster Valley II", "Desktop", "Steam", "A long game title to check fit").mapIndexed { i, name ->
             LinuxGameStreamTransport.GameStreamApp(i + 1, i, name, "", false)
         }
+        val fixture = LibraryArtData(listOf("cover", "wide", "hero", "logo").associateWith { artworkFixture(it) }, "2000 · Adventure · Offline metadata fixture").decode()
+        val fixtureCovers = apps.associate { it.id to decodeLibraryImage(artworkFixture("cover", it.name.uppercase()), "cover") }
         for ((w, h) in listOf(1920 to 1080, 1280 to 800, 3840 to 2160)) {
             for (screen in listOf("hosts", "library", "settings", "dialog")) {
                 val scene = ImageComposeScene(w, h, coroutineContext = Dispatchers.Unconfined)
@@ -59,7 +61,7 @@ class UiComparisonTest {
                             Stage {
                                 when (screen) {
                                     "hosts" -> DevicesDesktopContent(listOf(host), "UI comparison preview — offline fixtures", {}, {}, {}, {}, {}, {}, profile = com.limelight.desktop.storage.LinuxProfile("fixture", "Player", 3))
-                                    "library" -> AppsDesktopContent(host, apps, "UI comparison preview — offline fixtures", apps[0].id, emptyMap(), false,
+                                    "library" -> AppsDesktopContent(host, apps, "UI comparison preview — offline fixtures", apps[0].id, fixtureCovers, false, presentation = fixture,
                                         onSelectApp = {}, onLaunch = { _, _ -> }, onRetry = {}, onBack = {})
                                     "settings" -> SettingsDesktopContent(LinuxDesktopSettings(), {}, Appearance(), {}, emptyList(), null, {}, {}, {})
                                     else -> DesktopOverlay({}) { ExitConfirmationContent({}, {}) }

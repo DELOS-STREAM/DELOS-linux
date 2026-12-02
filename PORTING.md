@@ -1,5 +1,58 @@
 # DELOS native Linux port
 
+## Preview 32 development/package verification — 2026-12-02
+
+Maintainer authorized Preview 32; previous physical acceptance remains pending.
+Android review/configuration: UPSTREAM_SYNC.md. Current parity/contracts/limits:
+docs/LINUX_UI_PARITY.md. No worker/native/Android edits. All 18 existing native/
+worker/rollback baseline hashes match; 56 older distribution files independently
+hashed for preservation. Worker remains 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27.
+
+Implemented optional SGDB static roles and DELOS IGDB service adapter; unique
+exact-title matching, independent day freshness/60s failure backoff, bounded
+atomic image cache/texture decode, 128MiB provider budget, cancellation for stream
+priority. Sunshine disk art retained; nearby +/-8 decode window, two-item batches,
+selected first, 48 covers/four enriched presentations in memory. Featured wide,
+hero/logo/details, host/game glide and supported settings search across tabs added.
+
+Evidence:
+
+- Initial offline build stopped on uncached Gson annotation dependency. One
+  deliberate dependency-resolution run fetched it, then Kotlin identified nullable
+  selected title after hero optionality; fixed fallback. First full suite passed
+  in 3m55s. No native/worker rebuild or clean invocation.
+- Review found cancellation could start provider fallback after stream pause;
+  deliberately stopped the first packaging invocation before any archive existed.
+  Added cancellation generation/checks, selection disposal cancellation and blocking
+  local HTTP regression proving no IGDB/image fallback request after cancellation.
+  Also tested enabling a provider after unrelated fresh cache. Hero fixture text
+  separated from transparent logo; game ring now follows actual focus.
+- Final coordinated `./linux-desktop/gradlew test jar createDistributable
+  writeLinuxTarChecksum packagedRuntimeSmoke --offline --console=plain
+  --no-daemon --max-workers=1 -x buildNativeAdapters -x buildMoonlightQtWorker`:
+  BUILD SUCCESSFUL in 4m15s, 12 executed/11 up-to-date tasks. JUnit totals 173,
+  zero failures/errors/skips. Provider tests use local HTTP fixtures, not real
+  SteamGridDB/IGDB credentials or service availability. Decode/window tests and
+  twelve final PNGs at 1920×1080, 3840×2160, 1280×800 pass. Inspected library at all
+  requested sizes; fixtures explicitly label original artwork and metadata.
+- Portable smoke passes Java/jexec/jspawnhelper modes, real ProcessBuilder child,
+  root/bin/usr-bin/PATH launcher/diagnostics resolution, JNI/core/SDL loading and
+  pinned worker SHA. SDL sees zero controllers; not Xbox acceptance.
+- Arch package and extracted smoke pass with the same runtime checks; no install.
+- Final packaged JARs pass isolated virtual KWin fullscreen/decorations/floating
+  size, normal handoff and immediate-error return in both modes. Temporary portal
+  data retained in /tmp; no compositor state saved as preference.
+- Gson/ErrorProne Apache notices already present in upstream bundled licenses.
+  No API keys/service URL configured in environment; Android local.properties
+  metadata URL absent (presence check only). No secrets persisted or published.
+
+Logs live under /tmp/delos-p32*. Packages built once successfully; previous
+artifacts preserved. Source/screenshot archives and publication verification follow.
+Physical P29–P32, live provider service tests, actual Android-device comparison,
+startup/scroll responsiveness and real HD 630 gameplay remain pending. Full
+launch/exit choreography, manual/animated art picker, full metadata/search/impact
+catalogue and eager row virtualization remain incomplete. Stop after publication.
+
 ## Preview 31 publication verified — 2026-12-02
 
 Published [Preview 31](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-31)

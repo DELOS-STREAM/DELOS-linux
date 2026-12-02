@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 internal class GlideTarget {
     var bounds by mutableStateOf<Rect?>(null)
     var visible by mutableStateOf(false)
+    var circle by mutableStateOf(false)
 }
 internal val LocalGlideTarget = staticCompositionLocalOf<GlideTarget?> { null }
 
@@ -44,20 +45,20 @@ internal fun GlideFocusHost(modifier: Modifier, content: @Composable () -> Unit)
         drawContent()
         if (placed && target.visible) drawRoundRect(c.accent,
             topLeft = Offset(x.value, y.value) - origin, size = Size(w.value, h.value),
-            cornerRadius = CornerRadius(24f * k), style = Stroke(3f * k))
+            cornerRadius = CornerRadius(if (target.circle) h.value / 2f else 24f * k), style = Stroke(3f * k))
     }) { CompositionLocalProvider(LocalGlideTarget provides target, content = content) }
 }
 
 @Composable
-internal fun Modifier.glideFocusTarget(focused: Boolean): Modifier {
+internal fun Modifier.glideFocusTarget(focused: Boolean, circle: Boolean = false): Modifier {
     val target = LocalGlideTarget.current ?: return this
     var rect by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(focused) {
-        if (focused) { target.bounds = rect; target.visible = true }
+        if (focused) { target.bounds = rect; target.visible = true; target.circle = circle }
         else if (target.bounds == rect) target.visible = false
     }
     return onGloballyPositioned {
         rect = it.boundsInRoot()
-        if (focused) { target.bounds = rect; target.visible = true }
+        if (focused) { target.bounds = rect; target.visible = true; target.circle = circle }
     }
 }
