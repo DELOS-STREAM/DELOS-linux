@@ -2,6 +2,60 @@
 
 
 
+## API 2 final local packages and preservation — 2026-12-02
+
+Implementation commits: 47dbdb4ec (service/native IPC), 520a9e398 (independent
+first-decoded readiness). This later evidence-only commit does not change packaged
+sources. Final artifact/source revision is 520a9e398. Earlier 47dbdb4ec packages
+remain preserved but use the final 520a9e398 packages for physical testing.
+
+Local outputs in permanent worktree `linux-backend/build/distributions/`:
+
+- delos-backend-experimental-api2-520a9e398-x86_64.tar.gz
+- delos-backend-experimental-0.2.r1796248341.520a9e398-1-x86_64.pkg.tar.zst
+- delos-backend-experimental-api2-520a9e398-x86_64-backend-source.tar.gz
+- delos-backend-experimental-api2-520a9e398-x86_64-worker-source.tar.gz
+
+All four relative-name SHA256 sidecars pass. Portable SHA256:
+8897a4ca2491abe2f0c4f8887e36fdad44a0adc9b834b6d876c001910a42a8ff.
+Arch SHA256: 3684ca031c8d6963ca88eaafa486dbcfb9ebf172eeee9df47e54c293c5d5b86e.
+Packaged stripped worker SHA256:
+4221ffc820bf3e2246cd1784e73e1723851134515381d8c232f13888bbb0ea18;
+only package copy stripped, experimental build and protected output preserved.
+
+Verification extracted final portable/backend-source/worker-source and Arch into
+/tmp/delos-package-check-7pcz5qgz, never system locations. Portable help/capabilities,
+direct/absolute/relative/PATH symlink resolution pass. Portable and extracted Arch
+one-second offline probes cancel cleanly with no fake STREAMING. Arch command's
+absolute /opt target resolves inside package; tested through a temporary alias to
+the extracted target, not by installing /usr/bin or /opt. Packaged worker bytes
+identical between formats. All ldd dependencies resolve on build host (not proof
+of target ABI compatibility); no Compose/Android/Kotlin library is needed by SDK.
+NativeWorkerTest 8 + NativeProtocolTest 9 rerun successfully against stripped
+portable worker using packaged SDK jar/Gson first on classpath. All corresponding
+backend source files and fully patched recursive worker source files match build
+inputs byte-for-byte; .git/cache material excluded, licenses/Gson sources present.
+Packaged documentation links resolve. Verification command/script and logs retained
+under /tmp/verify-delos-packages-final.py and ignored build/phase2-package-final-
+verification.log; packager itself is committed/reproducible, binary identity across
+hosts/toolchains is not claimed. Arch makepkg completed without dependency installs.
+
+After readiness correction: backend 82 checks pass (18 API1, 24 service, 13 wire,
+6 profile, 8 compiled IPC, 9 compiled parser, 4 benchmark). Final desktop test
+rerun BUILD SUCCESSFUL in 17s, 24 tests, zero failures/errors/skips. Native worker
+was not rebuilt for this Java-only follow-up. No physical host/GPU/audio/display
+was exercised. Benchmark framework is prepared, not executed; no Moonlight-Qt
+performance parity claim. Follow [installation](docs/backend/EXPERIMENTAL_INSTALL.md)
+and the matched [HD 630 runbook](docs/backend/HD630_BENCHMARK.md).
+
+Final preservation audit: all 21 original dirty-file hashes unchanged; original
+checkout still linux-native/aedb5ff4c. Protected worker SHA256 in both worktrees
+still 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27.
+No Android/Compose source changed relative to preceding backend review commit.
+All work locally committed on the separate backend branch; no push, release, tag,
+system install or publication. API 2 stays provisional pending original developer
+review. Physical HD 630 first, then AMD/NVIDIA/Deck/Gamescope and GUI integration.
+
 ## API 2 Phase 2 implementation — 2026-12-02
 
 Maintainer approved API 2 as provisional working specification and explicitly
@@ -51,8 +105,8 @@ with *.patch excluded: its warnings are required unified-diff blank context mark
 not trailing whitespace added to native sources. Decoded readiness is also updated
 from cumulative counters independently of presentation (one regression added).
 
-Local packaging/extracted-artifact verification follows in the next evidence entry.
-Original dirty-file and protected-byte final checks must be repeated after packaging.
+Local packaging/extracted-artifact verification and final preservation audit are
+recorded in the newer evidence entry above.
 Physical HD 630 A/B/C/D sustained moving video, audio, Xbox/focus/capture,
 normal/error cleanup, latency/CPU/GPU/RSS and AMD/NVIDIA/Deck remain pending.
 

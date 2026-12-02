@@ -19,7 +19,12 @@ No video/audio frames enter Java. Host quit/live bitrate and HDR/AV1 remain unsu
 
 Final backend checks: 82 pass (61 service/wire/profile/API1, 17 compiled offline native
 IPC/protocol, four benchmark-tool). Targeted desktop compile/regressions also pass;
-exact counts, package/extraction results and hashes belong in PORTING.md.
+24 desktop tests pass. Final local packages use source commit 520a9e398; portable
+`delos-backend-experimental-api2-520a9e398-x86_64.tar.gz` and separate Arch package
+are in linux-backend/build/distributions with corresponding sources/sidecars.
+Checksums/extracted launchers/17 stripped-worker probe tests/source-byte comparisons
+pass. Original 21 dirty files and both protected worker hashes reverified unchanged.
+Exact commands, package names and hashes belong in PORTING.md.
 Offline protocol tests do not establish hardware, sound or visible frame output.
 
 Next: install the separate local experiment on the HD 630 machine and follow the
