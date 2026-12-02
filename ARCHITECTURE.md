@@ -48,3 +48,11 @@ CircleRowFit.kt allowlist reuses original host sizing/spacing/focus constants.
 DeviceFlowContent.kt adapts host, library and settings; Main.kt retains decoded
 artwork across app-list refreshes. UiComparisonTest captures these real adapters
 with offline fixture data. No worker, protocol, decoder, audio or native changes.
+
+## Preview 31 UI boundary
+
+ParityComponents.kt adapts Android profile/side-layer/help shapes and bundled
+resources; GlidingFocus.kt owns the settings ring. DeviceFlowContent.kt consumes
+those adapters; Main.kt wires real profiles and top-modal Escape. Detailed
+Android references/remaining gaps: [UI comparison](docs/LINUX_UI_PARITY.md).
+No native, protocol, worker, fullscreen settings or window restoration changes.

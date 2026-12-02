@@ -796,7 +796,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { onDrawStart(); drawContent(); onFrame() }.onPreviewKeyEvent {
-                if (showExitConfirmation && it.type == KeyEventType.KeyDown) when (it.key) {
+                if (LocalPillFocusOrder.modalVisible && it.type == KeyEventType.KeyDown && it.key == Key.Escape) LocalPillFocusOrder.dismiss()
+                else if (showExitConfirmation && it.type == KeyEventType.KeyDown) when (it.key) {
                     Key.Escape -> { showExitConfirmation = false; true }
                     Key.DirectionRight, Key.DirectionDown -> { LocalPillFocusOrder.move(1); true }
                     Key.DirectionLeft, Key.DirectionUp -> { LocalPillFocusOrder.move(-1); true }
@@ -857,7 +858,13 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         }
                     },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
-                    onExit = { showExitConfirmation = true },
+                    onExit = { showExitConfirmation = true }, profile = profileState.current,
+                    onProfile = { screen = DesktopScreen.SETTINGS }, profiles = profileState.profiles,
+                    onSelectProfile = { player ->
+                        profileStore.select(player.id)
+                        profileState = profileStore.profiles()
+                        appearance = profileStore.appearance(player.id)
+                    },
                 ) else if (screen == DesktopScreen.HOST) HostDesktopContent(
                     host = checkNotNull(selectedHost), onPair = {
                         pin = PairingManager.generatePinString()
@@ -1208,7 +1215,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     )
                 }
                 if (showExitConfirmation) {
-                    Dialog(onDismissRequest = { showExitConfirmation = false }) {
+                    DesktopOverlay(onDismissRequest = { showExitConfirmation = false }) {
                         DesktopFocusScope(onDismiss = { showExitConfirmation = false }) {
                         ExitConfirmationContent(
                             onConfirm = ::exitDelos,

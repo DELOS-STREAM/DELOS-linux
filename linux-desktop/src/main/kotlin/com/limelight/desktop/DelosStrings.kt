@@ -13,7 +13,7 @@ object DelosStrings {
             isXIncludeAware = false
             isExpandEntityReferences = false
         }
-        listOf("strings.xml", "strings_firstrun.xml").flatMap { file ->
+        listOf("strings.xml", "strings_firstrun.xml", "strings_devices.xml", "strings_settings_help.xml").flatMap { file ->
             checkNotNull(javaClass.getResourceAsStream("/delos/$file")).use { input ->
                 val nodes = factory.newDocumentBuilder().parse(input).getElementsByTagName("string")
                 (0 until nodes.length).map { index ->

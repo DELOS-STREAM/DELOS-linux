@@ -19,6 +19,16 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 class UiComparisonTest {
+    @Test fun androidGreetingAndContextualHelpResourcesAreBundled() {
+        assertEquals("Hi, %1\$s", DelosStrings["devices_start_greeting"])
+        assertTrue(settingHelp("Resolution").contains("pixels"))
+        assertTrue(settingMatches("Frame rate", "60 FPS", "fps"))
+        assertTrue(settingMatches("Frame rate", "60 FPS", "  FRAME "))
+        assertFalse(settingMatches("Resolution", "1920 × 1080", "audio"))
+        assertEquals(1, bitrateImpactBars(49)); assertEquals(2, bitrateImpactBars(50))
+        assertEquals(2, bitrateImpactBars(149)); assertEquals(3, bitrateImpactBars(150))
+    }
+
     @Test fun standardAndCompactShelvesUseTheirAndroidGeometry() {
         val desktop = libraryLayout(StageMetrics(1f))
         assertEquals(450f, desktop.coverHeight, .01f)
@@ -30,7 +40,7 @@ class UiComparisonTest {
     }
 
     /** Offline fixtures only: these screenshots never discover, pair or stream. */
-    @OptIn(ExperimentalComposeUiApi::class)
+    @OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
     @Test fun captureLiveAdaptersAtDesktopHandheldAndTvSizes() {
         val destination = Path.of(System.getenv("DELOS_COMPARISON_DIR") ?: "build/ui-comparison")
         Files.createDirectories(destination)
@@ -48,17 +58,22 @@ class UiComparisonTest {
                             DesktopBackdrop(Appearance(), delosColors(Appearance(), null), animate = false)
                             Stage {
                                 when (screen) {
-                                    "hosts" -> DevicesDesktopContent(listOf(host), "UI comparison preview — offline fixtures", {}, {}, {}, {}, {}, {})
+                                    "hosts" -> DevicesDesktopContent(listOf(host), "UI comparison preview — offline fixtures", {}, {}, {}, {}, {}, {}, profile = com.limelight.desktop.storage.LinuxProfile("fixture", "Player", 3))
                                     "library" -> AppsDesktopContent(host, apps, "UI comparison preview — offline fixtures", apps[0].id, emptyMap(), false,
                                         onSelectApp = {}, onLaunch = { _, _ -> }, onRetry = {}, onBack = {})
                                     "settings" -> SettingsDesktopContent(LinuxDesktopSettings(), {}, Appearance(), {}, emptyList(), null, {}, {}, {})
-                                    else -> ExitConfirmationContent({}, {})
+                                    else -> DesktopOverlay({}) { ExitConfirmationContent({}, {}) }
                                 }
                             }
                             }
                         }
                     }
                     scene.render(0).close()
+                    scene.render(500_000_000).close()
+                    if (screen == "settings") {
+                        assertTrue("Controller Down must reach the settings rows", LocalPillFocusOrder.move(DesktopDirection.DOWN))
+                        assertEquals("setting:Resolution", LocalPillFocusOrder.fallback.focusedId)
+                    }
                     scene.render(1_000_000_000).close()
                     scene.render(2_000_000_000).use { image ->
                         assertEquals(w, image.width); assertEquals(h, image.height)

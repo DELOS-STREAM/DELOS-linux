@@ -57,6 +57,10 @@ fun DevicesDesktopContent(
     hosts: List<LinuxDiscoveredHost>, error: String?, onRefresh: () -> Unit,
     onSelect: (LinuxDiscoveredHost) -> Unit, onAddHost: (LinuxDiscoveredHost) -> Unit,
     onSettings: () -> Unit, onBack: () -> Unit, onExit: () -> Unit,
+    profile: com.limelight.desktop.storage.LinuxProfile? = null,
+    onProfile: () -> Unit = onSettings,
+    profiles: List<com.limelight.desktop.storage.LinuxProfile> = emptyList(),
+    onSelectProfile: (com.limelight.desktop.storage.LinuxProfile) -> Unit = {},
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -64,9 +68,13 @@ fun DevicesDesktopContent(
     var manualAddress by remember { androidx.compose.runtime.mutableStateOf("") }
     var manualError by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var showAddressKeyboard by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showPairOptions by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showProfiles by remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxSize().then(if (stage.compact) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = Compact.MARGIN.px, vertical = 36.px), horizontalAlignment = Alignment.CenterHorizontally) {
-        FlowHeading("DEVICES", "Choose a PC")
-        BasicText("Paired and nearby GameStream hosts", Modifier.padding(top = 8.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
+        ProfileChip(profile) { if (profiles.isEmpty()) onProfile() else showProfiles = true }
+        Spacer(Modifier.height(36.px))
+        FlowHeading("", profile?.let { DelosStrings["devices_start_greeting"].replace("%1\$s", it.name) } ?: DelosStrings["devices_start_welcome"])
+        BasicText(DelosStrings[if (hosts.isEmpty()) "devices_start_pair_note" else "devices_start_choose_note"], Modifier.padding(top = 8.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 48.px, horizontal = 32.px), horizontalArrangement = Arrangement.spacedBy(CircleRowLayout.GAP.gap.px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             hosts.forEachIndexed { index, host ->
@@ -81,9 +89,31 @@ fun DevicesDesktopContent(
                         host.key == (hosts.firstOrNull { it.paired } ?: hosts.firstOrNull())?.key) { onSelect(host) }
                 }
             }
+            DeviceCircle("pair-new", hosts.size, DelosStrings["devices_pair_new"], DelosStrings["devices_pair_new_meta"],
+                Symbols.ADD_LINK, false, hostCircleSize, hosts.isEmpty()) { showPairOptions = true }
         }
         if (error != null || hosts.isEmpty()) FlowMessage(error ?: "Searching for compatible GameStream hosts…")
         Spacer(Modifier.weight(1f))
+        CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
+        Row(Modifier.padding(top = 15.px), horizontalArrangement = Arrangement.spacedBy(16.px)) {
+            PillButton("Refresh", Symbols.REFRESH, onRefresh, primary = false, initialFocus = hosts.isEmpty())
+            PillButton("Settings", Symbols.SETTINGS, onSettings)
+            PillButton("Back", Symbols.ARROW_BACK, onBack)
+            PillButton("Exit DELOS", Symbols.CLOSE, onExit)
+        }
+        }
+        FlowFootnote("A / Enter Select     ·     D-pad Browse     ·     Hosts are verified with GameStream serverinfo")
+    }
+    if (showProfiles) DesktopOverlay(onDismissRequest = { showProfiles = false }) {
+        Column(Modifier.width(560.px).padding(32.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
+            FlowHeading("PROFILES", "Choose a player")
+            profiles.forEach { player -> ProfileChip(player) { onSelectProfile(player); showProfiles = false } }
+            PillButton("Close", Symbols.CLOSE, { showProfiles = false })
+        }
+    }
+    if (showPairOptions) DesktopOverlay(onDismissRequest = { showPairOptions = false }) {
+        Column(Modifier.width(720.px).glass(colors.surface).padding(32.px), verticalArrangement = Arrangement.spacedBy(24.px)) {
+            FlowHeading("", DelosStrings["devices_pair_new"])
         CompositionLocalProvider(LocalDesktopFocusRow provides 1) {
         Row(Modifier.fillMaxWidth(.82f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
             BasicTextField(
@@ -99,17 +129,10 @@ fun DevicesDesktopContent(
         }
         }
         if (manualError != null) FlowMessage(manualError!!)
-        CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
-        Row(Modifier.padding(top = 15.px), horizontalArrangement = Arrangement.spacedBy(16.px)) {
-            PillButton("Refresh", Symbols.REFRESH, onRefresh, primary = false, initialFocus = hosts.isEmpty())
-            PillButton("Settings", Symbols.SETTINGS, onSettings)
-            PillButton("Back", Symbols.ARROW_BACK, onBack)
-            PillButton("Exit DELOS", Symbols.CLOSE, onExit)
+            PillButton("Close", Symbols.CLOSE, { showPairOptions = false })
         }
-        }
-        FlowFootnote("A / Enter Select     ·     D-pad Browse     ·     Hosts are verified with GameStream serverinfo")
     }
-    if (showAddressKeyboard) androidx.compose.ui.window.Dialog(onDismissRequest = { showAddressKeyboard = false }) {
+    if (showAddressKeyboard) DesktopOverlay(onDismissRequest = { showAddressKeyboard = false }) {
         DesktopFocusScope(onDismiss = { showAddressKeyboard = false }) {
             AddressKeyboard(manualAddress, onChange = { manualAddress = it; manualError = null }, error = manualError,
                 onConnect = {
@@ -220,6 +243,10 @@ fun SettingsDesktopContent(
     )
     var activeTab by remember { androidx.compose.runtime.mutableStateOf("Stream") }
     val activeProfile = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.firstOrNull()
+    var query by remember { androidx.compose.runtime.mutableStateOf("") }
+    var focusedSetting by remember(activeTab) { androidx.compose.runtime.mutableStateOf("Resolution") }
+    val compactHelp = LocalStage.current.compact
+    GlideFocusHost(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 72.px, vertical = 34.px),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -235,8 +262,14 @@ fun SettingsDesktopContent(
         Row(Modifier.fillMaxWidth().padding(top = 24.px).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.px)) {
             tabs.forEach { (tab, icon) -> PillButton(tab, icon, { activeTab = tab }, primary = activeTab == tab, initialFocus = tab == "Stream", focusId = "settings-tab:$tab") }
         }
-        CompositionLocalProvider(LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 28.px),
+        BasicTextField(query, { query = it.take(80) }, Modifier.fillMaxWidth().padding(vertical = 16.px)
+            .clip(RoundedCornerShape(24.px)).glass(colors.surface).padding(16.px),
+            textStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 20.tpx), singleLine = true,
+            decorationBox = { inner -> if (query.isEmpty()) BasicText("Search this tab", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx)); inner() })
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.px)) {
+        CompositionLocalProvider(LocalSettingQuery provides query, LocalSettingFocus provides { focusedSetting = it }, LocalDesktopFocusRow provides 1, LocalDesktopFocusVertical provides true) {
+
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.px),
             verticalArrangement = Arrangement.spacedBy(18.px), horizontalAlignment = Alignment.CenterHorizontally) {
             val rows: @Composable () -> Unit = {
                 when (activeTab) {
@@ -304,6 +337,9 @@ fun SettingsDesktopContent(
             androidx.compose.runtime.key(activeTab) { rows() }
         }
         }
+        if (!compactHelp) SettingHelpPanel(focusedSetting, Modifier.width(520.px).fillMaxHeight())
+        }
+        if (compactHelp) SettingHelpPanel(focusedSetting, Modifier.fillMaxWidth().height(180.px))
         CompositionLocalProvider(LocalDesktopFocusRow provides 2) {
         Row(Modifier.fillMaxWidth().padding(top = 12.px), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BasicText("A  Select     ·     ← →  Change value     ·     Esc  Back", style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 15.tpx))
@@ -311,6 +347,7 @@ fun SettingsDesktopContent(
         }
         }
     }
+}
 }
 
 @Composable
@@ -324,17 +361,22 @@ private fun SettingsSection(title: String, subtitle: String) {
 
 @Composable
 private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
+    val query = LocalSettingQuery.current
+    if (!settingMatches(label, value, query)) return
+    val onSettingFocus = LocalSettingFocus.current
     val colors = LocalDelosColors.current
     var focused by remember { androidx.compose.runtime.mutableStateOf(false) }
     val shape = RoundedCornerShape(24.px)
     Row(Modifier.fillMaxWidth(.82f)
-        .desktopFocus("setting:$label", onClick, onFocus = { focused = it })
+        .desktopFocus("setting:$label", onClick, onFocus = { focused = it; if (it) onSettingFocus(label) })
+        .glideFocusTarget(focused)
         .clickable(onClick = onClick).clip(shape)
         .glass(if (focused) colors.accent.copy(alpha = .17f) else colors.surface)
-        .border(if (focused) 3.px else 1.px, if (focused) colors.accent else colors.line, shape)
+        .border(1.px, colors.line, shape)
         .padding(horizontal = 26.px, vertical = 20.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.px)) {
         BasicText(label, Modifier.weight(1f), style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
+        if (label == "Bitrate") BitrateImpact(value)
         BasicText(value, style = TextStyle(color = if (focused) colors.accent else colors.text2, fontFamily = Figtree, fontSize = 22.tpx, fontWeight = FontWeight.SemiBold))
         Symbol(Symbols.ARROW_FORWARD, 22.tpx, colors.text2)
     }
@@ -483,7 +525,7 @@ fun AppsDesktopContent(
             HomeNavAction(Symbols.DESKTOP_WINDOWS, "Devices", onDevices)
         }
     }
-    if (showProfiles) androidx.compose.ui.window.Dialog(onDismissRequest = { showProfiles = false }) {
+    if (showProfiles) DesktopOverlay(onDismissRequest = { showProfiles = false }) {
         DesktopFocusScope(onDismiss = { showProfiles = false }) {
         Column(Modifier.width(560.px).clip(RoundedCornerShape(24.dp)).background(colors.surface2).padding(32.px),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.px)) {
@@ -507,7 +549,7 @@ fun AppsDesktopContent(
         } ?: conflict.currentGameId.takeIf { it != 0 }?.let {
             LinuxGameStreamTransport.GameStreamApp(it, -1, "Host app $it", conflict.currentGameUuid, false)
         }
-        androidx.compose.ui.window.Dialog(onDismissRequest = onDismissSwitch) {
+        DesktopOverlay(onDismissRequest = onDismissSwitch) {
             DesktopFocusScope(onDismiss = onDismissSwitch) {
             Column(Modifier.width(620.px).clip(RoundedCornerShape(24.dp)).background(colors.surface2).padding(32.px),
                 verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -631,7 +673,7 @@ fun StreamDesktopContent(
         }
     }
     if (showQuitConfirmation) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showQuitConfirmation = false }) {
+        DesktopOverlay(onDismissRequest = { showQuitConfirmation = false }) {
             DesktopFocusScope(onDismiss = { showQuitConfirmation = false }) {
             Column(Modifier.width(560.px).clip(RoundedCornerShape(24.dp)).background(LocalDelosColors.current.surface2).padding(32.px),
                 verticalArrangement = Arrangement.spacedBy(16.px), horizontalAlignment = Alignment.CenterHorizontally) {

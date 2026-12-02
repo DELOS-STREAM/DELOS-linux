@@ -75,8 +75,11 @@ tasks.processResources {
     from("../app/src/main/res/font") { into("fonts") }
     from("../app/src/main/res/values/strings.xml") { into("delos") }
     from("../app/src/main/res/values/strings_firstrun.xml") { into("delos") }
+    from("../app/src/main/res/values/strings_devices.xml") { into("delos") }
+    from("../app/src/main/res/values/strings_settings_help.xml") { into("delos") }
     from("../LICENSE") { into("licenses/delos") }
     from("../app/src/main/assets/licenses") { into("licenses/upstream") }
+    from("../app/src/main/assets/avatars") { into("avatars") }
     from("../app/src/main/assets/artwork") { into("artwork") }
     from("../third_party") {
         include("**/*LICENSE*", "**/*OFL*", "**/*NOTICE*")
@@ -222,7 +225,7 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "30"
+val previewVersion = "31"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"

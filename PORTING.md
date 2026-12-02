@@ -1,5 +1,61 @@
 # DELOS native Linux port
 
+## Preview 31 final packaging/capture checks — 2026-12-02
+
+- Targeted `test --tests '*UiComparisonTest'` with common offline/one-worker/native
+  exclusions passed: 3 tests, zero failures/errors/skips, 2m56s. Adds explicit SDL
+  registry Down assertion to Resolution after initial focus frames; screenshot
+  shows gliding ring on the row. Full 166-test reports preserved separately.
+- Arch package build and extracted runtime smoke both exited 0; portable task
+  assertions passed as recorded below. No package installed or overwritten.
+- Final-JAR FullscreenSmoke under isolated virtual KWin exited 0: fullscreen,
+  decorations/floating size, normal handoff and immediate worker error restoration
+  pass in both modes. Temporary compositor data retained under /tmp to avoid the
+  known portal-mount cleanup issue. Physical gameplay/focus remains pending.
+- Twelve final PNGs captured at all three requested sizes; reviewed named host
+  greeting/avatar/Pair circle, settings help and ring, side-overlay placement.
+  No real Android-device capture. Source/screenshots and SHA verification follow.
+
+## Preview 31 Android welcome and settings context — 2026-12-02
+
+Maintainer explicitly authorized Preview 31 while P29/P30 physical acceptance is
+pending. Android review/source comparison and deferred integration rationale:
+UPSTREAM_SYNC.md and docs/LINUX_UI_PARITY.md. No Android/native/worker changes.
+All 18 rollback/native/worker hashes from /tmp/delos-preview29-baseline.json match.
+
+Implemented named greeting, original avatar profile chip and real profile
+selection, Pair-new circle/manual-entry side layer, in-scene modal overlays,
+settings current-tab label/value search, right help panel/compact dock, shared
+settings ring with Android motion constants, bitrate network-cost bars. Original
+device/help XML and avatar WebPs bundled. Sunshine shelf/artwork, window intent,
+restore/disconnect and installed-launcher behavior preserved.
+
+Validation:
+
+- Early compile failed on unescaped Android `%1$s` in Kotlin; corrected. Next
+  compileTest saw a helper added after main compilation began; finalized batch
+  compiled together. No repeated successful packaging or native rebuild.
+- Final coordinated `./linux-desktop/gradlew test jar createDistributable
+  writeLinuxTarChecksum packagedRuntimeSmoke --offline --console=plain
+  --no-daemon --max-workers=1 -x buildNativeAdapters -x buildMoonlightQtWorker`:
+  BUILD SUCCESSFUL in 5m14s, 12 executed/11 up-to-date tasks. Saved final JUnit XML
+  under /tmp/delos-p31-full-junit: 166 tests, zero failures/errors/skips. Session
+  tool reported 143 after the successful summary; all task results verified.
+- Portable runtime smoke passes executable Java/jexec/jspawnhelper, ProcessBuilder
+  child, root/bin/usr-bin/PATH launcher and diagnostic symlinks, JNI/core/SDL load,
+  pinned worker SHA. SDL has zero controllers: not physical Xbox acceptance.
+- UiComparisonTest renders 12 offline adapter PNGs at 1920×1080, 1280×800 and
+  3840×2160. Inspected host greeting/avatar/Pair circle, contextual settings and
+  side overlay. These are Linux fixtures, not Android-device or Sunshine capture.
+  Targeted follow-up saves explicit controller-Down row focus for the screenshots;
+  its result and final Arch/compositor/publication checks follow below.
+
+Remaining differences: dedicated hero/wide/logos, SGDB key/IGDB service adapters,
+full impact/help catalogue/global search, host/cover glide and launch/exit motion.
+Pending physical P29/P30/P31 acceptance includes KDE/TV and Steam Deck, real worker
+return/focus, Xbox, audible audio and sustained Intel HD 630 VA-API/EGL; automated
+assertions are not startup/performance/gameplay acceptance. Stop after publication.
+
 ## Preview 30 publication verified — 2026-12-02
 
 Published https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-30

@@ -1,6 +1,29 @@
 # DELOS Linux 1.3.3 Preview
 
 
+## Preview 31 — welcome, profiles and settings context (2026-12-02)
+
+- Android greeting, original avatar profile chip, real profile switching, and
+  Pair a new PC circle on the host shelf.
+- Pairing entry, profiles, session conflicts and exit use shell side overlays;
+  controller B/Escape dismiss the top layer and restore focus.
+- Settings adds a contextual right panel/compact help dock, current-tab search,
+  a shared gliding row ring and qualitative bitrate network bars.
+- Reuses Android device/help XML, avatar artwork, fonts/icons, colors and motion.
+- Preview 29/30 fullscreen, disconnect, shelf and progressive Sunshine art fixes
+  preserved; streaming worker unchanged.
+
+Remaining differences: SteamGridDB/IGDB (key/service configuration and Linux
+adapters still needed), dedicated game hero/logos, global ranked settings search,
+full impact/help catalogue, gliding cover/circle rings and launch/exit transitions.
+This is an incremental parity preview, not complete Android parity. Full comparison
+and developer map: docs/LINUX_UI_PARITY.md in corresponding sources.
+
+Offline screenshots at 1080p, 4K and 1280×800 are Linux adapter fixtures, not real
+Sunshine discovery or Android-device comparisons. Physical acceptance of Previews
+29 and 30 remains pending; Preview 31 likewise needs KDE disconnect/fullscreen,
+Xbox navigation, audible audio, sustained HD 630 VA-API/EGL and Steam Deck tests.
+
 ## Preview 30 — Android shelf and focus geometry (2026-12-02)
 
 - TV/desktop libraries use Android's standard cover sizes and shelf position;

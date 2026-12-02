@@ -1,10 +1,49 @@
-# Preview 30 Android interface comparison
+# Preview 31 Android interface comparison
 
 Android source is authoritative. Reviewed 2026-12-02 against Android 1.6.2,
 origin/main b1601e7cc. This is a source/geometry comparison plus Linux Skia
 captures, not paired Android-device screenshots or physical acceptance.
 
-| Area | Android reference | Linux Preview 30 / remaining differences |
+## Preview 31 changes and current limits
+
+Preview 30's published comparison remains preserved at its preview-30 Git tag and
+in the Preview 30 screenshot asset. This update supersedes its current gap list
+where the following changes apply; the table below retains the prior baseline.
+
+- DeviceScreens.StartScreen greeting and ProfileChip adapted: original English
+  device strings, original bundled avatar WebPs, 68px pill and 56px avatar. Chip
+  opens real profile selection; profile appearance persists through existing store.
+- Pair a new PC is a focusable circle in the host row with original wording. The
+  manual host form moved to a shell side layer. Discovery remains real; Android's
+  separate start/pair/discovery flow is still combined on Linux.
+- Profile/address/session-conflict/exit dialogs are in-scene shell overlays rather
+  than decorated native windows. Modal scope traps controller navigation and
+  restores prior focus; Escape and controller B dismiss the top layer.
+- Settings uses a 520px right help panel or a compact bottom dock; original
+  Android resolution/FPS/bitrate/audio help is read from bundled XML. Linux-only
+  explanations cover worker/window choices. Search filters current-tab row labels
+  and values (not Android's global ranked settings search).
+- One settings ring glides between row bounds using shared Motion.ROW_FOCUS and
+  Motion.Glide. First focus and reduced motion snap. Desktop draw adapter is not
+  the full Android scroll-carry/shadow implementation; host/library rings remain
+  per-control. Original per-row glass remains.
+- Bitrate's network indicator uses Android's <50/<150 Mbps qualitative buckets.
+  Full GPU/latency/network chip catalogue is incomplete; no HD 630 cost measured.
+- Existing shelf geometry, Sunshine caches/progressive loading, backgrounds,
+  Haze, fonts/icons and Preview 29/30 window/launcher fixes remain unchanged.
+
+Not implemented: SteamGridDB wide/hero/logo fetching, IGDB facts, Android full
+launch/exit transitions, global settings search, full gliding circle/cover focus,
+Android's full settings help/impact catalogue. Reviewed SteamGridDb.kt: Android
+Context/Bitmap/LruCache and user API key. IGDB needs DELOS_METADATA_URL service
+configuration (empty in default build). No credentials/config were read or shipped.
+No fabricated game logos or metadata. Selected Sunshine art still supplies the
+background and featured card; dedicated wide/hero/logo art is pending.
+
+Physical acceptance for Previews 29, 30 and 31 and actual Android-device screenshot
+comparison remain pending. Startup/scroll performance on HD 630 is unmeasured.
+
+| Area | Android reference | Preview 30 baseline (superseded above) |
 | --- | --- | --- |
 | Start / host selection | DeviceScreens.kt StartScreen, Controls.kt CircleItem, CircleRowFit.kt | Reuses CircleRowLayout sizes/gap/focus scale; circular hosts, online state, horizontal scroll. Linux combines start and discovery; profile chip, welcome greeting and Pair new circle still differ. |
 | Library shelf | HomeScreen.kt, HomeStandardInfo.kt, HomeCompactLayout.kt | Standard 16:9 now uses original 988×450 featured and 300×450 portrait covers at y=520; compact stages use original solver. Ring space is inside scroll viewport; corners scale in stage pixels. |

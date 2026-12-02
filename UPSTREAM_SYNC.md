@@ -5,6 +5,19 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — Preview 31 review
+
+Official origin fetched with tags/prune before edits/builds. Latest Android release
+and notes reread: v1.6.2, reviewed tip b1601e7cc6e3672f6554567c352691c634f10bca,
+unchanged from Preview 30. No new upstream delta to integrate. Inspected actual
+DeviceScreens/ProfileChip, HomeScreen artwork/logo paths, SteamGridDb,
+IgdbMetadataClient/MetadataProxy, SettingsScreen help dock, SettingsImpact,
+ImpactChips and RowGlide before adapting those areas. Original resources and
+motion constants reused; no Android edits, blind merge or worker changes.
+SteamGridDB requires a user key; IGDB requires configured metadata service, absent
+from the default build. Provider integration remains deferred with explicit UI
+comparison limits; no substitute credentials or invented artwork/metadata.
+
 ## 2026-12-02 — Preview 30 review
 
 Official origin fetched with tags/prune before changes/builds. Android remains
