@@ -14,62 +14,100 @@ navigation, SteamGridDB art, game information, profiles, per-game settings,
 stream menus, launch/exit animations, keyboard, PyroWave and feasible SGSR modes.
 Do not redesign the interface unnecessarily. Keep upstream changes small.
 
-Read `docs/GUI.md`, `docs/gui/SHELL_ARCHITECTURE.md`,
-`docs/gui/START_AND_HOME.md`, `docs/gui/SCREEN_SHAPES.md`,
-`docs/gui/MOTION_AND_COLORS.md`, `docs/gui/CONTROLS_AND_TEXT.md`,
-`docs/SETTINGS.md`, and `docs/STREAM_QUALITY.md` for the area being ported.
-The original screen previews are suitable for UI validation, but must remain
-explicit previews: never pass fixture data or unimplemented actions off as real
-discovery, pairing or streaming.
+## Read only what the task needs
 
-The target is an i5-7500 with Intel HD 630, 8 GB RAM, an Xbox Elite Series 2 and a
-4K TV. Limit native compilation to **two jobs**; cap Gradle workers and memory.
-Keep the Linux desktop build independent of the Android SDK. Do not commit
-generated binaries, screenshots, caches, credentials or local configuration.
-Do not install system packages, change system configuration, or push to remote
-repositories without the user's approval. Do not modify unrelated projects.
+Start with [PROJECT_STATE.md](PROJECT_STATE.md) and [HANDOVER.md](HANDOVER.md).
+Then select relevant sections from this map; do not read every document or scan
+vendored sources, caches and build trees by default.
 
-Preserve the pre-existing PyroWave CMake fix removing the unavailable
-`pyrowave_c_test.cpp` and `pyrowave_c_interop_test.cpp` targets. Existing libraries
-are under `build-linux/core` and `build-linux/pyrowave`.
+| Task | Read next |
+| --- | --- |
+| Locate components | [ARCHITECTURE.md](ARCHITECTURE.md), then named source files |
+| Fix a defect | Relevant [BUGS.md](BUGS.md) entry and failed approaches; [TESTING.md](TESTING.md) |
+| Change a boundary or policy | Relevant [DECISIONS.md](DECISIONS.md) entry |
+| Build/performance | [Build audit](docs/LINUX_BUILD_PERFORMANCE.md), desktop Gradle files |
+| Package/publish | [RELEASE_PROCESS.md](RELEASE_PROCESS.md), [release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md), newest [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) entry |
+| UI work | [GUI index](docs/GUI.md), then applicable `docs/gui/SHELL_ARCHITECTURE.md`, `START_AND_HOME.md`, `SCREEN_SHAPES.md`, `MOTION_AND_COLORS.md`, `CONTROLS_AND_TEXT.md` sections |
+| Settings/stream quality | [SETTINGS.md](docs/SETTINGS.md), [STREAM_QUALITY.md](docs/STREAM_QUALITY.md), relevant Linux adapter |
+| Historical evidence | Search [PORTING.md](PORTING.md) for the specific preview/bug; do not load the whole ledger |
 
-Make incremental, reviewable changes and run appropriate checks per milestone.
-When the user requests it, create local Git commits for verified milestones; never
-include generated build output or screenshots in those commits. Do not push.
-Maintain `PORTING.md` with completed work, current status, architecture decisions,
-build commands, actual test results, bugs, missing functionality and next tasks.
-Distinguish successful compilation, headless rendering, hardware validation and
-real streaming. Never claim a test passed unless it actually passed.
+These files are persistent project memory. Maintain them in the same session as
+the work; never rely on conversation history. Each fact has one owner; link to
+it elsewhere. Keep PORTING.md as dated milestone/build/test evidence with links
+to current architecture, decisions, bugs, commands and next tasks.
 
-## Before every Linux preview or release
+## Mandatory workflow
 
-Fetch official Android upstream commits and release tags before implementing fixes
-or compiling: `git fetch origin --tags --prune` (verify that origin is
-`https://github.com/DELOS-STREAM/DELOS-android.git`). Review the latest release,
-its release notes, repository instructions and all changes since the last entry
-in `UPSTREAM_SYNC.md`. Check whether upstream fixes the issue being worked on.
-Port applicable changes before final packaging; preserve Linux implementations
-and never blindly merge or rebase Android main. Record the date, Android version,
-release SHA, reviewed tip, previous reviewed SHA, integrations, exclusions,
-deferrals/reasons and associated Linux preview in `UPSTREAM_SYNC.md`, even when
-there are no upstream changes. Follow
-`linux-desktop/package/linux/RELEASE_CHECKLIST.md` for every build.
+1. Read this file and only the documentation relevant to the assignment.
+2. Check branch, status, remotes, recent commits and active builds. Record existing
+   dirty paths and preserve them; no reset, wholesale staging or overwriting work.
+3. Establish scope and acceptance criteria; use available context before asking.
+4. Investigate the root cause before edits. For previews, review Android upstream
+   first as required by RELEASE_PROCESS.md; check for an applicable upstream fix.
+5. Review failed approaches in BUGS.md/PORTING.md; retry only with new evidence.
+6. Implement focused, reviewable changes; avoid unrelated refactoring/features.
+7. Run relevant automated/regression checks. Add coverage for fixed defects,
+   including fresh-load persistence, fullscreen handoff/error return and launcher
+   symlinks when affected. Test extracted artifacts for packaging changes.
+8. Update the owning documentation and dated evidence with actual results/limits.
+9. Update HANDOVER.md with changes, checks, unresolved work and the next action.
+10. Review the diff, stage intended paths, commit and push authorized work to
+    `linux`/`linux-native`. Never force-push or include another developer's work.
+11. Publish every successfully completed development preview under RELEASE_PROCESS.md.
+    Documentation-only work does not require a version bump or preview release.
+12. Identify pending physical acceptance explicitly. After preview publication,
+    stop development for maintainer tests until the next instruction.
 
-Run one Gradle invocation at a time (the desktop wrapper takes a nonblocking
-checkout lock). Inspect active builds before starting, monitor existing work,
-reuse successful tasks/caches, avoid clean builds and cap Gradle at one worker
-for release verification. Keep native compilation capped at two jobs. Reuse the
-verified Preview 26 worker, SHA256
-`620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`;
-never rebuild it without explicit maintainer approval. The worker build task is
-opt-in with `-PapprovedWorkerRebuild=true` only after that approval. Record evidence
-and a proposed fix if it needs changes; continue independent work meanwhile.
-Preserve rollback packages, use new artifact names, verify relative-name checksum
-sidecars, extracted runtime permissions (including jspawnhelper), diagnostics,
-native loading and the embedded worker checksum. Do not install automatically.
-The maintainer's standing instruction requires each completed Linux preview to
-be committed and published as a GitHub pre-release on the `linux` remote, with
-package/source archives, checksums and release notes. Push only `linux-native`
-to `linux`; never push to Android `origin`, force-push or overwrite an earlier
-release. Mark physical acceptance as pending when it was not actually performed;
-it does not block a development pre-release under this publication instruction.
+For collaboration, agree file ownership or use an isolated worktree on an
+explicit assignment. Share no build outputs across simultaneous builds; recheck
+status/diff immediately before staging and before pushing. Use targeted `rg`,
+short output and named tests. Keep handovers concise and replace stale current
+status; preserve dated historical evidence with explicit supersession notes.
+
+## Build and application invariants
+
+- Keep the desktop build independent of Android SDK. Use one desktop wrapper
+  invocation at a time; its nonblocking lock must stay intact. Inspect/monitor
+  existing work before starting. Avoid clean builds; reuse matching artifacts.
+- Native compilation has **at most two jobs**. Release Gradle has **one worker**;
+  retain the existing heap/metaspace/test caps. See TESTING.md for the physical
+  8 GB Intel HD 630 machine and the Moonlight Flatpak performance reference.
+- Reuse the verified Preview 26 worker, SHA256
+  `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+  Never rebuild without explicit maintainer approval. Only after approval may
+  `-PapprovedWorkerRebuild=true` enable the task. If it needs changes, record
+  evidence/proposed fix and continue independent authorized work.
+- Preserve native Moonlight common C and PyroWave libraries in `build-linux/core`
+  and `build-linux/pyrowave`. Preserve the PyroWave CMake fix removing unavailable
+  `pyrowave_c_test.cpp` and `pyrowave_c_interop_test.cpp` targets.
+- Fullscreen intent has one settings owner shared by F11, Settings and session
+  launch. Never persist compositor state, minimization or handoff as a preference.
+  Restore the saved mode after worker exit, including errors. Maximization alone
+  is not fullscreen. Compositor assertions are not physical gameplay acceptance.
+- Keep original screen fixtures explicitly labeled previews; never imply they
+  perform real discovery, pairing or streaming. Preserve the streaming engine
+  and Android sources during shell/window/packaging-only work.
+
+## Publication and safety boundaries
+
+Official remotes: `origin` is `https://github.com/DELOS-STREAM/DELOS-android.git`;
+`linux` is `https://github.com/DELOS-STREAM/DELOS-linux.git`. Before each preview
+or release, fetch Android with `git fetch origin --tags --prune`, review release
+notes/instructions and all changes since the last UPSTREAM_SYNC.md review, port
+applicable changes selectively and record integrations/exclusions/deferrals even
+when unchanged. Never blindly merge or rebase Android main.
+
+Standing authorization requires every completed preview to be committed and
+published to `linux` as a uniquely named GitHub **pre-release**, with portable
+and Arch packages, corresponding DELOS/worker sources, relative-name SHA256
+sidecars and release notes. Push only branch `linux-native` and the new preview
+tag on its exact commit. Verify remote SHA, pre-release status, assets and
+checksums. Preserve rollback packages; never force-push, move tags, overwrite
+previous assets, push Android origin or silently promote to stable. Pending
+physical tests do not block a completed development pre-release.
+
+Do not commit binaries, screenshots, caches, credentials or local configuration.
+Do not modify unrelated projects, auto-install packages or change system
+configuration. Other remote writes need user authorization. Record compilation,
+headless rendering, compositor checks and real hardware streaming separately;
+never claim a test passed without evidence.

@@ -6,6 +6,9 @@ Moonlight Qt 6.2.0 worker so its SDL, FFmpeg, VA-API, EGL/GLES, audio and
 controller lifecycle remain isolated from Compose/Skiko. It does not launch the
 Moonlight GUI or require a separate Moonlight installation.
 
+For current development readiness and unfinished preview work, start with
+[PROJECT_STATE.md](../PROJECT_STATE.md) and [HANDOVER.md](../HANDOVER.md).
+
 The project is GPL-3.0-or-later. The worker is GPL-3.0 and is distributed with
 its upstream license, pinned source archive, provenance and local patch.
 Packaging retains those corresponding-source materials. See
@@ -23,14 +26,11 @@ Build on a supported 64-bit Linux host with JDK 17, Gradle wrapper access,
 CMake, a C/C++ toolchain and the Qt 6 / SDL 2 / FFmpeg development dependencies
 listed in `package/arch/PKGBUILD`. Native builds are capped at two jobs.
 
-```sh
-./linux-desktop/gradlew test jar --console=plain --no-daemon --max-workers=1 --offline
-./linux-desktop/gradlew writeLinuxTarChecksum packagedRuntimeSmoke --console=plain --no-daemon --max-workers=1 --offline
-linux-desktop/package/arch/package-arch.sh
-```
-
-The Linux build does not require the Android SDK. `PORTING.md` records toolchain
-and verification details.
+The Linux build does not require the Android SDK. Use [TESTING.md](../TESTING.md)
+for targeted development checks and [RELEASE_PROCESS.md](../RELEASE_PROCESS.md)
+for coordinated final builds and publication. [The build audit](../docs/LINUX_BUILD_PERFORMANCE.md)
+records cache compatibility, measurements and recommendations. `PORTING.md`
+retains dated toolchain and verification evidence.
 
 ## CachyOS / Arch installation
 

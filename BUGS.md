@@ -1,5 +1,61 @@
 # Linux port bug status
 
+## Active status — 2026-12-02
+
+Use this section for current triage. Older sections below preserve historical
+observations; their pending/OPEN labels do not override the current distinction
+between the default worker and legacy native rendering. Preview readiness is in
+[PROJECT_STATE.md](PROJECT_STATE.md); procedures/environment in [TESTING.md](TESTING.md).
+
+| Issue | Current evidence and next check |
+| --- | --- |
+| P29-WINDOW: fullscreen/persistence/return | Uncommitted shared-settings/EWMH draft and regression tests exist. Saved JUnit results pass; a saved compositor smoke returned `1`, without diagnostic output. Capture its actual failing assertion before editing. Physical acceptance remains pending. |
+| P29-LAUNCHER: `/usr/bin` runtime lookup | Previous launcher derived app root from the symlink directory. Draft resolves the canonical executable; tests cover direct/absolute/relative/PATH launches. No Preview 29 extracted artifact exists to validate yet. |
+| BUG-017: host/controller focus | Preview 27 logical focus changes are included in Preview 28; physical Xbox navigation through asynchronous discovery, library/settings/dialogs remains pending. |
+| BUG-014: GoldenEye/Cemu identity | Pinned worker sent selected `appid=1801956417` to the P27 mTLS fixture. Windows host configuration/process attribution and session switching still need physical evidence. |
+| BUG-015: startup | P26 direct Java launch and smooth shutdown were maintainer-confirmed; reboot-cold latency remains unverified. Old jpackage destructor warnings concern the earlier launcher. |
+| BUG-010/016: legacy native video/graphics | JNI/Compose/SDL/EGL experiments retain unresolved physical-presentation checks. They are not evidence that default-worker playback still freezes; P25/26 worker gameplay was maintainer-verified. |
+| UI/feature gaps | SteamGridDB/IGDB and wide/animated art, full per-game settings, stream menu/keyboard, PyroWave/SGSR integration remain incomplete. Preserve Android parity; do not expose unimplemented actions as working. |
+| Release documentation/assets | P29 release notes still start with P28. P28 lacks an explicit recursive DELOS source asset. Fix the next completed release's contents without overwriting prior releases. |
+
+### Reproduction and failed approaches
+
+- **P29-WINDOW:** launch the shell; use F11/Settings, change another setting,
+  restart, then exercise worker handoff/return in each mode including failure.
+  Verify both saved intent and compositor state. Independent settings snapshots
+  can overwrite F11 intent; observing AWT fullscreen/maximization is insufficient.
+  Draft code handles a late iconify acknowledgement, but its physical result is
+  not established. A saved nonzero smoke status without stderr cannot identify
+  the root cause; recover or recapture evidence before trying another fix.
+- **P29-LAUNCHER:** an installed `/usr/bin/delos-linux-preview` symlink previously
+  looked for runtime paths under `/usr`, not the app image. Test a temporary
+  `usr/bin` link to extracted packages, with real bundled Java. Direct-path
+  launch alone misses this defect; do not install merely to reproduce it.
+- **BUG-017:** select a paired PC using Right/stick while discovery updates, then
+  enter/leave menus. Registration-order traversal, positional keys and competing
+  initial-focus effects skipped/reassigned focus. Preserve P27's stable logical
+  identities; do not repeat only the earlier stick-repeat fix.
+- **BUG-014:** select GoldenEye with Cemu also listed; correlate selected ID,
+  authenticated app list, outgoing worker request and Windows host process/log.
+  Tile artwork, list index or displayed process name alone does not prove a wrong
+  launch. The successful wire fixture gives no basis for rebuilding the worker.
+- **Legacy video:** changing RGB samples, decode counters or Compose draw counts
+  did not prove moving images on the panel. Keep the old decoder/lifetime/renderer
+  hypotheses in their dated PORTING sections; require visible gameplay evidence
+  before revisiting them. Headless SDL could not reach the P27 worker wire check;
+  that check needed a graphical backend and still was not a real stream.
+
+For each new defect record symptom/repro, affected revision/backend, evidence,
+root-cause confidence, attempted approach and result, and the next discriminating
+test. Do not repeat a failed approach without new evidence. Build-specific
+limitations and experiments are owned by [the build audit](docs/LINUX_BUILD_PERFORMANCE.md).
+
+## Historical evidence
+
+The following entries are retained from earlier previews. In particular the
+final P26 pending-gameplay note is superseded by the P27 maintainer report above
+and in PORTING.md; no new gameplay test was performed in this audit.
+
 ## Preview 28 GUI status (2026-12-01)
 
 - **Android parity:** the real library now uses Android's responsive `HomeCompact`

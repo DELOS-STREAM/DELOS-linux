@@ -1,5 +1,53 @@
 # DELOS native Linux port
 
+## Workflow and build audit — 2026-12-02
+
+Documentation-only milestone; application baseline remains Preview 28
+`ae75b5aab40c524bbe609bcca4507d6e63d792df`. The unfinished Preview 29 source/test/
+packaging changes are preserved outside this commit. No Preview 30, application
+fix, native rebuild, full test rerun, packaging, installation or new release.
+
+AGENTS.md now routes agents to task-specific documents and defines the mandatory
+investigate/test/document/handover/commit/publish workflow. Current readiness and
+remote/release audit: [PROJECT_STATE.md](PROJECT_STATE.md). Component map and
+reasoning: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md).
+Active defects/failed approaches: [BUGS.md](BUGS.md). Procedures/hardware:
+[TESTING.md](TESTING.md), [RELEASE_PROCESS.md](RELEASE_PROCESS.md). Continuation:
+[HANDOVER.md](HANDOVER.md). These are the current owners; old sections below
+remain dated evidence and do not override current status or build instructions.
+
+Both official remotes were fetched without merging/rebasing. Android remains
+v1.6.1; the one new commit after the draft P29 review is Discord-bot-only and
+does not apply to Linux. The draft UPSTREAM_SYNC.md entry is preserved unchanged.
+GitHub Preview 28's pre-release status and resolved tag commit were verified;
+all six uploaded asset digests match local bytes. The missing explicit recursive
+DELOS source asset is recorded for future release completion, not retroactively
+overwritten. All 18 prior P29-baseline artifact/native hashes match; the approved
+worker checksum is unchanged. DMI, CPU/RAM, GPU/i915, OS/kernel, installed desktop/
+graphics/Java packages and Moonlight Flatpak were inspected; no controller,
+display or gameplay acceptance was performed.
+
+Four serial offline probes ran without compiling/packaging. Worker checksum task:
+40.12 s without configuration cache, 22.89 s storing it, 6.71 s reusing it.
+Release-graph dry run: exit 1 in 11.57 s, three packaging tasks capture unsupported
+script objects. This is a compatibility finding, not a release-build failure or
+a measured full-build speedup. Commands, limits and ranked recommendations are
+in [the build audit](docs/LINUX_BUILD_PERFORMANCE.md). Build defaults stay unchanged.
+
+Saved P29 JUnit XML reports 163 passing tests from 2026-12-01; not rerun here.
+Saved compositor-smoke exit `1` is unresolved with no diagnostic output found.
+No new physical test is claimed; next focused task is that failure's root cause,
+only on the maintainer's next assignment. A completed preview must still be
+published with pending physical acceptance disclosed, then development stops.
+
+Validation: `git diff --check` and the staged equivalent passed. The repository
+Markdown checker passed for all 11 intended documentation files, with no broken
+links/anchors or structure warnings. Staged scope was checked explicitly; all
+19 pre-existing files other than the consolidated AGENTS.md retain their initial
+hashes. The pre-existing application draft remains uncommitted. Documentation
+delivery uses the authorized normal push to `linux`/`linux-native`, without a tag
+or new preview release.
+
 ## Preview 28 — Android GUI parity and upstream v1.6.1 (2026-12-01)
 
 Continues from Preview 27 commit `7ad1f57d7a1ce5c4b7915db0c5a7b3a0eda8b0c7`.
