@@ -1,5 +1,23 @@
 # DELOS native Linux port
 
+## Preview 29 publication verification recovered — 2026-12-02
+
+Supersedes the publication-next status below. No new application development or
+package rebuild: Preview 29 already existed at continuation start. `gh api
+repos/DELOS-STREAM/DELOS-linux/releases/tags/preview-29` confirms draft=false,
+prerelease=true, eight uploaded assets. All asset sizes and GitHub SHA256 digests
+match local bytes. `gh release download preview-29 --pattern '*.sha256'` to a
+fresh /tmp directory succeeded; all downloaded sidecars match local archives.
+`git ls-remote linux` confirms linux-native and dereferenced preview-29 both
+`b508183fb1e4ae09362429e3cf616e6170c013b3`. Saved source verification reports
+3,465 exact recursive committed blobs/modes. Existing JUnit XML totals independently
+counted: 163 tests, zero failures/errors/skips; prior package/compositor logs
+reviewed. No tests rerun because source and packaged bytes are unchanged.
+
+Android refreshed to b1601e7cc (1.6.2); Android-only shader loading fix reviewed,
+no applicable Linux change. Publication URL and pending physical acceptance are
+in PROJECT_STATE.md and HANDOVER.md. Stop development for maintainer tests.
+
 ## Preview 29 development verification — 2026-12-02
 
 Supersedes the unfinished-preview status in the workflow audit below. Publication

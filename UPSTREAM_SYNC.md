@@ -5,6 +5,16 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — Post-publication continuation review
+
+Fetched official origin with tags/prune. Previous review b44b1e4a38e35f9dc62683c420206a4cfe230c96;
+current tip b1601e7cc (v1.6.2). Read release notes and complete intervening diff.
+Android 1.6.2 isolates Android 13 RuntimeShader class references to restore
+Android 10–12 launch; remaining changes are Discord bot/release metadata and
+hardware verification notes. No Linux window/controller/media fix applies.
+No integration; Android-specific fix excluded. Preview 29 was already published,
+so no rebuild, replacement asset or Preview 30. Next upstream review starts here.
+
 ## 2026-12-02 — Preview 29 resumed review
 
 - Official Android fetch (`git fetch origin --tags --prune`) completed before

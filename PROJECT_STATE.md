@@ -3,7 +3,7 @@
 Updated 2026-12-02 for Preview 29. Current continuation: [HANDOVER.md](HANDOVER.md).
 Dated commands/results: [PORTING.md](PORTING.md); defects: [BUGS.md](BUGS.md).
 
-## Preview 29 development checks complete; publication next
+## Preview 29 published; physical acceptance next
 
 - Branch `linux-native`; official `origin` Android and `linux` Linux remotes
   preserved. Previous public baseline is [Preview 28](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-28)
@@ -19,10 +19,13 @@ Dated commands/results: [PORTING.md](PORTING.md); defects: [BUGS.md](BUGS.md).
 - The old compositor exit `1` lacks stderr and predates the current source/JAR.
   Its exact assertion remains unknown. A control now reproduces immediate
   restore leaving KWin Iconic/HIDDEN; the existing adapter passes that regression.
-- Portable, Arch and corresponding worker source archives exist with relative
-  SHA256 sidecars. Next: commit reviewed sources/docs, generate and verify the
-  exact committed recursive DELOS source archive, publish a new Preview 29
-  pre-release and verify remote tag/assets. No release is claimed yet.
+- Preview 29 published at https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-29
+  on `b508183fb1e4ae09362429e3cf616e6170c013b3`. Remote branch and
+  dereferenced tag match. All eight uploaded asset sizes/SHA256 digests match
+  local bytes; downloaded published sidecars verify all four archives.
+  Recursive source verification passed for 3,465 committed blobs/modes.
+- Publication recovered and verified in this continuation; no duplicate release,
+  rebuild or new application change. Stop for maintainer physical acceptance.
 - Android refresh reviewed through `b44b1e4a38e35f9dc62683c420206a4cfe230c96`;
   release remains 1.6.1. Discord-only delta has no applicable client fix. See
   [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
