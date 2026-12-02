@@ -6,6 +6,14 @@ Maintainer authorized Preview 31 while Previews 29/30 physical acceptance remain
 pending. Do not mark them passed. Current status: PROJECT_STATE.md; commands and
 release verification: PORTING.md. Full Android comparison: docs/LINUX_UI_PARITY.md.
 
+Published [Preview 31](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-31)
+at `b84f00b7d116b0050866736d2d20c1c451dd44b6`. Public/non-draft pre-release;
+all ten uploaded asset sizes/digests match local bytes, five downloaded sidecars
+verify all archives. Recursive sources: 3,470 exact committed blobs/modes. Full
+suite: 166 pass; focused capture/controller rerun: 3 pass. Both extracted runtime
+checks and virtual KWin normal/immediate-error return pass. Twelve final comparison
+PNGs cover 1920×1080, 1280×800 and 3840×2160. Physical acceptance remains pending.
+
 UI map for the incoming developer:
 
 - DeviceFlowContent.kt: live host/start, Pair-new form and profile side layers,

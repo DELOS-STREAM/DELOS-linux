@@ -1,5 +1,29 @@
 # DELOS native Linux port
 
+## Preview 31 publication verified — 2026-12-02
+
+Published [Preview 31](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-31)
+at `b84f00b7d116b0050866736d2d20c1c451dd44b6`. Public/non-draft pre-release;
+all ten uploaded asset sizes/digests match local bytes, five downloaded sidecars
+verify all archives. Recursive sources: 3,470 exact committed blobs/modes. Full
+suite: 166 pass; focused capture/controller rerun: 3 pass. Both extracted runtime
+checks and virtual KWin normal/immediate-error return pass. Twelve final comparison
+PNGs cover 1920×1080, 1280×800 and 3840×2160. Physical acceptance remains pending.
+
+`gh api repos/DELOS-STREAM/DELOS-linux/releases/tags/preview-31`: draft=false,
+prerelease=true; all ten assets uploaded. Verified exact names/sizes/SHA256 digests
+against local files, then downloaded all five SHA256 sidecars and checked archive
+bytes. `git ls-remote linux` confirmed branch and dereferenced annotated tag both
+b84f00b7d116b0050866736d2d20c1c451dd44b6 at publication. No existing ref/asset
+moved or overwritten. Source helper and recursive blob/mode verifier passed.
+
+Publication inputs: portable and Arch packages, full recursive DELOS source,
+corresponding pinned worker source, twelve-PNG comparison archive, five relative
+checksum sidecars and installation/known-issue notes. Final source/doc commit
+pushed only to linux-native; new tag preview-31 pushed on that exact commit.
+Stop development; maintainer physical acceptance of P29/P30/P31 and actual
+Android-device comparison remain pending. No worker rebuild or physical claims.
+
 ## Preview 31 final packaging/capture checks — 2026-12-02
 
 - Targeted `test --tests '*UiComparisonTest'` with common offline/one-worker/native

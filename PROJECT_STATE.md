@@ -3,7 +3,7 @@
 Updated 2026-12-02 for Preview 31. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); gaps: [UI comparison](docs/LINUX_UI_PARITY.md).
 
-## Preview 31 — Android welcome and contextual settings
+## Preview 31 published — maintainer acceptance next
 
 Maintainer authorized continuing UI work before Thursday evening, 3 December.
 Original Android DeviceScreens, SettingsScreen, RowGlide, SettingsImpact and
@@ -15,6 +15,14 @@ circle/side layer, in-scene modal overlays, settings current-tab search, context
 help/right panel/compact dock, gliding settings ring and bitrate network bars.
 Original avatar assets and device/help XML are bundled; original fonts/icons,
 shader/glass/palette and shelf/progressive Sunshine loading remain intact.
+
+Published [Preview 31](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-31)
+at `b84f00b7d116b0050866736d2d20c1c451dd44b6`. Public/non-draft pre-release;
+all ten uploaded asset sizes/digests match local bytes, five downloaded sidecars
+verify all archives. Recursive sources: 3,470 exact committed blobs/modes. Full
+suite: 166 pass; focused capture/controller rerun: 3 pass. Both extracted runtime
+checks and virtual KWin normal/immediate-error return pass. Twelve final comparison
+PNGs cover 1920×1080, 1280×800 and 3840×2160. Physical acceptance remains pending.
 
 Current automated/package/publication evidence belongs in PORTING.md. Required
 assets: portable/Arch, exact recursive DELOS source, pinned worker source, twelve
