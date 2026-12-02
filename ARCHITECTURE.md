@@ -4,6 +4,13 @@ This is the native Linux port of the DELOS Android 1.3.3 source baseline.
 Selective Android integrations are recorded in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 Current delivery status belongs in [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## Local backend Phase 1
+
+The isolated development branch adds a GUI-independent control plane and moves
+default-worker preflight/lifetime ownership out of Compose. Its proposed interface,
+current limitations and rollback are owned by [backend architecture](docs/backend/ARCHITECTURE.md).
+This is local development, not a published preview or worker media change.
+
 ## Component map
 
 | Component | Source and responsibility |

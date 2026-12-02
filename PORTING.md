@@ -1,5 +1,67 @@
 # DELOS native Linux port
 
+
+## Backend Phase 1 local implementation — 2026-12-02
+
+Explicit user assignment supersedes the earlier publication/branch instructions:
+local `backend/phase1-interface` from `aedb5ff4c`, isolated worktree
+`/tmp/delos-backend-phase1`; no push/tag/release until proposed interface agreement.
+Original linux-native retains 13 modified tracked paths and eight untracked paths
+reported at start. No original source was written. Its changes include GUI,
+packaging and build edits plus FINAL_REPORT.md and the two unusual note filenames
+already recorded in PROJECT_STATE.md. They are excluded from local commits.
+`git apply --check /tmp/delos-phase1-integration.patch` in the original checkout
+passed for the extraction's Main.kt/build.gradle patch; it was not applied there.
+Compilation below is of the isolated baseline plus backend work, not the dirty GUI.
+
+Implementation and limitations: [architecture](docs/backend/ARCHITECTURE.md);
+contract: [API/IPC](docs/backend/INTERFACE_V1.md); commands and physical comparison:
+[benchmarks](docs/backend/BENCHMARKS.md). Old Preview 32 publication evidence below
+remains valid for that release; it does not describe this unshipped branch.
+
+Actual checks:
+
+- `linux-backend/tools/backend test`: javac --release 17, no Compose or downloads;
+  15 tests, 0 failures. Includes normal/failed launch, error marker/nonzero exit,
+  cancellation during launch/wait, repeated close, cleanup error, restart, unsupported
+  codec/control/quit, version/config rejection, redaction and real child reaping.
+- `python3 -m unittest discover -s linux-backend/tools -p test_benchmark.py -v`:
+  4 pass, including timeout cleanup, output permissions, failure status and invalid
+  conditions. Fixture programs only; not streaming performance evidence.
+- Desktop wrapper `compileKotlin compileJava --offline --console=plain --no-daemon
+  --max-workers=1`: BUILD SUCCESSFUL in 1m14s initially; retained heap/metaspace caps.
+- Desktop wrapper `test --tests '*MoonlightQtWorkerTest' --tests
+  '*SelectedApplicationTest' --tests '*FullscreenRegressionTest' --tests
+  '*LinuxDesktopSettingsStoreTest' --tests '*LauncherTest'` with the common flags
+  above and exclusions `-x configureMoonlightCore -x buildMoonlightCore
+  -x configureSdlController -x buildNativeAdapters -x sdlVideoSmoke`:
+  BUILD SUCCESSFUL in 1m29s. Parsed JUnit XML: 4+6+7+2+5 = 24 tests,
+  0 failures/errors/skips. No compositor or physical gameplay claim.
+- Exclusion evidence: no native/core source diff against aedb5ff4c; copied existing
+  unchanged binaries into independent worktree build paths, never shared output
+  directories. Worker `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`;
+  core bridge `4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce`;
+  SDL adapter `38319c4344d2edf027471aa52d673ba63cac924f913fe168a76244e78caf9a0b`;
+  common C `0b98d08eed77e891d2a48733025b67cef403f5f9d10ec6ba40eff90e506a81b7`.
+  Gradle's pinned-worker verification also passed. No native tasks or worker rebuild.
+- Standalone `capabilities` and `verify-worker` commands passed; no session started.
+- `git diff --check` passed. Final compile before the adapter cancellation guard also passed (52s); final
+  adapter compilation/document link results recorded below.
+
+Local implementation commit: `d1802cfce`. Final desktop compile after cancellation
+guards: BUILD SUCCESSFUL in 35s. Final original-checkout patch applicability and
+standalone capability/hash checks passed. Local Git author uses the same
+`Codex <codex@localhost>` identity as recent commits via command-local options;
+no global or repository configuration changed. Documentation validation:
+`python3 tools/docs/check_links.py` over the ten changed/new Markdown files passed,
+no broken links/anchors and zero structure warnings; staged diff whitespace check passed.
+
+Physical baseline reproduction is prepared, not measured. Intel HD630 matched
+Moonlight Qt runs, AMD/NVIDIA, Steam Deck Desktop/Gamescope, sustained playback,
+audio, controllers, input-to-photon and actual normal/error fullscreen handoff
+remain required. No source fetch, preview build, publication or package test was
+performed because this is explicitly local backend development pending review.
+
 ## Preview 32 publication verified — 2026-12-02
 
 Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)

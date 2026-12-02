@@ -3,7 +3,21 @@
 Updated 2026-12-02 for Preview 32. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
-## Preview 32 published — maintainer/live-service acceptance next
+## Backend Phase 1 — local interface proposal
+
+User authorized a separate local branch and implementation; no push/publication
+until the interface is agreed. Branch `backend/phase1-interface`, isolated worktree
+`/tmp/delos-backend-phase1`, based on `aedb5ff4c`. Original dirty linux-native
+checkout preserved; no unrelated GUI changes included in commits.
+
+GUI-free Java service/client, Linux session coordinator extracted from Main.kt,
+versioned interface/IPC proposal, benchmark runner and hardware matrix:
+[backend architecture](docs/backend/ARCHITECTURE.md). The pinned worker and native
+media code remain unchanged. New control-plane readiness/statistics/live controls
+are explicitly unavailable with the legacy worker; no physical benchmark run.
+Checks and limits are in PORTING.md. Next: agree API and run matched HD 630 tests.
+
+## Published rollback baseline — Preview 32
 
 Maintainer authorized continued UI work. Original Android remains the reference.
 LibraryArtwork.kt adapts optional SteamGridDB static cover/wide/hero/logo and DELOS
@@ -39,9 +53,9 @@ normal/error return and focus, Xbox, audio, sustained HD 630 VA-API/EGL, TV and
 Steam Deck. Actual Android-device comparison and HD 630 responsiveness measurements
 remain pending. Offline artwork/HTTP fixtures are not live provider/gameplay proof.
 
-Incomplete: manual/animated artwork selection, full IGDB details, ranked/alias
+Unrelated GUI work remains with its owner. Incomplete: manual/animated artwork selection, full IGDB details, ranked/alias
 settings search, full impact/help catalogue, eager row virtualization, Android
-focus scroll-carry/shadows and launch/exit choreography. Stop after publication.
+focus scroll-carry/shadows and launch/exit choreography. The new backend assignment supersedes the earlier stop-after-publication instruction.
 
 Preserve unrelated untracked FINAL_REPORT.md, `treaming diagnostics`, and
 `eac0d76f (build(linux): package streaming diagnostics). The working tree is clean.`.
