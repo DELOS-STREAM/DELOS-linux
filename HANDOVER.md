@@ -1,31 +1,33 @@
 # Linux session handover
 
-## 2026-12-02 — local backend Phase 1
+## 2026-12-02 — interface review and Phase 2 preparation
 
-User explicitly requested implementation on a separate branch and prohibited
-pushes/releases until interface agreement. Do not publish this work or rebuild the
-protected worker. Branch `backend/phase1-interface`, worktree
-`/tmp/delos-backend-phase1`, base `aedb5ff4c`. Original linux-native dirty checkout
-is untouched; its unrelated GUI edits/untracked files are not in these commits.
+Permanent backend worktree: `/home/lee/projects/delos-linux/DELOS-linux-backend`,
+branch `backend/phase1-interface`. Preserved Phase 1 commits d1802cfce/b910ba25b and
+all 3,647 files/modes/symlink targets. Cross-device relocation required a verified
+copy and git worktree repair; temporary duplicate removed only after verification.
+The original dirty linux-native checkout and protected worker remain unchanged.
 
-- Java 17 service/client in linux-backend; no Compose dependency or per-frame JVM
-  traffic. Native worker still owns decoding, rendering, pacing, audio and input.
-- WorkerBackendCoordinator extracts authenticated preflight and native-session
-  orchestration from Main.kt; UI owns presentation and saved fullscreen intent.
-- [Architecture](docs/backend/ARCHITECTURE.md), [API/IPC](docs/backend/INTERFACE_V1.md),
-  [benchmarks](docs/backend/BENCHMARKS.md), [hardware](docs/backend/HARDWARE.md).
-- Standalone backend tests: 15 pass; benchmark-tool tests: 4 pass; focused desktop
-  regressions: 24 pass, zero failures/errors/skips. Desktop Kotlin/Java compilation
-  passes. Exact commands/native reuse evidence belong in PORTING.md.
-- Pinned worker SHA matches Preview 26. No worker/native rebuild, physical stream,
-  compositor test, package extraction, benchmark comparison or release performed.
-- Legacy adapter cannot confirm readiness, export structured statistics, apply live
-  controls or explicitly quit the remote app. Proposed IPC is design only.
-  Standalone profiles require explicit private test identity preparation; fresh
-  authenticated app-list checks remain available only through the Linux adapter.
+- [Review](docs/backend/INTERFACE_REVIEW.md): application-scoped admission, failure
+  semantics, cancellation/cleanup, event delivery, capability combinations and
+  menu/window ownership need work before freezing the GUI contract.
+- [Concise developer spec](docs/backend/COMPOSE_INTEGRATION.md): proposed API 2.0,
+  independent of unchanged Phase 1 API 1 and proposed native IPC 1.0. No developer
+  sign-off or independent new GUI specification was available.
+- [IPC plan](docs/backend/PHASE2_PLAN.md): private Unix socket/stdin bootstrap,
+  typed messages, bounded queues/deadlines, offline fixtures first; supersedes
+  Phase 1's unimplemented extra-descriptor sketch.
+- [HD 630 benchmark](docs/backend/HD630_BENCHMARK.md): matched A/B/C runs,
+  120 s warm-up plus 600 s measured window, explicit instrumentation limits;
+  prepared only, no real stream or camera measurement performed.
+- Review fixture reproduced BACKEND-R2: LinkageError can yield apparent success.
+  BUGS.md links to owning review/evidence. No application source fixes made.
+- After relocation: 15 standalone backend and 4 benchmark-tool tests pass;
+  original 24 desktop regressions/compile are prior Phase 1 evidence, not rerun.
+  Current exact verification/document results belong in PORTING.md.
 
-Next: review proposed API with the original GUI developer; run matched standard
-Moonlight Qt / unchanged worker / backend-client HD 630 sessions. Seek separate
-worker-rebuild approval before native IPC changes. AMD, NVIDIA, Steam Deck,
-audio/controller/error-return and sustained hardware acceptance remain pending.
-Published Preview 32 remains the rollback release; historical evidence in PORTING.md.
+Next: agree API/settings/window boundary with original developer, then authorize
+service hardening and fixture IPC work. Native IPC/app-ID/readiness changes need
+separate explicit worker rebuild approval. Preserve API 1 rollback and both worker
+source provenance/licences. No GUI changes, worker rebuild, push or release.
+Physical Intel/AMD/NVIDIA/Deck, audio/input and window handoff acceptance still pending.

@@ -4,6 +4,11 @@ Status: proposed, pending maintainer and original GUI developer agreement.
 Java implementation: `org.delos.backend.Backend` in `linux-backend/src/main/java`.
 This document distinguishes implemented local calls from proposed worker messages.
 
+The Phase 1 API and code remain unchanged. [Review findings](INTERFACE_REVIEW.md)
+identify blockers to freezing it. [Proposed API 2.0](COMPOSE_INTEGRATION.md) and
+the [Phase 2 IPC plan](PHASE2_PLAN.md) supersede the design-only transport sketch
+below; neither is implemented or approved.
+
 ## Implemented local API
 
 | Area | Contract |

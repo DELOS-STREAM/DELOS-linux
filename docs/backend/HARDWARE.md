@@ -1,6 +1,9 @@
 # Linux backend hardware matrix
 
 Dated 2026-12-02. Candidate support is not physical acceptance.
+The [HD 630 procedure](HD630_BENCHMARK.md) is ready for operator review; no new
+physical acceptance is established. [Parity requirements](INTERFACE_REVIEW.md)
+cover the future API without advertising unimplemented features.
 
 | Target | Preferred existing technology | Evidence | Physical acceptance required |
 | --- | --- | --- | --- |

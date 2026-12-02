@@ -1,13 +1,31 @@
 # Current Linux project state
 
-Updated 2026-12-02 for Preview 32. Handover: [HANDOVER.md](HANDOVER.md).
+Updated 2026-12-02 for local backend Phase 2 preparation; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
+
+## Backend review and Phase 2 preparation — local only
+
+Permanent worktree: `/home/lee/projects/delos-linux/DELOS-linux-backend`, branch
+`backend/phase1-interface`. Both Phase 1 commits and all 3,647 worktree files were
+preserved during relocation. Original dirty linux-native source remains untouched.
+Migration evidence and checks belong in PORTING.md.
+
+[Interface review](docs/backend/INTERFACE_REVIEW.md) finds API 1 unsuitable to freeze
+without service ownership, failure/cancellation and event-contract hardening.
+An offline driver LinkageError reproduced a false successful terminal result;
+recorded as BACKEND-R2 in BUGS.md, not fixed in this documentation-only task.
+[Developer specification](docs/backend/COMPOSE_INTEGRATION.md) proposes API 2.0;
+[IPC plan](docs/backend/PHASE2_PLAN.md) is design only. No new GUI plan or developer
+sign-off was supplied, so compatibility is assessed against existing Android contracts.
+The [physical HD 630 runbook](docs/backend/HD630_BENCHMARK.md) is prepared, unexecuted.
+No source edits, worker rebuild, push or publication. Next: interface agreement,
+then service hardening/fixture IPC; native changes require separate rebuild approval.
 
 ## Backend Phase 1 — local interface proposal
 
 User authorized a separate local branch and implementation; no push/publication
 until the interface is agreed. Branch `backend/phase1-interface`, isolated worktree
-`/tmp/delos-backend-phase1`, based on `aedb5ff4c`. Original dirty linux-native
+`/home/lee/projects/delos-linux/DELOS-linux-backend`, based on `aedb5ff4c`. Original dirty linux-native
 checkout preserved; no unrelated GUI changes included in commits.
 
 GUI-free Java service/client, Linux session coordinator extracted from Main.kt,
@@ -15,7 +33,7 @@ versioned interface/IPC proposal, benchmark runner and hardware matrix:
 [backend architecture](docs/backend/ARCHITECTURE.md). The pinned worker and native
 media code remain unchanged. New control-plane readiness/statistics/live controls
 are explicitly unavailable with the legacy worker; no physical benchmark run.
-Checks and limits are in PORTING.md. Next: agree API and run matched HD 630 tests.
+Checks and limits are in PORTING.md. The review above supersedes the Phase 1 next action.
 
 ## Published rollback baseline — Preview 32
 

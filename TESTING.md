@@ -24,6 +24,13 @@ dated observation, not a compatibility guarantee. Refresh with `uname -r`,
 `lspci -nnk`, `pacman -Q`, `flatpak info` and session variables when testing;
 avoid recording serial numbers, host addresses or pairing material.
 
+## Prepared backend physical procedure
+
+The [Intel HD 630 runbook](docs/backend/HD630_BENCHMARK.md) defines matched standard
+Moonlight Qt, protected-worker and standalone-client runs. It is unexecuted; it
+does not update physical acceptance. [Benchmark tooling](docs/backend/BENCHMARKS.md)
+explains the existing runner and its measurement limits.
+
 ## Targeted development checks
 
 Inspect active builds and the checkout lock first. Use only the desktop wrapper;

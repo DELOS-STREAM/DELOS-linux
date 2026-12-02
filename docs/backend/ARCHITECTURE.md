@@ -6,6 +6,14 @@ constraints supersede the general preview workflow. The protected worker is
 unchanged. See [interface](INTERFACE_V1.md), [benchmarks](BENCHMARKS.md) and
 [hardware matrix](HARDWARE.md).
 
+## Phase 2 review
+
+The [interface review](INTERFACE_REVIEW.md) identifies prototype limitations and
+a reproduced failure-reporting defect. The [developer integration draft](COMPOSE_INTEGRATION.md)
+proposes API 2.0; no API implementation was changed. The [IPC plan](PHASE2_PLAN.md)
+supersedes the earlier descriptor transport sketch. [HD 630 runbook](HD630_BENCHMARK.md)
+is prepared but unexecuted. Worktree relocation evidence belongs in PORTING.md.
+
 ## Ownership
 
 `linux-backend/` is plain Java 17 with no Compose, Android, Kotlin, Qt or native
@@ -55,7 +63,7 @@ Native libraries/core/PyroWave were neither rebuilt nor removed. No new third-pa
 code was copied. Java and tooling additions use GPL-3.0-or-later notices; existing
 Moonlight licences and source distribution obligations remain intact.
 
-Work is isolated on `backend/phase1-interface` in `/tmp/delos-backend-phase1`, based
+Work is isolated on `backend/phase1-interface` in `/home/lee/projects/delos-linux/DELOS-linux-backend`, based
 on `aedb5ff4c`. Original checkout stays on linux-native with its pre-existing dirty
 paths unchanged. Those unrelated changes are not included in local commits. This
 also provides rollback: continue using the original checkout and published Preview

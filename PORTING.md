@@ -1,6 +1,59 @@
 # DELOS native Linux port
 
 
+
+## Permanent backend worktree and Phase 2 review — 2026-12-02
+
+User requested permanent relocation, interface review and Phase 2 preparation;
+no GUI/application source changes, worker rebuild, push or publication. Current
+[review](docs/backend/INTERFACE_REVIEW.md), [developer spec](docs/backend/COMPOSE_INTEGRATION.md),
+[IPC plan](docs/backend/PHASE2_PLAN.md) and [physical procedure](docs/backend/HD630_BENCHMARK.md)
+own the findings/proposals. API 1 code remains unchanged; API 2.0 and IPC 1.0
+are drafts requiring interface agreement and separate native rebuild approval.
+
+Migration evidence: initial original checkout on linux-native at aedb5ff4c with
+13 modified tracked and eight untracked paths. Snapshotted hashes of those 21
+files. Backend branch clean at b910ba25b. Manifest of all 3,647 backend worktree
+files (including ignored build outputs), modes and symlink targets saved before
+relocation. Direct git worktree move failed with Invalid cross-device link;
+this was a filesystem limitation, not an approval rejection. Copied all files
+without overwriting a destination, verified exact manifest equality, repaired Git
+worktree registration, checked HEAD b910ba25b and d1802cfce ancestry, then verified
+both copies again before removing the temporary duplicate. Permanent path is
+`/home/lee/projects/delos-linux/DELOS-linux-backend`; old /tmp path is historical.
+Copied ignored Gradle build outputs may contain old absolute cache paths; no cache
+rewriting or native rebuild was attempted. Standalone compilation verified source
+usability after relocation.
+
+Actual checks:
+
+- Both original and relocated worker SHA256 match protected Preview 26:
+  `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
+- `DELOS_BACKEND_BUILD=/tmp/delos-phase2-validation linux-backend/tools/backend test`:
+  Java 17 compilation, 15 tests pass, zero failures. Temporary build output only;
+  permanent source worktree remains in the development directory.
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s linux-backend/tools
+  -p test_benchmark.py -v`: 4 pass, 0 failures (0.084s). Fixture programs, no stream.
+- Temporary Java review probe compiled against the preserved Phase 1 classes:
+  Driver.launch throws LinkageError; uncaught handler observes LinkageError while
+  Session.await returns cancelled=false, error=null. This confirms BACKEND-R2;
+  it is not a passing regression or evidence of a native worker defect. Probe
+  source/output stayed outside the repository. No fix applied in this review.
+- No Gradle, native, package, compositor or physical gameplay tests run this turn.
+  Earlier Phase 1 results remain dated evidence below, not newly established tests.
+
+Final verification: all 21 original dirty files have exactly the initial path/hash
+map; `git diff --exit-code b910ba25b -- linux-backend/src linux-backend/tools
+linux-desktop app build-linux` passed. Both existing commits remain ancestors on
+backend/phase1-interface. Markdown link checker over all 16 changed/new Markdown
+files passed with zero broken links/anchors or structure warnings. Staged
+whitespace check passed; changes are Markdown only.
+No new GUI design document/sign-off supplied: compatibility is inferred from the
+original Android settings, per-app, stream menu and quality contracts in this tree.
+Benchmark preparation is not performance acceptance; all physical targets remain
+pending. Original developer receives a concise shareable specification file; no
+message/email or other remote write was sent.
+
 ## Backend Phase 1 local implementation — 2026-12-02
 
 Explicit user assignment supersedes the earlier publication/branch instructions:

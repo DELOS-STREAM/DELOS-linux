@@ -4,6 +4,13 @@ This is the native Linux port of the DELOS Android 1.3.3 source baseline.
 Selective Android integrations are recorded in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 Current delivery status belongs in [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## Local backend interface review
+
+The [Phase 2 review](docs/backend/INTERFACE_REVIEW.md) and
+[developer integration specification](docs/backend/COMPOSE_INTEGRATION.md) assess
+the implemented Phase 1 boundary. They are proposals; no GUI or media source was
+changed during preparation. Current worktree/status belongs in PROJECT_STATE.md.
+
 ## Local backend Phase 1
 
 The isolated development branch adds a GUI-independent control plane and moves

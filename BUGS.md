@@ -1,5 +1,14 @@
 # Linux port bug status
 
+## Local backend branch — Phase 2 review
+
+BACKEND-R2 (high, open): an offline driver LinkageError can escape while the
+Phase 1 service reports a successful terminal result. This affects the unshipped
+backend branch; no protected-worker gameplay regression is claimed. Reproduction
+evidence is in the 2026-12-02 Phase 2 PORTING entry; root cause, related architectural
+findings and planned coverage are owned by the [interface review](docs/backend/INTERFACE_REVIEW.md).
+No source fix attempted in this documentation-only preparation.
+
 ## Active status — 2026-12-02
 
 Use this section for current triage. Older sections below preserve historical

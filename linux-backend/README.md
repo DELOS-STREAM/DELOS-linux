@@ -6,6 +6,10 @@ worker retains all media processing. This module introduces no third-party depen
 - [Architecture and rollback](../docs/backend/ARCHITECTURE.md)
 - [Interface and proposed IPC](../docs/backend/INTERFACE_V1.md)
 - [Standalone client and benchmarks](../docs/backend/BENCHMARKS.md)
+- [GUI developer integration draft](../docs/backend/COMPOSE_INTEGRATION.md)
+- [Phase 2 implementation plan](../docs/backend/PHASE2_PLAN.md)
+- [Interface review](../docs/backend/INTERFACE_REVIEW.md)
+- [Physical HD 630 procedure](../docs/backend/HD630_BENCHMARK.md)
 - [Hardware matrix](../docs/backend/HARDWARE.md)
 
 Run `tools/backend test` from this directory, or `linux-backend/tools/backend test`

@@ -6,6 +6,9 @@ It was verified byte-for-byte in Phase 1. No new physical performance measuremen
 or Moonlight Qt parity claim exists. Installed-version observations in
 [TESTING.md](../../TESTING.md) are dated reference data, not refreshed here.
 
+For the specific operator sequence, sampling windows and acceptance criteria, use
+the [physical HD 630 runbook](HD630_BENCHMARK.md). It is prepared, not executed.
+
 ## Standalone build and client
 
 Requires Java/Javac 17 and flock; no Gradle, Android SDK, Compose or downloads.
