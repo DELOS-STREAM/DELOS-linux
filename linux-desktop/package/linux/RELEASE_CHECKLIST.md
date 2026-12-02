@@ -23,13 +23,22 @@
 6. Build Arch/CachyOS with `linux-desktop/package/arch/package-arch.sh`; preserve
    prior previews. Verify relative-name SHA256 sidecars, extracted `java`, `jexec`,
    `jspawnhelper` and launcher execute permissions; test ProcessBuilder, diagnostics
-   at root and installed-bin paths, JNI/core/SDL and the embedded worker checksum.
+   at root and installed-bin paths, `/usr/bin` symlink/PATH resolution, JNI/core/SDL
+   and the embedded worker checksum. Fullscreen changes require regression
+   coverage for restart persistence and return from gameplay. When a compositor
+   is available, run the [window-mode check](WINDOW_MODE.md) and record its limits.
 7. Check GPL-3.0/attribution/notices, corresponding worker source and provenance.
    Update BUGS.md, PORTING.md, UPSTREAM_SYNC.md, technical docs and release notes
    with actual results and missing functionality. Record elapsed build time.
 8. Commit only reviewable source/docs. Exclude credentials, logs, caches,
    screenshots, artifacts, unrelated files. The maintainer's standing instruction
-   requires each completed preview to be published as a pre-release on `linux`
-   with packages, checksums and release notes; never push to Android `origin` or
-   force-push. Do not install automatically. Mark unperformed physical tests as
-   pending; headless rendering is not hardware or Steam Deck validation.
+   requires each completed preview to be published automatically as a pre-release
+   on `linux` (`https://github.com/DELOS-STREAM/DELOS-linux.git`). Push only
+   `linux-native`, then create a new preview tag on that exact commit. Include
+   portable/Arch packages, DELOS source with pinned recursive submodule sources,
+   the worker source archive, relative-name checksums and release notes. Never
+   push to Android `origin`, force-push or overwrite an existing release/asset.
+   Verify the published tag SHA, pre-release status and asset checksums. Do not
+   install automatically. Mark unperformed physical tests as pending; headless
+   rendering is not hardware or Steam Deck validation. Stop after publication
+   for maintainer physical testing before the next task.

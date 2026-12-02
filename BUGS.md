@@ -9,14 +9,14 @@ between the default worker and legacy native rendering. Preview readiness is in
 
 | Issue | Current evidence and next check |
 | --- | --- |
-| P29-WINDOW: fullscreen/persistence/return | Uncommitted shared-settings/EWMH draft and regression tests exist. Saved JUnit results pass; a saved compositor smoke returned `1`, without diagnostic output. Capture its actual failing assertion before editing. Physical acceptance remains pending. |
-| P29-LAUNCHER: `/usr/bin` runtime lookup | Previous launcher derived app root from the symlink directory. Draft resolves the canonical executable; tests cover direct/absolute/relative/PATH launches. No Preview 29 extracted artifact exists to validate yet. |
+| P29-WINDOW: fullscreen/persistence/return | Shared settings/EWMH draft retained and verified. Virtual KWin control reproduces late-iconify hiding after immediate restore; adapter and immediate-failure regression pass in both modes. The old exit `1` has no recoverable assertion and cannot be attributed conclusively. Physical acceptance remains pending. |
+| P29-LAUNCHER: `/usr/bin` runtime lookup | Launcher resolves its canonical executable; direct/absolute/relative/PATH regression tests pass. Extracted-package results are recorded in PORTING.md. |
 | BUG-017: host/controller focus | Preview 27 logical focus changes are included in Preview 28; physical Xbox navigation through asynchronous discovery, library/settings/dialogs remains pending. |
 | BUG-014: GoldenEye/Cemu identity | Pinned worker sent selected `appid=1801956417` to the P27 mTLS fixture. Windows host configuration/process attribution and session switching still need physical evidence. |
 | BUG-015: startup | P26 direct Java launch and smooth shutdown were maintainer-confirmed; reboot-cold latency remains unverified. Old jpackage destructor warnings concern the earlier launcher. |
 | BUG-010/016: legacy native video/graphics | JNI/Compose/SDL/EGL experiments retain unresolved physical-presentation checks. They are not evidence that default-worker playback still freezes; P25/26 worker gameplay was maintainer-verified. |
 | UI/feature gaps | SteamGridDB/IGDB and wide/animated art, full per-game settings, stream menu/keyboard, PyroWave/SGSR integration remain incomplete. Preserve Android parity; do not expose unimplemented actions as working. |
-| Release documentation/assets | P29 release notes still start with P28. P28 lacks an explicit recursive DELOS source asset. Fix the next completed release's contents without overwriting prior releases. |
+| Release documentation/assets | P29 notes describe the window/launcher changes and physical limits. Corresponding recursive DELOS sources are a required separate P29 asset; P28 assets remain preserved. |
 
 ### Reproduction and failed approaches
 
@@ -24,9 +24,11 @@ between the default worker and legacy native rendering. Preview readiness is in
   restart, then exercise worker handoff/return in each mode including failure.
   Verify both saved intent and compositor state. Independent settings snapshots
   can overwrite F11 intent; observing AWT fullscreen/maximization is insufficient.
-  Draft code handles a late iconify acknowledgement, but its physical result is
-  not established. A saved nonzero smoke status without stderr cannot identify
-  the root cause; recover or recapture evidence before trying another fix.
+  The adapter handles a late iconify acknowledgement. A virtual KWin control
+  reproduces immediate restore leaving WM_STATE Iconic; the adapter passes.
+  The earlier smoke ran before the current source/JAR timestamps; its missing
+  stderr prevents definitive historical attribution. Do not infer physical
+  acceptance from these virtual assertions.
 - **P29-LAUNCHER:** an installed `/usr/bin/delos-linux-preview` symlink previously
   looked for runtime paths under `/usr`, not the app image. Test a temporary
   `usr/bin` link to extracted packages, with real bundled Java. Direct-path

@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
-app_root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+# /usr/bin and user-local launchers are symlinks into the application image.
+# Resolve the launcher itself before looking for the adjacent bundled runtime.
+launcher=$(realpath -e -- "$0")
+app_root=$(cd -- "$(dirname -- "$launcher")/.." && pwd)
 app_dir="$app_root/lib/app"
 java="$app_root/lib/runtime/bin/java"
 if [[ ! -x "$java" || ! -d "$app_dir" ]]; then

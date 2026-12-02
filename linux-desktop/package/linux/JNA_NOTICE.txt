@@ -1,0 +1,13 @@
+Java Native Access (JNA), version 5.6.0
+Source: https://github.com/java-native-access/jna/tree/5.6.0
+Artifacts: net.java.dev.jna:jna:5.6.0 and net.java.dev.jna:jna-platform:5.6.0
+Distribution: Maven Central, unmodified binaries (including JNA's native dispatch).
+Use in DELOS Linux: X11/EWMH requests for the desktop shell window only.
+
+JNA is dual-licensed under LGPL-2.1-or-later or Apache-2.0. DELOS distributes
+these artifacts under Apache-2.0. Each unmodified JNA JAR contains the full
+license in META-INF/AL2.0 and the original dual-license notice in META-INF/LICENSE.
+
+SHA256 of the unmodified Maven artifacts:
+5557e235a8aa2f9766d5dc609d67948f2a8832c2d796cea9ef1d6cbe0b3b7eaf  jna-5.6.0.jar
+9ecea8bf2b1b39963939d18b70464eef60c508fed8820f9dcaba0c35518eabf7  jna-platform-5.6.0.jar

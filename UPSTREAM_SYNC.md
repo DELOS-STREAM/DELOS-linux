@@ -5,6 +5,46 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-02 — Preview 29 resumed review
+
+- Official Android fetch (`git fetch origin --tags --prune`) completed before
+  compilation. Latest release remains Android 1.6.1, published 2026-12-01
+  16:31:04 UTC, release commit `05deaf74c04e58781f19933e7859ed03492482d4`.
+  GitHub release notes were read again through the release API.
+- Previous reviewed tip: `89cd1aff8b3c6e923e6e3b6d1d0bb48555973aa8`.
+  Current reviewed tip: `b44b1e4a38e35f9dc62683c420206a4cfe230c96`.
+  Reviewed the complete intervening diff and upstream CONTRIBUTING/engineering
+  instructions. The only new commit follows split Discord issues and tests it.
+- Integrations: none applicable to Linux window mode, settings or launcher paths.
+  Excluded Discord automation because it is not part of the application runtime.
+  Preview 28 parity deferrals remain unchanged. No worker or media changes.
+- Associated release: Preview 29. Next review starts at the current tip above.
+
+## 2026-12-01 — Linux Preview 29
+
+- Verified `origin` is the official Android repository and completed
+  `git fetch origin --tags --prune` before implementation or compilation.
+- Latest stable release: [Android 1.6.1](https://github.com/DELOS-STREAM/DELOS-android/releases/tag/v1.6.1),
+  published 2026-12-01 16:31:04 UTC. Release commit:
+  `05deaf74c04e58781f19933e7859ed03492482d4` (annotated tag object
+  `29e0b5d34df8c54650cc731c6183f18a08f4d6be`).
+- Previous reviewed SHA: `05deaf74c04e58781f19933e7859ed03492482d4` (Preview 28).
+  Reviewed tip: `89cd1aff8b3c6e923e6e3b6d1d0bb48555973aa8`.
+- Reviewed release notes, CONTRIBUTING.md, ENGINEERING_RULES.md, the applicable
+  GUI/settings/stream-quality specifications and the complete intervening diff.
+  Upstream still has no AGENTS.md. The sole new commit changes one design-system
+  table row to document Apple TV remote hints; it has no Linux fullscreen,
+  settings persistence, gameplay-return or installed-launcher fix.
+- Integrations: no new Android code applies to this narrowly scoped preview.
+  Preview 28's shared GUI components remain intact. Linux-specific fixes use
+  one desktop settings model, KWin/EWMH fullscreen requests, shell restoration
+  after worker exit, and canonical launcher paths.
+- Exclusions: the new Apple TV remote-hint documentation is platform-specific.
+  Existing Android parity deferrals from Preview 28 remain deferred; no GUI
+  redesign, transport, decoder, renderer, audio or worker changes are included.
+- Associated Linux release: Preview 29. Physical acceptance remains pending.
+  The next review starts at `89cd1aff8b3c6e923e6e3b6d1d0bb48555973aa8`.
+
 ## 2026-12-01 — Linux Preview 28
 
 - Official Android repository fetched with `git fetch origin --tags --prune`.

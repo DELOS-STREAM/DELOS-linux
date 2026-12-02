@@ -1,5 +1,66 @@
 # DELOS native Linux port
 
+## Preview 29 development verification — 2026-12-02
+
+Supersedes the unfinished-preview status in the workflow audit below. Publication
+and source-archive verification follow this development gate; see current
+[PROJECT_STATE.md](PROJECT_STATE.md) and [HANDOVER.md](HANDOVER.md).
+
+Root-cause investigation: preserved existing draft and reviewed BUGS failed
+approaches first. Original smoke exit `1` was from 19:13 on Dec 1; current adapter
+source is 19:15 and JAR 19:16. No original stderr survives, so its exact cause
+cannot be reconstructed. The unmodified current draft passed the original test.
+A new control performs iconify and immediate restore in one EDT call: virtual
+KWin leaves WM_STATE Iconic, `_NET_WM_STATE_HIDDEN`, AWT extended=1, and the test
+fails at `immediate worker failure return`. The draft already waits for the
+iconify acknowledgement before restoring; retained it without speculative edits.
+Added an assertion requiring an actual deiconify event and restored compositor
+state for fast failure in both window modes. Control fails; adapter passes.
+
+Commands/results (linux-native, original draft plus focused test/packaging/docs):
+
+- `git fetch origin --tags --prune`, release API/notes and full upstream delta
+  reviewed before builds; Android 1.6.1, tip `b44b1e4a38e35f9dc62683c420206a4cfe230c96`.
+  No applicable client changes; [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+- All 18 hashes in `/tmp/delos-preview29-baseline.json` match (rollback packages,
+  core/adapters/worker); native sources unchanged. No native/worker rebuild.
+- `./linux-desktop/gradlew test --tests '*LinuxDesktopSettingsStoreTest'
+  --tests '*FullscreenRegressionTest' --tests '*LauncherTest' --offline
+  --console=plain --no-daemon --max-workers=1 -x buildNativeAdapters
+  -x buildMoonlightQtWorker`: exit 0, 34s, 14 tests, zero failures/errors/skips.
+- Coordinated `./linux-desktop/gradlew test jar createDistributable
+  writeLinuxTarChecksum packagedRuntimeSmoke` with the same common flags and
+  exclusions: exit 0, 2m13s, 163 tests, zero failures/errors/skips (fresh JUnit XML),
+  9 executed/14 up-to-date tasks. Existing memory limits/lock remain intact.
+- `bash linux-desktop/package/arch/package-arch.sh`: exit 0, 24.01s. No install.
+- `bash linux-desktop/package/linux/smoke-packaged-runtime.sh
+  linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-29-x86_64.pkg.tar.zst`:
+  exit 0. Both formats verify java/jexec/jspawnhelper/launcher modes, real child
+  launch, root/bin diagnostics, temporary usr/bin links and unrelated-directory
+  PATH launch, JNI/core/SDL and embedded worker SHA. SDL sees zero controllers;
+  this is loading/initialization evidence only.
+- Virtual compositor: isolated XDG directories, `QT_QPA_PLATFORM=offscreen
+  dbus-run-session -- kwin_wayland --virtual --width 1280 --height 720 --xwayland
+  --no-lockscreen --no-global-shortcuts --no-kactivities --exit-with-session`
+  running JDK17 `FullscreenSmoke.java` with extracted portable `lib/app/*` and
+  `-Dskiko.library.path` set there: exit 0. Fullscreen atom/monitor coverage/zero
+  extents/floating-size restore, normal and immediate-error simulated handoff
+  pass in both modes. `--reproduce-immediate-restore` control exits 1 as expected.
+- JNA artifact SHA256 matches JNA_NOTICE; both JARs contain AL2.0/LICENSE.
+  Packaged app includes DELOS GPL and upstream/worker/JNA attribution.
+
+Initial sandbox attempts could not bind D-Bus or initialize Gradle lock networking;
+reran those operations with approved escalation. No configuration/dependency
+changes. First diagnostic rerun reused the old script and overwrote its result;
+original exit `1` remains recorded above/in the prior audit. Subsequent logs and
+results are separate under `/tmp/delos-p29-resume`, excluded from Git.
+
+Physical acceptance remains pending in [TESTING.md](TESTING.md#evidence-and-acceptance):
+4K TV/menu/installed launch, restart/reboot/F11/Settings, real worker return/focus,
+Xbox navigation/discovery, pairing/audio/Tailscale, Windows app attribution and
+sustained VA-API/EGL gameplay. No new hardware gameplay or startup performance
+claim. Preserve rollback artifacts; stop after publication for maintainer tests.
+
 ## Workflow and build audit — 2026-12-02
 
 Documentation-only milestone; application baseline remains Preview 28

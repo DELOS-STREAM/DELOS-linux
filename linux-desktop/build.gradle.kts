@@ -63,6 +63,8 @@ dependencies {
     // Keep Linux on the same HTTP implementation and protocol behavior as Android NvHTTP.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("xmlpull:xmlpull:1.1.3.1")
+    // Desktop window-manager requests only; reuse the pinned, cached JNA binding.
+    implementation("net.java.dev.jna:jna-platform:5.6.0")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
@@ -82,6 +84,7 @@ tasks.processResources {
     from("native/moonlight-qt/LICENSE") { into("licenses/upstream/moonlight-qt-6.2.0") }
     from("native/moonlight-qt-delos-worker.patch") { into("licenses/upstream/moonlight-qt-6.2.0") }
     from("native/MOONLIGHT_WORKER_SOURCE.md") { into("licenses/upstream/moonlight-qt-6.2.0") }
+    from("package/linux/JNA_NOTICE.txt") { into("licenses/jna") }
 }
 
 tasks.test {
@@ -101,9 +104,9 @@ val verifyPinnedPreview27Worker = tasks.register("verifyPinnedPreview27Worker") 
         val digest = MessageDigest.getInstance("SHA-256").digest(worker.readBytes())
             .joinToString("") { "%02x".format(it) }
         check(digest == "620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27") {
-            "Preview 28 must reuse the verified Preview 27 Moonlight worker unchanged; got SHA-256 $digest"
+            "Linux previews must reuse the verified Preview 26 Moonlight worker unchanged; got SHA-256 $digest"
         }
-        logger.lifecycle("Verified unchanged Preview 27 Moonlight worker SHA-256: $digest")
+        logger.lifecycle("Verified unchanged Preview 26 Moonlight worker SHA-256: $digest")
     }
 }
 val buildMoonlightQtWorker = tasks.register<Exec>("buildMoonlightQtWorker") {
@@ -218,7 +221,7 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "28"
+val previewVersion = "29"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"

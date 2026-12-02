@@ -34,7 +34,7 @@ repeated downloads. Follow the upstream-review gate before preview compilation.
 | Change | Relevant check |
 | --- | --- |
 | Documentation | `git diff --check`; after staging intended docs, `python3 tools/docs/check_links.py <changed-markdown-paths>` (targets must be tracked). No application build needed. |
-| Settings/window draft | `./linux-desktop/gradlew test --tests '*LinuxDesktopSettingsStoreTest' --tests '*FullscreenRegressionTest'` plus common flags above. The latter class is still uncommitted. |
+| Settings/window draft | `./linux-desktop/gradlew test --tests '*LinuxDesktopSettingsStoreTest' --tests '*FullscreenRegressionTest'` plus common flags above. Includes restart persistence and normal/error handoff. |
 | Launcher | `test --tests '*LauncherTest'` via the same wrapper; then real bundled Java through temporary `usr/bin` symlinks in both extracted packages. |
 | Focus/library layout | `test --tests '*DesktopFocusTest' --tests '*DesktopPreviewTest'` via the wrapper. Rendering fixtures never count as real discovery/gameplay. |
 | Protocol/selection | `test --tests '*LinuxGameStreamTransportTest' --tests '*SelectedApplicationTest' --tests '*MoonlightQtWorkerTest'`; mTLS fixtures establish protocol behavior only. |
@@ -51,7 +51,7 @@ counts, environment and limits in PORTING.md. Parse JUnit XML totals; do not
 infer success from an old report, file existence or a still-running process.
 Fresh-load persistence tests must create a new store/model. Fullscreen tests must
 include normal and error worker returns; fake peer assertions do not prove KWin.
-The draft `linux-desktop/tools/FullscreenSmoke.java` checks compositor state with
+`linux-desktop/tools/FullscreenSmoke.java` checks compositor state with
 a simulated handoff, not real gameplay. Preserve failure output before retrying.
 
 Pending physical acceptance for Preview 29:

@@ -341,26 +341,28 @@ fun main(args: Array<String>) {
         val firstFrameLogged = remember { AtomicBoolean(false) }
         var closeRequest by remember { mutableIntStateOf(0) }
         val desktopSettingsStore = remember { LinuxDesktopSettingsStore() }
-        var fullscreen by remember { mutableStateOf(options.fullscreen) }
-        val state = rememberWindowState(width = options.width.dp, height = options.height.dp,
-            placement = if (fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating)
-        fun setFullscreen(enabled: Boolean) {
-            fullscreen = enabled
-            state.placement = if (enabled) WindowPlacement.Fullscreen else WindowPlacement.Floating
-            val current = desktopSettingsStore.load()
-            desktopSettingsStore.save(current.copy(fullscreen = enabled))
+        val desktopSettings = remember {
+            DesktopSettingsModel(options.streamSettings.copy(fullscreen = options.fullscreen), desktopSettingsStore::save)
         }
+        // KWin owns fullscreen geometry through LinuxWindowMode. Compose/AWT's
+        // simulated fullscreen can leave the Plasma panel and decorations visible.
+        val state = rememberWindowState(width = options.width.dp, height = options.height.dp)
         val firstCompositionLogged = remember { AtomicBoolean(false) }
         val firstDrawStartLogged = remember { AtomicBoolean(false) }
         Window(onCloseRequest = { closeRequest++ }, title = "DELOS 1.3.3 — Linux", state = state,
             icon = painterResource("delos-icon.png"),
             onPreviewKeyEvent = {
-                if (it.key == Key.F11 && it.type == KeyEventType.KeyDown) {
-                    setFullscreen(state.placement != WindowPlacement.Fullscreen)
+                if (it.key == Key.F11) {
+                    if (it.type == KeyEventType.KeyUp) desktopSettings.toggleFullscreen()
                     true
                 } else false
             },
         ) {
+            val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
+            DisposableEffect(windowMode) { onDispose { windowMode.close() } }
+            LaunchedEffect(desktopSettings.settings.fullscreen) {
+                windowMode.setFullscreen(desktopSettings.settings.fullscreen)
+            }
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused,
                 initialKnownHosts = initialKnownHosts, pairedHostAvailable = pairedHostAvailable, discoveryEnabled = true,
                 onComposition = { if (firstCompositionLogged.compareAndSet(false, true)) startupTiming("first Compose composition committed") },
@@ -369,8 +371,8 @@ fun main(args: Array<String>) {
                     firstFrame.complete(Unit)
                     if (firstFrameLogged.compareAndSet(false, true)) startupTiming("first Compose frame callback")
                 },
-                onFullscreenChange = ::setFullscreen,
-                onExternalStreamWindowVisibility = { state.isMinimized = it },
+                desktopSettings = desktopSettings,
+                onExternalStreamWindowVisibility = windowMode::onExternalStreamVisibility,
                 onExit = { exitApplication() },
                 exitRequest = closeRequest)
             LaunchedEffect(Unit) {
@@ -399,7 +401,7 @@ fun main(args: Array<String>) {
 }
 
 @Composable
-fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, onComposition: () -> Unit = {}, onDrawStart: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, pairedHostAvailable: Boolean = false, initialKnownHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost> = emptyList(), discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, onFullscreenChange: (Boolean) -> Unit = {}, onExternalStreamWindowVisibility: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
+fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: () -> Unit = {}, onComposition: () -> Unit = {}, onDrawStart: () -> Unit = {}, initiallyHome: Boolean = options.homePreview, initiallyDevices: Boolean = options.devicesPreview, pairedHostAvailable: Boolean = false, initialKnownHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost> = emptyList(), discoveryEnabled: Boolean = false, discoveredHosts: List<com.limelight.desktop.discovery.LinuxDiscoveredHost>? = null, pairingEnabled: Boolean = discoveredHosts == null, desktopSettings: DesktopSettingsModel = remember { DesktopSettingsModel(options.streamSettings, LinuxDesktopSettingsStore()::save) }, onExternalStreamWindowVisibility: (Boolean) -> Unit = {}, onExit: () -> Unit = {}, exitRequest: Int = 0) {
     var appearance by remember { mutableStateOf(options.appearance) }
     val profileStore = remember { LinuxProfileStore() }
     var profileState by remember {
@@ -412,13 +414,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         appearance = updated
         profileStore.saveAppearance(updated)
     }
-    var streamSettings by remember { mutableStateOf(options.streamSettings) }
-    val streamSettingsStore = remember { LinuxDesktopSettingsStore() }
-    fun updateStreamSettings(updated: LinuxDesktopSettings) {
-        streamSettings = updated
-        streamSettingsStore.save(updated)
-        onFullscreenChange(updated.fullscreen)
-    }
+    val streamSettings = desktopSettings.settings
     val colors = animateDelosColors(delosColors(appearance, null))
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
@@ -462,7 +458,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             System.err.println("[DELOS stream ${java.time.Instant.now()}] stopping Moonlight Qt worker: reason=$reason log=${worker.logFile}")
             streamStopping = true
             screen = DesktopScreen.APPS
-            onExternalStreamWindowVisibility(false)
             SdlController.setStreamingForwarding(false)
             coroutineScope.launch(IO) {
                 runCatching { worker.close() }
@@ -956,6 +951,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                         worker.start(MoonlightQtWorker.Request(host, verifiedApp, certificate, LinuxClientIdentity(), settings))
                                     }
                                     check(moonlightWorkerSession.compareAndSet(null, processSession)) { "A Moonlight worker session is already active" }
+                                    onExternalStreamWindowVisibility(true)
                                     System.err.println("[DELOS stream] bundled native session started; log=${processSession.logFile}")
                                     streamStatus.value = "Connecting to ${host.displayName}…"
                                     val exitCode = withContext(IO) { processSession.waitFor() }
@@ -1190,7 +1186,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onMouseScroll = { amount -> nativeConnection.get()?.sendMouseScroll(amount) },
                 ) else if (showHome) HomePreviewContent(appearance.uiScale / 100f, onBack = { showHome = false }, onUnavailableAction = { showNotice = true })
                 else if (screen == DesktopScreen.SETTINGS) SettingsDesktopContent(
-                    settings = streamSettings, onChange = ::updateStreamSettings,
+                    settings = streamSettings, onChange = desktopSettings::update,
                     appearance = appearance, onAppearanceChange = ::updateAppearance,
                     profiles = profileState.profiles, currentProfileId = profileState.currentId,
                     onSelectProfile = { profile ->

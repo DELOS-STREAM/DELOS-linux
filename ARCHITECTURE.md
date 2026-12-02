@@ -32,10 +32,10 @@ also documents earlier native rendering work; consult its preview context.
 
 ## Preview 29 boundary
 
-The uncommitted draft adds `DesktopSettingsModel.kt`, `LinuxWindowMode.kt` and
+Preview 29 adds `DesktopSettingsModel.kt`, `LinuxWindowMode.kt` and
 `X11Fullscreen.kt`: one saved mode shared by F11/settings/session launch,
 KWin/EWMH requests for the XWayland shell, and restoration after worker exit.
-These are draft components, not part of the published Preview 28 baseline.
-Ownership requirements are in [DECISIONS.md](DECISIONS.md); draft readiness is in
+The compositor and regression evidence is recorded in [PORTING.md](PORTING.md).
+Ownership requirements are in [DECISIONS.md](DECISIONS.md); release readiness is in
 [PROJECT_STATE.md](PROJECT_STATE.md). No streaming-engine change is authorized by
 a shell/window fix.

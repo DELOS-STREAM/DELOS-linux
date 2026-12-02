@@ -1,6 +1,26 @@
 # DELOS Linux 1.3.3 Preview
 
 
+## Preview 29 — fullscreen preferences and installed launchers (2026-12-02)
+
+- F11 and Settings share one saved Display mode. Changing another setting no
+  longer overwrites the F11 choice; the preference survives a fresh launch.
+- The KDE/XWayland shell requests compositor-managed fullscreen and restores
+  the chosen mode after worker exit, including fast failure during minimization.
+- Installed and user-local launcher symlinks resolve the bundled Java runtime.
+- Packages include JNA notices and corresponding DELOS recursive sources are
+  supplied as a separate release asset. The pinned Preview 26 worker is unchanged.
+- Automated settings/launcher tests and virtual KWin assertions cover persistence,
+  fullscreen geometry/decorations, normal handoff and immediate failure return.
+  Exact final suite/package results are recorded in PORTING.md.
+
+Pending physical acceptance: KDE menu and /usr/bin launch on the 4K TV; F11 and
+Settings across restart/reboot; real gameplay disconnect/error return, focus and
+Alt-Tab; Xbox navigation during discovery; audio, pairing/Tailscale, GoldenEye/Cemu
+identity and sustained 1080p60 VA-API/EGL playback. Virtual compositor checks do
+not establish physical gameplay acceptance. Steam Deck, other GPUs/compositors
+and multi-monitor behavior remain untested. Existing feature gaps remain in BUGS.md.
+
 ## Preview 28 — Android interface parity pass (2026-12-01)
 
 Preview 28 follows the Android v1.6.1 interface and settings vocabulary while

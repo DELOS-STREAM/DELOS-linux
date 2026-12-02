@@ -2,11 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
-archive=${1:?Usage: smoke-packaged-runtime.sh PREVIEW_TARBALL}
+archive=${1:?Usage: smoke-packaged-runtime.sh PORTABLE_OR_ARCH_ARCHIVE}
 work=$(mktemp -d "${TMPDIR:-/tmp}/delos-runtime-smoke.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-tar -xzf "$archive" -C "$work"
-app_root=$(find "$work" -mindepth 1 -maxdepth 1 -type d -print -quit)
+tar -xf "$archive" -C "$work"
+if [[ -d "$work/opt/delos-linux-preview" ]]; then
+    app_root="$work/opt/delos-linux-preview"
+    [[ $(readlink "$work/usr/bin/delos-linux-preview") == /opt/delos-linux-preview/bin/delos-linux-preview ]]
+else
+    app_root=$(find "$work" -mindepth 1 -maxdepth 1 -type d -print -quit)
+fi
 [[ -n "$app_root" ]] || { printf 'Archive has no application directory\n' >&2; exit 1; }
 
 runtime="$app_root/lib/runtime"
@@ -33,6 +38,8 @@ if grep -Eq 'pure virtual method called|terminate called without an active excep
     exit 1
 fi
 export XDG_STATE_HOME="$work/state"
+export XDG_CACHE_HOME="$work/cache"
+export XDG_CONFIG_HOME="$work/config"
 root_diagnostics="$app_root/delos-linux-diagnostics.sh"
 root_output=$("$root_diagnostics" --process-builder-smoke 2>&1)
 grep -Fq "application=$launcher" <<<"$root_output"
@@ -47,3 +54,32 @@ if grep -Fq '/bin/bin/delos-linux-preview' <<<"$root_output$bin_output"; then
 fi
 printf 'PASS: packaged Java executable modes and ProcessBuilder child launch verified\n'
 printf 'PASS: app-image-root and installed-bin diagnostic launchers resolved correctly\n'
+
+# Mirror the Arch /usr/bin link without installing or touching the host's /usr.
+mkdir -p "$work/links/usr/bin"
+ln -s "$launcher" "$work/links/usr/bin/delos-linux-preview"
+linked_output=$("$work/links/usr/bin/delos-linux-preview" --process-builder-smoke 2>&1)
+grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$linked_output"
+ln -s "$app_root/bin/delos-linux-diagnostics" "$work/links/usr/bin/delos-linux-diagnostics"
+linked_diagnostics=$("$work/links/usr/bin/delos-linux-diagnostics" --process-builder-smoke 2>&1)
+grep -Fq "application=$launcher" <<<"$linked_diagnostics"
+grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$linked_diagnostics"
+printf 'PASS: usr/bin launcher and diagnostics symlinks resolved the bundled runtime\n'
+path_output=$(cd / && PATH="$work/links/usr/bin:$PATH" delos-linux-preview --process-builder-smoke 2>&1)
+grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$path_output"
+native_output=$(SDL_VIDEODRIVER=dummy "$launcher" --bundle-smoke 2>&1)
+printf '%s\n' "$native_output"
+grep -Fq 'PASS: packaged JNI bridge loaded its adjacent Moonlight core' <<<"$native_output"
+python3 - "$app_root" <<'PY'
+import hashlib, pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+for jar in (root / 'lib/app').glob('*.jar'):
+    with zipfile.ZipFile(jar) as z:
+        name = 'native/linux-x86_64/delos-stream-worker'
+        if name in z.namelist():
+            assert hashlib.sha256(z.read(name)).hexdigest() == '620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27'
+            break
+else:
+    raise AssertionError('Missing packaged streaming worker')
+print('PASS: embedded pinned worker SHA256 and PATH launch')
+PY
