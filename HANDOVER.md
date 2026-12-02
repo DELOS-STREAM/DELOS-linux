@@ -6,6 +6,12 @@ Maintainer explicitly authorized Preview 30. Preview 29 physical acceptance
 remains pending and has not been marked passed. Current state: PROJECT_STATE.md;
 actual commands/results and publication verification: PORTING.md.
 
+Published [Preview 30](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-30)
+at `51bb9c1dd04fe8d7c72de1354f8293baf1131199`. Ten uploaded asset sizes/digests
+and five downloaded sidecars verified. 165 automated tests pass; both extracted
+runtime checks and virtual KWin normal/immediate-error restoration pass. Recursive
+sources verified: 3,468 blobs/modes. Publication details: PORTING.md.
+
 Read [UI comparison and architecture](docs/LINUX_UI_PARITY.md) before further UI
 work. It maps Android HomeScreen/DeviceScreens/SettingsScreen and design constants
 to Linux adapters and lists all remaining differences. LibraryLayout.kt selects

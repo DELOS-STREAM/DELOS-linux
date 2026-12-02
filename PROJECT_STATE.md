@@ -3,7 +3,7 @@
 Updated 2026-12-02 for Preview 30. Continuation: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); defects: [BUGS.md](BUGS.md).
 
-## Preview 30 — Android UI parity increment
+## Preview 30 published — physical acceptance next
 
 Maintainer explicitly authorized Preview 30 after Preview 29 publication.
 [UI comparison](docs/LINUX_UI_PARITY.md) owns the detailed source comparison,
@@ -12,7 +12,11 @@ visual authority. Shared HomeStandard/HomeCompact geometry, CircleRowFit host
 constants, full-row settings focus and retained progressive artwork improve the
 existing Linux adapters; no separate Linux identity or streaming change.
 
-Release verification/publication evidence is recorded in PORTING.md as completed.
+Published [Preview 30](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-30)
+at `51bb9c1dd04fe8d7c72de1354f8293baf1131199`. All ten asset sizes/digests and
+five downloaded checksum sidecars verified; recursive sources: 3,468 blobs/modes.
+Final automated suite: 165 tests, zero failures/errors/skips; both package runtime
+checks and virtual KWin restoration assertions pass. Evidence: PORTING.md.
 Portable/Arch packages, recursive DELOS source, corresponding pinned worker source,
 comparison PNG archive and relative SHA256 sidecars are required release assets.
 No binary/screenshots are committed. Preserve all earlier rollback packages.

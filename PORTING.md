@@ -1,5 +1,22 @@
 # DELOS native Linux port
 
+## Preview 30 publication verified — 2026-12-02
+
+Published https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-30
+on `51bb9c1dd04fe8d7c72de1354f8293baf1131199`. Official linux-native and
+dereferenced annotated tag matched that commit at publication verification.
+GitHub API confirms draft=false, prerelease=true, ten assets uploaded; every
+asset size and SHA256 digest matches local bytes. Downloaded all five sidecars
+from GitHub and checked against their corresponding archives successfully.
+Recursive DELOS source verification passed for 3,468 committed blobs/modes.
+
+Branch push succeeded. First tag attempt omitted command-local identity and
+failed; retried with `-c user.name=Codex -c user.email=codex@localhost`, no global
+configuration change and no existing tag moved. Release created once with
+`--verify-tag --prerelease`, installation/known-issue notes and ten assets.
+Both package formats and sources plus twelve comparison PNGs are available.
+No physical acceptance claimed; stop development for maintainer tests.
+
 ## Preview 30 UI parity increment — 2026-12-02
 
 Maintainer authorized Preview 30; Preview 29 physical acceptance remains pending.
