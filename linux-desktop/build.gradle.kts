@@ -316,3 +316,6 @@ tasks.register("writeLinuxTarChecksum") {
         }
     }
 }
+
+// Phase 1 backend control plane: plain Java 17, independently compilable without Compose.
+sourceSets.main { java.srcDir("../linux-backend/src/main/java") }

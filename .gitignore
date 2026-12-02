@@ -70,3 +70,5 @@ hs_err_pid*.log
 # the owner's workstation setup notes: local only; the public build guide is docs/BUILDING.md
 /docs/MAC_SETUP.md
 /docs/WINDOWS_SETUP.md
+/linux-backend/build/
+/linux-backend/tools/__pycache__/

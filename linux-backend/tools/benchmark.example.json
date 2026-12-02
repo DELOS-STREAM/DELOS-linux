@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "repeats": 3,
+  "conditions": {
+    "host_label": "REPLACE_WITH_NON_SECRET_LABEL",
+    "scene": "REPLACE_WITH_REPEATABLE_GAME_SCENE",
+    "resolution": "1920x1080", "fps": 60, "codec": "H264",
+    "bitrate_kbps": 20000, "display_hz": 60, "pacing": true, "duration_s": 600
+  },
+  "engines": [
+    {"name": "moonlight-qt", "argv": ["/REPLACE/standard-moonlight-runner"]},
+    {"name": "delos-worker", "argv": ["/REPLACE/private-delos-worker-runner"]},
+    {"name": "backend-v1", "argv": ["/REPLACE/private-backend-client-runner"]}
+  ]
+}

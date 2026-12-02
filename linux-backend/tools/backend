@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+build=${DELOS_BACKEND_BUILD:-"$root/build"}
+mkdir -p "$build/classes"
+exec 9>"$build/build.lock"
+flock -n 9 || exit 75
+mapfile -t sources < <(find "$root/src/main/java" "$root/src/test/java" -name '*.java' -print | sort)
+javac -J-Xmx256m --release 17 -d "$build/classes" "${sources[@]}"
+case "${1:-help}" in
+ test) java -Xmx256m -ea -cp "$build/classes" org.delos.backend.BackendTest ;;
+ *) java -Xmx256m -cp "$build/classes" org.delos.backend.Client "$@" ;;
+esac
