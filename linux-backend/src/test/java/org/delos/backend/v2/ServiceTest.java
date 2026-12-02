@@ -361,6 +361,23 @@ public final class ServiceTest {
         check(get(h.completion()).failures().get(0).code().equals("PROFILE_INVALID"));
       }
     });
+    test("decoded readiness remains independent of presentation", () -> {
+      Fake f = new Fake();
+      f.ready = false;
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("decode-progress")));
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (f.context == null && System.nanoTime() < until) Thread.sleep(5);
+        check(f.context != null);
+        f.context.decodedFrame(true);
+        check(h.snapshot().firstDecodedFrame());
+        check(!h.snapshot().firstPresentationSubmission());
+        check(h.snapshot().state() != State.STREAMING);
+        f.context.decodedFrame(false);
+        check(h.snapshot().firstDecodedFrame());
+        get(h.disconnect("done"));
+      }
+    });
     test("unsupported codec rejected before launch", () -> {
       Fake f = new Fake();
       try (var b = new BackendService(f)) {

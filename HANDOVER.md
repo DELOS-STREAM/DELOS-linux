@@ -17,7 +17,7 @@ ownership. BACKEND-R2 fatal-error regression fixed locally, including retained A
 Worker reuses pinned Moonlight paths and is built under a separate experimental name.
 No video/audio frames enter Java. Host quit/live bitrate and HDR/AV1 remain unsupported.
 
-Final backend checks: 81 pass (60 service/wire/profile/API1, 17 compiled offline native
+Final backend checks: 82 pass (61 service/wire/profile/API1, 17 compiled offline native
 IPC/protocol, four benchmark-tool). Targeted desktop compile/regressions also pass;
 exact counts, package/extraction results and hashes belong in PORTING.md.
 Offline protocol tests do not establish hardware, sound or visible frame output.

@@ -319,6 +319,8 @@ public final class IpcWorkerDriver implements BackendService.Driver {
                                                    : "frames",
                           value.isJsonNull() ? "unavailable" : "native-cumulative"));
               }
+              context.decodedFrame(new java.math.BigInteger(
+                  Wire.string(data, "decodedFrames")).signum() > 0);
               context.statistics(new Statistics(
                   Wire.string(frame, "monotonicNs"), Wire.string(frame, "clockDomain"), metrics));
               Map<String, String> effective = new HashMap<>();

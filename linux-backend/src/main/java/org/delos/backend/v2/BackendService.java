@@ -213,6 +213,14 @@ public final class BackendService implements AutoCloseable {
           handle.event(EventKind.STATE_UPDATED);
       }
     }
+    public void decodedFrame(boolean decoded) {
+      synchronized (handle) {
+        if (!handle.terminal() && decoded && !handle.decoded) {
+          handle.decoded = true;
+          handle.event(EventKind.STATE_UPDATED);
+        }
+      }
+    }
     public void audioReady(Boolean ready) {
       synchronized (handle) {
         if (!handle.terminal() && !Objects.equals(handle.audio, ready)) {
