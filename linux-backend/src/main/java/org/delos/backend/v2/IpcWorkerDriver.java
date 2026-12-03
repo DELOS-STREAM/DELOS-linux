@@ -53,6 +53,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
   public BackendService.Run launch(BackendService.Context context) throws Exception {
     Path root = SessionDirectories.create();
     IpcRun run = new IpcRun(context, root, probe);
+    String startupStage = "worker-launch";
     try {
       Path verifiedWorker = WorkerArtifact.verify(worker);
       var r = context.request();
@@ -100,7 +101,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
       ProcessBuilder builder = new ProcessBuilder(argv)
                                    .directory(root.toFile())
                                    .redirectErrorStream(true)
-                                   .redirectOutput(log.toFile());
+                                   .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()));
       builder.environment().put("DELOS_EXPERIMENTAL_IPC", "1");
       builder.environment().put("DELOS_IPC_PARENT_PID", "" + ProcessHandle.current().pid());
       if (probe)
@@ -125,6 +126,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
       try (var stdin = run.process.getOutputStream()) {
         stdin.write((bootstrap + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
       }
+      startupStage = "ipc-connect";
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       SocketChannel channel = null;
       while (channel == null && System.nanoTime() < deadline && !context.cancelled()
@@ -133,22 +135,27 @@ public final class IpcWorkerDriver implements BackendService.Driver {
         if (channel == null)
           Thread.sleep(5);
       }
-      if (channel == null)
-        throw new java.io.IOException("IPC handshake timeout");
+      if (channel == null) {
+        if (context.cancelled()) throw new InterruptedException("Launch cancelled");
+        if (!run.process.isAlive()) throw new Rejected("WORKER_EXITED", "worker-exit", "Worker exited before IPC connection");
+        throw new Rejected("IPC_CONNECT_TIMEOUT", "ipc-connect", "IPC socket connection timeout");
+      }
+      startupStage = "ipc-authentication";
       var peer = channel.getOption(ExtendedSocketOptions.SO_PEERCRED);
       if (!peer.user().getName().equals(Files.getOwner(root).getName())) {
         channel.close();
-        throw new java.io.IOException("IPC peer mismatch");
+        throw new Rejected("IPC_AUTH_FAILED", "ipc-authentication", "IPC peer mismatch");
       }
       run.channel = new Wire.Channel(channel);
       JsonObject hello = run.channel.read(5000);
       run.validate(hello);
       if (!Wire.string(hello, "type").equals("hello")
           || !Wire.string(hello.getAsJsonObject("payload"), "token").equals(token))
-        throw new java.io.IOException("IPC authentication failed");
+        throw new Rejected("IPC_AUTH_FAILED", "ipc-authentication", "IPC authentication failed");
       run.reader = new Thread(run::readLoop, "delos-worker-ipc");
       run.reader.setDaemon(true);
       run.reader.start();
+      startupStage = "ipc-start";
       var ack = run.call("start",
           Wire.object("appId", r.app().appId(), "uuid", r.app().uuid(), "startupOptions",
               new Gson().toJsonTree(r.options())));
@@ -160,8 +167,9 @@ public final class IpcWorkerDriver implements BackendService.Driver {
       run.diagnostic(failure);
       if (run.process != null) {
         if (!context.cancelled())
-          context.failed(new Failure("START_FAILED", "ipc-handshake", false,
-              "Experimental worker setup failed; inspect private diagnostics"));
+          context.failed(failure instanceof Rejected rejected ? rejected.failure() :
+              new Failure("START_FAILED", startupStage, false,
+                  "Experimental worker setup failed; inspect private diagnostics"));
         run.terminate(true);
         return run;
       }

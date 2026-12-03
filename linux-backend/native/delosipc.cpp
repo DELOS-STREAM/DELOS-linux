@@ -396,6 +396,7 @@ void loop(bool probe) {
   }
 }
 bool bootstrap(bool probe) {
+  DelosIpc::startupStage("stdin-bootstrap");
   QByteArray data;
   auto deadline = Clock::now() + std::chrono::seconds(5);
   while (!data.contains('\n') && data.size() < 4096 &&
@@ -432,6 +433,7 @@ bool bootstrap(bool probe) {
     ::close(fd);
     return false;
   }
+  DelosIpc::startupStage("ipc-connected");
   epoch = Clock::now();
   active = true;
   std::atexit(DelosIpc::shutdown);
@@ -450,10 +452,15 @@ bool bootstrap(bool probe) {
     stopping = true;
     return false;
   }
+  DelosIpc::startupStage("start-accepted");
   return true;
 }
 }  // namespace
 namespace DelosIpc {
+void startupStage(const char* stage) {
+  // Fixed caller-owned labels only: never bootstrap, profile, arguments or tokens.
+  ::dprintf(STDERR_FILENO, "DELOS startup: %s\n", stage);
+}
 bool enabled() { return active.load(); }
 bool ownsGameplay() { return !active.load() || gameplay.load(); }
 void conflict(int currentApp, int requestedApp) {
@@ -465,7 +472,17 @@ void conflict(int currentApp, int requestedApp) {
 }
 bool initialize() {
   if (qgetenv("DELOS_EXPERIMENTAL_IPC") != "1") return true;
-  return bootstrap(false);
+  if (!bootstrap(false)) return false;
+  // Explicit fault injection for startup regression tests; no protocol capability.
+  bool valid = false;
+  int delay = qgetenv("DELOS_IPC_TEST_INIT_DELAY_MS").toInt(&valid);
+  if (valid && delay > 0 && delay <= 10000) {
+    startupStage("test-delayed-initialization");
+    auto end = Clock::now() + std::chrono::milliseconds(delay);
+    while (Clock::now() < end && !stopping.load())
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  return !stopping.load();
 }
 int probe() {
   bool ok = bootstrap(true);

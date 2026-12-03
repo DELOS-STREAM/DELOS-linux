@@ -135,3 +135,26 @@ plane. Add D=API 2 plus experimental IPC worker; do not describe B/D as a pure J
 overhead comparison because D also contains native instrumentation. Optionally
 compare the experimental binary with IPC disabled as another control, using the
 same private profile/options. Record actual negotiated paths and all process costs.
+
+## Phase 2.1 startup ordering (2026-12-03)
+
+Experimental real startup now consumes stdin bootstrap, connects the private Unix
+socket, validates the same-user peer, sends hello and waits for authenticated start
+before platform/EGL detection, SDL, QGuiApplication, profile parsing or host discovery.
+Probe retains its offline path. API 2 and IPC 1 wire contracts are unchanged; no
+handshake deadline increase or authentication bypass. Cancellation before SDL is
+handled by the independent IPC thread and bounded shutdown fallback.
+
+Fixed startup labels go directly to stderr without Qt buffering; experimental
+logging stays in the driver-owned private file instead of redirecting to a separate
+Moonlight log. Java and child use append writes to prevent competing offsets from
+overwriting diagnostics. Socket timeout, premature exit and authentication rejection
+have distinct failure stages. Native session failure remains a separate wire error.
+`DELOS_IPC_TEST_INIT_DELAY_MS` (1–10000) is an explicit native fault injection after
+start acknowledgement, used only by regressions; it emits a fixed test label.
+
+Confirmed defect: real startup placed the handshake behind potentially blocking
+platform initialization, while probes bypassed that work. The exact initializer
+that stalled on the physical machine is not confirmed by the seven-line log.
+Exit 137 after timeout/forced cleanup is not evidence of kernel OOM. Physical
+streaming success remains unverified; next test must retain the private log.

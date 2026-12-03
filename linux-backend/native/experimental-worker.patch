@@ -19,7 +19,7 @@
  #include <QGuiApplication>
  #include <QStyleHints>
  #include <QQmlApplicationEngine>
-@@ -420,6 +425,13 @@
+@@ -420,6 +425,15 @@
  
  int main(int argc, char *argv[])
  {
@@ -30,17 +30,62 @@
 +    }
 +
 +    if (qgetenv("DELOS_IPC_PROBE") == "1") return DelosIpc::probe();
++    if (!DelosIpc::initialize()) return 2;
++    DelosIpc::startupStage("platform-setup");
      SDL_SetMainReady();
  
      // Set the app version for the QCommandLineParser's showVersion() command
-@@ -998,6 +1010,7 @@
+@@ -464,10 +478,12 @@
+     if (IS_UNSPECIFIED_HANDLE(oldConErr))
+ #endif
+     {
++        if (qgetenv("DELOS_EXPERIMENTAL_IPC") != "1") {
+         s_LoggerFile = new QFile(tempDir.filePath(QString("Moonlight-%1.log").arg(QDateTime::currentSecsSinceEpoch())));
+         if (s_LoggerFile->open(QIODevice::WriteOnly | QIODevice::Text)) {
+             QTextStream(stderr) << "Redirecting log output to " << s_LoggerFile->fileName() << Qt::endl;
+             s_LoggerStream.setDevice(s_LoggerFile);
++        }
+         }
+     }
+ #endif
+@@ -574,6 +590,7 @@
+ #endif
+     }
+ 
++    DelosIpc::startupStage("display-egl-detection");
+     bool forceGles;
+     if (!Utils::getEnvironmentVariableOverride("FORCE_QT_GLES", &forceGles)) {
+         forceGles = WMUtils::isRunningNvidiaProprietaryDriverX11() ||
+@@ -669,6 +686,7 @@
+     // The DXVA2 renderer uses Direct3D 9Ex itself directly.
+     SDL_SetHint(SDL_HINT_WINDOWS_USE_D3D9EX, "1");
+ 
++    DelosIpc::startupStage("sdl-initialization");
+     if (SDL_InitSubSystem(SDL_INIT_TIMER) != 0) {
+         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                      "SDL_InitSubSystem(SDL_INIT_TIMER) failed: %s",
+@@ -753,7 +771,9 @@
+         SDL_SetHint("SDL_VIDEO_WAYLAND_MODE_SCALING", "aspect");
+     }
+ 
++    DelosIpc::startupStage("qt-initialization");
+     QGuiApplication app(argc, argv);
++    DelosIpc::startupStage("qt-ready");
+ 
+ #ifdef Q_OS_DARWIN
+     // macOS defaults "Keyboard navigation" to text fields and lists only, which
+@@ -998,9 +1018,11 @@
              StreamingPreferences* preferences = StreamingPreferences::get();
              StreamCommandLineParser streamParser;
              streamParser.parse(app.arguments(), preferences);
-+            if (!DelosIpc::initialize()) return 2;
++            DelosIpc::startupStage("profile-loaded");
              engine.rootContext()->setContextProperty("delosWorkerMode", streamParser.isDelosWorker());
              QString host    = streamParser.getHost();
              QString appName = streamParser.getAppName();
++            DelosIpc::startupStage("host-discovery");
+             auto launcher   = new CliStartStream::Launcher(host, appName, preferences, &app);
+             engine.rootContext()->setContextProperty("launcher", launcher);
+             break;
 --- a/app/cli/startstream.cpp
 +++ b/app/cli/startstream.cpp
 @@ -1,3 +1,5 @@
@@ -49,7 +94,7 @@
  #include "startstream.h"
  #include "backend/computermanager.h"
  #include "backend/computerseeker.h"
-@@ -99,12 +101,38 @@
+@@ -99,12 +101,39 @@
                  int index = getAppIndex();
                  if (-1 != index) {
                      app = m_Computer->appList[index];
@@ -59,6 +104,7 @@
 +                        m_State = StateStartSession;
 +                        m_TimeoutTimer->stop();
 +                        try {
++                            DelosIpc::startupStage("authenticated-app-discovery");
 +                            NvHTTP http(m_Computer);
 +                            const auto authenticatedApps = http.getAppList();
 +                            int matches = 0;
@@ -88,7 +134,7 @@
                          emit q->appQuitRequired(getCurrentAppName());
                      }
                  }
-@@ -128,6 +156,7 @@
+@@ -128,6 +157,7 @@
              break;
          // Occurs when computer or app search timed out
          case Event::Timedout:
@@ -96,7 +142,7 @@
              if (m_State == StateSeekComputer) {
                  m_State = StateFailure;
                  emit q->failed(QObject::tr("Failed to connect to %1").arg(m_ComputerName));
-@@ -142,8 +171,12 @@
+@@ -142,8 +172,12 @@
  
      int getAppIndex() const
      {

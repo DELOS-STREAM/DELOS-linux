@@ -18,7 +18,8 @@ public final class NativeProtocolTest {
     final Process process;
     final SocketChannel socket;
     final Wire.Channel wire;
-    Peer() throws Exception {
+    Peer() throws Exception { this(true); }
+    Peer(boolean probe) throws Exception {
       Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwx------"));
       Path endpoint = root.resolve("socket");
       server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
@@ -27,7 +28,12 @@ public final class NativeProtocolTest {
       var builder = new ProcessBuilder(executable.toString())
                         .redirectErrorStream(true)
                         .redirectOutput(root.resolve("worker.log").toFile());
-      builder.environment().put("DELOS_IPC_PROBE", "1");
+      if (probe) builder.environment().put("DELOS_IPC_PROBE", "1");
+      else {
+        builder.environment().remove("DELOS_IPC_PROBE");
+        builder.environment().put("QT_QPA_PLATFORM", "offscreen");
+        builder.environment().put("DELOS_IPC_TEST_INIT_DELAY_MS", "10000");
+      }
       builder.environment().put("DELOS_EXPERIMENTAL_IPC", "1");
       builder.environment().put("DELOS_IPC_PARENT_PID", "" + ProcessHandle.current().pid());
       process = builder.start();
@@ -94,6 +100,30 @@ public final class NativeProtocolTest {
   }
   public static void main(String[] args) throws Exception {
     executable = Path.of(args[0]).toAbsolutePath();
+    // Real entry path must authenticate before Qt/display/profile work. Delay start
+    // deliberately, then cancel without starting any host or media fixture.
+    try (Peer peer = new Peer(false)) {
+      Thread.sleep(700);
+      if (!peer.process.isAlive()) throw new AssertionError("Initialization ran before start");
+      peer.wire.write(peer.request("disconnect", "cancel-before-start", Wire.object()));
+      if (!peer.process.waitFor(4, TimeUnit.SECONDS)) throw new AssertionError("Cancellation stuck");
+      String log = Files.readString(peer.root.resolve("worker.log"));
+      if (!log.contains("stdin-bootstrap") || !log.contains("ipc-connected") || log.contains("qt-initialization"))
+        throw new AssertionError("Early startup ordering/diagnostics");
+      passed++;
+    }
+    try (Peer peer = new Peer(false)) {
+      peer.wire.write(peer.request("start", "real-start", Wire.object("appId", 42)));
+      if (!Wire.string(peer.result().getAsJsonObject("payload"), "status").equals("APPLIED"))
+        throw new AssertionError("Real start rejected");
+      Thread.sleep(300);
+      peer.wire.write(peer.request("disconnect", "cancel-delayed", Wire.object()));
+      if (!peer.process.waitFor(4, TimeUnit.SECONDS)) throw new AssertionError("Delayed init cancellation stuck");
+      String log = Files.readString(peer.root.resolve("worker.log"));
+      if (!log.contains("test-delayed-initialization") || log.contains("qt-initialization"))
+        throw new AssertionError("Delay/cancel ordering");
+      passed++;
+    }
     try (Peer peer = new Peer()) {
       JsonObject start = peer.request("start", "one", Wire.object("appId", 42));
       peer.wire.write(start);

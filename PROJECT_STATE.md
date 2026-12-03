@@ -1,6 +1,6 @@
 # Current Linux project state
 
-Updated 2026-12-02 for local backend Phase 2 implementation; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
+Updated 2026-12-03 for local backend Phase 2.1 startup reliability; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
 ## Backend Phase 2 — local experimental implementation

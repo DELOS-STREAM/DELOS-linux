@@ -1,3 +1,14 @@
+## BACKEND-R3 — real startup times out before IPC (Phase 2.1)
+
+Physical 520a9e398: offline probe passes, real 1080p60 H264 fails before hello
+with five-second socket timeout and eventual exit 137. No matching kernel OOM
+reported. Real initialization previously ran platform/EGL, SDL and Qt before IPC;
+probe skipped them. Move authenticated bootstrap ahead of platform work; retain
+five-second deadline and authentication. Separate log redirection and competing
+write offsets hid diagnostics. Fixed early stage labels and append logging added.
+Exact physical blocking call and streaming acceptance remain pending. Do not retry
+by merely increasing the timeout. Current design: [implementation](docs/backend/PHASE2_IMPLEMENTATION.md).
+
 # Linux port bug status
 
 ## Local backend branch — Phase 2 implementation

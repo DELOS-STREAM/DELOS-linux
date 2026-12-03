@@ -9,6 +9,7 @@ bool enabled();
 bool ownsGameplay();
 void conflict(int currentApp, int requestedApp);
 bool initialize();
+void startupStage(const char* stage);
 int probe();
 int appId();
 void connected();

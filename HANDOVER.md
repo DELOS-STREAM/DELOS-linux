@@ -1,3 +1,21 @@
+# Phase 2.1 handover — 2026-12-03
+
+Local backend/phase1-interface only. Physical 520a9e398 real stream failed before
+IPC; all earlier discovery/profile/probe passes remain maintainer-reported.
+Authenticated bootstrap now precedes platform/EGL/SDL/Qt and profile/discovery.
+Fixed sanitized startup labels, private unified append diagnostics and distinct
+connect/exit/authentication failures. API 2/IPC 1 and Compose contract preserved.
+Exact physical blocking initializer remains unconfirmed; no physical stream passed.
+
+Backend tests: 61 Java + four tool + 19 compiled-native checks pass, including real
+non-probe delayed-start and delayed-initialization cancellation. One native run
+transiently timed out before markers; rerun passed, retained in session evidence.
+Desktop full suite and final package results: see latest PORTING entry.
+Original checkout untouched; both protected worker hashes verified unchanged.
+Next: test new portable on physical KDE using existing private paired profile;
+retain private diagnostics and require moving video/audio/input before acceptance.
+No push/publication/install. Earlier Phase 2 evidence follows for provenance.
+
 # Linux backend handover
 
 ## 2026-12-02 — API 2 Phase 2 experimental implementation
