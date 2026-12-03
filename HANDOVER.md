@@ -10,7 +10,9 @@ Exact physical blocking initializer remains unconfirmed; no physical stream pass
 Backend tests: 61 Java + four tool + 19 compiled-native checks pass, including real
 non-probe delayed-start and delayed-initialization cancellation. One native run
 transiently timed out before markers; rerun passed, retained in session evidence.
-Desktop full suite and final package results: see latest PORTING entry.
+Desktop full suite: 173 pass, zero failures/errors/skips. Local de2579fdf portable,
+Arch, corresponding source archives/sidecars and extracted verification pass;
+see latest PORTING entry for names/hashes. No physical streaming success claimed.
 Original checkout untouched; both protected worker hashes verified unchanged.
 Next: test new portable on physical KDE using existing private paired profile;
 retain private diagnostics and require moving video/audio/input before acceptance.

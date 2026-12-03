@@ -1,5 +1,64 @@
 # DELOS native Linux port
 
+## Phase 2.1 local startup reliability — 2026-12-03
+
+Source/package commit: de2579fdf, backend/phase1-interface. No push, tag,
+publication, installation or GUI change. Supersedes 520a9e398 for the next physical
+backend test; older packages retained. [Design](docs/backend/PHASE2_IMPLEMENTATION.md)
+and [exact physical commands](docs/backend/PHASE21_PHYSICAL_TEST.md).
+
+Maintainer physical evidence: portable/capabilities, three-second probe, existing
+Sunshine certificate authentication, authenticated app discovery and private paired
+profile preparation PASS; real 1080p60 H264 Desktop FAIL before socket connection,
+START_FAILED/ipc-handshake, eventual exit 137, about nine seconds. No matching
+kernel OOM/segfault reported. Confirmed architectural cause: real path bootstrapped
+IPC after platform/EGL/SDL/Qt initialization, while probe bootstrapped immediately.
+Exact physical blocking call cannot be established from prior seven-line diagnostics.
+Move authenticated IPC before those initializers; preserve five-second timeout,
+peer/token validation and API 2/IPC 1 contract. Early fixed stderr stage labels,
+experimental unified logs and append writes address hidden/overwritten diagnostics.
+Socket timeout, premature exit, auth and start-command failures are distinguished.
+
+Validation (actual):
+
+- tools/backend test: 61 Java checks pass; Python unittest discovery: four pass.
+- tools/backend native-test: eight IPC + eleven parser/startup checks pass. Two new
+  cases use real non-probe entry: delayed start/cancel before Qt and authenticated
+  start with explicit 10s initialization fault injection, then bounded cancellation.
+- First native invocation failed with a pre-marker timeout; subsequent two runs
+  pass, including final build and packaged stripped worker. No timeout was increased.
+  Restricted socket execution also required running checks with local socket access.
+- Full desktop `./linux-desktop/gradlew test --offline --console=plain --no-daemon
+  --max-workers=1 -x configureMoonlightCore -x buildMoonlightCore
+  -x configureSdlController -x buildNativeAdapters -x sdlVideoSmoke`: 173 tests,
+  36 suites, zero failures/errors/skips; BUILD SUCCESSFUL in 5m20s. Reused copied
+  existing Gradle distribution/cache after missing distribution and restricted
+  network/socket attempts; no dependency/system installation.
+- Incremental experimental build uses make -j1 and existing objects. Final worker
+  unstripped SHA256 8ea0640941379a72b2a9bb365ea65e4c8bf2897dc975d64a1c3d8a71582e6732.
+- All 21 original dirty paths match /tmp/delos-phase2-original-before.json; both
+  protected workers retain 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27.
+
+Artifacts in linux-backend/build/distributions:
+
+- delos-backend-experimental-api2-de2579fdf-x86_64.tar.gz
+- delos-backend-experimental-0.2.r1796281851.de2579fdf-1-x86_64.pkg.tar.zst
+- delos-backend-experimental-api2-de2579fdf-x86_64-backend-source.tar.gz
+- delos-backend-experimental-api2-de2579fdf-x86_64-worker-source.tar.gz
+
+All four relative SHA256 sidecars verify. Portable hash:
+162acf58125db7a301c65d4ca5e5f2d38f4ebf95a0fb4a9e13a850adaaf8f8cb.
+Arch hash: 95d7e55c073d719592fad6f8ee84c3e7b04c6a8dcaf2f551fc7daca4b73456aa.
+Extracted verification /tmp/verify-delos-phase21.py: capabilities/help, direct,
+absolute/relative/PATH symlinks, portable/Arch offline probes, identical worker,
+19 stripped-worker regressions, backend and recursive worker source byte comparisons,
+licenses/Gson sources and packaged documentation links PASS. Extraction retained
+at /tmp/delos-package-check-k8i182n0. Logs in ignored build/phase21-*.log.
+
+Pending: physical KDE Wayland stream, moving video/hardware decoding, audio/input,
+repeat normal/error cleanup. No physical streaming success or performance claim.
+
+
 
 
 ## API 2 final local packages and preservation — 2026-12-02
