@@ -130,6 +130,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
     val frame = renderer.frame.collectAsState()
     val arrival = renderer.arrival.progress.collectAsState()
+    val copy = renderer.copyRequested.collectAsState()
     val pacer = remember(renderer) {
         WindowFramePacer(renderer) { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=${renderer.sessionId}] $it") }
     }
@@ -146,6 +147,7 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
     Spacer(modifier.drawBehind {
         frame.value // a new frame redraws this layer
         arrival.value // and so does each step of the launch arrival
+        copy.value // and a screenshot's copy, which a still picture would otherwise never get
         val current = renderer.frame.value ?: return@drawBehind // the newest one, even if the state has not caught up with it yet
         // The window draws the stream now: from here its frames are paced for it
         pacer.attach()

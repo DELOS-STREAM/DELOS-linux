@@ -26,6 +26,7 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.Surface
 import org.jetbrains.skia.SurfaceOrigin
 
 /** Where a decoded picture is. */
@@ -421,9 +422,12 @@ class FfmpegVideoRenderer(
 
     /**
      * Draws [frame] into [destination] on [canvas], on the drawing thread, through the launch arrival while it runs. Returns whether
-     * it drew.
+     * it drew. A copy asked for with [copyNextPicture] is taken once the frame is drawn.
      */
-    fun drawFrame(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean {
+    fun drawFrame(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean =
+        drawPosed(canvas, frame, destination).also { if (it) deliverCopies(frame, destination) }
+
+    private fun drawPosed(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean {
         if (arrival.active) {
             if (arrival.draw(canvas, frame.width, frame.height, destination, gpuContext()) { target, area -> drawPicture(target, frame, area) }) return true
             // A failed arrival leaves the plain picture (Android keeps the live game when the effect's GPU path fails)
@@ -431,6 +435,45 @@ class FfmpegVideoRenderer(
         }
         return drawPicture(canvas, frame, destination).also { if (it) arrival.drewPlainly() }
     }
+
+    private val copyRequests = java.util.concurrent.ConcurrentLinkedQueue<(Bitmap?, Rect) -> Unit>()
+    private val mutableCopyRequests = MutableStateFlow(0)
+
+    /** Changes when a copy is asked for: the video's layer redraws, as a still picture brings no new frame that would. */
+    val copyRequested: StateFlow<Int> = mutableCopyRequests
+
+    /**
+     * Copies the picture at its next draw (the screenshot; Android's PixelCopy of the video surface): [onCopied] gets the picture at
+     * the stream's own size in 8-bit colour, null when it could not be copied, and where it was drawn; on the drawing thread.
+     */
+    fun copyNextPicture(onCopied: (Bitmap?, Rect) -> Unit) {
+        copyRequests.add(onCopied)
+        mutableCopyRequests.value++
+    }
+
+    private fun deliverCopies(frame: PresentedVideoFrame, destination: Rect) {
+        while (true) {
+            val request = copyRequests.poll() ?: return
+            request(copyPicture(frame), destination)
+        }
+    }
+
+    /** The picture drawn plainly into a surface of its own size (the window's GL, else CPU memory) and read back. */
+    private fun copyPicture(frame: PresentedVideoFrame): Bitmap? = runCatching {
+        val info = ImageInfo.makeN32Premul(frame.width, frame.height)
+        val context = gpuContext()
+        val surface = if (context != null) Surface.makeRenderTarget(context, false, info) else Surface.makeRaster(info)
+        surface.use {
+            if (!drawPicture(it.canvas, frame, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()))) return@runCatching null
+            val bitmap = Bitmap()
+            if (!bitmap.allocPixels(info) || !it.readPixels(bitmap, 0, 0)) {
+                bitmap.close()
+                return@runCatching null
+            }
+            bitmap.setImmutable()
+            bitmap
+        }
+    }.onFailure { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] The picture could not be copied: ${it.message ?: it}") }.getOrNull()
 
     private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
         is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)

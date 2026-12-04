@@ -396,8 +396,9 @@ internal class NativeStream(
     /** A desktop has its own keyboard: there is no on-screen keyboard to show (the menu hides the tile where it can). */
     override fun toggleKeyboard() = Unit
 
-    /** Screenshots are not wired on Linux yet: the menu reports the failure with its usual toast. */
-    override fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit) = onResult(false)
+    /** Saves the stream picture (DelosStreamActivity.captureScreenshot): the video only, into Pictures/DELOS ([StreamScreenshot]). */
+    override fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit) =
+        StreamScreenshot.capture(renderer, onPicture, onResult)
 
     override fun sendClipboard(force: Boolean): Boolean = false
     override fun getClipboard(delay: Int): Boolean = false
