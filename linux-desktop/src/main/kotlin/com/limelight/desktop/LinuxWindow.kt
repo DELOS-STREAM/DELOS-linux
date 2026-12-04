@@ -112,7 +112,13 @@ fun runLinuxShell(args: Array<String>) {
     com.limelight.desktop.nativeapi.TrailerNative.register()
     // The stream core's JNI (MoonBridge): the shell reads it before any stream (PreferenceConfiguration, the stream settings), so it
     // is loaded before the shell, as Android loads moonlight-core with the app
-    if (!com.limelight.desktop.nativeapi.NativeMoonlightCore.load()) {
+    if (com.limelight.desktop.nativeapi.NativeMoonlightCore.load()) {
+        // The settings offer Force HEVC / Force AV1 only where this computer decodes them (Android: the decoder list)
+        com.limelight.shell.settings.DesktopDecoders.hevc =
+            com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_H265)
+        com.limelight.shell.settings.DesktopDecoders.av1 =
+            com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
+    } else {
         com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
     }
     application {
