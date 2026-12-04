@@ -429,11 +429,13 @@ internal class NativeStream(
         val rtt = runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
         // The first call only sets the window's start: there is no rate yet (unavailable, not zero)
         val window = statsWindow.next(System.nanoTime(), counters.delivered, counters.composeDrawCallbacks, video) ?: return
-        val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
+        val stages = renderer.latency.summarize()
+        val latency = stages.stage(LatencyStages.AVAILABLE_TO_DRAW)
         val onePercentLow = renderer.drawnFrameTimes.onePercentLowFps()
         val rttMs = if (rtt < 0) 0 else (rtt shr 32).toInt()
         val rttVarianceMs = if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt()
-        recordAb(window, latency, onePercentLow, rttMs, rttVarianceMs, video.lostFrames + (counters.delivered - counters.composeDrawCallbacks))
+        recordAb(window, latency, stages.stage(LatencyStages.DRAW), onePercentLow, rttMs, rttVarianceMs,
+            video.lostFrames + (counters.delivered - counters.composeDrawCallbacks))
         stats?.update(StreamStats(
             frame.width, frame.height, prefConfig.fps,
             window.incomingFps, window.renderingFps, codecName(renderer.videoFormat), false, renderer.decoderStatus.value, null,
@@ -451,7 +453,8 @@ internal class NativeStream(
     @Volatile private var abStartedNanos = 0L
     @Volatile private var abDrops = 0L
 
-    private fun recordAb(window: StatsWindow.Window, latency: com.limelight.binding.video.StageSummary?, onePercentLow: Float,
+    private fun recordAb(window: StatsWindow.Window, latency: com.limelight.binding.video.StageSummary?,
+                         draw: com.limelight.binding.video.StageSummary?, onePercentLow: Float,
                          rttMs: Int, rttVarianceMs: Int, drops: Long) {
         if (abStartedNanos == 0L) {
             abStartedNanos = System.nanoTime()
@@ -467,11 +470,13 @@ internal class NativeStream(
         window.decodeMs?.let { values["decodeMs"] = it.toDouble() }
         // The engine's own step after decoding (GPU conversion or CPU plane copy), which Moonlight Qt's decoding time has no part of
         window.handOffMs?.let { values["handOffMs"] = it.toDouble() }
-        // The engine's frame wait: a decoded frame until the window drew it (avail->draw)
+        // The engine's frame wait: a decoded frame until the window began drawing it (avail->draw), Moonlight Qt's frame queue delay
         if (latency != null) {
             values["frameWaitMs"] = latency.avgMs.toDouble()
             values["frameWaitP95Ms"] = latency.p95Ms.toDouble()
         }
+        // The draw until the window's swap returned, Moonlight Qt's rendering time (its GPU wait for the frame is in it, as is ours)
+        if (draw != null) values["renderMs"] = draw.avgMs.toDouble()
         window.lossPercent?.let { values["lossPct"] = it.toDouble() }
         if (rttMs > 0) {
             values["rttMs"] = rttMs.toDouble()

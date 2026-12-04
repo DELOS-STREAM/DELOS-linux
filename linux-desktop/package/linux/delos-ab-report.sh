@@ -66,8 +66,9 @@ side_by_side() {
             printf "%-18s %14s %14s %14s %14s\n", k, show("native", k ".avg"), show("native", k ".worst"), show("worker", k ".avg"), show("worker", k ".worst")
         }
         print "\nfps: higher is better (worst = lowest sample); the rest: lower is better (worst = highest sample)."
-        print "native frameWait = decoded frame until DELOS drew it; worker frameWait = Moonlight Qt frame queue delay,"
-        print "worker renderMs = Moonlight Qt rendering time incl. V-sync. cpuPct = % of one core (native: the DELOS"
+        print "native frameWait = decoded frame until DELOS began drawing it; worker frameWait = Moonlight Qt frame queue delay,"
+        print "renderMs = draw until the swap returned (native: DELOS window frame; worker: Moonlight Qt rendering time incl."
+        print "V-sync). cpuPct = % of one core (native: the DELOS"
         print "process; worker: the Moonlight Qt process)."
     }
     '

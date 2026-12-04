@@ -234,6 +234,16 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildNativeAdapters)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
 }
+// The video pacing in a real window on the desktop (DELOS-STREAM/DELOS-linux#6): a synthetic clip, no host. Not part of `test`.
+tasks.register<JavaExec>("windowPacingSmoke") {
+    dependsOn(buildNativeAdapters, tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "com.limelight.desktop.streaming.WindowPacingSmokeKt"
+    args(providers.gradleProperty("smokeSeconds").getOrElse("10"), providers.gradleProperty("smokeDecoder").getOrElse("hardware"),
+        providers.gradleProperty("smokeFps").getOrElse("90"), providers.gradleProperty("smokeJitterMs").getOrElse("0"))
+    systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
+    providers.gradleProperty("smokeJvmArgs").orNull?.let { jvmArgs(it.split(' ')) }
+}
 
 compose.desktop {
     application {

@@ -147,12 +147,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
     renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame?, mode: PreferenceConfiguration.ScaleMode,
 ) {
     if (frame == null) return
+    val drawStart = System.nanoTime()
     val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
     renderer.beginComposeDraw(frame)
     try {
         var drawn = false
         drawIntoCanvas { drawn = renderer.drawFrame(it.nativeCanvas, frame, Rect.makeXYWH(area.left, area.top, area.width, area.height)) }
-        if (drawn) renderer.recordComposeDraw(frame)
+        if (drawn) renderer.recordComposeDraw(frame, drawStart)
     } finally {
         renderer.endComposeDraw(frame)
     }

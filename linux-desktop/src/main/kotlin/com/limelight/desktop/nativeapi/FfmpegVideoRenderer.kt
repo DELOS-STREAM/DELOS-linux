@@ -400,7 +400,8 @@ class FfmpegVideoRenderer(
         return held
     }
 
-    fun recordComposeDraw(frame: PresentedVideoFrame) {
+    /** [frame] was drawn; its draw began at [drawStartNanos] (System.nanoTime). */
+    fun recordComposeDraw(frame: PresentedVideoFrame, drawStartNanos: Long = System.nanoTime()) {
         while (true) {
             val previous = lastDrawnPresentation.get()
             if (frame.presentationId <= previous) return
@@ -412,7 +413,14 @@ class FfmpegVideoRenderer(
                 val now = System.nanoTime()
                 composeDrawTimes.addLast(now)
                 drawnFrameTimes.add(now)
-                if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, now - frame.availableNanos)
+                // The frame wait: decoded and handed over until the window began drawing it (Moonlight Qt's frame queue delay)
+                if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, drawStartNanos - frame.availableNanos)
+                // The window's frame ends with its swap, after this draw: the next turn of the UI thread is after it
+                if (EventQueue.isDispatchThread()) EventQueue.invokeLater {
+                    val swapped = System.nanoTime()
+                    latency.record(LatencyStages.DRAW, swapped - drawStartNanos)
+                    drawTrace?.invoke(frame, drawStartNanos, swapped)
+                }
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
@@ -517,6 +525,9 @@ class FfmpegVideoRenderer(
 
     /** Frame available to drawn, over the stream's last window: the statistics panel's render latency on Linux (a draw, not the display's present). */
     val latency = LatencyStages()
+
+    /** Each drawn frame with its draw start and the time its window frame (draw and swap) ended; for the pacing smoke's trace. */
+    @Volatile internal var drawTrace: ((PresentedVideoFrame, Long, Long) -> Unit)? = null
 
     /** The drawn frames' times, for the panel's 1 % low. */
     val drawnFrameTimes = FrameTimes()
