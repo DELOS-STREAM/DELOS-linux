@@ -19,4 +19,11 @@ class LinuxInputTest {
         assertSame(owner, LinuxInput.keyTarget(owner, windowFocused = true, recent = JPanel()))
         assertNull("Another window has the focus", LinuxInput.keyTarget(owner = null, windowFocused = false, recent = JPanel()))
     }
+
+    @Test fun aPointerStandingStillIsNoInput() {
+        val moves = com.limelight.desktop.input.PointerMoves()
+        org.junit.Assert.assertFalse("The window appeared under the pointer", moves.moved(400, 300))
+        org.junit.Assert.assertFalse("A resize reported the same place", moves.moved(400, 300))
+        org.junit.Assert.assertTrue("The player moved the mouse", moves.moved(401, 300))
+    }
 }

@@ -41,6 +41,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private var composeTouch: ComposeTouch? = null
     private val sequences = TouchSequences()
     private val touchClock = TouchClock()
+    private val pointerMoves = PointerMoves()
     /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
     private val windowChanged = object : java.awt.event.ComponentAdapter() {
         override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
@@ -158,6 +159,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             event.id == MouseEvent.MOUSE_DRAGGED -> MotionEvent.ACTION_MOVE
             else -> return
         }
+        if (action == MotionEvent.ACTION_HOVER_MOVE && !pointerMoves.moved(event.xOnScreen, event.yOnScreen)) return
         // A finger's touches never come here: DELOS's window takes them from X as touches (onTouch)
         shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),
             touch = action == MotionEvent.ACTION_DOWN)
@@ -306,5 +308,23 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
          */
         internal fun keyTarget(owner: Component?, windowFocused: Boolean, recent: Component?): Component? =
             owner ?: recent?.takeIf { windowFocused }
+    }
+}
+
+/**
+ * Whether a pointer "move" moved the pointer: X and AWT also report one where it stood still (the window appearing or resizing under it,
+ * the cursor turning), and that is no input of the player's: DELOS must keep showing the pad's buttons on a Steam Deck nobody touched.
+ * The first move only notes where the pointer is.
+ */
+internal class PointerMoves {
+    private var x = Int.MIN_VALUE
+    private var y = Int.MIN_VALUE
+
+    fun moved(screenX: Int, screenY: Int): Boolean {
+        val first = x == Int.MIN_VALUE
+        val moved = screenX != x || screenY != y
+        x = screenX
+        y = screenY
+        return moved && !first
     }
 }
