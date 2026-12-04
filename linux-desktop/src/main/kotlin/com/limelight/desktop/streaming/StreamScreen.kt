@@ -31,24 +31,71 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.PresentedVideoFrame
 import com.limelight.desktop.nativeapi.WindowFramePacer
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.platform.LocalActivity
+import com.limelight.shell.platform.LocalBackDispatcher
+import com.limelight.shell.platform.LocalConfiguration
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.LocalShellText
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Rect
 import java.awt.event.MouseEvent
 import kotlin.math.roundToInt
 
 /**
- * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the video, zoomed and blurred
- * as the stream's exit and menu ask ([NativeStream.videoScale], [NativeStream.videoBlur]), and above it the stream's overlays (the
- * loader, the stream menu, the statistics, the exit portal and the toasts, [NativeStream.Overlays]).
+ * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window). An SDR stream: its
+ * [StreamLayer]. An HDR stream: black, while the HDR stream window over it shows the video and the very same [StreamLayer], composed
+ * off screen with this window's composition locals ([HdrOverlayScene]). Until the stream knows which (an HDR stream opens its window
+ * first) the screen stays black, so the loader never starts twice.
  */
 @Composable
 internal fun StreamScreen(stream: NativeStream) {
+    when (stream.canvas) {
+        StreamCanvas.DELOS_WINDOW -> StreamLayer(stream, hdr = false)
+        StreamCanvas.HDR_WINDOW -> HdrStreamLayer(stream)
+        null -> Box(Modifier.fillMaxSize().background(Color.Black))
+    }
+}
+
+/** The HDR stream's interface scene, with this window's composition locals and density; this window itself shows black. */
+@Composable
+private fun HdrStreamLayer(stream: NativeStream) {
+    val window = stream.hdrStreamWindow
+    Box(Modifier.fillMaxSize().background(Color.Black))
+    if (window == null) return
+    // The locals the shell gives its stream screen (LinuxShell.Content) and the window's lifecycle, as the scene's content needs them
+    val locals = arrayOf(
+        LocalContext provides LocalContext.current,
+        LocalActivity provides LocalActivity.current,
+        LocalShellText provides LocalShellText.current,
+        LocalBackDispatcher provides LocalBackDispatcher.current,
+        LocalConfiguration provides LocalConfiguration.current,
+        LocalViewConfiguration provides LocalViewConfiguration.current,
+        LocalLifecycleOwner provides LocalLifecycleOwner.current,
+    )
+    val density = LocalDensity.current
+    DisposableEffect(stream, window) {
+        val scene = HdrOverlayScene(stream, window, locals, density, stream.displayWidth())
+        onDispose { scene.close() }
+    }
+}
+
+/**
+ * A stream's own screen: the video, zoomed and blurred as the stream's exit and menu ask ([NativeStream.videoScale],
+ * [NativeStream.videoBlur]), and above it the stream's overlays (the loader, the stream menu, the statistics, the exit portal and the
+ * toasts, [NativeStream.Overlays]). [hdr]: composed for the HDR stream window, which draws the video, its zoom and its blur itself;
+ * here only the video's pointer remains, over a transparent picture.
+ */
+@Composable
+internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
     // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
     LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.menuChanged(it) } }
     LaunchedEffect(stream) {
@@ -57,21 +104,15 @@ internal fun StreamScreen(stream: NativeStream) {
             stream.updateStats()
         }
     }
-    // The HDR stream window (an HDR stream) shows exactly while nothing of the stream's interface is on screen here
-    LaunchedEffect(stream) {
-        while (true) {
-            stream.syncHdrWindow()
-            delay(HDR_SYNC_MS)
-        }
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        StreamVideo(stream, Modifier.fillMaxSize().graphicsLayer {
+    Box(if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Color.Black)) {
+        val video = if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().graphicsLayer {
             val scale = stream.videoScale.value
             scaleX = scale
             scaleY = scale
             val blur = stream.videoBlur
             renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
-        })
+        }
+        StreamVideo(stream, video, hdr)
         stream.Overlays()
     }
 }
@@ -79,10 +120,10 @@ internal fun StreamScreen(stream: NativeStream) {
 /**
  * The video and its pointer: what the mouse and a finger do over it goes to the PC ([StreamInput]): absolute positions on the
  * picture, or relative motion while the mouse is captured (the pointer is warped back to the middle and hidden); a finger is the
- * left button where it touches.
+ * left button where it touches. [hdr]: the HDR stream window draws the picture and captures the mouse itself; only the pointer is here.
  */
 @Composable
-private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
+private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) {
     val renderer = stream.renderer
     val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
     val input = stream.input
@@ -100,7 +141,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull() ?: continue
-                    val current = renderer.frame.value
+                    // The picture's size: the frame the window drew, or the HDR stream window's
+                    val current = if (hdr) stream.hdrStreamWindow?.pictureSize() else renderer.frame.value?.let { IntSize(it.width, it.height) }
                     val awt = event.nativeEvent as? MouseEvent
                     val touch = change.type == PointerType.Touch
                     // The swipe up that opens the menu sees a finger first (DelosStreamActivity.dispatchTouchEvent); what it takes stays here
@@ -128,7 +170,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                         }
                         PointerEventType.Move, PointerEventType.Enter -> when {
                             current == null -> Unit
-                            input.captured && !touch && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
+                            input.captured && !touch && awt != null && !hdr -> warp.moved(change.position, size, origin, density, awt, input)
                             else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
                         }
                     }
@@ -136,7 +178,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                 }
             }
         }) {
-        StreamFrames(renderer, mode, Modifier.fillMaxSize())
+        if (!hdr) StreamFrames(renderer, mode, Modifier.fillMaxSize())
     }
 }
 
@@ -228,6 +270,3 @@ private fun blankCursor(): java.awt.Cursor = java.awt.Toolkit.getDefaultToolkit(
 )
 
 private const val STATS_INTERVAL_MS = 1000L
-
-/** How often the HDR stream window follows the stream's state (two frames at 60 Hz: the menu covers its own opening). */
-private const val HDR_SYNC_MS = 33L

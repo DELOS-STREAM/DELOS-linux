@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.limelight.desktop.streaming.NativeStream
+import com.limelight.desktop.streaming.StreamWindowHost
 import com.limelight.diag.DiagLog
 import com.limelight.shell.StreamOutcome
 import com.limelight.shell.StreamSession
@@ -27,6 +28,16 @@ class LinuxStreams(private val app: Context) {
      */
     @Volatile var windowKey: ((code: Int, location: Int, down: Boolean, modifiersEx: Int) -> Unit)? = null
 
+    /** The DELOS window (LinuxInput): an HDR stream's window opens on its display. */
+    @Volatile var window: java.awt.Window? = null
+
+    private val host = object : StreamWindowHost {
+        override val window: java.awt.Window? get() = this@LinuxStreams.window
+        override fun key(code: Int, location: Int, down: Boolean, modifiersEx: Int) {
+            windowKey?.invoke(code, location, down, modifiersEx)
+        }
+    }
+
     /** Starts the stream [intent] asks for; a request while one runs is ignored (Android's stream activity is single-top). */
     fun start(intent: Intent) {
         if (StreamSession.instance != null) {
@@ -34,7 +45,7 @@ class LinuxStreams(private val app: Context) {
             return
         }
         // The core bridge loads at startup (runLinuxShell); a bridge that did not load fails the stream's start on the result screen
-        val stream = NativeStream(app, intent, windowKey = { code, location, down, modifiers -> windowKey?.invoke(code, location, down, modifiers) }) { ended ->
+        val stream = NativeStream(app, intent, host = host) { ended ->
             if (StreamSession.instance === ended) StreamSession.instance = null
             if (active === ended) active = null
         }

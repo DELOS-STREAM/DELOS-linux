@@ -18,6 +18,8 @@ extern "C" {
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
+#include <algorithm>
 
 namespace {
 constexpr int kWidth = 256;
@@ -101,7 +103,11 @@ bool offscreen(const char* name, const AVFrame* frame, const DelosHdrMetadata& m
     return result >= 0;
 }
 
-/** Shows [frame] in the stream window for two seconds; false when the window opened with HDR10 and did not present it in PQ. */
+/**
+ * Shows [frame] in the stream window for two seconds, the second one under a translucent interface band and with the menu's blur;
+ * false when the window opened with HDR10 and did not present it in PQ. This program's main thread is SDL's owner: it pumps the
+ * events and makes every window call.
+ */
 bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
     if (std::getenv("WAYLAND_DISPLAY") == nullptr && std::getenv("DISPLAY") == nullptr) {
         std::printf("[hdr smoke] window: SKIP no window system in this session\n");
@@ -114,23 +120,44 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
         std::printf("[hdr smoke] window: SKIP no HDR10 swapchain here: %s\n", report);
         return true;
     }
-    if (!api->start(kWidth, kHeight, 60, 0)) {
-        std::printf("[hdr smoke] window: FAIL the stream window did not open (%s)\n", report);
+    char opened[256]{};
+    if (!api->openWindow(kWidth, kHeight, nullptr, opened, sizeof(opened)) || !api->start(60, 0)) {
+        std::printf("[hdr smoke] window: FAIL the stream window did not open (%s; %s)\n", opened, report);
+        api->closeWindow();
         return false;
     }
     api->setVisible(true);
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-    while (std::chrono::steady_clock::now() < end) {
+    const auto start = std::chrono::steady_clock::now();
+    bool interface = false;
+    while (std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
+        api->pumpEvents();
+        if (!interface && std::chrono::steady_clock::now() - start > std::chrono::seconds(1)) {
+            // A translucent white band across the middle, premultiplied as Skia gives it, and the menu's blur behind it
+            uint64_t sizes[DELOS_HDR_STAT_COUNT]{};
+            api->stats(sizes, DELOS_HDR_STAT_COUNT);
+            const int width = static_cast<int>(sizes[DELOS_HDR_STAT_DRAWABLE_WIDTH]);
+            const int height = static_cast<int>(sizes[DELOS_HDR_STAT_DRAWABLE_HEIGHT]);
+            if (width > 0 && height > 0) {
+                std::vector<uint8_t> band(static_cast<size_t>(width) * height * 4, 0);
+                for (int y = height / 3; y < 2 * height / 3; ++y) std::fill_n(&band[static_cast<size_t>(y) * width * 4], width * 4, uint8_t{160});
+                api->setOverlay(band.data(), width, height, width * 4, false);
+                const DelosHdrEffect blur{1.0f, 24.0f, {1.0f, 1.0f, 0.0f, 0.0f}, 0.0f};
+                api->setEffect(&blur);
+            }
+            interface = true;
+        }
         api->submit(frame, &metadata);
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
     uint64_t stats[DELOS_HDR_STAT_COUNT]{};
     api->stats(stats, DELOS_HDR_STAT_COUNT);
     api->stop();
+    api->closeWindow();
     const bool ok = stats[DELOS_HDR_STAT_PRESENTED] > 0 && stats[DELOS_HDR_STAT_HDR_FRAMES] == stats[DELOS_HDR_STAT_PRESENTED];
-    std::printf("[hdr smoke] window: %s presented=%llu hdrFrames=%llu dropped=%llu (%s)\n", ok ? "PASS" : "FAIL",
+    std::printf("[hdr smoke] window: %s presented=%llu hdrFrames=%llu dropped=%llu drawable=%llux%llu (%s; %s)\n", ok ? "PASS" : "FAIL",
         static_cast<unsigned long long>(stats[DELOS_HDR_STAT_PRESENTED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_HDR_FRAMES]),
-        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DROPPED]), report);
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DROPPED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_WIDTH]),
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_HEIGHT]), opened, report);
     return ok;
 }
 } // namespace

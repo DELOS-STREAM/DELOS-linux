@@ -44,15 +44,24 @@ time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 ## HDR streams: the HDR stream window (DELOS-linux#7)
 
 An X11 window is never HDR on a Wayland desktop, and the DELOS window is one
-(AWT on XWayland). An HDR stream therefore shows its video in a native window of
-its own, over the DELOS window, drawn by the HDR presenter (`libdelos-hdr.so`,
-`hdr_presenter.cpp`; Moonlight Qt's Vulkan renderer `plvk.cpp`, ported):
+(AWT on XWayland). An HDR stream therefore shows in a native window of its own,
+full screen over the DELOS window for the whole stream, drawn by the HDR
+presenter (`libdelos-hdr.so`, `hdr_presenter.cpp`; Moonlight Qt's Vulkan
+renderer `plvk.cpp`, ported):
 
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,
   through gamescope's Vulkan layer; its Wayland path has no HDR yet).
-  `DELOS_HDR_VIDEO_DRIVER` overrides the choice.
+  `DELOS_HDR_VIDEO_DRIVER` overrides the choice. It opens on the display the
+  DELOS window is on (the SDL display with the same bounds, else the one that
+  holds the DELOS window's display's middle, else the first).
+- **One SDL thread.** Every SDL call (the window, its events, the probe) runs on
+  the controllers' thread (`SdlThread`, LinuxInput's poll), which pumps SDL's
+  events; an event watch turns the window's events into the presenter's input
+  queue and keeps its size. The presenter's own thread only renders (Vulkan and
+  libplacebo). Rumble and controller forwarding call SDL's game controller
+  functions from the stream's threads; SDL2 guards those with its joystick lock.
 - **Detection.** HDR is offered only where the window's Vulkan surface lists
   `VK_COLOR_SPACE_HDR10_ST2084_EXT`, the GPU imports dma-bufs and VA-API decodes
   HEVC Main10 or AV1 10-bit. The settings show the HDR switch from the same
@@ -64,17 +73,35 @@ its own, over the DELOS window, drawn by the HDR presenter (`libdelos-hdr.so`,
   (`pl_map_avframe_ex`, its dma-buf), with the host's mastering and light-level
   metadata (`LiGetHdrMetadata`) attached unless the bitstream brought its own.
   libplacebo converts BT.2020 PQ into the swapchain's colour space, which
-  follows the stream's (the host switching HDR on or off mid-stream). A frame
-  the presenter does not take goes to the DELOS window as an SDR stream's.
+  follows the stream's (the host switching HDR on or off mid-stream): every
+  frame of an HDR stream goes to the presenter, 8-bit and software-decoded ones
+  too.
 - **Pacing.** FIFO swapchain, one queued image: the presenter waits for the
   queued present, then takes the newest frame (plvk.cpp's order). Every 5 s it
   logs `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…`.
-- **The stream's interface.** The window shows only while the stream has
-  nothing of its own on screen. The loader, the stream menu and a result show
-  in the DELOS window with the HDR window hidden (no picture behind them yet).
-  The window's keys take the DELOS window's way (the menu, the client's combos,
-  the PC), its mouse the video's; the controllers need no window. Drawing the
-  interface into the HDR window itself as libplacebo overlays is the next stage.
+  Each presented frame's wait and render time and its present time feed the
+  statistics panel and the A/B numbers as the DELOS window's drawing does
+  (`avail->draw`, `draw`, 1 % low), with the presenter's received and presented
+  counts as the incoming and rendering rates.
+- **The stream's interface.** The very same stream layer as in an SDR stream
+  (loader, menu, statistics, toasts, result, exit portal, the video's pointer)
+  is composed off screen at the HDR window's pixel size (`HdrOverlayScene`,
+  Compose `ImageComposeScene` with the DELOS window's composition locals and its
+  dp size) and handed to the presenter as a premultiplied sRGB overlay, blended
+  over the video with SDR white at 203 nits (BT.2408), as plvk.cpp draws its
+  overlays. It is composed and uploaded only when it changed; the picture keeps
+  running behind it. What the interface does to the video in the DELOS window
+  the presenter does on the GPU, keeping the picture HDR: the menu's zoom and
+  blur (the Compose blur as a box of the same variance: the frame is downscaled
+  by the box width, then scaled back up) and the launch arrival's pose (Android's
+  `arrival.frag` maths in a libplacebo shader, `HdrArrival`). The window's
+  keys take the DELOS window's way (the menu, the client's combos, the PC); its
+  mouse and fingers go to the scene, except the captured mouse's relative
+  motion, which goes straight to the stream; the controllers follow the focused
+  window, the DELOS window or the HDR one.
+- **Screenshots.** The presenter renders the last frame at its own size into an
+  HDR10 RGBA16 target; Android's screenshot tone mapping (`ScreenshotPixels`,
+  shared source) makes the SDR PNG.
 - **SDR streams** are unchanged: the window is not opened, no frame takes it.
 
 Check: `./linux-desktop/gradlew hdrSmoke` (part of `test`) renders a P010 BT.2020

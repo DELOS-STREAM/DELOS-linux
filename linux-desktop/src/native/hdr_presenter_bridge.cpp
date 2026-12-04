@@ -92,10 +92,69 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeDecodesMain10(J
     return FfmpegVideoDecoder::canDecodeMain10InHardware(format) ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps, jint scaleMode) {
+// Owner thread (SdlThread): the window's SDL calls
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeOpenWindow(JNIEnv* env, jobject, jint width, jint height, jintArray display) {
     const DelosHdrApi* api = attached();
-    return api != nullptr && api->start(width, height, fps, scaleMode) ? JNI_TRUE : JNI_FALSE;
+    if (api == nullptr) return nullptr;
+    int32_t bounds[4]{};
+    if (display != nullptr && env->GetArrayLength(display) == 4) env->GetIntArrayRegion(display, 0, 4, reinterpret_cast<jint*>(bounds));
+    char report[256]{};
+    const bool opened = api->openWindow(width, height, display != nullptr ? bounds : nullptr, report, sizeof(report));
+    const std::string line = std::string(opened ? "1|" : "0|") + report;
+    return env->NewStringUTF(line.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeCloseWindow(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->closeWindow();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, jobject, jint fps, jint scaleMode) {
+    const DelosHdrApi* api = attached();
+    return api != nullptr && api->start(fps, scaleMode) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetOverlay(JNIEnv*, jobject, jlong pixels, jint width, jint height, jint rowBytes,
+                                                                          jboolean rgba) {
+    if (const DelosHdrApi* api = attached()) api->setOverlay(reinterpret_cast<const void*>(pixels), width, height, rowBytes, rgba == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurBox, jfloat scaleX,
+                                                                         jfloat scaleY, jfloat skew, jfloat warp, jfloat chromatic) {
+    const DelosHdrEffect effect{zoom, blurBox, {scaleX, scaleY, skew, warp}, chromatic};
+    if (const DelosHdrApi* api = attached()) api->setEffect(&effect);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeDrainSamples(JNIEnv* env, jobject, jlongArray samples) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr || samples == nullptr) return 0;
+    const jsize capacity = env->GetArrayLength(samples);
+    std::vector<int64_t> buffer(static_cast<size_t>(capacity));
+    const int count = api->drainSamples(buffer.data(), capacity);
+    if (count > 0) env->SetLongArrayRegion(samples, 0, count * DELOS_HDR_SAMPLE_FIELDS, reinterpret_cast<const jlong*>(buffer.data()));
+    return count;
+}
+
+extern "C" JNIEXPORT jshortArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeCapture(JNIEnv* env, jobject, jintArray size) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr || size == nullptr || env->GetArrayLength(size) < 2) return nullptr;
+    uint16_t* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    if (!api->capture(&pixels, &width, &height)) return nullptr;
+    const jsize count = static_cast<jsize>(static_cast<size_t>(width) * height * 4);
+    jshortArray result = env->NewShortArray(count);
+    if (result != nullptr) env->SetShortArrayRegion(result, 0, count, reinterpret_cast<const jshort*>(pixels));
+    api->freeCapture(pixels);
+    const jint dimensions[2] = {width, height};
+    env->SetIntArrayRegion(size, 0, 2, dimensions);
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -133,4 +192,9 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStats(JNIEnv* e
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStop(JNIEnv*, jobject) {
     if (const DelosHdrApi* api = attached()) api->stop();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativePumpEvents(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->pumpEvents();
 }

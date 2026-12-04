@@ -121,6 +121,8 @@ fun runLinuxShell(args: Array<String>) {
         // The HDR setting shows where the HDR stream window shows HDR10 and the GPU decodes Main10 (Android: the display and the
         // decoder). The probe opens a hidden window and a Vulkan device, so it runs beside the start
         Thread({
+            // On SDL's one thread, once the controllers' loop runs it (SdlThread)
+            if (!com.limelight.desktop.input.SdlThread.awaitOwner(SDL_THREAD_WAIT_MS)) return@Thread
             val hdr = com.limelight.desktop.nativeapi.NativeHdrPresentation.probe()
             com.limelight.shell.settings.DesktopDecoders.hdr10 = hdr.hdr10
             com.limelight.shell.settings.DesktopDecoders.main10 = hdr.main10Hevc || hdr.main10Av1
@@ -210,3 +212,6 @@ fun runLinuxShell(args: Array<String>) {
         }
     }
 }
+
+/** How long the start-up HDR probe waits for SDL's thread (the controllers' loop) to run. */
+private const val SDL_THREAD_WAIT_MS = 15_000L

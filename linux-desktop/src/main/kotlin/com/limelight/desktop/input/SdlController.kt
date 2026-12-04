@@ -47,31 +47,25 @@ object SdlController {
     @Volatile private var initialized = false
     @Volatile private var libraryLoaded = false
 
-    /**
-     * Held while SDL pumps its events here and while another part of DELOS starts or stops SDL's video (the HDR stream window,
-     * NativeHdrPresentation): SDL does neither safely on two threads at once.
-     */
-    val sdlLock = Any()
-
     fun isAvailable(): Boolean = initialized
     fun connectedControllers(): Int = if (initialized) nativeControllerCount() else 0
 
     fun initialize(): Boolean {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         if (!libraryLoaded) return false
-        return runCatching { synchronized(sdlLock) { nativeInit() } }.getOrDefault(false).also { initialized = it }
+        return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
     }
 
     fun initializeBundled(): Boolean {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary(bundledOnly = true)
         if (!libraryLoaded) return false
-        return runCatching { synchronized(sdlLock) { nativeInit() } }.getOrDefault(false).also { initialized = it }
+        return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
     }
 
     /** Everything SDL reported since the last call, in order. */
     fun poll(): List<PadEvent> {
         if (!initialized) return emptyList()
-        return decode(synchronized(sdlLock) { nativePoll() }, ::nativeControllerName)
+        return decode(nativePoll(), ::nativeControllerName)
     }
 
     /** The SDL library in use ("2.32.70"), for the diagnostic log. */

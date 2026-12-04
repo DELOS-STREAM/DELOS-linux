@@ -3,12 +3,17 @@ package com.limelight.desktop.streaming
 
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.StreamBitmap
 import com.limelight.shell.platform.StreamRect
+import com.limelight.utils.ScreenshotPixels
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 import java.awt.EventQueue
 import java.io.File
 import java.nio.file.Files
@@ -64,6 +69,51 @@ internal object StreamScreenshot {
             Thread({ finish(save(bitmap, directory(), nowMs())) }, "DELOS screenshot save").apply { isDaemon = true }.start()
         }
     }
+
+    /**
+     * The same for the HDR stream window ([HdrStreamWindow]): the presenter renders the stream's last frame at its own size in HDR10
+     * (PQ), which becomes an 8-bit sRGB picture with Android's screenshot tone mapping ([ScreenshotPixels], StreamScreenshot.kt:
+     * Reinhard to 1000 nits over SDR white at 203). [where] is the picture's place in the HDR window's interface, in its pixels.
+     */
+    fun captureHdr(where: () -> StreamRect?, onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit,
+                   directory: () -> File = { picturesDirectory() }, nowMs: () -> Long = System::currentTimeMillis) {
+        val rect = where()
+        if (rect == null) {
+            onResult(false)
+            return
+        }
+        if (!busy.compareAndSet(false, true)) return
+        fun finish(saved: Boolean) = EventQueue.invokeLater {
+            busy.set(false)
+            onResult(saved)
+        }
+        Thread({
+            val bitmap = NativeHdrPresentation.capture()?.let { (pixels, size) -> toneMapped(pixels, size[0], size[1]) }
+            if (bitmap == null) {
+                finish(false)
+                return@Thread
+            }
+            EventQueue.invokeLater { onPicture(bitmap.asComposeImageBitmap(), rect) }
+            finish(save(bitmap, directory(), nowMs()))
+        }, "DELOS screenshot save").apply { isDaemon = true }.start()
+    }
+
+    /** PQ RGBA16 [pixels] (HDR10, BT.2020) as an opaque 8-bit sRGB bitmap: Android's HDR screenshot. */
+    fun toneMapped(pixels: ShortArray, width: Int, height: Int): Bitmap {
+        val argb = IntArray(width * height)
+        for (i in argb.indices) {
+            val at = i * 4
+            argb[i] = ScreenshotPixels.argb(unit(pixels[at]), unit(pixels[at + 1]), unit(pixels[at + 2]), pq = true)
+        }
+        val bitmap = Bitmap()
+        bitmap.allocPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE))
+        val bytes = ByteArray(argb.size * 4)
+        java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(argb)
+        bitmap.installPixels(bytes)
+        return bitmap
+    }
+
+    private fun unit(value: Short) = (value.toInt() and 0xFFFF) / 65535f
 
     /** Writes [bitmap] as DELOS_<[timestampMs]>.png into [directory]; the name appears only once the whole PNG is written. */
     fun save(bitmap: Bitmap, directory: File, timestampMs: Long): Boolean = runCatching {

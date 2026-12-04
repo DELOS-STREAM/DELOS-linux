@@ -20,6 +20,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class StreamScreenshotTest {
+    @Test fun anHdrScreenshotIsToneMappedToAnOpaqueSdrPictureWithItsColoursInPlace() {
+        // Two PQ pixels: bright red (BT.2020) and black
+        val pq = ShortArray(8)
+        pq[0] = 0xB000.toShort(); pq[3] = 0xFFFF.toShort(); pq[7] = 0xFFFF.toShort()
+        val bitmap = StreamScreenshot.toneMapped(pq, 2, 1)
+        val red = bitmap.getColor(0, 0)
+        assertEquals(0xFF, Color.getA(red))
+        assertTrue(Color.getR(red) > 200 && Color.getG(red) < 40 && Color.getB(red) < 40, "red stays red: ${Integer.toHexString(red)}")
+        assertEquals(Color.BLACK, bitmap.getColor(1, 0))
+    }
+
     @Test fun thePictureGoesToTheDelosFolderOfTheXdgPicturesDirectory() {
         val home = Files.createTempDirectory("delos-home").toFile()
         val config = File(home, "config").apply { mkdirs() }

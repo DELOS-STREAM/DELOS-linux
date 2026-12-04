@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.nativeapi
 
-import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.input.SdlThread
 import com.limelight.nvstream.jni.MoonBridge
 import java.nio.file.Files
 import java.nio.file.Path
@@ -36,8 +36,9 @@ data class HdrSupport(val hdr10: Boolean, val main10Hevc: Boolean, val main10Av1
 /**
  * The HDR presenter (DELOS-STREAM/DELOS-linux#7): during an HDR stream the video is shown in a native stream window of its own (a
  * Wayland window on a desktop, an X11 window in gamescope) whose Vulkan swapchain libplacebo draws into in the display's HDR10 colour,
- * after Moonlight Qt's Vulkan renderer. The presenter is libdelos-hdr.so, which the stream bridge opens; without it, or without
- * libplacebo and Vulkan, there is no HDR and everything else works. Its calls go through the stream bridge's JNI.
+ * after Moonlight Qt's Vulkan renderer, with the stream's interface over it as an overlay. The presenter is libdelos-hdr.so, which the
+ * stream bridge opens; without it, or without libplacebo and Vulkan, there is no HDR and everything else works. Its calls go through
+ * the stream bridge's JNI; those that touch SDL run on SDL's one thread ([SdlThread]).
  */
 object NativeHdrPresentation {
     @Volatile private var attached: Boolean? = null
@@ -63,30 +64,65 @@ object NativeHdrPresentation {
     fun probe(): HdrSupport {
         val override = System.getenv("DELOS_HDR")
         if (override == "off" || !load()) return HdrSupport.NONE
-        val line = synchronized(SdlController.sdlLock) { runCatching { nativeProbe() }.getOrNull() }
+        val line = runCatching { SdlThread.call { nativeProbe() } }.getOrNull()
         val support = HdrSupport.parse(line, nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_H265_MAIN10),
             nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_AV1_MAIN10), override)
         System.err.println("[DELOS HDR] probe: hdr10=${support.hdr10} main10Hevc=${support.main10Hevc} main10Av1=${support.main10Av1} ${support.report}")
         return support
     }
 
-    /** Opens the stream window (hidden) for a [width] × [height] stream at [fps]; [scaleMode] is the video scale mode's ordinal. */
-    fun start(width: Int, height: Int, fps: Int, scaleMode: Int): Boolean =
-        load() && synchronized(SdlController.sdlLock) { nativeStart(width, height, fps, scaleMode) }
-
-    fun stop() {
-        if (attached == true) synchronized(SdlController.sdlLock) { nativeStop() }
+    /**
+     * Opens the stream window, hidden and full screen on the display whose bounds are [display] (x, y, width, height), and starts its
+     * presenter for a stream at [fps]; [scaleMode] is the video scale mode's ordinal. Returns what it reports, null when it failed.
+     */
+    fun open(width: Int, height: Int, fps: Int, scaleMode: Int, display: IntArray?): String? {
+        if (!load()) return null
+        val line = SdlThread.call { nativeOpenWindow(width, height, display) } ?: return null
+        System.err.println("[DELOS HDR] open: $line")
+        if (!line.startsWith("1|")) return null
+        if (nativeStart(fps, scaleMode)) return line.substringAfter('|')
+        SdlThread.call { nativeCloseWindow() }
+        return null
     }
 
-    fun setVisible(visible: Boolean) = nativeSetVisible(visible)
+    /** Stops the presenter and closes the window. Not on the UI thread: it waits for the presenter's thread. */
+    fun close() {
+        if (attached != true) return
+        nativeStop()
+        SdlThread.call { nativeCloseWindow() }
+    }
 
-    fun setPointer(relative: Boolean, cursorVisible: Boolean) = nativeSetPointer(relative, cursorVisible)
+    fun setVisible(visible: Boolean) = SdlThread.post { nativeSetVisible(visible) }
+
+    fun setPointer(relative: Boolean, cursorVisible: Boolean) = SdlThread.post { nativeSetPointer(relative, cursorVisible) }
+
+    /** Pumps SDL's events for the HDR stream window and drops its copies from the queue (SDL's thread, after the controllers' poll). */
+    fun pumpEvents() {
+        if (attached == true) nativePumpEvents()
+    }
+
+    /** The interface over the video: premultiplied 8-bit RGBA ([rgba]) or BGRA at native [address] (a raster Skia pixmap), copied; 0 takes it away. */
+    fun setOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean) = nativeSetOverlay(address, width, height, rowBytes, rgba)
+
+    /** What the interface does to the video: [zoom], [blurBox] (window pixels, 1 none) and the launch arrival's pose. */
+    fun setEffect(zoom: Float, blurBox: Float, scaleX: Float, scaleY: Float, skew: Float, warp: Float, chromatic: Float) =
+        nativeSetEffect(zoom, blurBox, scaleX, scaleY, skew, warp, chromatic)
 
     /** Waits up to [timeoutMs] for the window's input; [INPUT_FIELDS] ints per event in [events]. -1 when no window runs. */
     fun waitInput(events: IntArray, timeoutMs: Int): Int = nativeWaitInput(events, timeoutMs)
 
-    /** The presenter's counters (hdr_presenter_api.h's DelosHdrStat order). */
+    /** The presenter's numbers (hdr_presenter_api.h's DelosHdrStat order: STAT_*). */
     fun stats(): LongArray = nativeStats()
+
+    /** The frames presented since the last call, [SAMPLE_FIELDS] longs each (SAMPLE_*); returns how many. */
+    fun drainSamples(samples: LongArray): Int = nativeDrainSamples(samples)
+
+    /** The current picture in BT.2020 PQ code values (RGBA16) and its size; null without one. Blocks up to a second. */
+    fun capture(): Pair<ShortArray, IntArray>? {
+        val size = IntArray(2)
+        val pixels = nativeCapture(size) ?: return null
+        return pixels to size
+    }
 
     const val INPUT_FIELDS = 7
     const val INPUT_KEY = 1
@@ -95,16 +131,36 @@ object NativeHdrPresentation {
     const val INPUT_WHEEL = 4
     const val INPUT_FOCUS = 5
     const val INPUT_CLOSE = 6
+    const val INPUT_TOUCH = 7
     const val STAT_PRESENTED = 0
+    const val STAT_DROPPED = 1
+    const val STAT_WAIT_NANOS = 2
+    const val STAT_RENDER_NANOS = 3
+    const val STAT_HDR_FRAMES = 4
     const val STAT_RECEIVED = 5
+    const val STAT_DRAWABLE_WIDTH = 6
+    const val STAT_DRAWABLE_HEIGHT = 7
+    const val STAT_FRAME_WIDTH = 8
+    const val STAT_FRAME_HEIGHT = 9
+    const val SAMPLE_FIELDS = 3
+    const val SAMPLE_PRESENTED_AT = 0
+    const val SAMPLE_WAIT_NANOS = 1
+    const val SAMPLE_RENDER_NANOS = 2
 
     private external fun nativeAttach(path: String): Boolean
     private external fun nativeProbe(): String?
     private external fun nativeDecodesMain10(format: Int): Boolean
-    private external fun nativeStart(width: Int, height: Int, fps: Int, scaleMode: Int): Boolean
+    private external fun nativeOpenWindow(width: Int, height: Int, display: IntArray?): String?
+    private external fun nativeCloseWindow()
+    private external fun nativeStart(fps: Int, scaleMode: Int): Boolean
+    private external fun nativeStop()
     private external fun nativeSetVisible(visible: Boolean)
     private external fun nativeSetPointer(relative: Boolean, cursorVisible: Boolean)
+    private external fun nativePumpEvents()
+    private external fun nativeSetOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean)
+    private external fun nativeSetEffect(zoom: Float, blurBox: Float, scaleX: Float, scaleY: Float, skew: Float, warp: Float, chromatic: Float)
     private external fun nativeWaitInput(events: IntArray, timeoutMs: Int): Int
     private external fun nativeStats(): LongArray
-    private external fun nativeStop()
+    private external fun nativeDrainSamples(samples: LongArray): Int
+    private external fun nativeCapture(size: IntArray): ShortArray?
 }
