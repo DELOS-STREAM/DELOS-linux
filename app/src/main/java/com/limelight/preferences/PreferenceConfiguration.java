@@ -208,6 +208,8 @@ public class PreferenceConfiguration {
     public static final int FRAME_PACING_MAX_SMOOTHNESS = 3;
     public static final int FRAME_PACING_FAST_VSYNC = 4;
     public static final int FRAME_PACING_PHASE_LOCK = 5;
+    /** {@link #parseFramePacing} of a value no mode is stored as. */
+    public static final int FRAME_PACING_UNKNOWN = -1;
 
     public static final String RES_360P = "640x360";
     public static final String RES_480P = "854x480";
@@ -637,28 +639,21 @@ public class PreferenceConfiguration {
                     .apply();
         }
 
-        String str = prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING);
-        if (str.equals("latency")) {
-            return FRAME_PACING_MIN_LATENCY;
-        }
-        else if (str.equals("balanced")) {
-            return FRAME_PACING_BALANCED;
-        }
-        else if (str.equals("cap-fps")) {
-            return FRAME_PACING_CAP_FPS;
-        }
-        else if (str.equals("fast-vsync")) {
-            return FRAME_PACING_FAST_VSYNC;
-        }
-        else if (str.equals("phase-lock")) {
-            return FRAME_PACING_PHASE_LOCK;
-        }
-        else if (str.equals("smoothness")) {
-            return FRAME_PACING_MAX_SMOOTHNESS;
-        }
-        else {
-            // Should never get here
-            return FRAME_PACING_MIN_LATENCY;
+        int mode = parseFramePacing(prefs.getString(FRAME_PACING_PREF_STRING, DEFAULT_FRAME_PACING));
+        // An unknown stored value should never happen
+        return mode == FRAME_PACING_UNKNOWN ? FRAME_PACING_MIN_LATENCY : mode;
+    }
+
+    /** The FRAME_PACING_* id of a mode as the settings store it, {@link #FRAME_PACING_UNKNOWN} for another value. */
+    public static int parseFramePacing(String str) {
+        switch (str) {
+            case "latency": return FRAME_PACING_MIN_LATENCY;
+            case "balanced": return FRAME_PACING_BALANCED;
+            case "cap-fps": return FRAME_PACING_CAP_FPS;
+            case "fast-vsync": return FRAME_PACING_FAST_VSYNC;
+            case "phase-lock": return FRAME_PACING_PHASE_LOCK;
+            case "smoothness": return FRAME_PACING_MAX_SMOOTHNESS;
+            default: return FRAME_PACING_UNKNOWN;
         }
     }
 

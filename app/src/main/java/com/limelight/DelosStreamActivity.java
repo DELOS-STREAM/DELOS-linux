@@ -25,6 +25,7 @@ import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutCon
 import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.DisplayVrr;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
+import com.limelight.binding.video.StreamAb;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
 import com.limelight.binding.video.PyroWaveFormats;
@@ -261,6 +262,15 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                             : StreamResultKt.describeNoVideoFrame(getResources(), stage));
         }
     };
+    // Debug builds: a measured A/B stream (StreamAb, ab_seconds) ends itself; the game on the PC keeps running
+    private final Runnable abRunOver = new Runnable() {
+        @Override
+        public void run() {
+            if (!connected || isFinishing()) return;
+            DiagLog.i("Stream", "A/B run over: ending the stream"); // l10n-ignore
+            disconnect();
+        }
+    };
     private ViewParent rootView;
     private StreamClipboardSync clipboardSync;
     private StreamWindowController windowController;
@@ -333,6 +343,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         prefConfig = psConsoleId != null
                 ? PreferenceConfiguration.readPreferences(this, PsPrefs.INSTANCE.prefs(this))
                 : PreferenceConfiguration.readPreferences(this);
+        // Debug builds: the A/B measurement may stream with another frame pacing mode, without touching the stored settings
+        if (StreamAb.getFramePacing() >= 0) prefConfig.framePacing = StreamAb.getFramePacing();
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());
@@ -626,6 +638,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 glPrefs.glRenderer,
                 this);
         surfaceController.setDecoder(decoderRenderer);
+        decoderRenderer.setAbPlayStation(psConsoleId != null);
         // Warm arrival resources without taking the video surface away from the decoder yet.
         decoderRenderer.prepareLaunchArrival(spinner == null || spinner.getReducedMotion());
 
@@ -1924,6 +1937,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 connected = true;
                 connecting = false;
                 timerHandler.postDelayed(firstFrameDeadline, com.limelight.shell.StreamResultKt.NO_FRAME_MS);
+                if (StreamAb.getArmed() && StreamAb.getSeconds() > 0) {
+                    timerHandler.postDelayed(abRunOver, StreamAb.getSeconds() * 1000L);
+                }
                 windowController.updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.

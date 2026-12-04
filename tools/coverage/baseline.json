@@ -1,7 +1,7 @@
 {
   "overall": {
-    "line": 31,
-    "branch": 22
+    "line": 33,
+    "branch": 23
   },
   "packages": {
     "com.limelight": {
@@ -14,15 +14,15 @@
     },
     "com.limelight.binding.audio": {
       "line": 17,
-      "branch": 14
+      "branch": 19
     },
     "com.limelight.binding.crypto": {
       "line": 86,
       "branch": 79
     },
     "com.limelight.binding.input": {
-      "line": 39,
-      "branch": 26
+      "line": 40,
+      "branch": 27
     },
     "com.limelight.binding.input.capture": {
       "line": 0,
@@ -37,20 +37,20 @@
       "branch": null
     },
     "com.limelight.binding.input.touch": {
-      "line": 15,
-      "branch": 2
+      "line": 38,
+      "branch": 16
     },
     "com.limelight.binding.input.virtual_controller": {
       "line": 44,
-      "branch": 31
+      "branch": 32
     },
     "com.limelight.binding.input.virtual_controller.keyboard": {
       "line": 1,
       "branch": 0
     },
     "com.limelight.binding.video": {
-      "line": 29,
-      "branch": 24
+      "line": 32,
+      "branch": 26
     },
     "com.limelight.computers": {
       "line": 26,
@@ -58,7 +58,7 @@
     },
     "com.limelight.diag": {
       "line": 85,
-      "branch": 70
+      "branch": 71
     },
     "com.limelight.discovery": {
       "line": 0,
@@ -113,16 +113,16 @@
       "branch": 53
     },
     "com.limelight.shell": {
-      "line": 15,
-      "branch": 9
+      "line": 16,
+      "branch": 10
     },
     "com.limelight.shell.companion": {
       "line": 23,
       "branch": 16
     },
     "com.limelight.shell.data": {
-      "line": 79,
-      "branch": 68
+      "line": 80,
+      "branch": 69
     },
     "com.limelight.shell.keyboard": {
       "line": 29,
@@ -132,33 +132,37 @@
       "line": 66,
       "branch": 65
     },
+    "com.limelight.shell.platform": {
+      "line": 62,
+      "branch": 63
+    },
     "com.limelight.shell.ps": {
-      "line": 11,
-      "branch": 5
+      "line": 41,
+      "branch": 17
     },
     "com.limelight.shell.screens": {
-      "line": 8,
+      "line": 9,
       "branch": 6
     },
     "com.limelight.shell.settings": {
-      "line": 90,
-      "branch": 74
+      "line": 94,
+      "branch": 78
     },
     "com.limelight.shell.system": {
-      "line": 27,
-      "branch": 42
+      "line": 29,
+      "branch": 43
     },
     "com.limelight.shell.ui": {
       "line": 19,
       "branch": 12
     },
     "com.limelight.ui": {
-      "line": 31,
-      "branch": 29
+      "line": 39,
+      "branch": 35
     },
     "com.limelight.update": {
       "line": 82,
-      "branch": 77
+      "branch": 79
     },
     "com.limelight.utils": {
       "line": 64,

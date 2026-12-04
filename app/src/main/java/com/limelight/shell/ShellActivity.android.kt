@@ -138,6 +138,8 @@ class ShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Debug builds: the A/B measurement's extras (StreamAb), also on an art://launch link
+        if (savedInstanceState == null) com.limelight.binding.video.StreamAb.configure(intent)
         ControllerGlyphs.start(this)
         com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
         placement = ShellPlacement(this)
@@ -236,6 +238,7 @@ class ShellActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.limelight.binding.video.StreamAb.configure(intent)
         ShellLink.from(this, intent)?.let { links.value = it }
         StreamResult.take(intent)?.let { results.value = it }
     }

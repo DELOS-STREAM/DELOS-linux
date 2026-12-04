@@ -194,6 +194,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile PacingStats pacingStats;
     private final long[] phaseCounters = new long[PhaseLockDriver.C_COUNT];
     private final long[] phaseCountersLogged = new long[PhaseLockDriver.C_COUNT];
+    // Render-time release (#173): Balanced, Smoothest video and Balanced with FPS limit release each decoded frame as it leaves
+    // the codec, aimed at its refresh by the render timestamp; the Choreographer thread only publishes the refresh grid. The
+    // presentation before #173 (Balanced's Choreographer queue, Smoothest's unbounded queue) stays for the A/B of debug builds.
+    private final RefreshRelease refreshRelease = new RefreshRelease();
+    private final RefreshRelease.Decision refreshDecision = new RefreshRelease.Decision();
+    private final boolean legacyPacing;
+    private RefreshFrameCallback refreshFrameCallback;
+    // Legacy Balanced: when each queued buffer (by its index) left the codec and its PTS, for the A/B figures
+    private static final int QUEUED_META = 64;
+    private final long[] queuedPtsUs = new long[QUEUED_META];
+    private final long[] queuedDequeueNs = new long[QUEUED_META];
+    // The A/B measurement (StreamAb, debug builds): null while not armed
+    private volatile AbFrames abFrames;
+    private volatile AbRecorder abRecorder;
+    private volatile boolean abPlayStation;
 
     private boolean needsSpsBitstreamFixup, isExynos4;
     private boolean adaptivePlayback, directSubmit, fusedIdrFrame;
@@ -451,6 +466,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.rttInfo = rttInfo;
     }
 
+    /** The A/B's run line names the source: a PlayStation stream or a PC (GameStream) stream. */
+    public void setAbPlayStation(boolean playStation) {
+        this.abPlayStation = playStation;
+    }
+
     public void setRenderTarget(Surface renderTarget) {
         // A Surface callback must never wait behind codec recovery or an EGL barrier.
         Surface previous = this.renderTarget;
@@ -477,6 +497,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.glRenderer = glRenderer;
         this.perfListener = perfListener;
         this.invertResolution = invertResolution;
+        this.legacyPacing = StreamAb.getLegacyPacing();
 
         this.activeWindowVideoStats = new VideoStats();
         this.lastWindowVideoStats = new VideoStats();
@@ -772,6 +793,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 arrival.didRedirect();
                 updateFrameRenderedListener();
                 phaseLock.reset();
+                refreshRelease.reset();
             }
             renderer.attachArrivalOutput();
             return true;
@@ -798,6 +820,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 arrival.didRestoreDirect(lastTimestampUs, System.nanoTime());
                 updateFrameRenderedListener();
                 phaseLock.reset();
+                refreshRelease.reset();
             }
         } finally {
             finishLaunchSurfaceChange();
@@ -849,10 +872,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     private final MediaCodec.OnFrameRenderedListener frameRenderedListener = (codec, ptsUs, timeNs) -> {
-        // Direct output: timeNs is the frame's presentation, the end of the pacing figures
+        // Direct output: timeNs is the frame's presentation, the end of the pacing and A/B figures
         PacingStats stats = pacingStats;
-        if (stats != null && sgsr == null) {
-            stats.onPresented(ptsUs, timeNs);
+        AbFrames ab = abFrames;
+        if ((stats != null || ab != null) && sgsr == null) {
+            if (stats != null) stats.onPresented(ptsUs, timeNs);
+            if (ab != null) ab.onPresented(ptsUs, timeNs);
             // Kept live only for the figures: the startup bookkeeping below is done, skip its monitor
             if (firstCodecFrameRendered && directLaunchArrival == null && !USE_FRAME_RENDER_TIME) return;
         }
@@ -877,7 +902,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         DirectLaunchArrival arrival = directLaunchArrival;
         boolean handover = arrival != null && (arrival.isRedirected() || arrival.isAwaitingDirectFrame());
         boolean enabled = USE_FRAME_RENDER_TIME || !firstCodecFrameRendered || handover
-                || (pacingStats != null && sgsr == null);
+                || ((pacingStats != null || abFrames != null) && sgsr == null);
         if (frameRenderedListenerEnabled != null && frameRenderedListenerEnabled == enabled) return;
         videoDecoder.setOnFrameRenderedListener(enabled ? frameRenderedListener : null, null);
         frameRenderedListenerEnabled = enabled;
@@ -1002,7 +1027,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (sgsr != null) {
             sgsr.setLatencyStages(latency);
             sgsr.setOverloadListener(this::onUpscalerOverload);
-            sgsr.setPresentAtFrameTimestamp(prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK);
+            // The frame's render timestamp is its refresh with Phase lock and with Balanced's render-time release (#173)
+            sgsr.setPresentAtFrameTimestamp(prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK ||
+                    (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && releasesAtRefresh()));
             sgsr.setFrameGeneration(frameGenStage() ? prefs.frameGenMultiplier : 1, this::displayRefreshHz);
         }
         DirectLaunchArrival arrival = directLaunchArrival;
@@ -1629,6 +1656,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // The held buffer dies with the flush/reset; the renderer thread is quiesced and holds no reference
                 phaseLock.reset();
                 phaseHeldIndex = -1;
+                refreshRelease.reset();
+                AbFrames ab = abFrames;
+                if (ab != null) ab.forgetPending();
                 if (useAsyncCodec) asyncCodec.quiesceAndRelease(videoDecoder, asyncRelease);
                 // Input and output buffers are invalidated by stop() and reset().
                 nextInputBuffer = null;
@@ -1964,12 +1994,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             Integer nextOutputBuffer = outputBufferQueue.poll();
             if (nextOutputBuffer != null) {
                 try {
+                    final long releaseNs = System.nanoTime();
+                    final long timestampNs;
                     if (preferLowerDelays) {
                         // LFR: present at the next vsync instead of the scheduled frame time
-                        releaseWithPolicy(nextOutputBuffer, System.nanoTime());
+                        timestampNs = releaseNs;
+                        releaseWithPolicy(nextOutputBuffer, releaseNs);
                     } else {
+                        timestampNs = frameTimeNanos;
                         videoDecoder.releaseOutputBuffer(nextOutputBuffer, frameTimeNanos);
                     }
+                    int meta = nextOutputBuffer & (QUEUED_META - 1);
+                    abReleased(queuedPtsUs[meta], queuedDequeueNs[meta], releaseNs, timestampNs);
 
                     lastRenderedFrameTimeNanos = frameTimeNanos;
                     activeWindowVideoStats.totalFramesRendered++;
@@ -1997,7 +2033,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private void startChoreographerThread() {
         final boolean phaseLocked = prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK;
-        if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED && !phaseLocked) {
+        final boolean refreshGrid = releasesAtRefresh();
+        if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED && !phaseLocked && !refreshGrid) {
             // Not using Choreographer in this pacing mode
             return;
         }
@@ -2011,7 +2048,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         choreographerHandler.post(new Runnable() {
             @Override
             public void run() {
-                if (!phaseLocked) {
+                if (refreshGrid) {
+                    refreshFrameCallback = new RefreshFrameCallback();
+                    Choreographer.getInstance().postFrameCallback(refreshFrameCallback);
+                } else if (!phaseLocked) {
                     Choreographer.getInstance().postFrameCallback(MediaCodecDecoderRenderer.this);
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     PhaseLockVsyncCallback callback = new PhaseLockVsyncCallback();
@@ -2023,6 +2063,31 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 }
             }
         });
+    }
+
+    /**
+     * Balanced, Smoothest video and Balanced with FPS limit release each frame as it leaves the codec, with a render timestamp
+     * for its refresh (#173); false for the other modes and for the presentation before #173 (the A/B's legacy run).
+     */
+    private boolean releasesAtRefresh() {
+        if (legacyPacing) return false;
+        int mode = prefs.framePacing;
+        return mode == PreferenceConfiguration.FRAME_PACING_BALANCED || mode == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS
+                || mode == PreferenceConfiguration.FRAME_PACING_CAP_FPS;
+    }
+
+    /** The render-time release's refresh grid (#173): the callback's vsync plus a period, the display's latch deadline before it. */
+    private final class RefreshFrameCallback implements Choreographer.FrameCallback {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            if (stopping) return;
+            android.view.Display display = streamDisplay();
+            long periodNs = displayPeriodNs(display);
+            long presentNs = PhaseLockDriver.legacyPresentationNs(frameTimeNanos, display.getAppVsyncOffsetNanos(), periodNs);
+            refreshRelease.publish(presentNs, PhaseLockDriver.legacyDeadlineNs(presentNs, display.getPresentationDeadlineNanos()), periodNs);
+            doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER);
+            Choreographer.getInstance().postFrameCallback(this);
+        }
     }
 
     private static final long PHASE_IDLE_WAIT_NS = 16_666_667L;
@@ -2145,10 +2210,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         phaseHeldPtsUs = info.presentationTimeUs;
         phaseHeldDequeueNs = nowNs;
         phaseLock.onFrameDequeued(nowNs);
+        abDecoded(info.presentationTimeUs, nowNs);
         if (previous >= 0) {
             videoDecoder.releaseOutputBuffer(previous, false);
             PacingStats stats = pacingStats;
             if (stats != null) stats.onDrop();
+            abSkipped();
         }
     }
 
@@ -2158,8 +2225,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         final long ptsUs = phaseHeldPtsUs;
         final long dequeueNs = phaseHeldDequeueNs;
         phaseHeldIndex = -1;
+        final long releaseNs = System.nanoTime();
         videoDecoder.releaseOutputBuffer(index, decision.releaseTimestampNs);
         final long doneNs = System.nanoTime();
+        abReleased(ptsUs, dequeueNs, releaseNs, decision.releaseTimestampNs);
         // From the frame (or the wake-up for its refresh) to the release's return: the budget a refresh must leave
         if (!decision.forced) phaseLock.onReleased(doneNs - Math.max(dequeueNs, stepNs));
         PacingStats stats = pacingStats;
@@ -2212,29 +2281,33 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             // When the newest frame left the codec: stamped before any pacer wait or
                             // release, so the decode statistics do not include time spent pacing.
                             long dequeueNs = System.nanoTime();
+                            abDecoded(presentationTimeUs, dequeueNs);
 
                             numFramesOut++;
 
-                            // Render the latest frame now if frame pacing isn't in balanced mode
-                            if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED) {
+                            // Render the latest frame now unless legacy Balanced queues it for the Choreographer callback
+                            final boolean atRefresh = releasesAtRefresh();
+                            if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_BALANCED || atRefresh) {
                                 // Get the last output buffer in the queue
                                 while ((outIndex = dequeueOutput(info, 0)) >= 0) {
                                     videoDecoder.releaseOutputBuffer(lastIndex, false);
                                     PacingStats dropStats = pacingStats;
                                     if (dropStats != null) dropStats.onDrop();
+                                    abSkipped();
 
                                     numFramesOut++;
 
                                     lastIndex = outIndex;
                                     presentationTimeUs = info.presentationTimeUs;
                                     dequeueNs = System.nanoTime();
+                                    abDecoded(presentationTimeUs, dequeueNs);
                                 }
 
                                 if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_FAST_VSYNC) {
                                     nanoPacer.updatePacingMode(true, refreshRate, activity.getWindowManager().getDefaultDisplay().getRefreshRate());
                                     // With SGSR the frame is on screen only after the GL thread has processed it: release earlier.
-                                    // Balanced is not adjusted: its release time is the Choreographer callback, and the SGSR
-                                    // consumer ignores the release timestamp.
+                                    // Balanced's render-time release is not adjusted: SGSR draws the frame at once and presents
+                                    // it at its timestamp's refresh.
                                     SgsrRenderer pacingSgsr = sgsr;
                                     nanoPacer.setRenderWorkNs(pacingSgsr != null ? (long) (pacingSgsr.getFrameToSwapMs() * 1_000_000f) : 0L);
                                     nanoLatest.index = lastIndex;
@@ -2245,8 +2318,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     lastIndex = nanoLatest.index;
                                     presentationTimeUs = nanoLatest.ptsUs;
                                     dequeueNs = nanoLatest.dequeueNs;
+                                    // The pacer dropped the older ones while it waited; only the newest one's decode is known
+                                    for (int i = 0; i < drained; i++) abSkipped();
+                                    if (drained > 0) abDecoded(presentationTimeUs, dequeueNs);
+                                    abDecodedUnmeasured(drained - 1);
                                     final long releaseNs = System.nanoTime();
                                     videoDecoder.releaseOutputBuffer(lastIndex, releaseNs);
+                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
                                     PacingStats stats = pacingStats;
                                     if (stats != null) {
                                         for (int i = 0; i < drained; i++) stats.onDrop();
@@ -2255,16 +2333,23 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                                 releaseNs, displayPeriodNs(streamDisplay()));
                                     }
                                 }
+                                else if (atRefresh) {
+                                    releaseAtRefresh(lastIndex, presentationTimeUs, dequeueNs);
+                                }
                                 else if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS ||
                                         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_CAP_FPS) {
                                     // In max smoothness or cap FPS mode, we want to never drop frames
                                     // Use a PTS that will cause this frame to never be dropped
+                                    final long releaseNs = System.nanoTime();
                                     videoDecoder.releaseOutputBuffer(lastIndex, 0);
+                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, 0);
                                 }
                                 else {
                                     // Use a PTS that will cause this frame to be dropped if another comes in within
                                     // the same V-sync period
-                                    videoDecoder.releaseOutputBuffer(lastIndex, System.nanoTime());
+                                    final long releaseNs = System.nanoTime();
+                                    videoDecoder.releaseOutputBuffer(lastIndex, releaseNs);
+                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
                                 }
 
                                 recordPacing(dequeueNs);
@@ -2284,6 +2369,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                 if (outputBufferQueue.size() == OUTPUT_BUFFER_QUEUE_LIMIT) {
                                     try {
                                         videoDecoder.releaseOutputBuffer(outputBufferQueue.take(), false);
+                                        abSkipped();
                                     } catch (InterruptedException e) {
                                         // We're shutting down, so we can just drop this buffer on the floor
                                         // and it will be reclaimed when the codec is released.
@@ -2291,7 +2377,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     }
                                 }
 
-                                // Add this buffer
+                                // Add this buffer, with what the A/B figures need when the callback releases it
+                                int meta = lastIndex & (QUEUED_META - 1);
+                                queuedPtsUs[meta] = presentationTimeUs;
+                                queuedDequeueNs[meta] = dequeueNs;
                                 outputBufferQueue.add(lastIndex);
                             }
 
@@ -2365,13 +2454,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         int newestIndex = -1;
         long newestPtsUs = 0;
         int index;
+        long newestDequeueNs = 0;
         while ((index = dequeueOutput(info, 0)) >= 0) {
+            final long nowNs = System.nanoTime();
             if (newestIndex >= 0) {
                 // A newer frame is ready, so drop the older one
                 videoDecoder.releaseOutputBuffer(newestIndex, false);
+                abSkipped();
             }
             newestIndex = index;
             newestPtsUs = info.presentationTimeUs;
+            newestDequeueNs = nowNs;
+            abDecoded(newestPtsUs, nowNs);
             numFramesOut++;
         }
 
@@ -2383,13 +2477,56 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return false;
         }
 
-        final long dequeueNs = System.nanoTime();
-        videoDecoder.releaseOutputBuffer(newestIndex, System.nanoTime());
+        final long releaseNs = System.nanoTime();
+        videoDecoder.releaseOutputBuffer(newestIndex, releaseNs);
+        abReleased(newestPtsUs, newestDequeueNs, releaseNs, releaseNs);
         activeWindowVideoStats.totalFramesRendered++;
         frameTimes.add(System.nanoTime());
-        recordPacing(dequeueNs);
-        updateDecodeLatencyStats(newestPtsUs, dequeueNs);
+        recordPacing(newestDequeueNs);
+        updateDecodeLatencyStats(newestPtsUs, newestDequeueNs);
         return true;
+    }
+
+    /**
+     * Balanced, Smoothest video and Balanced with FPS limit (#173): the newest decoded frame is released as it leaves the codec,
+     * due at once for the next refresh it can make, or for a later one when Balanced's cadence rule says so (RefreshRelease);
+     * no frame waits in the app for a Choreographer callback.
+     */
+    private void releaseAtRefresh(int index, long ptsUs, long dequeueNs) {
+        final boolean balanced = prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED;
+        // Balanced's old rule: at most one new frame per 80 % of a stream frame
+        final long minIntervalNs = balanced && refreshRate > 0 ? 800_000_000L / refreshRate : 0L;
+        final long releaseNs = System.nanoTime();
+        refreshRelease.decide(releaseNs, balanced ? RefreshRelease.Policy.NEWEST : RefreshRelease.Policy.IN_ORDER,
+                minIntervalNs, refreshDecision);
+        videoDecoder.releaseOutputBuffer(index, refreshDecision.timestampNs);
+        abReleased(ptsUs, dequeueNs, releaseNs, refreshDecision.timestampNs);
+    }
+
+    // The A/B figures (AbFrames); each is a no-op while the measurement is not armed
+
+    /** A frame with this PTS left the codec at {@code dequeueNs}; its PTS is its decode unit's enqueue time (submitDecodeUnit). */
+    private void abDecoded(long ptsUs, long dequeueNs) {
+        AbFrames ab = abFrames;
+        if (ab != null) ab.onDecoded(ptsUs * 1000L, dequeueNs);
+    }
+
+    /** {@code count} frames left the codec whose times are not known (Nano Pacer dropped them while it waited). */
+    private void abDecodedUnmeasured(int count) {
+        AbFrames ab = abFrames;
+        if (ab == null) return;
+        for (int i = 0; i < count; i++) ab.onDecoded(0, -1);
+    }
+
+    private void abSkipped() {
+        AbFrames ab = abFrames;
+        if (ab != null) ab.onSkipped();
+    }
+
+    /** The frame was released from {@code releaseNs} until now with render timestamp {@code timestampNs}. */
+    private void abReleased(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+        AbFrames ab = abFrames;
+        if (ab != null) ab.onReleased(ptsUs, dequeueNs, releaseNs, System.nanoTime(), timestampNs);
     }
 
     private void handleOutputFormatChanged() {
@@ -2471,11 +2608,61 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             prepareLaunchArrivalBackend();
         }
         if (pyroWave != null) {
+            if (StreamAb.getArmed()) abLog(AbMetrics.INSTANCE.line("run: not measured, PyroWave has its own renderer")); // l10n-ignore
             startPyroWaveStatsThread();
             return;
         }
+        if (StreamAb.getArmed()) startAb();
         startRendererThread();
         startChoreographerThread();
+    }
+
+    /** Arms the A/B figures for this stream and logs what it measures (StreamAb, debug builds). */
+    private void startAb() {
+        AbFrames ab = new AbFrames();
+        ab.drain(System.nanoTime());
+        abRecorder = new AbRecorder(targetFps, new ProcessCpu(new java.io.File("/proc/self/stat"), 100L), line -> {
+            abLog(line);
+            return kotlin.Unit.INSTANCE;
+        });
+        abFrames = ab;
+        synchronized (codecRecoveryMonitor) {
+            updateFrameRenderedListener();
+        }
+        String codec = (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1"
+                : (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264";
+        abLog(AbMetrics.INSTANCE.line(String.format(java.util.Locale.US, // l10n-ignore
+                "run: source=%s framePacing=%s presentation=%s output=%s async=%s lfr=%s %s %dx%d@%d display=%.2fHz", // l10n-ignore
+                abPlayStation ? "ps" : "gamestream", StreamAb.framePacingName(prefs.framePacing), legacyPacing ? "legacy" : "new",
+                sgsr != null ? "sgsr" : "direct", useAsyncCodec, preferLowerDelays, codec, initialWidth, initialHeight, targetFps,
+                streamDisplay().getRefreshRate())));
+    }
+
+    private static void abLog(String line) {
+        DiagLog.i("Stream", line);
+        android.util.Log.i(AbMetrics.TAG, line);
+    }
+
+    /**
+     * The input thread's stats flip, about once a second: the A/B window of the frame figures and this window's network figures.
+     * Unknown values stay unknown (null), never 0.
+     */
+    private void recordAbWindow(AbFrames ab) {
+        AbRecorder recorder = abRecorder;
+        AbFrames.Window frames = ab.drain(System.nanoTime());
+        if (recorder == null || frames == null) return;
+        VideoStats window = activeWindowVideoStats;
+        float seconds = (SystemClock.uptimeMillis() - window.measurementStartTimestamp) / 1000f;
+        long rtt = rttInfo.getAsLong();
+        AbRecorder.Network network = new AbRecorder.Network(
+                seconds > 0 ? Double.valueOf(window.totalFramesReceived / seconds) : null,
+                window.totalFrames > 0 ? Double.valueOf(100.0 * window.framesLost / window.totalFrames) : null,
+                rtt < 0 ? 0 : (int) (rtt >> 32), rtt < 0 ? 0 : (int) rtt,
+                window.framesWithHostProcessingLatency > 0
+                        ? Double.valueOf(window.totalHostProcessingLatency / 10.0 / window.framesWithHostProcessingLatency) : null);
+        // With direct output the 1 % low of what the display presented, else of the releases
+        float presentedLow = ab.presentedOnePercentLowFps();
+        recorder.window(frames, network, presentedLow >= 0f ? presentedLow : frameTimes.onePercentLowFps(), System.nanoTime());
     }
 
     // !!! May be called even if setup()/start() fails !!!
@@ -2484,6 +2671,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         stopping = true;
         LatencyThreads.end();
         cancelLaunchArrival(null);
+        // The A/B summary, once per stream: drops are lost, skipped and unshown frames
+        AbFrames ab = abFrames;
+        AbRecorder recorder = abRecorder;
+        if (ab != null && recorder != null) {
+            recorder.summary(globalVideoStats.framesLost + activeWindowVideoStats.framesLost + ab.droppedTotal(), System.nanoTime());
+        }
 
         // Halt the rendering thread
         if (rendererThread != null) {
@@ -2510,6 +2703,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     // Deregister the frame callback (if registered)
                     Choreographer.getInstance().removeFrameCallback(MediaCodecDecoderRenderer.this);
                     if (phaseFrameCallback != null) Choreographer.getInstance().removeFrameCallback(phaseFrameCallback);
+                    if (refreshFrameCallback != null) Choreographer.getInstance().removeFrameCallback(refreshFrameCallback);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && phaseVsyncCallback != null) {
                         Choreographer.getInstance().removeVsyncCallback((Choreographer.VsyncCallback) phaseVsyncCallback);
                     }
@@ -2832,6 +3026,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         vrrActive,
                         frameGenRates != null ? frameGenRates[0] : -1f, frameGenRates != null ? frameGenRates[1] : -1f));
             }
+            AbFrames ab = abFrames;
+            if (ab != null) recordAbWindow(ab);
             globalVideoStats.add(activeWindowVideoStats);
             lastWindowVideoStats.copy(activeWindowVideoStats);
             activeWindowVideoStats.clear();
@@ -3092,9 +3288,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
         }
 
-        // The frame timestamps use an undefined epoch, so normalize them to uptime microseconds.
+        // The frame timestamps use an undefined epoch, so normalize them to uptime microseconds (System.nanoTime's clock, so the
+        // A/B's decode time is Moonlight's: this enqueue time until the frame leaves the codec)
         if (baseTimestampUs == 0) {
-            baseTimestampUs = (SystemClock.uptimeMillis() * 1000) - enqueueTimeUs;
+            baseTimestampUs = (System.nanoTime() / 1000) - enqueueTimeUs;
         }
 
         long timestampUs = baseTimestampUs + enqueueTimeUs;

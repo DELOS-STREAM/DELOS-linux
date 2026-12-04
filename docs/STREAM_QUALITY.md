@@ -65,15 +65,64 @@ The frame-pacing help describes each mode in all ten app languages.
 | Choice | Behavior and selection guidance |
 |---|---|
 | Lowest latency | Shows the newest decoded frame immediately; may stutter. Start here. |
-| Balanced | Uses a small queue and display-refresh callbacks. Try it when Lowest latency stutters. |
-| Balanced with FPS limit | Requests fewer frames near display refresh. |
-| Smoothest video | Adds buffering and latency for steadier delivery. |
+| Balanced | Hands each decoded frame to the display at once for the next refresh it can make (the newest frame wins), but never shows two new frames closer than 80 % of a stream frame. Try it when Lowest latency stutters. |
+| Balanced with FPS limit | Requests fewer frames near display refresh; frames are shown in order, as Smoothest video. |
+| Smoothest video | Shows every frame in order, which adds buffering and latency for steadier delivery; a queue that persists half a second is cut by one frame. |
 | Warp Drive / Warp 2 | Request 2× / 4× FPS. Both need spare PC GPU capacity; device support varies. |
 | Phase lock | Experimental. Briefly waits for late frames; needs frame timing (a pacing timer) set up on the host as well. Not available for PyroWave. |
 | Fast V-Sync (Nano Pacer) | Paces at the lower of stream FPS and display refresh. Not available for PyroWave. |
 
 These are selection hints, not measured promises of smoother video or lower latency on a particular device.
 The timing modes and their verification limits are described below.
+
+## Render-time release (#173)
+
+Ported from the Linux presentation (DELOS-linux #6): the newest decoded frame wins at each refresh, and no frame
+waits in the app for a display callback. It applies to GameStream and PlayStation streams alike (both decode in
+`MediaCodecDecoderRenderer`) and to direct output and the upscaler's output.
+
+| Mode | Before #173 | Now |
+|---|---|---|
+| Balanced | Decoded frames waited in a two-frame queue; each Choreographer callback released the *oldest*, so a frame that arrived just after a callback waited a refresh, and a steady one-frame delay could settle in. | The renderer thread releases the newest frame as it leaves the codec. A frame that can still make the next refresh (its latch deadline is ahead) is due at once (timestamp now): SurfaceFlinger's next latch takes it, and of two due frames it shows the newer (Moonlight's late latch, done by the compositor). Balanced's rule stays: at most one new frame per 80 % of a stream frame, so a 60 FPS stream on a 120 Hz display keeps an even cadence. A frame the rule moves to a later refresh is released with `target − period/2` and waits in the display, not in the app; a newer frame takes its place. The rule never holds two frames in a row: otherwise every frame after a held one would be one refresh after it and be held in turn, a steady extra refresh of delay (a 60 FPS simulation with ±5 ms jitter: 216 of 300 frames held, 10 ms average wait, against 27 held and 0.9 ms with the cap). With the upscaler the SDR swap presents at the same timestamp (as Phase lock). |
+| Smoothest video, Balanced with FPS limit | Released at once with timestamp 0: never dropped, shown in order, so a backlog in the display could grow and stay. | Still timestamp 0 and in order. A backlog that held for half a second (every frame waited behind another) is cut by one frame: the newest frame is released with a real timestamp, and SurfaceFlinger drops the frame queued right before it (Moonlight Qt's pacer drops a queue that never falls back the same way). |
+| Lowest latency, Fast V-Sync, Phase lock | Unchanged: Lowest latency already shows the newest frame at once; Fast V-Sync and Phase lock are deliberate pacers with their own comparison (`DelosPacing`). | |
+
+The refresh grid comes from a Choreographer frame callback on the "Video - Choreographer" thread: the callback's
+hardware vsync plus a period is the next refresh, the display's presentation deadline before it is its latch deadline
+(`RefreshRelease`, `PhaseLockDriver.legacyPresentationNs`). The callback only publishes the grid and takes part in codec
+recovery; flushes, recovery and output-surface changes forget the waiting frame. The upscaler path already drew the
+newest frame with V-Sync off (`FrameQueue`, `eglSwapInterval(0)`), so the Linux change of switching V-Sync off has no
+Android counterpart.
+
+### A/B measurement
+
+Debug builds can measure a stream in the format of the Linux engine's A/B (`AbStats.kt`, `AbFrames`): a sample every
+5 s and a summary when the stream ends, as `[A/B android] …` lines in the diagnostic log and in logcat
+(`adb logcat -s DelosAB`). Intent extras on `ShellActivity` arm it (`StreamAb`): on an `art://launch` link or a plain
+start of the Delos UI, for every stream of that process until `ab_pacing off` or the app is stopped. Release builds
+ignore them.
+
+| Extra | Values |
+|---|---|
+| `ab_pacing` | `new` (the current presentation), `legacy` (the presentation before #173), `off` |
+| `ab_frame_pacing` | a stored mode name (`latency`, `balanced`, `cap-fps`, `smoothness`, `fast-vsync`, `phase-lock`) for the measured streams; the stored settings are not changed |
+| `ab_seconds` | the stream ends itself after N seconds (it disconnects; the game keeps running) |
+
+Metrics (a metric that could not be measured is left out of the line, never written as 0):
+
+| Metric | Meaning |
+|---|---|
+| `receivedFps`, `decodedFps`, `drawnFps` | frames from the network, out of the codec, released to the display |
+| `onePercentLowFps` | the 1 % low of the presented frames with direct output, else of the releases |
+| `decodeMs` | Moonlight's decode time: the decode unit's enqueue time (its presentation timestamp) until the frame left the codec |
+| `handOffMs` | the `releaseOutputBuffer` call |
+| `frameWaitMs`, `frameWaitP95Ms` | the frame left the codec until it was handed to the display: its release, or its render timestamp when later (Moonlight Qt's frame queue delay). The display's own latch and scan-out are not in it |
+| `presentMs`, `toPresentMs`, `toPresentP95Ms` | from the hand-over, and from the codec, until the display presented the frame (the codec's frame-rendered callback; direct output only). A callback time less than 1 ms after the hand-over is the codec echoing the render timestamp, not a presentation (the Odin's figures on 2026-12-05); then the metrics are left out |
+| `lossPct`, `rttMs`, `rttVarMs`, `hostMs`, `cpuPct` | network loss, round trip, host processing, the process's CPU use in % of one core |
+
+The summary adds the duration, the samples, `drops` (lost on the network, dropped before the release and replaced in the
+display) and `stalls` (windows that drew under half the stream's rate). `tools/perf/android-ab-report.sh` prints the
+last summaries side by side.
 
 ## Phase lock
 
@@ -878,7 +927,7 @@ document; everything else is [INFERENCE].
 | Wi-Fi transit and jitter | network | 1-4 (round trip / 2) |
 | Reassembly and FEC, MediaCodec | moonlight-common-c | below 1 |
 | Decode | MediaCodec, low-latency Qualcomm decoder | 2-5 |
-| Pacing wait | Latency: about 0; Fast V-Sync / Balanced: 0-8.3 by design | |
+| Pacing wait | Latency and Balanced: about 0 in the app (Balanced's render timestamp may keep a frame in the display for its refresh, #173); Fast V-Sync: 0-8.3 by design | |
 | Output stage, MediaCodec direct | codec to SurfaceView | none |
 | Output stage, Sharpen only | listener thread hop, `updateTexImage`, OES copy 0.18 (doc) + sharpen 0.30 (doc) | about 0.7-1 |
 | Output stage, SGSR 2 | 3.3-3.9 ms at 480p/720p to 1080p (doc, headless); 3.9-4.9 in play (doc) | |
@@ -927,8 +976,8 @@ None of the mechanisms changes the picture, adds a setting or touches moonlight-
    0.5 ms, capped at half a frame period and never before now.
 2. The phase bookkeeping keeps the display target (`SgsrPacing`, `NanoPacer`).
 3. Latency mode is untouched.
-4. Balanced is not adjusted: its release time is the Choreographer callback, and the SGSR consumer ignores the
-   release timestamp, so there is nothing to move.
+4. Balanced's render-time release (#173) is not adjusted: the GL thread draws the frame at once and presents it at the
+   frame's render timestamp.
 
 #### 3. HDR output without `glFinish`
 
@@ -1032,6 +1081,8 @@ ADPF hint sessions are implemented: see
 | `app/src/main/java/com/limelight/shell/screens/LinkGuidanceRows.kt` | The Test link and recommendation rows |
 | `app/src/main/java/com/limelight/nvstream/http/PyroWaveHostInfo.java` | Parses the PyroWave `/serverinfo` fields into `ComputerDetails.pyroWave` |
 | `app/src/main/java/com/limelight/binding/video/MediaCodecDecoderRenderer.java` | MediaCodec decoding, pacing, asynchronous mode |
+| `app/src/main/java/com/limelight/binding/video/RefreshRelease.java` | Render-time release of Balanced, Smoothest video and Balanced with FPS limit (#173) |
+| `app/src/main/java/com/limelight/binding/video/AbFrames.java`, `AbStats.kt`, `StreamAb.kt` | The A/B measurement's frame figures, its log lines and its debug switch |
 | `app/src/main/java/com/limelight/binding/video/PhaseLockPacer.java`, `PhaseLockDriver.java` | Phase-lock timing model and runtime driver |
 | `app/src/main/java/com/limelight/binding/video/AsyncCodecAdapter.java` | Callback queues and codec generation boundaries |
 | `app/src/main/java/com/limelight/binding/video/FrameGenerator.java` | Tide frame generation in the GLES stage |
