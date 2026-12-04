@@ -27,7 +27,8 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * pad button becomes a platform [KeyEvent] with Android's key code and goes through [LinuxShell.dispatchKey] (the global buttons, a
  * keyboard's keys as pad buttons) before the focused element gets it as a Compose key event that carries it ([ShellAwtKeyEvent]); a
  * B (or Escape) nothing took goes back ([LinuxShell.back]), as Android's fallback BACK key does. The controllers come from SDL
- * ([SdlController], [PadInput]) and fill the platform's [InputDevice] list.
+ * ([SdlController], [PadInput]) and fill the platform's [InputDevice] list. A touch screen's touches reach the window as the pointer;
+ * X's own touch events ([X11TouchWatch]) tell them apart, so the input kind is touch as on Android.
  */
 class LinuxInput(private val window: Window, private val shell: LinuxShell) : AutoCloseable {
     private val keyboard = KeyEventDispatcher(::onAwtKey)
@@ -35,6 +36,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val pads = PadInput()
     @Volatile private var running = true
     private var padThread: Thread? = null
+    private var touches: X11TouchWatch? = null
 
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
@@ -42,12 +44,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /** A B (Android's BACK fallback) went down and nothing took it: its release goes back. Per device. */
     private val backPending = HashSet<Int>()
 
+    /** What the diagnostic log was told of the controllers (pad thread): how many of their first changes, which unmapped buttons. */
+    private var padLines = 0
+    private val unmappedLogged = HashSet<Long>()
+
     fun start() {
-        InputDevice.add(InputDevice(KEYBOARD_ID, "Keyboard", InputDevice.SOURCE_KEYBOARD, keyboardType = InputDevice.KEYBOARD_TYPE_ALPHABETIC)) // l10n-ignore
-        InputDevice.add(InputDevice(MOUSE_ID, "Mouse", InputDevice.SOURCE_MOUSE)) // l10n-ignore
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
+        if (InputDevice.getDevice(TOUCHSCREEN_ID) != null && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
+            touches = X11TouchWatch.start { EventQueue.invokeLater(::onTouchDown) }
+        }
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
     }
 
@@ -56,6 +63,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // SDL is shut down on the pad thread (finally in pollPads) before the process exits: a pad thread still inside SDL
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
+        touches?.close()
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
     }
@@ -91,7 +99,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * character, location and modifiers); a key it turned into a pad button, and a pad's own button, is the Compose key of that button.
      */
     private fun deliver(event: KeyEvent, original: AwtKeyEvent?) {
-        val target: Component = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: return
+        val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
+        val target: Component = keyTarget(owner, window.isFocused, window.mostRecentFocusOwner) ?: return
+        // The window has the focus back but AWT gave it to none of its components (a full-screen switch on KWin): the last one takes it again
+        if (target !== owner) target.requestFocusInWindow()
         val down = event.action == KeyEvent.ACTION_DOWN
         val unchanged = original != null && ShellKeyMap.fromAwt(original.keyCode, original.keyLocation) == event.keyCode
         val awt = if (unchanged) ShellAwtKeyEvent(target, original!!.id, original.`when`, original.modifiersEx, original.keyCode,
@@ -124,9 +135,20 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             event.id == MouseEvent.MOUSE_DRAGGED -> MotionEvent.ACTION_MOVE
             else -> return
         }
-        shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),
-            touch = action == MotionEvent.ACTION_DOWN)
+        // X made this pointer event of a finger on the touch screen: it is touch (a finger's moves tell the input kind nothing)
+        val finger = touches?.let { if (action == MotionEvent.ACTION_DOWN) it.pressIsTouch(PRESS_TOUCH_WAIT_MS) else it.touching() } == true
+        val motion = if (finger) fingerEvent(action)
+        else MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE))
+        shell.pointer(motion, touch = action == MotionEvent.ACTION_DOWN)
     }
+
+    /** A finger touched the screen (X's touch event, which can reach DELOS before the press X makes of it): the input is touch. */
+    private fun onTouchDown() {
+        shell.pointer(fingerEvent(MotionEvent.ACTION_DOWN), touch = true)
+    }
+
+    private fun fingerEvent(action: Int) =
+        MotionEvent(action, InputDevice.SOURCE_TOUCHSCREEN, TOUCHSCREEN_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_FINGER))
 
     /** SDL's controllers, polled on their own thread (SDL wants one thread); what they mean goes to the window's thread. */
     private fun pollPads() {
@@ -134,16 +156,48 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
             return
         }
+        DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         try {
             while (running) {
                 val now = SystemClock.uptimeMillis()
-                val out = SdlController.poll().flatMap { pads.handle(it, now) } + pads.tick(now)
+                val events = SdlController.poll()
+                events.forEach(::logPad)
+                val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
                 if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
                 Thread.sleep(PAD_POLL_MS)
             }
         } catch (_: InterruptedException) {
         } finally {
             SdlController.close()
+        }
+    }
+
+    /**
+     * Tells the diagnostic log what the controllers send: each one that comes or goes, their first [PAD_LOG_LINES] presses (SDL's
+     * joystick buttons and hats and the controller buttons SDL maps them to, with the Android key each became) and, once each, a
+     * button that has no Android key. A pad whose D-pad does nothing shows there whether SDL saw it and how.
+     */
+    private fun logPad(event: PadEvent) {
+        when (event) {
+            is PadEvent.Added -> DiagLog.i("Input", "Controller connected: ${event.name} (%04x:%04x), SDL instance %d" // l10n-ignore
+                .format(event.vendor, event.product, event.instance))
+            is PadEvent.Removed -> DiagLog.i("Input", "Controller disconnected: SDL instance ${event.instance}") // l10n-ignore
+            is PadEvent.Joystick -> if (padLines < PAD_LOG_LINES) {
+                padLines++
+                DiagLog.i("Input", "Controller ${event.instance} joystick $event") // l10n-ignore
+            }
+            is PadEvent.Button -> {
+                val keyCode = ShellKeyMap.fromSdlButton(event.button)
+                if (keyCode == ShellKeys.KEYCODE_UNKNOWN) {
+                    if (unmappedLogged.add(event.instance.toLong() shl 32 or event.button.toLong())) {
+                        DiagLog.i("Input", "Controller ${event.instance} button ${event.button} has no Android key") // l10n-ignore
+                    }
+                } else if (event.down && padLines < PAD_LOG_LINES) {
+                    padLines++
+                    DiagLog.i("Input", "Controller ${event.instance} button ${event.button} is ${KeyEvent.keyCodeToString(keyCode)}") // l10n-ignore
+                }
+            }
+            is PadEvent.Stick, is PadEvent.Triggers -> Unit
         }
     }
 
@@ -166,9 +220,39 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     companion object {
         const val KEYBOARD_ID = 1
         const val MOUSE_ID = 2
+        const val TOUCHSCREEN_ID = 3
         const val PAD_STOP_MS = 1_000L
 
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L
+
+        /** How long a press waits for the touch X sent before it (read on the touch watch's thread) at most. */
+        private const val PRESS_TOUCH_WAIT_MS = 4L
+
+        /** How many of the controllers' first presses go to the diagnostic log. */
+        private const val PAD_LOG_LINES = 32
+
+        private const val X_TOOLKIT = "sun.awt.X11.XToolkit"
+
+        /**
+         * The devices every DELOS for Linux window has, as Android lists them before any input: the keyboard, the mouse and the
+         * computer's touch screen when it has one ([Touchscreens]), so the input kind starts as touch on a handheld as on Android.
+         * Called before the shell starts following the input (ControllerGlyphs.start).
+         */
+        fun registerDevices() {
+            InputDevice.add(InputDevice(KEYBOARD_ID, "Keyboard", InputDevice.SOURCE_KEYBOARD, keyboardType = InputDevice.KEYBOARD_TYPE_ALPHABETIC)) // l10n-ignore
+            InputDevice.add(InputDevice(MOUSE_ID, "Mouse", InputDevice.SOURCE_MOUSE)) // l10n-ignore
+            Touchscreens.read().firstOrNull()?.let { screen ->
+                InputDevice.add(InputDevice(TOUCHSCREEN_ID, screen.name, InputDevice.SOURCE_TOUCHSCREEN, screen.vendor, screen.product, isExternal = false))
+                DiagLog.i("Input", "Touch screen: ${screen.name}") // l10n-ignore
+            }
+        }
+
+        /**
+         * The component a key goes to: the focus owner, or, while the window has the focus but AWT gave it to none of its components
+         * again after the window lost it, the component that had it last ([recent]). Null when the window is not focused.
+         */
+        internal fun keyTarget(owner: Component?, windowFocused: Boolean, recent: Component?): Component? =
+            owner ?: recent?.takeIf { windowFocused }
     }
 }

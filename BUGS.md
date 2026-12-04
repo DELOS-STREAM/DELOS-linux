@@ -18,6 +18,9 @@ between the default worker and legacy native rendering. Preview readiness is in
 | P32-UI: Android comparison | See [UI comparison](docs/LINUX_UI_PARITY.md) for the source-by-source review, implemented geometry/artwork/focus changes and remaining differences. Physical acceptance of Previews 29–32 and live external provider acceptance remain pending. |
 | UI/feature gaps | SteamGridDB/IGDB and wide/animated art, full per-game settings, stream menu/keyboard, PyroWave/SGSR integration remain incomplete. Preserve Android parity; do not expose unimplemented actions as working. |
 | Release documentation/assets | P29 notes describe the window/launcher changes and physical limits. Corresponding recursive DELOS sources are a required separate P29 asset; P28 assets remain preserved. |
+| DECK-DPAD: D-pad and buttons stop, stick still moves | Steam Deck desktop, Steam's virtual "Microsoft X-Box 360 pad 0" (SDL 2.32 = sdl2-compat over SDL 3.4). Cause: the poll took only controller events off SDL's queue; the joystick's own events filled its 65535 places and SDL dropped every new event, while the stick, read as state, kept working. Fixed by draining the whole joystick/controller event page each poll; reproduced and fixed against sdl2-compat 2.32.74 with a native harness. Next: a long Deck session with stick use, the D-pad must keep working; the diagnostic log lists pads and their first presses. |
+| DECK-TOUCH: touch screen shows pointer hints | XWayland gives AWT a touch as the pointer. XInput 2.2 raw touch events on the root window (JNA, own X connection) mark the pointer events a finger made; a touch screen is found in /proc/bus/input/devices (INPUT_PROP_DIRECT with absolute axes). Next: tap the Deck's screen, the hints must be touch's; a trackpad move must turn them to the pointer's. |
+| DECK-INFO: no game info | The Deck build had no DELOS_METADATA_URL (its BuildConfig strings are empty), so no game is matched and Home has no "Game info" and no overview, exactly as Android without the URL. generateBuildConfig did not count local.properties or the environment as inputs, so adding the URL later kept the old BuildConfig; it does now. |
 
 ### Reproduction and failed approaches
 
@@ -47,6 +50,11 @@ between the default worker and legacy native rendering. Preview readiness is in
   hypotheses in their dated PORTING sections; require visible gameplay evidence
   before revisiting them. Headless SDL could not reach the P27 worker wire check;
   that check needed a graphical backend and still was not a real stream.
+- **DECK-DPAD:** fill SDL's queue with joystick axis events and push a D-pad press
+  (SdlControllerTest's queue smoke, native). Focus, window recreation and the D-pad
+  mapping were ruled out: the stick's D-pad keys took the same delivery path and
+  worked. Do not ignore the joystick event types instead of draining them: older
+  SDL 2 releases build their controller events from those events.
 
 For each new defect record symptom/repro, affected revision/backend, evidence,
 root-cause confidence, attempted approach and result, and the next discriminating

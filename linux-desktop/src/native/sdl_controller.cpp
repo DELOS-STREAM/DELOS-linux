@@ -21,6 +21,13 @@ constexpr jint EVENT_STICK = 2;    // left stick x, y (SDL range, y down)
 constexpr jint EVENT_TRIGGERS = 3; // left, right trigger (0..32767)
 constexpr jint EVENT_ADDED = 4;    // USB vendor, product
 constexpr jint EVENT_REMOVED = 5;
+constexpr jint EVENT_JOYSTICK = 6; // a joystick's own button or hat changed: SDL event type, index << 16 | value (the first few, for the log)
+// SDL's joystick (0x600) and game controller (0x650) events share one page of event types, up to 0x6FF.
+constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
+constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
+// How many joystick button and hat changes go to Kotlin's diagnostic log after SDL starts.
+constexpr int JOYSTICK_RECORDS = 64;
+int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 std::mutex sdlMutex;
 bool previousControllerStateValid = false;
@@ -254,6 +261,51 @@ void logControllerDiagnosticsIfDue() {
         state.buttons, state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY,
         static_cast<size_t>(std::count_if(controllers.begin(), controllers.end(), [](SDL_GameController* c) { return SDL_GameControllerGetAttached(c); })));
 }
+
+void closeController(SDL_JoystickID which) {
+    for (auto it = controllers.begin(); it != controllers.end();) {
+        SDL_GameController* controller = *it;
+        if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == which) {
+            if (streamForwarding && which == registeredControllerInstance && previousControllerStateValid) {
+                const ControllerState released{};
+                recordCapturedState(released);
+                sendControllerState(released);
+                previousControllerStateValid = false;
+                registeredControllerInstance = -1;
+            }
+            SDL_GameControllerClose(controller);
+            pushEvent(EVENT_REMOVED, which, 0, 0);
+            it = controllers.erase(it);
+        } else ++it;
+    }
+}
+
+void recordJoystick(const SDL_Event& event, SDL_JoystickID which, int index, int value) {
+    if (joystickRecordsLeft <= 0) return;
+    --joystickRecordsLeft;
+    pushEvent(EVENT_JOYSTICK, which, static_cast<jint>(event.type), (index << 16) | (value & 0xFFFF));
+}
+
+// Takes every joystick and game controller event off SDL's queue and records the controller's. SDL also queues each joystick
+// change (an axis, a hat, a button) as its own event; left there they filled the queue's 65535 places after minutes of stick use,
+// and SDL then dropped every new event: the buttons and the D-pad went dead while the stick, read as state each poll, still moved.
+void drainPadEvents() {
+    SDL_Event event;
+    while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, PAD_EVENTS_FIRST, PAD_EVENTS_LAST) > 0) {
+        switch (event.type) {
+            case SDL_CONTROLLERDEVICEADDED: openControllers(); break;
+            case SDL_CONTROLLERDEVICEREMOVED: closeController(event.cdevice.which); break;
+            case SDL_CONTROLLERBUTTONDOWN:
+            case SDL_CONTROLLERBUTTONUP:
+                pushEvent(EVENT_BUTTON, event.cbutton.which, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
+                break;
+            case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
+            case SDL_JOYBUTTONDOWN:
+            case SDL_JOYBUTTONUP: recordJoystick(event, event.jbutton.which, event.jbutton.button, event.jbutton.state); break;
+            default: break; // axes are read as state every poll; the rest has no use here
+        }
+    }
+}
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -261,6 +313,7 @@ Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
+    joystickRecordsLeft = JOYSTICK_RECORDS;
     openControllers();
     return JNI_TRUE;
 }
@@ -269,31 +322,8 @@ extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     openControllers();
-    SDL_Event event;
     SDL_PumpEvents();
-    while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERDEVICEREMAPPED) > 0) {
-        if (event.type == SDL_CONTROLLERDEVICEADDED) {
-            openControllers();
-        } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
-            for (auto it = controllers.begin(); it != controllers.end();) {
-                SDL_GameController* controller = *it;
-                if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == event.cdevice.which) {
-                    if (streamForwarding && event.cdevice.which == registeredControllerInstance && previousControllerStateValid) {
-                        const ControllerState released{};
-                        recordCapturedState(released);
-                        sendControllerState(released);
-                        previousControllerStateValid = false;
-                        registeredControllerInstance = -1;
-                    }
-                    SDL_GameControllerClose(controller);
-                    pushEvent(EVENT_REMOVED, event.cdevice.which, 0, 0);
-                    it = controllers.erase(it);
-                } else ++it;
-            }
-        } else if (event.type == SDL_CONTROLLERBUTTONDOWN || event.type == SDL_CONTROLLERBUTTONUP) {
-            pushEvent(EVENT_BUTTON, event.cbutton.which, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
-        }
-    }
+    drainPadEvents();
     // SDL emits axis-motion events only when the value changes. Sample the
     // controller state every poll so a held stick keeps repeating (the
     // repeat itself is timed on the Kotlin side).
@@ -437,5 +467,44 @@ Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, j
     };
     jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);
+    return result;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeVersion(JNIEnv* env, jobject) {
+    SDL_version linked{};
+    SDL_GetVersion(&linked);
+    char text[32];
+    std::snprintf(text, sizeof(text), "%u.%u.%u", linked.major, linked.minor, linked.patch);
+    return env->NewStringUTF(text);
+}
+
+// Fills SDL's event queue with joystick axis events, as a stick in use did, polls once and pushes a D-pad press: the press must
+// still reach Kotlin. Returns the axis events the queue took, SDL_PushEvent's result for the press and the records the next poll made.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeQueueSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (SDL_InitSubSystem(SDL_INIT_EVENTS) != 0) return nullptr;
+    pendingEvents.clear();
+    SDL_Event axis{};
+    axis.type = SDL_JOYAXISMOTION;
+    axis.jaxis.which = 42;
+    jint filled = 0;
+    while (filled < (1 << 20) && SDL_PushEvent(&axis) == 1) ++filled;
+    drainPadEvents();
+    SDL_Event press{};
+    press.type = SDL_CONTROLLERBUTTONDOWN;
+    press.cbutton.which = 42;
+    press.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_UP;
+    press.cbutton.state = SDL_PRESSED;
+    const jint pushed = SDL_PushEvent(&press);
+    drainPadEvents();
+    std::vector<jint> values{filled, pushed};
+    values.insert(values.end(), pendingEvents.begin(), pendingEvents.end());
+    pendingEvents.clear();
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_QuitSubSystem(SDL_INIT_EVENTS);
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
 }

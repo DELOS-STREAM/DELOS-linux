@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import androidx.compose.ui.input.key.Key
 import com.limelight.desktop.input.PadEvent
 import com.limelight.desktop.input.PadInput
 import com.limelight.desktop.input.ShellKeyMap
@@ -73,5 +74,30 @@ class PadInputTest {
         assertTrue(cancel.isCanceled)
         assertEquals(KeyEvent.ACTION_UP, cancel.action)
         assertEquals(PadInput.Output.Removed(PadInput.deviceId(3)), out.last())
+    }
+
+    @Test fun steamsVirtualPadDpadIsTheDpadBetweenStickSamples() {
+        // Steam's virtual pad on the Deck: SDL reports its D-pad as controller buttons while the stick is sampled every poll
+        val pad = PadInput().apply { handle(PadEvent.Added(0, 0x28de, 0x11ff, "Microsoft X-Box 360 pad 0"), 0) }
+        val dpad = listOf(
+            Triple(ShellKeyMap.SDL_DPAD_UP, ShellKeys.KEYCODE_DPAD_UP, Key.DirectionUp),
+            Triple(ShellKeyMap.SDL_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_DOWN, Key.DirectionDown),
+            Triple(ShellKeyMap.SDL_DPAD_LEFT, ShellKeys.KEYCODE_DPAD_LEFT, Key.DirectionLeft),
+            Triple(ShellKeyMap.SDL_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_RIGHT, Key.DirectionRight),
+        )
+        var now = 0L
+        for ((button, keyCode, composeKey) in dpad) {
+            assertTrue(keys(pad.handle(PadEvent.Stick(0, 120, -80), now)).isEmpty())
+            val down = keys(pad.handle(PadEvent.Button(0, button, true), now + 4)).single()
+            assertTrue(keys(pad.handle(PadEvent.Stick(0, 90, -40), now + 8)).isEmpty())
+            val up = keys(pad.handle(PadEvent.Button(0, button, false), now + 60)).single()
+            assertEquals(keyCode to KeyEvent.ACTION_DOWN, down.keyCode to down.action)
+            assertEquals(keyCode to KeyEvent.ACTION_UP, up.keyCode to up.action)
+            assertEquals(InputDevice.SOURCE_DPAD, down.source and InputDevice.SOURCE_DPAD)
+            assertTrue(InputKinds.fromPad(down.source))
+            // The focused element gets it as the Compose arrow key the shell moves focus with
+            assertEquals(composeKey, ShellKeyMap.composeKey(down.keyCode))
+            now += 100
+        }
     }
 }

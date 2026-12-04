@@ -3,7 +3,9 @@ package com.limelight.desktop
 
 import com.limelight.desktop.input.PadEvent
 import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.input.ShellKeyMap
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class SdlControllerTest {
@@ -31,5 +33,17 @@ class SdlControllerTest {
         val mapped = SdlController.mappingSmoke()
         // A/B + D-pad up + Elite paddle 1, analog triggers, Y-axis orientation, Xbox host type and the active mask of gcmap=1.
         assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
+    }
+
+    @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {
+        // The native bridge and SDL exist on Linux only; elsewhere there is nothing to check
+        val result = SdlController.queueSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        val smoke = result!!
+        assertTrue("SDL took no joystick events", smoke[0] > 0)
+        assertEquals("SDL refused the press: its queue was still full", 1, smoke[1])
+        // sdl2-compat (SDL 3 under the SDL 2 API, as on SteamOS) gives an event of no real controller instance -1
+        val press = SdlController.decode(smoke.copyOfRange(2, smoke.size)) { "" }.single() as PadEvent.Button
+        assertEquals(ShellKeyMap.SDL_DPAD_UP to true, press.button to press.down)
     }
 }

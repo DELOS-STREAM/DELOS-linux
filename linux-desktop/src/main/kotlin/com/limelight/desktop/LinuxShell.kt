@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.desktop.input.LinuxInput
 import com.limelight.diag.CrashReporter
 import com.limelight.diag.DiagLog
 import com.limelight.profiles.ProfilesManager
@@ -134,7 +135,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         }
         app.activityStarter = ::startActivity
 
-        // ShellActivity.onCreate
+        // ShellActivity.onCreate; the window's devices are listed first, as Android lists them before the activity starts
+        LinuxInput.registerDevices()
         ControllerGlyphs.start(app)
         TvLook.on = isTvDevice(app)
         profiles = ProfileStore(app)
