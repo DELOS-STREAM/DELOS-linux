@@ -73,14 +73,6 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
     }
 }
 
-@Composable
-fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
-    LaunchedEffect(key) {
-        withFrameNanos { }
-        requester.requestFocus()
-    }
-}
-
 /**
  * Desktop input adapter for the original pill: original sizes, fonts, spacing,
  * focus ring, spring and press scale. Native SDL input will feed the same actions.

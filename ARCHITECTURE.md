@@ -38,13 +38,17 @@ One source for both platforms. The rules:
   arrive here by merging Android `main`. The Linux workflow ([.github/workflows/linux.yml](.github/workflows/linux.yml))
   fails when `app/src/main/{java,res}` differs from Android `main`.
 - **`shell-desktop/` (it comes from the Android repository) says what Linux shares.** `shared-sources.txt` lists the
-  Android files Linux compiles unchanged; `src/main/kotlin` holds desktop twins of Android-only files they need
-  (stage, type, backdrop, appearance). The Android gate runs `./gradlew -p shell-desktop test`, so an Android change
-  that would break the Linux build fails in Android first.
-- **The platform layer** (`app/src/main/java/com/limelight/shell/platform/`): small seams with the Android behaviour
-  unchanged. `ShellText` is the text of the current language (on Android an alias of `Resources`; on Linux a class
-  generated from the same string resources, in progress). `ShellKeys` holds the key and button codes with Android's
-  values, so SDL input maps to the same numbers.
+  Android files Linux compiles unchanged; `src/main/kotlin` (and `src/main/java`) holds the desktop twins of the
+  `*.android.kt` files, with the same names and API; `pending-twins.txt` holds back twins whose shared counterparts
+  do not build yet; `src/standin/kotlin` keeps simplified Stage and Backdrop until the real ones (which need most of
+  the shell) build. The Android gate runs `./gradlew -p shell-desktop test`, so an Android change that would break
+  the Linux build fails in Android first. `shell-desktop/gen_buildconfig.py` writes the desktop `BuildConfig`.
+- **The platform layer** (`app/src/main/java/com/limelight/shell/platform/`): Android types the shell passes around
+  are aliases there (`Context`, `SharedPreferences`, `Intent`, `KeyEvent`, `MotionEvent`, `InputDevice`, `Handler`,
+  `Log`, `Configuration`, `LocalContext`, `BackHandler`, ...); Linux has classes with the same names and the members
+  the shell uses. `ShellText` is the text of the current language (an alias of `Resources` on Android, generated
+  from the same strings here). `ShellKeys` holds Android's key codes, so SDL input maps to the same numbers.
+  Android-only code moves to `*.android.kt` files next to the shared ones, behind small plain-Kotlin APIs.
 - **Growth is leaf first**: platform, `shell/ui`, data and settings, screens, the shell root. A file joins the list
   when it and everything it uses compile for the desktop; Android-only files will be named `*.android.kt`. As shared
   screens arrive, the Linux look-alikes (`Main.kt`, `*Content.kt`) are deleted.

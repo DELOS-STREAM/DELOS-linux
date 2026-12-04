@@ -22,8 +22,30 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
     from("../app/src/main/java") { include(sharedList("shared-sources.txt")) }
     into(layout.buildDirectory.dir("generated/delos"))
 }
-// Desktop twins of Android-only shell files, kept in the Android repository with the list.
+// Desktop twins of Android-only shell files, kept in the Android repository with the list (Kotlin and the Java
+// interfaces such as SharedPreferences); twins listed in pending-twins.txt wait for their shared counterparts.
 kotlin.sourceSets.main { kotlin.srcDir("../shell-desktop/src/main/kotlin") }
+kotlin.sourceSets.main { kotlin.srcDir("../shell-desktop/src/standin/kotlin") }
+sourceSets.main { java.srcDir("../shell-desktop/src/main/java") }
+kotlin.sourceSets.main { kotlin.exclude(sharedList("pending-twins.txt")) }
+// com.limelight.BuildConfig, generated from app/build.gradle like shell-desktop's.
+val generatedBuildConfig = layout.buildDirectory.dir("generated/buildconfig")
+val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
+    inputs.file("../app/build.gradle")
+    inputs.file("../shell-desktop/gen_buildconfig.py")
+    outputs.dir(generatedBuildConfig)
+    commandLine("python3", "../shell-desktop/gen_buildconfig.py", "--app", "../app", "--local", "../local.properties",
+        "--out", generatedBuildConfig.get().asFile.path)
+}
+kotlin.sourceSets.main { kotlin.srcDir(generateBuildConfig.map { generatedBuildConfig.get() }) }
+// The UI sounds, the settings catalogue and the app's assets as /delos/... resources (as in shell-desktop).
+val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
+    into(layout.buildDirectory.dir("generated/android-resources/delos"))
+    from("../app/src/main/res/raw") { include("*.wav"); into("raw") }
+    from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
+    from("../app/src/main/assets") { into("assets") }
+}
+sourceSets.main { resources.srcDir(syncAndroidResources.map { it.destinationDir.parentFile }) }
 // R and the text tables of the ten languages for ShellText, generated from the Android strings (as in shell-desktop).
 val generatedStrings = layout.buildDirectory.dir("generated/strings")
 val generateStrings = tasks.register<Exec>("generateStrings") {
@@ -56,9 +78,10 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     // Keep Linux on the same HTTP implementation and protocol behavior as Android NvHTTP.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("com.google.code.gson:gson:2.11.0")
+    implementation("com.google.code.gson:gson:2.15.0")
     implementation("xmlpull:xmlpull:1.1.3.1")
     implementation("org.json:json:20250517")
+    implementation("com.google.zxing:core:3.5.4")
     // Desktop window-manager requests only; reuse the pinned, cached JNA binding.
     implementation("net.java.dev.jna:jna-platform:5.6.0")
     testImplementation(kotlin("test-junit"))

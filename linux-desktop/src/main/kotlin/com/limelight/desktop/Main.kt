@@ -820,7 +820,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             }
         }
     }
-    CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion) {
+    // The shell's UI sounds (shared InitialFocus and focus moves use them), the same files and takes as Android.
+    val feedback = remember { com.limelight.shell.ui.Feedback() }
+    DisposableEffect(feedback) { onDispose { feedback.release() } }
+    CompositionLocalProvider(LocalDelosColors provides colors, LocalBackdropHaze provides haze, LocalReducedMotion provides appearance.reducedMotion,
+        com.limelight.shell.ui.LocalFeedback provides feedback) {
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { onDrawStart(); drawContent(); onFrame() }.onPreviewKeyEvent {
                 if (LocalPillFocusOrder.modalVisible && it.type == KeyEventType.KeyDown && it.key == Key.Escape) LocalPillFocusOrder.dismiss()

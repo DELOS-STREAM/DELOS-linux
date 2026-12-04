@@ -83,7 +83,8 @@ class DesktopPreviewTest {
         val scene = ImageComposeScene(1280, 720, coroutineContext = Dispatchers.Unconfined)
         try {
             scene.setContent {
-                CompositionLocalProvider(LocalDelosColors provides delosColors(Appearance(), null)) {
+                CompositionLocalProvider(LocalDelosColors provides delosColors(Appearance(), null),
+                    com.limelight.shell.ui.LocalFeedback provides com.limelight.shell.ui.Feedback().apply { soundsEnabled = false }) {
                     Stage {
                         BootContent("Preview", "Get started", "Skip to home", { begins++ }, { skips++ })
                     }
