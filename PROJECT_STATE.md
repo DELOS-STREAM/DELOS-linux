@@ -8,8 +8,8 @@ Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_
 Current local work fixes confirmed BACKEND-R6: cached launch-thread retirement
 triggered the worker's parent-death SIGTERM at 60 seconds. A dedicated session
 process owner retains orphan protection and reaps before cleanup; unexpected
-native zero exits fail. API/IPC/Compose and protected worker unchanged. Validation
-and package/live evidence: newest PORTING entry and HANDOVER. Remote visibility
+native zero exits fail. API/IPC/Compose and protected worker unchanged. Verified local portable/Arch/source packages and a >5-minute packaged stream
+are recorded in the newest PORTING entry and HANDOVER. Remote visibility
 remains separate. No push/publication/install authorized for this experiment.
 
 Permanent worktree `/home/lee/projects/delos-linux/DELOS-linux-backend`, branch

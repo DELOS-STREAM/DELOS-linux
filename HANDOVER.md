@@ -1,25 +1,34 @@
-# Backend lifetime fix — 2026-12-04
+# Backend lifetime fix verified locally — 2026-12-04
 
-Current assignment authorizes local implementation, complete regressions, new
-experimental packages and >=5-minute live/Moonlight comparison. No push, publish
-or installation. Work remains on backend/phase1-interface; original GUI worktree
-and protected workers are preserved.
-
-BACKEND-R6 is fixed with a dedicated process owner that outlives launch executor
-retirement, retains the unchanged native parent-death guard, and joins before
-private-file cleanup. Unsolicited native ENDED/zero exit cannot report COMPLETED.
-API 2, IPC 1 and Compose contract unchanged. Owner architecture:
+Implementation/package source `39ade46eb`, backend/phase1-interface. No push,
+publication or installation. GUI/API 2/IPC 1/Compose contract and protected/native
+workers unchanged. A dedicated process-creating owner thread survives cached
+executor retirement and joins after reaping; the native parent-death guard remains
+armed. Unexpected native end/zero exit is a failure. Architecture:
 [implementation](docs/backend/PHASE2_IMPLEMENTATION.md#session-owned-process-lifetime-2026-12-04).
 
-Standalone backend/tool checks pass: 70 Java + four tool. Initial complete native
-run passed 24 checks; final packaged run also covers a STREAMING service fixture
-held across the 65-second native ownership test. Full desktop suite passes: 173,
-zero failures/errors/skips, 2m30s. Initial checks stopped at missing unchanged
-native submodule and smoke binary in this worktree. Exact source/library/smoke
-artifact equivalence was verified before native reuse; final wrapper excludes
-only buildNativeAdapters and runs smoke plus pinned-worker verification. Package
-and live results will replace this current status before final handoff.
+Checks: 99 backend/tool/native and 173 desktop pass, plus SDL smoke and pinned
+worker verification. Desktop reused exact verified unchanged native artifacts
+because this isolated worktree lacks the common-c submodule/smoke output; initial
+setup failures and native-reuse hashes are recorded. Portable/Arch/source packages
+and SHA256 sidecars, extracted launchers/symlinks/probes, 25 packaged native checks,
+licenses and exact recursive corresponding-source bytes pass.
 
+Packaged DELOS streamed 316.65s beyond readiness: normal disconnect,
+exit 0/CANCELLED, no failures; owner thread survived every observation beyond 60s.
+Native incoming/decoded/rendered: 21.53 FPS /
+21.53 FPS / 9.99 FPS; valid installed
+Moonlight reference: 21.73 FPS /
+21.73 FPS / 9.99 FPS over 316.74s.
+Live unsolicited worker termination reports FAILED, not COMPLETED. Full results,
+checksums, invalid first reference capture, timings and limits: newest
+[PORTING entry](PORTING.md#backend-process-ownership-fix--2026-12-04).
+
+Unresolved: remote visibility and low-FPS/pacing symptoms remain separate. No
+physical panel/audio/controller/gameplay or full 60 FPS acceptance is claimed.
+Original 21 dirty paths and pinned worker hashes are preserved. Next action:
+maintainer review of this local package and a separately scoped visibility/pacing
+investigation. Do not push, publish or install without the next instruction.
 Earlier dated handovers below are superseded for the 60-second shutdown only.
 
 # Invisible-window investigation — 2026-12-04

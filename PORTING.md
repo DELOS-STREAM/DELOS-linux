@@ -32,8 +32,8 @@ Commands/checks: `linux-backend/tools/backend test` (70 Java: 18 API1, 30 servic
 13 wire, six profile, three owner) and `python3 -m unittest discover -s
 linux-backend/tools -p 'test_*.py'` (four tools) pass. Complete native suites use
 `linux-backend/tools/backend native-test linux-backend/build/experimental/bin/delos-stream-worker-ipc1`;
-initial 24-check run passes; final run adds the service STREAMING-state fixture
-across 65 seconds. No fixture emits real native video evidence.
+initial 24-check run passes; final 25-check source and packaged runs pass with
+the service STREAMING-state fixture across 65 seconds. No fixture emits real native video evidence.
 
 Full desktop suite: 173 tests, zero failures/errors/skips, BUILD SUCCESSFUL in
 2m30s using `./linux-desktop/gradlew test -x buildNativeAdapters --offline
@@ -55,8 +55,136 @@ common-c 0b98d08eed77e891d2a48733025b67cef403f5f9d10ec6ba40eff90e506a81b7;
 smoke e55cb4fee749f0cc7566228a75ed9878a69bbe85440e40321cf4dba20836541d.
 Original 21 dirty paths are preserved, baseline hashes in
 `/tmp/delos-lifetime-original-baseline.json`. Upstream local review is recorded in
-UPSTREAM_SYNC.md. Package and >=5-minute live comparison results will be appended
-after verification; they are not claimed by these build/probe results.
+UPSTREAM_SYNC.md. Package and >=5-minute live comparison results are recorded below separately
+from these build/probe results.
+
+### Verified package and sustained live evidence
+
+Implementation/package source commit `39ade46eb`, local only. The final complete
+backend/tool/native total is **99 passing checks** (70 Java, four tools, 25 native),
+including the 65-second STREAMING service fixture and guarded native process held
+across actual launch-pool retirement. The same 25 native checks pass with the
+extracted portable JAR/worker; both archive formats' probes/launchers pass.
+No experimental/protected native executable was rebuilt. Stripped experimental
+worker SHA256 e6b48205178ebea8f5cb7f92e7894819a94779fcd1d997dea0dd2ad4aaf88173.
+
+`python3 linux-backend/native/package.py` built portable, Arch, backend sources and
+fully patched recursive worker sources. `/tmp/verify-delos-lifetime.py` verified
+all relative-name sidecars, help/capabilities, absolute/relative/PATH symlinks,
+Arch command target without installation, both offline probes, complete packaged
+native regressions, dynamic dependencies, licenses, documentation links and exact
+backend/worker source bytes. Extracted tree `/tmp/delos-package-check-sygu8hg9`.
+The initial package attempt refused dirty sources after Git lacked an identity;
+the local commit then used the existing Codex <codex@localhost> identity per-command,
+without changing configuration. Older archives were preserved.
+
+SHA256 sidecars (under linux-backend/build/distributions):
+
+- `7b824fdec92c2948043972f425a951e14d74e60528d496163390180ca3207ad5  delos-backend-experimental-0.2.r1796388982.39ade46eb-1-x86_64.pkg.tar.zst`
+- `815e08b7068fbed1177a7477b5dcffbfc705bc0af52b9d8d0016fb4a6f0153cb  delos-backend-experimental-api2-39ade46eb-x86_64-backend-source.tar.gz`
+- `f7ab0a2b286a4755cbdd56464546a0f0b445d078a30c671ff8566006460bf456  delos-backend-experimental-api2-39ade46eb-x86_64-worker-source.tar.gz`
+- `9ef2705a5d118f412542187334be8820f1081aa7c81770a4e74bfdf52b2c2f10  delos-backend-experimental-api2-39ade46eb-x86_64.tar.gz`
+
+Live runner `/tmp/delos-lifetime-live.py` used that verified extraction, existing
+paired Sunshine Desktop, the same connected KDE KRDP session 2 / wayland-1 / DP-1,
+1920x1080 at requested 60 FPS, H264, 20000 kbps, stereo, windowed, VSync/frame pacing
+on, HDR off. No build ran during measurement. Both clients actually selected
+Intel iHD 26.3.5 / VAAPI and Wayland EGL. Native runtime SDL2-compat is 2.32.74,
+installed Flatpak Moonlight 6.2.0 uses 2.32.75; both report SDL3 3.4.20. Flatpak
+runtime/dependency differences remain confounders, not a pure backend overhead test.
+
+There was a 15-second settling period after native readiness/first-frame render
+setup and a 300-second sampling window before intentional test stop. Native FPS
+below is the client's completed global video-window statistic, not the CPU window
+or physical presentation. The actual desktop scene/motion was uncontrolled; this
+is a sustained lifecycle diagnostic, not the runbook's randomized/warmed matched
+performance acceptance series. RDP foreground state, audio, controller and actual
+panel/remote visibility were not physically observed.
+
+| Client | Seconds after readiness | Incoming | Decoded | Rendered | Native pacing discards |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DELOS package | 316.65 | 21.53 FPS | 21.53 FPS | 9.99 FPS | 52.50% |
+| Moonlight 6.2.0 (valid repeat) | 316.74 | 21.73 FPS | 21.73 FPS | 9.99 FPS | 52.20% |
+
+DELOS process-owning TID 2479531 remained alive throughout, including all
+253 observations after 60s. Normal API disconnect: worker exit
+0, client exit 0, CANCELLED with no failures (existing API semantics). Its
+299.889s telemetry delta was
+21.5079 decoded and
+9.9837 renderer-call returns/sec.
+These agree with the native result; cumulative worker clocks include startup and
+native global averages use finalized windows, so they need not exactly match.
+Neither counter measures KWin scanout or RDP presentation.
+
+CPU during the 300s interval (100%=one core; Java additionally
+1.09% in DELOS):
+
+| Client | Worker/client CPU | KRDP CPU | KWin CPU |
+| --- | ---: | ---: | ---: |
+| DELOS package | 4.72% | 33.97% | 1.28% |
+| Moonlight valid repeat | 9.14% | 34.06% | 1.31% |
+| Moonlight first incomplete capture | 9.10% | 34.11% | 1.31% |
+
+| Client | Decode ms | Queue ms | Render-call ms | Host latency min/max/average ms | Network loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DELOS | 0.44 | 24.15 | 0.64 | 2.9/223.6/5.2 | 0.00% |
+| Moonlight valid repeat | 0.46 | 24.09 | 0.67 | 2.9/122.3/3.6 | 0.00% |
+
+| Run | Worker/client peak RSS MiB | Java peak RSS MiB | KRDP peak RSS MiB | KWin peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| DELOS | 247.83 | 89.17 | 142.82 | 179.35 |
+| Moonlight valid repeat | 205.22 | n/a | 142.95 | 179.72 |
+| Moonlight first incomplete capture | 205.16 | n/a | 142.95 | 179.65 |
+
+| Run | Client render-engine % | Client video-engine % | KRDP render-engine % |
+| --- | ---: | ---: | ---: |
+| DELOS | 0.94 | 3.22 | 1.99 |
+| Moonlight valid repeat | 0.96 | 3.25 | 1.99 |
+
+All reported copy/video-enhance engine deltas and KRDP video-engine deltas were
+zero in these two measurement windows. KWin engine counters were unavailable.
+
+GPU figures come from unprivileged per-client DRM fdinfo engine deltas; KWin
+fdinfo is inaccessible, so they are incomplete process attribution, not total GPU
+utilization or GPU frame timings. RSS sums would double-count shared pages; values
+above are separate process peaks. No Intel decoder saturation is established.
+
+The first Moonlight attempt ran 316.21s after render setup but its
+Flatpak wrapper was signaled with the process group (status -15); capture lost
+native final statistics. Its CPU/GPU/RSS samples remain in summary.json; absent
+FPS is unavailable, not zero. This attempt is excluded from the FPS comparison.
+Only Moonlight was repeated using `/tmp/delos-lifetime-reference.py`, signaling
+the actual native PID and allowing the wrapper to reap it and drain final output.
+The valid repeat's wrapper exit was 0; the stop was intentional, not a
+spontaneous streaming failure. No reference sample was silently discarded.
+
+A separate real stream injected SIGTERM into worker PID 2501025 after readiness:
+client exit 1, backend FAILED with WORKER_UNEXPECTED_EXIT and WORKER_FAILED;
+worker exit 137 after bounded forced cleanup. This is failure
+classification evidence, not a performance run. The automated zero-exit-after-video
+case independently proves zero cannot imply COMPLETED. Normal disconnect, abrupt
+backend death and repeated cleanup are covered separately by the native suites.
+
+Private raw logs/results: `/tmp/delos-lifetime-live-20261204`; sanitized computed
+results `summary.json`. Native logs can contain secrets and must not be published.
+All test processes are stopped, private session directories reaped and the original
+21 dirty files match their baseline hashes. No GUI or protected/native worker
+changes, installation, RDP configuration change, push or publication occurred.
+
+Both clients reproduced approximately 10 rendered FPS and 52% pacing discards
+in the valid sustained runs. This is not unique to DELOS instrumentation or its
+new Java lifetime owner. It does not distinguish shared native pacing behavior
+from compositor/capture scheduling or desktop source behavior.
+
+The lifetime defect is fixed independently of the remaining low incoming FPS,
+pacing-discard/remote visibility symptoms. The comparison shows behavior in this
+connected KRDP environment; it cannot isolate host-content/source pacing from
+KWin/PipeWire/KRDP behavior without controlled motion and a physical/RDP-off control.
+No speculative renderer/pacer change was made and no 1080p60 gameplay acceptance
+is claimed. Physical window visibility, focus/capture, audio, Xbox, TV/Deck and other
+GPU/compositor acceptance remain pending. Next action is maintainer review of the
+local package, then separately scoped visibility/pacing diagnostics; no push,
+publication or installation until authorized.
 
 ## Invisible native window investigation — 2026-12-04
 

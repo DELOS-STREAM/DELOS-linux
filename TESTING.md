@@ -93,3 +93,21 @@ or publish secrets. Physical/live checks remain pending: validate exact title
 matching, provider errors/missing-key Sunshine fallback, hero/logo/wide presentation,
 cache reuse after restart, rapid navigation and launch preemption on HD 630.
 Actual Android-device comparison is not established by fixture screenshots.
+
+## Backend worker process ownership
+
+Use `linux-backend/tools/backend test`, Python unittest discovery in
+`linux-backend/tools`, and `linux-backend/tools/backend native-test
+linux-backend/build/experimental/bin/delos-stream-worker-ipc1`. Keep the standalone
+build lock; do not compile into its classes directory during another suite. Native
+coverage deliberately takes at least 65 seconds to verify lifetime past cached
+thread retirement; its protocol/service fixtures are not real media acceptance.
+Use the unchanged checksum-verified native worker unless native source changed.
+
+Desktop source/artifact equivalence must be established before excluding native
+rebuilds; retain SDL smoke and pinned-worker verification. Extract and verify both
+package formats and symlink launchers without installation. Actual commands,
+setup failures, counts and sustained real KRDP/Moonlight comparison are in the
+[newest lifecycle evidence](PORTING.md#backend-process-ownership-fix--2026-12-04).
+That connected-RDP diagnostic does not complete the physical HD 630 acceptance
+matrix or resolve visibility/pacing. Preserve raw logs privately.
