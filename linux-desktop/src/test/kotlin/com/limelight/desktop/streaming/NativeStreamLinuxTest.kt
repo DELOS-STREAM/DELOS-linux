@@ -11,6 +11,7 @@ import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeVideoFrames
+import com.limelight.desktop.nativeapi.VideoPath
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
@@ -77,8 +78,8 @@ class NativeStreamLinuxTest {
      * The decode-to-draw measurement of the in-window presentation: a 1280x800 clip at 90 fps (the Steam Deck OLED's screen) goes
      * through the stream's own video path (the native callbacks, FFmpeg, the renderer) at its frame rate, while a scene draws
      * [StreamFrames] at a 90 Hz refresh as the window does, with a GPU (an offscreen GL context of the kind Skiko's windows use)
-     * when the machine has a display. It runs twice: with the VA-API frames kept on the GPU where the machine can, and with every
-     * frame through the CPU's 4:2:0 planes. Every decoded frame must become drawable, nearly every one must be drawn, and a frame must
+     * when the machine has a display. It runs three times, once per route of the capability chain ([VideoPath]): VA-API frames kept
+     * on the GPU where the machine can, hardware frames through the CPU's 4:2:0 planes, and software decoding. Every decoded frame must become drawable, nearly every one must be drawn, and a frame must
      * wait for its drawing no longer than about one refresh (no queue builds up).
      */
     @Test fun decodedFramesAreDrawnAtTheNextRefresh() {
@@ -96,9 +97,10 @@ class NativeStreamLinuxTest {
             val output = process.inputStream.bufferedReader().use { it.readText() }
             assertEquals(0, process.waitFor(), "clip generation failed: $output")
             val clip = Files.readAllBytes(sample)
-            for (gpuFrames in listOf(true, false)) {
+            // The capability chain's three routes: GPU frames, hardware decoding through CPU planes, software decoding
+            for ((gpuFrames, hardware) in listOf(true to true, false to true, false to false)) {
                 NativeVideoFrames.setAllowed(gpuFrames)
-                val run = drawPipeline(clip, context)
+                val run = drawPipeline(clip, context, hardware)
                 println(run.line)
                 assertEquals(FRAMES, run.submitted)
                 assertTrue(run.delivered >= FRAMES - 4, "every decoded frame becomes drawable: ${run.line}")
@@ -117,7 +119,7 @@ class NativeStreamLinuxTest {
     private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val gpuFrames: Long, val waitP95Ms: Float, val line: String)
 
     /** The clip through the video path into a scene drawn at [FPS] Hz, on [context]'s GPU when there is one (else Skia's CPU raster). */
-    private fun drawPipeline(clip: ByteArray, context: DirectContext?): PipelineRun {
+    private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
         renderer.gpuContext = { context }
         val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
@@ -137,7 +139,7 @@ class NativeStreamLinuxTest {
         val feeder = thread(name = "pipeline smoke") {
             try {
                 submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, NativeMoonlightConnection.VIDEO_FORMAT_H264,
-                    clip, WIDTH, HEIGHT, FPS)
+                    clip, WIDTH, HEIGHT, FPS, hardware)
             } finally {
                 done.set(true)
             }
@@ -163,8 +165,8 @@ class NativeStreamLinuxTest {
         val counters = renderer.renderCounters()
         scene.close()
         val line = String.format(Locale.US,
-            "PIPELINE %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
-            if (surface != null) "gpu-scene" else "raster-scene", WIDTH, HEIGHT, FPS,
+            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
+            if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", WIDTH, HEIGHT, FPS,
             submitted, counters.delivered, counters.gpuDelivered, counters.composeDrawCallbacks,
             if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
             latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6,

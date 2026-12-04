@@ -32,6 +32,10 @@ internal object SkikoGlContext {
         return cached
     }
 
+    /** The graphics API (Skiko's name) the DELOS window draws with, null without a window. */
+    fun windowRenderApi(): String? =
+        Window.getWindows().asSequence().filter { it.isShowing }.flatMap { layers(it) }.firstOrNull()?.renderApi?.name
+
     private fun layers(component: Component): Sequence<SkiaLayer> = sequence {
         if (component is SkiaLayer) yield(component)
         if (component is Container) for (child in component.components) yieldAll(layers(child))

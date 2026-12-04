@@ -106,6 +106,7 @@ class FfmpegVideoRenderer(
     private var heldFrame: PresentedVideoFrame? = null
     /** How many frames waited at each of the last refreshes (half a second of them), for [frameForRefresh]. */
     private val queueHistory = ArrayDeque<Int>()
+    private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
     private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()
@@ -217,6 +218,8 @@ class FfmpegVideoRenderer(
         val refresh = if (GraphicsEnvironment.isHeadless()) null
             else runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate }.getOrNull()
         System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] Frame pacing: target $streamFps Hz (display ${refresh?.takeIf { it > 0 }?.let { "$it Hz" } ?: "refresh unknown"}); the newest frame at each refresh, one frame held when two arrive within a refresh")
+        // A window that does not draw with OpenGL cannot read GPU frames: the decoder's frames go through the CPU from the start
+        VideoPaths.gpuFramesRefusal(SkikoGlContext.windowRenderApi())?.let { NativeVideoFrames.disable(it) }
         val presentation = System.getenv("DELOS_VIDEO_PRESENTATION") ?: selectedPresentation
         if (presentation == "egl") {
             val startOnUi = Runnable {
@@ -340,6 +343,7 @@ class FfmpegVideoRenderer(
         }
         val target = slots[slot]
         target.planes.forEach { it.notifyPixelsChanged() }
+        pathLog.frame(false, mutableDecoderStatus.value)
         publish(PresentedVideoFrame(target, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, fullRange,
             presentationSequence.incrementAndGet(), System.nanoTime()))
         deliveredFrames.incrementAndGet()
@@ -357,6 +361,7 @@ class FfmpegVideoRenderer(
             presentationSequence.incrementAndGet(), System.nanoTime()))
         deliveredFrames.incrementAndGet()
         gpuDeliveredFrames.incrementAndGet()
+        pathLog.frame(true, mutableDecoderStatus.value)
         return true
     }
 

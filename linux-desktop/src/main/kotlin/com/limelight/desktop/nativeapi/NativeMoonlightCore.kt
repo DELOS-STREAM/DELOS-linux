@@ -106,12 +106,13 @@ object NativeMoonlightCore {
 
     /**
      * Runs a local Annex-B [annexB] clip of [width]x[height] through the stream's own video path into [renderer] at [fps] frames per
-     * second, as a connection delivers it (no host). Blocks until the clip ends; returns the decode units submitted.
+     * second, as a connection delivers it (no host), with the hardware decoder when [preferHardware] and the machine has one.
+     * Blocks until the clip ends; returns the decode units submitted.
      */
     fun pipelineSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer, codec: Int, annexB: ByteArray,
-                      width: Int, height: Int, fps: Int): Int {
+                      width: Int, height: Int, fps: Int, preferHardware: Boolean = true): Int {
         check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
-        val result = nativePipelineSmoke(listener, renderer, codec, annexB, width, height, fps)
+        val result = nativePipelineSmoke(listener, renderer, codec, annexB, width, height, fps, preferHardware)
         check(result > 0) { "The video pipeline smoke failed at step $result" }
         return result
     }
@@ -124,5 +125,5 @@ object NativeMoonlightCore {
     private external fun nativeVideoSmoke(codec: Int, annexB: ByteArray, forceSoftware: Boolean): String?
     private external fun nativeAudioSmoke(): String?
     private external fun nativePipelineSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer, codec: Int, annexB: ByteArray,
-                                             width: Int, height: Int, fps: Int): Int
+                                             width: Int, height: Int, fps: Int, preferHardware: Boolean): Int
 }

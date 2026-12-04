@@ -1,5 +1,39 @@
 # DELOS Linux graphics architecture
 
+## In-process engine: the video inside the DELOS window
+
+The engine draws the stream inside DELOS's own window, under the stream's
+overlays (menu with its blur, statistics, toasts, exit portal), so the video is
+part of Skia's drawing. Two routes reach it, chosen per frame:
+
+- **GPU frames (VA-API).** The decoded VA surface never reaches the CPU. VA
+  video processing converts it (the frame's matrix and range, the same reading
+  of the frame's colour as Lee's EGL renderer) into one of four RGBX surfaces;
+  each surface is exported once as dma-buf with Lee's VA export
+  (`va_surface_export.cpp`) and imported into the window's GL context
+  (Skiko draws with GLX) with `GL_EXT_memory_object_fd`, then drawn by Skia as
+  an adopted texture. Skiko's GL context and Skia context are found by
+  reflection (`SkikoGlContext`). Before the first import into a context, a
+  known picture goes through the same path and is read back; any mismatch,
+  a missing extension, a window without GL or a failed conversion turns the
+  route off for the session (`[DELOS GL frames]` log lines) and frames take the
+  CPU route. `DELOS_VIDEO_GPU_FRAMES=0` turns it off for A/B runs.
+- **CPU planes (everything else).** The decoder copies the picture's planes as
+  they are into four Skia-owned planar 4:2:0 slots (NV12 is de-interleaved,
+  rare formats go through swscale without colour change) and a Skia runtime
+  shader makes the colour on the GPU. No swscale colour conversion, no BGRA.
+
+Frame pacing (`Frame pacing: target X Hz` in the log): the newest frame is
+drawn at each window refresh; a frame that arrives before the shown one was
+drawn waits one refresh instead of replacing it, a third replaces the oldest,
+and when two frames were queued at every refresh for half a second the older is
+dropped (Moonlight Qt's `Pacer::handleVsync` rule).
+
+Measurement: `NativeStreamLinuxTest.decodedFramesAreDrawnAtTheNextRefresh`
+draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
+(the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
+time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
+
 ## Preview 24 streaming renderer ownership
 
 The default gameplay route now delegates the complete session to the internally

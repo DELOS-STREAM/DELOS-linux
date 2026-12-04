@@ -33,6 +33,7 @@ extern "C" {
 #include <cstring>
 #include <mutex>
 #include <unistd.h>
+#include <vector>
 
 namespace DelosGlFrames {
 namespace {
@@ -131,8 +132,17 @@ bool writeProbe(const Ring& ring) {
     return written;
 }
 
-/** RGBX slots of [width]x[height] on [display], each exported once for the window's GL. */
-bool createRing(Ring& ring, VADisplay display, AVBufferRef* device, int width, int height) {
+/** Whether the VA driver offers video processing at all (nvidia-vaapi-driver, for one, does not). */
+bool hasVideoProcessing(VADisplay display) {
+    std::vector<VAEntrypoint> entrypoints(static_cast<size_t>(std::max(vaMaxNumEntrypoints(display), 1)));
+    int count = 0;
+    if (vaQueryConfigEntrypoints(display, VAProfileNone, entrypoints.data(), &count) != VA_STATUS_SUCCESS) return false;
+    return std::find(entrypoints.begin(), entrypoints.begin() + count, VAEntrypointVideoProc) != entrypoints.begin() + count;
+}
+
+/** RGBX slots of [width]x[height] on [display], each exported once for the window's GL. Returns why it cannot, or null. */
+const char* createRing(Ring& ring, VADisplay display, AVBufferRef* device, int width, int height) {
+    if (!hasVideoProcessing(display)) return "the VA-API driver has no video processing (VAEntrypointVideoProc)";
     ring.display = display;
     ring.device = av_buffer_ref(device);
     ring.width = width;
@@ -143,24 +153,26 @@ bool createRing(Ring& ring, VADisplay display, AVBufferRef* device, int width, i
     attribute.value.type = VAGenericValueTypeInteger;
     attribute.value.value.i = VA_FOURCC_RGBX;
     if (ring.device == nullptr ||
-        vaCreateSurfaces(display, VA_RT_FORMAT_RGB32, width, height, ring.surfaces, kSlots + 1, &attribute, 1) != VA_STATUS_SUCCESS) return false;
+        vaCreateSurfaces(display, VA_RT_FORMAT_RGB32, width, height, ring.surfaces, kSlots + 1, &attribute, 1) != VA_STATUS_SUCCESS)
+        return "the VA-API driver cannot make RGBX surfaces";
     ring.surfacesMade = true;
     if (vaCreateConfig(display, VAProfileNone, VAEntrypointVideoProc, nullptr, 0, &ring.config) != VA_STATUS_SUCCESS ||
-        vaCreateContext(display, ring.config, width, height, VA_PROGRESSIVE, ring.surfaces, kSlots + 1, &ring.context) != VA_STATUS_SUCCESS) return false;
+        vaCreateContext(display, ring.config, width, height, VA_PROGRESSIVE, ring.surfaces, kSlots + 1, &ring.context) != VA_STATUS_SUCCESS)
+        return "the VA-API video processing context could not be made";
     for (int i = 0; i < kSlots + 1; ++i) {
-        if (!exportVaSurface(display, ring.surfaces[i], ring.exports[i])) return false;
+        if (!exportVaSurface(display, ring.surfaces[i], ring.exports[i])) return "the RGB surfaces cannot be exported as dma-buf";
         ++ring.exported;
         const auto& layer = ring.exports[i].layers[0];
         // One RGBX plane, R G B X in memory: the GL texture's RGBA8
         if (ring.exports[i].nb_objects != 1 || layer.nb_planes != 1 || layer.format != DRM_FORMAT_XBGR8888) {
-            std::fprintf(stderr, "[DELOS GL frames] the video engine's RGB surfaces export as format=%08x planes=%d objects=%d; not used\n",
+            std::fprintf(stderr, "[DELOS GL frames] the video engine's RGB surfaces export as format=%08x planes=%d objects=%d\n",
                 layer.format, layer.nb_planes, ring.exports[i].nb_objects);
-            return false;
+            return "the RGB surfaces export in an unexpected layout";
         }
     }
-    if (!writeProbe(ring)) return false;
+    if (!writeProbe(ring)) return "the video processing of a known picture failed";
     ring.generation = ++g_generations;
-    return true;
+    return nullptr;
 }
 
 // GL entry points beyond GL 1.1, from the GL library Skiko uses
@@ -314,9 +326,9 @@ int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_ring.display != va->display || g_ring.width != frame->width || g_ring.height != frame->height || g_ring.generation == 0) {
         destroyRing(g_ring);
-        if (!createRing(g_ring, va->display, frames->device_ref, frame->width, frame->height)) {
+        if (const char* refusal = createRing(g_ring, va->display, frames->device_ref, frame->width, frame->height)) {
             destroyRing(g_ring);
-            disable("the video engine could not make exportable RGB surfaces");
+            disable(refusal);
             return -1;
         }
     }
