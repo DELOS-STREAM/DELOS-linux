@@ -486,6 +486,17 @@ internal class NativeStream(
     override val isLocalMouseCursorVisible: Boolean get() = input.localCursorVisible
     override fun toggleMouseLocalCursor() = input.toggleLocalCursor()
 
+    /** The touchscreen mode is offered where the computer has a touch screen (the one LinuxInput registered). */
+    override val mouseModeAvailable: Boolean get() = com.limelight.shell.ui.hasTouchscreen(this)
+    override val activeMouseMode: Int get() = input.touchScreen.mouseMode
+
+    /** MouseModeController.setStreamMouseMode: applies at once and is kept as this game's own value (the profile without a game). */
+    override fun setStreamMouseMode(mode: Int) {
+        if (!StreamTouch.isKnownMode(mode)) return
+        input.setMouseMode(mode)
+        com.limelight.shell.settings.MenuSaveRule.save(this, mapOf<String, Any>("mouse_mode_list" to mode.toString()))
+    }
+
     override fun setControllerRumbleIntensity(percent: Int) {
         prefConfig.controllerRumbleIntensity = percent
     }

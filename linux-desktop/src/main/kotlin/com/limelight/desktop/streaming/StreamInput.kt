@@ -8,7 +8,10 @@ import com.limelight.shell.StreamMenuSwipeGesture
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.input.WindowsKeyCode
+import com.limelight.binding.input.touch.TouchTimer
 import com.limelight.diag.DiagLog
+import com.limelight.nvstream.input.MouseInput
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.LoaderKey
 import com.limelight.shell.LoaderKeys
@@ -61,6 +64,40 @@ internal class StreamInput(
     private val swipe = StreamTouchSwipe()
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
 
+    /** The PC's mouse as the touch contexts drive it: the same gate and held-button bookkeeping as the window's mouse. */
+    private val touchMouse = object : MouseInput {
+        override fun sendMouseMove(deltaX: Short, deltaY: Short) = pointerMoved(deltaX.toInt(), deltaY.toInt())
+        override fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
+            if (mouseToHost) stream.liveConnection?.sendMousePosition(x.toInt(), y.toInt(), referenceWidth.toInt(), referenceHeight.toInt())
+        }
+        override fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {
+            if (mouseToHost && stream.liveConnection != null) MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+        }
+        override fun sendMouseButtonDown(mouseButton: Byte) = button(mouseButton.toInt(), true)
+        override fun sendMouseButtonUp(mouseButton: Byte) = button(mouseButton.toInt(), false)
+        override fun sendMouseHighResScroll(scrollAmount: Short) = scroll(scrollAmount.toInt(), 0)
+        override fun sendMouseHighResHScroll(scrollAmount: Short) = scroll(0, scrollAmount.toInt())
+    }
+
+    /** The touch screen over the stream in its touchscreen mode (Android's StreamPointerHandler and MouseModeController). */
+    val touchScreen = StreamTouch(stream.prefConfig, touchMouse,
+        sendTouch = { type, id, x, y, pressure ->
+            if (mouseToHost && stream.liveConnection != null) {
+                MoonBridge.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
+            } else 0
+        },
+        newTimer = ::SwingTouchTimer,
+        gestures = object : StreamTouch.Gestures {
+            // The menu's own Keyboard tiles, so a finger tap opens what they open
+            override fun toggleKeyboard() { stream.menu?.companionMenu()?.toggleSystemKeyboard() }
+            override fun toggleFullKeyboard() { stream.menu?.companionMenu()?.toggleFullKeyboard() }
+            override fun showGameMenu() { stream.menu?.let { if (!it.isOpen) it.show() } }
+        },
+    )
+
+    /** Which kinds of press the diagnostic log was told of (whether the touch screen's fingers arrive as touch, risk R2). */
+    private val pressKindsLogged = HashSet<Boolean>()
+
     /** The mouse is captured: relative motion, no cursor (Android's pointer capture; Ctrl+Alt+Shift+Z switches). */
     var captured by mutableStateOf(false)
         private set
@@ -78,7 +115,14 @@ internal class StreamInput(
         captured = !prefs.absoluteMouseMode
         forwarding = true
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
+        touchScreen.applyMouseMode(StreamTouch.savedMouseMode(
+            com.limelight.profiles.ProfilesManager.getInstance().getOverlayingSharedPreferences(stream).getString("mouse_mode_list", "0")))
         syncPad()
+    }
+
+    /** The stream menu's touchscreen mode: it applies at once (MouseModeController.setStreamMouseMode; the stream keeps it). */
+    fun setMouseMode(mode: Int) {
+        if (StreamTouch.isKnownMode(mode)) touchScreen.applyMouseMode(mode)
     }
 
     /** Input stops: the stream is being left (the menu's Disconnect or Quit, a cancelled loader). */
@@ -114,6 +158,7 @@ internal class StreamInput(
     }
 
     private fun releaseAll() {
+        touchScreen.cancel()
         releaseHeld()
         pressedButtons.clear()
         if (menuButtons.reset()) syncPad()
@@ -168,17 +213,38 @@ internal class StreamInput(
 
     /**
      * A finger on the stream (StreamScreen), DelosStreamActivity.dispatchTouchEvent's swipe check: returns whether the swipe up that
-     * opens the menu took it. Pending touches reach the PC; once the swipe is recognized the left button its press held is let go
+     * opens the menu took it. Pending touches reach the PC; once the swipe is recognized what the finger holds on the PC is let go
      * (Android cancels the touch's targets) and the menu opens.
      */
     fun touch(kind: StreamTouchSwipe.Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float): Boolean {
         if (blocked || !swipeEnabled || stream.loaderShowing || height <= 0) return false
         val decision = swipe.onTouch(kind, fingersDown, x, y, height, density)
         if (decision == StreamMenuSwipeGesture.Decision.Capture) {
-            button(BUTTON_LEFT, false)
+            touchScreen.cancel()
             stream.menu?.let { if (!it.isOpen) it.show() }
         }
         return decision != StreamMenuSwipeGesture.Decision.Pass
+    }
+
+    /**
+     * A touch event of the touch screen over the picture (StreamScreen): [fingers] in pixels of the [area] wide and high picture,
+     * [index] the finger of [action], at [time] ms. Nothing reaches the PC while it does not get the mouse.
+     */
+    fun finger(action: StreamTouch.Action, fingers: List<StreamTouch.Finger>, index: Int, time: Long, area: VideoPointerMapper.Area) {
+        if (!mouseToHost) return
+        touchScreen.area.widthPx = area.width.toInt()
+        touchScreen.area.heightPx = area.height.toInt()
+        touchScreen.onTouch(action, fingers, index, time)
+    }
+
+    /**
+     * A press reached the stream as [touch] or as the mouse: the first of each kind goes to the diagnostic log, with whether a touch
+     * screen is registered. A Steam Deck in Game Mode that logs only mouse presses gets its fingers as pointer events (gamescope).
+     */
+    fun pressSeen(touch: Boolean) {
+        if (!pressKindsLogged.add(touch)) return
+        val screen = com.limelight.shell.ui.hasTouchscreen(stream)
+        DiagLog.i("Input", "Stream: first press came as ${if (touch) "touch" else "mouse"} (touch screen registered: $screen, mode ${touchScreen.mouseMode})") // l10n-ignore
     }
 
     /** DelosStreamActivity.cancelLoaderOnKey: while the loader can be cancelled it takes Back, B and Escape. */
@@ -296,5 +362,34 @@ internal class StreamKeyCombos(private val act: (keyCode: Int) -> Unit) {
             AwtKeyEvent.VK_META, AwtKeyEvent.VK_WINDOWS -> MODIFIER_META
             else -> 0
         }
+    }
+}
+
+/** A touch context's delayed work on the window's event thread, where the touches arrive (Android: the main looper's Handler). */
+internal class SwingTouchTimer : TouchTimer {
+    private val pending = HashMap<Runnable, MutableList<Timer>>()
+
+    override fun post(action: Runnable) = postDelayed(action, 0)
+
+    override fun postDelayed(action: Runnable, delayMs: Long) {
+        lateinit var timer: Timer
+        timer = Timer(delayMs.toInt()) {
+            pending[action]?.let { timers ->
+                timers.remove(timer)
+                if (timers.isEmpty()) pending.remove(action)
+            }
+            action.run()
+        }.apply { isRepeats = false }
+        pending.getOrPut(action) { ArrayList() } += timer
+        timer.start()
+    }
+
+    override fun removeCallbacks(action: Runnable) {
+        pending.remove(action)?.forEach(Timer::stop)
+    }
+
+    override fun removeAll() {
+        pending.values.forEach { timers -> timers.forEach(Timer::stop) }
+        pending.clear()
     }
 }
