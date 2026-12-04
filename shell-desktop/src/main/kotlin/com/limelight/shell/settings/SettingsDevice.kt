@@ -2,7 +2,10 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.Activity
 import java.awt.DisplayMode
+import java.awt.GraphicsDevice
 import java.awt.GraphicsEnvironment
+import java.io.File
+import kotlin.math.roundToInt
 
 /** A mode of the display: its physical size and refresh rate. */
 data class DisplayModeFacts(val width: Int, val height: Int, val refreshRate: Float)
@@ -41,18 +44,19 @@ internal val platformSdk: Int get() = 0
 val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 
 /**
- * The main screen's modes (from Java's graphics environment) and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS,
- * cutout, sensors, vibrator or picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); HDR and the
- * decoders unknown until the Linux video path reports them; API level 0, so the rows of Android-only features stay hidden.
+ * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors, vibrator or
+ * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); HDR and the decoders unknown until the Linux
+ * video path reports them; API level 0, so the rows of Android-only features stay hidden.
  */
 @Suppress("UNUSED_PARAMETER")
 fun deviceFacts(activity: Activity): DeviceFacts {
     val screen = if (GraphicsEnvironment.isHeadless()) null else GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
-    val modes = screen?.displayModes.orEmpty().map { DisplayModeFacts(it.width, it.height, rate(it)) }.distinct()
+    val refreshRate = screen?.displayMode?.let(::rate) ?: DEFAULT_RATE
+    val sizes = panelSizes(File("/sys/class/drm")).ifEmpty { listOfNotNull(screen?.let(::backingSize)) }
     return DeviceFacts(
-        modes = modes,
+        modes = sizes.map { (width, height) -> DisplayModeFacts(width, height, refreshRate) }.distinct(),
         cutoutSafe = null,
-        refreshRate = screen?.displayMode?.let(::rate) ?: DEFAULT_RATE,
+        refreshRate = refreshRate,
         television = false,
         shield = false,
         deviceSensors = false,
@@ -72,6 +76,30 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         brokenHdr = false,
     )
 }
+
+/**
+ * The preferred mode of every connected screen the kernel reports under [drm] (Linux: /sys/class/drm/card*-<output>/modes, first
+ * line), as Android's Display.supportedModes lists the panel's own sizes. Java's modes cannot stand in: on XWayland with scaling
+ * the X screen is the scaled size (the Steam Deck at 125 %: 1024x640) and its list is emulated sizes, none of them the panel's.
+ * Empty where there is no such directory (macOS).
+ */
+internal fun panelSizes(drm: File): List<Pair<Int, Int>> =
+    drm.listFiles { file -> CONNECTOR.matches(file.name) }.orEmpty().sortedBy { it.name }.mapNotNull { output ->
+        val connected = runCatching { File(output, "status").readText().trim() == "connected" }.getOrDefault(false)
+        if (!connected) return@mapNotNull null
+        val preferred = runCatching { File(output, "modes").useLines { it.firstOrNull() } }.getOrNull() ?: return@mapNotNull null
+        MODE.matchEntire(preferred.trim())?.destructured?.let { (width, height) -> width.toInt() to height.toInt() }
+    }
+
+/** The screen's size in its own pixels: the desktop's size times its scale (a Retina Mac's 4K, not its points). */
+private fun backingSize(screen: GraphicsDevice): Pair<Int, Int> {
+    val config = screen.defaultConfiguration
+    val scale = config.defaultTransform
+    return (config.bounds.width * scale.scaleX).roundToInt() to (config.bounds.height * scale.scaleY).roundToInt()
+}
+
+private val CONNECTOR = Regex("card\\d+-.+")
+private val MODE = Regex("(\\d+)x(\\d+)\\w*")
 
 /** A mode's refresh rate; 60 Hz when the system does not tell it. */
 private fun rate(mode: DisplayMode): Float =

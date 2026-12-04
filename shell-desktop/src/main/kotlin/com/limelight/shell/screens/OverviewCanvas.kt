@@ -80,9 +80,20 @@ internal class PlaySweep(private val cx: Float, private val cy: Float, colors: I
 
     /** The band on the rounded rectangle [left]..[bottom] with [corner], the gradient turned by [degrees] (0: it starts at 3 o'clock). */
     fun draw(scope: DrawScope, degrees: Float, left: Float, top: Float, right: Float, bottom: Float, corner: Float) {
-        paint.shader = shader.makeWithLocalMatrix(Matrix33.makeRotate(degrees, cx, cy))
+        paint.shader = shader.makeWithLocalMatrix(rotation(degrees, cx, cy))
         scope.drawContext.canvas.nativeCanvas.drawRRect(RRect.makeLTRB(left, top, right, bottom, corner), paint)
     }
+}
+
+/**
+ * A turn by [degrees] round ([cx], [cy]), as Android's Matrix.setRotate. Skiko's Matrix33.makeRotate multiplies its degrees by 180/π
+ * instead of converting them to radians, so Play's sweep spun 57 times too fast.
+ */
+internal fun rotation(degrees: Float, cx: Float, cy: Float): Matrix33 {
+    val rad = Math.toRadians(degrees.toDouble())
+    val sin = kotlin.math.sin(rad).toFloat()
+    val cos = kotlin.math.cos(rad).toFloat()
+    return Matrix33(cos, -sin, cx - cos * cx + sin * cy, sin, cos, cy - sin * cx - cos * cy, 0f, 0f, 1f)
 }
 
 /**
