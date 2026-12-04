@@ -64,50 +64,23 @@ class FfmpegVideoRendererTest {
         }
     }
 
-    @Test fun aFrameArrivingBeforeTheShownOneIsDrawnWaitsOneRefreshAndTheOldestGivesWayToAThird() {
-        val renderer = FfmpegVideoRenderer("hold-test")
+    @Test fun theNewestFrameWinsAndOneReplacedBeforeItWasDrawnCountsAsSkipped() {
+        val renderer = FfmpegVideoRenderer("newest-test")
         try {
             renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 90)
             renderer.startVideo()
+            assertFalse(renderer.hasUndrawnFrame)
             assertTrue(renderer.onVideoFramePresented(0, 320, 180, 1, 0, false, 1, false))
-            // Frame 2 comes before the refresh drew frame 1: frame 1 is still drawn, frame 2 at the next refresh
-            assertTrue(renderer.onVideoFramePresented(1, 320, 180, 2, 11_111, false, 1, false))
-            assertEquals(1, renderer.frame.value?.frameNumber)
+            assertTrue(renderer.hasUndrawnFrame)
             renderer.recordComposeDraw(checkNotNull(renderer.frame.value))
-            assertEquals(2, renderer.frame.value?.frameNumber)
-            // Frames 3 and 4 both come before frame 2 is drawn: 2 goes, 3 shows next and 4 waits
+            assertFalse(renderer.hasUndrawnFrame)
+            // Frame 3 comes before frame 2 was drawn: the next draw shows frame 3, frame 2 is never drawn
+            assertTrue(renderer.onVideoFramePresented(1, 320, 180, 2, 11_111, false, 1, false))
             assertTrue(renderer.onVideoFramePresented(2, 320, 180, 3, 22_222, false, 1, false))
-            assertTrue(renderer.onVideoFramePresented(3, 320, 180, 4, 33_333, false, 1, false))
             assertEquals(3, renderer.frame.value?.frameNumber)
             renderer.recordComposeDraw(checkNotNull(renderer.frame.value))
-            assertEquals(4, renderer.frame.value?.frameNumber)
-            renderer.recordComposeDraw(checkNotNull(renderer.frame.value))
-            assertEquals(3L, renderer.renderCounters().composeDrawCallbacks)
+            assertEquals(2L, renderer.renderCounters().composeDrawCallbacks)
             assertEquals(1L, renderer.renderCounters().skippedComposeFrames)
-        } finally {
-            renderer.cleanupVideo()
-        }
-    }
-
-    @Test fun framesQueuedAtEveryRefreshForHalfASecondLoseTheOlderOne() {
-        val renderer = FfmpegVideoRenderer("pacer-drop-test")
-        try {
-            // 4 fps: half a second is two refreshes
-            renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 4)
-            renderer.startVideo()
-            fun present(number: Int) = assertTrue(renderer.onVideoFramePresented(number % FfmpegVideoRenderer.FRAME_SLOTS, 320, 180, number, 0, false, 1, false))
-            fun refresh() = checkNotNull(renderer.frameForRefresh()).also { renderer.recordComposeDraw(it) }.frameNumber
-            present(1)
-            present(2)
-            assertEquals(1, refresh())
-            present(3)
-            assertEquals(2, refresh())
-            present(4)
-            // Two frames waited at both refreshes of the last half second: frame 3 goes, frame 4 is drawn now
-            assertEquals(4, refresh())
-            assertEquals(1L, renderer.renderCounters().skippedComposeFrames)
-            present(5)
-            assertEquals(5, refresh())
         } finally {
             renderer.cleanupVideo()
         }

@@ -121,9 +121,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
 }
 
 /**
- * The decoded frames, drawn at the window's refresh: each new frame invalidates only this layer's drawing, and Compose draws the
- * newest one at the window's next vsync (a frame that arrives before the shown one was drawn waits one refresh, a third replaces
- * the oldest: [FfmpegVideoRenderer]'s one-frame hold). [mode] is the video scale mode.
+ * The decoded frames: each new frame invalidates only this layer's drawing and is drawn at the window's next frame, the newest one
+ * winning ([FfmpegVideoRenderer.publish]). [mode] is the video scale mode.
  */
 @Composable
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
@@ -138,15 +137,15 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
     }
     Spacer(modifier.drawBehind {
         frame.value // a new frame redraws this layer
-        drawFrame(renderer, renderer.frameForRefresh(), mode)
+        val current = renderer.frame.value ?: return@drawBehind // the newest one, even if the state has not caught up with it yet
+        drawFrame(renderer, current, mode)
     })
 }
 
 /** Draws [frame] where the picture belongs (the video scale mode): a GPU slot as it is, CPU planes with their colour made on the GPU. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
-    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame?, mode: PreferenceConfiguration.ScaleMode,
+    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode,
 ) {
-    if (frame == null) return
     val drawStart = System.nanoTime()
     val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
     renderer.beginComposeDraw(frame)

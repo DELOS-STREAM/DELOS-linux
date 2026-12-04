@@ -102,10 +102,6 @@ class FfmpegVideoRenderer(
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
-    /** A frame that arrived while the shown one was not drawn yet: it is drawn at the next refresh (the one-frame hold). */
-    private var heldFrame: PresentedVideoFrame? = null
-    /** How many frames waited at each of the last refreshes (half a second of them), for [frameForRefresh]. */
-    private val queueHistory = ArrayDeque<Int>()
     private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
@@ -181,7 +177,6 @@ class FfmpegVideoRenderer(
         slots = nextSlots
         lumaRowBytes = width
         chromaRowBytes = chromaWidth
-        heldFrame = null
         mutableFrame.value = null
         return addresses()
     }
@@ -217,7 +212,7 @@ class FfmpegVideoRenderer(
         running = true
         val refresh = if (GraphicsEnvironment.isHeadless()) null
             else runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate }.getOrNull()
-        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] Frame pacing: target $streamFps Hz (display ${refresh?.takeIf { it > 0 }?.let { "$it Hz" } ?: "refresh unknown"}); the newest frame at each refresh, one frame held when two arrive within a refresh")
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] Frame pacing: target ${refresh?.takeIf { it > 0 } ?: "unknown"} Hz with $streamFps FPS stream; the newest decoded frame is drawn as soon as the window can draw it")
         // A window that does not draw with OpenGL cannot read GPU frames: the decoder's frames go through the CPU from the start
         VideoPaths.gpuFramesRefusal(SkikoGlContext.windowRenderApi())?.let { NativeVideoFrames.disable(it) }
         val presentation = System.getenv("DELOS_VIDEO_PRESENTATION") ?: selectedPresentation
@@ -264,7 +259,6 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun cleanupVideo() {
         running = false
-        heldFrame = null
         mutableFrame.value = null
         cleanupRequested = true
         scheduleResourceReleaseIfDetached()
@@ -366,39 +360,16 @@ class FfmpegVideoRenderer(
     }
 
     /**
-     * Shows [frame] at the next refresh. When the shown frame has not been drawn yet, [frame] waits one refresh instead of replacing
-     * it (a frame that arrives just after a refresh is not lost to the next one); when a third arrives, the oldest goes.
+     * Makes [frame] the one the window draws next. A frame that was not drawn yet gives way to it (the newest frame wins at each draw,
+     * as Moonlight Qt draws the newest decoded frame; [recordComposeDraw] counts the ones that went undrawn).
      */
     @Synchronized
     private fun publish(frame: PresentedVideoFrame) {
-        val shown = mutableFrame.value
-        if (shown == null || shown.presentationId <= lastDrawnPresentation.get()) {
-            mutableFrame.value = frame
-            return
-        }
-        heldFrame?.let { mutableFrame.value = it }
-        heldFrame = frame
+        mutableFrame.value = frame
     }
 
-    /**
-     * The frame this refresh draws. Usually the shown one; but when frames have queued (the shown one undrawn and one held) at every
-     * refresh for half a second, the shown one goes and the held one is drawn now, so a steady one-frame delay never settles in
-     * (Moonlight Qt's pacer, `Pacer::handleVsync`, drops frames the same way when its queue never falls to one).
-     */
-    @Synchronized
-    fun frameForRefresh(): PresentedVideoFrame? {
-        val shown = mutableFrame.value ?: return null
-        val held = heldFrame
-        val queued = (if (shown.presentationId > lastDrawnPresentation.get()) 1 else 0) + (if (held != null) 1 else 0)
-        val window = (streamFps / 2).coerceAtLeast(1)
-        val persistent = queueHistory.size == window && queueHistory.all { it > 1 }
-        if (queueHistory.size == window) queueHistory.removeFirst()
-        queueHistory.addLast(queued)
-        if (held == null || !persistent) return shown
-        heldFrame = null
-        mutableFrame.value = held
-        return held
-    }
+    /** A frame newer than the last drawn one is there. */
+    val hasUndrawnFrame: Boolean get() = mutableFrame.value.let { it != null && it.presentationId > lastDrawnPresentation.get() }
 
     /** [frame] was drawn; its draw began at [drawStartNanos] (System.nanoTime). */
     fun recordComposeDraw(frame: PresentedVideoFrame, drawStartNanos: Long = System.nanoTime()) {
@@ -424,19 +395,9 @@ class FfmpegVideoRenderer(
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
-                releaseHeldFrame(frame)
                 return
             }
         }
-    }
-
-    /** [drawn] was drawn: the held frame becomes the one the next refresh draws. */
-    @Synchronized
-    private fun releaseHeldFrame(drawn: PresentedVideoFrame) {
-        val held = heldFrame ?: return
-        if (mutableFrame.value?.presentationId != drawn.presentationId) return
-        heldFrame = null
-        mutableFrame.value = held
     }
 
     /** Draws [frame] into [destination] on [canvas], on the drawing thread. Returns whether it drew. */
@@ -526,7 +487,7 @@ class FfmpegVideoRenderer(
     /** Frame available to drawn, over the stream's last window: the statistics panel's render latency on Linux (a draw, not the display's present). */
     val latency = LatencyStages()
 
-    /** Each drawn frame with its draw start and the time its window frame (draw and swap) ended; for the pacing smoke's trace. */
+    /** Each drawn frame with its draw time and the time its window frame (draw and swap) ended; for the pacing smoke's trace. */
     @Volatile internal var drawTrace: ((PresentedVideoFrame, Long, Long) -> Unit)? = null
 
     /** The drawn frames' times, for the panel's 1 % low. */
@@ -545,7 +506,7 @@ class FfmpegVideoRenderer(
     }
 
     companion object {
-        /** Decoded frames in flight: the one drawn, the one shown next, the held one and the one being decoded. */
+        /** Decoded frames in flight: the one drawn, the one shown next and the one being decoded, and one to spare. */
         const val FRAME_SLOTS = 4
 
         private val LINEAR = FilterMipmap(FilterMode.LINEAR, MipmapMode.NONE)
