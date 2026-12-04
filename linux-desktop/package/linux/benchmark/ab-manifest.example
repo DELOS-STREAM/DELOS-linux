@@ -1,0 +1,18 @@
+# The engine A/B's manifest for ../delos-ab-report.sh run (copy it, fill it in; never put addresses or keys here).
+# Conditions: what the runs are meant to measure. DELOS uses its own profile settings; each run's "settings" column shows them.
+host_label=windows-pc
+scene=moving60 clip, fullscreen browser loop
+resolution=1920x1080
+fps=60
+codec=H264
+bitrate_kbps=20000
+display_hz=60
+pacing=on
+duration_s=300
+# Rounds of both engines; the order turns every round (native first, then worker first, ...)
+repeats=3
+# Optional
+app=Desktop
+delos=delos
+pause_s=30
+# out=~/delos-ab/moving60-run1

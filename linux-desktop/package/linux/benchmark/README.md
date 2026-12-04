@@ -5,7 +5,8 @@ DELOS-STREAM/DELOS-linux#3) on a picture that really changes 60 times a second. 
 22 FPS, which measures the source, not the engines.
 
 The fixture and its rules are Lee's ([@waspsoton](https://github.com/waspsoton)), from his `lee/backend-fixes` branch
-(4414a78ac, 574643501, 62ad1f749). They are developer tools: the release archive leaves this directory out.
+(4414a78ac, 574643501, 62ad1f749), and the runner's manifest and rotated engine order from his `tools/benchmark.py`
+(d1802cfce). They are developer tools: the release archive leaves this directory out.
 
 | File | What it does |
 |---|---|
@@ -13,7 +14,8 @@ The fixture and its rules are Lee's ([@waspsoton](https://github.com/waspsoton))
 | `serve-moving-source.py` | Serves only that clip and `player.html` over temporary LAN HTTP to the addresses you allow, and records the player's telemetry (`host-player.jsonl`). No directory listing, unknown paths get 404. |
 | `player.html` | The page the PC's browser plays: a fullscreen loop of the clip and, once a second, its frame-callback cadence and dropped frames. |
 | `check-moving-source.py` | The readiness gate: exit 0 only when the player's last ten samples are fresh, from one player, visible, fullscreen, playing 1920x1080, at 58-62 FPS on average, with at most three dropped frames. |
-| `test_moving_source.py` | Their tests: `python3 -m unittest discover -s linux-desktop/package/linux/benchmark -v`. |
+| `ab-manifest.example` | The A/B runner's manifest: the conditions (Lee's benchmark manifest fields), the rounds, the run length. |
+| `test_moving_source.py`, `test_ab_report.py` | Their tests: `python3 -m unittest discover -s linux-desktop/package/linux/benchmark -v`. |
 
 ## Running the A/B
 
@@ -26,16 +28,20 @@ The fixture and its rules are Lee's ([@waspsoton](https://github.com/waspsoton))
 4. **Gate**: `python3 check-moving-source.py ~/delos-ab/moving60 --wait 120` must print `"ready": true`. If it does not,
    fix the source first (its reasons say what); a run on a source that fails the gate is not an engine result.
 5. **Run both engines** on the client. Same settings for both: 1920x1080, 60 FPS, H.264, the same bitrate, frame pacing on,
-   no upscaling, the display awake (no DPMS), nothing else streaming or capturing. Stream the PC's **Desktop** app (the
-   browser shows the clip there) for at least 300 s per engine, and alternate which engine goes first:
+   no upscaling, the display awake (no DPMS), nothing else streaming or capturing. Copy `ab-manifest.example`, fill in the
+   conditions, and let the runner stream the PC's **Desktop** app (the browser shows the clip there) for at least 300 s per
+   engine, a few rounds, with the engine order turned every round:
 
    ```sh
-   delos --fullscreen --ab-stream 300 --engine native
-   delos --fullscreen --ab-stream 300 --engine worker
+   ../delos-ab-report.sh run my-manifest
    ```
 
-6. **Read the result**: `../delos-ab-report.sh` prints the last native and worker summaries side by side. Keep the gate's
-   output with the numbers. The frame counter in the clip lets a screen recording of the client show repeated or skipped
-   frames, which the counters alone cannot.
+   It writes the manifest (with the kernel, the session and a fingerprint of the DELOS build), every run's settings, exit
+   status and A/B summary to a private results directory, and prints each run and each engine's mean over its runs.
+   `../delos-ab-report.sh runs RESULTS_DIR` prints them again. A single run by hand is
+   `delos --fullscreen --ab-stream 300 --engine native` (or `worker`); `../delos-ab-report.sh` then shows the last native
+   and worker summaries side by side.
+6. **Keep the evidence together**: the gate's output, the results directory and the clip's `SOURCE.json`. The frame counter
+   in the clip lets a screen recording of the client show repeated or skipped frames, which the counters alone cannot.
 
 Stop `serve-moving-source.py` (Ctrl+C) when done; it keeps nothing running and serves no DELOS data.
