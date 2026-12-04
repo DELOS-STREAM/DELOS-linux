@@ -21,13 +21,23 @@ interface NativeConnectionListener {
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
-    /** Returns three Skia-owned BGRA pixel addresses followed by row bytes; these buffers stay owned by the renderer. */
+    /**
+     * Returns the renderer-owned planar 4:2:0 slots the decoder writes into ([FfmpegVideoRenderer.FRAME_SLOTS] of them): every slot's
+     * luma address, every slot's Cb address, every slot's Cr address, then the luma and the chroma row bytes.
+     */
     fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray
     fun startVideo()
     fun stopVideo()
     fun cleanupVideo()
     fun onDecoderStatus(description: String) = Unit
-    fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Boolean
+    /** A decoded picture is in [slot]; [colorSpace] is Moonlight's COLORSPACE_* of its matrix, [fullRange] its sample range. */
+    fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int,
+                              fullRange: Boolean): Boolean
+    /**
+     * A decoded picture is in GPU [slot] of the ring [generation], already in colour: the window's GL reads it as a texture
+     * ([NativeVideoFrames.importSlot]).
+     */
+    fun onGpuFramePresented(slot: Int, generation: Long, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long): Boolean
 }
 
 /**

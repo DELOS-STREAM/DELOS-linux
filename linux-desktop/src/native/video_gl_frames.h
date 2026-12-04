@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <cstdint>
+
+struct AVFrame;
+
+/**
+ * VA-API frames for the DELOS window without a CPU copy: the GPU's video engine converts each decoded surface into one of
+ * [kSlots] RGBX surfaces (VA video processing, the picture's own matrix and range), and the window's GL context reads those as
+ * textures (the surfaces exported as dma-buf with Lee's export, imported with GL_EXT_memory_object_fd), which Skia draws like any
+ * image, under the stream's overlays and inside their blur.
+ */
+namespace DelosGlFrames {
+constexpr int kSlots = 4;
+
+/** Allows the GPU path for the next sessions ([enable] at a session's start): on unless DELOS_VIDEO_GPU_FRAMES=0. */
+void setAllowed(bool allowed);
+/** A session starts: the GPU path is on when allowed. */
+void enable();
+/** The GPU path turns off for the rest of the session (the frames go through the CPU instead); [reason] goes to the log. */
+void disable(const char* reason);
+bool enabled();
+
+/**
+ * Decoder thread: converts the VA-API [frame] into the next slot. Returns the slot and its ring's [generation], or -1 when the
+ * frame is not a VA-API frame or the conversion failed (which turns the GPU path off). [streamColorSpace] is Moonlight's COLORSPACE_*
+ * the stream asked for.
+ */
+int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation);
+
+/** Frees the slots (the decoder closes). */
+void reset();
+
+/**
+ * Drawing thread, with the window's GL context current: the GL texture of [slot] of the ring [generation], imported now. Before
+ * the first import into a context, a known picture goes through the same path and is read back. Returns the texture name, 0 when
+ * the ring has been replaced since (skip the frame), -1 when the import does not work here (turn the GPU path off).
+ */
+int importSlot(uint64_t generation, int slot);
+}

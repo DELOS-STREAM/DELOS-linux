@@ -17,7 +17,13 @@
 
 namespace DelosSdlVideo {
 namespace {
-struct Frame { std::vector<uint8_t> bgra; int width = 0, height = 0; uint64_t decodedAtNanos = 0, number = 0; };
+struct Frame {
+    std::vector<uint8_t> yuv; // the luma plane, then the Cb and the Cr plane, all packed
+    int width = 0, height = 0;
+    SDL_YUV_CONVERSION_MODE mode = SDL_YUV_CONVERSION_BT709;
+    uint64_t decodedAtNanos = 0, number = 0;
+};
+constexpr int kRec601 = 0; // Moonlight's COLORSPACE_REC_601
 std::mutex mutex;
 std::deque<Frame> queue;
 SDL_Window* window = nullptr;
@@ -25,6 +31,7 @@ SDL_Renderer* renderer = nullptr;
 SDL_Texture* texture = nullptr;
 std::thread::id ownerThread;
 int textureWidth = 0, textureHeight = 0, targetFps = 60;
+SDL_YUV_CONVERSION_MODE textureMode = SDL_YUV_CONVERSION_BT709;
 bool running = false;
 bool broken = false;
 int consecutiveBadWindows = 0;
@@ -102,23 +109,32 @@ bool start(int width, int height, int frameRate, const std::string& preferredRen
     cpuSecondsAtMetrics = processCpuSeconds();
     pacingJitterTotalMs = 0; pacingSamples = 0;
     running = true;
-    std::fprintf(stderr, "[DELOS SDL video] started owner=UI driver=%s renderer=%s requestedRenderer=%s requested=%dx%d fps=%d rendererPreference=%s fallbackReasons=%s bgraTexture=active; YUV/native-surface interop=not implemented\n",
+    std::fprintf(stderr, "[DELOS SDL video] started owner=UI driver=%s renderer=%s requestedRenderer=%s requested=%dx%d fps=%d rendererPreference=%s fallbackReasons=%s yuv420Texture=active; native-surface interop=not implemented\n",
         SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "unknown",
         info.name ? info.name : "unknown", preferredRenderer.empty() ? "auto" : preferredRenderer.c_str(),
         width, height, targetFps, preference ? preference : "auto", rendererAttemptErrors.empty() ? "none" : rendererAttemptErrors.c_str());
     return true;
 }
 
-bool submitBgra(const uint8_t* pixels, int width, int height, int rowBytes,
-                uint64_t decodedAtNanos, uint64_t frameNumber) {
-    if (!pixels || width <= 0 || height <= 0 || rowBytes < width * 4) return false;
+bool submitYuv420(const uint8_t* luma, int lumaRowBytes, const uint8_t* cb, const uint8_t* cr, int chromaRowBytes, int width, int height,
+                  int colorSpace, bool fullRange, uint64_t decodedAtNanos, uint64_t frameNumber) {
+    const int chromaWidth = (width + 1) / 2;
+    const int chromaRows = (height + 1) / 2;
+    if (!luma || !cb || !cr || width <= 0 || height <= 0 || lumaRowBytes < width || chromaRowBytes < chromaWidth) return false;
     Frame frame;
     frame.width = width; frame.height = height;
+    // SDL 2 knows full-range BT.601 (JPEG) and limited BT.601/BT.709; BT.2020 pictures use the BT.709 matrix
+    frame.mode = fullRange ? SDL_YUV_CONVERSION_JPEG : (colorSpace == kRec601 ? SDL_YUV_CONVERSION_BT601 : SDL_YUV_CONVERSION_BT709);
     frame.decodedAtNanos = decodedAtNanos; frame.number = frameNumber;
-    frame.bgra.resize(static_cast<size_t>(width) * height * 4);
+    const size_t lumaBytes = static_cast<size_t>(width) * height;
+    const size_t chromaBytes = static_cast<size_t>(chromaWidth) * chromaRows;
+    frame.yuv.resize(lumaBytes + 2 * chromaBytes);
     for (int y = 0; y < height; ++y)
-        std::memcpy(frame.bgra.data() + static_cast<size_t>(y) * width * 4,
-                    pixels + static_cast<size_t>(y) * rowBytes, static_cast<size_t>(width) * 4);
+        std::memcpy(frame.yuv.data() + static_cast<size_t>(y) * width, luma + static_cast<size_t>(y) * lumaRowBytes, width);
+    for (int y = 0; y < chromaRows; ++y) {
+        std::memcpy(frame.yuv.data() + lumaBytes + static_cast<size_t>(y) * chromaWidth, cb + static_cast<size_t>(y) * chromaRowBytes, chromaWidth);
+        std::memcpy(frame.yuv.data() + lumaBytes + chromaBytes + static_cast<size_t>(y) * chromaWidth, cr + static_cast<size_t>(y) * chromaRowBytes, chromaWidth);
+    }
     std::lock_guard<std::mutex> guard(mutex);
     if (!running || broken) return false;
     ++submitted;
@@ -146,12 +162,19 @@ bool renderNewest() {
         if (queue.size() > 1) skipped += queue.size() - 1;
         frame = std::move(queue.back()); queue.clear();
     }
-    if (textureWidth != frame.width || textureHeight != frame.height) {
+    if (textureWidth != frame.width || textureHeight != frame.height || textureMode != frame.mode) {
         if (texture != nullptr) SDL_DestroyTexture(texture);
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
+        // SDL takes a YUV texture's conversion from the mode set when the texture is made
+        SDL_SetYUVConversionMode(frame.mode);
+        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING, frame.width, frame.height);
         textureWidth = texture ? frame.width : 0; textureHeight = texture ? frame.height : 0;
+        textureMode = frame.mode;
     }
-    if (texture == nullptr || SDL_UpdateTexture(texture, nullptr, frame.bgra.data(), frame.width * 4) != 0) {
+    const int chromaWidth = (frame.width + 1) / 2;
+    const uint8_t* lumaPlane = frame.yuv.data();
+    const uint8_t* cbPlane = lumaPlane + static_cast<size_t>(frame.width) * frame.height;
+    const uint8_t* crPlane = cbPlane + static_cast<size_t>(chromaWidth) * ((frame.height + 1) / 2);
+    if (texture == nullptr || SDL_UpdateYUVTexture(texture, nullptr, lumaPlane, frame.width, cbPlane, chromaWidth, crPlane, chromaWidth) != 0) {
         std::lock_guard<std::mutex> guard(mutex); ++failures; broken = true;
         std::fprintf(stderr, "[DELOS SDL video] operation=update-texture failed; falling back to Compose\n");
         return false;

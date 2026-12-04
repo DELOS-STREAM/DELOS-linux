@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -38,9 +37,7 @@ import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.PresentedVideoFrame
 import com.limelight.preferences.PreferenceConfiguration
 import kotlinx.coroutines.delay
-import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.SamplingMode
 import java.awt.event.MouseEvent
 import kotlin.math.roundToInt
 
@@ -125,8 +122,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
 
 /**
  * The decoded frames, drawn at the window's refresh: each new frame invalidates only this layer's drawing, and Compose draws the
- * newest one at the window's next vsync (a frame that arrives while another waits replaces it, as Android's latest-frame renderer
- * does). [mode] is the video scale mode.
+ * newest one at the window's next vsync (a frame that arrives before the shown one was drawn waits one refresh, a third replaces
+ * the oldest: [FfmpegVideoRenderer]'s one-frame hold). [mode] is the video scale mode.
  */
 @Composable
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
@@ -135,13 +132,17 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
         renderer.attachComposeSurface()
         onDispose {
             renderer.logRenderCounters()
+            renderer.releaseGpuImages()
             renderer.detachComposeSurface()
         }
     }
-    Spacer(modifier.drawBehind { drawFrame(renderer, frame.value, mode) })
+    Spacer(modifier.drawBehind {
+        frame.value // a new frame redraws this layer
+        drawFrame(renderer, renderer.frameForRefresh(), mode)
+    })
 }
 
-/** Draws [frame] where the picture belongs (the video scale mode), straight from the decoder's frame memory. */
+/** Draws [frame] where the picture belongs (the video scale mode): a GPU slot as it is, CPU planes with their colour made on the GPU. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
     renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame?, mode: PreferenceConfiguration.ScaleMode,
 ) {
@@ -149,22 +150,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
     val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
     renderer.beginComposeDraw(frame)
     try {
-        val pixmap = frame.image.asSkiaBitmap().peekPixels() ?: return
-        try {
-            // A new image every frame: Skia caches a raster image's upload by its identity, and the frame memory changes underneath
-            val image = Image.makeFromPixmap(pixmap)
-            try {
-                drawIntoCanvas {
-                    it.nativeCanvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
-                        Rect.makeXYWH(area.left, area.top, area.width, area.height), SamplingMode.LINEAR, null, true)
-                }
-            } finally {
-                image.close()
-            }
-        } finally {
-            pixmap.close()
-        }
-        renderer.recordComposeDraw(frame)
+        var drawn = false
+        drawIntoCanvas { drawn = renderer.drawFrame(it.nativeCanvas, frame, Rect.makeXYWH(area.left, area.top, area.width, area.height)) }
+        if (drawn) renderer.recordComposeDraw(frame)
     } finally {
         renderer.endComposeDraw(frame)
     }

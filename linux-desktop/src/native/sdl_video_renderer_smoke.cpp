@@ -8,16 +8,17 @@
 
 int main() {
     if (!DelosSdlVideo::start(320, 180, 60)) return 2;
-    std::vector<uint8_t> pixels(320 * 180 * 4);
+    std::vector<uint8_t> luma(320 * 180);
+    std::vector<uint8_t> cb(160 * 90);
+    std::vector<uint8_t> cr(160 * 90);
     for (int frame = 0; frame < 24; ++frame) {
-        for (int y = 0; y < 180; ++y) for (int x = 0; x < 320; ++x) {
-            const size_t i = (static_cast<size_t>(y) * 320 + x) * 4;
-            pixels[i] = static_cast<uint8_t>((x + frame * 7) & 255);
-            pixels[i + 1] = static_cast<uint8_t>((y + frame * 3) & 255);
-            pixels[i + 2] = static_cast<uint8_t>(frame * 9);
-            pixels[i + 3] = 255;
+        for (int y = 0; y < 180; ++y) for (int x = 0; x < 320; ++x)
+            luma[static_cast<size_t>(y) * 320 + x] = static_cast<uint8_t>(16 + ((x + y + frame * 7) % 220));
+        for (int y = 0; y < 90; ++y) for (int x = 0; x < 160; ++x) {
+            cb[static_cast<size_t>(y) * 160 + x] = static_cast<uint8_t>(16 + ((x + frame * 3) % 224));
+            cr[static_cast<size_t>(y) * 160 + x] = static_cast<uint8_t>(16 + ((y + frame * 9) % 224));
         }
-        if (!DelosSdlVideo::submitBgra(pixels.data(), 320, 180, 320 * 4, 0, frame)) return 3;
+        if (!DelosSdlVideo::submitYuv420(luma.data(), 320, cb.data(), cr.data(), 160, 320, 180, 1, false, 0, frame)) return 3;
         if (!DelosSdlVideo::renderNewest()) return 4;
         std::this_thread::sleep_for(std::chrono::milliseconds(17));
     }

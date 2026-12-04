@@ -2,11 +2,11 @@
 #include "ffmpeg_video_decoder.h"
 
 #include "Limelight.h"
+#include "video_colour.h"
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
-#include <libavutil/imgutils.h>
 #include <libavutil/log.h>
 #include <libswscale/swscale.h>
 }
@@ -28,12 +28,11 @@ struct FfmpegVideoDecoder::Impl {
     AVBufferRef* hardwareDevice = nullptr;
     AVFrame* decodedFrame = nullptr;
     AVFrame* softwareFrame = nullptr;
+    // Converts the rare decoder formats that are neither 4:2:0 planar nor NV12 into 4:2:0 planar (no colour change)
     SwsContext* scaler = nullptr;
     int scalerWidth = 0;
     int scalerHeight = 0;
     int scalerFormat = AV_PIX_FMT_NONE;
-    int scalerMatrix = -1;
-    int scalerFullRange = -1;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
     std::string hardwareDevicePath;
     std::string hardwareApi;
@@ -266,6 +265,66 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, b
 }
 
 namespace {
+/** Copies [rows] rows of [bytes] each; one copy when both sides are packed alike. */
+void copyPlane(uint8_t* destination, int destinationStride, const uint8_t* source, int sourceStride, int bytes, int rows) {
+    if (destinationStride == sourceStride && sourceStride == bytes) {
+        std::memcpy(destination, source, static_cast<size_t>(bytes) * rows);
+        return;
+    }
+    for (int y = 0; y < rows; ++y)
+        std::memcpy(destination + static_cast<size_t>(y) * destinationStride, source + static_cast<size_t>(y) * sourceStride, bytes);
+}
+
+/** The slot's three planes. */
+struct Yuv420Target {
+    uint8_t* luma;
+    uint8_t* cb;
+    uint8_t* cr;
+    int lumaStride;
+    int chromaStride;
+};
+
+/** Writes [source] into the planar 4:2:0 [target]: plane copies for 4:2:0 planar and NV12, swscale for anything else. */
+bool copyToYuv420(FfmpegVideoDecoder::Impl* state, const AVFrame* source, const Yuv420Target& target) {
+    const int width = source->width;
+    const int height = source->height;
+    const int chromaWidth = (width + 1) / 2;
+    const int chromaHeight = (height + 1) / 2;
+    switch (source->format) {
+        case AV_PIX_FMT_YUV420P:
+        case AV_PIX_FMT_YUVJ420P:
+            copyPlane(target.luma, target.lumaStride, source->data[0], source->linesize[0], width, height);
+            copyPlane(target.cb, target.chromaStride, source->data[1], source->linesize[1], chromaWidth, chromaHeight);
+            copyPlane(target.cr, target.chromaStride, source->data[2], source->linesize[2], chromaWidth, chromaHeight);
+            return true;
+        case AV_PIX_FMT_NV12:
+            copyPlane(target.luma, target.lumaStride, source->data[0], source->linesize[0], width, height);
+            for (int y = 0; y < chromaHeight; ++y) {
+                const uint8_t* pairs = source->data[1] + static_cast<size_t>(y) * source->linesize[1];
+                uint8_t* cb = target.cb + static_cast<size_t>(y) * target.chromaStride;
+                uint8_t* cr = target.cr + static_cast<size_t>(y) * target.chromaStride;
+                for (int x = 0; x < chromaWidth; ++x) {
+                    cb[x] = pairs[2 * x];
+                    cr[x] = pairs[2 * x + 1];
+                }
+            }
+            return true;
+        default:
+            break;
+    }
+    if (state->scaler == nullptr || width != state->scalerWidth || height != state->scalerHeight || source->format != state->scalerFormat) {
+        state->scaler = sws_getCachedContext(state->scaler, width, height, static_cast<AVPixelFormat>(source->format),
+            width, height, AV_PIX_FMT_YUV420P, SWS_FAST_BILINEAR, nullptr, nullptr, nullptr);
+        if (state->scaler == nullptr) return false;
+        state->scalerWidth = width;
+        state->scalerHeight = height;
+        state->scalerFormat = source->format;
+    }
+    uint8_t* output[] = {target.luma, target.cb, target.cr, nullptr};
+    int strides[] = {target.lumaStride, target.chromaStride, target.chromaStride, 0};
+    return sws_scale(state->scaler, source->data, source->linesize, 0, height, output, strides) == height;
+}
+
 bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded,
                          FfmpegVideoDecoder::SurfaceProvider& surfaceProvider,
                          FfmpegVideoDecoder::FramePresented& framePresented,
@@ -273,13 +332,13 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
                          int frameNumber, int64_t ptsUs, bool hdr, int colorSpace, int& frameSlot,
                          FfmpegVideoDecoder::Diagnostics& stats) {
     AVFrame* source = const_cast<AVFrame*>(decoded);
-    // The direct VA-API path retains the AVFrame's AVBufferRefs and hands the
-    // hardware surface to EGL/DMA-BUF. Only failed or unsupported imports use
-    // the CPU mapping/transfer and BGRA compatibility path below.
+    // A hardware frame first goes to the GPU presentation as it is (its AVBufferRefs retained there). Only a refused frame takes
+    // the CPU mapping/transfer and the NV12 copy below.
     if (state->hardware && decoded->format == state->hardwarePixelFormat && directFrameSubmit &&
-        directFrameSubmit(decoded)) {
+        directFrameSubmit(decoded, frameNumber, ptsUs, colorSpace)) {
         ++stats.framesDelivered;
         ++stats.directFramesSubmitted;
+        ++state->hardwareFrames;
         return true;
     }
     if (decoded->format == state->hardwarePixelFormat && state->hardware) {
@@ -318,73 +377,21 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
     const int width = source->width;
     const int height = source->height;
     FfmpegVideoSurface surface;
-    if (!surfaceProvider(width, height, surface) || surface.rowBytes < width * 4) {
+    if (!surfaceProvider(width, height, surface) || surface.lumaRowBytes < width || surface.chromaRowBytes < (width + 1) / 2) {
         ++stats.errors;
         ++stats.droppedFrames;
         return false;
     }
-    // When the bitstream omits its matrix, use the stream's negotiated Rec.709 default.
-    const auto space = source->colorspace == AVCOL_SPC_UNSPECIFIED
-        ? state->codecContext->colorspace : source->colorspace;
-    const int matrix = space == AVCOL_SPC_BT2020_NCL || space == AVCOL_SPC_BT2020_CL
-        ? SWS_CS_BT2020 : (space == AVCOL_SPC_BT470BG || space == AVCOL_SPC_SMPTE170M
-            ? SWS_CS_ITU601 : (space == AVCOL_SPC_SMPTE240M ? SWS_CS_SMPTE240M : SWS_CS_ITU709));
-    const int fullRange = (source->color_range == AVCOL_RANGE_UNSPECIFIED
-        ? state->codecContext->color_range : source->color_range) == AVCOL_RANGE_JPEG;
-    if (state->scaler == nullptr || width != state->scalerWidth || height != state->scalerHeight ||
-        source->format != state->scalerFormat || matrix != state->scalerMatrix || fullRange != state->scalerFullRange) {
-        state->scaler = sws_getCachedContext(state->scaler, width, height,
-            static_cast<AVPixelFormat>(source->format), width, height, AV_PIX_FMT_BGRA,
-            SWS_FAST_BILINEAR | SWS_BITEXACT, nullptr, nullptr, nullptr);
-        const int* coefficients = sws_getCoefficients(matrix);
-        if (state->scaler == nullptr || sws_setColorspaceDetails(state->scaler, coefficients, fullRange, coefficients, 1, 0, 1 << 16, 1 << 16) < 0) {
-            sws_freeContext(state->scaler);
-            state->scaler = nullptr;
-            ++stats.errors;
-            ++stats.droppedFrames;
-            return false;
-        }
-        state->scalerWidth = width;
-        state->scalerHeight = height;
-        state->scalerFormat = source->format;
-        state->scalerMatrix = matrix;
-        state->scalerFullRange = fullRange;
-    }
-
-    const int slot = frameSlot++ % 3;
-    uint8_t* output[] = {reinterpret_cast<uint8_t*>(surface.pixels[slot]), nullptr, nullptr, nullptr};
-    int strides[] = {surface.rowBytes, 0, 0, 0};
-    if (output[0] == nullptr || sws_scale(state->scaler, source->data, source->linesize, 0, height, output, strides) != height) {
+    const int slot = frameSlot++ % FfmpegVideoSurface::kSlots;
+    const Yuv420Target target{reinterpret_cast<uint8_t*>(surface.luma[slot]), reinterpret_cast<uint8_t*>(surface.cb[slot]),
+        reinterpret_cast<uint8_t*>(surface.cr[slot]), surface.lumaRowBytes, surface.chromaRowBytes};
+    if (target.luma == nullptr || target.cb == nullptr || target.cr == nullptr || !copyToYuv420(state, source, target)) {
         ++stats.errors;
         ++stats.droppedFrames;
         return false;
     }
-    // Validate actual converted RGB content, excluding alpha (opaque black
-    // pixels have alpha=255 and must not look like visible picture content).
-    uint64_t frameSignature = 1469598103934665603ULL;
-    const int sampleColumns = std::min(width, 8);
-    const int sampleRows = std::min(height, 8);
-    for (int y = 0; y < sampleRows; ++y) {
-        const int py = (y * height) / sampleRows;
-        const auto* row = output[0] + static_cast<size_t>(py) * surface.rowBytes;
-        for (int x = 0; x < sampleColumns; ++x) {
-            const int px = (x * width) / sampleColumns;
-            const auto* pixel = row + static_cast<size_t>(px) * 4;
-            bool nonBlack = false;
-            for (int channel = 0; channel < 3; ++channel) {
-                const uint8_t value = pixel[channel];
-                stats.contentChecksum = (stats.contentChecksum ^ value) * 1099511628211ULL;
-                frameSignature = (frameSignature ^ value) * 1099511628211ULL;
-                nonBlack |= value > 16;
-                ++stats.contentSamples;
-            }
-            if (nonBlack) ++stats.nonBlackRgbSamples;
-        }
-    }
-    static thread_local uint64_t previousFrameSignature = 0;
-    if (stats.contentVariationFrames == 0 || frameSignature != previousFrameSignature) ++stats.contentVariationFrames;
-    previousFrameSignature = frameSignature;
-    if (framePresented(slot, width, height, frameNumber, ptsUs, hdr, colorSpace)) ++stats.framesDelivered;
+    const VideoColour colour = frameColour(source, colorSpace);
+    if (framePresented(slot, width, height, frameNumber, ptsUs, hdr, colour.colorSpace, colour.fullRange)) ++stats.framesDelivered;
     else ++stats.droppedFrames;
     return true;
 }

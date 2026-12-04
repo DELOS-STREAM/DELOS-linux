@@ -8,9 +8,17 @@
 
 struct AVFrame;
 
+/**
+ * The decoder's CPU output: planar 4:2:0 (a luma plane, then Cb and Cr planes at half size) in one of [kSlots] renderer-owned
+ * slots, used in turn. The renderer turns it into colour on the GPU, so the CPU only copies planes.
+ */
 struct FfmpegVideoSurface {
-    uintptr_t pixels[3]{};
-    int rowBytes = 0;
+    static constexpr int kSlots = 4;
+    uintptr_t luma[kSlots]{};
+    uintptr_t cb[kSlots]{};
+    uintptr_t cr[kSlots]{};
+    int lumaRowBytes = 0;
+    int chromaRowBytes = 0;
 };
 
 /** H.264/HEVC decode with runtime-discovered VA-API and an automatic software fallback. */
@@ -18,9 +26,11 @@ class FfmpegVideoDecoder {
 public:
     struct Impl;
     using SurfaceProvider = std::function<bool(int width, int height, FfmpegVideoSurface& surface)>;
+    /** A frame is in [slot]; [colorSpace] is Moonlight's COLORSPACE_* of its pixels and [fullRange] their range. */
     using FramePresented = std::function<bool(int slot, int width, int height, int frameNumber,
-                                               int64_t presentationTimeUs, bool hdr, int colorSpace)>;
-    using DirectFrameSubmit = std::function<bool(const AVFrame* frame)>;
+                                               int64_t presentationTimeUs, bool hdr, int colorSpace, bool fullRange)>;
+    /** Takes a hardware frame as it is (no CPU copy); false hands it to the CPU path. [colorSpace] is the stream's. */
+    using DirectFrameSubmit = std::function<bool(const AVFrame* frame, int frameNumber, int64_t presentationTimeUs, int colorSpace)>;
 
     struct Diagnostics {
         uint64_t packetsSubmitted = 0;
@@ -33,10 +43,6 @@ public:
         uint64_t droppedFrames = 0;
         uint64_t framesDelivered = 0;
         uint64_t directFramesSubmitted = 0;
-        uint64_t contentSamples = 0;
-        uint64_t nonBlackRgbSamples = 0;
-        uint64_t contentChecksum = 1469598103934665603ULL;
-        uint64_t contentVariationFrames = 0;
     };
 
     FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented,

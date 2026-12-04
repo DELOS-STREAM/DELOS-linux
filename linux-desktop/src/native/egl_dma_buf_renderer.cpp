@@ -6,6 +6,8 @@
 // Linux implementation is independent of Qt. See the Moonlight Qt attribution
 // and license notices shipped with DELOS.
 #include "egl_dma_buf_renderer.h"
+#include "va_surface_export.h"
+#include "video_colour.h"
 
 #include <SDL.h>
 #include <EGL/egl.h>
@@ -312,41 +314,15 @@ bool exportVaSurface(const AVFrame* source, GpuFrame& output) {
     if (!va || !va->display) return false;
     const VASurfaceID surface = static_cast<VASurfaceID>(reinterpret_cast<uintptr_t>(source->data[3]));
     auto* descriptor = new AVDRMFrameDescriptor{};
-    VADRMPRIMESurfaceDescriptor prime{};
-    VAStatus result = vaExportSurfaceHandle(va->display, surface, VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2,
-        VA_EXPORT_SURFACE_READ_ONLY | VA_EXPORT_SURFACE_COMPOSED_LAYERS, &prime);
-    if (result != VA_STATUS_SUCCESS) {
+    if (!::exportVaSurface(va->display, surface, *descriptor)) {
         delete descriptor;
-        std::fprintf(stderr, "[DELOS EGL] VA surface export failed status=%d\n", result);
         return false;
     }
-    result = vaSyncSurface(va->display, surface);
-    if (result != VA_STATUS_SUCCESS) {
-        for (uint32_t i = 0; i < prime.num_objects; ++i) close(prime.objects[i].fd);
-        delete descriptor;
-        std::fprintf(stderr, "[DELOS EGL] VA surface sync failed status=%d\n", result);
-        return false;
-    }
-    if (prime.num_objects > AV_DRM_MAX_PLANES || prime.num_layers != 1 || prime.layers[0].num_planes > AV_DRM_MAX_PLANES) {
-        for (uint32_t i = 0; i < prime.num_objects; ++i) close(prime.objects[i].fd);
-        delete descriptor; return false;
-    }
-    descriptor->nb_objects = static_cast<int>(prime.num_objects);
-    for (uint32_t i = 0; i < prime.num_objects; ++i) {
-        descriptor->objects[i] = {prime.objects[i].fd, prime.objects[i].size, prime.objects[i].drm_format_modifier};
-    }
-    descriptor->nb_layers = 1;
-    auto& layer = descriptor->layers[0];
-    layer.format = prime.layers[0].drm_format;
-    layer.nb_planes = static_cast<int>(prime.layers[0].num_planes);
-    for (uint32_t i = 0; i < prime.layers[0].num_planes; ++i) {
-        layer.planes[i] = {static_cast<int>(prime.layers[0].object_index[i]), prime.layers[0].offset[i], prime.layers[0].pitch[i]};
-    }
+    const auto& layer = descriptor->layers[0];
     if (layer.format != DRM_FORMAT_NV12 || layer.nb_planes != 2) {
-        for (int i = 0; i < descriptor->nb_objects; ++i) close(descriptor->objects[i].fd);
+        closeVaExport(*descriptor);
         delete descriptor; return false;
     }
-
     std::vector<EGLint> attrs = {EGL_LINUX_DRM_FOURCC_EXT, static_cast<EGLint>(layer.format),
         EGL_WIDTH, source->width, EGL_HEIGHT, source->height, EGL_IMAGE_PRESERVED_KHR, EGL_TRUE};
     const EGLint fdKeys[] = {EGL_DMA_BUF_PLANE0_FD_EXT, EGL_DMA_BUF_PLANE1_FD_EXT, EGL_DMA_BUF_PLANE2_FD_EXT, EGL_DMA_BUF_PLANE3_FD_EXT};
@@ -375,15 +351,10 @@ bool exportVaSurface(const AVFrame* source, GpuFrame& output) {
                 modHiKeys[i], static_cast<EGLint>(object.format_modifier >> 32)});
         }
     }
-    switch (source->colorspace) {
-        case AVCOL_SPC_BT470BG: case AVCOL_SPC_SMPTE170M:
-            attrs.insert(attrs.end(), {EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_ITU_REC601_EXT}); break;
-        case AVCOL_SPC_BT2020_NCL: case AVCOL_SPC_BT2020_CL:
-            attrs.insert(attrs.end(), {EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_ITU_REC2020_EXT}); break;
-        default: attrs.insert(attrs.end(), {EGL_YUV_COLOR_SPACE_HINT_EXT, EGL_ITU_REC709_EXT}); break;
-    }
-    attrs.insert(attrs.end(), {EGL_SAMPLE_RANGE_HINT_EXT,
-        source->color_range == AVCOL_RANGE_JPEG ? EGL_YUV_FULL_RANGE_EXT : EGL_YUV_NARROW_RANGE_EXT, EGL_NONE});
+    const VideoColour colour = frameColour(source, COLORSPACE_REC_709);
+    attrs.insert(attrs.end(), {EGL_YUV_COLOR_SPACE_HINT_EXT, colour.colorSpace == COLORSPACE_REC_601 ? EGL_ITU_REC601_EXT
+        : (colour.colorSpace == COLORSPACE_REC_2020 ? EGL_ITU_REC2020_EXT : EGL_ITU_REC709_EXT)});
+    attrs.insert(attrs.end(), {EGL_SAMPLE_RANGE_HINT_EXT, colour.fullRange ? EGL_YUV_FULL_RANGE_EXT : EGL_YUV_NARROW_RANGE_EXT, EGL_NONE});
     EGLImageKHR image = createImage(display, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attrs.data());
     if (image == EGL_NO_IMAGE_KHR) {
         std::fprintf(stderr, "[DELOS EGL] DRM PRIME NV12 import failed eglError=0x%x modifier=%016llx planes=%d\n",

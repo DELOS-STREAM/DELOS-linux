@@ -3,36 +3,53 @@ package com.limelight.desktop.nativeapi
 
 import com.limelight.binding.video.FrameTimes
 import com.limelight.binding.video.LatencyStages
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.awt.EventQueue
+import java.awt.GraphicsEnvironment
 import javax.swing.SwingUtilities
 import javax.swing.Timer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.skia.BackendTexture
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.DirectContext
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
+import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.RuntimeEffect
+import org.jetbrains.skia.RuntimeShaderBuilder
+import org.jetbrains.skia.SurfaceOrigin
 
-/** Deep copy used only by the opt-in ownership diagnostic. */
-internal fun immutableDiagnosticImage(source: Bitmap): ImageBitmap {
-    val info = source.imageInfo
-    val copy = Bitmap()
-    val pixels = checkNotNull(source.readPixels(info, source.rowBytes, 0, 0)) { "Could not copy diagnostic frame pixels" }
-    check(copy.installPixels(info, pixels, source.rowBytes)) { "Could not allocate an independent immutable diagnostic frame" }
-    copy.setImmutable()
-    return copy.asComposeImageBitmap()
+/** Where a decoded picture is. */
+sealed interface VideoPicture
+
+/** In CPU memory: planar 4:2:0, a luma plane and Cb and Cr planes at half size, in Skia-owned memory. */
+class Yuv420Slot internal constructor(val luma: Bitmap, val cb: Bitmap, val cr: Bitmap) : VideoPicture {
+    internal val planes get() = listOf(luma, cb, cr)
+
+    internal fun close() = planes.forEach { it.close() }
 }
 
+/** On the GPU, already in colour: [slot] of the video engine's RGB ring [generation] (`video_gl_frames.h`). */
+data class GpuSlot(val generation: Long, val slot: Int) : VideoPicture
+
 data class PresentedVideoFrame(
-    val image: ImageBitmap,
+    val picture: VideoPicture,
     val width: Int,
     val height: Int,
     val frameNumber: Int,
     val presentationTimeUs: Long,
     val hdr: Boolean,
+    /** Moonlight's COLORSPACE_* of the picture's matrix. */
     val colorSpace: Int,
+    val fullRange: Boolean,
     val presentationId: Long,
     /** When the decoded, converted frame became available to draw (System.nanoTime); 0 when unknown. */
     val availableNanos: Long = 0L,
@@ -47,26 +64,36 @@ data class VideoRenderCounters(
     val composeSurfaceAttachments: Int,
     val composeDrawsInFlight: Int,
     val cleanupPending: Boolean,
-    val immutableDiagnosticFrames: Long,
     val skippedComposeFrames: Long,
+    /** Of the delivered frames, those that stayed on the GPU ([GpuSlot]). */
+    val gpuDelivered: Long,
 )
 
-/** Triple-buffered Skia raster target for FFmpeg's BGRA output. Native audio is decoded and played separately. */
+/**
+ * The stream's video for the DELOS window. A VA-API frame stays on the GPU: the video engine turns it into RGB in a slot the
+ * window's GL reads as a texture ([GpuSlot]). Any other frame (software decoding, or where that does not work) comes as planar
+ * 4:2:0 in one of [FRAME_SLOTS] Skia-owned slots, and the window's GPU turns it into colour while drawing ([drawFrame]). Native audio
+ * is decoded and played separately.
+ */
 class FfmpegVideoRenderer(
     val sessionId: String = java.util.UUID.randomUUID().toString(),
-    private val immutableDiagnosticMode: Boolean = java.lang.Boolean.getBoolean("delos.video.immutableFrames"),
     private val selectedPresentation: String = "compose",
     private val selectedRendererImplementation: String = "",
 ) : NativeStreamRenderer {
-    private data class Slot(val bitmap: Bitmap, val image: ImageBitmap)
-
+    /** The Skia context of the window's GL, on the drawing thread; the pipeline smoke brings its own. */
+    var gpuContext: () -> DirectContext? = SkikoGlContext::current
+    // The GPU slots' images in the context that imported them (drawing thread only)
+    private val gpuImages = arrayOfNulls<Image>(FRAME_SLOTS)
+    private var gpuImagesGeneration = 0L
+    private var gpuImagesContext: DirectContext? = null
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
     val frame: StateFlow<PresentedVideoFrame?> = mutableFrame
     private val mutableDecoderStatus = MutableStateFlow("decoder status pending")
     val decoderStatus: StateFlow<String> = mutableDecoderStatus
-    private var slots: List<Slot> = emptyList()
-    private val retiredSlots = mutableListOf<Slot>()
-    private var rowBytes = 0
+    private var slots: List<Yuv420Slot> = emptyList()
+    private val retiredSlots = mutableListOf<Yuv420Slot>()
+    private var lumaRowBytes = 0
+    private var chromaRowBytes = 0
     private var streamWidth = 0
     private var streamHeight = 0
     private var streamFps = 60
@@ -75,13 +102,17 @@ class FfmpegVideoRenderer(
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
+    /** A frame that arrived while the shown one was not drawn yet: it is drawn at the next refresh (the one-frame hold). */
+    private var heldFrame: PresentedVideoFrame? = null
+    /** How many frames waited at each of the last refreshes (half a second of them), for [frameForRefresh]. */
+    private val queueHistory = ArrayDeque<Int>()
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
     private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()
+    private val gpuDeliveredFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawCallbacks = java.util.concurrent.atomic.AtomicLong()
     private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
     private val lastDrawnPresentation = java.util.concurrent.atomic.AtomicLong(-1)
-    private val immutableDiagnosticFrames = java.util.concurrent.atomic.AtomicLong()
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
 
@@ -106,7 +137,7 @@ class FfmpegVideoRenderer(
     /** A decoded frame has been drawn (the loader may open onto the stream). */
     val hasDrawnFrame: Boolean get() = lastDrawnPresentation.get() > 0
 
-    /** Allocates Skia-owned pixel memory; JNI/FFmpeg writes into these addresses without a frame copy. */
+    /** Allocates Skia-owned 4:2:0 planes; JNI/FFmpeg writes into these addresses, the window's GPU reads them. */
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
         check(!cleanupRequested) { "Video renderer has already been cleaned up" }
@@ -117,27 +148,27 @@ class FfmpegVideoRenderer(
         streamHeight = height
         streamFps = frameRate
         videoFormat = format
-        if (slots.isNotEmpty() && slots.first().bitmap.width == width && slots.first().bitmap.height == height) {
+        if (slots.isNotEmpty() && slots.first().luma.width == width && slots.first().luma.height == height) {
             return addresses()
         }
-        val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-        val nextRowBytes = Math.multiplyExact(width, 4)
-        val nextSlots = mutableListOf<Slot>()
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        val nextSlots = mutableListOf<Yuv420Slot>()
         try {
-            repeat(3) {
-                val bitmap = Bitmap()
+            repeat(FRAME_SLOTS) {
+                val planes = mutableListOf<Bitmap>()
                 try {
-                    check(bitmap.setImageInfo(info, nextRowBytes) && bitmap.allocPixels()) {
-                        "Could not allocate a Skia video frame buffer"
-                    }
-                    nextSlots += Slot(bitmap, bitmap.asComposeImageBitmap())
+                    planes += planeBitmap(width, height)
+                    planes += planeBitmap(chromaWidth, chromaHeight)
+                    planes += planeBitmap(chromaWidth, chromaHeight)
                 } catch (failure: Throwable) {
-                    bitmap.close()
+                    planes.forEach { it.close() }
                     throw failure
                 }
+                nextSlots += Yuv420Slot(planes[0], planes[1], planes[2])
             }
         } catch (failure: Throwable) {
-            nextSlots.forEach { it.bitmap.close() }
+            nextSlots.forEach { it.close() }
             throw failure
         }
 
@@ -147,13 +178,33 @@ class FfmpegVideoRenderer(
         // resolution change.
         retiredSlots += slots
         slots = nextSlots
-        rowBytes = nextRowBytes
+        lumaRowBytes = width
+        chromaRowBytes = chromaWidth
+        heldFrame = null
         mutableFrame.value = null
         return addresses()
     }
 
+    /** One plane: one byte a sample, packed rows. */
+    private fun planeBitmap(width: Int, height: Int): Bitmap {
+        val bitmap = Bitmap()
+        try {
+            check(bitmap.setImageInfo(ImageInfo(width, height, ColorType.GRAY_8, ColorAlphaType.OPAQUE), width) && bitmap.allocPixels()) {
+                "Could not allocate a Skia video plane"
+            }
+        } catch (failure: Throwable) {
+            bitmap.close()
+            throw failure
+        }
+        return bitmap
+    }
+
+    /** The slots' luma, Cb and Cr addresses (each plane's for every slot in turn), then the luma and the chroma row bytes (the native bridge's layout). */
     @Synchronized
-    private fun addresses(): LongArray = longArrayOf(pixelAddress(slots[0].bitmap), pixelAddress(slots[1].bitmap), pixelAddress(slots[2].bitmap), rowBytes.toLong())
+    private fun addresses(): LongArray =
+        (slots.map { pixelAddress(it.luma) } + slots.map { pixelAddress(it.cb) } + slots.map { pixelAddress(it.cr) } +
+            listOf(lumaRowBytes.toLong(), chromaRowBytes.toLong()))
+            .toLongArray()
 
     private fun pixelAddress(bitmap: Bitmap): Long {
         val pixmap = checkNotNull(bitmap.peekPixels()) { "Skia video bitmap has no pixels" }
@@ -163,6 +214,9 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun startVideo() {
         running = true
+        val refresh = if (GraphicsEnvironment.isHeadless()) null
+            else runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate }.getOrNull()
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] Frame pacing: target $streamFps Hz (display ${refresh?.takeIf { it > 0 }?.let { "$it Hz" } ?: "refresh unknown"}); the newest frame at each refresh, one frame held when two arrive within a refresh")
         val presentation = System.getenv("DELOS_VIDEO_PRESENTATION") ?: selectedPresentation
         if (presentation == "egl") {
             val startOnUi = Runnable {
@@ -207,6 +261,7 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun cleanupVideo() {
         running = false
+        heldFrame = null
         mutableFrame.value = null
         cleanupRequested = true
         scheduleResourceReleaseIfDetached()
@@ -218,7 +273,7 @@ class FfmpegVideoRenderer(
         }
     }
 
-    /** The Compose surface holds a lease while any ImageBitmap can be in a Skia display list. */
+    /** The Compose surface holds a lease while any frame's planes can be in a Skia display list. */
     @Synchronized
     fun attachComposeSurface() {
         check(!cleanupRequested) { "Cannot attach a disposed video renderer" }
@@ -252,7 +307,7 @@ class FfmpegVideoRenderer(
         resourceReleaseQueued = true
         // Run after the current Compose/Skiko paint event and one further AWT
         // queue turn. This prevents closing a Skia Bitmap while PainterNode is
-        // rasterizing the corresponding ImageBitmap on AWT-EventQueue-0.
+        // rasterizing the corresponding image on AWT-EventQueue-0.
         EventQueue.invokeLater {
             EventQueue.invokeLater {
                 val release = synchronized(this) {
@@ -263,12 +318,13 @@ class FfmpegVideoRenderer(
                         (retiredSlots + slots).also {
                             retiredSlots.clear()
                             slots = emptyList()
-                            rowBytes = 0
+                            lumaRowBytes = 0
+                            chromaRowBytes = 0
                             cleanupRequested = false
                         }
                     }
                 }
-                release.forEach { slot -> runCatching { slot.bitmap.close() } }
+                release.forEach { slot -> runCatching { slot.close() } }
                 synchronized(this) { scheduleResourceReleaseIfDetached() }
             }
         }
@@ -276,26 +332,67 @@ class FfmpegVideoRenderer(
 
     @Synchronized
     override fun onVideoFramePresented(
-        slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int,
+        slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int, fullRange: Boolean,
     ): Boolean {
         if (!running || slot !in slots.indices) {
             droppedFrames.incrementAndGet()
             return false
         }
         val target = slots[slot]
-        target.bitmap.notifyPixelsChanged()
-        val presentationId = presentationSequence.incrementAndGet()
-        // Diagnostic mode forces each delivered frame into a new, immutable
-        // Skia allocation. This separates mutable native-buffer reuse and GPU
-        // texture caching from ordinary Compose presentation behavior.
-        val image = if (immutableDiagnosticMode) {
-            immutableDiagnosticImage(target.bitmap).also {
-                immutableDiagnosticFrames.incrementAndGet()
-            }
-        } else target.image
-        mutableFrame.value = PresentedVideoFrame(image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId, System.nanoTime())
+        target.planes.forEach { it.notifyPixelsChanged() }
+        publish(PresentedVideoFrame(target, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, fullRange,
+            presentationSequence.incrementAndGet(), System.nanoTime()))
         deliveredFrames.incrementAndGet()
         return true
+    }
+
+    @Synchronized
+    override fun onGpuFramePresented(slot: Int, generation: Long, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long): Boolean {
+        if (!running) {
+            droppedFrames.incrementAndGet()
+            return false
+        }
+        // The picture is already in colour; the matrix and range fields do not apply to it
+        publish(PresentedVideoFrame(GpuSlot(generation, slot), width, height, frameNumber, presentationTimeUs, false, 1, true,
+            presentationSequence.incrementAndGet(), System.nanoTime()))
+        deliveredFrames.incrementAndGet()
+        gpuDeliveredFrames.incrementAndGet()
+        return true
+    }
+
+    /**
+     * Shows [frame] at the next refresh. When the shown frame has not been drawn yet, [frame] waits one refresh instead of replacing
+     * it (a frame that arrives just after a refresh is not lost to the next one); when a third arrives, the oldest goes.
+     */
+    @Synchronized
+    private fun publish(frame: PresentedVideoFrame) {
+        val shown = mutableFrame.value
+        if (shown == null || shown.presentationId <= lastDrawnPresentation.get()) {
+            mutableFrame.value = frame
+            return
+        }
+        heldFrame?.let { mutableFrame.value = it }
+        heldFrame = frame
+    }
+
+    /**
+     * The frame this refresh draws. Usually the shown one; but when frames have queued (the shown one undrawn and one held) at every
+     * refresh for half a second, the shown one goes and the held one is drawn now, so a steady one-frame delay never settles in
+     * (Moonlight Qt's pacer, `Pacer::handleVsync`, drops frames the same way when its queue never falls to one).
+     */
+    @Synchronized
+    fun frameForRefresh(): PresentedVideoFrame? {
+        val shown = mutableFrame.value ?: return null
+        val held = heldFrame
+        val queued = (if (shown.presentationId > lastDrawnPresentation.get()) 1 else 0) + (if (held != null) 1 else 0)
+        val window = (streamFps / 2).coerceAtLeast(1)
+        val persistent = queueHistory.size == window && queueHistory.all { it > 1 }
+        if (queueHistory.size == window) queueHistory.removeFirst()
+        queueHistory.addLast(queued)
+        if (held == null || !persistent) return shown
+        heldFrame = null
+        mutableFrame.value = held
+        return held
     }
 
     fun recordComposeDraw(frame: PresentedVideoFrame) {
@@ -314,9 +411,101 @@ class FfmpegVideoRenderer(
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
+                releaseHeldFrame(frame)
                 return
             }
         }
+    }
+
+    /** [drawn] was drawn: the held frame becomes the one the next refresh draws. */
+    @Synchronized
+    private fun releaseHeldFrame(drawn: PresentedVideoFrame) {
+        val held = heldFrame ?: return
+        if (mutableFrame.value?.presentationId != drawn.presentationId) return
+        heldFrame = null
+        mutableFrame.value = held
+    }
+
+    /** Draws [frame] into [destination] on [canvas], on the drawing thread. Returns whether it drew. */
+    fun drawFrame(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
+        is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)
+        is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination)
+    }
+
+    /** A GPU slot is a texture of the window's GL: drawn as an image, no upload. */
+    private fun drawGpuSlot(canvas: Canvas, frame: PresentedVideoFrame, picture: GpuSlot, destination: Rect): Boolean {
+        val context = gpuContext()
+        if (context == null) {
+            NativeVideoFrames.disable("the window does not draw with GL")
+            return false
+        }
+        if (picture.generation != gpuImagesGeneration || context !== gpuImagesContext) {
+            releaseGpuImages()
+            gpuImagesGeneration = picture.generation
+            gpuImagesContext = context
+        }
+        val image = gpuImages[picture.slot] ?: run {
+            val texture = NativeVideoFrames.importSlot(picture.generation, picture.slot)
+            // The import used the context's GL directly: Skia must not trust its cached GL state
+            context.resetGLAll()
+            if (texture < 0) NativeVideoFrames.disable("the window's GL cannot read the video engine's surfaces")
+            if (texture <= 0) return false
+            BackendTexture.makeGL(width = frame.width, height = frame.height, isMipmapped = false, textureId = texture,
+                textureTarget = GL_TEXTURE_2D, textureFormat = GL_RGBA8).use { backend ->
+                Image.adoptTextureFrom(context, backend, SurfaceOrigin.TOP_LEFT, ColorType.RGBA_8888)
+            }.also { gpuImages[picture.slot] = it }
+        }
+        canvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), destination, LINEAR, null, true)
+        return true
+    }
+
+    /** Closes the GPU slots' images (their GL textures), on the drawing thread: the ring or the window's GL changed, or the video goes. */
+    fun releaseGpuImages() {
+        for (index in gpuImages.indices) {
+            gpuImages[index]?.close()
+            gpuImages[index] = null
+        }
+        gpuImagesContext = null
+    }
+
+    /**
+     * Draws the 4:2:0 [slot]: its planes go to the GPU as they are (three eighths of BGRA's bytes) and a shader turns them into
+     * colour there with the picture's own matrix and range.
+     */
+    private fun drawYuv420(canvas: Canvas, frame: PresentedVideoFrame, slot: Yuv420Slot, destination: Rect): Boolean {
+        val pixels = slot.planes.mapNotNull { it.peekPixels() }
+        try {
+            if (pixels.size != 3) return false
+            // New images every frame: Skia caches a raster image's upload by its identity, and the slot's memory changes underneath
+            val images = pixels.map { Image.makeFromPixmap(it) }
+            try {
+                RuntimeShaderBuilder(YuvColour.effect).use { builder ->
+                    for ((name, image) in listOf("luma", "cb", "cr").zip(images)) {
+                        builder.child(name, image.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, LINEAR, null))
+                    }
+                    val matrix = YuvColour.matrix(frame.colorSpace, frame.fullRange)
+                    builder.uniform("red", matrix[0], matrix[1], matrix[2])
+                    builder.uniform("green", matrix[3], matrix[4], matrix[5])
+                    builder.uniform("blue", matrix[6], matrix[7], matrix[8])
+                    builder.uniform("bias", matrix[9], matrix[10], matrix[11])
+                    builder.makeShader().use { shader ->
+                        Paint().use { paint ->
+                            paint.shader = shader
+                            canvas.save()
+                            canvas.translate(destination.left, destination.top)
+                            canvas.scale(destination.width / frame.width, destination.height / frame.height)
+                            canvas.drawRect(Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), paint)
+                            canvas.restore()
+                        }
+                    }
+                }
+            } finally {
+                images.forEach { it.close() }
+            }
+        } finally {
+            pixels.forEach { it.close() }
+        }
+        return true
     }
 
     /** Frame available to drawn, over the stream's last window: the statistics panel's render latency on Linux (a draw, not the display's present). */
@@ -329,12 +518,65 @@ class FfmpegVideoRenderer(
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(
         deliveredFrames.get(), composeDrawCallbacks.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
         slots.size + retiredSlots.size, composeSurfaceAttachments, composeDrawsInFlight, cleanupRequested,
-        immutableDiagnosticFrames.get(), skippedComposeFrames.get(),
+        skippedComposeFrames.get(), gpuDeliveredFrames.get(),
     )
 
     fun logRenderCounters() {
         val counters = renderCounters()
-        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} composeDrawCallbacks=${counters.composeDrawCallbacks} skippedBeforeComposeDraw=${counters.skippedComposeFrames} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"} immutableDiagnosticFrames=${counters.immutableDiagnosticFrames} retainedNativeBuffers=${counters.retainedNativeBuffers} composeSurfaceAttachments=${counters.composeSurfaceAttachments} composeDrawsInFlight=${counters.composeDrawsInFlight} cleanupPending=${counters.cleanupPending}; draw callbacks are not compositor or physical presentation confirmation")
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] counters deliveredFrames=${counters.delivered} gpuFrames=${counters.gpuDelivered} composeDrawCallbacks=${counters.composeDrawCallbacks} skippedBeforeComposeDraw=${counters.skippedComposeFrames} droppedFrames=${counters.dropped} latestFrame=${counters.latestFrameNumber ?: "none"} retainedNativeBuffers=${counters.retainedNativeBuffers} composeSurfaceAttachments=${counters.composeSurfaceAttachments} composeDrawsInFlight=${counters.composeDrawsInFlight} cleanupPending=${counters.cleanupPending}; draw callbacks are not compositor or physical presentation confirmation")
     }
 
+    companion object {
+        /** Decoded frames in flight: the one drawn, the one shown next, the held one and the one being decoded. */
+        const val FRAME_SLOTS = 4
+
+        private val LINEAR = FilterMipmap(FilterMode.LINEAR, MipmapMode.NONE)
+        private const val GL_TEXTURE_2D = 0x0DE1
+        private const val GL_RGBA8 = 0x8058
+    }
+}
+
+/** 4:2:0 to RGB on the GPU: the luma, Cb and Cr planes sampled as they are, then the picture's YCbCr matrix and range. */
+internal object YuvColour {
+    val effect: RuntimeEffect by lazy {
+        RuntimeEffect.makeForShader(
+            """
+            uniform shader luma;
+            uniform shader cb;
+            uniform shader cr;
+            uniform float3 red;
+            uniform float3 green;
+            uniform float3 blue;
+            uniform float3 bias;
+            half4 main(float2 position) {
+                float2 half_position = position * 0.5;
+                float3 yuv = float3(luma.eval(position).r, cb.eval(half_position).r, cr.eval(half_position).r);
+                float3 rgb = float3(dot(red, yuv), dot(green, yuv), dot(blue, yuv)) + bias;
+                return half4(half3(saturate(rgb)), 1.0);
+            }
+            """.trimIndent(),
+        )
+    }
+
+    /**
+     * The rows of the matrix from YCbCr samples (0..1) to RGB, then the bias: [colorSpace] is Moonlight's COLORSPACE_* (BT.601,
+     * BT.709, BT.2020 luma weights), [fullRange] whether luma spans 0..255 rather than 16..235 (chroma 16..240).
+     */
+    fun matrix(colorSpace: Int, fullRange: Boolean): FloatArray {
+        val (kr, kb) = when (colorSpace) {
+            0 -> 0.299 to 0.114
+            2 -> 0.2627 to 0.0593
+            else -> 0.2126 to 0.0722
+        }
+        val kg = 1 - kr - kb
+        val yScale = if (fullRange) 1.0 else 255.0 / 219.0
+        val yOffset = if (fullRange) 0.0 else 16.0 / 255.0
+        val cScale = if (fullRange) 1.0 else 255.0 / 224.0
+        val cOffset = 128.0 / 255.0
+        val red = doubleArrayOf(yScale, 0.0, 2 * (1 - kr) * cScale)
+        val green = doubleArrayOf(yScale, -2 * kb * (1 - kb) / kg * cScale, -2 * kr * (1 - kr) / kg * cScale)
+        val blue = doubleArrayOf(yScale, 2 * (1 - kb) * cScale, 0.0)
+        val bias = listOf(red, green, blue).map { -(it[0] * yOffset + (it[1] + it[2]) * cOffset) }
+        return (red.toList() + green.toList() + blue.toList() + bias).map { it.toFloat() }.toFloatArray()
+    }
 }

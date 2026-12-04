@@ -38,11 +38,13 @@ class NativeMoonlightConnectionLifecycleTest {
             override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) = Unit
         }
         val renderer = object : NativeStreamRenderer {
-            override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int) = LongArray(4)
+            override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int) = LongArray(14)
             override fun startVideo() = Unit
             override fun stopVideo() = Unit
             override fun cleanupVideo() = Unit
-            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int) = true
+            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int,
+                                               fullRange: Boolean) = true
+            override fun onGpuFramePresented(slot: Int, generation: Long, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long) = false
         }
         val connection = NativeMoonlightConnection(session, sessionId = sessionId, listener = listener, renderer = renderer)
 

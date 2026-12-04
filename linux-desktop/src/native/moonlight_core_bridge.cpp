@@ -5,6 +5,7 @@
 #include "linux_audio_renderer.h"
 #include "egl_dma_buf_renderer.h"
 #include "sdl_video_renderer.h"
+#include "video_gl_frames.h"
 #include <SDL.h>
 
 extern "C" {
@@ -67,6 +68,7 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
+jmethodID g_video_gpu_present = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
@@ -119,12 +121,13 @@ void logVideoCounters(const char* reason) {
     const uint64_t delivered = g_video_frames_delivered.load();
     const uint64_t deliveredDelta = delivered >= g_previous_delivered_frames ? delivered - g_previous_delivered_frames : delivered;
     std::fprintf(stderr,
-        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld decodeFps=%.2f deliveryFps=%.2f packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu rgbSamples=%llu nonBlackRgbSamples=%llu contentChecksum=%016llx variedContentFrames=%llu\n",
+        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld decodeFps=%.2f deliveryFps=%.2f packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu gpuFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu\n",
         logTimestampMs(), g_session_id.c_str(), reason, static_cast<long long>(intervalMs),
         decodedDelta / intervalSeconds, deliveredDelta / intervalSeconds,
         static_cast<unsigned long long>(g_video_packets_received.load()),
         static_cast<unsigned long long>(g_video_decode_units_submitted.load()),
         static_cast<unsigned long long>(stats.framesDecoded),
+        static_cast<unsigned long long>(stats.directFramesSubmitted),
         static_cast<unsigned long long>(stats.hardwareMaps),
         static_cast<unsigned long long>(stats.hardwareMapAttempts),
         static_cast<unsigned long long>(stats.hardwareTransfers),
@@ -132,11 +135,7 @@ void logVideoCounters(const char* reason) {
         static_cast<unsigned long long>(g_video_frames_delivered.load()),
         static_cast<unsigned long long>(g_video_decode_units_dropped.load()),
         static_cast<unsigned long long>(g_video_frames_dropped.load() + stats.droppedFrames),
-        static_cast<unsigned long long>(stats.errors),
-        static_cast<unsigned long long>(stats.contentSamples),
-        static_cast<unsigned long long>(stats.nonBlackRgbSamples),
-        static_cast<unsigned long long>(stats.contentChecksum),
-        static_cast<unsigned long long>(stats.contentVariationFrames));
+        static_cast<unsigned long long>(stats.errors));
     g_video_metrics_started = now;
     g_previous_decoded_frames = stats.framesDecoded;
     g_previous_delivered_frames = delivered;
@@ -183,10 +182,29 @@ void finishCallback(JNIEnv* env) {
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
-bool submitEglFrame(const AVFrame* frame) {
-    if (g_video_presentation != "egl" || !g_egl_direct_active.load(std::memory_order_acquire) || !DelosEglVideo::submit(frame)) return false;
-    g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
-    return true;
+/**
+ * A VA-API frame as it is: to Lee's EGL window when that presentation runs, else into a GPU slot the DELOS window's GL reads
+ * (video_gl_frames.h). False sends it through the CPU instead.
+ */
+bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) {
+    if (g_video_presentation == "egl") {
+        if (!g_egl_direct_active.load(std::memory_order_acquire) || !DelosEglVideo::submit(frame)) return false;
+        g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    if (g_video_presentation != "compose" || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
+    uint64_t generation = 0;
+    const int slot = DelosGlFrames::convert(frame, colorSpace, generation);
+    if (slot < 0) return false;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return false;
+    const jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_gpu_present, slot, static_cast<jlong>(generation),
+        frame->width, frame->height, frameNumber, static_cast<jlong>(pts));
+    const bool delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
+    finishCallback(env);
+    if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+    return delivered;
 }
 
 void listenerVoid(jmethodID method, jint value) {
@@ -273,24 +291,31 @@ void cbStageFailed(int stage, int error) {
 }
 
 bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
-    if (width == g_surface_width && height == g_surface_height && g_video_surface.rowBytes > 0 &&
-        std::all_of(std::begin(g_video_surface.pixels), std::end(g_video_surface.pixels), [](uintptr_t p) { return p != 0; })) {
+    constexpr int slots = FfmpegVideoSurface::kSlots;
+    if (width == g_surface_width && height == g_surface_height && g_video_surface.lumaRowBytes > 0) {
         surface = g_video_surface;
         return true;
     }
     if (g_renderer == nullptr || g_video_setup == nullptr) return false;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
+    // The renderer answers with its slots' luma addresses, their Cb addresses, their Cr addresses, then the luma and the chroma row bytes
     auto buffers = static_cast<jlongArray>(env->CallObjectMethod(g_renderer, g_video_setup, g_video_format, width, height, g_video_rate));
     bool failed = env->ExceptionCheck();
     bool accepted = false;
-    if (!failed && buffers != nullptr && env->GetArrayLength(buffers) == 4) {
-        jlong addresses[4]{};
-        env->GetLongArrayRegion(buffers, 0, 4, addresses);
+    if (!failed && buffers != nullptr && env->GetArrayLength(buffers) == 3 * slots + 2) {
+        jlong values[3 * slots + 2]{};
+        env->GetLongArrayRegion(buffers, 0, 3 * slots + 2, values);
         failed = env->ExceptionCheck();
-        if (!failed && addresses[0] != 0 && addresses[1] != 0 && addresses[2] != 0 && addresses[3] >= width * 4) {
-            for (int i = 0; i < 3; ++i) g_video_surface.pixels[i] = static_cast<uintptr_t>(addresses[i]);
-            g_video_surface.rowBytes = static_cast<int>(addresses[3]);
+        if (!failed && std::all_of(values, values + 3 * slots, [](jlong address) { return address != 0; }) &&
+            values[3 * slots] >= width && values[3 * slots + 1] >= (width + 1) / 2) {
+            for (int i = 0; i < slots; ++i) {
+                g_video_surface.luma[i] = static_cast<uintptr_t>(values[i]);
+                g_video_surface.cb[i] = static_cast<uintptr_t>(values[slots + i]);
+                g_video_surface.cr[i] = static_cast<uintptr_t>(values[2 * slots + i]);
+            }
+            g_video_surface.lumaRowBytes = static_cast<int>(values[3 * slots]);
+            g_video_surface.chromaRowBytes = static_cast<int>(values[3 * slots + 1]);
             g_surface_width = width;
             g_surface_height = height;
             accepted = true;
@@ -302,11 +327,12 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
     surface = g_video_surface;
     return true;
 }
-bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
+bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace, bool fullRange) {
     bool nativeAccepted = false;
     if (g_video_presentation == "sdl" || g_video_presentation == "compare") {
-        const auto* pixels = reinterpret_cast<const uint8_t*>(g_video_surface.pixels[slot]);
-        nativeAccepted = DelosSdlVideo::submitBgra(pixels, width, height, g_video_surface.rowBytes,
+        nativeAccepted = DelosSdlVideo::submitYuv420(reinterpret_cast<const uint8_t*>(g_video_surface.luma[slot]), g_video_surface.lumaRowBytes,
+            reinterpret_cast<const uint8_t*>(g_video_surface.cb[slot]), reinterpret_cast<const uint8_t*>(g_video_surface.cr[slot]),
+            g_video_surface.chromaRowBytes, width, height, colorSpace, fullRange,
             static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()),
             static_cast<uint64_t>(static_cast<uint32_t>(frameNumber)));
         if (nativeAccepted && g_video_presentation == "sdl") {
@@ -318,7 +344,7 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
     const jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_present, slot, width, height, frameNumber,
-                        static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace);
+                        static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace, fullRange ? JNI_TRUE : JNI_FALSE);
     const bool delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
     finishCallback(env);
     if (delivered || nativeAccepted) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
@@ -344,6 +370,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_accepting.store(false, std::memory_order_release);
     g_first_video_frame_logged.store(false);
     g_video_decoder.reset();
+    DelosGlFrames::reset();
     g_video_packets_received.store(0);
     g_video_decode_units_submitted.store(0);
     g_video_decode_units_dropped.store(0);
@@ -365,10 +392,10 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
         [](int frameWidth, int frameHeight, FfmpegVideoSurface& target) {
             return setupVideoSurface(frameWidth, frameHeight, target);
         },
-        [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace) {
-            return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace);
+        [](int slot, int frameWidth, int frameHeight, int frameNumber, int64_t pts, bool hdr, int colorSpace, bool fullRange) {
+            return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace, fullRange);
         },
-        [](const AVFrame* frame) { return submitEglFrame(frame); });
+        [](const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) { return submitHardwareFrame(frame, frameNumber, pts, colorSpace); });
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder, g_preferred_hardware_api)) {
         const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
@@ -413,6 +440,7 @@ void cbVideoCleanup() {
         std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
         g_video_accepting.store(false, std::memory_order_release);
         g_video_decoder.reset();
+        DelosGlFrames::reset();
         g_video_surface = {};
         g_surface_width = 0;
         g_surface_height = 0;
@@ -548,7 +576,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
-    g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZI)Z");
+    g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZIZ)Z");
+    g_video_gpu_present = env->GetMethodID(rendererClass, "onGpuFramePresented", "(IJIIIJ)Z");
     g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
@@ -556,7 +585,7 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
         g_rumble == nullptr || g_rumble_triggers == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
-        g_video_present == nullptr || g_video_decoder_status == nullptr) {
+        g_video_present == nullptr || g_video_gpu_present == nullptr || g_video_decoder_status == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         return false;
     }
@@ -650,7 +679,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbRumbleTriggers(0, 3000, 4000);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
-    presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709);
+    presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709, false);
     cbVideoStop();
     cbStageFailed(STAGE_VIDEO_STREAM_INIT, -42);
     cbConnectionTerminated(0);
@@ -669,28 +698,38 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
         env->ExceptionClear();
         return nullptr;
     }
-    std::vector<uint8_t> pixels[3];
+    std::vector<uint8_t> lumaPlanes[FfmpegVideoSurface::kSlots];
+    std::vector<uint8_t> cbPlanes[FfmpegVideoSurface::kSlots];
+    std::vector<uint8_t> crPlanes[FfmpegVideoSurface::kSlots];
     int imageWidth = 0;
     int imageHeight = 0;
     uint64_t checksum = 1469598103934665603ULL;
-    uint64_t nonBlackSamples = 0;
+    uint64_t visibleSamples = 0;
     uint64_t sampledPixels = 0;
     uint64_t variedFrames = 0;
     uint64_t previousFrameHash = 0;
     FfmpegVideoDecoder decoder(
         [&](int width, int height, FfmpegVideoSurface& surface) {
+            const int chromaWidth = (width + 1) / 2;
             if (width != imageWidth || height != imageHeight) {
                 imageWidth = width;
                 imageHeight = height;
-                for (auto& slot : pixels) slot.assign(static_cast<size_t>(width) * height * 4, 0);
+                for (auto& plane : lumaPlanes) plane.assign(static_cast<size_t>(width) * height, 0);
+                for (auto& plane : cbPlanes) plane.assign(static_cast<size_t>(chromaWidth) * ((height + 1) / 2), 0);
+                for (auto& plane : crPlanes) plane.assign(static_cast<size_t>(chromaWidth) * ((height + 1) / 2), 0);
             }
-            surface.rowBytes = width * 4;
-            for (int slot = 0; slot < 3; ++slot) surface.pixels[slot] = reinterpret_cast<uintptr_t>(pixels[slot].data());
+            surface.lumaRowBytes = width;
+            surface.chromaRowBytes = chromaWidth;
+            for (int slot = 0; slot < FfmpegVideoSurface::kSlots; ++slot) {
+                surface.luma[slot] = reinterpret_cast<uintptr_t>(lumaPlanes[slot].data());
+                surface.cb[slot] = reinterpret_cast<uintptr_t>(cbPlanes[slot].data());
+                surface.cr[slot] = reinterpret_cast<uintptr_t>(crPlanes[slot].data());
+            }
             return true;
         },
-        [&](int slot, int, int, int, int64_t, bool, int) -> bool {
-            if (slot < 0 || slot >= 3) return false;
-            const auto& data = pixels[slot];
+        [&](int slot, int, int, int, int64_t, bool, int, bool) -> bool {
+            if (slot < 0 || slot >= FfmpegVideoSurface::kSlots) return false;
+            const int chromaWidth = (imageWidth + 1) / 2;
             uint64_t frameHash = 1469598103934665603ULL;
             const int sampleColumns = std::min(imageWidth, 8);
             const int sampleRows = std::min(imageHeight, 8);
@@ -698,16 +737,15 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
                 const int py = (y * imageHeight) / sampleRows;
                 for (int x = 0; x < sampleColumns; ++x) {
                     const int px = (x * imageWidth) / sampleColumns;
-                    const size_t index = (static_cast<size_t>(py) * imageWidth + px) * 4;
-                    bool nonBlack = false;
-                    for (int channel = 0; channel < 3; ++channel) {
-                        const uint8_t value = data[index + channel];
+                    const size_t chromaIndex = static_cast<size_t>(py / 2) * chromaWidth + static_cast<size_t>(px / 2);
+                    // Luma, Cb and Cr of the pixel; visible means brighter than black's luma (16) by a margin
+                    const uint8_t values[] = {lumaPlanes[slot][static_cast<size_t>(py) * imageWidth + px], cbPlanes[slot][chromaIndex], crPlanes[slot][chromaIndex]};
+                    for (const uint8_t value : values) {
                         checksum = (checksum ^ value) * 1099511628211ULL;
                         frameHash = (frameHash ^ value) * 1099511628211ULL;
-                        nonBlack |= value > 16;
                     }
                     ++sampledPixels;
-                    if (nonBlack) ++nonBlackSamples;
+                    if (values[0] > 32) ++visibleSamples;
                 }
             }
             if (variedFrames == 0 || frameHash != previousFrameHash) ++variedFrames;
@@ -755,10 +793,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     }
     av_parser_close(parser);
     avcodec_free_context(&parserContext);
-    if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || nonBlackSamples == 0 || variedFrames < 2) return nullptr;
+    if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || visibleSamples == 0 || variedFrames < 2) return nullptr;
     const auto& stats = decoder.diagnostics();
     char result[384]{};
-    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d contentChecksum=%016llx rgbSamples=%llu nonBlackRgbSamples=%llu variedContentFrames=%llu",
+    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d contentChecksum=%016llx pictureSamples=%llu visibleSamples=%llu variedContentFrames=%llu",
                   decoder.backendName().c_str(), decoder.decodedFrameCount(),
                   static_cast<unsigned long long>(stats.framesDelivered),
                   static_cast<unsigned long long>(stats.droppedFrames),
@@ -770,8 +808,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
                   static_cast<unsigned long long>(stats.errors),
                   imageWidth, imageHeight,
                   static_cast<unsigned long long>(checksum),
-                  static_cast<unsigned long long>(sampledPixels * 3),
-                  static_cast<unsigned long long>(nonBlackSamples),
+                  static_cast<unsigned long long>(sampledPixels),
+                  static_cast<unsigned long long>(visibleSamples),
                   static_cast<unsigned long long>(variedFrames));
     return env->NewStringUTF(result);
 }
@@ -792,6 +830,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNI
     if (!installRefs(env, owner, listener, renderer)) return -2;
     g_session_id = "pipeline-smoke";
     g_video_presentation = "compose";
+    DelosGlFrames::enable();
     g_prefer_hardware_decoder = true;
     g_preferred_hardware_api.clear();
     if (cbVideoSetup(codec, width, height, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
@@ -908,6 +947,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     const char* presentation = std::getenv("DELOS_VIDEO_PRESENTATION");
     g_video_presentation = presentation != nullptr ? presentation : (rendererChoice ? rendererChoice : "compose");
     g_egl_direct_active.store(false, std::memory_order_release);
+    DelosGlFrames::enable();
     if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl") {
         std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
         g_video_presentation = "compose";

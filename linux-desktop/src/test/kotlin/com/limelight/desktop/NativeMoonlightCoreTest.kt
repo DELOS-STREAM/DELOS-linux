@@ -46,15 +46,18 @@ class NativeMoonlightCoreTest {
         val renderer = object : NativeStreamRenderer {
             override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
                 events += "video-setup:$format:$width:$height:$frameRate"
-                return longArrayOf(1, 2, 3, width.toLong() * 4)
+                // Four slots' luma, Cb and Cr addresses, then the luma and the chroma row bytes
+                return longArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, width.toLong(), width / 2L)
             }
             override fun startVideo() { events += "video-start" }
             override fun stopVideo() { events += "video-stop" }
             override fun cleanupVideo() { events += "video-cleanup" }
-            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int): Boolean {
+            override fun onVideoFramePresented(slot: Int, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long, hdr: Boolean, colorSpace: Int,
+                                               fullRange: Boolean): Boolean {
                 events += "video-frame:$frameNumber"
                 return true
             }
+            override fun onGpuFramePresented(slot: Int, generation: Long, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long) = false
         }
         repeat(5) { assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer)) }
         assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "rumble:0:1000:2000", "trigger-rumble:0:3000:4000", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))

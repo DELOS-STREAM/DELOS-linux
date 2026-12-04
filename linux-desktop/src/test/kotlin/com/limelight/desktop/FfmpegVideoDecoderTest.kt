@@ -52,7 +52,7 @@ class FfmpegVideoDecoderTest {
                     assertTrue("Every decoded frame should reach the native presentation callback: $decoded", decoded.contains("delivered=36 dropped=0"))
                     assertTrue("Decoder packet/frame diagnostics are missing: $decoded", decoded.contains("packets=") && decoded.contains("errors=0"))
                     assertTrue("Diagnostics must distinguish automatic selection from the active decoder: $decoded", Regex("backend=requested=auto active=[^ ]+").containsMatchIn(decoded))
-                    assertTrue("Smoke validation must sample RGB rather than opaque alpha: $decoded", Regex("rgbSamples=[1-9][0-9]* nonBlackRgbSamples=[1-9][0-9]*").containsMatchIn(decoded))
+                    assertTrue("Smoke validation must sample the picture's luma and chroma: $decoded", Regex("pictureSamples=[1-9][0-9]* visibleSamples=[1-9][0-9]*").containsMatchIn(decoded))
                     assertTrue("Generated video should contain changing visible frame content: $decoded", Regex("variedContentFrames=([2-9]|[1-9][0-9]+)").containsMatchIn(decoded))
                     assertTrue("Decoded output content checksum is missing: $decoded", Regex("contentChecksum=(?!0{16})[0-9a-f]{16}").containsMatchIn(decoded))
 
