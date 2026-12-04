@@ -3,3 +3,14 @@ com/limelight/shell/ui/StagePlannerTest.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/screens/HomeCompactLayoutTest.kt
 com/limelight/shell/screens/HomeStandardInfoTest.kt
+com/limelight/shell/SideMenuSwipeTest.kt
+com/limelight/shell/StreamMenuSwipeTest.kt
+com/limelight/shell/companion/CompanionFitTest.kt
+com/limelight/shell/data/AnimatedWebpTest.kt
+com/limelight/shell/link/WireBudgetTest.kt
+com/limelight/shell/screens/OverviewViewerDecisionsTest.kt
+com/limelight/shell/settings/AspectRatiosTest.kt
+com/limelight/shell/ui/FocusedListPolicyTest.kt
+com/limelight/shell/ui/HyperspaceConfigTest.kt
+com/limelight/shell/ui/LaunchStageQueueTest.kt
+com/limelight/shell/ui/RowFirstTest.kt
