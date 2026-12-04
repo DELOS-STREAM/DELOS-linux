@@ -26,7 +26,10 @@ import com.limelight.shell.StreamResultKind
 import com.limelight.shell.StreamSession
 import com.limelight.shell.StreamStats
 import com.limelight.shell.StreamStatsPanel
+import com.limelight.shell.NO_FRAME_MS
+import com.limelight.shell.STOP_WARN_MS
 import com.limelight.shell.StreamStops
+import com.limelight.shell.slowStopWarning
 import com.limelight.shell.StreamSurface
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.platform.Context
@@ -586,15 +589,6 @@ internal class NativeStream(
             else -> 0
         }
 
-        /** Stopping the connection takes a few hundred ms; longer than this is logged (Lee's (@waspsoton) 2 s stop deadline). */
-        const val STOP_WARN_MS = 2_000L
-
-        /**
-         * How long after the connection started the first decoded frame may take: the connection's own first-frame budget
-         * (common-c's FIRST_FRAME_TIMEOUT_SEC), which already covers the network part.
-         */
-        const val NO_FRAME_MS = 10_000L
-
         /** common-c's STAGE_VIDEO_STREAM_START: the stage a decoder that never shows a frame is reported under. */
         const val STAGE_VIDEO_STREAM_START = 9
 
@@ -688,21 +682,3 @@ internal class StatsWindow {
     }
 }
 
-/**
- * Runs [stop] and tells [warn] when it is slow: once when it has run [limitMs] and still runs (a stop that hangs is seen while it
- * hangs), and its whole time when it ends after that. Nothing can be forced in-process, so this is a diagnostic only.
- */
-internal fun slowStopWarning(limitMs: Long, warn: (String) -> Unit, stop: () -> Unit) {
-    val started = System.nanoTime()
-    val watch = java.util.Timer("DELOS stream stop watch", true)
-    watch.schedule(object : java.util.TimerTask() {
-        override fun run() = warn("Stopping the connection takes longer than $limitMs ms") // l10n-ignore
-    }, limitMs)
-    try {
-        stop()
-    } finally {
-        watch.cancel()
-        val ms = (System.nanoTime() - started) / 1_000_000
-        if (ms >= limitMs) warn("Stopping the connection took $ms ms") // l10n-ignore
-    }
-}
