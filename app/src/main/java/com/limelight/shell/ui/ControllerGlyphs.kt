@@ -213,7 +213,7 @@ object ControllerGlyphs {
     private val state = InputKindState()
     private val stick = StickPress()
 
-    /** What a device without any input yet is taken to use: touch with a touchscreen, else the controller (a TV and its remote). */
+    /** What a device without any input yet and no gamepad is taken to use ([noInputKind]). */
     private var fallback = InputKind.TOUCH
 
     /** The family for the controller used last ([lastUsed]) and the ones connected, in the order the system lists them. */
@@ -226,7 +226,7 @@ object ControllerGlyphs {
     fun start(context: Context) {
         if (started) return
         val app = context.applicationContext
-        fallback = if (hasTouchscreen(app)) InputKind.TOUCH else InputKind.CONTROLLER
+        fallback = noInputKind(app)
         tv = isTvDevice(app)
         started = true
         watchInputDevices(app) { refresh() }
