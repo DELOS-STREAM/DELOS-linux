@@ -2,6 +2,13 @@
 package com.limelight.desktop
 
 import androidx.compose.foundation.background
+import com.limelight.shell.ui.px
+import com.limelight.shell.ui.tpx
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -88,58 +95,155 @@ object WindowChrome {
             Modifier.fillMaxSize().clip(shape).background(colors.bg)
                 .then(if (fullscreen) Modifier else Modifier.border(1.dp, colors.line, shape)),
         ) {
-            content()
+            val actions = actions(fullscreen, canLeaveFullscreen, onToggleFullscreen, onClose)
+            val layout = remember { buttonLayout() }
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.limelight.shell.ui.LocalWindowControls provides com.limelight.shell.ui.WindowControls(layout.atStart) {
+                    if (!fullscreen || canLeaveFullscreen) StatusBarButtons(actions)
+                },
+            ) { content() }
             if (!fullscreen) {
                 WindowDraggableArea(Modifier.fillMaxWidth().height(DRAG_STRIP).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
                 ResizeEdges(window)
             }
-            if (!fullscreen || canLeaveFullscreen) {
-                Controls(
-                    fullscreen, canLeaveFullscreen,
-                    onMinimize = { window.extendedState = window.extendedState or Frame.ICONIFIED },
-                    onToggleFullscreen = onToggleFullscreen, onClose = onClose,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
-                )
+            // In the status bar (LocalWindowControls) where the screen has one; in the corner on screens without it (the welcome film)
+            if ((!fullscreen || canLeaveFullscreen) && inStatusBar.intValue == 0) {
+                Row(Modifier.align(if (layout.atStart) Alignment.TopStart else Alignment.TopEnd).padding(top = 14.dp, start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Buttons(actions, colors, 40.dp, 20.sp)
+                }
             }
         }
     }
 
+    /** How many status bars show the window's buttons now (the overlay in the corner shows when none does). */
+    internal val inStatusBar = mutableIntStateOf(0)
+
+    class Actions(val fullscreen: Boolean, val canLeaveFullscreen: Boolean, val minimize: () -> Unit, val toggleFullscreen: () -> Unit, val close: () -> Unit)
+
+    private fun FrameWindowScope.actions(fullscreen: Boolean, canLeaveFullscreen: Boolean, onToggleFullscreen: () -> Unit, onClose: () -> Unit) =
+        Actions(fullscreen, canLeaveFullscreen, { window.extendedState = window.extendedState or Frame.ICONIFIED }, onToggleFullscreen, onClose)
+
+    /** The window's buttons for the shell's status bar (LocalWindowControls): the back button's size and glass, after the clock. */
     @Composable
-    private fun Controls(
-        fullscreen: Boolean,
-        canLeaveFullscreen: Boolean,
-        onMinimize: () -> Unit,
-        onToggleFullscreen: () -> Unit,
-        onClose: () -> Unit,
-        modifier: Modifier,
-    ) {
-        Row(modifier) {
-            if (!fullscreen) ControlButton(null, "Minimize", onMinimize)
-            if (canLeaveFullscreen) ControlButton(if (fullscreen) Symbols.FIT_SCREEN else Symbols.FULLSCREEN, "Full screen", onToggleFullscreen)
-            ControlButton(Symbols.CLOSE, "Close", onClose, danger = true)
+    fun StatusBarButtons(actions: Actions) {
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            inStatusBar.intValue++
+            onDispose { inStatusBar.intValue-- }
+        }
+        val colors = com.limelight.shell.ui.LocalDelosColors.current
+        val layout = remember { buttonLayout() }
+        Row(Modifier.padding(start = if (layout.atStart) 0.px else 6.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Buttons(actions, colors, (com.limelight.shell.ui.StatusBarLayout.BACK_SIZE * .82f).px,
+                (com.limelight.shell.ui.StatusBarLayout.BACK_ARROW * .82f).tpx)
         }
     }
 
+    /** Minimise, full screen / window, close: round glass buttons with Phosphor icons, in the system's order ([buttonLayout]). */
     @Composable
-    private fun ControlButton(glyph: String?, label: String, onClick: () -> Unit, danger: Boolean = false) {
-        val colors = remember { delosColors(Appearance(), null) }
+    private fun Buttons(actions: Actions, colors: com.limelight.shell.ui.DelosColors, size: Dp, icon: TextUnit) {
+        val layout = remember { buttonLayout() }
+        for (button in layout.order) when (button) {
+            Button.MINIMIZE -> RoundButton(Symbols.WINDOW_MINIMIZE, "Minimize", colors, size, icon, onClick = actions.minimize)
+            Button.FULLSCREEN -> if (actions.canLeaveFullscreen) RoundButton(if (actions.fullscreen) Symbols.FIT_SCREEN else Symbols.FULLSCREEN,
+                "Full screen", colors, size, icon, onClick = actions.toggleFullscreen)
+            Button.CLOSE -> RoundButton(Symbols.CLOSE, "Close", colors, size, icon, danger = true, onClick = actions.close)
+        }
+    }
+
+    enum class Button { MINIMIZE, FULLSCREEN, CLOSE }
+
+    /** Where the system puts window buttons and in which order: DELOS's own buttons follow it. */
+    data class ButtonLayout(val atStart: Boolean, val order: List<Button>)
+
+    private val RIGHT = ButtonLayout(false, listOf(Button.MINIMIZE, Button.FULLSCREEN, Button.CLOSE))
+
+    private val layoutOnce by lazy { readButtonLayout(System.getenv(), System.getProperty("os.name").orEmpty()) }
+
+    fun buttonLayout(): ButtonLayout = layoutOnce
+
+    /**
+     * macOS: on the left, close first (the traffic lights). KDE Plasma: kwinrc's ButtonsOnLeft / ButtonsOnRight (X close,
+     * I minimise, A maximise). GNOME and the desktops that follow it: org.gnome.desktop.wm.preferences button-layout
+     * ("close,minimize,maximize:" is on the left). Else, and when a value cannot be read: on the right.
+     */
+    internal fun readButtonLayout(env: Map<String, String>, os: String, kwinrc: String? = null, gnomeLayout: String? = null): ButtonLayout {
+        if (os.startsWith("Mac")) return ButtonLayout(true, listOf(Button.CLOSE, Button.MINIMIZE, Button.FULLSCREEN))
+        val desktop = env["XDG_CURRENT_DESKTOP"].orEmpty().uppercase()
+        if ("KDE" in desktop) {
+            val text = kwinrc ?: runCatching {
+                java.io.File(env["XDG_CONFIG_HOME"] ?: (System.getProperty("user.home") + "/.config"), "kwinrc").readText()
+            }.getOrNull()
+            val section = text?.substringAfter("[org.kde.kdecoration2]", "")?.substringBefore("\n[").orEmpty()
+            fun value(key: String) = Regex("(?m)^$key=(.*)$").find(section)?.groupValues?.get(1)?.trim()
+            val left = value("ButtonsOnLeft") ?: "MS"
+            val right = value("ButtonsOnRight") ?: "HIAX"
+            fun kde(letters: String) = letters.mapNotNull { when (it) { 'X' -> Button.CLOSE; 'I' -> Button.MINIMIZE; 'A' -> Button.FULLSCREEN; else -> null } }
+            return if (kde(left).isNotEmpty() && kde(right).isEmpty()) complete(ButtonLayout(true, kde(left))) else complete(ButtonLayout(false, kde(right)))
+        }
+        if ("XFCE" in desktop) {
+            // xfwm4's letters: H hide (minimise), M maximise, C close, | the title
+            val value = gnomeLayout ?: command("xfconf-query", "-c", "xfwm4", "-p", "/general/button_layout")
+            if (value != null && '|' in value) {
+                fun xfce(part: String) = part.mapNotNull { when (it) { 'C' -> Button.CLOSE; 'H' -> Button.MINIMIZE; 'M' -> Button.FULLSCREEN; else -> null } }
+                val (left, right) = value.trim().split('|', limit = 2)
+                return if (xfce(left).isNotEmpty() && xfce(right).isEmpty()) complete(ButtonLayout(true, xfce(left))) else complete(ButtonLayout(false, xfce(right)))
+            }
+            return RIGHT
+        }
+        // GNOME and the desktops built on it keep it as "close,minimize,maximize:" (left) or ":minimize,maximize,close" (right)
+        val (schema, key) = when {
+            "CINNAMON" in desktop -> "org.cinnamon.desktop.wm.preferences" to "button-layout"
+            "MATE" in desktop -> "org.mate.Marco.general" to "button-layout"
+            else -> "org.gnome.desktop.wm.preferences" to "button-layout"
+        }
+        val gnome = gnomeLayout ?: command("gsettings", "get", schema, key)
+        if (gnome != null && ':' in gnome) {
+            fun parse(part: String) = part.split(',').mapNotNull { when (it.trim().trim('\'')) { "close" -> Button.CLOSE; "minimize" -> Button.MINIMIZE; "maximize" -> Button.FULLSCREEN; else -> null } }
+            val (left, right) = gnome.trim().trim('\'').split(':', limit = 2)
+            return if (parse(left).isNotEmpty() && parse(right).isEmpty()) complete(ButtonLayout(true, parse(left))) else complete(ButtonLayout(false, parse(right)))
+        }
+        return RIGHT
+    }
+
+    private fun command(vararg args: String): String? = runCatching {
+        val process = ProcessBuilder(*args).redirectErrorStream(true).start()
+        if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) { process.destroyForcibly(); return null }
+        process.inputStream.bufferedReader().readText().takeIf { process.exitValue() == 0 }
+    }.getOrNull()
+
+    /** Every button shows, in the system's order; a button the system leaves out goes next to its neighbours (close stays at the outer edge). */
+    private fun complete(layout: ButtonLayout): ButtonLayout {
+        if (layout.order.isEmpty()) return RIGHT
+        val missing = Button.entries.filter { it !in layout.order }
+        val order = if (layout.atStart) {
+            val close = layout.order.indexOf(Button.CLOSE)
+            if (close == 0) listOf(Button.CLOSE) + layout.order.drop(1) + missing else missing + layout.order
+        } else {
+            val close = layout.order.indexOf(Button.CLOSE)
+            if (close == layout.order.lastIndex) missing + layout.order else layout.order + missing
+        }
+        return ButtonLayout(layout.atStart, order)
+    }
+
+    @Composable
+    private fun RoundButton(glyph: String, label: String, colors: com.limelight.shell.ui.DelosColors, size: Dp, icon: TextUnit,
+                            danger: Boolean = false, onClick: () -> Unit) {
         val hover = remember { MutableInteractionSource() }
         val hovered by hover.collectIsHoveredAsState()
         val fill = when {
             hovered && danger -> Color(0xFFE5484D)
-            hovered -> colors.text.copy(alpha = .16f)
-            else -> colors.text.copy(alpha = .06f)
+            hovered -> colors.text.copy(alpha = .18f)
+            else -> colors.surface.copy(alpha = .72f)
         }
         Box(
-            Modifier.padding(start = 8.dp).size(28.dp).clip(CircleShape).background(fill)
+            Modifier.size(size).clip(CircleShape).background(fill).border(1.dp, colors.line, CircleShape)
                 .hoverable(hover).clickable(interactionSource = hover, indication = null, onClick = onClick)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            val ink = if (hovered && danger) Color.White else colors.text2
-            // Phosphor's minus is not in the bundled subset: the minimise line is drawn.
-            if (glyph == null) Box(Modifier.size(width = 11.dp, height = 2.dp).clip(CircleShape).background(ink))
-            else Symbol(glyph, 16.sp, ink)
+            Symbol(glyph, icon, if (hovered && danger) Color.White else colors.text)
         }
     }
 
