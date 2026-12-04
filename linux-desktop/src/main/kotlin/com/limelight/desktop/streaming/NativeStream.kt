@@ -343,12 +343,12 @@ internal class NativeStream(
 
     override val surfaceController: StreamSurface = object : StreamSurface {
         override val isLaunchFrameReady: Boolean get() = renderer.hasDrawnFrame
-        // The arrival effect is Android's GPU pass over the decoder's output: the loader opens without it here
-        override val isLaunchArrivalReady: Boolean get() = false
-        override val isLaunchArrivalComplete: Boolean get() = false
-        override val launchArrivalError: String get() = "The launch arrival effect is not available on DELOS for Linux" // l10n-ignore
-        override fun setLaunchArrivalProgress(progress: Float) = Unit
-        override fun reportLaunchArrivalError(error: String) = Unit
+        // The end of the tunnel: Android's arrival pass over the video, in the window ([FfmpegVideoRenderer.arrival])
+        override val isLaunchArrivalReady: Boolean get() = renderer.arrival.ready && renderer.arrival.error == null
+        override val isLaunchArrivalComplete: Boolean get() = renderer.arrival.complete && renderer.arrival.error == null
+        override val launchArrivalError: String? get() = renderer.arrival.error
+        override fun setLaunchArrivalProgress(progress: Float) = renderer.arrival.setProgress(progress)
+        override fun reportLaunchArrivalError(error: String) = renderer.arrival.reportError(error)
     }
 
     override val launchStreamParameters: String

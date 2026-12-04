@@ -47,6 +47,9 @@ fun main(args: Array<String>) {
     // `animate`: a never-ending animation over the video (as the menu's or a toast's), whose frames the pacing must keep to the refresh
     val animate = args.getOrNull(4) == "animate"
     val overlayDraws = ConcurrentLinkedQueue<Long>()
+    // `arrival`: the launch tunnel's end over the video as the loader drives it, with one frame of it saved as a PNG
+    val arrival = args.getOrNull(5) == "arrival"
+    val arrivalReport = java.util.concurrent.atomic.AtomicReference("")
     val directory = Files.createTempDirectory("delos-window-pacing")
     val sample = directory.resolve("clip.h264")
     val process = ProcessBuilder(
@@ -78,6 +81,48 @@ fun main(args: Array<String>) {
                     overlayDraws += System.nanoTime()
                     rotate(angle) { drawRect(androidx.compose.ui.graphics.Color.White, topLeft = center, size = androidx.compose.ui.geometry.Size(80f, 8f)) }
                 })
+            }
+            if (arrival) LaunchedEffect(Unit) {
+                while (!renderer.hasDrawnFrame) delay(16)
+                delay(1000)
+                // StreamLoader: linear from ACTIVATE_AT to 1 over the rest of the 2.2 s opening, then 1
+                val start = System.nanoTime()
+                val span = (com.limelight.shell.ui.HyperspaceConfig.OPENING_MS * (1f - com.limelight.binding.video.LaunchArrival.ACTIVATE_AT) * 1e6).toLong()
+                var readyAt = -1f
+                var captured = false
+                while (true) {
+                    val now = androidx.compose.runtime.withFrameNanos { it }
+                    val value = com.limelight.binding.video.LaunchArrival.ACTIVATE_AT +
+                        (1f - com.limelight.binding.video.LaunchArrival.ACTIVATE_AT) * ((now - start) / span.toFloat()).coerceIn(0f, 1f)
+                    if (value >= 1f) break
+                    renderer.arrival.setProgress(value)
+                    if (readyAt < 0f && renderer.arrival.ready) readyAt = value
+                    if (!captured && value >= .75f) {
+                        captured = true
+                        // The frame as the window draws it now, into a texture of the window's GL (a screen capture is black under XWayland)
+                        val frame = renderer.frame.value
+                        val context = renderer.gpuContext()
+                        if (frame != null && context != null) org.jetbrains.skia.Surface.makeRenderTarget(context, false,
+                            org.jetbrains.skia.ImageInfo.makeN32Premul(WIDTH, HEIGHT)).use { surface ->
+                            renderer.drawFrame(surface.canvas, frame, org.jetbrains.skia.Rect.makeWH(WIDTH.toFloat(), HEIGHT.toFloat()))
+                            org.jetbrains.skia.Bitmap().use { bitmap ->
+                                bitmap.allocN32Pixels(WIDTH, HEIGHT)
+                                surface.readPixels(bitmap, 0, 0)
+                                org.jetbrains.skia.Image.makeFromBitmap(bitmap).use { image ->
+                                    image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes?.let { java.io.File("/tmp/delos-arrival.png").writeBytes(it) }
+                                }
+                            }
+                        }
+                    }
+                }
+                renderer.arrival.setProgress(1f)
+                val end = System.nanoTime()
+                while (!renderer.arrival.complete && renderer.arrival.error == null && System.nanoTime() - end < 1_000_000_000L) delay(16)
+                val during = draws.filter { it[1] in start..end }
+                arrivalReport.set(String.format(Locale.US,
+                    "  arrival: ready at %.3f, complete=%b, error=%s, %d frames in %.0f ms, draw->swap avg %.2f ms (%s)",
+                    readyAt, renderer.arrival.complete, renderer.arrival.error, during.size, (end - start) / 1e6,
+                    during.map { (it[2] - it[1]) / 1e6 }.average(), "/tmp/delos-arrival.png at 0.75"))
             }
             LaunchedEffect(Unit) { try {
                 delay(500)
@@ -125,6 +170,7 @@ fun main(args: Array<String>) {
                     val after = all.count { it > videoEnd + 200_000_000L } / 1.8
                     println(String.format(Locale.US, "  animation frames/s: %.1f with video, %.1f without video", during, after))
                 }
+                if (arrival) println(arrivalReport.get().ifEmpty { "  arrival: did not run" })
             } finally {
                 exitApplication()
             } }

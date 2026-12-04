@@ -104,8 +104,8 @@ class FfmpegVideoRenderer(
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
     /** Signalled when a frame is published, for a pacer waiting in [awaitFrame]. */
-    private val arrival = java.util.concurrent.locks.ReentrantLock()
-    private val arrived = arrival.newCondition()
+    private val frameLock = java.util.concurrent.locks.ReentrantLock()
+    private val frameArrived = frameLock.newCondition()
     private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
@@ -371,18 +371,18 @@ class FfmpegVideoRenderer(
     @Synchronized
     private fun publish(frame: PresentedVideoFrame) {
         mutableFrame.value = frame
-        arrival.withLock { arrived.signalAll() }
+        frameLock.withLock { frameArrived.signalAll() }
     }
 
     /** A frame newer than the last drawn one is there. */
     val hasUndrawnFrame: Boolean get() = mutableFrame.value.let { it != null && it.presentationId > lastDrawnPresentation.get() }
 
     /** Waits until [hasUndrawnFrame] or until [deadlineNanos] (System.nanoTime); returns [hasUndrawnFrame]. */
-    fun awaitFrame(deadlineNanos: Long): Boolean = arrival.withLock {
+    fun awaitFrame(deadlineNanos: Long): Boolean = frameLock.withLock {
         while (!hasUndrawnFrame) {
             val left = deadlineNanos - System.nanoTime()
             if (left <= 0L) return@withLock false
-            arrived.awaitNanos(left)
+            frameArrived.awaitNanos(left)
         }
         true
     }
@@ -416,8 +416,23 @@ class FfmpegVideoRenderer(
         }
     }
 
-    /** Draws [frame] into [destination] on [canvas], on the drawing thread. Returns whether it drew. */
-    fun drawFrame(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
+    /** The end of the launch tunnel over the video ([LaunchArrivalPass]), driven by the loader through the stream's surface. */
+    val arrival = LaunchArrivalPass { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
+
+    /**
+     * Draws [frame] into [destination] on [canvas], on the drawing thread, through the launch arrival while it runs. Returns whether
+     * it drew.
+     */
+    fun drawFrame(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean {
+        if (arrival.active) {
+            if (arrival.draw(canvas, frame.width, frame.height, destination, gpuContext()) { target, area -> drawPicture(target, frame, area) }) return true
+            // A failed arrival leaves the plain picture (Android keeps the live game when the effect's GPU path fails)
+            if (arrival.error == null) return false
+        }
+        return drawPicture(canvas, frame, destination).also { if (it) arrival.drewPlainly() }
+    }
+
+    private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
         is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)
         is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination)
     }

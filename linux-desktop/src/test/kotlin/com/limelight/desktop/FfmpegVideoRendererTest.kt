@@ -165,6 +165,63 @@ class FfmpegVideoRendererTest {
         }
     }
 
+    @Test fun theLaunchArrivalPosesThePictureUntilItsEndAndThenDrawsItExactly() {
+        val renderer = FfmpegVideoRenderer("arrival-test")
+        renderer.gpuContext = { null }
+        try {
+            renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 32, 16, 60)
+            renderer.startVideo()
+            assertTrue(renderer.onVideoFramePresented(0, 32, 16, 1, 0, false, 1, true))
+            val frame = checkNotNull(renderer.frame.value)
+            val slot = frame.picture as Yuv420Slot
+            // Black left half, white right half (full range, neutral chroma)
+            slot.luma.erase(Color.makeRGB(0, 0, 0))
+            slot.luma.erase(Color.makeRGB(255, 255, 255), org.jetbrains.skia.IRect.makeXYWH(16, 0, 16, 16))
+            slot.cb.erase(Color.makeRGB(128, 128, 128))
+            slot.cr.erase(Color.makeRGB(128, 128, 128))
+            fun draw(): IntArray = Surface.makeRasterN32Premul(32, 16).use { surface ->
+                assertTrue(renderer.drawFrame(surface.canvas, frame, Rect.makeWH(32f, 16f)))
+                surface.makeImageSnapshot().use { image ->
+                    org.jetbrains.skia.Bitmap().use { bitmap ->
+                        bitmap.allocN32Pixels(32, 16)
+                        image.readPixels(bitmap)
+                        IntArray(32) { Color.getG(bitmap.getColor(it, 8)) }
+                    }
+                }
+            }
+            val plain = draw()
+            assertFalse(renderer.arrival.ready)
+            // Early in the settle: zoomed and blurred, the edge between the halves is soft
+            renderer.arrival.setProgress(.72f)
+            val posed = draw()
+            assertTrue(renderer.arrival.ready)
+            assertFalse(renderer.arrival.complete)
+            assertTrue("a sharp edge: ${plain.toList()}", plain[14] < 10 && plain[17] > 245)
+            assertTrue("the arrival softens the edge: ${posed.toList()}", posed[14] in 20..235 || posed[17] in 20..235)
+            // The end: the exact picture, and the arrival is complete; later progress does not restart it
+            renderer.arrival.setProgress(1f)
+            assertArrayEquals(plain, draw())
+            assertTrue(renderer.arrival.complete)
+            renderer.arrival.setProgress(.8f)
+            assertFalse(renderer.arrival.active)
+        } finally {
+            renderer.arrival.release()
+            renderer.cleanupVideo()
+        }
+    }
+
+    @Test fun aLaunchArrivalTheLoaderGivesUpOnStopsAndTheBlurMatchesTheMipLevelsBox() {
+        val renderer = FfmpegVideoRenderer("arrival-error-test")
+        renderer.arrival.setProgress(.6f)
+        assertTrue(renderer.arrival.active)
+        renderer.arrival.reportError("timed out")
+        assertFalse(renderer.arrival.active)
+        assertFalse(renderer.arrival.ready)
+        assertEquals(0f, com.limelight.desktop.nativeapi.LaunchArrivalPass.blurSigma(0f), 0f)
+        // Android's full blur, mip level log2(21): a box of 21 source pixels adds the variance of a Gaussian of about 6 pixels
+        assertEquals(6.06f, com.limelight.desktop.nativeapi.LaunchArrivalPass.blurSigma(20f), .01f)
+    }
+
     @Test fun keepsBitmapMemoryAliveUntilComposeDetachesAndSkiaQueueDrains() {
         val renderer = FfmpegVideoRenderer("bitmap-ownership-test")
         renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 60)
