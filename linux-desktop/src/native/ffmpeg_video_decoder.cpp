@@ -29,6 +29,11 @@ struct FfmpegVideoDecoder::Impl {
     AVFrame* decodedFrame = nullptr;
     AVFrame* softwareFrame = nullptr;
     SwsContext* scaler = nullptr;
+    int scalerWidth = 0;
+    int scalerHeight = 0;
+    int scalerFormat = AV_PIX_FMT_NONE;
+    int scalerMatrix = -1;
+    int scalerFullRange = -1;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
     std::string hardwareDevicePath;
     std::string hardwareApi;
@@ -318,13 +323,32 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
         ++stats.droppedFrames;
         return false;
     }
-    state->scaler = sws_getCachedContext(state->scaler, width, height,
-        static_cast<AVPixelFormat>(source->format), width, height, AV_PIX_FMT_BGRA,
-        SWS_FAST_BILINEAR | SWS_BITEXACT, nullptr, nullptr, nullptr);
-    if (state->scaler == nullptr) {
-        ++stats.errors;
-        ++stats.droppedFrames;
-        return false;
+    // When the bitstream omits its matrix, use the stream's negotiated Rec.709 default.
+    const auto space = source->colorspace == AVCOL_SPC_UNSPECIFIED
+        ? state->codecContext->colorspace : source->colorspace;
+    const int matrix = space == AVCOL_SPC_BT2020_NCL || space == AVCOL_SPC_BT2020_CL
+        ? SWS_CS_BT2020 : (space == AVCOL_SPC_BT470BG || space == AVCOL_SPC_SMPTE170M
+            ? SWS_CS_ITU601 : (space == AVCOL_SPC_SMPTE240M ? SWS_CS_SMPTE240M : SWS_CS_ITU709));
+    const int fullRange = (source->color_range == AVCOL_RANGE_UNSPECIFIED
+        ? state->codecContext->color_range : source->color_range) == AVCOL_RANGE_JPEG;
+    if (state->scaler == nullptr || width != state->scalerWidth || height != state->scalerHeight ||
+        source->format != state->scalerFormat || matrix != state->scalerMatrix || fullRange != state->scalerFullRange) {
+        state->scaler = sws_getCachedContext(state->scaler, width, height,
+            static_cast<AVPixelFormat>(source->format), width, height, AV_PIX_FMT_BGRA,
+            SWS_FAST_BILINEAR | SWS_BITEXACT, nullptr, nullptr, nullptr);
+        const int* coefficients = sws_getCoefficients(matrix);
+        if (state->scaler == nullptr || sws_setColorspaceDetails(state->scaler, coefficients, fullRange, coefficients, 1, 0, 1 << 16, 1 << 16) < 0) {
+            sws_freeContext(state->scaler);
+            state->scaler = nullptr;
+            ++stats.errors;
+            ++stats.droppedFrames;
+            return false;
+        }
+        state->scalerWidth = width;
+        state->scalerHeight = height;
+        state->scalerFormat = source->format;
+        state->scalerMatrix = matrix;
+        state->scalerFullRange = fullRange;
     }
 
     const int slot = frameSlot++ % 3;

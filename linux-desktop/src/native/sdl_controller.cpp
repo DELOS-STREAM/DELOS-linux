@@ -216,16 +216,16 @@ ControllerState readPrimaryController() {
     return state;
 }
 
-int sendControllerState(const ControllerState& state) {
+int sendControllerState(const ControllerState& state, uint16_t activeMask = 0x0001) {
     ++forwardedControllerEvents;
-    lastInputReturnCode = LiSendMultiControllerEvent(0, 0x0001, state.buttons,
+    lastInputReturnCode = LiSendMultiControllerEvent(0, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     if (lastInputReturnCode == 0) ++acceptedControllerEvents;
     else {
         ++failedControllerEvents;
-        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x0001 result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
+        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x%04x result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
-            streamSessionId.c_str(), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
+            streamSessionId.c_str(), static_cast<unsigned>(activeMask), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
             state.leftX, state.leftY, state.rightX, state.rightY);
     }
     return lastInputReturnCode;
@@ -300,6 +300,7 @@ void logControllerDiagnosticsIfDue() {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
     openControllers();
@@ -313,6 +314,12 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     std::vector<jint> actions;
     SDL_Event event;
     SDL_PumpEvents();
+    // The host currently uses its Compose input events. Do not retain duplicate SDL
+    // keyboard, mouse or joystick events, or consume the presenter's window events.
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_KEYUP);
+    SDL_FlushEvents(SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
+    SDL_FlushEvents(SDL_JOYAXISMOTION, SDL_JOYDEVICEREMOVED);
+    SDL_FlushEvents(SDL_CONTROLLERTOUCHPADDOWN, SDL_CONTROLLERSENSORUPDATE);
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERDEVICEREMAPPED) > 0) {
         if (event.type == SDL_CONTROLLERDEVICEADDED) {
             openControllers();
@@ -320,10 +327,10 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
             for (auto it = controllers.begin(); it != controllers.end();) {
                 SDL_GameController* controller = *it;
                 if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == event.cdevice.which) {
-                    if (streamForwarding && event.cdevice.which == registeredControllerInstance && previousControllerStateValid) {
+                    if (streamForwarding && event.cdevice.which == registeredControllerInstance) {
                         const ControllerState released{};
                         recordCapturedState(released);
-                        sendControllerState(released);
+                        sendControllerState(released, 0);
                         previousControllerStateValid = false;
                         registeredControllerInstance = -1;
                     }
