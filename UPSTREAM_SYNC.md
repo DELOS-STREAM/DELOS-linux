@@ -5,6 +5,15 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-04 — full merge of Android main (issue #2, M0)
+
+The selective-port model ends here. Android `main` (375 commits since the 2026-11-25 merge base, through v1.6.3) is
+merged into `linux-native`, and `app/` now equals Android `main` (checked by the Linux workflow). The Linux splits of
+shared files (pairing transport, background shader sources, Material You colours) went to Android first; Android's
+welcome film replaces the old boot composition, whose look-alike copy now lives in `linux-desktop/`. From now on:
+merge Android `main` regularly, never edit `app/` here, and add shared files through `shell-desktop/` in the Android
+repository (see [ARCHITECTURE.md](ARCHITECTURE.md#sharing-the-android-shell-since-2026-12-04)).
+
 ## 2026-12-02 — Preview 32 review
 
 Fetched official Android origin with tags/prune before implementation. Latest

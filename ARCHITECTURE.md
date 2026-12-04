@@ -1,6 +1,6 @@
 # Linux architecture
 
-This is the native Linux port of the DELOS Android 1.3.3 source baseline.
+This is the native Linux port of DELOS. Since 2026-12-04 the fork carries DELOS for Android `main` (1.6.3 and later) unchanged under `app/`, and the Linux client compiles more and more of that Android shell instead of keeping its own copies (plan: issue #2; current step: #3).
 Selective Android integrations are recorded in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 Current delivery status belongs in [PROJECT_STATE.md](PROJECT_STATE.md).
 
@@ -9,7 +9,7 @@ Current delivery status belongs in [PROJECT_STATE.md](PROJECT_STATE.md).
 | Component | Source and responsibility |
 | --- | --- |
 | Android application | `app/`; preserved Android implementation and UI reference. Its root Gradle build is separate. |
-| Desktop build | [linux-desktop/build.gradle.kts](linux-desktop/build.gradle.kts); independent Kotlin/JVM + Compose Desktop build, JDK 17, no Android SDK. Explicit `Sync` allowlists copy reusable Android sources/tests into generated directories. Resources reuse Android fonts, artwork, strings and licenses. |
+| Desktop build | [linux-desktop/build.gradle.kts](linux-desktop/build.gradle.kts); independent Kotlin/JVM + Compose Desktop build, JDK 17, no Android SDK. It compiles the Android sources and tests listed in [shell-desktop/shared-sources.txt](shell-desktop/shared-sources.txt) and `shared-tests.txt`, plus the desktop twins in `shell-desktop/src/main/kotlin` (see below). Resources reuse Android fonts, artwork, strings and licenses. |
 | Shell | `linux-desktop/src/main/kotlin/com/limelight/desktop/Main.kt` and desktop Compose adapters; DELOS navigation, library, preview screens, settings and focus. |
 | Host/protocol | Desktop `discovery/` and `protocol/`; JmDNS discovery, Android-compatible pairing, OkHttp GameStream requests, pinned mutual TLS, authenticated app identity. |
 | Persistence | Desktop `storage/`; XDG settings, profiles, known hosts and real host artwork/app caches. Pairing material is private local data, never documentation or fixtures. |
@@ -29,6 +29,30 @@ Moonlight GUI installation or a dependency on the sibling checkout. Exact source
 patch and licensing: [worker provenance](linux-desktop/native/MOONLIGHT_WORKER_SOURCE.md).
 The [graphics architecture](linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md)
 also documents earlier native rendering work; consult its preview context.
+
+## Sharing the Android shell (since 2026-12-04)
+
+One source for both platforms. The rules:
+
+- **`app/` is DELOS for Android, byte for byte.** Changes to shared code are made in the Android repository and
+  arrive here by merging Android `main`. The Linux workflow ([.github/workflows/linux.yml](.github/workflows/linux.yml))
+  fails when `app/src/main/{java,res}` differs from Android `main`.
+- **`shell-desktop/` (it comes from the Android repository) says what Linux shares.** `shared-sources.txt` lists the
+  Android files Linux compiles unchanged; `src/main/kotlin` holds desktop twins of Android-only files they need
+  (stage, type, backdrop, appearance). The Android gate runs `./gradlew -p shell-desktop test`, so an Android change
+  that would break the Linux build fails in Android first.
+- **The platform layer** (`app/src/main/java/com/limelight/shell/platform/`): small seams with the Android behaviour
+  unchanged. `ShellText` is the text of the current language (on Android an alias of `Resources`; on Linux a class
+  generated from the same string resources, in progress). `ShellKeys` holds the key and button codes with Android's
+  values, so SDL input maps to the same numbers.
+- **Growth is leaf first**: platform, `shell/ui`, data and settings, screens, the shell root. A file joins the list
+  when it and everything it uses compile for the desktop; Android-only files will be named `*.android.kt`. As shared
+  screens arrive, the Linux look-alikes (`Main.kt`, `*Content.kt`) are deleted.
+- **What stays Linux's own**: the back end (discovery, pairing transport, stores, worker hand-off, native adapters,
+  packaging), the window and input glue, and the Linux-only extras listed in the back-end review on #2.
+- **Building on a Mac** (development only): `./linux-desktop/gradlew test -x buildNativeAdapters
+  -x buildMoonlightQtWorker -x configureMoonlightCore -x buildMoonlightCore -x verifyPinnedPreview27Worker
+  -x sdlVideoSmoke` with a JDK 17 installed compiles and runs the JVM tests; the native tests need Linux.
 
 ## Preview 29 boundary
 
