@@ -3,7 +3,7 @@
 ## Purpose
 
 This document hands DELOS for Linux to its maintainer, Lee ([@waspsoton](https://github.com/waspsoton)). It states what
-the port is on branch `linux/real-shell` as of 2026-12-04, how it is built, tested and measured, what was taken from
+the port is on branch `linux-native` as of 2026-12-04, how it is built, tested and measured, what was taken from
 Lee's branches, what is open, and how Android changes reach Linux. The rules for agents working in this repository
 are in [AGENTS.md](../AGENTS.md). Tracking issue: [DELOS-linux#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4).
 
@@ -25,8 +25,8 @@ core** in process. It is not a redesign and no longer a separate Linux UI.
 | Audio | Opus → PulseAudio protocol (PipeWire works). | `linux_audio_renderer.cpp` |
 
 Older Linux documents (`PROJECT_STATE.md`, `HANDOVER.md`, `PORTING.md`, `BUGS.md`, `DECISIONS.md`) describe the
-`linux-native` preview line with its own UI and the worker. They are history; where they disagree with this document,
-this document and the code on `linux/real-shell` are current.
+earlier `linux-native` preview line with its own UI and the worker. They are history; where they disagree with this
+document, this document and the current code on `linux-native` are current.
 
 ## 2. Repository layout and branches
 
@@ -39,14 +39,13 @@ this document and the code on `linux/real-shell` are current.
 
 | Branch | Use |
 |---|---|
-| `linux/real-shell` | Current development line: the shared shell plus the in-process engine. Base new work on it. |
-| `linux-native` | The older preview line (own UI, worker by default; Previews up to 32). Not developed further. |
+| `linux-native` | Development line: the shared shell plus the in-process engine (Previews up to 32 were the older own-UI line with the worker; `linux/real-shell` was fast-forwarded into it on 2026-12-04). Base new work on it. |
 | `main` | Mirror of Android `main` for the fork. Never push to it. |
 | `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 5). |
-| `engine/moonbridge`, `deck/current` | Intermediate branches of the lead; merged into `linux/real-shell`. |
+| `engine/moonbridge`, `deck/current` | Intermediate branches of the lead; merged into `linux-native`. |
 
 Work on a branch named per [Conventional Branch](https://conventionalbranch.org) (`feature/...`, `bugfix/...`) and open
-a pull request into `linux/real-shell`.
+a pull request into `linux-native`.
 
 ## 3. Build and test
 
@@ -77,8 +76,8 @@ with the packages above and OpenJDK 25 for packaging). The install and the run h
 
 ```sh
 cd ~/delos-build/DELOS-linux-native
-git fetch --depth 80 origin linux/real-shell:refs/remotes/origin/linux/real-shell
-git checkout -B linux/real-shell origin/linux/real-shell
+git fetch --depth 80 origin linux-native:refs/remotes/origin/linux-native
+git checkout -B linux-native origin/linux-native
 distrobox enter delos-steamos -- bash -lc "cd ~/delos-build/DELOS-linux-native && \
   DELOS_PACKAGING_JDK=/usr/lib/jvm/java-25-openjdk-amd64 ./linux-desktop/gradlew test createDistributable \
   --console=plain --no-daemon --max-workers=2"
@@ -181,7 +180,7 @@ Check each issue's latest comments before starting; the issue, not this list, is
 3. **Shared code** (`app/`, `shell-desktop/`) changes only through a DELOS-android pull request. A Linux need in shared
    code (a missing hook, an Android import blocking a shared file) is raised there.
 4. **Linux-only work** (engine, window, packaging) happens here, on a branch, with tests, in a pull request into
-   `linux/real-shell`.
+   `linux-native`.
 5. **Only where a technical limit prevents a port** is a Linux-specific solution designed; the limit is recorded in the
    issue and the docs.
 6. **Parity sweep.** Linux improvements that belong on all platforms are listed in
