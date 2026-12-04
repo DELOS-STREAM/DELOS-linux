@@ -44,6 +44,9 @@
     <string name="stream_menu_row_mouse_mode">Mouse mode</string>
     <string name="stream_menu_row_onscreen_controls">On-screen controls</string>
     <string name="stream_menu_row_android_keyboard">Open Android keyboard</string>
+    <string name="stream_menu_row_steam_keyboard">Open Steam keyboard</string>
+    <string name="stream_menu_row_onscreen_keyboard">Open on-screen keyboard</string>
+    <string name="stream_menu_keyboard_shortcut">On a keyboard, %1$s opens the stream menu.</string>
     <string name="stream_menu_row_touch_sensitivity">Touch sensitivity</string>
     <string name="stream_menu_row_rumble_feel">Rumble feel</string>
     <string name="stream_menu_row_gyro_smoothing">Gyro smoothing</string>

@@ -213,6 +213,8 @@
     <string name="stream_help_local_mouse_cursor">Muestra u oculta el puntero de Android para un ratón físico; se guarda. No es el cursor del PC en el vídeo.</string>
     <string name="stream_help_on_screen_controls">Muestra u oculta el mando virtual; se guarda. La opacidad y la distribución se ajustan en Controles.</string>
     <string name="stream_help_open_android_keyboard">Abre o cierra el teclado del sistema Android, tras cerrar este menú. No es el teclado de Delos (el mosaico Teclado).</string>
+    <string name="stream_help_open_steam_keyboard">Abre el teclado en pantalla de Steam tras cerrar este menú. Lo que escribas llega al PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Abre o cierra el teclado en pantalla de Delos tras cerrar este menú, igual que el mosaico Teclado.</string>
     <string name="stream_help_touch_sensitivity">Activa o desactiva Sensibilidad táctil personalizada; se guarda. Ver Ajustes.</string>
     <string name="stream_help_gyro_smoothing">Estabiliza al instante la puntería con giroscopio y se conserva. 0 es desactivado. Más suavizado añade un poco de retardo al moverse despacio.</string>
     <string name="stream_help_gyro_smoothing_disabled">Requiere activar Giroscopio del mando externo o Giroscopio integrado del dispositivo en Ajustes; se aplica desde el próximo stream.</string>

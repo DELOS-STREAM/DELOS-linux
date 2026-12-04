@@ -43,6 +43,9 @@
     <string name="stream_menu_row_mouse_mode">Mausmodus</string>
     <string name="stream_menu_row_onscreen_controls">Bildschirmsteuerung</string>
     <string name="stream_menu_row_android_keyboard">Android-Tastatur öffnen</string>
+    <string name="stream_menu_row_steam_keyboard">Steam-Tastatur öffnen</string>
+    <string name="stream_menu_row_onscreen_keyboard">Bildschirmtastatur öffnen</string>
+    <string name="stream_menu_keyboard_shortcut">Auf einer Tastatur öffnet %1$s das Stream-Menü.</string>
     <string name="stream_menu_row_touch_sensitivity">Touch-Empfindlichkeit</string>
     <string name="stream_menu_row_rumble_feel">Vibrationsprofil</string>
     <string name="stream_menu_row_gyro_smoothing">Gyro-Glättung</string>

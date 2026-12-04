@@ -42,6 +42,9 @@
     <string name="stream_menu_row_mouse_mode">Režim myši</string>
     <string name="stream_menu_row_onscreen_controls">Ovládání na obrazovce</string>
     <string name="stream_menu_row_android_keyboard">Otevřít klávesnici Androidu</string>
+    <string name="stream_menu_row_steam_keyboard">Otevřít klávesnici Steamu</string>
+    <string name="stream_menu_row_onscreen_keyboard">Otevřít klávesnici na obrazovce</string>
+    <string name="stream_menu_keyboard_shortcut">Na klávesnici otevře menu streamu %1$s.</string>
     <string name="stream_menu_row_touch_sensitivity">Citlivost dotyku</string>
     <string name="stream_menu_row_rumble_feel">Charakter vibrací</string>
     <string name="stream_menu_row_gyro_smoothing">Vyhlazení gyra</string>

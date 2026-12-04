@@ -461,7 +461,7 @@ private fun FitScope.MorePage(menu: StreamMenuHost, run: (() -> Unit) -> Unit, o
         add(GridItem(stringResource(R.string.stream_menu_row_zoom), Symbols.ZOOM_IN, menu.zoomOn) { run { menu.toggleZoom() } })
         if (menu.allowChangeMouseMode && km) add(GridItem(stringResource(R.string.stream_menu_row_mouse_mode), Symbols.MOUSE) { onNavigate(Sheet.MOUSE) })
         add(GridItem(stringResource(R.string.stream_menu_row_onscreen_controls), Symbols.JOYSTICK, menu.onscreenControlsOn) { run { menu.toggleOnscreenControls() } })
-        if (km) add(GridItem(stringResource(R.string.stream_menu_row_android_keyboard), Symbols.ANDROID_KEYBOARD) { run { menu.toggleSystemKeyboard() }; onClose() })
+        if (km) add(GridItem(stringResource(menu.systemKeyboard.label), Symbols.ANDROID_KEYBOARD) { run { menu.toggleSystemKeyboard() }; onClose() })
         add(GridItem(stringResource(R.string.stream_menu_row_touch_sensitivity), Symbols.TOUCH_SENSITIVITY, menu.touchSensitivityOn) { run { menu.toggleTouchSensitivity() } })
         if (menu.playStation) add(GridItem(stringResource(R.string.ps_menu_create), Symbols.CONSOLE_CREATE) { run { menu.pressCreateButton() }; onClose() })
         else add(GridItem(stringResource(R.string.stream_menu_row_screen_brightness), Symbols.BRIGHTNESS_MEDIUM) { onNavigate(Sheet.BRIGHTNESS) })

@@ -261,7 +261,9 @@ class StreamMenu(private val game: StreamSession) {
         override val overlayOn get() = prefs.enablePerfOverlay
         override val overlayCompact get() = prefs.enablePerfOverlayLite
         override fun toggleOverlay() { game.toggleHUD() }
+        // A desktop has no system on-screen keyboard: Steam's when Steam started DELOS, else the Delos keyboard (StreamSession.systemKeyboard)
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }
+        override val systemKeyboard get() = game.systemKeyboard
         // A saved picture shows on the camera itself (a check and "Saved"); only a failure shows the usual toast
         override fun takeScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onSaved: (Boolean) -> Unit) {
             game.captureScreenshot(onPicture) { saved ->
@@ -304,8 +306,9 @@ class StreamMenu(private val game: StreamSession) {
         override fun toggleOnscreenControls() = Unit
         override val oscOpacity get() = 0
         override fun setOscOpacity(percent: Int) = Unit
-        override val fullKeyboardOn get() = false
-        override fun toggleFullKeyboard() = Unit
+        // The Keyboard tile: the Delos keyboard over the stream, driven by the pad, a finger or the mouse
+        override val fullKeyboardOn get() = game.isFullKeyboardShown
+        override fun toggleFullKeyboard() { game.toggleFullKeyboard() }
         override val touchSensitivityOn get() = false
         override fun toggleTouchSensitivity() = Unit
 
