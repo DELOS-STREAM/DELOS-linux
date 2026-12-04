@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
 import java.util.concurrent.Executors
+import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import javax.sound.sampled.FloatControl
@@ -79,15 +80,23 @@ class Feedback {
         runCatching { takes.values.flatten().forEach(Clip::close) }
     }
 
+    /**
+     * The sound [name] as a ready clip. The sounds are 24-bit WAVs, which Java Sound's mixers (macOS, PulseAudio/PipeWire through
+     * ALSA) do not open: they are decoded to 16-bit PCM first. A sound that cannot play is logged, not silently dropped.
+     */
     private fun open(name: String): Clip? = runCatching {
         val stream = Feedback::class.java.getResourceAsStream("/delos/raw/$name.wav") ?: return null
-        AudioSystem.getAudioInputStream(stream.buffered()).use { audio ->
+        AudioSystem.getAudioInputStream(stream.buffered()).use { source ->
+            val format = source.format
+            val audio = if (format.encoding == AudioFormat.Encoding.PCM_SIGNED && format.sampleSizeInBits == 16) source
+            else AudioSystem.getAudioInputStream(AudioFormat(AudioFormat.Encoding.PCM_SIGNED, format.sampleRate, 16, format.channels,
+                format.channels * 2, format.sampleRate, false), source)
             AudioSystem.getClip().apply {
                 open(audio)
                 (getControl(FloatControl.Type.MASTER_GAIN) as? FloatControl)?.let { it.value = 0f }
             }
         }
-    }.getOrNull()
+    }.onFailure { com.limelight.diag.DiagLog.w("Feedback", "UI sound $name cannot play: $it") }.getOrNull() // l10n-ignore
 
     companion object {
         const val REPEAT_GUARD_MS = 35L

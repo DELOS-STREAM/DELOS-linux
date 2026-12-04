@@ -57,14 +57,21 @@ internal fun is24HourClock(context: Context): Boolean {
 
 /**
  * The time pattern of [locale] for a [skeleton] ("Hm" or "hm"), from the JDK's CLDR data like Android's ICU; a JDK before 19
- * (no skeletons) takes the language's short time pattern with its hours turned to the asked clock.
+ * (no skeletons) takes the language's short time pattern with its hours turned to the asked clock. The skeleton call is looked up
+ * at run time: DELOS for Linux compiles against JDK 17, which does not have it.
  */
 internal fun bestTimePattern(locale: Locale, skeleton: String): String = runCatching {
-    DateTimeFormatterBuilder.getLocalizedDateTimePattern(skeleton, IsoChronology.INSTANCE, locale)
+    skeletonPattern.invoke(null, skeleton, IsoChronology.INSTANCE, locale) as String
 }.getOrElse {
     val short = DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
     if (skeleton.startsWith('H')) short.replace(Regex("\\s*a\\s*"), "").replace('h', 'H').replace('K', 'H')
     else if ('a' in short) short else "h:mm a"
+}
+
+/** JDK 19's DateTimeFormatterBuilder.getLocalizedDateTimePattern(skeleton, chronology, locale). */
+private val skeletonPattern by lazy {
+    DateTimeFormatterBuilder::class.java.getMethod("getLocalizedDateTimePattern", String::class.java,
+        java.time.chrono.Chronology::class.java, Locale::class.java)
 }
 
 /** How often the desktop reads the battery and the network: the kernel reports no changes to an app. */
