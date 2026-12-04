@@ -326,9 +326,11 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
             while (com.limelight.shell.StreamSession.instance != null) kotlinx.coroutines.delay(200)
         }
-        // Quit game is asked of the PC after the stream stopped, up to 12 times (NativeStream.quitGame); and the worker's summary is
-        // written once its process ended: both get their time before the app exits
-        kotlinx.coroutines.delay(AB_QUIT_MS)
+        // Quit game is asked of the PC after the stream stopped, up to 12 times (NativeStream.quitGame): the app exits once that stop
+        // is over (StreamStops), at most AB_QUIT_MS later. The worker's summary is written before its stream is cleared.
+        kotlinx.coroutines.withTimeoutOrNull(AB_QUIT_MS) {
+            while (com.limelight.shell.StreamStops.busy) kotlinx.coroutines.delay(200)
+        }
         DiagLog.i("Stream", "$tag done") // l10n-ignore
         kotlinx.coroutines.delay(AB_LOG_MS)
         return connected
@@ -396,7 +398,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     companion object {
         const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
         private const val AB_WAIT_MS = 60_000L
-        private const val AB_QUIT_MS = 20_000L
+        private const val AB_QUIT_MS = 30_000L
         const val AB_LOG_MS = 1_000L
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
         private const val APP_LANGUAGE_FILE = "app_language"
