@@ -9,8 +9,8 @@ import java.io.File
  */
 internal object LinuxSystem {
     /** The first battery's level and charging state; null without a battery (a desktop, a TV box). */
-    fun battery(): BatteryStatus? {
-        val supplies = File("/sys/class/power_supply").listFiles() ?: return null
+    fun battery(root: File = ROOT): BatteryStatus? {
+        val supplies = File(root, "sys/class/power_supply").listFiles() ?: return null
         val battery = supplies.sortedBy { it.name }.firstOrNull { read(it, "type") == "Battery" && read(it, "present") != "0" } ?: return null
         val capacity = read(battery, "capacity")?.toIntOrNull() ?: return null
         val status = read(battery, "status")
@@ -18,18 +18,19 @@ internal object LinuxSystem {
     }
 
     /** The interface of the default route (the one a stream would go over); null without one. */
-    fun defaultInterface(): String? = runCatching {
-        File("/proc/net/route").readLines().drop(1).map { it.trim().split(Regex("\\s+")) }
+    fun defaultInterface(root: File = ROOT): String? = runCatching {
+        File(root, "proc/net/route").readLines().drop(1).map { it.trim().split(Regex("\\s+")) }
             .filter { it.size > 7 && it[1] == "00000000" && it[7] == "00000000" }
             .minByOrNull { it[6].toIntOrNull() ?: Int.MAX_VALUE }?.get(0)
     }.getOrNull()
 
     /** Whether [iface] is a Wi-Fi interface. */
-    fun isWireless(iface: String): Boolean = File("/sys/class/net/$iface/wireless").exists() || File("/sys/class/net/$iface/phy80211").exists()
+    fun isWireless(iface: String, root: File = ROOT): Boolean =
+        File(root, "sys/class/net/$iface/wireless").exists() || File(root, "sys/class/net/$iface/phy80211").exists()
 
     /** The RSSI of [iface] in dBm from /proc/net/wireless; null when unknown. */
-    fun rssi(iface: String): Int? = runCatching {
-        File("/proc/net/wireless").readLines().drop(2).map { it.trim() }.firstOrNull { it.startsWith("$iface:") }
+    fun rssi(iface: String, root: File = ROOT): Int? = runCatching {
+        File(root, "proc/net/wireless").readLines().drop(2).map { it.trim() }.firstOrNull { it.startsWith("$iface:") }
             ?.substringAfter(':')?.trim()?.split(Regex("\\s+"))?.getOrNull(2)?.trimEnd('.')?.toFloatOrNull()?.toInt()
             ?.takeIf { it < 0 }
     }.getOrNull()
@@ -45,6 +46,9 @@ internal object LinuxSystem {
     }
 
     private fun read(dir: File, name: String): String? = runCatching { File(dir, name).readText().trim() }.getOrNull()
+
+    /** The file system the kernel files are read from (tests give another one). */
+    private val ROOT = File("/")
 
     private const val MIN_LEVEL_RSSI = -100
     private const val MAX_LEVEL_RSSI = -55

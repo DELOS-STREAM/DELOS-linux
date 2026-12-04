@@ -33,12 +33,14 @@ object Process {
     fun myPid(): Int = ProcessHandle.current().pid().toInt()
 }
 
-/** Android's SystemClock on the JVM's monotonic clock (milliseconds since the app started; nothing in the shell needs boot time). */
+/**
+ * Android's SystemClock on the JVM's monotonic clock: System.nanoTime itself, the base Compose for Desktop's frame times use, so a
+ * time from here and a frame time can be compared (nothing in the shell needs boot time).
+ */
 object SystemClock {
-    private val start = System.nanoTime()
-    fun uptimeMillis(): Long = (System.nanoTime() - start) / 1_000_000
+    fun uptimeMillis(): Long = System.nanoTime() / 1_000_000
     fun elapsedRealtime(): Long = uptimeMillis()
-    fun elapsedRealtimeNanos(): Long = System.nanoTime() - start
+    fun elapsedRealtimeNanos(): Long = System.nanoTime()
 }
 
 /** The UI thread: on the desktop, AWT's event thread, which Compose for Desktop draws on. */
