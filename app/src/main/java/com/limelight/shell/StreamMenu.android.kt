@@ -249,6 +249,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
             dialog = null
             flushAutoSave()
         }
+        // The menu takes the input: what is held on the PC is let go (DelosStreamActivity.releaseHeldInput)
+        game.releaseHeldInput()
         dialog = d
         d.show()
         d.window?.let { w ->

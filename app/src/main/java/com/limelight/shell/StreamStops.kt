@@ -51,3 +51,26 @@ object StreamStops {
         }
     }
 }
+
+/** Stopping the connection takes a few hundred ms; longer than this is logged (Lee's (@waspsoton) 2 s stop deadline). */
+const val STOP_WARN_MS = 2_000L
+
+/**
+ * Runs [stop] and tells [warn] when it is slow: once when it has run [limitMs] and still runs (a stop that hangs is seen while it
+ * hangs), and its whole time when it ends after that. Nothing can be forced in-process, so this is a diagnostic only. The same
+ * rule as DELOS for Linux (NativeStream.kt, `slowStopWarning`).
+ */
+fun slowStopWarning(limitMs: Long, warn: (String) -> Unit, stop: () -> Unit) {
+    val started = System.nanoTime()
+    val watch = java.util.Timer("DELOS stream stop watch", true) // l10n-ignore
+    watch.schedule(object : java.util.TimerTask() {
+        override fun run() = warn("Stopping the connection takes longer than $limitMs ms") // l10n-ignore
+    }, limitMs)
+    try {
+        stop()
+    } finally {
+        watch.cancel()
+        val ms = (System.nanoTime() - started) / 1_000_000
+        if (ms >= limitMs) warn("Stopping the connection took $ms ms") // l10n-ignore
+    }
+}

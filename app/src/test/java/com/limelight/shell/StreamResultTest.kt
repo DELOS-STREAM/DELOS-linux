@@ -54,6 +54,14 @@ class StreamFailureTextTest {
     }
 
     @Test
+    fun aConnectionWithoutAnyShownFrameFailsToStartAsTheDecoder() {
+        val text = describeNoVideoFrame(res, "video stream")
+        assertEquals("Couldn't start the stream", text.title)
+        assertEquals("This device couldn't start the video decoder.", text.sentence)
+        assertTrue(text.details.startsWith("Failed to start video stream (error ${MoonBridge.ML_ERROR_NO_VIDEO_FRAME})"))
+    }
+
+    @Test
     fun portsAndABlockedNetworkAreHintsInTheDetails() {
         val text = start(-1, ports = "TCP 47984\nUDP 47998", blocked = true)
         assertEquals("This network seems to block Delos.", text.sentence)

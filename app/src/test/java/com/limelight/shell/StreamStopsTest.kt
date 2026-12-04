@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,5 +69,18 @@ class StreamStopsTest {
         assertTrue("the new stream's Quit game still runs", StreamExit.quitting)
         StreamExit.quitEnded(new)
         assertFalse(StreamExit.quitting)
+    }
+
+    @Test
+    fun aSlowStopIsReportedWhileItRunsAndWithItsTime() {
+        val warnings = java.util.concurrent.CopyOnWriteArrayList<String>()
+        slowStopWarning(100, { warnings += it }) { Thread.sleep(400) }
+        assertEquals(warnings.toString(), 2, warnings.size)
+        assertTrue(warnings[0].contains("takes longer than 100 ms"))
+        assertTrue(warnings[1].startsWith("Stopping the connection took "))
+        warnings.clear()
+        slowStopWarning(1_000, { warnings += it }) {}
+        Thread.sleep(50)
+        assertTrue("a quick stop says nothing", warnings.isEmpty())
     }
 }

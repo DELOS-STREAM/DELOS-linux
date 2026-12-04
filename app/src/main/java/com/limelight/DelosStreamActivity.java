@@ -243,6 +243,22 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             timerHandler.postDelayed(this, PLAYTIME_FLUSH_MS);
         }
     };
+    // The connection runs but no frame was shown NO_FRAME_MS after it started (a decoder that rejects every frame): the start
+    // fails with the result of a video decoder that could not start, not a black stream until the player leaves (StreamResult.kt)
+    private final Runnable firstFrameDeadline = new Runnable() {
+        @Override
+        public void run() {
+            if (!connected || endedWithResult || isFinishing() || surfaceController.isLaunchFrameReady()) return;
+            endedWithResult = true;
+            DiagLog.e("Stream", "No video frame was shown " + (com.limelight.shell.StreamResultKt.NO_FRAME_MS / 1000) + " s after the connection started"); // l10n-ignore
+            String stage = MoonBridge.getStageName(com.limelight.shell.StreamResultKt.STAGE_VIDEO_STREAM_START);
+            stopConnection();
+            StreamOutcome.failed(DelosStreamActivity.this, StreamResultKind.FAILED_TO_START,
+                    conn instanceof PsConnection
+                            ? StreamResultKt.describePlayStationStreamFailure(getResources(), stage, MoonBridge.ML_ERROR_NO_VIDEO_FRAME, launch.pcName, true)
+                            : StreamResultKt.describeNoVideoFrame(getResources(), stage));
+        }
+    };
     private ViewParent rootView;
     private StreamClipboardSync clipboardSync;
     private StreamWindowController windowController;
@@ -1721,7 +1737,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 }
 
                 private void stopAndQuit() {
-                    conn.stop();
+                    // A stop that hangs holds the next stream (StreamStops): the log says so while it hangs
+                    com.limelight.shell.StreamStopsKt.slowStopWarning(com.limelight.shell.StreamStopsKt.STOP_WARN_MS,
+                            message -> { DiagLog.w("Stream", message); return kotlin.Unit.INSTANCE; },
+                            () -> { conn.stop(); return kotlin.Unit.INSTANCE; });
                     if (httpConn != null && quitOnStop) {
                         // Delos: the host is still tearing the stream down for a while and then refuses the quit request
                         // ("Another stream operation is still running", cancel = 0), so it is repeated until it is accepted.
@@ -1889,6 +1908,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                 connected = true;
                 connecting = false;
+                timerHandler.postDelayed(firstFrameDeadline, com.limelight.shell.StreamResultKt.NO_FRAME_MS);
                 windowController.updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.
@@ -2323,6 +2343,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     public boolean isStreamMenuOpen() {
         return streamMenu != null && streamMenu.isOpen();
+    }
+
+    /**
+     * The stream menu takes the input: every key and mouse button down on the PC is let go, as when the window loses the focus
+     * (their releases would reach the menu, not the PC). Its window takes the focus too, but not on an external display, and a
+     * lost focus lets go of keys only. DELOS for Linux StreamInput.menuChanged; Lee's (@waspsoton) GUI/GAMEPLAY input handoff.
+     */
+    public void releaseHeldInput() {
+        keyHandler.releaseHeldKeys();
+        pointerHandler.releaseHeldMouseButtons();
     }
 
     public void showStreamMenu() {

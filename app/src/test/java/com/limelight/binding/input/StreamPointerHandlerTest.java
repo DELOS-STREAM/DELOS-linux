@@ -214,4 +214,24 @@ public class StreamPointerHandlerTest {
     private float[] sensitivity(int action, float x, float y, boolean sensitiveSide) {
         return handler.getStreamViewRelativeSensitivityXY(event(action, x, y), x, y, 0, sensitiveSide);
     }
+
+    @Test
+    public void theMenuTakingTheInputLetsGoOfHeldMouseButtonsOnce() {
+        NvConnection conn = mock(NvConnection.class);
+        StreamPointerHandler pointer = new StreamPointerHandler(context, prefs, container, mock(PanZoomHandler.class), new StreamPointerHandler.Host() {
+            @Override public NvConnection conn() { return conn; }
+            @Override public InputCaptureProvider inputCaptureProvider() { return null; }
+            @Override public boolean isConfiguringOnscreenControls() { return false; }
+            @Override public void toggleKeyboard() { }
+            @Override public void toggleFullKeyboard() { }
+            @Override public void showGameMenu() { }
+        });
+        ReflectionHelpers.setField(pointer, "lastButtonState", MotionEvent.BUTTON_PRIMARY | MotionEvent.BUTTON_SECONDARY);
+        pointer.releaseHeldMouseButtons();
+        org.mockito.Mockito.verify(conn).sendMouseButtonUp(com.limelight.nvstream.input.MouseButtonPacket.BUTTON_LEFT);
+        org.mockito.Mockito.verify(conn).sendMouseButtonUp(com.limelight.nvstream.input.MouseButtonPacket.BUTTON_RIGHT);
+        // Nothing is held any more: opening the menu again sends nothing
+        pointer.releaseHeldMouseButtons();
+        org.mockito.Mockito.verifyNoMoreInteractions(conn);
+    }
 }

@@ -202,6 +202,21 @@ fun describeNoH264Decoder(res: ShellText): ResultText = ResultText(
     res.getString(R.string.stream_result_no_h264_details),
 )
 
+/**
+ * How long after the connection started the first presented frame may take: the connection's own first-frame budget (common-c's
+ * FIRST_FRAME_TIMEOUT_SEC), which already covers the network part. A connection that runs while the decoder never shows a frame
+ * fails to start then ([describeNoVideoFrame]), as in DELOS for Linux (NativeStream.kt `watchFirstFrame`; Lee's (@waspsoton)
+ * NO_VIDEO readiness rule).
+ */
+const val NO_FRAME_MS = 10_000L
+
+/** common-c's STAGE_VIDEO_STREAM_START: the stage a decoder that never shows a frame is reported under. */
+const val STAGE_VIDEO_STREAM_START = 9
+
+/** No frame was shown [NO_FRAME_MS] after the connection started: the result of a video decoder that could not start at [stage]. */
+fun describeNoVideoFrame(res: ShellText, stage: String): ResultText =
+    describeStreamFailure(res, stage, MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null, false, decoderFailed = true)
+
 /** Why a shortcut or link could not start its game although it named a known PC. */
 enum class ShortcutFailure { OFFLINE, NOT_PAIRED }
 

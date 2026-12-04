@@ -784,6 +784,16 @@ public final class StreamPointerHandler {
         return true;
     }
 
+    /**
+     * The stream menu took the input: every mouse button down on the PC is let go there (its release would reach the menu). A
+     * button still down when the stream has the input again is pressed again with the next event.
+     */
+    public void releaseHeldMouseButtons() {
+        if (lastButtonState == 0) return;
+        sendMouseButtonChanges(0, lastButtonState);
+        lastButtonState = 0;
+    }
+
     private void sendMouseButtonChanges(int buttonState, int changedButtons) {
         StreamConnection conn = host.conn();
         if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
