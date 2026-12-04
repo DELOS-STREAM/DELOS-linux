@@ -1,5 +1,10 @@
 # DELOS Linux 1.3.3 Preview
 
+## Next preview (unreleased)
+
+- **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
+  Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
+
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)
 

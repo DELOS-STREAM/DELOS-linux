@@ -34,15 +34,15 @@ repeated downloads. Follow the upstream-review gate before preview compilation.
 | Change | Relevant check |
 | --- | --- |
 | Documentation | `git diff --check`; after staging intended docs, `python3 tools/docs/check_links.py <changed-markdown-paths>` (targets must be tracked). No application build needed. |
-| Settings/window draft | `./linux-desktop/gradlew test --tests '*LinuxDesktopSettingsStoreTest' --tests '*FullscreenRegressionTest'` plus common flags above. Includes restart persistence and normal/error handoff. |
+| Settings/window draft | `./linux-desktop/gradlew test --tests '*LinuxDesktopSettingsStoreTest' --tests '*FullscreenRegressionTest'` plus common flags above. Includes restart persistence and reapplying the mode when the window is shown again. |
 | Launcher | `test --tests '*LauncherTest'` via the same wrapper; then real bundled Java through temporary `usr/bin` symlinks in both extracted packages. |
 | Focus/library layout | `test --tests '*DesktopFocusTest' --tests '*DesktopPreviewTest'` via the wrapper. Rendering fixtures never count as real discovery/gameplay. |
-| Protocol/selection | `test --tests '*LinuxGameStreamTransportTest' --tests '*SelectedApplicationTest' --tests '*MoonlightQtWorkerTest'`; mTLS fixtures establish protocol behavior only. |
-| Native change | Rebuild only the changed native target (≤2 jobs), appropriate JNI/SDL tests, then required package smoke. Worker rebuilding still requires explicit approval. |
+| Protocol/selection | `test --tests '*LinuxGameStreamTransportTest' --tests '*SelectedApplicationTest' --tests '*StreamTargetTest'`; mTLS fixtures establish protocol behavior only. |
+| Native change | Rebuild only the changed native target (≤2 jobs), appropriate JNI/SDL tests, then required package smoke. |
 
 `test` depends on SDL/native tasks even with a class filter; it may compile tests.
 Native-task exclusions are valid only with source/binary equivalence evidence.
-Do not add a blanket exclusion or bypass the worker checksum check for speed.
+Do not add a blanket exclusion for speed.
 
 ## Evidence and acceptance
 
@@ -50,17 +50,17 @@ Record command, revision/dirty scope, date, exit status, elapsed wall time, test
 counts, environment and limits in PORTING.md. Parse JUnit XML totals; do not
 infer success from an old report, file existence or a still-running process.
 Fresh-load persistence tests must create a new store/model. Fullscreen tests must
-include normal and error worker returns; fake peer assertions do not prove KWin.
-`linux-desktop/tools/FullscreenSmoke.java` checks compositor state with
-a simulated handoff, not real gameplay. Preserve failure output before retrying.
+include reapplying the saved mode; fake peer assertions do not prove KWin.
+`linux-desktop/tools/FullscreenSmoke.java` checks compositor state, not
+real gameplay. Preserve failure output before retrying.
 
 Pending physical acceptance for Previews 29–32:
 
 1. Menu and `/usr/bin` launch on KDE/4K TV; panel/title-bar-free fullscreen.
 2. F11 and Settings in both modes; unrelated setting edit, normal exit, fresh
    restart and reboot-cold launch; confirm preference and startup time.
-3. Real worker launch/disconnect/error return in both modes; restored shell
-   bounds, focus and controller navigation; Alt-Tab and repeated sessions.
+3. Real stream launch/disconnect/error return in both modes; shell bounds,
+   focus and controller navigation; Alt-Tab and repeated sessions.
 4. Xbox D-pad/stick/A/B across discovery updates, paired hosts, library, settings
    and dialogs; retained pairing, Ethernet/Tailscale discovery and audio.
 5. GoldenEye/Cemu app-ID versus Windows process attribution; sustained 1080p60

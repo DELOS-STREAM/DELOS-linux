@@ -49,32 +49,21 @@ requests/caches use host key + numeric ID; neither IDX nor row position is a
 launch identifier. Compose tiles now keep that ID across list reordering.
 
 Android GameLauncher passes the selected NvApp through ServerHelper's app-ID
-extra; NvHTTP launches by ID. The experimental Linux native backend also sends
-`appid=<selected ID>` directly. The default pinned Moonlight worker is different:
-DELOS passes the title as the CLI positional argument and seeds one app (title
-and ID) in an ephemeral QSettings profile. Moonlight's `cli/startstream.cpp`
-finds the first case-insensitive matching title in its app list, creates a Session
-from that NvApp, and `backend/nvhttp.cpp::startApp` sends that object's numeric ID.
-Standard Moonlight Qt uses the same title lookup for its CLI. Its GUI and Android
-select application objects. No live comparison with either client was performed.
+extra; NvHTTP launches by ID. The Linux in-process engine (the only stream path
+since 2026-12-04) also sends `appid=<selected ID>` directly. Previews 24–32
+launched through the Moonlight Qt worker, which resolved the title through its
+CLI's case-insensitive lookup; that worker is removed.
 
-Preview 27 re-reads authenticated `/applist` immediately before either backend's
-launch. A missing/duplicate selected ID, changed title/known UUID or ambiguous
-worker title stops launch with a refresh/rename message. A changed IDX alone is
+Preview 27 re-reads authenticated `/applist` immediately before launch. A
+missing/duplicate selected ID, changed title/known UUID or ambiguous title stops
+launch with a refresh/rename message. A changed IDX alone is
 accepted; a missing UUID remains supported. Logs correlate selected and fresh
-metadata, app-list count/fingerprint, artwork ID and worker profile ID. No full
-HTTP query, session key, pairing material or QSettings profile is logged.
-
-This proves the DELOS handoff, not the physical worker's outgoing HTTPS request.
-There remains a host-change race after preflight because the unchanged worker
-performs its own title resolution. No evidence currently justifies blaming or
-rebuilding the worker. If host evidence shows a different outgoing appid, propose
-an explicit-ID worker CLI plus an authenticated integration test for separate
-maintainer approval. Never silently rebuild it to add diagnostics.
+metadata, app-list count/fingerprint, artwork ID. No full HTTP query, session key
+or pairing material is logged.
 
 The automated TLS fixture checks the 16-app/missing-UUID/non-positional-ID case
 and captures the native transport's actual `/launch` appid. UI tests verify the
-GoldenEye tile after list reorder; worker tests verify CLI/profile association.
+GoldenEye tile after list reorder.
 These do not prove what Windows launched or how Sunshine labels the process.
 
 ## Windows information needed to close the discrepancy
@@ -95,9 +84,9 @@ Moonlight and (if available) Android DELOS against the same unchanged host list:
 4. State where “Cemu” appeared (Sunshine Web UI/log/overlay/process name) and what
    actually appeared on screen. A wrapper process name and a wrong launched game
    are different observations.
-5. The Preview 27 `[DELOS selection]` lines and corresponding worker log section,
-   reviewed/redacted locally before sharing. Do not share identity/certificate/
-   private-key files, ephemeral worker profiles or full diagnostic directories.
+5. The `[DELOS selection]` and stream log lines, reviewed/redacted locally before
+   sharing. Do not share identity/certificate/private-key files or full
+   diagnostic directories.
 
 Until this is available, the physical mismatch remains open. No test on Windows,
 physical controllers, 4K presentation or Steam Deck is claimed by these checks.

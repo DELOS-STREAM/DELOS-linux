@@ -23,11 +23,12 @@ explicit windowed preferences survive upgrades. `--fullscreen` overrides the
 saved mode for that launch; it does not save by itself. A subsequent user change
 saves the current settings, including the mode.
 
-Once the bundled worker starts, the shell minimizes. After the worker has closed,
-the shell restores, requests focus and reapplies its preferred mode, even when
-that preference has not changed. The same cleanup handles normal disconnect,
-host termination, cancellation and launch errors. Transient minimization and
-compositor observations never write preferences. No worker or media code changes.
+A stream runs inside the shell's own window (the in-process engine), so the
+window stays in its mode. When the window is shown, deiconified or activated
+again, it reapplies its preferred mode, even when that preference has not
+changed: the compositor may have withdrawn fullscreen meanwhile. Compositor
+observations never write preferences. (Previews 24–32 minimized the shell for
+the Moonlight Qt worker's window; that hand-off was removed with the worker.)
 
 The launcher resolves its canonical file path before finding `lib/runtime/bin/java`
 and `lib/app`. This covers direct portable launch, `/usr/bin/delos-linux-preview`,
@@ -36,8 +37,8 @@ user-local symlinks, relative symlink chains and launch through `PATH`.
 ## Code and dependencies
 
 - `DesktopSettingsModel.kt`: shared preference model.
-- `LinuxWindowMode.kt`: mapping, minimization and return lifecycle; bounded
-  mapping retries on the AWT event thread.
+- `LinuxWindowMode.kt`: mapping and re-show lifecycle; bounded mapping retries
+  on the AWT event thread.
 - `X11Fullscreen.kt`: EWMH client messages through JNA 5.6.0. This desktop-only
   dependency uses the system `libX11` already required by the Arch package.
 - `package/linux/delos-linux-preview.sh`: canonical launcher resolution.
@@ -48,8 +49,8 @@ Apache-2.0 text. [JNA_NOTICE.txt](JNA_NOTICE.txt) records provenance and hashes.
 ## Verification
 
 The Linux suite covers F11/settings persistence across a new store/model,
-unrelated settings changes, failed writes, fullscreen/windowed worker returns,
-failed launch cleanup and native Xlib message layout. Launcher tests exercise
+unrelated settings changes, failed writes, reapplying the mode when shown again
+and native Xlib message layout. Launcher tests exercise
 direct, absolute and relative symlinks, `PATH`, spaces and argument preservation.
 The packaged runtime smoke additionally launches real bundled Java through a
 temporary `usr/bin` symlink, without installing anything.
@@ -63,10 +64,7 @@ java -Xmx256m -Dskiko.library.path="$app/lib/app" -cp "$app/lib/app/*" linux-des
 `app` is an extracted portable image or the extracted Arch image's
 `opt/delos-linux-preview`. The tool opens a temporary window, checks KWin's
 fullscreen atom, full-monitor bounds, zero decoration extents, return to the
-floating size, and simulated worker handoff/return in both modes. It also checks immediate worker failure in both modes, waiting for an actual
-deiconify event. `--reproduce-immediate-restore` bypasses the adapter for this
-transition and demonstrates the late-iconify race (expected failure). It does not
-stream. Recorded results belong in PORTING.md.
+floating size, and fullscreen again. It does not stream. Recorded results belong in PORTING.md.
 
 ### Physical acceptance after publication
 

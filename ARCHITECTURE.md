@@ -13,21 +13,20 @@ Current delivery status belongs in [PROJECT_STATE.md](PROJECT_STATE.md).
 | Shell | `linux-desktop/src/main/kotlin/com/limelight/desktop/Main.kt` and desktop Compose adapters; DELOS navigation, library, preview screens, settings and focus. |
 | Host/protocol | Desktop `discovery/` and `protocol/`; JmDNS discovery, Android-compatible pairing, OkHttp GameStream requests, pinned mutual TLS, authenticated app identity. |
 | Persistence | Desktop `storage/`; XDG settings, profiles, known hosts and real host artwork/app caches. Pairing material is private local data, never documentation or fixtures. |
-| Default stream session | Desktop `streaming/MoonlightQtWorker.kt` launches bundled `delos-stream-worker`; worker owns SDL window, FFmpeg decoding, VA-API/EGL presentation, pacing, audio and gameplay input. DELOS owns the shell and paired identity. |
-| JNI/native adapters | `linux-desktop/src/native/`; SDL shell input and preserved native Moonlight/FFmpeg/audio/rendering experiments. Core builds live in `build-linux/core`, adapters in `linux-desktop/build/native`. Their tests do not prove default-worker gameplay. |
+| Stream session | Desktop `streaming/NativeStream.kt`, the in-process engine (the only one since 2026-12-04, DELOS-linux#6): the shared MoonBridge core in DELOS's process, FFmpeg/VA-API decoding, the video drawn in DELOS's window under the shell's own stream interface, SDL audio and controllers. |
+| JNI/native adapters | `linux-desktop/src/native/`; the core bridge (decoder, VA surface export, audio), SDL controllers and the trailer decoder. Core builds live in `build-linux/core`, adapters in `linux-desktop/build/native`. |
 | PyroWave | Original `app/src/main/jni/pyrowave/`, existing native build in `build-linux/pyrowave`; preserve the CMake fix removing unavailable test sources. Compiled libraries do not establish Linux UI/stream integration. |
 | Distribution | `linux-desktop/package/`; bundled Java app image → portable tar → Arch package. System graphics/audio/Qt libraries remain runtime dependencies. |
 
-The normal path is shell → authenticated host/app selection → isolated worker
-process → shell return. The host library uses real Sunshine artwork. Fixtures
+The normal path is shell → authenticated host/app selection → in-process stream
+in the shell's window → shell return. The host library uses real Sunshine artwork. Fixtures
 are limited to explicitly named previews/tests. Full SteamGridDB/IGDB, per-game
 settings, stream menus/keyboard and PyroWave/SGSR parity remain incomplete; use
 [BUGS.md](BUGS.md) for current limitations.
 
-The worker is DELOS-owned packaging of pinned Moonlight Qt source, not a separate
-Moonlight GUI installation or a dependency on the sibling checkout. Exact source,
-patch and licensing: [worker provenance](linux-desktop/native/MOONLIGHT_WORKER_SOURCE.md).
-The [graphics architecture](linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md)
+The Moonlight Qt worker that streamed Previews 24–32 was removed on 2026-12-04
+(DELOS-linux#6) after the engine matched the official Moonlight Flatpak; its
+history stays in git and [PORTING.md](PORTING.md). The [graphics architecture](linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md)
 also documents earlier native rendering work; consult its preview context.
 
 ## Sharing the Android shell (since 2026-12-04)
@@ -52,11 +51,10 @@ One source for both platforms. The rules:
 - **Growth is leaf first**: platform, `shell/ui`, data and settings, screens, the shell root. A file joins the list
   when it and everything it uses compile for the desktop; Android-only files will be named `*.android.kt`. As shared
   screens arrive, the Linux look-alikes (`Main.kt`, `*Content.kt`) are deleted.
-- **What stays Linux's own**: the back end (discovery, pairing transport, stores, worker hand-off, native adapters,
+- **What stays Linux's own**: the back end (discovery, pairing transport, stores, the stream engine, native adapters,
   packaging), the window and input glue, and the Linux-only extras listed in the back-end review on #2.
 - **Building on a Mac** (development only): `./linux-desktop/gradlew test -x buildNativeAdapters
-  -x buildMoonlightQtWorker -x configureMoonlightCore -x buildMoonlightCore -x verifyPinnedPreview27Worker
-  -x sdlVideoSmoke` with a JDK 17 installed compiles and runs the JVM tests; the native tests need Linux.
+  -x configureMoonlightCore -x buildMoonlightCore -x sdlVideoSmoke` with a JDK 17 installed compiles and runs the JVM tests; the native tests need Linux.
 
 ## Preview 29 boundary
 

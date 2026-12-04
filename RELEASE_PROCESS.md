@@ -23,12 +23,11 @@ and associated Linux preview. Never blindly merge/rebase Android main.
 
 Before every build inspect existing processes/lock, dirty files and rollback
 artifacts. Keep one wrapper invocation, one release Gradle worker, existing
-memory caps and at most two native jobs. Reuse the pinned worker from AGENTS.md;
-only explicit maintainer approval permits `-PapprovedWorkerRebuild=true`.
+memory caps and at most two native jobs.
 
 For final verification use the coordinated invocation in the checklist. Its
 native exclusions require evidence that source and binaries match; otherwise
-build the affected authorized adapters, not the pinned worker. Do not use
+build the affected authorized adapters. Do not use
 `clean`, `--rerun-tasks` or `--refresh-dependencies` routinely. Never rerun a
 successful package task to overwrite an existing archive; use a new approved
 artifact/version name. Version fields currently occur in `build.gradle.kts`,
@@ -37,7 +36,7 @@ artifact/version name. Version fields currently occur in `build.gradle.kts`,
 ## Required release contents and checks
 
 - Uniquely versioned portable and Arch packages; corresponding DELOS source
-  with exact recursive gitlink sources, and worker source/provenance/patch.
+  with exact recursive gitlink sources.
   GitHub's automatic source archive alone omits submodule contents.
 - Relative-filename SHA256 sidecars for every archive. Verify with
   `sha256sum -c` from each archive directory. Preserve older packages.
@@ -46,7 +45,7 @@ artifact/version name. Version fields currently occur in `build.gradle.kts`,
   packaging; historical notes are evidence, not instructions to run `clean`.
 - Both extracted formats: executable `java`, `jexec`, `jspawnhelper`, launcher
   and diagnostics; real ProcessBuilder child launch; root/bin/PATH and temporary
-  `/usr/bin` symlink resolution; JNI/core/SDL loading; embedded worker checksum.
+  `/usr/bin` symlink resolution; JNI/core/SDL loading.
   Include GPL-3.0, attribution and dependency notices. Never auto-install.
 
 The Preview 29 draft includes `package/linux/package-source.py`, an untracked
@@ -74,6 +73,6 @@ preview revision and ensure shipped binaries correspond to that source.
 5. Record publication evidence and pending physical tests; stop for the
    maintainer's next instruction. Physical acceptance is not a publication gate.
 
-Other remote writes, system installs/configuration changes and worker rebuilds
-still need separate authorization. The workflow session explicitly authorizes
+Other remote writes and system installs/configuration changes still need
+separate authorization. The workflow session explicitly authorizes
 its intended documentation commit and push; it does not complete a preview.

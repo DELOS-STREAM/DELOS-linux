@@ -757,9 +757,9 @@ is visible during setup/errors; a reduced DELOS-branded worker target is needed
 before considering this a release architecture. DELOS `AUTO` decoding maps to
 Moonlight's own `auto` policy; a forced-software preference maps to `software`.
 
-The compatibility and license findings, reference pin, current dependency set,
-test command and physical verification status are in
-[`linux-desktop/MOONLIGHT_QT_REUSE.md`](linux-desktop/MOONLIGHT_QT_REUSE.md).
+The compatibility and license findings, reference pin, dependency set, test
+command and physical verification status were in `linux-desktop/MOONLIGHT_QT_REUSE.md`
+(removed with the worker on 2026-12-04; see git history).
 Moonlight's GPL-3.0 terms are compatible with the repository's GPL-3.0-or-later
 license when the applicable notices and source obligations are retained. The
 reference build and binaries are temporary research output and are not committed
