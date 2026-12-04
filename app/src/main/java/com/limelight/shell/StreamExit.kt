@@ -52,12 +52,22 @@ object StreamExit {
     /** The burst the new UI finishes when it resumes; taken once. */
     class Arrival(val label: String, val sub: String)
 
+    /** The stream whose Quit game is still running, null when none. */
+    private val quitOwner = java.util.concurrent.atomic.AtomicReference<Any?>(null)
+
     /**
      * True from the moment Quit game ends the stream until the PC has really quit the game (or gave up): the new UI keeps
      * the portal on screen for that long, so the dashboard never shows up while the game is still running.
      */
-    @Volatile
-    var quitting = false
+    val quitting: Boolean get() = quitOwner.get() != null
+
+    /** [stream]'s Quit game starts ([quitting] until [quitEnded] of the same stream). */
+    fun quitStarted(stream: Any) = quitOwner.set(stream)
+
+    /** [stream]'s Quit game is over; a later stream's Quit game, if one runs, keeps [quitting] (its own stop clears it). */
+    fun quitEnded(stream: Any) {
+        quitOwner.compareAndSet(stream, null)
+    }
 
     private var pending: Arrival? = null
 

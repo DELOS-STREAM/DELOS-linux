@@ -163,6 +163,13 @@ A stream that ends by itself runs this sequence:
    shows it again.
 4. External-display streams open the shell on the device's own screen.
 
+An ended stream stops on its own thread: the connection's stop, then, after Quit game, up to 12 quit requests while the PC
+finishes tearing the stream down. `StreamStops` counts these stops. A new stream waits on its loader until they are over
+before it contacts the PC, so a late quit request of the old stream never quits the game just launched; cancelling the
+loader ends the wait. Quit game's wait for the portal (`StreamExit.quitting`) belongs to the stream that started it: an old
+stream's stop never ends a newer stream's wait. (Admission until the old stream is fully stopped, after Lee's (@waspsoton)
+DELOS for Linux backend.)
+
 ### 4.2 Outcomes
 
 There are three outcomes.

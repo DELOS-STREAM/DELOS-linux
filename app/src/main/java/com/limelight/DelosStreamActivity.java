@@ -153,7 +153,12 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private StreamLoader spinner;
     // The loader for its whole life: spinner is dropped once connected, but the loader shows through the opening animation
     private StreamLoader loader;
-    private boolean loaderCancelled = false;
+    // Volatile: the connecting thread reads it while it waits for an earlier stream's stop (stageStarting)
+    private volatile boolean loaderCancelled = false;
+    // The connecting thread has waited for earlier streams' stops (StreamStops) before its first stage
+    private volatile boolean stopsAwaited = false;
+    // stopConnection has started the stop thread, which ends Quit game's wait (StreamExit.quitEnded) when it is over. UI thread.
+    private boolean stopStarted = false;
     private boolean endedWithResult = false;
     // True from the start of the connection until it is established or stopped. Written on the UI thread,
     // read by the connection callbacks.
@@ -1390,6 +1395,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     protected void onDestroy() {
         if (playtime != null) playtime.end();
+        // No stop thread ran (the connection had already ended): nothing is left to wait for after Quit game
+        if (!stopStarted) com.limelight.shell.StreamExit.INSTANCE.quitEnded(this);
         if (companionHost != null) companionHost.stop();
         if (externalDisplayListener != null) {
             ((DisplayManager) getSystemService(Context.DISPLAY_SERVICE)).unregisterDisplayListener(externalDisplayListener);
@@ -1633,6 +1640,15 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public void stageStarting(final String stage) {
         DiagLog.i("Stream", "Connection stage: " + stage);
+        // The first stage comes from the connecting thread before it contacts the PC: an earlier stream's stop and Quit game
+        // must be over first, or a late quit of that stream would quit the game launched now (StreamStops)
+        if (!stopsAwaited) {
+            stopsAwaited = true;
+            if (com.limelight.shell.StreamStops.INSTANCE.getBusy()) {
+                DiagLog.i("Stream", "Waiting for the previous stream to stop");
+                com.limelight.shell.StreamStops.INSTANCE.awaitIdle(() -> !loaderCancelled && !isFinishing());
+            }
+        }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -1691,8 +1707,20 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             // thread to keep things smooth for the UI. Inside moonlight-common,
             // we prevent another thread from starting a connection before and
             // during the process of stopping this one.
+            // A new stream connects only once this stop (and Quit game's retries) is over (StreamStops)
+            final com.limelight.shell.StreamStops.Stop stop = com.limelight.shell.StreamStops.INSTANCE.begin();
+            stopStarted = true;
             new Thread() {
                 public void run() {
+                    try {
+                        stopAndQuit();
+                    } finally {
+                        com.limelight.shell.StreamExit.INSTANCE.quitEnded(DelosStreamActivity.this);
+                        stop.end();
+                    }
+                }
+
+                private void stopAndQuit() {
                     conn.stop();
                     if (httpConn != null && quitOnStop) {
                         // Delos: the host is still tearing the stream down for a while and then refuses the quit request
@@ -1715,10 +1743,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                         final String message = quit
                                 ? app.getResources().getString(R.string.applist_quit_success) + " " + quitName
                                 : (failure != null && !failure.isEmpty() ? failure : app.getResources().getString(R.string.stream_quit_failed, quitName));
-                        com.limelight.shell.StreamExit.INSTANCE.setQuitting(false);
                         new Handler(Looper.getMainLooper()).post(() -> DelosToast.show(app, message, DelosToast.LONG, messageKind));
-                    } else {
-                        com.limelight.shell.StreamExit.INSTANCE.setQuitting(false);
                     }
                 }
             }.start();
@@ -2324,7 +2349,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     // Delos: "Quit game" in the Delos stream menu is the confirmation (no dialog)
     public void quitWithoutAsking() {
         quitOnStop = true;
-        com.limelight.shell.StreamExit.INSTANCE.setQuitting(true);
+        com.limelight.shell.StreamExit.INSTANCE.quitStarted(this);
         finish();
     }
 

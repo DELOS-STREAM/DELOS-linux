@@ -230,6 +230,7 @@ com/limelight/shell/ShellLink.kt
 com/limelight/shell/ShellState.kt
 com/limelight/shell/StreamCamera.kt
 com/limelight/shell/StreamExit.kt
+com/limelight/shell/StreamStops.kt
 com/limelight/shell/StreamLoader.kt
 com/limelight/shell/StreamMenuBar.kt
 com/limelight/shell/StreamMenuDraw.kt
