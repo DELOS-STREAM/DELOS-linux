@@ -75,6 +75,26 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** Keys and mouse buttons the PC holds are let go once the stream menu takes the input, not when it closes again. */
+    @Test fun theMenuTakingTheInputLetsGoOfHeldKeysAndButtons() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-menu-input").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) {}
+            val releases = AtomicInteger()
+            val input = StreamInput(stream) { releases.incrementAndGet() }
+            EventQueue.invokeAndWait { input.menuChanged(false) }
+            assertEquals(0, releases.get(), "the menu's initial closed state releases nothing")
+            EventQueue.invokeAndWait { input.menuChanged(true) }
+            assertEquals(1, releases.get())
+            EventQueue.invokeAndWait { input.menuChanged(false) }
+            assertEquals(1, releases.get())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /**
      * The connection runs but the decoder never delivers a frame: once the first-frame deadline passes, the start fails with
      * Android's result for a video decoder that could not start; a stream left before the deadline shows nothing.

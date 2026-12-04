@@ -28,7 +28,11 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * ([SdlController.setStreamingForwarding]) while Guide is decided here (GuideTapHold: a tap opens the menu, a hold is Guide).
  * Everything runs on the UI thread.
  */
-internal class StreamInput(private val stream: NativeStream) {
+internal class StreamInput(
+    private val stream: NativeStream,
+    /** Lets go of every key and mouse button the PC holds (the native bridge tracks them). */
+    private val releaseHeld: () -> Unit = { stream.liveConnection?.releaseForwardedInput() },
+) {
     private var blocked = false
     private var forwarding = false
 
@@ -88,8 +92,18 @@ internal class StreamInput(private val stream: NativeStream) {
         combos.reset()
     }
 
+    /**
+     * The stream menu opened or closed. Once it takes the input, every key and mouse button the PC holds is let go, as when the
+     * window loses the focus: their releases would reach the menu, not the PC (Lee's (@waspsoton) GUI/GAMEPLAY input handoff).
+     * The pad goes to rest while the menu is open and comes back when it closes.
+     */
+    fun menuChanged(open: Boolean) {
+        if (open) focusLost()
+        syncPad()
+    }
+
     private fun releaseAll() {
-        stream.liveConnection?.releaseForwardedInput()
+        releaseHeld()
         pressedButtons.clear()
         if (guide.reset()) syncPad()
     }

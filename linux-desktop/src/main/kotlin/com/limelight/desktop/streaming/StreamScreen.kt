@@ -48,8 +48,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun StreamScreen(stream: NativeStream) {
-    // The pad is at rest for the PC exactly while the menu is open, however it opened or closed
-    LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.syncPad() } }
+    // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
+    LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.menuChanged(it) } }
     LaunchedEffect(stream) {
         while (true) {
             delay(STATS_INTERVAL_MS)
