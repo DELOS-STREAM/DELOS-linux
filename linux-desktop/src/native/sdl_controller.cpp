@@ -21,6 +21,11 @@ std::vector<jint> pendingEvents;
 std::vector<jfloat> pendingMotion;
 // Settings: "Gamepad motion sensors" (PreferenceConfiguration.gamepadMotionSensors): announce and forward a pad's sensors
 bool gamepadMotion = true;
+// Settings: "Touchpad as mouse" (PreferenceConfiguration.gamepadTouchpadAsMouse): a pad's touchpad moves the PC's mouse and its click
+// is also the left button, instead of touch contacts for the pad (ControllerHandler.tryHandleTouchpadEvent)
+bool touchpadAsMouse = false;
+// Touchpad as mouse: a full swipe across the touchpad moves the mouse this many pixels (half that up and down, the pad's shape)
+constexpr float TOUCHPAD_MOUSE_PIXELS = 1200.0f;
 constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
 constexpr jint EVENT_STICK = 2;    // left stick x, y (SDL range, y down)
 constexpr jint EVENT_TRIGGERS = 3; // left, right trigger (0..32767)
@@ -110,6 +115,10 @@ struct Pad {
     int gyroRateHz = 0;
     Uint32 accelSentAt = 0;
     Uint32 gyroSentAt = 0;
+    // Touchpad as mouse: the finger that moves the mouse (-1: none), where it was and the movement not yet sent
+    int mouseFinger = -1;
+    float touchX = 0, touchY = 0, restX = 0, restY = 0;
+    bool touchpadClick = false;
 };
 std::vector<Pad> pads;
 
@@ -226,6 +235,7 @@ uint32_t buttonFlag(Uint8 button) {
         case SDL_CONTROLLER_BUTTON_PADDLE2: return PADDLE2_FLAG;
         case SDL_CONTROLLER_BUTTON_PADDLE3: return PADDLE3_FLAG;
         case SDL_CONTROLLER_BUTTON_PADDLE4: return PADDLE4_FLAG;
+        case SDL_CONTROLLER_BUTTON_TOUCHPAD: return TOUCHPAD_FLAG;
 #endif
         default: return 0;
     }
@@ -438,6 +448,7 @@ void announce(Pad& pad) {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL)) capabilities |= LI_CCAP_ACCEL;
     if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
+    if (SDL_GameControllerGetNumTouchpads(controller) > 0) capabilities |= LI_CCAP_TOUCHPAD;
 #endif
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
@@ -478,6 +489,12 @@ void forwardPads() {
         announce(pad);
         if (!pad.announced) continue;
         ControllerState current = forwardedState(own, pad);
+        // Touchpad as mouse: the touchpad's click is the left mouse button too (Android leaves it to its mouse handling)
+        const bool click = touchpadAsMouse && !streamHeld && (own.buttons & TOUCHPAD_FLAG) != 0;
+        if (click != pad.touchpadClick) {
+            pad.touchpadClick = click;
+            LiSendMouseButtonEvent(click ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        }
         if (pad.mouseEmulation) {
             // The PC gets a mouse instead and sees the pad at rest (ControllerHandler.sendControllerInputPacket)
             if (streamHeld) releaseEmulatedMouse(pad);
@@ -574,6 +591,49 @@ void queueMotion(const SDL_ControllerSensorEvent& sensor) {
 }
 #endif
 
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+/**
+ * A finger on a pad's touchpad (ControllerHandler.tryHandleTouchpadEvent): a touch contact for the pad's own touchpad on the PC, SDL's
+ * position and pressure already 0..1; with "Touchpad as mouse" the first finger moves the PC's mouse instead.
+ */
+void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
+    if (!streamForwarding || streamHeld || touch.touchpad != 0) return;
+    for (Pad& pad : pads) {
+        if (pad.instance != touch.which || !pad.announced) continue;
+        if (!touchpadAsMouse) {
+            const uint8_t kind = type == SDL_CONTROLLERTOUCHPADDOWN ? LI_TOUCH_EVENT_DOWN
+                : type == SDL_CONTROLLERTOUCHPADUP ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_MOVE;
+            LiSendControllerTouchEvent(static_cast<uint8_t>(pad.number), kind, static_cast<uint32_t>(touch.finger), touch.x, touch.y, touch.pressure);
+            return;
+        }
+        if (type == SDL_CONTROLLERTOUCHPADDOWN) {
+            if (pad.mouseFinger < 0) {
+                pad.mouseFinger = touch.finger;
+                pad.touchX = touch.x;
+                pad.touchY = touch.y;
+                pad.restX = pad.restY = 0;
+            }
+        } else if (touch.finger == pad.mouseFinger) {
+            if (type == SDL_CONTROLLERTOUCHPADUP) {
+                pad.mouseFinger = -1;
+                return;
+            }
+            pad.restX += (touch.x - pad.touchX) * TOUCHPAD_MOUSE_PIXELS;
+            pad.restY += (touch.y - pad.touchY) * TOUCHPAD_MOUSE_PIXELS / 2;
+            pad.touchX = touch.x;
+            pad.touchY = touch.y;
+            const short dx = static_cast<short>(pad.restX), dy = static_cast<short>(pad.restY);
+            if (dx != 0 || dy != 0) {
+                LiSendMouseMoveEvent(dx, dy);
+                pad.restX -= dx;
+                pad.restY -= dy;
+            }
+        }
+        return;
+    }
+}
+#endif
+
 void recordJoystick(const SDL_Event& event, SDL_JoystickID which, int index, int value) {
     if (joystickRecordsLeft <= 0) return;
     --joystickRecordsLeft;
@@ -596,6 +656,9 @@ void drainPadEvents() {
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
             case SDL_CONTROLLERSENSORUPDATE: queueMotion(event.csensor); break;
+            case SDL_CONTROLLERTOUCHPADDOWN:
+            case SDL_CONTROLLERTOUCHPADMOTION:
+            case SDL_CONTROLLERTOUCHPADUP: handleTouchpad(event.ctouchpad, event.type); break;
 #endif
             case SDL_JOYBUTTONDOWN:
             case SDL_JOYBUTTONUP: recordJoystick(event, event.jbutton.which, event.jbutton.button, event.jbutton.state); break;
@@ -786,11 +849,12 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
     }
 }
 
-// "Gamepad motion sensors" for the next stream: whether pads announce and forward their gyroscope and accelerometer.
+// "Gamepad motion sensors" and "Touchpad as mouse" for the next stream.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetGamepadMotion(JNIEnv*, jobject, jboolean on) {
+Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean touchpadMouse) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    gamepadMotion = on == JNI_TRUE;
+    gamepadMotion = motion == JNI_TRUE;
+    touchpadAsMouse = touchpadMouse == JNI_TRUE;
 }
 
 // The motion samples queued since the last call (six floats each, see pendingMotion).
@@ -840,6 +904,45 @@ Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, j
     };
     jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);
+    return result;
+}
+
+// The pad rules without SDL devices, in order: the touchpad click's flag; a Steam Deck's state with A and every paddle down as the PC
+// gets it (the paddles never go); another pad's paddles (they go); a pad without Guide: Start+Select is Guide, then Start alone (back to
+// Start after Select's release); a pad with Guide: Start+Select stay as they are. The live state is kept aside.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const bool savedHeld = streamHeld;
+    const bool savedGuide = guideDown;
+    streamHeld = false;
+    guideDown = false;
+    std::vector<jint> values;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    values.push_back(static_cast<jint>(buttonFlag(SDL_CONTROLLER_BUTTON_TOUCHPAD)));
+#else
+    values.push_back(0);
+#endif
+    const int paddles = PADDLE1_FLAG | PADDLE2_FLAG | PADDLE3_FLAG | PADDLE4_FLAG;
+    ControllerState state{};
+    Pad deck;
+    deck.steamDeck = true;
+    state.buttons = A_FLAG | paddles;
+    values.push_back(forwardedState(state, deck).buttons);
+    Pad other;
+    values.push_back(forwardedState(state, other).buttons);
+    Pad noGuide;
+    noGuide.hasGuide = false;
+    state.buttons = PLAY_FLAG | BACK_FLAG;
+    values.push_back(forwardedState(state, noGuide).buttons);
+    state.buttons = PLAY_FLAG;
+    values.push_back(forwardedState(state, noGuide).buttons);
+    state.buttons = PLAY_FLAG | BACK_FLAG;
+    values.push_back(forwardedState(state, other).buttons);
+    streamHeld = savedHeld;
+    guideDown = savedGuide;
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
 }
 

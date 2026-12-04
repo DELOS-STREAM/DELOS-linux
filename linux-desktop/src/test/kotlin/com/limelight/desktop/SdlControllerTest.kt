@@ -35,6 +35,14 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
     }
 
+    @Test fun theNativePadRulesFollowAndroid() {
+        val result = SdlController.padRulesSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // The touchpad click is the touchpad flag; a Steam Deck's back buttons never reach the PC, another pad's paddles do; a pad
+        // without Guide sends Start+Select as Guide until Select comes up; a pad with Guide sends Start+Select as they are
+        assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030), result)
+    }
+
     @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {
         // The native bridge exists on Linux only; elsewhere there is nothing to check
         val result = SdlController.numberingSmoke()

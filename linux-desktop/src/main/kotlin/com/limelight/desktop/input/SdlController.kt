@@ -133,9 +133,12 @@ object SdlController {
         if (initialized) runCatching { nativeSetMotionEventState(number, type, rateHz) }
     }
 
-    /** "Gamepad motion sensors" for the next stream: pads announce and forward their gyroscope and accelerometer. */
-    fun setGamepadMotion(on: Boolean) {
-        if (initialized) runCatching { nativeSetGamepadMotion(on) }
+    /**
+     * The pad settings for the next stream: [motion] ("Gamepad motion sensors": pads announce and forward their gyroscope and
+     * accelerometer) and [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts).
+     */
+    fun setPadOptions(motion: Boolean, touchpadAsMouse: Boolean) {
+        if (initialized) runCatching { nativeSetPadOptions(motion, touchpadAsMouse) }
     }
 
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
@@ -163,6 +166,12 @@ object SdlController {
     internal fun numberingSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativeNumberingSmoke() else null
+    }
+
+    /** The native pad rules (touchpad flag, Deck paddles, Start+Select as Guide) run without devices; null without the native bridge. */
+    internal fun padRulesSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativePadRulesSmoke() else null
     }
 
     /**
@@ -204,7 +213,7 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
-    private external fun nativeSetGamepadMotion(on: Boolean)
+    private external fun nativeSetPadOptions(motion: Boolean, touchpadAsMouse: Boolean)
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeControllerName(instance: Int): String
@@ -216,6 +225,7 @@ object SdlController {
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
+    private external fun nativePadRulesSmoke(): IntArray
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

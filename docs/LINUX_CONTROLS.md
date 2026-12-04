@@ -36,6 +36,12 @@ With "Gamepad motion sensors" on, a pad with a gyroscope or accelerometer (DualS
 Input off) announces them to the PC, and SDL's readings go to the PC at the rate the PC asks for (at most 200 Hz), the gyroscope
 through the shared `GyroSmoother` at the "Gyro smoothing" strength (`PadMotion.kt`).
 
+## PlayStation touchpad
+
+A pad's touchpad is announced to the PC; its click is the pad's touchpad button and each finger a touch contact on it. With
+"Touchpad as mouse" the first finger moves the PC's mouse instead (a full swipe across: 1200 pixels) and the click is also the left
+mouse button.
+
 ## Touch screen
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
