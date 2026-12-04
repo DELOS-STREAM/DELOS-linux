@@ -33,6 +33,11 @@ val generatedBuildConfig = layout.buildDirectory.dir("generated/buildconfig")
 val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
     inputs.file("../app/build.gradle")
     inputs.file("../shell-desktop/gen_buildconfig.py")
+    // The metadata and report URLs (the environment first, then local.properties): a change of either is a new BuildConfig. Without
+    // them a build kept the BuildConfig of a build before local.properties had the URLs, and the games had no info
+    if (file("../local.properties").exists()) inputs.file("../local.properties")
+    inputs.property("metadataUrl", providers.environmentVariable("DELOS_METADATA_URL").orElse(""))
+    inputs.property("reportsUrl", providers.environmentVariable("DELOS_REPORTS_URL").orElse(""))
     outputs.dir(generatedBuildConfig)
     commandLine("python3", "../shell-desktop/gen_buildconfig.py", "--app", "../app", "--local", "../local.properties",
         "--out", generatedBuildConfig.get().asFile.path)
