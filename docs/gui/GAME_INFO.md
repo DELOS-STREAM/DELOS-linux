@@ -479,7 +479,6 @@ Page lookup:
 | HowLongToBeat | The device's IP and game names; it has no credentials and is still queried directly from the device | |
 | IGDB's image server (`images.igdb.com`) | The device's IP and the image ids of the screenshots and of similar games' covers the overview shows; the images load directly from the device, without credentials | |
 | Steam's CDN (`*.steamstatic.com`) | The device's IP and the trailer and screenshot files the overview shows (their URLs come from the Worker, which asks Steam's public `appdetails` for the game's Steam app); trailers stream from there into the app's own player, without cookies or a Steam login | |
-| YouTube (`i.ytimg.com`, `youtube.com`, `youtube-nocookie.com`) | The device's IP and the video ids whose thumbnails the overview shows, and one oEmbed request per video id (`youtube.com/oembed`, no cookies) that tells whether the video may be embedded. A video that is opened plays in the app's own YouTube player in privacy-enhanced mode (`youtube-nocookie.com`): YouTube sets no cookies before playback starts; once the video plays, YouTube may set cookies and local storage in the app's web view and plays its ads. Nothing is opened in a browser or the YouTube app | |
 
 ## 9. Game overview
 
@@ -603,9 +602,9 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
      "Show less" button; a 560 px glass facts card (developer, publisher with "self-published", release date,
      ported by, engine, series);
    - **Screenshots and videos** with its count: a full-width carousel of 520 × 292 thumbnails, videos first; each
-     picture lags 7 % behind the carousel's movement (parallax). Steam's media wins per kind: a game with Steam
-     trailers shows those instead of IGDB's YouTube videos, one with Steam screenshots those instead of IGDB's; each
-     kind falls back alone. Steam's trailer stills are only 293 × 165, so a trailer's tile and viewer use a frame
+     picture lags 7 % behind the carousel's movement (parallax). Videos are the game's Steam trailers only: a game
+     without Steam trailers shows no videos, only its screenshots (owner, 2026-12-04: no YouTube anywhere in the app).
+     Steam's screenshots replace IGDB's when Steam has any. Steam's trailer stills are only 293 × 165, so a trailer's tile and viewer use a frame
      extracted from its HLS stream, falling back to the first screenshot when unavailable. Failed stills are remembered
      for the process lifetime, so revisiting the trailer does not retry the download; the play badge and name remain.
    - **Details** (glass card, two columns): genres, themes, game modes, perspective, platforms, age ratings with
@@ -671,8 +670,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
 4. **Showing and hiding:** the dock, close and the shades rise (dock 30 px, close 14 px down) in 420 ms ease-out and
    fall away in 240 ms; each glass part fades by its own opacity. They hide after 3 s without input while a video plays
    or a screenshot shows; a paused, loading or ended video and a dragged slider hold them; any key, touch or pointer
-   movement brings them back. The hint bar and the status bar hide with them, and so does the mouse pointer (over the
-   shell and the player's window). Nothing of DELOS stays on a playing video (YouTube's terms).
+   movement brings them back. The hint bar and the status bar hide with them, and so does the mouse pointer.
 5. **Controller and keyboard:** a gold ring glides between the stops by a spring (about 560 ms, slight overshoot). On a
    video the focus starts on the timeline: Left and Right seek 5 s (owner, 2026-11-21), A plays or pauses (from the start once it has
    ended); Down reaches play, Left and Right walk the transport on to mute and the volume slider (Left/Right change the
@@ -692,10 +690,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
 7. **Touch:** a tap toggles the dock, a double tap in the left or right third seeks 5 s (with the flash), a swipe
    sideways carries the item with the finger and brings the next or previous one in from that side under the dock (let go
    past 90 px it slides into place, else it springs back; past either end it gives a quarter), and a swipe down closes;
-   the seek bar and the volume slider take taps and drags. Decision for
-   YouTube's own surface: while the dock is hidden over a playing video, the viewer's touch layer is not there, so a tap
-   reaches the player (an ad's Skip, its links) and the same touch brings the dock back; with the dock up, taps belong
-   to the dock. A tap that brings the dock back never hides it again.
+   the seek bar and the volume slider take taps and drags. A tap that brings the dock back never hides it again.
    A paused or ended video and a dragged slider also prevent a picture tap from hiding the dock. Closing during a
    sideways slide wins over its eventual index update; that completion cannot reopen the viewer.
 8. **Mouse and trackpad:** moving shows the dock; a click on the picture shows or hides the dock as a tap does (Play is the dock's button; owner, 2026-11-21); hovering the seek bar shows the
@@ -703,9 +698,8 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    wheel) carries the item as a finger does; a 120 ms pause in the scrolling lets it go (owner, 2026-11-21).
 9. **Reduced motion:** fades stay; the rises, the focus scale, the ring's glide, the slides and the flash's nudge go.
 
-**Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`, `YouTubeEmbeds.kt`). Trailers play only inside the app; nothing
-opens a browser, Steam or the YouTube app. A game's Steam trailers play natively; YouTube is only the fallback for a game
-without them.
+**Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`). Videos are Steam trailers only and play only inside the app;
+nothing opens a browser or Steam. A game without Steam trailers has no videos (owner, 2026-12-04).
 
 **Steam trailers** (`OverviewNativeVideo.kt`): Media3 ExoPlayer plays the trailer's HLS stream (adaptive H.264), else
 its progressive MP4 or WebM file; there are no ads.
@@ -731,37 +725,6 @@ its progressive MP4 or WebM file; there are no ads.
    TextureView costs nothing visible there; it is not checked on the Odin yet. Memory: playing adds about 65 MB PSS
    (Java heap 19 → 68 MB, the player's buffers); after close the player is released (`ExoPlayerImpl: Release` in
    logcat, its 15 threads gone) and once collected the Java heap is back at 26 MB.
-
-**YouTube videos** (the fallback):
-
-1. A video fills the stage under the dock. The dock's glass over it is drawn by the player's page itself: one element
-   per glass part with CSS `backdrop-filter: blur(40px) saturate(1.8) brightness(.86)` over a 0.20 tint, placed and
-   faded through `glass(on, rects)` (a blur in the app's views cannot sample the web view's video). Until the video
-   plays, the dock blurs the thumbnail in Compose; a page without `backdrop-filter` gets a flat 0.45 tint instead. The
-   page also reports the loaded fraction (the buffered bar) and the volume, which the slider sets.
-2. Once the viewer has settled on a video, YouTube's IFrame player loads in a web view on the picture: privacy-enhanced
-   host `youtube-nocookie.com`, inline, autoplay, YouTube's own controls off (`controls=0`; the DELOS dock drives it
-   through the IFrame API), related videos only from the same channel (`rel=0`), no annotations, no full-screen button.
-   The page's base URL is `https://<application id>`, which sets the Referer YouTube requires of embedding apps. Until
-   the video reports playing, its still fills the stage like the video (cropped, `maxresdefault`, else `hqdefault`),
-   blurred 16 px, in the shell and in the player's window alike; it then crossfades to the sharp video. The web view
-   never takes the focus; every navigation away from the page and every new window is refused. Ads are not blocked.
-   Browsing away or closing removes the player; the app going to the background pauses it.
-   The web view lives in a window of its own over the app's (`OverviewPlayerWindow.kt`: an application panel, hardware
-   accelerated, that never takes the focus, so keys and Back stay with the shell), with the thumbnail, the DELOS dock
-   and the hint bar composed over it in that window; drawn inside the shell's Compose layers, a trailer played its sound
-   over a black picture. The app going to the background removes that window and coming back puts it back. When a video
-   starts, logcat tag `OverviewPlayer` (and the diagnostic log) gets `Playback started: webView.isHardwareAccelerated=…,
-   layerType=…, windowType=…, windowHardwareAccelerated=…, window=W×H`; `true`, `NONE`, `1000` (application panel) and
-   `true` are the expected values.
-3. The keys are those of the dock (item 5 above).
-4. Videos YouTube will not embed are left out of the carousel: when the details arrive, YouTube's oEmbed endpoint is
-   asked once per video id and process (401: the owner disabled embedding; 400, 403, 404: invalid, private or
-   removed); a failed check keeps the video. The player's errors 100, 101 and 150 drop a video the same way. The open
-   viewer keeps its items until it closes.
-5. A video that still cannot play shows its thumbnail dimmed with "This video can't be played" and why (its owner does
-   not allow other apps, or YouTube could not load it, also when the player has not answered within 15 s), without any
-   button; L1 and R1 browse then.
 
 ### 9.5 Data and caching
 

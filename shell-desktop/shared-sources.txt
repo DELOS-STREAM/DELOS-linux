@@ -78,7 +78,6 @@ com/limelight/shell/data/GameDetails.kt
 com/limelight/shell/data/LastStreamed.kt
 com/limelight/shell/data/PlaytimeFormat.kt
 com/limelight/shell/data/SteamTagsClient.kt
-com/limelight/shell/data/YouTubeEmbeds.kt
 com/limelight/shell/screens/OverviewModel.kt
 com/limelight/shell/ui/ToastLogic.kt
 com/limelight/update/Release.kt

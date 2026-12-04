@@ -45,10 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.round
 import com.limelight.shell.LocalShell
-import com.limelight.shell.LocalWindowHintBar
 import com.limelight.shell.OverviewViewerHints
 import com.limelight.shell.data.rememberIgdbImage
 import com.limelight.shell.ui.ControllerGlyphs
@@ -112,8 +109,7 @@ internal class OverviewViewerInput(now: Long = SystemClock.uptimeMillis()) {
 
 /**
  * Full-viewport media. A Steam trailer plays natively inside this tree ([NativeVideoSurface]: the zoom, the browse slide and the dock's
- * glass apply to its moving picture); a YouTube video plays in a window of its own over the shell's ([OverviewPlayerWindow]), never
- * inside the shell's Compose layers, with the thumbnail, the dock and the hint bar composed over it there.
+ * glass apply to its moving picture).
  */
 @Composable
 internal fun OverviewViewer(
@@ -140,8 +136,6 @@ internal fun OverviewViewer(
     val controls = input
     val visibilityChanged by rememberUpdatedState(onControlsVisibilityChanged)
     var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // Where the player's window goes: the viewer, in the shell window's pixels
-    var bounds by remember { mutableStateOf(IntRect.Zero) }
     val zoom = remember { Animatable(0f) }
     val scrim = remember { Animatable(0f) }
     val ui = remember { Animatable(0f) }
@@ -163,9 +157,7 @@ internal fun OverviewViewer(
     val scope = rememberCoroutineScope()
     val dock = remember { DockState(media.getOrNull(shown)?.kind == OverviewModel.MediaKind.VIDEO) }
     val player = remember(shown) {
-        media.getOrNull(shown)?.takeIf { it.kind == OverviewModel.MediaKind.VIDEO }?.let { item ->
-            item.stream?.let(::NativeVideoPlayer) ?: YouTubeVideoPlayer(item.id)
-        }
+        media.getOrNull(shown)?.takeIf { it.kind == OverviewModel.MediaKind.VIDEO }?.stream?.let(::NativeVideoPlayer)
     }
     val native = player as? NativeVideoPlayer
     val video = player?.takeIf { it.error == null }
@@ -337,19 +329,13 @@ internal fun OverviewViewer(
             shell.overviewViewer = null
         }
     }
-    // Over the playing YouTube video the dock's blur is the page's own (OverviewPlayerWindow cannot blur a web view from Compose)
-    LaunchedEffect(player, overlayShown, dock.dock, dock.close, settled) {
-        val p = player as? YouTubeVideoPlayer ?: return@LaunchedEffect
-        fun rect(r: Rect, corner: Float) = floatArrayOf(r.left, r.top, r.width, r.height, corner * k)
-        p.glass(overlayShown && settled && !dock.dock.isEmpty, listOf(rect(dock.dock, 46f), rect(dock.close, 38f)), 40f * k)
-    }
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { requester.requestFocus() }
     BackHandler(enabled = shell.layer == null && shell.picker == null) { controls.onInput(); onCloseRequest() }
     val hiddenPointer = remember { hiddenPointerIcon() }
     Box(
         Modifier.fillMaxSize()
-            .onGloballyPositioned { root = it; bounds = IntRect(it.positionInWindow().round(), it.size) }
+            .onGloballyPositioned { root = it }
             .onPreviewKeyEvent { event ->
                 controls.onInput()
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent event.key in VIEWER_KEYS
@@ -377,191 +363,167 @@ internal fun OverviewViewer(
                 }
             },
     ) {
-        // Effects belong to this backdrop sibling; a YouTube video plays in a window of its own over the shell's (OverviewPlayerWindow)
+        // Effects belong to this backdrop sibling
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim.value }
             .backdropBlur(haze, 40f, Color(4, 8, 16).copy(alpha = .55f)))
-        // All the viewer draws above the video: here, and again over the video in the player's window while that is there
-        val aboveVideo: @Composable (inWindow: Boolean) -> Unit = { inWindow ->
-            // The pictures are the dock's blur source; each composition (this window's, the player's) has its own
-            val pictures = remember { HazeState() }
-            val origin = if (inWindow) Offset.Zero else root?.positionInWindow() ?: Offset.Zero
-            Box(Modifier.fillMaxSize().hazeSource(pictures)) {
-                // The thumbnail covers the video until it plays (a YouTube video: state 1; a Steam trailer: its first frame).
-                listOfNotNull(leaving, shown).forEach { index -> key(index) {
-                    val item = media.getOrNull(index) ?: return@forEach
-                    val isLeaving = index == leaving
-                    // A Steam trailer draws under its still here; the still fades, not the whole picture
-                    val surface = if (isLeaving) leavingPlayer as? NativeVideoPlayer else native
-                    val trailerHere = surface != null && !inWindow
-                    val leavingWeb = isLeaving && leavingPlayer is YouTubeVideoPlayer && inWindow
+        // The pictures are the dock's blur source
+        val pictures = remember { HazeState() }
+        val origin = root?.positionInWindow() ?: Offset.Zero
+        Box(Modifier.fillMaxSize().hazeSource(pictures)) {
+            // The thumbnail covers the trailer until its first frame.
+            listOfNotNull(leaving, shown).forEach { index -> key(index) {
+                val item = media.getOrNull(index) ?: return@forEach
+                val isLeaving = index == leaving
+                // A Steam trailer draws under its still here; the still fades, not the whole picture
+                val surface = if (isLeaving) leavingPlayer as? NativeVideoPlayer else native
+                val trailerHere = surface != null
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        val c = change.value
+                        val opacity = c.coerceIn(0f, 1f)
+                        if (isLeaving) {
+                            alpha = 1f - opacity
+                            if (!reduced) translationX = -direction * size.width * .04f * c
+                            return@graphicsLayer
+                        }
+                        var a = if (leaving != null) opacity else 1f
+                        if (leaving != null && !reduced) translationX = direction * size.width * .04f * (1f - c)
+                        val z = zoom.value
+                        val from = zoomFrom
+                        if (fading || from == null || root == null) a *= z
+                        else if (z < 1f) {
+                            // The tile shows its picture filling it and enlarged by the parallax rim (OverviewGaps.MEDIA_OVERSCAN): the
+                            // flight starts and ends at that size, so nothing grows or shrinks as the tile takes over; the rim that
+                            // overhangs the tile fades with the last quarter of the flight
+                            val scale = max(from.width / (fit.width * k), from.height / (fit.height * k)) * OverviewGaps.MEDIA_OVERSCAN
+                            translationX += (from.center.x - fit.width * k * scale / 2f) * (1f - z)
+                            translationY = (from.center.y - fit.height * k * scale / 2f) * (1f - z)
+                            scaleX = Motion.lerp(scale, 1f, z)
+                            scaleY = scaleX
+                            a *= (z * 4f).coerceIn(0f, 1f)
+                        }
+                        if (item.kind != OverviewModel.MediaKind.VIDEO && !reduced) translationY += drag.y.coerceAtLeast(0f)
+                        translationX += slide.value
+                        alpha = a
+                    }.background(Color.Black),
+                ) {
+                    // The trailer comes in once the opening or the browse has landed and stays through the closing
+                    if (trailerHere && surface != null && (isLeaving || settled || surface.started)) NativeVideoSurface(surface)
+                    val thumb by rememberIgdbImage(item.thumb, (569f * k).toInt())
+                    val full by rememberIgdbImage(item.full, (maxOf(fit.width, fit.height) * k).toInt())
+                    val trailer = item.kind == OverviewModel.MediaKind.VIDEO
+                    val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { trailer }, (maxOf(fit.width, fit.height) * k).toInt())
+                    // A trailer's still fills the stage like the video will (cropped), softly blurred until the video plays and
+                    // crossfades over it: its own frame when made, else the full picture, else (missing or still loading) the thumbnail
+                    (still.picture ?: full ?: thumb)?.let {
+                        Image(it, null, Modifier.fillMaxSize()
+                            .then(if (trailerHere) Modifier.graphicsLayer { alpha = if (isLeaving && surface?.started == true) 0f else thumbnailAlpha } else Modifier)
+                            .then(if (trailer) Modifier.blur(16.px) else Modifier),
+                            contentScale = if (trailer) ContentScale.Crop else ContentScale.Fit)
+                    }
+                }
+            } }
+            // The items a sideways swipe brings in, one on each side of the current one
+            if (sliding) for (side in listOf(-1, 1)) {
+                val item = media.getOrNull(shown + side) ?: continue
+                key(shown + side) {
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
-                            transformOrigin = TransformOrigin(0f, 0f)
-                            val c = change.value
-                            val opacity = c.coerceIn(0f, 1f)
-                            if (isLeaving) {
-                                alpha = if (leavingWeb) 0f else 1f - opacity
-                                if (!reduced) translationX = -direction * size.width * .04f * c
-                                return@graphicsLayer
-                            }
-                            var a = if (leaving != null) opacity else 1f
-                            if (leaving != null && !reduced) translationX = direction * size.width * .04f * (1f - c)
-                            val z = zoom.value
-                            val from = zoomFrom
-                            if (fading || from == null || root == null) a *= z
-                            else if (z < 1f) {
-                                // The tile shows its picture filling it and enlarged by the parallax rim (OverviewGaps.MEDIA_OVERSCAN): the
-                                // flight starts and ends at that size, so nothing grows or shrinks as the tile takes over; the rim that
-                                // overhangs the tile fades with the last quarter of the flight
-                                val scale = max(from.width / (fit.width * k), from.height / (fit.height * k)) * OverviewGaps.MEDIA_OVERSCAN
-                                translationX += (from.center.x - fit.width * k * scale / 2f) * (1f - z)
-                                translationY = (from.center.y - fit.height * k * scale / 2f) * (1f - z)
-                                scaleX = Motion.lerp(scale, 1f, z)
-                                scaleY = scaleX
-                                a *= (z * 4f).coerceIn(0f, 1f)
-                            }
-                            if (item.kind != OverviewModel.MediaKind.VIDEO && !reduced) translationY += drag.y.coerceAtLeast(0f)
-                            translationX += slide.value
-                            alpha = a * if (item.kind == OverviewModel.MediaKind.VIDEO && !trailerHere) thumbnailAlpha else 1f
+                            translationX = slide.value + side * (size.width + SLIDE_GAP * k)
                         }.background(Color.Black),
-                    ) {
-                        // The trailer comes in once the opening or the browse has landed and stays through the closing
-                        if (trailerHere && surface != null && (isLeaving || settled || surface.started)) NativeVideoSurface(surface)
-                        val thumb by rememberIgdbImage(item.thumb, (569f * k).toInt())
-                        val full by rememberIgdbImage(item.full, (maxOf(fit.width, fit.height) * k).toInt())
-                        val trailer = item.kind == OverviewModel.MediaKind.VIDEO
-                        val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { trailer }, (maxOf(fit.width, fit.height) * k).toInt())
-                        // A trailer's still fills the stage like the video will (cropped), softly blurred until the video plays and
-                        // crossfades over it: its own frame when made, else the full picture, else (missing or still loading) the thumbnail
-                        (still.picture ?: full ?: thumb)?.let {
-                            Image(it, null, Modifier.fillMaxSize()
-                                .then(if (trailerHere) Modifier.graphicsLayer { alpha = if (isLeaving && surface?.started == true) 0f else thumbnailAlpha } else Modifier)
-                                .then(if (trailer) Modifier.blur(16.px) else Modifier),
-                                contentScale = if (trailer) ContentScale.Crop else ContentScale.Fit)
-                        }
-                    }
-                } }
-                // The items a sideways swipe brings in, one on each side of the current one
-                if (sliding) for (side in listOf(-1, 1)) {
-                    val item = media.getOrNull(shown + side) ?: continue
-                    key(shown + side) {
-                        Box(
-                            Modifier.fillMaxSize().graphicsLayer {
-                                translationX = slide.value + side * (size.width + SLIDE_GAP * k)
-                            }.background(Color.Black),
-                        ) { ViewerPicture(item, fit, k) }
-                    }
+                    ) { ViewerPicture(item, fit, k) }
                 }
-            }
-            if (settled && player?.error != null) VideoError(player.error!!, steam = native != null, Modifier.fillMaxSize())
-            // Touch: a tap toggles the overlay, a double tap in the left or right third seeks 5 s, a swipe sideways carries the item and
-            // brings the next one in, a swipe down closes. Trackpad: a two-finger swipe sideways (a horizontal scroll) does the same.
-            // Mouse: a click is a tap (Play is the dock's button; owner, 2026-11-21). While the overlay is hidden over a playing video, a touch is YouTube's (an ad's Skip): this
-            // layer is not there, so the touch reaches the player's surface, and the touch itself brings the overlay back.
-            val passThrough = inWindow && video != null && !overlayShown
-            val browseScroll = remember { BrowseScroll() }
-            if (!passThrough) {
-                var revealTap by remember { mutableStateOf(false) }
-                Box(Modifier.fillMaxSize()
-                    .pointerInput(shown, video != null) {
-                        detectTapGestures(
-                            onPress = { revealTap = SystemClock.uptimeMillis() - controls.revealedAt < 250L },
-                            onDoubleTap = if (video == null) null else { o ->
-                                val third = when {
-                                    o.x < size.width / 3f -> -1
-                                    o.x > size.width * 2f / 3f -> 1
-                                    else -> 0
-                                }
-                                controls.onInput()
-                                if (third != 0) seek(third)
-                            },
-                        ) {
-                            when {
-                                revealTap -> controls.onInput()
-                                else -> controls.hide(currentHold)
-                            }
-                        }
-                    }
-                    .pointerInput(shown) {
-                        // The swipe's axis is decided by its first move: sideways it carries the item, downwards it pulls to close
-                        var sideways: Boolean? = null
-                        var travel = 0f
-                        detectDragGestures(
-                            onDragStart = { sideways = null; travel = 0f },
-                            onDragEnd = {
-                                val d = drag / k
-                                drag = Offset.Zero
-                                when {
-                                    sideways == true -> endSlide(travel)
-                                    OverviewViewerDecisions.closesDrag(d.x, d.y) -> onCloseRequest()
-                                }
-                            },
-                            onDragCancel = {
-                                drag = Offset.Zero
-                                if (sideways == true) endSlide(0f)
-                            },
-                        ) { change, amount ->
-                            change.consume()
-                            if (sideways == null) sideways = abs(amount.x) > abs(amount.y)
-                            if (sideways == true) {
-                                travel += amount.x
-                                follow(travel)
-                            } else {
-                                drag += amount
-                                controls.onInput()
-                            }
-                        }
-                    }
-                    .pointerInput(shown) {
-                        // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) carries the item like a finger; a pause
-                        // in the scrolling lets it go (kept across items: [browseScroll])
-                        val s = browseScroll
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = if (s.active) withTimeoutOrNull(BROWSE_SCROLL_PAUSE_MS) { awaitPointerEvent() } else awaitPointerEvent()
-                                if (event == null) {
-                                    s.active = false
-                                    endSlide(-s.sum)
-                                    s.sum = 0f
-                                    continue
-                                }
-                                if (event.type != PointerEventType.Scroll) continue
-                                val change = event.changes.firstOrNull() ?: continue
-                                val d = change.scrollDelta
-                                if (abs(d.x) <= abs(d.y)) continue
-                                change.consume()
-                                s.active = true
-                                s.sum += d.x * scrollStep
-                                follow(-s.sum)
-                            }
-                        }
-                    })
-            }
-            SeekFlash(dock, reduced)
-            if (overlayPresent) {
-                ViewerDock(
-                    dock, media, shown, video, pictures, inWindow, origin, reduced,
-                    overlay = overlayAlpha,
-                    cover = { if (inWindow) thumbnailAlpha else 1f },
-                    onGo = ::go, onClose = onCloseRequest, onActivate = ::activate,
-                )
-                if (kind == InputKind.CONTROLLER || kind == InputKind.KEYBOARD) DockRing(dock, overlayAlpha)
             }
         }
-        aboveVideo(false)
-        val webPlayer = (leavingPlayer as? YouTubeVideoPlayer)
-            ?: (player as? YouTubeVideoPlayer)?.takeIf { settled }
-        if (webPlayer != null && webPlayer.error == null) {
-            OverviewPlayerWindow(webPlayer, bounds, pointerHidden = !overlayShown, onPointer = { controls.onInput() },
-                pictureAlpha = { if (webPlayer === leavingPlayer) 1f - change.value.coerceIn(0f, 1f) else 1f },
-                pictureOffset = { if (!reduced && webPlayer === leavingPlayer) -direction * bounds.width * .04f * change.value else slide.value },
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    aboveVideo(true)
-                    // The window covers the shell's hint bar: the same hints again, over the video
-                    LocalWindowHintBar.current?.invoke()
+        if (settled && player?.error != null) VideoError(Modifier.fillMaxSize())
+        // Touch: a tap toggles the overlay, a double tap in the left or right third seeks 5 s, a swipe sideways carries the item and
+        // brings the next one in, a swipe down closes. Trackpad: a two-finger swipe sideways (a horizontal scroll) does the same.
+        // Mouse: a click is a tap (Play is the dock's button; owner, 2026-11-21).
+        val browseScroll = remember { BrowseScroll() }
+        var revealTap by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize()
+            .pointerInput(shown, video != null) {
+                detectTapGestures(
+                    onPress = { revealTap = SystemClock.uptimeMillis() - controls.revealedAt < 250L },
+                    onDoubleTap = if (video == null) null else { o ->
+                        val third = when {
+                            o.x < size.width / 3f -> -1
+                            o.x > size.width * 2f / 3f -> 1
+                            else -> 0
+                        }
+                        controls.onInput()
+                        if (third != 0) seek(third)
+                    },
+                ) {
+                    when {
+                        revealTap -> controls.onInput()
+                        else -> controls.hide(currentHold)
+                    }
                 }
             }
+            .pointerInput(shown) {
+                // The swipe's axis is decided by its first move: sideways it carries the item, downwards it pulls to close
+                var sideways: Boolean? = null
+                var travel = 0f
+                detectDragGestures(
+                    onDragStart = { sideways = null; travel = 0f },
+                    onDragEnd = {
+                        val d = drag / k
+                        drag = Offset.Zero
+                        when {
+                            sideways == true -> endSlide(travel)
+                            OverviewViewerDecisions.closesDrag(d.x, d.y) -> onCloseRequest()
+                        }
+                    },
+                    onDragCancel = {
+                        drag = Offset.Zero
+                        if (sideways == true) endSlide(0f)
+                    },
+                ) { change, amount ->
+                    change.consume()
+                    if (sideways == null) sideways = abs(amount.x) > abs(amount.y)
+                    if (sideways == true) {
+                        travel += amount.x
+                        follow(travel)
+                    } else {
+                        drag += amount
+                        controls.onInput()
+                    }
+                }
+            }
+            .pointerInput(shown) {
+                // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) carries the item like a finger; a pause
+                // in the scrolling lets it go (kept across items: [browseScroll])
+                val s = browseScroll
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = if (s.active) withTimeoutOrNull(BROWSE_SCROLL_PAUSE_MS) { awaitPointerEvent() } else awaitPointerEvent()
+                        if (event == null) {
+                            s.active = false
+                            endSlide(-s.sum)
+                            s.sum = 0f
+                            continue
+                        }
+                        if (event.type != PointerEventType.Scroll) continue
+                        val change = event.changes.firstOrNull() ?: continue
+                        val d = change.scrollDelta
+                        if (abs(d.x) <= abs(d.y)) continue
+                        change.consume()
+                        s.active = true
+                        s.sum += d.x * scrollStep
+                        follow(-s.sum)
+                    }
+                }
+            })
+        SeekFlash(dock, reduced)
+        if (overlayPresent) {
+            ViewerDock(
+                dock, media, shown, video, pictures, origin, reduced,
+                overlay = overlayAlpha,
+                onGo = ::go, onClose = onCloseRequest, onActivate = ::activate,
+            )
+            if (kind == InputKind.CONTROLLER || kind == InputKind.KEYBOARD) DockRing(dock, overlayAlpha)
         }
     }
 }

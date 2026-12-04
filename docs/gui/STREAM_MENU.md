@@ -159,7 +159,7 @@ The HUD is a small non-focusable, non-touchable window. Android 12+ background b
 through the compositor; Compose does not pretend to sample that video. Blur availability depends on the OS/compositor.
 Placement on shorter stages clears the hint and cutout areas without shrinking the dial.
 
-**Known limitation:** overview trailers (WebView/YouTube) are outside the shared PCM gain and device-output routing.
+**Known limitation:** overview trailers (Steam trailers in ExoPlayer) are outside the shared PCM gain and device-output routing.
 Their audio is not automatically level-matched when a DualSense is connected. Real-device blur, routing, loudness and
 intro synchronization require hardware verification; a browser prototype does not prove those behaviors.
 

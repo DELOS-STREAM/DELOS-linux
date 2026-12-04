@@ -86,8 +86,6 @@
     <string name="overview_video_forward">Вперед на 5 секунд</string>
     <string name="overview_video_volume">Гучність</string>
     <string name="overview_video_unavailable">Це відео неможливо відтворити</string>
-    <string name="overview_video_blocked">Його власник не дозволяє відтворювати його в інших застосунках.</string>
-    <string name="overview_video_failed">YouTube не зміг його завантажити. Перевір з\'єднання і спробуй ще раз.</string>
     <string name="overview_video_failed_steam">Steam не зміг його завантажити. Перевір з\'єднання і спробуй ще раз.</string>
     <string name="overview_previous">Назад</string>
     <string name="overview_next">Далі</string>

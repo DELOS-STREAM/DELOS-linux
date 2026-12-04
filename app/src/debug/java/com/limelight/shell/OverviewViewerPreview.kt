@@ -57,8 +57,7 @@ private fun viewerMedia(): List<OverviewModel.Media> {
     val poster = base + "ss_${shots[0]}.1920x1080.jpg"
     val stream = "https://video.akamai.steamstatic.com/store_trailers/1145360/312686/b0312c49135823cc34946e98148abfb8da71f0fb/1750627549/hls_264_master.m3u8"
     val video = OverviewModel.Media(OverviewModel.MediaKind.VIDEO, "256801252", "Hades - Launch Trailer", poster, poster, 1, stream)
-    val youtube = OverviewModel.Media(OverviewModel.MediaKind.VIDEO, "91t0ha9x0AE", "Hades - Animated Trailer", poster, poster, 1)
     return listOf(video, video.copy(id = "native-repeat", number = 2)) + shots.mapIndexed { index, id ->
         OverviewModel.Media(OverviewModel.MediaKind.SCREENSHOT, id, null, base + "ss_$id.600x338.jpg", base + "ss_$id.1920x1080.jpg", index + 1)
-    } + listOf(youtube, youtube.copy(number = 2))
+    }
 }

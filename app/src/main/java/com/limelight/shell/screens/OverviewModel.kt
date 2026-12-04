@@ -28,8 +28,8 @@ internal object OverviewModel {
 
     /**
      * One item of the carousel and the viewer: its [thumb] (carousel) and [full] picture (viewer; a trailer's still until it plays). A
-     * video is a Steam trailer when it has a [stream] (HLS, else a progressive file, played natively; [id] is Steam's movie id) and a
-     * YouTube video otherwise ([id] is the YouTube id); a screenshot's [id] is Steam's or IGDB's.
+     * video is a Steam trailer with its [stream] (HLS, else a progressive file, played natively; [id] is Steam's movie id); a
+     * screenshot's [id] is Steam's or IGDB's.
      */
     data class Media(
         val kind: MediaKind,
@@ -42,8 +42,8 @@ internal object OverviewModel {
     )
 
     /**
-     * Videos first, then the screenshots (the prototype's order). Steam's media wins per kind: its trailers replace the YouTube videos
-     * and its screenshots IGDB's whenever Steam has any of that kind. Steam's own trailer stills are only 293 × 165, too small for a
+     * Videos first, then the screenshots (the prototype's order). Videos are Steam's trailers only (a game without any shows none);
+     * Steam's screenshots replace IGDB's whenever Steam has any. Steam's own trailer stills are only 293 × 165, too small for a
      * tile, so a trailer shows the first screenshot (Steam's, else IGDB's) as its poster. [screenshotSize] is the viewer's IGDB picture
      * (`screenshot_huge` on a 1080p stage); Steam's screenshots are 600 × 338 in the carousel and 1920 × 1080 in the viewer.
      */
@@ -53,15 +53,10 @@ internal object OverviewModel {
             ?: details.screenshots.firstOrNull()?.let {
                 IgdbImageUrls.image(it.imageId, IgdbImageSize.SCREENSHOT_MED) to IgdbImageUrls.image(it.imageId, screenshotSize)
             }
-        val trailers = details.steam?.movies.orEmpty().mapNotNull { movie ->
+        val videos = details.steam?.movies.orEmpty().mapNotNull { movie ->
             val stream = movie.hls ?: movie.mp4 ?: movie.webm ?: return@mapNotNull null
             val (thumb, full) = poster ?: movie.thumbnail?.let { it to it } ?: return@mapNotNull null
             Media(MediaKind.VIDEO, movie.id.toString(), movie.name, thumb, full, 0, stream)
-        }
-        val videos = trailers.ifEmpty {
-            details.videos.map { video ->
-                Media(MediaKind.VIDEO, video.videoId, video.name, IgdbImageUrls.youtubeThumb(video.videoId), IgdbImageUrls.youtubeStill(video.videoId), 0)
-            }
         }
         val screenshots = steamShots.map { Media(MediaKind.SCREENSHOT, it.id.toString(), null, it.thumbnail ?: it.full, it.full, 0) }.ifEmpty {
             details.screenshots.map { shot ->

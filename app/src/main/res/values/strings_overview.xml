@@ -103,10 +103,8 @@
     <string name="overview_video_back">Back 5 seconds</string>
     <string name="overview_video_forward">Forward 5 seconds</string>
     <string name="overview_video_volume">Volume</string>
-    <!-- A video the YouTube player cannot play: the title, then why -->
+    <!-- A Steam trailer the player cannot play: the title, then why -->
     <string name="overview_video_unavailable">This video can\'t be played</string>
-    <string name="overview_video_blocked">Its owner doesn\'t allow playing it in other apps.</string>
-    <string name="overview_video_failed">YouTube couldn\'t load it. Check the connection and try again.</string>
     <string name="overview_video_failed_steam">Steam couldn\'t load it. Check the connection and try again.</string>
     <string name="overview_previous">Previous</string>
     <string name="overview_next">Next</string>

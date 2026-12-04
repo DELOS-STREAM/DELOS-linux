@@ -4,7 +4,6 @@ import com.limelight.shell.data.DetailAgeRating
 import com.limelight.shell.data.DetailCompany
 import com.limelight.shell.data.DetailExternalGame
 import com.limelight.shell.data.DetailMultiplayer
-import com.limelight.shell.data.DetailVideo
 import com.limelight.shell.data.DetailWebsite
 import com.limelight.shell.data.GameDetails
 import com.limelight.shell.data.IgdbImage
@@ -27,7 +26,6 @@ class OverviewModelTest {
         ),
         websites: List<DetailWebsite> = emptyList(),
         screenshots: List<IgdbImage> = listOf(IgdbImage("sc1", 1920, 1080), IgdbImage("sc2", null, null)),
-        videos: List<DetailVideo> = listOf(DetailVideo("Launch Trailer", "dQw4w9WgXcQ")),
         similar: List<SimilarGame> = emptyList(),
         ageRatings: List<DetailAgeRating> = emptyList(),
         multiplayer: DetailMultiplayer? = null,
@@ -39,19 +37,17 @@ class OverviewModelTest {
         releaseDates = emptyList(), rating = 82.37, ratingCount = 1284, criticRating = 86.1, criticRatingCount = 42, totalRating = null,
         totalRatingCount = 0, genres = listOf("Shooter"), themes = emptyList(), modes = listOf("Single player"), perspectives = emptyList(),
         platforms = emptyList(), companies = companies, ageRatings = ageRatings, screenshots = screenshots, artworks = emptyList(),
-        videos = videos, websites = websites, similarGames = similar, franchises = listOf("Meridian"), collections = emptyList(),
+        websites = websites, similarGames = similar, franchises = listOf("Meridian"), collections = emptyList(),
         engines = listOf("Unreal Engine 5"), keywords = emptyList(), languages = emptyList(), multiplayer = multiplayer,
         externalGames = externalGames, steam = steam,
     )
 
-    @Test fun `videos come before the screenshots, with IGDB and YouTube URLs`() {
+    @Test fun `a game without Steam trailers shows only its IGDB screenshots, no videos`() {
         val media = OverviewModel.media(details())
-        assertEquals(listOf(OverviewModel.MediaKind.VIDEO, OverviewModel.MediaKind.SCREENSHOT, OverviewModel.MediaKind.SCREENSHOT), media.map { it.kind })
-        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", media[0].thumb)
-        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", media[0].full)
-        assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_med/sc1.jpg", media[1].thumb)
-        assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_huge/sc1.jpg", media[1].full)
-        assertEquals(2, media[2].number)
+        assertEquals(listOf(OverviewModel.MediaKind.SCREENSHOT, OverviewModel.MediaKind.SCREENSHOT), media.map { it.kind })
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_med/sc1.jpg", media[0].thumb)
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_huge/sc1.jpg", media[0].full)
+        assertEquals(2, media[1].number)
     }
 
     private val hls = SteamMovie(1, "Launch Trailer", "https://cdn.steamstatic.com/1/movie.293x165.jpg", "https://cdn.steamstatic.com/1/hls.m3u8",
@@ -60,7 +56,7 @@ class OverviewModelTest {
         "https://cdn.steamstatic.com/2/max.webm", highlight = false)
     private val shot = SteamScreenshot(0, "https://cdn.steamstatic.com/ss_a.600x338.jpg", "https://cdn.steamstatic.com/ss_a.1920x1080.jpg")
 
-    @Test fun `Steam's trailers and screenshots replace YouTube and IGDB, with a screenshot as the trailers' poster`() {
+    @Test fun `Steam's trailers come first and its screenshots replace IGDB's, with a screenshot as the trailers' poster`() {
         val media = OverviewModel.media(details(steam = SteamMedia(10, listOf(hls, mp4), listOf(shot))))
         assertEquals(listOf(OverviewModel.MediaKind.VIDEO, OverviewModel.MediaKind.VIDEO, OverviewModel.MediaKind.SCREENSHOT), media.map { it.kind })
         assertEquals(listOf("https://cdn.steamstatic.com/1/hls.m3u8", "https://cdn.steamstatic.com/2/max.mp4", null), media.map { it.stream })
@@ -74,15 +70,14 @@ class OverviewModelTest {
         assertEquals(shot.full, media[2].full)
     }
 
-    @Test fun `each kind falls back on its own when Steam has none of it`() {
+    @Test fun `screenshots and the trailers' poster fall back to IGDB's when Steam has no screenshots`() {
         val noShots = OverviewModel.media(details(steam = SteamMedia(10, listOf(hls), emptyList())))
         assertEquals(listOf("1", "sc1", "sc2"), noShots.map { it.id })
         // The poster is then IGDB's first screenshot, never Steam's 293 px still
         assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_med/sc1.jpg", noShots[0].thumb)
         assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_huge/sc1.jpg", noShots[0].full)
         val noMovies = OverviewModel.media(details(steam = SteamMedia(10, emptyList(), listOf(shot))))
-        assertEquals(listOf("dQw4w9WgXcQ", "0"), noMovies.map { it.id })
-        assertNull(noMovies[0].stream)
+        assertEquals(listOf("0"), noMovies.map { it.id })
         // Nothing larger at all: Steam's own still
         val bare = OverviewModel.media(details(screenshots = emptyList(), steam = SteamMedia(10, listOf(hls), emptyList())))
         assertEquals(hls.thumbnail, bare.single().thumb)
@@ -141,7 +136,7 @@ class OverviewModelTest {
     }
 
     @Test fun `empty sections do not exist and the sparse game keeps the streaming card`() {
-        val sparse = details(summary = null, companies = emptyList(), screenshots = emptyList(), videos = emptyList())
+        val sparse = details(summary = null, companies = emptyList(), screenshots = emptyList())
             .copy(firstReleaseDate = null, engines = emptyList(), franchises = emptyList())
         assertEquals(
             listOf(OverviewModel.Section.DETAILS, OverviewModel.Section.STREAMING),

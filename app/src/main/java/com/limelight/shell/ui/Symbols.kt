@@ -331,7 +331,6 @@ object Symbols {
     const val WEBSITE_STORE = "\uE470"
     const val WEBSITE_VIDEO = "\uE4DA"
     const val WEBSITE_WIKI = "\uE0E4"
-    const val VIDEO_PLAY = "\uE4FC"
     const val PLAYER_PLAY = "\uE3D0"
     const val PLAYER_PAUSE = "\uE39E"
     const val PLAYER_SOUND = "\uE44A"

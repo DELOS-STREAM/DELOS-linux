@@ -448,7 +448,6 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Link: opens outside the app | `arrow-square-out` | `LINK_OPEN_EXTERNAL` |  |
 | Link: official site / store / video site / wiki | `globe-simple` / `storefront` / `video-camera` / `book-bookmark` | `WEBSITE_*` |  |
 | Link: Steam | `steam-logo` | `STEAM` |  |
-| A video in the carousel and the viewer | `youtube-logo` | `VIDEO_PLAY` | a YouTube video, played in the app |
 | Video player: play / pause | `play` / `pause` | `PLAYER_PLAY` / `PLAYER_PAUSE` | repeat: `play` is Start game's |
 | Video player: back / forward 10 s (with a drawn "10") | `arrow-counter-clockwise` / `arrow-clockwise` | `PLAYER_SEEK_BACK` / `PLAYER_SEEK_FORWARD` | repeat: `arrow-counter-clockwise` is Replay's; both turn time back |
 | Video player: previous / next item | `skip-back` / `skip-forward` | `PLAYER_PREVIOUS` / `PLAYER_NEXT` |  |

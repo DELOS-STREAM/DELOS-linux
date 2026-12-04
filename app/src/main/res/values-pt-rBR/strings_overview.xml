@@ -82,8 +82,6 @@
     <string name="overview_video_forward">Avançar 5 segundos</string>
     <string name="overview_video_volume">Volume</string>
     <string name="overview_video_unavailable">Não é possível reproduzir este vídeo</string>
-    <string name="overview_video_blocked">O proprietário não permite reproduzi-lo em outros apps.</string>
-    <string name="overview_video_failed">O YouTube não conseguiu carregá-lo. Verifique a conexão e tente de novo.</string>
     <string name="overview_video_failed_steam">A Steam não conseguiu carregá-lo. Verifique a conexão e tente de novo.</string>
     <string name="overview_previous">Anterior</string>
     <string name="overview_next">Próximo</string>

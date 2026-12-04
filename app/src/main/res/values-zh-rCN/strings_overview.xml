@@ -74,8 +74,6 @@
     <string name="overview_video_forward">前进 5 秒</string>
     <string name="overview_video_volume">音量</string>
     <string name="overview_video_unavailable">无法播放此视频</string>
-    <string name="overview_video_blocked">所有者不允许在其他应用中播放。</string>
-    <string name="overview_video_failed">YouTube 无法加载此视频。请检查网络连接后重试。</string>
     <string name="overview_video_failed_steam">Steam 无法加载此视频。请检查网络连接后重试。</string>
     <string name="overview_previous">上一个</string>
     <string name="overview_next">下一个</string>

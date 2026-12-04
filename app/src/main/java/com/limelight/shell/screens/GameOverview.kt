@@ -130,7 +130,6 @@ import com.limelight.shell.data.NativeHdr
 import com.limelight.shell.data.Pc
 import com.limelight.shell.data.Playtime
 import com.limelight.shell.data.PlaytimeFormat
-import com.limelight.shell.data.YouTubeEmbeds
 import com.limelight.shell.data.matchKey
 import com.limelight.shell.data.rememberIgdbImage
 import com.limelight.shell.ui.ControllerGlyphs
@@ -305,17 +304,12 @@ internal fun GameOverview(
     val tv = com.limelight.shell.ui.rememberTv()
 
     val screenshotSize = if (stage.stageHeight > 1200f) IgdbImageSize.HD_1080 else IgdbImageSize.SCREENSHOT_HUGE
-    // Videos play only in the app: a YouTube video YouTube will not embed is left out (YouTubeEmbeds), the moment that is known;
-    // Steam's trailers play natively
-    val allMedia = remember(details, screenshotSize) { details?.let { OverviewModel.media(it, screenshotSize) }.orEmpty() }
-    LaunchedEffect(allMedia) { YouTubeEmbeds.check(allMedia.filter { it.kind == OverviewModel.MediaKind.VIDEO && it.stream == null }.map { it.id }) }
+    // Videos are Steam's trailers only, played natively in the app
+    val media = remember(details, screenshotSize) { details?.let { OverviewModel.media(it, screenshotSize) }.orEmpty() }
     // Every Steam trailer's still starts as the overview opens (three at a time), not only once its tile scrolls into view
     val images = com.limelight.shell.data.LocalIgdbImages.current
-    LaunchedEffect(allMedia) {
-        images.stills.prefetch(allMedia.mapNotNull { m -> m.stream?.takeIf { m.kind == OverviewModel.MediaKind.VIDEO && ".m3u8" in it }?.let { m.id to it } })
-    }
-    val media by remember(allMedia) {
-        derivedStateOf { allMedia.filter { it.kind != OverviewModel.MediaKind.VIDEO || it.stream != null || YouTubeEmbeds.playable(it.id) } }
+    LaunchedEffect(media) {
+        images.stills.prefetch(media.mapNotNull { m -> m.stream?.takeIf { m.kind == OverviewModel.MediaKind.VIDEO && ".m3u8" in it }?.let { m.id to it } })
     }
     val links = remember(details, candidate) { details?.let { OverviewModel.links(it, candidate?.steamAppIds.orEmpty()) }.orEmpty() }
     val sections = remember(details, links, media) { OverviewModel.sections(details, links, media) }

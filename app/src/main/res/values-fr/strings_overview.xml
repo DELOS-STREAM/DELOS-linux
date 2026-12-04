@@ -82,8 +82,6 @@
     <string name="overview_video_forward">Avancer de 5 secondes</string>
     <string name="overview_video_volume">Volume</string>
     <string name="overview_video_unavailable">Impossible de lire cette vidéo</string>
-    <string name="overview_video_blocked">Son propriétaire n\'autorise pas sa lecture dans d\'autres applications.</string>
-    <string name="overview_video_failed">YouTube n\'a pas pu la charger. Vérifie la connexion et réessaie.</string>
     <string name="overview_video_failed_steam">Steam n\'a pas pu la charger. Vérifie la connexion et réessaie.</string>
     <string name="overview_previous">Précédent</string>
     <string name="overview_next">Suivant</string>

@@ -346,7 +346,6 @@ website_official = globe-simple
 website_store = storefront
 website_video = video-camera
 website_wiki = book-bookmark
-video_play = youtube-logo
 player_play = play
 player_pause = pause
 player_sound = speaker-high

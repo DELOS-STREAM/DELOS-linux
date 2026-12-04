@@ -22,10 +22,6 @@ data class DetailAgeRating(val organization: String, val rating: String, val des
 @Immutable
 data class IgdbImage(val imageId: String, val width: Int?, val height: Int?)
 
-/** [videoId] is a YouTube id. */
-@Immutable
-data class DetailVideo(val name: String?, val videoId: String)
-
 @Immutable
 data class DetailWebsite(val url: String, val type: String?)
 
@@ -104,7 +100,6 @@ data class GameDetails(
     val ageRatings: List<DetailAgeRating>,
     val screenshots: List<IgdbImage>,
     val artworks: List<IgdbImage>,
-    val videos: List<DetailVideo>,
     val websites: List<DetailWebsite>,
     val similarGames: List<SimilarGame>,
     val franchises: List<String>,
@@ -120,7 +115,7 @@ data class GameDetails(
 
 /**
  * Reads the Worker's game-details JSON. A missing or mistyped scalar becomes null (0 / false for counts and flags), a missing list
- * empty, and a list entry lacking what identifies it is dropped. Image and video ids that could not be put in a URL and links that
+ * empty, and a list entry lacking what identifies it is dropped. Image ids that could not be put in a URL and links that
  * are not http(s) are dropped too, because the app builds URLs from them and opens them; Steam's media URLs must be https.
  */
 object GameDetailsParser {
@@ -169,9 +164,6 @@ object GameDetailsParser {
             },
             screenshots = game.images("screenshots"),
             artworks = game.images("artworks"),
-            videos = game.objects("videos") { entry ->
-                entry.mediaId("videoId")?.let { DetailVideo(entry.string("name"), it) }
-            },
             websites = game.objects("websites") { entry ->
                 entry.string("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { DetailWebsite(it, entry.string("type")) }
             },
@@ -263,16 +255,9 @@ enum class IgdbImageSize(val path: String) {
     COVER_BIG("cover_big"),
 }
 
-/** URLs of IGDB's public image CDN and of YouTube; neither needs credentials, so they do not go through the Worker. */
+/** URLs of IGDB's public image CDN; it needs no credentials, so they do not go through the Worker. */
 object IgdbImageUrls {
     /** [retina] asks for the double-density version of [size]. */
     fun image(imageId: String, size: IgdbImageSize, retina: Boolean = false): String =
         "https://images.igdb.com/igdb/image/upload/t_${size.path}${if (retina) "_2x" else ""}/$imageId.jpg"
-
-    fun youtubeThumb(videoId: String): String = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
-
-    /** The largest still YouTube keeps (1280 × 720); not every video has one, so the viewer keeps [youtubeThumb] until it loads. */
-    fun youtubeStill(videoId: String): String = "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg"
-
-    fun youtubeWatch(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
 }

@@ -78,8 +78,6 @@
     <string name="overview_video_forward">5 Sekunden vor</string>
     <string name="overview_video_volume">Lautstärke</string>
     <string name="overview_video_unavailable">Dieses Video kann nicht abgespielt werden</string>
-    <string name="overview_video_blocked">Sein Eigentümer erlaubt die Wiedergabe in anderen Apps nicht.</string>
-    <string name="overview_video_failed">YouTube konnte es nicht laden. Prüf die Verbindung und versuch es noch mal.</string>
     <string name="overview_video_failed_steam">Steam konnte es nicht laden. Prüf die Verbindung und versuch es noch mal.</string>
     <string name="overview_previous">Zurück</string>
     <string name="overview_next">Weiter</string>

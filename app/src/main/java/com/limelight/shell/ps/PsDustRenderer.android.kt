@@ -37,4 +37,7 @@ internal class PsDustRenderer(glintWidth: Float) {
         rect.set(x - half, y - half, x + half, y + half)
         canvas.nativeCanvas.drawBitmap(bitmap, null, rect, spritePaint)
     }
+
+    /** Ends the frame: here every call above has drawn at once (the desktop's renderer collects them and draws them now). */
+    fun finish(canvas: Canvas) = Unit
 }

@@ -19,7 +19,6 @@ internal fun detailsFixture(id: Long = 214337, name: String = "Hollow Meridian")
      "ageRatings":[{"organization":"PEGI","rating":"18","descriptors":["Violence"]},{"organization":"ESRB","rating":"M","descriptors":[]}],
      "screenshots":[{"imageId":"sc6x1a","width":1920,"height":1080},{"imageId":"sc6x1b","width":null,"height":null}],
      "artworks":[{"imageId":"ar9q","width":3840,"height":2160}],
-     "videos":[{"name":"Launch Trailer","videoId":"dQw4w9WgXcQ"}],
      "websites":[{"url":"https://hollowmeridian.example/","type":"Official Website"}],
      "similarGames":[{"id":11,"name":"Ashfall Protocol","coverImageId":"co1abc"},{"id":12,"name":"The Quiet Orbit","coverImageId":null}],
      "franchises":["Meridian"],"collections":["Meridian"],"engines":["Unreal Engine 5"],"keywords":["space station"],
@@ -47,7 +46,6 @@ class GameDetailsParserTest {
                 ageRatings = listOf(DetailAgeRating("PEGI", "18", listOf("Violence")), DetailAgeRating("ESRB", "M", emptyList())),
                 screenshots = listOf(IgdbImage("sc6x1a", 1920, 1080), IgdbImage("sc6x1b", null, null)),
                 artworks = listOf(IgdbImage("ar9q", 3840, 2160)),
-                videos = listOf(DetailVideo("Launch Trailer", "dQw4w9WgXcQ")),
                 websites = listOf(DetailWebsite("https://hollowmeridian.example/", "Official Website")),
                 similarGames = listOf(SimilarGame(11, "Ashfall Protocol", "co1abc"), SimilarGame(12, "The Quiet Orbit", null)),
                 franchises = listOf("Meridian"), collections = listOf("Meridian"), engines = listOf("Unreal Engine 5"),
@@ -73,7 +71,7 @@ class GameDetailsParserTest {
         assertNull(sparse.multiplayer)
         assertNull(sparse.steam)
         for (list in listOf(sparse.releaseDates, sparse.genres, sparse.platforms, sparse.companies, sparse.ageRatings, sparse.screenshots,
-            sparse.artworks, sparse.videos, sparse.websites, sparse.similarGames, sparse.keywords, sparse.languages, sparse.externalGames)) {
+            sparse.artworks, sparse.websites, sparse.similarGames, sparse.keywords, sparse.languages, sparse.externalGames)) {
             assertTrue(list.isEmpty())
         }
     }
@@ -91,7 +89,6 @@ class GameDetailsParserTest {
             {"id":7,"name":" Game ","slug":5,"summary":"  ","rating":140,"criticRating":"high","ratingCount":-3,"totalRatingCount":"9",
              "genres":["RPG",3,null," ",{"name":"x"}],"platforms":"PC",
              "screenshots":[{"imageId":"ok_1-a","width":0,"height":-1},{"imageId":"bad/id"},{"width":5},"str"],
-             "videos":[{"videoId":"<script>"},{"name":"Fine","videoId":"abc"}],
              "websites":[{"url":"javascript:alert(1)"},{"url":"http://plain.example"},{"type":"No url"}],
              "similarGames":[{"id":0,"name":"Zero"},{"id":3},{"id":4,"name":"Kept","coverImageId":"x y"}],
              "ageRatings":[{"organization":"PEGI"},{"organization":"USK","rating":"16","descriptors":"Gewalt"}],
@@ -110,7 +107,6 @@ class GameDetailsParserTest {
         assertEquals(listOf("RPG"), details.genres)
         assertTrue(details.platforms.isEmpty())
         assertEquals(listOf(IgdbImage("ok_1-a", null, null)), details.screenshots)
-        assertEquals(listOf(DetailVideo("Fine", "abc")), details.videos)
         assertEquals(listOf(DetailWebsite("http://plain.example", null)), details.websites)
         assertEquals(listOf(SimilarGame(4, "Kept", null)), details.similarGames)
         assertEquals(listOf(DetailAgeRating("USK", "16", emptyList())), details.ageRatings)
@@ -119,15 +115,13 @@ class GameDetailsParserTest {
         assertNull(details.multiplayer)
     }
 
-    @Test fun imageAndVideoUrlsFollowIgdbAndYoutube() {
+    @Test fun imageUrlsFollowIgdb() {
         assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_med/sc6x1a.jpg", IgdbImageUrls.image("sc6x1a", IgdbImageSize.SCREENSHOT_MED))
         assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_big_2x/sc6x1a.jpg",
             IgdbImageUrls.image("sc6x1a", IgdbImageSize.SCREENSHOT_BIG, retina = true))
         assertEquals("https://images.igdb.com/igdb/image/upload/t_screenshot_huge/a.jpg", IgdbImageUrls.image("a", IgdbImageSize.SCREENSHOT_HUGE))
         assertEquals("https://images.igdb.com/igdb/image/upload/t_1080p/a.jpg", IgdbImageUrls.image("a", IgdbImageSize.HD_1080))
         assertEquals("https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1abc.jpg", IgdbImageUrls.image("co1abc", IgdbImageSize.COVER_BIG, true))
-        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", IgdbImageUrls.youtubeThumb("dQw4w9WgXcQ"))
-        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", IgdbImageUrls.youtubeWatch("dQw4w9WgXcQ"))
     }
 
     @Test fun steamMediaIsReadWithHighlightTrailersFirst() {

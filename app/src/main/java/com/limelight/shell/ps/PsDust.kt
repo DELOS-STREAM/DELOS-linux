@@ -29,7 +29,8 @@ import kotlin.random.Random
  *   The fields change slowly, so each mote is tested again every [KEEP_ROUNDS] frames only.
  * - **Drawing:** small motes and the faint halo of every mote are round points, sorted into batches by colour, size and
  *   brightness (one draw call per batch); the larger soft motes and all lights are sprites from one-channel bitmaps tinted by
- *   the paint. Everything adds up ([PorterDuff.Mode.ADD]).
+ *   the paint. Everything adds up ([PorterDuff.Mode.ADD]). The desktop's [PsDustRenderer] gathers all of it into a few
+ *   vertex draws, drawn by [PsDustRenderer.finish] at the frame's end.
  * - **Tone:** the prototype maps the summed light through 1 − exp(−1.35 c). Adding clips instead, so every element's own
  *   brightness goes through that curve before it is drawn: single lights match, overlapping ones add a little more.
  *
@@ -341,6 +342,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         }
         drawPoints(canvas)
         drawGlints(canvas)
+        renderer.finish(canvas)
     }
 
     /** The large out-of-focus lights (a disc with a brighter rim and a wide glow) and the giant soft ones behind them. */

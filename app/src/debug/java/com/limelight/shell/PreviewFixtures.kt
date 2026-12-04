@@ -227,10 +227,6 @@ internal object PreviewMetadataProviders : MetadataProviders {
             ),
             "screenshots" to List(9) { mapOf("imageId" to "preview${game.id}sc$it", "width" to 1920, "height" to 1080) },
             "artworks" to List(2) { mapOf("imageId" to "preview${game.id}ar$it", "width" to 3840, "height" to 2160) },
-            "videos" to listOf(
-                mapOf("name" to "Launch Trailer", "videoId" to "preview${game.id}v0"),
-                mapOf("name" to "Gameplay Overview", "videoId" to "preview${game.id}v1"),
-            ),
             "websites" to listOf(
                 mapOf("url" to "https://preview.invalid/$slug/", "type" to "Official Website"),
                 mapOf("url" to "https://store.steampowered.com/app/${9000 + game.id}", "type" to "Steam"),

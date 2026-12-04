@@ -110,8 +110,6 @@ Outbound connections:
 | `auth.api.sonyentertainmentnetwork.com/2.0/oauth/token` and `/token/<access_token>` (HTTPS) | Authorization-code exchange and account-ID lookup | Authorization code or access token and Basic client credentials |
 | `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | The WebView intercepts the authorization code instead of loading this URL |
 | `images.igdb.com` (HTTPS) | Game images are displayed | Image-ID and size requests |
-| `i.ytimg.com`, `www.youtube.com/oembed` (HTTPS) | Video thumbnails and embed availability | Video IDs and public video URLs |
-| `www.youtube.com/iframe_api` and YouTube embeds (HTTPS) | Video playback in a JavaScript-enabled WebView | Video-ID requests and player traffic |
 | `store.steampowered.com` (HTTPS) | The user opens a Steam store link | App-ID URL |
 | Steam media URLs on `*.steamstatic.com` and `*.steampowered.com` (HTTPS) | Trailers and screenshots supplied by the metadata service | Media requests; the service filters these host suffixes |
 | SteamGridDB | The user enters their own API key and downloads artwork | App names, the user's key |

@@ -147,7 +147,7 @@ internal class DockState(video: Boolean = false) {
     var close by mutableStateOf(Rect.Zero)
     val ring = Animatable(Rect.Zero, Rect.VectorConverter)
     var ringPlaced = false
-    // Shared by the shell and the YouTube panel: moving between windows never restarts the morph.
+    // Kept across items: moving between a video and a screenshot never restarts the morph.
     val morph = Animatable(if (video) 1f else 0f)
     var lastPlayer by mutableStateOf<OverviewVideoPlayer?>(null)
 
@@ -186,9 +186,7 @@ internal fun ringRect(slot: DockSlot, bounds: Rect, k: Float): Rect = when (slot
  * The viewer's overlay, variant A · Dock (build/player-proto/a.html): a tall translucent glass dock along the bottom with the timeline
  * (elapsed, buffered and played, remaining), then the count and title left, the transport centred and the sound right; on a screenshot
  * the transport is previous, a page indicator and next. A glass close button sits top right. [overlay] is the overlay's visibility
- * (0–1, read in draw and layer blocks only); [cover] how much a Compose picture lies under the dock (the thumbnail before a YouTube
- * video plays: its blur is Compose's, over the playing YouTube video it is the page's own, [YouTubeVideoPlayer.glass]; a Steam trailer
- * plays in the viewer's own tree, so Compose blurs it too).
+ * (0–1, read in draw and layer blocks only). A Steam trailer plays in the viewer's own tree, so the glass blurs it too.
  */
 @Composable
 internal fun ViewerDock(
@@ -197,11 +195,9 @@ internal fun ViewerDock(
     shown: Int,
     player: OverviewVideoPlayer?,
     haze: HazeState,
-    inWindow: Boolean,
     origin: Offset,
     reduced: Boolean,
     overlay: () -> Float,
-    cover: () -> Float,
     onGo: (Int) -> Unit,
     onClose: () -> Unit,
     onActivate: (DockSlot) -> Unit,
@@ -232,7 +228,7 @@ internal fun ViewerDock(
                 }
                 .graphicsLayer { if (!reduced) translationY = -(1f - overlay()) * 14f * k },
         ) {
-            DockGlass(haze, inWindow, player, 38f, overlay, cover, Modifier.matchParentSize())
+            DockGlass(haze, 38f, overlay, Modifier.matchParentSize())
             DockButton(state, DockSlot.CLOSE, Symbols.CLOSE, 76f, stringResource(R.string.shell_hint_close), focused(DockSlot.CLOSE), reduced,
                 look = ButtonLook.GLASS, alpha = overlay, onClick = onClose)
         }
@@ -255,7 +251,7 @@ internal fun ViewerDock(
                             }
                             .pointerInput(Unit) { detectTapGestures { } },
                     ) {
-                        DockGlass(haze, inWindow, player, 46f, overlay, cover, Modifier.matchParentSize())
+                        DockGlass(haze, 46f, overlay, Modifier.matchParentSize())
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.px)) {
@@ -394,12 +390,11 @@ internal fun ViewerDock(
 }
 
 /**
- * The dock's glass: a tint of 0.20 over a real 40 px blur of the Compose picture under it (a screenshot, a video's thumbnail), a top
- * highlight and a hairline, each fading by its own opacity. In the player's window, once the thumbnail is gone, the page draws the
- * blurred glass over the video; a page that cannot blur gets a darker flat tint here instead.
+ * The dock's glass: a tint of 0.20 over a real 40 px blur of the picture under it (a screenshot, a trailer or its thumbnail), a top
+ * highlight and a hairline, each fading by its own opacity.
  */
 @Composable
-private fun DockGlass(haze: HazeState, inWindow: Boolean, player: OverviewVideoPlayer?, corner: Float, overlay: () -> Float, cover: () -> Float, modifier: Modifier) {
+private fun DockGlass(haze: HazeState, corner: Float, overlay: () -> Float, modifier: Modifier) {
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
     val tint = Color(10, 16, 32)
@@ -411,8 +406,7 @@ private fun DockGlass(haze: HazeState, inWindow: Boolean, player: OverviewVideoP
         color = Color.Black
         alpha = .6f
     })
-    Box(modifier.graphicsLayer { alpha = overlay() * cover() }.clip(shape).backdropBlur(haze, 40f, tint.copy(alpha = .2f)))
-    if (inWindow && (player as? YouTubeVideoPlayer)?.glassSupported != true) Box(modifier.graphicsLayer { alpha = overlay() * (1f - cover()) }.clip(shape).background(tint.copy(alpha = .45f)))
+    Box(modifier.graphicsLayer { alpha = overlay() }.clip(shape).backdropBlur(haze, 40f, tint.copy(alpha = .2f)))
     Box(
         modifier.graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.White.copy(alpha = .1f), .3f to Color.White.copy(alpha = .02f), 1f to Color.Transparent), shape)

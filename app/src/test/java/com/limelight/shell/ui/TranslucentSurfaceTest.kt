@@ -105,7 +105,6 @@ class TranslucentSurfaceTest {
             Allowed("ui/StreamResultLayer.kt", "colors.accent.copy(alpha = .16f)", "chip in the result layer's glass"),
             Allowed("ui/ContextMenuLayer.kt", "clip(CircleShape).background(Color.White.copy(alpha = .10f))", "back disc in the menu's glass"),
             Allowed("ui/RowPicker.kt", ".background(colors.surface2)", "value field in the popup's glass"),
-            Allowed("screens/OverviewDock.kt", "background(tint.copy(alpha = .45f))", "dock tint over video where the player window cannot be blurred"),
             Allowed("screens/OverviewDock.kt", "Color(10, 16, 32).copy(alpha = .8f)", "seek time label in the dock's glass"),
             Allowed("screens/OverviewDock.kt", "background(Color.White.copy(alpha = .08f))", "page-dots pill in the dock's glass"),
             Allowed("screens/OverviewDock.kt", "dot.background(Color.White.copy(alpha = .4f))", "page dot in the dock's glass"),
