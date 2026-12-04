@@ -208,24 +208,6 @@ private fun DeviceCircle(id: String, index: Int, label: String, meta: String, ic
 }
 
 @Composable
-fun ExitConfirmationContent(onConfirm: () -> Unit, onCancel: () -> Unit) {
-    val colors = LocalDelosColors.current
-    Column(
-        Modifier.width(680.px).clip(RoundedCornerShape(32.px))
-            .background(colors.surface.copy(alpha = .98f))
-            .border(1.px, colors.line, RoundedCornerShape(32.px)).padding(38.px),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.px),
-    ) {
-        FlowHeading("EXIT DELOS?", "Close the client and stop any active session.")
-        Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
-            PillButton("Exit DELOS", Symbols.CLOSE, onConfirm, primary = true)
-            PillButton("Stay", Symbols.ARROW_BACK, onCancel, primary = false, initialFocus = true)
-        }
-    }
-}
-
-@Composable
 fun SettingsDesktopContent(
     settings: com.limelight.desktop.storage.LinuxDesktopSettings,
     onChange: (com.limelight.desktop.storage.LinuxDesktopSettings) -> Unit,

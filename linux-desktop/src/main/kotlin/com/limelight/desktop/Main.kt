@@ -418,7 +418,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     val colors = animateDelosColors(delosColors(appearance, null))
     val haze = remember { HazeState() }
     var showNotice by remember { mutableStateOf(false) }
-    var showExitConfirmation by remember { mutableStateOf(false) }
     val knownHostStore = remember { LinuxKnownHostStore() }
     val hostCertificates = remember { LinuxHostCertificateStore() }
     var savedHosts by remember { mutableStateOf(initialKnownHosts) }
@@ -446,7 +445,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     var streamJob by remember { mutableStateOf<Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
     var libraryLoadJob by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(exitRequest) { if (exitRequest > 0) showExitConfirmation = true }
     val desktopWindowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(desktopWindowFocused, screen) {
         if (!desktopWindowFocused && screen == DesktopScreen.STREAM) nativeConnection.get()?.releaseForwardedInput()
@@ -497,7 +495,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         }
     }
     fun exitDelos() {
-        showExitConfirmation = false
         coroutineScope.launch(IO) {
             runCatching { activeHostTransport?.close() }
             runCatching { nativeConnection.getAndSet(null)?.close("Exit DELOS confirmation") }
@@ -509,6 +506,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
             withContext(Dispatchers.Main) { onExit() }
         }
     }
+    // Closing the window quits at once: DELOS asks no confirmation (product rule, DELOS-linux#2).
+    LaunchedEffect(exitRequest) { if (exitRequest > 0) exitDelos() }
     var discoveryError by remember { mutableStateOf<String?>(null) }
     val discovery = remember { LinuxHostDiscovery() }
     val hosts by discovery.hosts.collectAsState()
@@ -775,29 +774,11 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 return@collect
             }
             if (screen == DesktopScreen.STREAM) {
-                if (showExitConfirmation) when (action) {
-                    ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
-                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
-                    ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
-                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
-                    ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
-                    ControllerAction.BACK -> showExitConfirmation = false
-                    else -> Unit
-                }
-                else if (SdlController.shouldHandleLocalActionWhileStreaming(action)) showExitConfirmation = true
+                // The exit chord ends the stream and returns to the library, as leaving a stream on Android does.
+                if (SdlController.shouldHandleLocalActionWhileStreaming(action)) disconnectStream("exit chord")
                 return@collect
             }
-            if (action == ControllerAction.MENU || action == ControllerAction.SECONDARY) showExitConfirmation = true
-            else if (showExitConfirmation) when (action) {
-                ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
-                    ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
-                ControllerAction.LEFT -> LocalPillFocusOrder.move(DesktopDirection.LEFT)
-                    ControllerAction.UP -> LocalPillFocusOrder.move(DesktopDirection.UP)
-                ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
-                ControllerAction.BACK -> showExitConfirmation = false
-                else -> Unit
-            }
-            else if (showHome) HomePreviewController.actions.emit(action)
+            if (showHome) HomePreviewController.actions.emit(action)
             else when (action) {
                 ControllerAction.RIGHT -> LocalPillFocusOrder.move(DesktopDirection.RIGHT)
                     ControllerAction.DOWN -> LocalPillFocusOrder.move(DesktopDirection.DOWN)
@@ -806,7 +787,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 ControllerAction.ACCEPT -> LocalPillFocusOrder.activate()
                 ControllerAction.BACK -> if (showNotice) showNotice = false else when (screen) {
                     DesktopScreen.BOOT -> if (initiallyDevices) screen = DesktopScreen.BOOT else showHome = false
-                    DesktopScreen.DEVICES -> if (pairedHostAvailable) showExitConfirmation = true else screen = DesktopScreen.BOOT
+                    DesktopScreen.DEVICES -> if (pairedHostAvailable) exitDelos() else screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
@@ -814,7 +795,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     DesktopScreen.STREAM -> Unit
                 }
                 ControllerAction.EXIT_STREAM -> Unit
-                ControllerAction.SECONDARY, ControllerAction.MENU -> showExitConfirmation = true
+                ControllerAction.SECONDARY, ControllerAction.MENU -> Unit // the side menu comes with the shared screens (M2)
             }
         }
     }
@@ -822,13 +803,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
         Stage(appearance.uiScale / 100f) {
             Box(Modifier.fillMaxSize().drawWithContent { onDrawStart(); drawContent(); onFrame() }.onPreviewKeyEvent {
                 if (LocalPillFocusOrder.modalVisible && it.type == KeyEventType.KeyDown && it.key == Key.Escape) LocalPillFocusOrder.dismiss()
-                else if (showExitConfirmation && it.type == KeyEventType.KeyDown) when (it.key) {
-                    Key.Escape -> { showExitConfirmation = false; true }
-                    Key.DirectionRight, Key.DirectionDown -> { LocalPillFocusOrder.move(1); true }
-                    Key.DirectionLeft, Key.DirectionUp -> { LocalPillFocusOrder.move(-1); true }
-                    Key.Enter, Key.Spacebar -> { LocalPillFocusOrder.activate(); true }
-                    else -> false
-                }
                 else if (screen == DesktopScreen.STREAM && it.key == Key.Q && it.isCtrlPressed && it.isAltPressed) {
                     if (it.type == KeyEventType.KeyDown) disconnectStream("keyboard Ctrl+Alt+Q")
                     true
@@ -848,7 +822,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 else if (showHome) false
                 else { when (screen) {
                     DesktopScreen.BOOT -> return@onPreviewKeyEvent false
-                    DesktopScreen.DEVICES -> if (pairedHostAvailable) showExitConfirmation = true else screen = DesktopScreen.BOOT
+                    DesktopScreen.DEVICES -> if (pairedHostAvailable) exitDelos() else screen = DesktopScreen.BOOT
                     DesktopScreen.HOST -> screen = DesktopScreen.DEVICES
                     DesktopScreen.PAIR -> { pin = ""; screen = DesktopScreen.HOST }
                     DesktopScreen.APPS -> screen = DesktopScreen.HOST
@@ -883,7 +857,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         }
                     },
                     onSettings = { screen = DesktopScreen.SETTINGS }, onBack = { screen = DesktopScreen.BOOT },
-                    onExit = { showExitConfirmation = true }, profile = profileState.current,
+                    onExit = ::exitDelos, profile = profileState.current,
                     onProfile = { screen = DesktopScreen.SETTINGS }, profiles = profileState.profiles,
                     onSelectProfile = { player ->
                         profileStore.select(player.id)
@@ -1009,7 +983,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
                                         onExternalStreamWindowVisibility(false)
                                         if (screen == DesktopScreen.STREAM) screen = DesktopScreen.APPS
-                                        showExitConfirmation = false
                                         streamStatus.value = "Streaming session ended"
                                         loadHostApps(host)
                                     }
@@ -1239,16 +1212,6 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                         onBegin = { showNotice = false; showHome = false; screen = DesktopScreen.DEVICES },
                         onSkip = { showHome = false; screen = DesktopScreen.DEVICES },
                     )
-                }
-                if (showExitConfirmation) {
-                    DesktopOverlay(onDismissRequest = { showExitConfirmation = false }) {
-                        DesktopFocusScope(onDismiss = { showExitConfirmation = false }) {
-                        ExitConfirmationContent(
-                            onConfirm = ::exitDelos,
-                            onCancel = { showExitConfirmation = false },
-                        )
-                        }
-                    }
                 }
                 if (showNotice) BasicText(
                     "UI preview · This action is not connected to a host. Press Esc to dismiss.",
