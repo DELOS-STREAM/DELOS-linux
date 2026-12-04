@@ -1,5 +1,5 @@
 # DELOS for Linux: build the desktop app (Kotlin, Compose for desktop, the Moonlight C core and the native adapters)
-# and run its tests. The Moonlight Qt worker is not rebuilt here: releases reuse the verified pinned binary.
+# and run its tests.
 name: Linux
 
 on:
@@ -37,8 +37,7 @@ jobs:
 
       - name: Build and test
         run: |
-          xvfb-run -a ./linux-desktop/gradlew test --console=plain --no-daemon --max-workers=2 \
-            -x buildMoonlightQtWorker -x verifyPinnedPreview27Worker
+          xvfb-run -a ./linux-desktop/gradlew test --console=plain --no-daemon --max-workers=2
 
       - name: Test reports
         if: failure()

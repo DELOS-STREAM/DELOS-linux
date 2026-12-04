@@ -307,8 +307,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             is PadInput.Output.Added -> InputDevice.add(output.device)
             is PadInput.Output.Removed -> InputDevice.remove(output.id)
             is PadInput.Output.Motion -> if (window.isFocused) shell.padMotion(output.event)
-            // Like Android, keys go to the focused window only (a stream's worker window has the pad then); an in-process stream's
-            // menu and Guide get them first, the pad's state reaches the PC through SDL
+            // Like Android, keys go to the focused window only; a stream's menu and Guide get them first, the pad's state reaches
+            // the PC through SDL
             is PadInput.Output.Key -> if (window.isFocused) {
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }

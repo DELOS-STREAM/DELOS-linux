@@ -295,11 +295,11 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
      * The engine A/B's measured run ([WindowOptions.AbStreamOptions]): the run's app on the paired default PC (the one Home shows),
      * started exactly as the shell starts it (GameLauncher.startIntent: the current profile with that app's own values), streamed for
      * its seconds, then ended with Quit game, as a stream test must end (the stream-test rule): a Desktop left running keeps the PC on
- * its virtual display with the monitor off. The engines write their `[A/B …]` lines on the way.
+     * its virtual display with the monitor off. The engine writes its `[A/B native]` lines on the way.
      * Returns whether the stream ran.
      */
     internal suspend fun abStream(run: WindowOptions.AbStreamOptions): Boolean {
-        val tag = "[A/B ${run.engine.name.lowercase()}] run:" // l10n-ignore
+        val tag = "[A/B ${com.limelight.desktop.streaming.NativeStream.AB_ENGINE}] run:" // l10n-ignore
         val ready = kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
             repo.library.first { it is com.limelight.shell.data.Library.Ready && it.pc.online && it.apps.any { app -> app.name == run.app } }
         } as? com.limelight.shell.data.Library.Ready
@@ -319,15 +319,13 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         else DiagLog.e("Stream", "$tag the stream did not connect") // l10n-ignore
         when (val stream = com.limelight.shell.StreamSession.instance) {
             null -> Unit
-            is com.limelight.desktop.streaming.NativeStream -> stream.quitWithoutAsking()
-            // The worker has no Quit game of its own (its window ends with Moonlight's quit)
-            else -> stream.disconnect()
+            else -> stream.quitWithoutAsking()
         }
         kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
             while (com.limelight.shell.StreamSession.instance != null) kotlinx.coroutines.delay(200)
         }
         // Quit game is asked of the PC after the stream stopped, up to 12 times (NativeStream.quitGame): the app exits once that stop
-        // is over (StreamStops), at most AB_QUIT_MS later. The worker's summary is written before its stream is cleared.
+        // is over (StreamStops), at most AB_QUIT_MS later.
         kotlinx.coroutines.withTimeoutOrNull(AB_QUIT_MS) {
             while (com.limelight.shell.StreamStops.busy) kotlinx.coroutines.delay(200)
         }

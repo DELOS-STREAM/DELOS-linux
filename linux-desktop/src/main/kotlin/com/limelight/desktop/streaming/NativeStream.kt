@@ -38,9 +38,9 @@ import com.limelight.utils.ToastKind
 import kotlin.math.roundToInt
 
 /**
- * A stream through the in-process engine (DELOS_STREAM_ENGINE=native): DELOS for Linux's DelosStreamActivity. The shell's window shows
+ * A stream through the in-process engine: DELOS for Linux's DelosStreamActivity. The shell's window shows
  * it ([StreamScreen]): the decoded video and, over it, the shell's own stream interface (the loader, the stream menu, the statistics,
- * the toasts and the exit portal). It starts the game over pinned HTTPS like the worker's preflight, connects through the shared
+ * the toasts and the exit portal). It starts the game over pinned HTTPS (pairing, app list, a running game), connects through the shared
  * MoonBridge core ([NativeMoonlightConnection]) and ends once, through [StreamOutcome], as Android's activity does: a failed start or
  * a lost connection with the result overlay, the PC closing the game with a toast, the player's Disconnect, Quit game or Cancel
  * without one. Every end stops the connection ([NativeMoonlightConnection.close] always runs LiStopConnection after a start).
@@ -105,7 +105,7 @@ internal class NativeStream(
             if (!StreamStops.awaitIdle { !finishing }) return
         }
         try {
-            val target = LinuxStreamLauncher.Target.from(intent)
+            val target = StreamTarget.from(intent)
             val request = streamRequest(prefConfig)
             loader?.setMessage(target.appName)
             val host = target.host
@@ -520,7 +520,7 @@ internal class NativeStream(
         /** This engine's name in the A/B log lines. */
         const val AB_ENGINE = "native"
 
-        /** The request the PC gets (the worker's settings, plus the audio channels and the virtual display Android sends). */
+        /** The request the PC gets (the profile's video settings, the audio channels and the virtual display Android sends). */
         fun streamRequest(prefs: PreferenceConfiguration): LinuxStreamRequest {
             val channels = prefs.audioConfiguration?.channelCount ?: 2
             return LinuxStreamRequest(

@@ -15,7 +15,7 @@ object SelectedApplication {
             (selected.uuid.isBlank() || current.uuid.equals(selected.uuid, ignoreCase = true))) {
             "The host changed the selected application's identity. Refresh the library before launching."
         }
-        // The pinned worker uses a case-insensitive CLI title lookup. Refuse ambiguous titles rather than guessing.
+        // A name lookup matches titles case-insensitively: refuse ambiguous titles rather than guessing.
         require(!nameLookup || authenticated.count { it.name.equals(current.name, ignoreCase = true) } == 1) {
             "The host has duplicate application titles. Give them distinct names in Sunshine before launching."
         }

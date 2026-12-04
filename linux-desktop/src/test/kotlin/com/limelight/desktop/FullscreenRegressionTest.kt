@@ -40,42 +40,17 @@ class FullscreenRegressionTest {
         assertTrue(model.settings.fullscreen)
     }
 
-    @Test fun returningFromGameplayReappliesFullscreenEvenAfterTheCompositorLosesIt() {
+    @Test fun theWindowReappliesThePreferenceWhenShownAgain() {
         val peer = FakeWindow()
         val controller = WindowModeController(peer, true)
         controller.onWindowShown()
-        assertTrue(peer.fullscreen)
-        controller.onExternalStreamVisibility(true)
-        peer.fullscreen = false // Model a compositor withdrawing fullscreen during handoff.
-        controller.onWindowShown() // A delayed show event must not steal the stream window.
-        assertFalse(peer.fullscreen)
-        controller.onExternalStreamVisibility(false)
-        assertFalse(peer.minimized)
-        assertTrue(peer.fullscreen)
-        assertEquals(listOf("fullscreen=true", "minimize", "restore", "fullscreen=true"), peer.events)
-    }
-
-    @Test fun windowedPreferenceSurvivesDisconnectAndFailedLaunchCleanup() {
-        val peer = FakeWindow()
-        val controller = WindowModeController(peer, false)
+        peer.fullscreen = false // Model a compositor withdrawing fullscreen while the window was away.
         controller.onWindowShown()
-        controller.onExternalStreamVisibility(true)
-        controller.onExternalStreamVisibility(false)
-        controller.onExternalStreamVisibility(false) // Also safe before a worker ever maps.
-        assertFalse(peer.fullscreen)
-        assertFalse(peer.minimized)
-        assertEquals(3, peer.events.count { it == "fullscreen=false" })
-    }
-
-    @Test fun changingPreferenceDuringHandoffIsAppliedOnlyWhenShellReturns() {
-        val peer = FakeWindow()
-        val controller = WindowModeController(peer, true)
-        controller.onWindowShown()
-        controller.onExternalStreamVisibility(true)
+        assertTrue(peer.fullscreen)
         controller.setFullscreen(false)
-        assertEquals("minimize", peer.events.last())
-        controller.onExternalStreamVisibility(false)
         assertFalse(peer.fullscreen)
+        controller.onWindowShown()
+        assertEquals(listOf("fullscreen=true", "fullscreen=true", "fullscreen=false", "fullscreen=false"), peer.events)
     }
 
     @Test fun ewmhMessageRequestsAnExplicitStateWithTheNativeXlibLayout() {
@@ -95,10 +70,7 @@ class FullscreenRegressionTest {
 
     private class FakeWindow : WindowModePeer {
         var fullscreen = false
-        var minimized = false
         val events = mutableListOf<String>()
         override fun requestFullscreen(enabled: Boolean) { fullscreen = enabled; events += "fullscreen=$enabled" }
-        override fun minimize() { minimized = true; events += "minimize" }
-        override fun restore() { minimized = false; events += "restore" }
     }
 }

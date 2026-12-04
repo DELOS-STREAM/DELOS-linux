@@ -12,40 +12,24 @@ import javax.swing.Timer
 
 internal interface WindowModePeer {
     fun requestFullscreen(enabled: Boolean)
-    fun minimize()
-    fun restore()
 }
 
 /** Compositor observations never overwrite the user's preference. */
 internal class WindowModeController(private val peer: WindowModePeer, initialFullscreen: Boolean) {
     private var fullscreen = initialFullscreen
-    private var externalStreamVisible = false
 
     fun setFullscreen(enabled: Boolean) {
         fullscreen = enabled
         onWindowShown()
     }
 
-    fun onWindowShown() {
-        if (!externalStreamVisible) peer.requestFullscreen(fullscreen)
-    }
-
-    fun onExternalStreamVisibility(visible: Boolean) {
-        externalStreamVisible = visible
-        if (visible) peer.minimize() else {
-            peer.restore()
-            // Reissue even when the preference did not change: KWin may have
-            // withdrawn fullscreen while the worker owned the display.
-            onWindowShown()
-        }
-    }
+    /** Reissued even when the preference did not change: the compositor may have withdrawn fullscreen while the window was away. */
+    fun onWindowShown() = peer.requestFullscreen(fullscreen)
 }
 
 /** The bundled JDK uses XWayland on KDE Wayland. Let KWin own fullscreen geometry. */
 class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Boolean) : AutoCloseable {
     private var requestedFullscreen = initialFullscreen
-    private var awaitingIconify = false
-    private var restoreRequested = false
     private var attempts = 0
     private val retry = Timer(50) { applyWhenMapped() }
     private val usesX11 = Toolkit.getDefaultToolkit().javaClass.name == "sun.awt.X11.XToolkit"
@@ -56,37 +40,13 @@ class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Bool
             retry.restart()
             applyWhenMapped()
         }
-        override fun minimize() {
-            retry.stop()
-            restoreRequested = false
-            awaitingIconify = window.extendedState and Frame.ICONIFIED == 0
-            window.extendedState = window.extendedState or Frame.ICONIFIED
-        }
-        override fun restore() {
-            restoreRequested = true
-            // A fast worker failure can return before KWin acknowledges iconify.
-            // Restoring immediately then lets that late acknowledgement minimize
-            // the shell again. Finish the pending transition before restoring.
-            if (!awaitingIconify) restoreWindow()
-        }
     }, initialFullscreen)
     private val componentListener = object : ComponentAdapter() {
         override fun componentShown(event: ComponentEvent) = controller.onWindowShown()
     }
     private val windowListener = object : WindowAdapter() {
-        override fun windowIconified(event: WindowEvent) {
-            awaitingIconify = false
-            if (restoreRequested) {
-                restoreWindow()
-                controller.onWindowShown()
-            }
-        }
-        override fun windowDeiconified(event: WindowEvent) {
-            restoreRequested = false
-            controller.onWindowShown()
-        }
-        // Activation can happen long after AWT's show event (a hidden desktop,
-        // display sleep, or focus returning from the worker).
+        override fun windowDeiconified(event: WindowEvent) = controller.onWindowShown()
+        // Activation can happen long after AWT's show event (a hidden desktop or display sleep).
         override fun windowActivated(event: WindowEvent) = controller.onWindowShown()
     }
 
@@ -97,13 +57,6 @@ class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Bool
     }
 
     fun setFullscreen(enabled: Boolean) = controller.setFullscreen(enabled)
-    fun onExternalStreamVisibility(visible: Boolean) = controller.onExternalStreamVisibility(visible)
-
-    private fun restoreWindow() {
-        window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
-        window.toFront()
-        window.requestFocus()
-    }
 
     /** The window's bounds before it filled the screen, to go back to. */
     private var windowedBounds: java.awt.Rectangle? = null

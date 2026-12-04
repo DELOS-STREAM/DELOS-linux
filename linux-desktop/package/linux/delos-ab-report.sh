@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The engine A/B (DELOS-STREAM/DELOS-linux#3).
+# The engine's measured runs (DELOS-STREAM/DELOS-linux#3, #6), compared with the official Moonlight as the external reference.
 #
 #   delos-ab-report.sh [DIAGNOSTICS_DIR]
-#       Prints the last "[A/B native] summary" and the last "[A/B worker] summary" line of DELOS's diagnostic log side by side,
-#       metric by metric (average and worst sample of each), with the worker's own Moonlight Qt numbers.
+#       Prints the last "[A/B native] summary" line of DELOS's diagnostic log metric by metric (average and worst sample of each).
 #   delos-ab-report.sh run MANIFEST [DIAGNOSTICS_DIR]
-#       Runs the measured streams a manifest describes: `repeats` rounds of both engines, the order rotated every round (native
-#       first, then worker first, ...) so warm-up and temperature do not favour one engine. Each run is
-#       `delos --fullscreen --ab-stream duration_s --engine E --app APP`. The manifest, the runs and their summaries go to a private
+#       Runs the measured streams a manifest describes: `repeats` runs of the engine, each
+#       `delos --fullscreen --ab-stream duration_s --app APP`. The manifest, the runs and their summaries go to a private
 #       results directory, and the runs are reported at the end.
 #   delos-ab-report.sh runs RESULTS_DIR
 #       Reports a results directory again.
@@ -17,7 +15,7 @@
 # The manifest is a key=value file (# comments). Required: the conditions host_label, scene, resolution, fps, codec, bitrate_kbps,
 # display_hz, pacing, duration_s, and repeats. Optional: app (Desktop), delos (the launcher, `delos`), pause_s (30, between runs),
 # out (~/delos-ab/<time>). The conditions are what the run is meant to measure; each run's own "Starting ..." line shows the
-# settings DELOS really used. The manifest fields and the rotation follow Lee's (@waspsoton) tools/benchmark.py (lee/backend-fixes).
+# settings DELOS really used. The manifest fields follow Lee's (@waspsoton) tools/benchmark.py (lee/backend-fixes).
 set -euo pipefail
 
 default_dir="${XDG_DATA_HOME:-$HOME/.local/share}/delos/files/diagnostics"
@@ -36,7 +34,7 @@ last_line() {
     { log_text "$1" 2>/dev/null || true; } | grep -E -- "$2" | tail -n 1 || true
 }
 
-side_by_side() {
+summary_table() {
     awk '
     function keep(engine, line,    rest, n, parts, i, kv) {
         rest = substr(line, index(line, "] summary ") + 10)
@@ -48,28 +46,25 @@ side_by_side() {
         found[engine] = 1
     }
     /\[A\/B native\] summary / { delete_engine("native"); keep("native", $0) }
-    /\[A\/B worker\] summary / { delete_engine("worker"); keep("worker", $0) }
     /\[A\/B [a-z]+\] run: .* on .* for / { runs = runs "\n  " substr($0, index($0, "[A/B")) }
     function delete_engine(engine,    k, parts) {
         for (k in value) { split(k, parts, SUBSEP); if (parts[1] == engine) delete value[k] }
     }
     function show(engine, key) { return ((engine, key) in value) ? value[engine, key] : "-" }
     END {
-        if (!found["native"] && !found["worker"]) { print "No [A/B] summary in the log yet"; exit 1 }
+        if (!found["native"]) { print "No [A/B] summary in the log yet"; exit 1 }
         if (runs != "") print "Runs:" runs "\n"
-        printf "%-18s %14s %14s %14s %14s\n", "metric", "native avg", "native worst", "worker avg", "worker worst"
+        printf "%-18s %14s %14s\n", "metric", "native avg", "native worst"
         n = split("duration samples drops stalls", head, " ")
-        for (i = 1; i <= n; i++) printf "%-18s %14s %14s %14s %14s\n", head[i], show("native", head[i]), "", show("worker", head[i]), ""
+        for (i = 1; i <= n; i++) printf "%-18s %14s %14s\n", head[i], show("native", head[i]), ""
         m = split("receivedFps decodedFps drawnFps onePercentLowFps decodeMs handOffMs frameWaitMs frameWaitP95Ms renderMs lossPct jitterDropPct rttMs rttVarMs hostMs cpuPct", names, " ")
         for (i = 1; i <= m; i++) {
             k = names[i]
-            printf "%-18s %14s %14s %14s %14s\n", k, show("native", k ".avg"), show("native", k ".worst"), show("worker", k ".avg"), show("worker", k ".worst")
+            printf "%-18s %14s %14s\n", k, show("native", k ".avg"), show("native", k ".worst")
         }
         print "\nfps: higher is better (worst = lowest sample); the rest: lower is better (worst = highest sample)."
-        print "native frameWait = decoded frame until DELOS began drawing it; worker frameWait = Moonlight Qt frame queue delay,"
-        print "renderMs = draw until the swap returned (native: DELOS window frame; worker: Moonlight Qt rendering time incl."
-        print "V-sync). cpuPct = % of one core (native: the DELOS"
-        print "process; worker: the Moonlight Qt process)."
+        print "frameWait = decoded frame until DELOS began drawing it (Moonlight Qt: frame queue delay); renderMs = draw until"
+        print "the swap returned (Moonlight Qt: rendering time incl. V-sync); cpuPct = % of one core used by the DELOS process."
     }
     '
 }
@@ -100,7 +95,7 @@ build_sha256() {
 }
 
 run_manifest() {
-    local manifest=$1 dir=$2 key value repeats duration app delos pause out run=0 round engine order status started summary before
+    local manifest=$1 dir=$2 key value repeats duration app delos pause out run=0 round engine=native status started summary before
     [[ -f "$manifest" ]] || { echo "No manifest $manifest" >&2; exit 2; }
     for key in $CONDITIONS repeats; do
         [[ -n "$(manifest_value "$manifest" "$key")" ]] || { echo "The manifest has no $key" >&2; exit 2; }
@@ -128,30 +123,26 @@ run_manifest() {
     } > "$out/manifest.txt"
     printf 'run\tround\tengine\texit\tstarted\tsettings\tsummary\n' > "$out/runs.tsv"
     for ((round = 0; round < repeats; round++)); do
-        # The order turns every round, as in Lee's benchmark.py
-        if ((round % 2 == 0)); then order="native worker"; else order="worker native"; fi
-        for engine in $order; do
-            ((run > 0 && pause > 0)) && sleep "$pause"
-            before=$(last_line "$dir" "\[A/B $engine\] summary ")
-            started=$(date -u +%FT%TZ)
-            echo "Run $run (round $round): $engine for $duration s" >&2
-            status=0
-            "$delos" --fullscreen --ab-stream "$duration" --engine "$engine" --app "$app" > "$(printf '%s/run-%03d-%s.log' "$out" "$run" "$engine")" 2>&1 || status=$?
-            summary=$(last_line "$dir" "\[A/B $engine\] summary ")
-            # No new summary line: the run measured nothing
-            [[ "$summary" == "$before" ]] && summary=""
-            summary=${summary#*] summary }
-            settings=$(last_line "$dir" "Starting .* engine: $engine")
-            settings=${settings#*Starting }
-            printf '%d\t%d\t%s\t%d\t%s\t%s\t%s\n' "$run" "$round" "$engine" "$status" "$started" "$settings" "$summary" >> "$out/runs.tsv"
-            run=$((run + 1))
-        done
+        ((run > 0 && pause > 0)) && sleep "$pause"
+        before=$(last_line "$dir" "\[A/B $engine\] summary ")
+        started=$(date -u +%FT%TZ)
+        echo "Run $run: $engine for $duration s" >&2
+        status=0
+        "$delos" --fullscreen --ab-stream "$duration" --app "$app" > "$(printf '%s/run-%03d-%s.log' "$out" "$run" "$engine")" 2>&1 || status=$?
+        summary=$(last_line "$dir" "\[A/B $engine\] summary ")
+        # No new summary line: the run measured nothing
+        [[ "$summary" == "$before" ]] && summary=""
+        summary=${summary#*] summary }
+        settings=$(last_line "$dir" "Starting .* engine: $engine")
+        settings=${settings#*Starting }
+        printf '%d\t%d\t%s\t%d\t%s\t%s\t%s\n' "$run" "$round" "$engine" "$status" "$started" "$settings" "$summary" >> "$out/runs.tsv"
+        run=$((run + 1))
     done
     echo "Results: $out" >&2
     report_runs "$out"
 }
 
-# Each run's main numbers, then each engine's mean over its runs with a summary; fails when a run has no summary
+# Each run's main numbers, then the mean over the runs with a summary; fails when a run has no summary
 report_runs() {
     local out=$1
     [[ -f "$out/runs.tsv" ]] || { echo "No runs.tsv in $out" >&2; exit 2; }
@@ -214,6 +205,6 @@ case "${1:-}" in
             echo "No diagnostic log in $dir" >&2
             exit 1
         fi
-        log_text "$dir" | side_by_side
+        log_text "$dir" | summary_table
         ;;
 esac

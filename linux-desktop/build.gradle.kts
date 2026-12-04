@@ -110,9 +110,7 @@ tasks.processResources {
         include("**/*LICENSE*", "**/*OFL*", "**/*NOTICE*")
         into("licenses/third_party")
     }
-    from("native/moonlight-qt/LICENSE") { into("licenses/upstream/moonlight-qt-6.2.0") }
-    from("native/moonlight-qt-delos-worker.patch") { into("licenses/upstream/moonlight-qt-6.2.0") }
-    from("native/MOONLIGHT_WORKER_SOURCE.md") { into("licenses/upstream/moonlight-qt-6.2.0") }
+    from("package/linux/MOONLIGHT_QT_NOTICE.txt") { into("licenses/upstream/moonlight-qt") }
     from("package/linux/JNA_NOTICE.txt") { into("licenses/jna") }
 }
 
@@ -125,39 +123,6 @@ tasks.test {
 
 val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
 val nativeLibraryDirectory = layout.buildDirectory.dir("native")
-val moonlightWorkerBinary = nativeLibraryDirectory.map { it.file("delos-stream-worker") }
-val verifyPinnedPreview27Worker = tasks.register("verifyPinnedPreview27Worker") {
-    val worker = moonlightWorkerBinary.get().asFile
-    inputs.file(worker)
-    doLast {
-        val digest = MessageDigest.getInstance("SHA-256").digest(worker.readBytes())
-            .joinToString("") { "%02x".format(it) }
-        check(digest == "620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27") {
-            "Linux previews must reuse the verified Preview 26 Moonlight worker unchanged; got SHA-256 $digest"
-        }
-        logger.lifecycle("Verified unchanged Preview 26 Moonlight worker SHA-256: $digest")
-    }
-}
-val buildMoonlightQtWorker = tasks.register<Exec>("buildMoonlightQtWorker") {
-    doFirst {
-        check(providers.gradleProperty("approvedWorkerRebuild").orNull == "true") {
-            "Rebuilding the verified worker requires explicit maintainer approval; reuse build/native/delos-stream-worker."
-        }
-    }
-    workingDir(projectDir)
-    commandLine(
-        "bash", "native/build-moonlight-worker.sh",
-        file("native/moonlight-qt").absolutePath,
-        file("native/moonlight-qt-delos-worker.patch").absolutePath,
-        layout.buildDirectory.dir("native-build/moonlight-worker").get().asFile.absolutePath,
-        moonlightWorkerBinary.get().asFile.absolutePath,
-    )
-    inputs.files(fileTree("native/moonlight-qt") {
-        exclude(".git/**", "**/.git/**")
-    })
-    inputs.file(file("native/moonlight-qt-delos-worker.patch"))
-    outputs.file(moonlightWorkerBinary)
-}
 val moonlightCoreSource = file("../app/src/main/jni/moonlight-core/moonlight-common-c")
 val moonlightCoreBuild = file("../build-linux/core")
 val moonlightCoreLibrary = file("../build-linux/core/libmoonlight-common-c.so")
@@ -208,12 +173,11 @@ val sdlVideoSmoke = tasks.register<Exec>("sdlVideoSmoke") {
 tasks.named("test") { dependsOn(sdlVideoSmoke) }
 
 val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") {
-    dependsOn(buildNativeAdapters, verifyPinnedPreview27Worker)
+    dependsOn(buildNativeAdapters)
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
         include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so")
     }
-    from(moonlightWorkerBinary)
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
 }
 tasks.processResources {
@@ -225,7 +189,7 @@ tasks.processResources {
 
 tasks.withType<JavaExec>().configureEach {
     if (name != "run") return@configureEach
-    dependsOn(buildNativeAdapters, verifyPinnedPreview27Worker)
+    dependsOn(buildNativeAdapters)
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
     systemProperty("delos.trailer.library", nativeLibraryDirectory.get().file("libdelos-trailer.so").asFile.absolutePath)
@@ -274,21 +238,6 @@ val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-l
 val previewVersion = "32"
 val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
-val moonlightWorkerSourceArchiveName = "moonlight-qt-v6.2.0-delos-worker-source-preview-$previewVersion.tar.gz"
-val moonlightWorkerSourceArchive = layout.buildDirectory.file("distributions/$moonlightWorkerSourceArchiveName")
-val packageMoonlightWorkerSource = tasks.register<Tar>("packageMoonlightWorkerSource") {
-    from("native/moonlight-qt") {
-        exclude(".git/**", "**/.git/**")
-        into("moonlight-qt")
-    }
-    from("native/moonlight-qt-delos-worker.patch") { into("patches") }
-    from("native/MOONLIGHT_WORKER_SOURCE.md") { into("patches") }
-    archiveFileName.set(moonlightWorkerSourceArchiveName)
-    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
-    compression = Compression.GZIP
-    isPreserveFileTimestamps = false
-    isReproducibleFileOrder = true
-}
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
     inputs.file("package/linux/delos-linux-preview.sh")
@@ -344,22 +293,17 @@ tasks.register<Exec>("packagedRuntimeSmoke") {
     commandLine("bash", "package/linux/smoke-packaged-runtime.sh", linuxTarball.get().asFile.absolutePath)
 }
 tasks.register("writeLinuxTarChecksum") {
-    dependsOn(packageLinuxTar, packageMoonlightWorkerSource)
+    dependsOn(packageLinuxTar)
     inputs.file(linuxTarball)
-    inputs.file(moonlightWorkerSourceArchive)
     val checksumFile = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz.sha256")
-    val sourceChecksumFile = layout.buildDirectory.file("distributions/$moonlightWorkerSourceArchiveName.sha256")
     outputs.file(checksumFile)
-    outputs.file(sourceChecksumFile)
     doLast {
-        listOf(linuxTarball.get().asFile to checksumFile.get().asFile,
-            moonlightWorkerSourceArchive.get().asFile to sourceChecksumFile.get().asFile).forEach { (archive, checksum) ->
-            val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
-                .joinToString("") { "%02x".format(it) }
-            checksum.apply {
-                parentFile.mkdirs()
-                writeText("$digest  ${archive.name}\n")
-            }
+        val archive = linuxTarball.get().asFile
+        val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        checksumFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("$digest  ${archive.name}\n")
         }
     }
 }

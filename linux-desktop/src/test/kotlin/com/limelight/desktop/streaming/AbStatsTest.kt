@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class AbStatsTest {
     @Test fun theSummaryAveragesEachMetricAndKeepsItsWorstSample() {
@@ -59,50 +58,21 @@ class AbStatsTest {
         assertNull(ProcessCpu.percent(300, 450, 5, 5, 100))
     }
 
-    @Test fun moonlightQtsSessionStatsGetTheAbNames() {
-        val log = """
-            00:00:01 - SDL Info (0): Global video stats
-            ------------------
-            Incoming frame rate from network: 10.00 FPS
-            00:05:00 - SDL Info (0):
-            Global video stats
-            ------------------
-            Video stream: 1280x800 59.94 FPS (Codec: HEVC)
-            Incoming frame rate from network: 59.94 FPS
-            Decoding frame rate: 59.90 FPS
-            Rendering frame rate: 59.80 FPS
-            Host processing latency min/max/average: 1.2/9.8/3.4 ms
-            Frames dropped by your network connection: 0.10%
-            Frames dropped due to network jitter: 0.20%
-            Average network latency: 3 ms (variance: 1 ms)
-            Average decoding time: 1.75 ms
-            Average frame queue delay: 0.40 ms
-            Average rendering time (including monitor V-sync latency): 8.20 ms
-        """.trimIndent()
-        val stats = MoonlightQtStats.parse(log)
-        assertEquals(mapOf(
-            "receivedFps" to 59.94, "decodedFps" to 59.9, "drawnFps" to 59.8, "hostMs" to 3.4, "lossPct" to 0.1, "jitterDropPct" to 0.2,
-            "rttMs" to 3.0, "rttVarMs" to 1.0, "decodeMs" to 1.75, "frameWaitMs" to 0.4, "renderMs" to 8.2,
-        ), stats)
-        assertTrue(MoonlightQtStats.parse("no stream").isEmpty())
-    }
-
     @Test fun abStreamRunsOnlyTheDesktopForSeconds() {
-        val run = WindowOptions.parse(arrayOf("--ab-stream", "120", "--engine", "worker", "--fullscreen")).abStream!!
+        val run = WindowOptions.parse(arrayOf("--ab-stream", "120", "--fullscreen")).abStream!!
         assertEquals(120, run.seconds)
-        assertEquals(StreamEngine.WORKER, run.engine)
         assertEquals("Desktop", run.app)
-        assertEquals(StreamEngine.NATIVE, WindowOptions.parse(arrayOf("--ab-stream", "30", "--app", "Desktop")).abStream!!.engine)
         assertNull(WindowOptions.parse(arrayOf("--fullscreen")).abStream)
     }
 
     @Test fun abStreamRefusesAnyOtherAppAndBadValues() {
         assertEquals("Returnal", WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", "Returnal")).abStream!!.app)
         assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", " ")) }
-        assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--engine", "both")) }
+        // The worker engine is gone: --engine is an unknown option now
+        assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--engine", "worker")) }
         assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--ab-stream")) }
         assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "2")) }
-        // --engine and --app mean nothing without a run
-        assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--engine", "native")) }
+        // --app means nothing without a run
+        assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--app", "Desktop")) }
     }
 }

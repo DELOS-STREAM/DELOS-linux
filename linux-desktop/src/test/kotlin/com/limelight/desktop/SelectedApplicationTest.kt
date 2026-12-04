@@ -21,7 +21,7 @@ class SelectedApplicationTest {
         }
     }
 
-    @Test fun ambiguousWorkerTitlesAndDuplicateIdsAreRejected() {
+    @Test fun ambiguousTitlesAndDuplicateIdsAreRejected() {
         for (fresh in listOf(listOf(goldenEye, goldenEye.copy(id = 8, name = "goldeneye 007")), listOf(goldenEye, goldenEye))) {
             assertThrows(IllegalArgumentException::class.java) { SelectedApplication.verify(goldenEye, fresh, true) }
         }

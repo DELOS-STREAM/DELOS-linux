@@ -7,9 +7,9 @@ import java.nio.file.Path
 import java.util.Locale
 
 /**
- * The engine A/B's numbers (DELOS-STREAM/DELOS-linux#3): both engines write the same metric names to the diagnostic log, a sample
- * every 5 s while a stream runs and one summary at its end, as `[A/B native] …` and `[A/B worker] …` lines, which
- * package/linux/delos-ab-report.sh lays side by side. A metric an engine cannot measure is left out of its lines.
+ * The engine's A/B numbers (DELOS-STREAM/DELOS-linux#3): the engine writes its metrics to the diagnostic log, a sample every 5 s
+ * while a stream runs and one summary at its end, as `[A/B native] …` lines, which package/linux/delos-ab-report.sh lays side by
+ * side for two runs. A metric the engine cannot measure is left out of its lines; the official Moonlight is the external reference.
  */
 internal object AbMetrics {
     /** The metric names, in the report's order. The fps metrics are better higher, all others lower. */
@@ -111,77 +111,5 @@ internal class ProcessCpu(private val pid: Long, private val ticksPerSecond: Lon
             if (seconds <= 0) return null
             return (toTicks - fromTicks).toDouble() / ticksPerSecond / seconds * 100
         }
-    }
-}
-
-/**
- * Moonlight Qt's own end-of-session numbers in the worker's log (FFmpegVideoDecoder::logVideoStats, "Global video stats"), under the
- * A/B's metric names.
- */
-internal object MoonlightQtStats {
-    private val FIELDS = listOf(
-        Regex("""Incoming frame rate from network: ([\d.]+) FPS""") to listOf("receivedFps"),
-        Regex("""Decoding frame rate: ([\d.]+) FPS""") to listOf("decodedFps"),
-        Regex("""Rendering frame rate: ([\d.]+) FPS""") to listOf("drawnFps"),
-        Regex("""Host processing latency min/max/average: [\d.]+/[\d.]+/([\d.]+) ms""") to listOf("hostMs"),
-        Regex("""Frames dropped by your network connection: ([\d.]+)%""") to listOf("lossPct"),
-        Regex("""Frames dropped due to network jitter: ([\d.]+)%""") to listOf("jitterDropPct"),
-        Regex("""Average network latency: (\d+) ms \(variance: (\d+) ms\)""") to listOf("rttMs", "rttVarMs"),
-        Regex("""Average decoding time: ([\d.]+) ms""") to listOf("decodeMs"),
-        Regex("""Average frame queue delay: ([\d.]+) ms""") to listOf("frameWaitMs"),
-        Regex("""Average rendering time \(including monitor V-sync latency\): ([\d.]+) ms""") to listOf("renderMs"),
-    )
-
-    /** The last "Global video stats" block of [log]; empty when the worker never showed a frame. */
-    fun parse(log: String): Map<String, Double> {
-        val start = log.lastIndexOf("Global video stats")
-        if (start < 0) return emptyMap()
-        val block = log.substring(start)
-        val values = LinkedHashMap<String, Double>()
-        for ((regex, names) in FIELDS) {
-            val match = regex.find(block) ?: continue
-            names.forEachIndexed { i, name -> match.groupValues[i + 1].toDoubleOrNull()?.let { values[name] = it } }
-        }
-        return values
-    }
-}
-
-/**
- * The worker's side of the A/B: its process's CPU use every 5 s while it runs ([start]), and at the end ([finish]) Moonlight Qt's own
- * session numbers from its log, as `[A/B worker]` lines.
- */
-internal class WorkerAbRecorder(private val pid: Long, private val logFile: Path) {
-    private val summary = AbSummary()
-    private val startedNanos = System.nanoTime()
-    @Volatile private var running = true
-
-    fun start(alive: () -> Boolean) {
-        Thread({
-            val cpu = ProcessCpu(pid)
-            cpu.sample()
-            while (running && alive()) {
-                Thread.sleep(SAMPLE_MS)
-                val percent = cpu.sample() ?: continue
-                val sample = mapOf("cpuPct" to percent)
-                synchronized(summary) { summary.add(sample) }
-                AbMetrics.log(ENGINE, "sample " + AbMetrics.format(sample))
-            }
-        }, "DELOS A/B worker").apply { isDaemon = true }.start()
-    }
-
-    fun finish() {
-        running = false
-        val stats = runCatching { MoonlightQtStats.parse(Files.readString(logFile)) }.getOrDefault(emptyMap())
-        if (stats.isNotEmpty()) AbMetrics.log(ENGINE, "moonlight " + AbMetrics.format(stats))
-        val line = synchronized(summary) {
-            summary.add(stats)
-            summary.line((System.nanoTime() - startedNanos) / 1e9, null, null)
-        }
-        AbMetrics.log(ENGINE, line)
-    }
-
-    companion object {
-        const val ENGINE = "worker"
-        const val SAMPLE_MS = 5_000L
     }
 }
