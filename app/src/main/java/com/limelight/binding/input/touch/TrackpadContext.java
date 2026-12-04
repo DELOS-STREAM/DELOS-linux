@@ -1,10 +1,7 @@
 package com.limelight.binding.input.touch;
 
-import android.os.Handler;
-import android.os.Looper;
-
 import com.limelight.LimeLog;
-import com.limelight.nvstream.StreamConnection;
+import com.limelight.nvstream.input.MouseInput;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
 public class TrackpadContext implements TouchContext {
@@ -31,9 +28,9 @@ public class TrackpadContext implements TouchContext {
     private long lastMoveTime;
     private boolean isScrollTransitioning = false;
 
-    private final StreamConnection conn;
+    private final MouseInput conn;
     private final int actionIndex;
-    private final Handler handler;
+    private final TouchTimer handler;
 
     private boolean swapAxis = false;
     private float sensitivityX = 1;
@@ -52,14 +49,14 @@ public class TrackpadContext implements TouchContext {
     private static final int FLICK_VELOCITY_DECAY_TIMEOUT_MS = 50;
     private static final int SCROLL_TRANSITION_TIMEOUT_MS = 200;
 
-    public TrackpadContext(StreamConnection conn, int actionIndex) {
+    public TrackpadContext(MouseInput conn, int actionIndex, TouchTimer timer) {
         this.conn = conn;
         this.actionIndex = actionIndex;
-        this.handler = new Handler(Looper.getMainLooper());
+        this.handler = timer;
     }
 
-    public TrackpadContext(StreamConnection conn, int actionIndex, boolean swapAxis, int sensitivityX, int sensitivityY) {
-        this(conn, actionIndex);
+    public TrackpadContext(MouseInput conn, int actionIndex, TouchTimer timer, boolean swapAxis, int sensitivityX, int sensitivityY) {
+        this(conn, actionIndex, timer);
         this.swapAxis = swapAxis;
         this.sensitivityX = (float) sensitivityX / 100;
         this.sensitivityY = (float) sensitivityY / 100;
@@ -182,7 +179,7 @@ public class TrackpadContext implements TouchContext {
     public boolean touchDownEvent(int eventX, int eventY, long eventTime, boolean isNewFinger) {
         if (isFlicking) {
             isFlicking = false;
-            handler.removeCallbacksAndMessages(null);
+            handler.removeAll();
         }
 
         originalTouchX = lastTouchX = eventX;
@@ -252,7 +249,7 @@ public class TrackpadContext implements TouchContext {
         byte buttonIndex = getMouseButtonIndex();
 
         if (isDblClickPending) {
-            handler.removeCallbacksAndMessages(null);
+            handler.removeAll();
             conn.sendMouseButtonUp(buttonIndex);
             conn.sendMouseButtonDown(buttonIndex);
             conn.sendMouseButtonUp(buttonIndex);
@@ -260,7 +257,7 @@ public class TrackpadContext implements TouchContext {
             confirmedDrag = false;
         }
         else if (confirmedDrag) {
-            handler.removeCallbacksAndMessages(null);
+            handler.removeAll();
 
             double speed = Math.sqrt(velocityX * velocityX + velocityY * velocityY);
             if (speed > FLICK_THRESHOLD) {
@@ -275,7 +272,7 @@ public class TrackpadContext implements TouchContext {
             conn.sendMouseButtonDown(buttonIndex);
             isClickPending = true;
 
-            handler.removeCallbacksAndMessages(null);
+            handler.removeAll();
             handler.postDelayed(() -> {
                 if (isClickPending) {
                     conn.sendMouseButtonUp(buttonIndex);
@@ -417,7 +414,7 @@ public class TrackpadContext implements TouchContext {
 
         if (isFlicking) {
             isFlicking = false;
-            handler.removeCallbacksAndMessages(null);
+            handler.removeAll();
         }
 
         if (confirmedDrag) {

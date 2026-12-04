@@ -111,6 +111,15 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     abstract val isLocalMouseCursorVisible: Boolean
     abstract fun toggleMouseLocalCursor()
 
+    /**
+     * The touchscreen's mode (Android: MouseModeController): whether the menu offers it (the device has a touch screen), the
+     * active mode (mouse_mode_list: 0 multi-touch, 1 mouse, 2 trackpad natural, 3 trackpad gaming, 4 touch disabled, 5 mouse with
+     * swapped buttons) and switching it, which applies at once and is kept as the touchscreen mode for later streams.
+     */
+    abstract val mouseModeAvailable: Boolean
+    abstract val activeMouseMode: Int
+    abstract fun setStreamMouseMode(mode: Int)
+
     /** Applies a controller rumble strength in percent to the running stream. */
     abstract fun setControllerRumbleIntensity(percent: Int)
 

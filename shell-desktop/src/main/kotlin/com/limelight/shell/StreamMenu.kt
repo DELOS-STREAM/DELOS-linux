@@ -51,8 +51,8 @@ import java.io.FileNotFoundException
  * [StreamMenuRoot] over the stream, as an overlay of its [StreamSession], with the same shortcut, key and pad handling and the same
  * answers to the menu's rows where the desktop stream has them. While it is open the stream behind it is blurred
  * ([StreamSession.videoBlur]) and the host gives every key and pad motion to [onExternalKey] / [onExternalMotion] (the menu then owns
- * them, as its focused window does on Android). What only an Android device has (the upscaler, frame generation, touch controls, the
- * screen's brightness, PlayStation streams, Android's pointer modes) is not offered: the menu hides those rows itself.
+ * them, as its focused window does on Android). What only an Android device has (the upscaler, frame generation, the on-screen
+ * controls, touch sensitivity and zoom, the screen's brightness, PlayStation streams) is not offered: the menu hides those rows itself.
  */
 class StreamMenu(private val game: StreamSession) {
     /**
@@ -240,7 +240,10 @@ class StreamMenu(private val game: StreamSession) {
 
         override val gameName: String = game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
 
-        /** The desktop has no touchscreen controls in its stream: the on-screen controls, touch sensitivity and zoom rows are not offered. */
+        /**
+         * The on-screen controls, touch sensitivity and zoom rows are not offered: the desktop stream has none of them (Android's
+         * VirtualController and pan-and-zoom are Android views). The touchscreen mode is ([allowChangeMouseMode]).
+         */
         override val touchscreen = false
 
         /** A desktop window cannot set the screen's brightness (as a TV's panel ignores a window's). */
@@ -325,6 +328,13 @@ class StreamMenu(private val game: StreamSession) {
         }
         override val videoScaleMode: PreferenceConfiguration.ScaleMode get() = prefs.videoScaleMode
 
+        // The touchscreen modes (Android: MouseModeController), offered where the computer has a touch screen, all of Android's
+        override val allowChangeMouseMode get() = game.mouseModeAvailable
+        override val mouseMode get() = game.activeMouseMode
+        override fun mouseModes(): List<SettingChoice> =
+            com.limelight.shell.settings.SettingsCatalog(game).all.first { it.key == "mouse_mode_list" }.choices
+        override fun setMouseMode(mode: Int) = game.setStreamMouseMode(mode)
+
         // Gyro smoothing: the pads' motion is forwarded through SDL (DELOS for Linux), so the row works as on Android 13; the pad
         // thread reads the volatile prefs.gyroSmoothing at every sample
         override val gyroSmoothingAvailable get() = gyroSmoothingShown(com.limelight.shell.settings.gamepadSensorSdk, false)
@@ -337,11 +347,6 @@ class StreamMenu(private val game: StreamSession) {
             keepSetting(mapOf("seekbar_gyro_smoothing" to prefs.gyroSmoothing))
         }
 
-        // Android's pointer modes (touchscreen as trackpad, direct touch, ...) do not exist on the desktop: the row is not offered
-        override val allowChangeMouseMode get() = false
-        override val mouseMode get() = 0
-        override fun mouseModes(): List<SettingChoice> = emptyList()
-        override fun setMouseMode(mode: Int) = Unit
         override val localMouseCursorVisible get() = game.isLocalMouseCursorVisible
         override fun toggleLocalMouseCursor() {
             game.toggleMouseLocalCursor()

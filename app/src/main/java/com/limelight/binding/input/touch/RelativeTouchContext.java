@@ -1,10 +1,6 @@
 package com.limelight.binding.input.touch;
 
-import android.os.Handler;
-import android.os.Looper;
-import android.view.View;
-
-import com.limelight.nvstream.StreamConnection;
+import com.limelight.nvstream.input.MouseInput;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
 
@@ -23,13 +19,13 @@ public class RelativeTouchContext implements TouchContext {
     private int pointerCount;
     private int maxPointerCountInGesture;
 
-    private final StreamConnection conn;
+    private final MouseInput conn;
     private final int actionIndex;
     private final int referenceWidth;
     private final int referenceHeight;
-    private final View targetView;
+    private final TouchArea targetView;
     private final PreferenceConfiguration prefConfig;
-    private final Handler handler;
+    private final TouchTimer handler;
 
     private final Runnable dragTimerRunnable = new Runnable() {
         @Override
@@ -91,9 +87,9 @@ public class RelativeTouchContext implements TouchContext {
 
     private static final int SCROLL_SPEED_FACTOR = 5;
 
-    public RelativeTouchContext(StreamConnection conn, int actionIndex,
+    public RelativeTouchContext(MouseInput conn, int actionIndex,
                                 int referenceWidth, int referenceHeight,
-                                View view, PreferenceConfiguration prefConfig)
+                                TouchArea view, PreferenceConfiguration prefConfig, TouchTimer timer)
     {
         this.conn = conn;
         this.actionIndex = actionIndex;
@@ -101,7 +97,7 @@ public class RelativeTouchContext implements TouchContext {
         this.referenceHeight = referenceHeight;
         this.targetView = view;
         this.prefConfig = prefConfig;
-        this.handler = new Handler(Looper.getMainLooper());
+        this.handler = timer;
     }
 
     @Override

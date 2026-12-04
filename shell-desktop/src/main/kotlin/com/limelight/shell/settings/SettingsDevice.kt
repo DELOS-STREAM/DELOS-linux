@@ -50,6 +50,31 @@ object DesktopDecoders {
 /** The platform's API level: 0 on DELOS for Linux, so the rows of Android-only features (by API level) stay hidden. */
 internal val platformSdk: Int get() = 0
 
+/**
+ * Rows whose feature DELOS for Linux has not ported though the computer has what they need (a touch screen), hidden through
+ * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse), drag and drop on it, the touch
+ * sensitivity of direct touches, the touch-driven zoom and the on-screen controls (Android's VirtualController is a tree of Android
+ * views, which the desktop window cannot host). The touchscreen modes, the trackpad mode's sensitivity and the multi-finger
+ * gestures are ported, so their rows stay.
+ */
+internal val platformUnportedKeys: Set<String> = setOf(
+    "seekbar_trackpad_sensitivity_x",
+    "seekbar_trackpad_sensitivity_y",
+    "checkbox_trackpad_swap_axis",
+    "checkbox_trackpad_drag_drop_vibration",
+    "seekbar_trackpad_drag_drop_threshold",
+    "checkbox_enable_touch_sensitivity",
+    "checkbox_enable_global_touch_sensitivity",
+    "checkbox_enable_touch_sensitivity_rotation_auto",
+    "seekbar_touch_sensitivity_opacity_x",
+    "seekbar_touch_sensitivity_opacity_y",
+    "checkbox_remember_zoom_pan",
+    OscOpacity.KEY,
+)
+
+/** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */
+internal val platformUnportedCategories: Set<String> = TouchOnlySettings.CATEGORIES
+
 /** The API level that decides the external gamepad's motion rows: SDL forwards a pad's gyroscope and accelerometer, as Android 13 does. */
 internal val gamepadSensorSdk: Int get() = 33
 

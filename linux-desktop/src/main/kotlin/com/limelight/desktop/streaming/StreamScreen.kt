@@ -70,9 +70,9 @@ internal fun StreamScreen(stream: NativeStream) {
 }
 
 /**
- * The video and its pointer: what the mouse and a finger do over it goes to the PC ([StreamInput]): absolute positions on the
- * picture, or relative motion while the mouse is captured (the pointer is warped back to the middle and hidden); a finger is the
- * left button where it touches.
+ * The video and its pointer: what the mouse and a finger do over it goes to the PC ([StreamInput]): the mouse as absolute positions
+ * on the picture, or relative motion while it is captured (the pointer is warped back to the middle and hidden); the fingers as the
+ * touchscreen mode takes them ([StreamTouch]).
  */
 @Composable
 private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
@@ -95,16 +95,29 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                     val change = event.changes.firstOrNull() ?: continue
                     val current = renderer.frame.value
                     val awt = event.nativeEvent as? MouseEvent
-                    val touch = change.type == PointerType.Touch
-                    // The swipe up that opens the menu sees a finger first (DelosStreamActivity.dispatchTouchEvent); what it takes stays here
-                    val swipeKind = when (event.type) {
-                        PointerEventType.Press -> StreamTouchSwipe.Kind.PRESS
-                        PointerEventType.Move -> StreamTouchSwipe.Kind.MOVE
-                        PointerEventType.Release -> StreamTouchSwipe.Kind.RELEASE
-                        else -> null
-                    }
-                    if (touch && swipeKind != null &&
-                        input.touch(swipeKind, event.changes.count { it.pressed }, change.position.x, change.position.y, size.height, density)) {
+                    if (change.type == PointerType.Touch) {
+                        if (event.type == PointerEventType.Press) input.pressSeen(touch = true)
+                        // The finger that went down or up: with two fingers down, the second one's release is not the first one's
+                        val finger = event.changes.firstOrNull { it.pressed != it.previousPressed } ?: change
+                        // The swipe up that opens the menu sees a finger first (DelosStreamActivity.dispatchTouchEvent); what it takes stays here
+                        val swipeKind = when (event.type) {
+                            PointerEventType.Press -> StreamTouchSwipe.Kind.PRESS
+                            PointerEventType.Move -> StreamTouchSwipe.Kind.MOVE
+                            PointerEventType.Release -> StreamTouchSwipe.Kind.RELEASE
+                            else -> null
+                        }
+                        val swiped = swipeKind != null &&
+                            input.touch(swipeKind, event.changes.count { it.pressed }, finger.position.x, finger.position.y, size.height, density)
+                        val area = current?.let { VideoPointerMapper.area(size.width.toFloat(), size.height.toFloat(), it.width, it.height, mode) }
+                        if (!swiped && area != null) {
+                            val contacts = event.changes.map {
+                                StreamTouch.Contact((it.id.value and 0xFFFF_FFFFL).toInt(), it.position.x, it.position.y, it.pressed,
+                                    it.previousPressed, it.pressure)
+                            }
+                            StreamTouch.event(contacts, area.left, area.top)?.let { touch ->
+                                input.finger(touch.action, touch.fingers, touch.index, finger.uptimeMillis, area)
+                            }
+                        }
                         event.changes.forEach { it.consume() }
                         continue
                     }
@@ -114,14 +127,12 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                             -VideoPointerMapper.wheelRotationToMoonlight(change.scrollDelta.x.toDouble()))
                         PointerEventType.Press, PointerEventType.Release -> {
                             val down = event.type == PointerEventType.Press
-                            if (touch) {
-                                if (down && current != null) input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
-                                input.button(StreamInput.BUTTON_LEFT, down)
-                            } else awt?.let { moonlightButton(it.button) }?.let { input.button(it, down) }
+                            if (down) input.pressSeen(touch = false)
+                            awt?.let { moonlightButton(it.button) }?.let { input.button(it, down) }
                         }
                         PointerEventType.Move, PointerEventType.Enter -> when {
                             current == null -> Unit
-                            input.captured && !touch && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
+                            input.captured && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
                             else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
                         }
                     }

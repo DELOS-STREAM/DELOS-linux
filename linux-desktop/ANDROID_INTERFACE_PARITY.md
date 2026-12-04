@@ -37,6 +37,19 @@ an Android SDK dependency in the desktop build.
   Devices and About categories. Only Linux capabilities that currently exist
   are exposed as controls; provider and device features still missing on Linux
   are described as unavailable rather than represented by fake settings.
+- The touch screen over a stream follows Android's touchscreen modes with
+  Android's own touch contexts (`streaming/StreamTouch.kt`): multi-touch sends
+  real touches to the PC (the mouse where the PC takes none), the mouse modes
+  make a long press a right click and a second finger scroll, the trackpad
+  modes move the mouse, and 3, 4 and 5 fingers tapped together open the
+  keyboard, the Full keyboard and the stream menu. The stream menu offers the
+  mode where a touch screen is registered, and Settings find the touch screen
+  by the same rule as the input (the Steam Deck's FTS3528 included).
+- The on-screen controls are not offered: Android's VirtualController is a tree
+  of Android views the desktop window cannot host. Their rows, the touchpad's
+  trackpad settings, the touch sensitivity of direct touches and the zoom
+  memory are hidden through `SettingsCapabilities.hidden`
+  (`platformUnportedKeys`) until they are ported.
 
 ## Remaining parity work
 
