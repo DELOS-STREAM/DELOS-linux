@@ -103,7 +103,7 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
             source["list_pyrowave_chroma"] == "444",
         )
         "seekbar_metered_bitrate_kbps" -> 0
-        "checkbox_gamepad_motion_sensors" -> platformSdk != 31 && (spec.default as? Boolean ?: true)
+        "checkbox_gamepad_motion_sensors" -> gamepadSensorSdk != 31 && (spec.default as? Boolean ?: true)
         else -> spec.default
     }
 

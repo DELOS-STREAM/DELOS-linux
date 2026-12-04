@@ -38,4 +38,12 @@ class SettingsDeviceTest {
     fun `no kernel directory gives nothing`() {
         assertEquals(emptyList(), panelSizes(File("/nonexistent-drm")))
     }
+
+    @Test
+    fun `the pads' motion rows show on the desktop and default on`() {
+        // SDL forwards a pad's gyroscope: the gamepad sensor and Gyro smoothing rows show without device sensors
+        val hidden = SettingsCapabilities.motionHiddenKeys(gamepadSensorSdk, hasDeviceSensors = false)
+        assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), hidden)
+        assertEquals(true, gyroSourceEnabled(gamepadSensorSdk, emptyMap<String, Any>()))
+    }
 }

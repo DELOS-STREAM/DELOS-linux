@@ -325,6 +325,18 @@ class StreamMenu(private val game: StreamSession) {
         }
         override val videoScaleMode: PreferenceConfiguration.ScaleMode get() = prefs.videoScaleMode
 
+        // Gyro smoothing: the pads' motion is forwarded through SDL (DELOS for Linux), so the row works as on Android 13; the pad
+        // thread reads the volatile prefs.gyroSmoothing at every sample
+        override val gyroSmoothingAvailable get() = gyroSmoothingShown(com.limelight.shell.settings.gamepadSensorSdk, false)
+        override val gyroSmoothingEnabled get() = com.limelight.shell.settings.gyroSourceEnabled(com.limelight.shell.settings.gamepadSensorSdk,
+            mapOf("checkbox_gamepad_motion_sensors" to prefs.gamepadMotionSensors,
+                "checkbox_gamepad_motion_fallback" to prefs.gamepadMotionSensorsFallbackToDevice))
+        override val gyroSmoothing get() = prefs.gyroSmoothing
+        override fun setGyroSmoothing(percent: Int) {
+            prefs.gyroSmoothing = percent.coerceIn(0, 100)
+            keepSetting(mapOf("seekbar_gyro_smoothing" to prefs.gyroSmoothing))
+        }
+
         // Android's pointer modes (touchscreen as trackpad, direct touch, ...) do not exist on the desktop: the row is not offered
         override val allowChangeMouseMode get() = false
         override val mouseMode get() = 0

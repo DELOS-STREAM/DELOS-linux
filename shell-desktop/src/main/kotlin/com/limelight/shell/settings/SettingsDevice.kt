@@ -50,6 +50,9 @@ object DesktopDecoders {
 /** The platform's API level: 0 on DELOS for Linux, so the rows of Android-only features (by API level) stay hidden. */
 internal val platformSdk: Int get() = 0
 
+/** The API level that decides the external gamepad's motion rows: SDL forwards a pad's gyroscope and accelerometer, as Android 13 does. */
+internal val gamepadSensorSdk: Int get() = 33
+
 /** The widths [DeviceFacts.decoderWidths] checks. */
 val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 

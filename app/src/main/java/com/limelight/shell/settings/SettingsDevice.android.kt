@@ -49,6 +49,9 @@ data class DeviceFacts(
 /** The platform's API level: Android's SDK_INT. */
 internal val platformSdk: Int get() = Build.VERSION.SDK_INT
 
+/** The API level that decides the external gamepad's motion rows: Android forwards a gamepad's sensors from Android 12 (31). */
+internal val gamepadSensorSdk: Int get() = Build.VERSION.SDK_INT
+
 /** The widths [DeviceFacts.decoderWidths] checks. */
 val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 

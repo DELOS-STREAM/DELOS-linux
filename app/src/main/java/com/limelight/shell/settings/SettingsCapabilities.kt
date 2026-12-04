@@ -125,7 +125,7 @@ data class SettingsCapabilities(
             }
             if (tv) hidden += "list_frame_generation"
             if (device.shield) hidden += "checkbox_absolute_mouse_mode"
-            hidden += motionHiddenKeys(device.sdk, device.deviceSensors)
+            hidden += motionHiddenKeys(gamepadSensorSdk, device.deviceSensors)
             if (!device.usbHost) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device")
             if (!device.pictureInPicture || device.fireOs) hidden += "checkbox_enable_pip"
             if (!device.vibrator) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel")
