@@ -240,7 +240,8 @@ tasks.register<JavaExec>("windowPacingSmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "com.limelight.desktop.streaming.WindowPacingSmokeKt"
     args(providers.gradleProperty("smokeSeconds").getOrElse("10"), providers.gradleProperty("smokeDecoder").getOrElse("hardware"),
-        providers.gradleProperty("smokeFps").getOrElse("90"), providers.gradleProperty("smokeJitterMs").getOrElse("0"))
+        providers.gradleProperty("smokeFps").getOrElse("90"), providers.gradleProperty("smokeJitterMs").getOrElse("0"),
+        providers.gradleProperty("smokeAnimate").getOrElse("still"))
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
     providers.gradleProperty("smokeJvmArgs").orNull?.let { jvmArgs(it.split(' ')) }
 }

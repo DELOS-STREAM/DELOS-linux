@@ -3,6 +3,7 @@ package com.limelight.desktop
 
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
+import com.limelight.desktop.nativeapi.WindowFramePacer
 import com.limelight.desktop.nativeapi.Yuv420Slot
 import com.limelight.desktop.nativeapi.YuvColour
 import org.junit.Assert.assertArrayEquals
@@ -84,6 +85,41 @@ class FfmpegVideoRendererTest {
         } finally {
             renderer.cleanupVideo()
         }
+    }
+
+    @Test fun aPacerWaitingForAFrameWakesWhenOneArrivesAndOtherwiseAtItsDeadline() {
+        val renderer = FfmpegVideoRenderer("await-test")
+        try {
+            renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 320, 180, 90)
+            renderer.startVideo()
+            val start = System.nanoTime()
+            assertFalse(renderer.awaitFrame(start + 20_000_000L))
+            assertTrue("the wait lasts until its deadline", System.nanoTime() - start >= 20_000_000L)
+            val presenter = Thread {
+                Thread.sleep(30)
+                renderer.onVideoFramePresented(0, 320, 180, 1, 0, false, 1, false)
+            }.apply { start() }
+            val waited = System.nanoTime()
+            assertTrue(renderer.awaitFrame(waited + 10_000_000_000L))
+            assertTrue("the frame ends the wait, not the deadline", System.nanoTime() - waited < 5_000_000_000L)
+            presenter.join()
+        } finally {
+            renderer.cleanupVideo()
+        }
+    }
+
+    @Test fun aFrameWithoutNewVideoWaitsUntilShortlyBeforeTheEndOfTheNextRefreshOrOneRefresh() {
+        val period = 11_111_111L
+        val slack = WindowFramePacer.SLACK_NANOS
+        // vblanks at 1 ms + k periods
+        val nextVBlank = { time: Long -> 1_000_000L + ((time - 1_000_000L) / period + 1) * period }
+        // A frame began at 2 ms: its refresh gets no second one, the next refresh's frame may wait until 3 ms before its end
+        assertEquals(1_000_000L + 2 * period - slack, WindowFramePacer.deadline(2_000_000L, period, slack, nextVBlank))
+        // A frame without video drawn at its deadline: the next one a refresh later, so an animation alone draws once a refresh
+        val atDeadline = 1_000_000L + period - slack
+        assertEquals(atDeadline + period, WindowFramePacer.deadline(atDeadline, period, slack, nextVBlank))
+        // Without vblank times: one refresh after the last frame
+        assertEquals(2_000_000L + period, WindowFramePacer.deadline(2_000_000L, period, slack) { 0L })
     }
 
     @Test fun yuvColourFollowsThePicturesMatrixAndRange() {

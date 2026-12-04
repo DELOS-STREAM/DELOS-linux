@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.IntSize
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.PresentedVideoFrame
+import com.limelight.desktop.nativeapi.WindowFramePacer
 import com.limelight.preferences.PreferenceConfiguration
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Rect
@@ -121,15 +122,20 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
 }
 
 /**
- * The decoded frames: each new frame invalidates only this layer's drawing and is drawn at the window's next frame, the newest one
- * winning ([FfmpegVideoRenderer.publish]). [mode] is the video scale mode.
+ * The decoded frames: each new frame invalidates only this layer's drawing and is drawn as soon as the window can, the newest one
+ * winning ([FfmpegVideoRenderer.publish]); [WindowFramePacer] keeps the window from waiting for vsync meanwhile, so that is at once.
+ * [mode] is the video scale mode.
  */
 @Composable
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
     val frame = renderer.frame.collectAsState()
+    val pacer = remember(renderer) {
+        WindowFramePacer(renderer) { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=${renderer.sessionId}] $it") }
+    }
     DisposableEffect(renderer) {
         renderer.attachComposeSurface()
         onDispose {
+            pacer.detach()
             renderer.logRenderCounters()
             renderer.releaseGpuImages()
             renderer.detachComposeSurface()
@@ -138,6 +144,8 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
     Spacer(modifier.drawBehind {
         frame.value // a new frame redraws this layer
         val current = renderer.frame.value ?: return@drawBehind // the newest one, even if the state has not caught up with it yet
+        // The window draws the stream now: from here its frames are paced for it
+        pacer.attach()
         drawFrame(renderer, current, mode)
     })
 }

@@ -7,6 +7,7 @@ import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import javax.swing.SwingUtilities
 import javax.swing.Timer
+import kotlin.concurrent.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.BackendTexture
@@ -102,6 +103,9 @@ class FfmpegVideoRenderer(
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
+    /** Signalled when a frame is published, for a pacer waiting in [awaitFrame]. */
+    private val arrival = java.util.concurrent.locks.ReentrantLock()
+    private val arrived = arrival.newCondition()
     private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
@@ -361,15 +365,27 @@ class FfmpegVideoRenderer(
 
     /**
      * Makes [frame] the one the window draws next. A frame that was not drawn yet gives way to it (the newest frame wins at each draw,
-     * as Moonlight Qt draws the newest decoded frame; [recordComposeDraw] counts the ones that went undrawn).
+     * as Moonlight Qt draws the newest decoded frame; [recordComposeDraw] counts the ones that went undrawn), and a pacer waiting in
+     * [awaitFrame] wakes.
      */
     @Synchronized
     private fun publish(frame: PresentedVideoFrame) {
         mutableFrame.value = frame
+        arrival.withLock { arrived.signalAll() }
     }
 
     /** A frame newer than the last drawn one is there. */
     val hasUndrawnFrame: Boolean get() = mutableFrame.value.let { it != null && it.presentationId > lastDrawnPresentation.get() }
+
+    /** Waits until [hasUndrawnFrame] or until [deadlineNanos] (System.nanoTime); returns [hasUndrawnFrame]. */
+    fun awaitFrame(deadlineNanos: Long): Boolean = arrival.withLock {
+        while (!hasUndrawnFrame) {
+            val left = deadlineNanos - System.nanoTime()
+            if (left <= 0L) return@withLock false
+            arrived.awaitNanos(left)
+        }
+        true
+    }
 
     /** [frame] was drawn; its draw began at [drawStartNanos] (System.nanoTime). */
     fun recordComposeDraw(frame: PresentedVideoFrame, drawStartNanos: Long = System.nanoTime()) {

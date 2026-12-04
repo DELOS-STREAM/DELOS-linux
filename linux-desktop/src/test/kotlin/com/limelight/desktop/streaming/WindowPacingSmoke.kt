@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -37,6 +44,9 @@ fun main(args: Array<String>) {
     val hardware = args.getOrNull(1) != "software"
     FPS = args.getOrNull(2)?.toIntOrNull() ?: 90
     val jitterNanos = ((args.getOrNull(3)?.toDoubleOrNull() ?: 0.0) * 1e6).toLong()
+    // `animate`: a never-ending animation over the video (as the menu's or a toast's), whose frames the pacing must keep to the refresh
+    val animate = args.getOrNull(4) == "animate"
+    val overlayDraws = ConcurrentLinkedQueue<Long>()
     val directory = Files.createTempDirectory("delos-window-pacing")
     val sample = directory.resolve("clip.h264")
     val process = ProcessBuilder(
@@ -62,6 +72,13 @@ fun main(args: Array<String>) {
     application {
         Window(onCloseRequest = ::exitApplication, title = "DELOS pacing smoke", state = rememberWindowState(width = WIDTH.dp, height = HEIGHT.dp)) {
             StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
+            if (animate) {
+                val angle by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1000)))
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {
+                    overlayDraws += System.nanoTime()
+                    rotate(angle) { drawRect(androidx.compose.ui.graphics.Color.White, topLeft = center, size = androidx.compose.ui.geometry.Size(80f, 8f)) }
+                })
+            }
             LaunchedEffect(Unit) { try {
                 delay(500)
                 val refresh = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
@@ -95,10 +112,19 @@ fun main(args: Array<String>) {
                 }
                 probing.set(false)
                 prober.join()
-                delay(300)
+                val videoEnd = System.nanoTime()
+                // Without video: the animation alone, at most once a refresh
+                delay(if (animate) 2000 else 300)
                 vblank?.stop()
                 recorder?.join(100)
                 println(report(renderer, submitted, refresh, draws.toList(), vblanks.toList(), vblank?.periodNanos ?: 0L, probes.toList()))
+                if (animate) {
+                    val all = overlayDraws.toList()
+                    val first = draws.firstOrNull()?.get(1) ?: videoEnd
+                    val during = all.count { it in first..videoEnd } / ((videoEnd - first) / 1e9)
+                    val after = all.count { it > videoEnd + 200_000_000L } / 1.8
+                    println(String.format(Locale.US, "  animation frames/s: %.1f with video, %.1f without video", during, after))
+                }
             } finally {
                 exitApplication()
             } }

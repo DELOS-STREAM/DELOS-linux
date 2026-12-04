@@ -36,13 +36,13 @@ internal object SkikoGlContext {
     fun windowRenderApi(): String? =
         Window.getWindows().asSequence().filter { it.isShowing }.flatMap { layers(it) }.firstOrNull()?.renderApi?.name
 
-    private fun layers(component: Component): Sequence<SkiaLayer> = sequence {
+    fun layers(component: Component): Sequence<SkiaLayer> = sequence {
         if (component is SkiaLayer) yield(component)
         if (component is Container) for (child in component.components) yieldAll(layers(child))
     }
 
     /** The OpenGL renderers reachable from [layer] through Skiko's own objects. */
-    private fun openGlRenderers(layer: SkiaLayer): Sequence<Any> {
+    fun openGlRenderers(layer: SkiaLayer): Sequence<Any> {
         val found = mutableListOf<Any>()
         val seen = IdentityHashMap<Any, Unit>()
         var level = listOf<Any>(layer)
@@ -68,7 +68,7 @@ internal object SkikoGlContext {
         generateSequence(type) { it.superclass }.any { it.name == "$SKIKO.renderer.AbstractOpenGLRenderer" }
 
     /** [holder]'s instance fields that hold objects or longs, made readable. */
-    private fun fieldsOf(holder: Any): Sequence<Field> = generateSequence(holder.javaClass) { it.superclass }
+    fun fieldsOf(holder: Any): Sequence<Field> = generateSequence(holder.javaClass) { it.superclass }
         .flatMap { it.declaredFields.asSequence() }
         .filter { !Modifier.isStatic(it.modifiers) && (!it.type.isPrimitive || it.type == java.lang.Long.TYPE) }
         .filter { runCatching { it.isAccessible = true }.isSuccess }

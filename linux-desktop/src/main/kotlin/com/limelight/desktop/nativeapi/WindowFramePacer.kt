@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.nativeapi
+
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skiko.SkiaLayer
+import org.jetbrains.skiko.SkiaLayerProperties
+import org.jetbrains.skiko.SkikoRenderDelegate
+import java.awt.Window
+
+/**
+ * The stream's frame pacing in the DELOS window, after Moonlight Qt's (`Pacer`, `pacer.cpp`): a decoded frame is drawn as soon as
+ * it arrives, the newest one wins, and the display's refresh is left to the compositor.
+ *
+ * Skiko swaps the window with vsync: on Linux the UI thread then blocks in the swap until the compositor has taken the frame,
+ * about 9 ms of each 11 ms refresh at 90 Hz (measured on the Steam Deck under KWin), and a frame decoded in that time waits for it.
+ * While the stream shows, the window swaps without waiting ([attach] gives its Skiko renderer vsync-off properties; Skiko then also
+ * skips its frame limiter), so the UI thread draws a frame the moment it is decoded and the compositor shows the newest frame at
+ * its refresh: the latch at the vsync is the compositor's. A frame the window draws without a new video frame (the menu's
+ * animation, the statistics) instead waits like Moonlight's pacer does at a vsync: for a decoded frame, or until [SLACK_NANOS]
+ * before the end of the refresh after the one the last frame began in (the kernel's vblank times, [DisplayVBlank]; a timer of one
+ * refresh where they cannot be read). So an animation draws with the video's frames while they come, and once a refresh without
+ * them. [detach] restores the window.
+ */
+class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val log: (String) -> Unit) {
+    private class Attachment(val layer: SkiaLayer, val delegate: SkikoRenderDelegate, val glRenderer: Any?, val properties: SkiaLayerProperties?)
+
+    private var attachments: List<Attachment> = emptyList()
+    private var vblank: DisplayVBlank? = null
+    private var periodNanos = 0L
+    private var lastFrameStart = 0L
+    private var tried = false
+
+    /** On the UI thread, while the window draws the stream; once (later calls do nothing). */
+    fun attach() {
+        if (tried) return
+        tried = true
+        // DELOS_VIDEO_PACING=skiko keeps Skiko's own vsync swap and frame limiter, for comparison
+        if ((System.getenv("DELOS_VIDEO_PACING") ?: System.getProperty("delos.video.pacing")) == "skiko") {
+            log("Frame pacing: Skiko's vsync swap and frame limiter (DELOS_VIDEO_PACING=skiko)")
+            return
+        }
+        val refresh = runCatching {
+            java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
+        }.getOrDefault(0).takeIf { it > 0 } ?: 60
+        periodNanos = 1_000_000_000L / refresh
+        val layers = Window.getWindows().filter { it.isShowing }.flatMap { SkikoGlContext.layers(it).toList() }
+        attachments = layers.mapNotNull { layer ->
+            val delegate = layer.renderDelegate ?: return@mapNotNull null
+            val glRenderer = SkikoGlContext.openGlRenderers(layer).firstOrNull { it.javaClass.name == LINUX_GL_RENDERER }
+            val properties = glRenderer?.let { swapWithoutVsync(it) }
+            layer.renderDelegate = PacedDelegate(delegate)
+            Attachment(layer, delegate, glRenderer, properties)
+        }
+        if (attachments.isEmpty()) return
+        vblank = DisplayVBlank.start(refresh)
+        val swapping = attachments.any { it.properties != null }
+        log("Frame pacing: ${if (swapping) "the window swaps without waiting for vsync while the stream shows (the compositor shows the newest frame at its refresh)" else "the window keeps Skiko's swap (no Linux OpenGL renderer found)"}; " +
+            "a frame without new video waits for one, at most until ${SLACK_NANOS / 1_000_000} ms before the end of the next refresh (${if (vblank != null) "the display's DRM vblank" else "a $refresh Hz timer"})")
+    }
+
+    /** On the UI thread, when the stream's video leaves the window. */
+    fun detach() {
+        for (attachment in attachments) {
+            if (attachment.layer.renderDelegate is PacedDelegate) attachment.layer.renderDelegate = attachment.delegate
+            if (attachment.glRenderer != null && attachment.properties != null) runCatching { propertiesField(attachment.glRenderer)?.set(attachment.glRenderer, attachment.properties) }
+        }
+        attachments = emptyList()
+        vblank?.stop()
+        vblank = null
+    }
+
+    /** Before the window records a frame: a frame with no new video waits for one, at most until the refresh's deadline. */
+    private fun beforeFrame(): Long {
+        val now = System.nanoTime()
+        if (!renderer.hasUndrawnFrame && lastFrameStart > 0L) {
+            val clock = vblank
+            val deadline = deadline(lastFrameStart, periodNanos, SLACK_NANOS) { if (clock != null && clock.alive) clock.nextAfter(it) else 0L }
+            if (deadline > now) renderer.awaitFrame(deadline)
+        }
+        return System.nanoTime().also { lastFrameStart = it }
+    }
+
+    private inner class PacedDelegate(private val delegate: SkikoRenderDelegate) : SkikoRenderDelegate {
+        override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
+            // The frame's time is when it really starts: an animation must not draw a moment it already left behind
+            delegate.onRender(canvas, width, height, beforeFrame())
+        }
+    }
+
+    companion object {
+        /** Moonlight Qt's TIMER_SLACK_MS: how long before the vblank a pacer's wait for a frame ends. */
+        const val SLACK_NANOS = 3_000_000L
+
+        private const val LINUX_GL_RENDERER = "org.jetbrains.skiko.renderer.LinuxOpenGLRenderer"
+
+        /**
+         * When a frame without new video may start at the latest, after a frame started at [lastStart]: [slack] before the end of the
+         * refresh after the one [lastStart] is in ([nextVBlankAfter], 0 when unknown), so a refresh with a frame gets no second one;
+         * else one [period] after [lastStart].
+         */
+        fun deadline(lastStart: Long, period: Long, slack: Long, nextVBlankAfter: (Long) -> Long): Long {
+            val vblank = nextVBlankAfter(lastStart)
+            return if (vblank > 0L) vblank + period - slack else lastStart + period
+        }
+
+        private fun propertiesField(glRenderer: Any) =
+            SkikoGlContext.fieldsOf(glRenderer).firstOrNull { it.type == SkiaLayerProperties::class.java }
+
+        /** Gives Skiko's Linux GL renderer properties without vsync; returns its own to restore, null when that is not possible. */
+        private fun swapWithoutVsync(glRenderer: Any): SkiaLayerProperties? = runCatching {
+            val field = propertiesField(glRenderer) ?: return null
+            val own = field.get(glRenderer) as SkiaLayerProperties
+            field.set(glRenderer, SkiaLayerProperties(
+                isVsyncEnabled = false,
+                isVsyncFramelimitFallbackEnabled = own.isVsyncFramelimitFallbackEnabled,
+                frameBuffering = own.frameBuffering,
+                renderApi = own.renderApi,
+                adapterPriority = own.adapterPriority,
+                gpuResourceCacheLimit = own.gpuResourceCacheLimit,
+            ))
+            own
+        }.getOrNull()
+    }
+}

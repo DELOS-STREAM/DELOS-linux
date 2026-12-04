@@ -174,12 +174,14 @@ class NativeStreamLinuxTest {
     /**
      * The decode-to-draw measurement of the in-window presentation: a 1280x800 clip at 90 fps (the Steam Deck OLED's screen) goes
      * through the stream's own video path (the native callbacks, FFmpeg, the renderer) at its frame rate, while a scene draws
-     * [StreamFrames] at a 90 Hz refresh as the window does, with a GPU (an offscreen GL context of the kind Skiko's windows use)
-     * when the machine has a display. It runs three times, once per route of the capability chain ([VideoPath]): VA-API frames kept
-     * on the GPU where the machine can, hardware frames through the CPU's 4:2:0 planes, and software decoding. Every decoded frame must become drawable, nearly every one must be drawn, and a frame must
-     * wait for its drawing no longer than about one refresh (no queue builds up).
+     * [StreamFrames] as the DELOS window does while a stream shows ([com.limelight.desktop.nativeapi.WindowFramePacer]): when a
+     * decoded frame arrives, else a refresh (90 Hz) after its last frame, with a GPU (an offscreen GL context of the kind Skiko's
+     * windows use) when the machine has a display. It runs three times, once per route of the capability chain ([VideoPath]):
+     * VA-API frames kept on the GPU where the machine can, hardware frames through the CPU's 4:2:0 planes, and software decoding.
+     * Every decoded frame must become drawable, nearly every one must be drawn, and a frame must wait for its drawing no longer
+     * than about one refresh (no queue builds up).
      */
-    @Test fun decodedFramesAreDrawnAtTheNextRefresh() {
+    @Test fun decodedFramesAreDrawnAsTheyArrive() {
         linux()
         val directory = Files.createTempDirectory("delos-pipeline-smoke")
         val gl = NativeVideoFrames.makeOffscreenGlCurrent()
@@ -215,7 +217,7 @@ class NativeStreamLinuxTest {
 
     private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val gpuFrames: Long, val waitP95Ms: Float, val line: String)
 
-    /** The clip through the video path into a scene drawn at [FPS] Hz, on [context]'s GPU when there is one (else Skia's CPU raster). */
+    /** The clip through the video path into a scene drawn as the window paces the stream, on [context]'s GPU when there is one (else Skia's CPU raster). */
     private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
         renderer.gpuContext = { context }
@@ -242,7 +244,6 @@ class NativeStreamLinuxTest {
             }
         }
         val refresh = 1_000_000_000L / FPS
-        var next = System.nanoTime()
         var drawTotal = 0L
         var draws = 0
         while (!done.get()) {
@@ -252,8 +253,7 @@ class NativeStreamLinuxTest {
             if (surface != null) context?.flushAndSubmit(surface, true)
             drawTotal += System.nanoTime() - before
             draws++
-            next += refresh
-            LockSupport.parkNanos(next - System.nanoTime())
+            renderer.awaitFrame(before + refresh)
         }
         feeder.join()
         val cpuPercent = cpu.sample() ?: -1.0
