@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.view.ViewConfiguration
+import com.limelight.shell.platform.ViewConfiguration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo

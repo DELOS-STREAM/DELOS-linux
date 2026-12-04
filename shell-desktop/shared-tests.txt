@@ -28,3 +28,6 @@ com/limelight/diag/DiagLogWriterTest.kt
 com/limelight/shell/data/PhoneKeyReceiverTest.kt
 com/limelight/shell/data/TrailerStillsTest.kt
 com/limelight/shell/settings/AppLanguageTest.kt
+com/limelight/shell/screens/HomeCompactLayoutTest.kt
+com/limelight/shell/screens/HomeStandardInfoTest.kt
+com/limelight/shell/ui/CircleRowFitTest.kt

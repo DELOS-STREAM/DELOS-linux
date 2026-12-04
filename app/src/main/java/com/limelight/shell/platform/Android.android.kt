@@ -29,3 +29,4 @@ typealias Process = android.os.Process
 
 /** The Compose local of the current [Activity] (null outside one). */
 val LocalActivity get() = androidx.activity.compose.LocalActivity
+typealias ViewConfiguration = android.view.ViewConfiguration

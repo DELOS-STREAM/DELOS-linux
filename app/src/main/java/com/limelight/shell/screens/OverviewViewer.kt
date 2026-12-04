@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.SystemClock
+import com.limelight.shell.platform.ViewConfiguration
 import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -133,7 +134,7 @@ internal fun OverviewViewer(
     val fit = remember(stage.stageWidth, stage.stageHeight) { Rect(0f, 0f, stage.stageWidth, stage.stageHeight) }
     // A horizontal scroll's step in pixels (a tilt-wheel notch; a trackpad sends fractions of it)
     val context = com.limelight.shell.platform.LocalContext.current
-    val scrollStep = remember(context) { horizontalScrollStep(context) }
+    val scrollStep = remember(context) { ViewConfiguration.get(context).scaledHorizontalScrollFactor }
     val shell = LocalShell.current
     val kind = ControllerGlyphs.kind
     val controls = input

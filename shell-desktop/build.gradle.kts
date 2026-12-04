@@ -48,6 +48,10 @@ val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
     from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
     from("../app/src/main/assets") { into("assets") }
 }
+// Stand-ins (src/standin/kotlin) for shared files whose real version needs most of the shell (Stage, Backdrop): they
+// keep the shared screens that use them building until the real files do. -PwholeShell (desktop_errors.py) builds
+// the whole shell with the real files instead.
+if (!project.hasProperty("wholeShell")) sourceSets.main { kotlin.srcDir("src/standin/kotlin") }
 // Twins whose shared counterparts do not build for the desktop yet (pending-twins.txt).
 sourceSets.main { kotlin.exclude(listed("pending-twins.txt")) }
 sourceSets.main {

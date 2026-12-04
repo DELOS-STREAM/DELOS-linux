@@ -108,3 +108,12 @@ com/limelight/shell/data/TrailerStills.kt
 com/limelight/shell/settings/AppLanguage.kt
 com/limelight/shell/ui/InputKinds.kt
 com/limelight/shell/ui/Type.kt
+com/limelight/shell/ui/Compact.kt
+com/limelight/shell/ui/CircleRowFit.kt
+com/limelight/shell/ui/FocusSpacing.kt
+com/limelight/shell/ui/Art.kt
+com/limelight/shell/screens/HomeCompactLayout.kt
+com/limelight/shell/screens/HomeStandardInfo.kt
+com/limelight/shell/ui/HeroGeometry.kt
+com/limelight/shell/screens/OverviewNav.kt
+com/limelight/shell/screens/OverviewFocus.kt
