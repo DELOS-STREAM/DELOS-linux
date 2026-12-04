@@ -242,16 +242,26 @@ internal class NativeStream(
         }
     }
 
+    /** The PC's rumble through the rumble feel and intensity, as Android's RumblePlayback ([PadRumble]). */
+    private val rumble = com.limelight.desktop.input.PadRumble(
+        profile = { if (prefConfig.rumbleTranslatorEnabled) prefConfig.rumbleProfile else com.limelight.utils.RumbleTranslator.ORIGINAL },
+        intensity = { prefConfig.controllerRumbleIntensity },
+        clock = com.limelight.shell.platform.SystemClock::uptimeMillis,
+        schedule = { delay, action -> RUMBLE_TIMER.schedule(action, delay, java.util.concurrent.TimeUnit.MILLISECONDS) },
+        motors = { number, low, high, left, right ->
+            SdlController.rumble(number, low, high, RUMBLE_MS)
+            SdlController.rumbleTriggers(number, left, right, RUMBLE_MS)
+        },
+    )
+
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return
-        val percent = prefConfig.controllerRumbleIntensity
-        SdlController.rumble(controllerNumber, lowFrequency * percent / 100, highFrequency * percent / 100, RUMBLE_MS)
+        rumble.rumble(controllerNumber, lowFrequency, highFrequency)
     }
 
     override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) {
         if (!prefConfig.enableRumble) return
-        val percent = prefConfig.controllerRumbleIntensity
-        SdlController.rumbleTriggers(controllerNumber, left * percent / 100, right * percent / 100, RUMBLE_MS)
+        rumble.triggers(controllerNumber, left, right)
     }
 
     // The host asks for a pad's motion (DelosStreamActivity.setMotionEventState → ControllerHandler.handleSetMotionEventState)
@@ -279,6 +289,7 @@ internal class NativeStream(
         connectedFlag = false
         logAbSummary()
         input.stop()
+        rumble.stop()
         val quit = quitOnStop
         val fetchClipboard = clipboardOnStop
         val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
@@ -577,6 +588,11 @@ internal class NativeStream(
 
         /** How long a rumble lasts unless the PC changes it (Moonlight Qt's SDL rumble duration). */
         const val RUMBLE_MS = 30_000
+
+        /** Times the rumble feel's kick, slew and pulse steps ([PadRumble]). */
+        private val RUMBLE_TIMER = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "DELOS rumble").apply { isDaemon = true }
+        }
 
         const val QUIT_ATTEMPTS = 12
 

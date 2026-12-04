@@ -135,10 +135,11 @@ object SdlController {
 
     /**
      * The pad settings for the next stream: [motion] ("Gamepad motion sensors": pads announce and forward their gyroscope and
-     * accelerometer) and [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts).
+     * accelerometer), [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts), the sticks' dead
+     * zone [deadzonePercent] and [flipFaceButtons] ("Swap face buttons").
      */
-    fun setPadOptions(motion: Boolean, touchpadAsMouse: Boolean) {
-        if (initialized) runCatching { nativeSetPadOptions(motion, touchpadAsMouse) }
+    fun setPadOptions(motion: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean) {
+        if (initialized) runCatching { nativeSetPadOptions(motion, touchpadAsMouse, deadzonePercent, flipFaceButtons) }
     }
 
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
@@ -213,7 +214,7 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
-    private external fun nativeSetPadOptions(motion: Boolean, touchpadAsMouse: Boolean)
+    private external fun nativeSetPadOptions(motion: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean)
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeControllerName(instance: Int): String

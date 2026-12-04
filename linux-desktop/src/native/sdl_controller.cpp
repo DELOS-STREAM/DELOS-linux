@@ -24,6 +24,12 @@ bool gamepadMotion = true;
 // Settings: "Touchpad as mouse" (PreferenceConfiguration.gamepadTouchpadAsMouse): a pad's touchpad moves the PC's mouse and its click
 // is also the left button, instead of touch contacts for the pad (ControllerHandler.tryHandleTouchpadEvent)
 bool touchpadAsMouse = false;
+// Settings: the stick dead zone as a share of the stick's travel (deadzonePercentage / 100; ControllerHandler.handleDeadZone)
+double stickDeadzone = 0.05;
+// Settings: "Swap face buttons" (flipFaceButtons): A and B, X and Y trade places for the PC (ControllerHandler.handleFlipFaceButtons)
+bool flipFaceButtons = false;
+// ControllerHandler.BATTERY_RECHECK_INTERVAL_MS: a pad's battery is read this often and sent when it changed
+constexpr int BATTERY_RECHECK_SECONDS = 120;
 // Touchpad as mouse: a full swipe across the touchpad moves the mouse this many pixels (half that up and down, the pad's shape)
 constexpr float TOUCHPAD_MOUSE_PIXELS = 1200.0f;
 constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
@@ -119,6 +125,10 @@ struct Pad {
     int mouseFinger = -1;
     float touchX = 0, touchY = 0, restX = 0, restY = 0;
     bool touchpadClick = false;
+    // The battery the PC was told of (LI_BATTERY_STATE_*, percentage; -1: nothing yet) and when it was last read
+    int batteryState = -1;
+    int batteryPercent = -1;
+    std::chrono::steady_clock::time_point batteryReadAt{};
 };
 std::vector<Pad> pads;
 
@@ -247,9 +257,17 @@ Uint8 normalizeTrigger(int value) {
 }
 
 short normalizeStick(int value, bool invert = false) {
-    if (std::abs(value) < 4096) value = 0;
     if (invert) value = -value;
     return static_cast<short>(std::clamp(value, -32767, 32767));
+}
+
+/**
+ * ControllerHandler.handleDeadZone on a stick's ([x], [y]): within the dead zone's radius the stick is at rest, outside it the value
+ * is not rescaled (the PC applies its own dead zone); without a dead zone a 1 % one still centres it.
+ */
+void applyDeadzone(short& x, short& y) {
+    const double magnitude = std::hypot(x / 32767.0, y / 32767.0);
+    if (magnitude <= (stickDeadzone > 0 ? stickDeadzone : 0.01)) x = y = 0;
 }
 
 int mapButtonState(Uint8 button, bool isDown) {
@@ -299,11 +317,46 @@ ControllerState readController(SDL_GameController* controller) {
     }
     state.leftTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     state.rightTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    if (flipFaceButtons) {
+        const int b = state.buttons;
+        state.buttons &= ~static_cast<int>(A_FLAG | B_FLAG | X_FLAG | Y_FLAG);
+        if (b & A_FLAG) state.buttons |= B_FLAG;
+        if (b & B_FLAG) state.buttons |= A_FLAG;
+        if (b & X_FLAG) state.buttons |= Y_FLAG;
+        if (b & Y_FLAG) state.buttons |= X_FLAG;
+    }
     state.leftX = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
     state.leftY = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTY, true);
     state.rightX = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX);
     state.rightY = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY, true);
+    applyDeadzone(state.leftX, state.leftY);
+    applyDeadzone(state.rightX, state.rightY);
     return state;
+}
+
+/** SDL's power level of [controller] as Moonlight's battery state and percentage (moonlight-qt's mapping); false when unknown. */
+bool batteryOf(SDL_GameController* controller, int& state, int& percent) {
+    switch (SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(controller))) {
+        case SDL_JOYSTICK_POWER_EMPTY: state = LI_BATTERY_STATE_DISCHARGING; percent = 5; return true;
+        case SDL_JOYSTICK_POWER_LOW: state = LI_BATTERY_STATE_DISCHARGING; percent = 20; return true;
+        case SDL_JOYSTICK_POWER_MEDIUM: state = LI_BATTERY_STATE_DISCHARGING; percent = 70; return true;
+        case SDL_JOYSTICK_POWER_FULL: state = LI_BATTERY_STATE_DISCHARGING; percent = 100; return true;
+        case SDL_JOYSTICK_POWER_WIRED: state = LI_BATTERY_STATE_CHARGING; percent = LI_BATTERY_PERCENTAGE_UNKNOWN; return true;
+        default: return false;
+    }
+}
+
+/** ControllerHandler.sendControllerBatteryPacket every [BATTERY_RECHECK_SECONDS]: the pad's battery, when it changed. */
+void reportBattery(Pad& pad) {
+    const auto now = std::chrono::steady_clock::now();
+    if (pad.batteryState >= 0 && now - pad.batteryReadAt < std::chrono::seconds(BATTERY_RECHECK_SECONDS)) return;
+    pad.batteryReadAt = now;
+    int state = 0, percent = 0;
+    if (!batteryOf(pad.controller, state, percent)) return;
+    if (state == pad.batteryState && percent == pad.batteryPercent) return;
+    pad.batteryState = state;
+    pad.batteryPercent = percent;
+    LiSendControllerBatteryEvent(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(state), static_cast<uint8_t>(percent));
 }
 
 /**
@@ -450,6 +503,8 @@ void announce(Pad& pad) {
     if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
     if (SDL_GameControllerGetNumTouchpads(controller) > 0) capabilities |= LI_CCAP_TOUCHPAD;
 #endif
+    int batteryState = 0, batteryPercent = 0;
+    if (batteryOf(controller, batteryState, batteryPercent)) capabilities |= LI_CCAP_BATTERY_STATE;
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
@@ -488,6 +543,7 @@ void forwardPads() {
         }
         announce(pad);
         if (!pad.announced) continue;
+        reportBattery(pad);
         ControllerState current = forwardedState(own, pad);
         // Touchpad as mouse: the touchpad's click is the left mouse button too (Android leaves it to its mouse handling)
         const bool click = touchpadAsMouse && !streamHeld && (own.buttons & TOUCHPAD_FLAG) != 0;
@@ -777,6 +833,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         pad.emulatingSpecial = false;
         pad.accelRateHz = pad.gyroRateHz = 0;
         pad.accelSentAt = pad.gyroSentAt = 0;
+        pad.batteryState = pad.batteryPercent = -1;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
         SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_ACCEL, SDL_FALSE);
         SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_GYRO, SDL_FALSE);
@@ -849,12 +906,16 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
     }
 }
 
-// "Gamepad motion sensors" and "Touchpad as mouse" for the next stream.
+// The pad settings for the next stream: "Gamepad motion sensors", "Touchpad as mouse", the stick dead zone in percent and "Swap face
+// buttons".
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean touchpadMouse) {
+Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean touchpadMouse,
+                                                                   jint deadzonePercent, jboolean flipFace) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     gamepadMotion = motion == JNI_TRUE;
     touchpadAsMouse = touchpadMouse == JNI_TRUE;
+    stickDeadzone = std::clamp(deadzonePercent, 0, 100) / 100.0;
+    flipFaceButtons = flipFace == JNI_TRUE;
 }
 
 // The motion samples queued since the last call (six floats each, see pendingMotion).
@@ -939,6 +1000,20 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     values.push_back(forwardedState(state, noGuide).buttons);
     state.buttons = PLAY_FLAG | BACK_FLAG;
     values.push_back(forwardedState(state, other).buttons);
+    // A 10 % dead zone: a stick at 3000 rests, one at 4000 (12 %) goes as it is; no dead zone keeps a 1 % one (300 rests)
+    const double savedDeadzone = stickDeadzone;
+    stickDeadzone = 0.10;
+    short x = 3000, y = 0;
+    applyDeadzone(x, y);
+    values.push_back(x);
+    x = 4000;
+    applyDeadzone(x, y);
+    values.push_back(x);
+    stickDeadzone = 0;
+    x = 300;
+    applyDeadzone(x, y);
+    values.push_back(x);
+    stickDeadzone = savedDeadzone;
     streamHeld = savedHeld;
     guideDown = savedGuide;
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));

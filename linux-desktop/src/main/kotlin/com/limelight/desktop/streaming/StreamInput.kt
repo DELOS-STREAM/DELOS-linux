@@ -59,6 +59,8 @@ internal class StreamInput(
     )
     private val swipe = StreamTouchSwipe()
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
+    /** "Right Alt as Meta" (StreamKeyHandler). */
+    private val rightAlt = com.limelight.desktop.input.RightAltAsMeta { stream.prefConfig.rightAltAsMeta }
 
     /** The mouse is captured: relative motion, no cursor (Android's pointer capture; Ctrl+Alt+Shift+Z switches). */
     var captured by mutableStateOf(false)
@@ -77,7 +79,7 @@ internal class StreamInput(
         captured = !prefs.absoluteMouseMode
         forwarding = true
         // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only with the setting on
-        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadTouchpadAsMouse)
+        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadTouchpadAsMouse, prefs.deadzonePercentage, prefs.flipFaceButtons)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         syncPad()
     }
@@ -167,7 +169,8 @@ internal class StreamInput(
         if (combos.onKey(event.keyCode, down, StreamKeyCombos.modifierMask(awt.keyCode))) return true
         val live = stream.liveConnection ?: return true
         val vk = WindowsKeyCode.fromAwt(awt.keyCode, awt.keyLocation) ?: return true
-        live.sendKey(vk, down, WindowsKeyCode.modifiers(awt.modifiersEx))
+        val (key, modifiers) = rightAlt.map(vk, down, WindowsKeyCode.modifiers(awt.modifiersEx))
+        live.sendKey(key, down, modifiers)
         return true
     }
 
@@ -255,8 +258,9 @@ internal class StreamInput(
         stream.liveConnection?.sendMouseMove(dx, dy)
     }
 
-    /** Moonlight's mouse button ([BUTTON_LEFT] ...) went down or up. */
+    /** Moonlight's mouse button ([BUTTON_LEFT] ...) went down or up; the side buttons only with "Mouse back and forward buttons" (StreamPointerHandler). */
     fun button(button: Int, down: Boolean) {
+        if ((button == BUTTON_X1 || button == BUTTON_X2) && !stream.prefConfig.mouseNavButtons) return
         val live = stream.liveConnection ?: return
         if (down) {
             if (!mouseToHost || !pressedButtons.add(button)) return
