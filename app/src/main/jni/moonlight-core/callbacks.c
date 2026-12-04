@@ -782,27 +782,29 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
         (*env)->GetByteArrayRegion(env, riAesKey, 0, sizeof(streamConfig.remoteInputAesKey), (jbyte*)streamConfig.remoteInputAesKey);
         (*env)->GetByteArrayRegion(env, riAesIv, 0, sizeof(streamConfig.remoteInputAesIv), (jbyte*)streamConfig.remoteInputAesIv);
 
+        // A pending exception (the arrays could not be read) is Java's on return: no stream starts with a partial key
         if (!(*env)->ExceptionCheck(env)) {
 #ifdef DELOS_LINUX_NATIVE
             ret = DelosLinuxStartConnection(&serverInfo, &streamConfig, videoCapabilities);
 #else
             BridgeVideoRendererCallbacks.capabilities = videoCapabilities;
 
-        // Enable all encryption features if the platform has fast AES support
-        if (hasFastAes()) {
-            streamConfig.encryptionFlags = ENCFLG_ALL;
-        }
+            // Enable all encryption features if the platform has fast AES support
+            if (hasFastAes()) {
+                streamConfig.encryptionFlags = ENCFLG_ALL;
+            }
 
-        ret = LiStartConnection(&serverInfo,
-                                &streamConfig,
-                                &BridgeConnListenerCallbacks,
-                                &BridgeVideoRendererCallbacks,
-                                &BridgeAudioRendererCallbacks,
-                                NULL, 0,
-                                NULL, 0);
+            ret = LiStartConnection(&serverInfo,
+                                    &streamConfig,
+                                    &BridgeConnListenerCallbacks,
+                                    &BridgeVideoRendererCallbacks,
+                                    &BridgeAudioRendererCallbacks,
+                                    NULL, 0,
+                                    NULL, 0);
 #endif
         }
-        // These arrays are copied by common-c during start, not retained.
+        // LiStartConnection copies the whole configuration (Connection.c, memcpy into StreamConfig): this stack copy of the
+        // remote input key and IV is not needed any more and is cleared, so it does not linger in freed stack memory
         volatile unsigned char* key = (volatile unsigned char*)streamConfig.remoteInputAesKey;
         volatile unsigned char* iv = (volatile unsigned char*)streamConfig.remoteInputAesIv;
         for (size_t i = 0; i < sizeof(streamConfig.remoteInputAesKey); ++i) {

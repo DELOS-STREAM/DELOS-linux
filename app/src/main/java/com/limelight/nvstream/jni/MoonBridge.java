@@ -142,8 +142,9 @@ public class MoonBridge {
     private static NvConnectionListener connectionListener;
 
     static {
-        // The Linux host loads the packaged adapter (and its common-c dependency)
-        // before using this class. Android retains its normal bundled-library load.
+        // DELOS for Linux loads its own bridge library (libdelos-core-bridge, built from these JNI sources with
+        // DELOS_LINUX_NATIVE) before using this class. Android's runtime also reports os.name "Linux", but its VM is
+        // "Dalvik" (ART keeps that name), so Android still loads its bundled moonlight-core as before.
         if (!"Linux".equals(System.getProperty("os.name")) || "Dalvik".equals(System.getProperty("java.vm.name"))) {
             System.loadLibrary("moonlight-core");
         }
