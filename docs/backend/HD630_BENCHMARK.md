@@ -22,7 +22,7 @@ or disconnect an active administrator to obtain a clean sample. A gated job may
 wait for a natural disconnect and invalidate its result if the client returns.
 
 Latest controls, invalid trials, unattended gate/status and limits:
-[physical-output evidence](../../PORTING.md#native-physical-output-benchmark-scope--2026-12-04).
+[physical-output evidence](../../PORTING.md#unattended-native-output-comparison--2026-12-04).
 The source scene must still be controlled for performance attribution; compositor
 mapping and decoder counters do not replace physical gameplay/input acceptance.
 

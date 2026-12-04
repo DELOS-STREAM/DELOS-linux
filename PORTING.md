@@ -1,5 +1,87 @@
 # DELOS native Linux port
 
+## Unattended native-output comparison — 2026-12-04
+
+User closed the RDP client. The prepared gate opened with zero established RDP
+clients and no running KRDP PipeWire capture node, without stopping/reconfiguring
+the server. Existing local experimental package source 39ade46eb and installed
+Moonlight 6.2.0 ran sequentially, each for over five minutes after readiness/first
+frame render setup. No build, install, source/GUI/native-worker change, push or
+publication. This is native physical-output data, separate from connected controls.
+
+Physical session 2 / wayland-1, sole enabled DP-1, 1920x1080 at 60 Hz, scale 1,
+DPMS on and screensaver unlocked. Both clients used fullscreen native Wayland,
+H264 at requested 1080p60 / 20000 kbps / stereo / VSync/frame pacing on / HDR off.
+Actual Intel iHD / VAAPI + EGL hardware path confirmed. Temporary
+`kde-inhibit --power --screenSaver` held the output awake only during the command;
+no saved power/display/RDP setting changed. Read-only KWin snapshots confirm each
+client fullscreen and unminimized on DP-1 at 0,0,1920x1080. This does not establish
+direct scanout, physical panel visibility, audio or controller behavior.
+
+The five-second guards remained valid throughout: DELOS 64 samples
+spanning 317.96s and Moonlight 63 samples spanning
+316.18s all had zero RDP clients, no active KRDP capture and an awake,
+unlocked unchanged output. Worker input capture (the API's captureActive=true)
+is distinct from inactive KRDP screen capture. KRDP itself remained available.
+
+| Client | After readiness | Native incoming FPS | Native decoded FPS | Native rendered FPS | Pacing discards |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DELOS package 39ade46eb | 316.52s | 21.85 FPS | 21.85 FPS | 21.81 FPS | 0.01% |
+| Installed Moonlight 6.2.0 | 316.70s | 21.66 FPS | 21.66 FPS | 21.66 FPS | 0.00% |
+
+Native values are completed global video-window rates. DELOS's independent
+299.785s telemetry window measured
+21.7923 decoded and
+21.7923 renderer-call returns/sec. Do not
+subtract cumulative counters to claim exact drops: clocks/windows differ, and a
+render-call return is not a physical presentation timestamp. Native pacing discard
+percentage is an actual pacer counter, despite the upstream label network jitter;
+it does not prove network jitter causation.
+
+| Client | Decode | Frame queue | Render call including VSync | Host latency min/max/average | Network loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DELOS | 0.43 ms | 0.61 ms | 2.89 ms | 2.8/223.8/3.8 ms | 0.00% |
+| Moonlight | 0.45 ms | 0.55 ms | 2.85 ms | 2.8/224.9/4.3 ms | 0.00% |
+
+Steady sampling: 15s settling then 300s observation; CPU 100%=one fully busy core.
+Separate RSS peaks are MiB and must not be summed as PSS. DRM figures are
+per-client engine counter deltas, not total GPU/frame time; KWin fdinfo unavailable.
+
+| Client | Native process CPU | KRDP CPU | KWin CPU | Native process peak RSS MiB | Video engine | Render engine |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DELOS | 7.18% | 0.00% | 10.71% | 247.26 | 5.63% | 2.65% |
+| Moonlight | 11.52% | 0.00% | 10.62% | 205.86 | 5.57% | 2.68% |
+
+DELOS Java supervisor CPU 0.99%, peak RSS 89.43 MiB.
+Full separate process/engine/RSS measurements remain in the sanitized private
+`/tmp/delos-native-physical-20261204/disconnected/summary.json`; raw native logs may
+contain session secrets and must not be shared. No decoder saturation is
+established by these samples, and the delivered source rate remains about 22 FPS.
+
+Both tests stopped intentionally and exited 0. DELOS API returned CANCELLED with
+no failures, preserving normal disconnect semantics; its process owner survived
+all 252 post-60s observations. Private session material was
+reaped. The transient runner and KDE inhibitors released after completion; KRDP
+server availability was preserved, so the administrator may reconnect normally.
+
+Connected controls stay in the following dated entry. Their original ~10 rendered
+FPS / ~52% pacing-discard measurements did not record physical DPMS throughout.
+Later DPMS-off observation and invalid sleep-transition trial exposed a confound;
+awake connected fullscreen controls reached 21.67/21.93 incoming=decoded=rendered
+FPS with zero pacing discards. The disconnected native data above do not establish
+a fixed RDP or DELOS render ceiling. Fullscreen, output power and inhibition were
+not independently randomized across those earlier comparisons, so no single-cause
+performance attribution is claimed and no RDP-specific optimization was made.
+
+Limits: same Sunshine Desktop app/settings, but scene motion and host load were not
+controlled; Flatpak runtime/library differences remain. This is not the runbook's
+120s-warmup/600s randomized multi-round acceptance series, a 60-FPS moving-game
+validation or input-to-photon measurement. Unattended KWin/native facts do not
+replace an observer checking physical video, sound, focus and Xbox input. Next
+native performance test needs a known moving 60-FPS source plus physical gameplay
+observation; retain remote controls separately. No new package or source fix was
+needed, and no push/publication/install is authorized.
+
 ## Native physical-output benchmark scope — 2026-12-04
 
 User clarified that KRDP is remote administration only, not a DELOS requirement,
@@ -64,7 +146,7 @@ DP-1, 1920x1080); it is unloaded afterwards. This still is not panel/gameplay pr
 
 Runner `/tmp/delos-native-physical-runner.py`, gate
 `/tmp/delos-native-disconnect-gate.py`, summarizer
-`/tmp/summarize-delos-native-physical.py`. Current outcome is **waiting, not run**:
+`/tmp/summarize-delos-native-physical.py`. Preparation outcome at f628840d7 was **waiting, not run**:
 an established RDP client and active capture remain. Monitor
 `/tmp/delos-native-physical-20261204/disconnected/gate-status.json`; completed
 measurements will write `disconnected/summary.json`. No disconnected result or

@@ -10,15 +10,18 @@ No executor-timeout increase, native rebuild, API/GUI/protected-worker change.
 Automated and live/package results belong in the newest PORTING entry. Remote
 visibility and the non-reproduced original pacing-discard gap remain separate.
 
-## BACKEND-R5 — invisible physical native window (2026-12-04)
+## BACKEND-R5 — remote-view visibility and pending physical acceptance (2026-12-04)
 
-Maintainer confirms no window, despite accepted Desktop and native media counters.
-Existing physical log shows SDL SHOWN event, display 0, EGL/VAAPI rendering. Control
-failure occurs during teardown, after stopping begins. Visibility/compositor remains unconfirmed. The shutdown trigger is superseded
-by BACKEND-R6 below its own architecture/evidence links. Add whitelisted Java environment and bounded
-experimental SDL state/first-frame diagnostics; no speculative renderer/window fix.
-[Trace and limits](docs/backend/PHASE2_IMPLEMENTATION.md),
-[physical procedure](docs/backend/PHASE21_PHYSICAL_TEST.md). Physical acceptance pending.
+The original invisible-window report was through Windows VNC then KRDP, not an
+observer at the physical panel. Do not equate that remote view with a confirmed
+native visibility defect. KWin/native output facts and decoder counters cannot
+prove panel presentation. The later unattended comparison confirms awake physical
+DP-1/fullscreen mapping and native hardware streaming with KRDP disconnected;
+physical video/audio/input observation remains pending. Remote administration is
+not a DELOS dependency or performance target. Keep window/pacer changes evidence-led.
+[Native/remote evidence and limits](PORTING.md#unattended-native-output-comparison--2026-12-04),
+[physical procedure](docs/backend/PHASE21_PHYSICAL_TEST.md). BACKEND-R6 separately
+supersedes the previously unknown 60-second shutdown trigger.
 
 ## BACKEND-R4 — failure supervision follow-up (2026-12-04)
 

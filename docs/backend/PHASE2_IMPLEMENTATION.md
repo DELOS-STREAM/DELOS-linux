@@ -180,6 +180,13 @@ handle, not proof of a successful stream; completion and its failures are author
 
 ## Invisible physical window: diagnostics (2026-12-04)
 
+Later clarification: the initial observation was through Windows VNC then KRDP,
+not at the physical panel. The subsequent
+[native disconnected comparison](../../PORTING.md#unattended-native-output-comparison--2026-12-04)
+keeps those remote diagnostics separate from physical-output facts and still
+pending observed gameplay acceptance. KRDP is not a backend dependency. The
+following dated trace records the evidence available at its original investigation.
+
 Confirmed maintainer symptom: no streaming window appeared. Prior log nevertheless
 shows SDL matching display 0 at 0,0, SHOWN event (1), renderer recreation, Intel iHD
 VAAPI, EGL/GLES shader setup and native decoded/rendered rates around 39.6/39.54 FPS.

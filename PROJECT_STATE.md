@@ -9,9 +9,11 @@ KRDP is remote administration only, not a DELOS requirement/dependency. Target:
 native CachyOS / physical KDE Wayland / HD 630 hardware decode / physical output.
 Connected diagnostics, unattended disconnected output and physical gameplay
 acceptance are separate. A sleeping DP-1 was found; awake fullscreen connected
-controls now render all received frames, without product changes. Disconnected
-comparison is gated and currently pending user disconnect, not validated. Current
-measurements, gate status and limits belong in the newest PORTING entry/HANDOVER.
+controls now render all received frames, without product changes. User-disconnected native output
+comparison now completed for both clients (>5min each), with awake DP-1, zero RDP
+clients/inactive capture, native hardware decode and fullscreen mapping verified.
+Physical gameplay/60-FPS source acceptance is still pending. Current native results
+and separately labeled remote controls belong in PORTING/HANDOVER.
 
 ## Backend Phase 2 — local experimental implementation
 
