@@ -44,6 +44,8 @@ data class DeviceFacts(
     val pyroWave: Boolean,
     val sgsr: Boolean,
     val brokenHdr: Boolean,
+    /** Whether the app has a window the user can open full screen or not ("Open in full screen"; DELOS for Linux). */
+    val windowFullscreen: Boolean,
 )
 
 /** The platform's API level: Android's SDK_INT. */
@@ -100,5 +102,6 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         pyroWave = PyroWaveRenderer.isAvailable(),
         sgsr = SgsrRenderer.isSupported(activity),
         brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(),
+        windowFullscreen = false,
     )
 }

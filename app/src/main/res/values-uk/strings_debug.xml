@@ -155,4 +155,5 @@
     <string name="debug_display_built_in_description">Друга панель, що є частиною цього пристрою. Delos ніколи не стрімить на неї як на зовнішній екран. Неправильно? Зміни «Другий екран» у налаштуваннях екрана.</string>
     <string name="debug_display_external_description">Монітор чи телевізор, підключений до цього пристрою. Режим зовнішнього екрана може стрімити на нього. Неправильно? Зміни «Другий екран» у налаштуваннях екрана.</string>
     <string name="debug_display_virtual_description">Накладений, віртуальний або приватний екран. Delos ніколи не виводить на нього стрім.</string>
+    <string name="debug_share_saved_toast">Збережено в Завантаження як %1$s</string>
 </resources>

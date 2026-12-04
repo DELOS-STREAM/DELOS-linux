@@ -152,4 +152,5 @@
     <string name="debug_display_built_in_description">この本体の一部である2つ目のパネルです。 Delos が外部ディスプレイのようにストリームを送ることはありません。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。</string>
     <string name="debug_display_external_description">この本体に接続されたモニターまたはテレビです。外部ディスプレイモードでストリームを表示できます。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。</string>
     <string name="debug_display_virtual_description">オーバーレイ、仮想、またはプライベートなディスプレイです。 Delos がストリームを表示することはありません。</string>
+    <string name="debug_share_saved_toast">ダウンロードに %1$s として保存しました</string>
 </resources>

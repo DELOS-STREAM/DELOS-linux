@@ -154,4 +154,5 @@
     <string name="debug_display_built_in_description">Um segundo painel que faz parte deste dispositivo. Delos nunca usa esse painel como tela externa para o stream. Errado? Altere “Segunda tela” nas configurações de tela.</string>
     <string name="debug_display_external_description">Um monitor ou TV conectado a este dispositivo. O modo de tela externa pode fazer stream nele. Errado? Altere “Segunda tela” nas configurações de tela.</string>
     <string name="debug_display_virtual_description">Uma tela sobreposta, virtual ou privada. Delos nunca coloca o stream nela.</string>
+    <string name="debug_share_saved_toast">Salvo em Downloads como %1$s</string>
 </resources>

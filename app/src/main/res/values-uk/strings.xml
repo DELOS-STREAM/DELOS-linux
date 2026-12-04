@@ -415,4 +415,6 @@
     <string name="summary_checkbox_dualsense_usb">DualSense через USB використовує адаптивні тригери та світлову панель гри. Android один раз запитує дозвіл на USB. Вимкнено: Android керує простою вібрацією. На ПК немає звукової гаптики.</string>
     <string name="title_checkbox_sound_on_device">Звук на цьому пристрої</string>
     <string name="summary_checkbox_sound_on_device">З DualSense через USB звук стріму відтворюється через динамік або навушники пристрою, а не контролер. Клавіші гучності тоді регулюють гучність стріму.</string>
+    <string name="title_checkbox_window_fullscreen">Відкривати на весь екран</string>
+    <string name="summary_checkbox_window_fullscreen">Застосунок Delos заповнює весь екран замість вікна. F11 перемикає будь-коли.</string>
 </resources>

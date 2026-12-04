@@ -8,10 +8,15 @@ import java.io.File
  * Elsewhere (no such files) everything is unknown.
  */
 internal object LinuxSystem {
-    /** The first battery's level and charging state; null without a battery (a desktop, a TV box). */
+    /**
+     * The first battery of the computer itself: its level and charging state; null without one (a desktop, a TV box). A supply whose
+     * scope is Device is a controller's or a mouse's (a DualSense, an Xbox pad through xpadneo), never the computer's.
+     */
     fun battery(root: File = ROOT): BatteryStatus? {
         val supplies = File(root, "sys/class/power_supply").listFiles() ?: return null
-        val battery = supplies.sortedBy { it.name }.firstOrNull { read(it, "type") == "Battery" && read(it, "present") != "0" } ?: return null
+        val battery = supplies.sortedBy { it.name }.firstOrNull {
+            read(it, "type") == "Battery" && read(it, "present") != "0" && read(it, "scope") != "Device"
+        } ?: return null
         val capacity = read(battery, "capacity")?.toIntOrNull() ?: return null
         val status = read(battery, "status")
         return BatteryStatus(capacity.coerceIn(0, 100) / 100f, status == "Charging" || status == "Full")

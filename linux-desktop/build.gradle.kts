@@ -10,7 +10,16 @@ plugins {
 }
 
 group = "io.github.delosstream"
-version = "1.3.3-linux-dev"
+// One version (DELOS-STREAM/DELOS-linux#8): DELOS for Linux is Android's release (its app/ is Android's main), so its version is
+// Android's versionName from app/build.gradle; the Linux build number on top is the preview. About, the launcher, jpackage, the
+// archive and the Arch package all take them from here.
+val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
+    listOf("versionMajor", "versionMinor", "versionPatch").joinToString(".") { name ->
+        Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
+    }
+}
+val previewVersion = "32"
+version = "$appVersion-linux-preview-$previewVersion"
 
 kotlin { jvmToolchain(17) }
 
@@ -38,9 +47,10 @@ val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
     if (file("../local.properties").exists()) inputs.file("../local.properties")
     inputs.property("metadataUrl", providers.environmentVariable("DELOS_METADATA_URL").orElse(""))
     inputs.property("reportsUrl", providers.environmentVariable("DELOS_REPORTS_URL").orElse(""))
+    inputs.property("linuxPreview", previewVersion)
     outputs.dir(generatedBuildConfig)
     commandLine("python3", "../shell-desktop/gen_buildconfig.py", "--app", "../app", "--local", "../local.properties",
-        "--out", generatedBuildConfig.get().asFile.path)
+        "--out", generatedBuildConfig.get().asFile.path, "--linux-preview", previewVersion)
 }
 kotlin.sourceSets.main { kotlin.srcDir(generateBuildConfig.map { generatedBuildConfig.get() }) }
 // The UI sounds, the settings catalogue and the app's assets as /delos/... resources (as in shell-desktop).
@@ -221,7 +231,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "delos-linux-preview"
-            packageVersion = "1.6.3"
+            packageVersion = appVersion
             description = "DELOS native Linux port — development preview"
             vendor = "DELOS contributors"
             licenseFile.set(project.file("../LICENSE"))
@@ -235,13 +245,13 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewVersion = "32"
-val previewDirectoryName = "delos-linux-1.3.3-preview-$previewVersion-x86_64"
+val previewDirectoryName = "delos-linux-$appVersion-preview-$previewVersion-x86_64"
 val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
     inputs.file("package/linux/delos-linux-preview.sh")
     inputs.file("package/linux/delos-linux-diagnostics.sh")
+    inputs.property("appVersion", appVersion)
     outputs.file(linuxAppImage.map { it.file("bin/delos-linux-preview") })
     doLast {
         val appRoot = linuxAppImage.get().asFile
@@ -252,7 +262,8 @@ val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
         javaSource.copyTo(runtimeBin.resolve("java"), overwrite = true)
         runtimeBin.resolve("java").setExecutable(true, false)
         appRoot.resolve("bin/delos-linux-preview").apply {
-            writeBytes(file("package/linux/delos-linux-preview.sh").readBytes())
+            // The launcher names the version jpackage's own launcher would (jpackage.app-version)
+            writeText(file("package/linux/delos-linux-preview.sh").readText().replace("@APP_VERSION@", appVersion))
             setExecutable(true, false)
         }
         appRoot.resolve("delos-linux-diagnostics.sh").apply {

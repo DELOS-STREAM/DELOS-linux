@@ -166,6 +166,12 @@ class SettingsCapabilitiesChoicesTest {
         assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), SettingsCapabilities.motionHiddenKeys(33, false))
     }
 
+    @Test fun openInFullScreenShowsOnlyWithAWindowToLeave() {
+        // Android (no window) and Steam's forced full screen hide it; a desktop window shows it
+        assertEquals(setOf("checkbox_window_fullscreen"), SettingsCapabilities.windowHiddenKeys(windowFullscreen = false))
+        assertTrue(SettingsCapabilities.windowHiddenKeys(windowFullscreen = true).isEmpty())
+    }
+
     @Test fun nativeResolutionLabelsNameTheirKind() {
         val labels = listOf(NativeResolution(1, 1), NativeResolution(1, 1, fullscreen = true), NativeResolution(1, 1, portrait = true),
             NativeResolution(1, 1, fullscreen = true, portrait = true)).map { it.label(res) }

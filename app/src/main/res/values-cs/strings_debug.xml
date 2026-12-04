@@ -167,4 +167,5 @@
     <string name="debug_display_built_in_description">Druhý panel, který je součástí tohoto zařízení. Delos na něj nikdy nestreamuje jako na externí displej. Špatně? Změň „Druhý displej“ v nastavení obrazu.</string>
     <string name="debug_display_external_description">Monitor nebo TV připojené k tomuto zařízení. Režim externího displeje na něj může streamovat. Špatně? Změň „Druhý displej“ v nastavení obrazu.</string>
     <string name="debug_display_virtual_description">Překryvný, virtuální nebo soukromý displej. Delos na něj nikdy nedává stream.</string>
+    <string name="debug_share_saved_toast">Uloženo do složky Stažené jako %1$s</string>
 </resources>

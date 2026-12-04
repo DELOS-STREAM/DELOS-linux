@@ -458,4 +458,6 @@
     <string name="summary_checkbox_dualsense_usb">A USB DualSense uses the game’s adaptive triggers and light bar. Android asks once for USB permission. Off: Android handles simple rumble. No audio haptics on PC.</string>
     <string name="title_checkbox_sound_on_device">Sound on this device</string>
     <string name="summary_checkbox_sound_on_device">With a DualSense connected by USB, stream audio plays on the device’s speaker or headphones, not the controller. Volume keys adjust the stream volume.</string>
+    <string name="title_checkbox_window_fullscreen">Open in full screen</string>
+    <string name="summary_checkbox_window_fullscreen">Delos fills the screen instead of opening in a window. F11 switches at any time.</string>
 </resources>

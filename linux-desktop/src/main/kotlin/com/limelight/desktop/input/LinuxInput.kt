@@ -58,14 +58,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     }
     /**
      * The window lost or gained the focus: an in-process stream lets go of every key and button the PC holds when it loses it, and
-     * smart clipboard sync takes the PC's clipboard then and sends this computer's when it comes back (handleFocusChange).
+     * smart clipboard sync takes the PC's clipboard then and sends this computer's when it comes back (handleFocusChange). Each
+     * change is logged: pads and keys reach DELOS only while it has the focus, which gamescope may not give a Java window.
      */
     private val focus = object : java.awt.event.WindowAdapter() {
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
+            DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
             shell.streams.active?.handleFocusChange(false)
         }
 
         override fun windowGainedFocus(event: java.awt.event.WindowEvent) {
+            DiagLog.i("Window", "Focus gained") // l10n-ignore
             shell.streams.active?.handleFocusChange(true)
         }
     }
@@ -171,7 +174,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             if (event.repeatCount == 0 && !awt.isConsumed) backPending += event.deviceId
             else if (awt.isConsumed) backPending -= event.deviceId
         } else if (backPending.remove(event.deviceId) && !awt.isConsumed && !event.isCanceled) {
-            shell.back.back()
+            shell.systemBack()
         }
     }
 
@@ -180,6 +183,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     private fun onAwtMouse(event: AWTEvent) {
         if (event !is MouseEvent || (event.source as? Component)?.let(javax.swing.SwingUtilities::getWindowAncestor) !== window) return
+        // The mouse's back button is Back, as on Android (a stream gives every button to the PC)
+        if (event.id == MouseEvent.MOUSE_RELEASED && event.button == MOUSE_BACK_BUTTON && shell.streams.active == null) {
+            shell.systemBack()
+            return
+        }
         val action = when {
             event is MouseWheelEvent -> MotionEvent.ACTION_SCROLL
             event.id == MouseEvent.MOUSE_PRESSED -> MotionEvent.ACTION_DOWN
@@ -343,6 +351,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         const val MOUSE_ID = 2
         const val TOUCHSCREEN_ID = 3
         const val PAD_STOP_MS = 1_000L
+
+        /** The mouse's back (thumb) button as AWT numbers it on X11: X's button 8, after the four wheel buttons X numbers 4 to 7. */
+        const val MOUSE_BACK_BUTTON = 4
 
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L

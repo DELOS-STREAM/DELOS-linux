@@ -146,7 +146,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS for Linux: --size WIDTHxHEIGHT --fullscreen --smoke-window --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --trailer-smoke URL [SECONDS] --discovery-smoke --graphics-diagnostics [--size WIDTHxHEIGHT --fps N] --graphics-benchmark --transport-diagnostics COUNT")
+        println("DELOS for Linux: [art://LINK] --size WIDTHxHEIGHT --fullscreen --smoke-window --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --trailer-smoke URL [SECONDS] --discovery-smoke --graphics-diagnostics [--size WIDTHxHEIGHT --fps N] --graphics-benchmark --transport-diagnostics COUNT")
         return
     }
     runLinuxShell(args)

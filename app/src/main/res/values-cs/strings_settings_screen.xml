@@ -267,4 +267,5 @@
     <string name="settings_section_clipboard">Schránka</string>
     <string name="settings_section_colors">Motiv a barvy</string>
     <string name="settings_section_backgrounds">Pozadí</string>
+    <string name="settings_native_version_linux">%1$s (Linux preview %2$d)</string>
 </resources>

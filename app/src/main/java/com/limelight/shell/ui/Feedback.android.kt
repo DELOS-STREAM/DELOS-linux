@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 
+/** Whether the platform plays UI haptics (the "Haptics" row): Android vibrates the device and a DualSense (desktop: Feedback.kt). */
+internal const val UI_HAPTICS = true
 
 /**
  * UI sounds (res/raw/ui_<cue>.wav and its takes ui_<cue>_v2..v4.wav, synthesized by tools/sounds/make_ui_sounds.py), the

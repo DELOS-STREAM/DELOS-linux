@@ -158,7 +158,7 @@ internal fun nativeSettings(
             options = listOf(res.getString(R.string.settings_native_animations_full), res.getString(R.string.settings_native_animations_reduced)),
             selected = if (a.reducedMotion) 1 else 0, onPick = { i -> update { it.copy(reducedMotion = i == 1) } }),
         res.getString(R.string.settings_native_animations_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_reduced_motion", if (a.reducedMotion) "reduced" else "full"))
-    row("ui_haptics", Symbols.HAPTICS, res.getString(R.string.settings_native_haptics_title), RowValue.Toggle(a.haptics) { on -> update { it.copy(haptics = on) } },
+    if (com.limelight.shell.ui.UI_HAPTICS) row("ui_haptics", Symbols.HAPTICS, res.getString(R.string.settings_native_haptics_title), RowValue.Toggle(a.haptics) { on -> update { it.copy(haptics = on) } },
         res.getString(R.string.settings_native_haptics_description), tab = SettingsTab.CONTROLS)
     row("ui_sounds", Symbols.MUSIC_NOTE, res.getString(R.string.settings_native_sounds_title), RowValue.Toggle(a.sounds) { on -> update { it.copy(sounds = on) } },
         res.getString(R.string.settings_native_sounds_description), tab = SettingsTab.AUDIO)
@@ -317,7 +317,7 @@ internal fun nativeSettings(
     row("covers_sgdb_choose", Symbols.IMAGE_CHOOSE, res.getString(R.string.settings_native_choose_artwork_title), RowValue.Info(res.getString(R.string.settings_native_choose_artwork_value)),
         res.getString(R.string.settings_native_choose_artwork_description),
         tab = SettingsTab.COVERS, section = sgdbSection)
-    row("about_version", Symbols.VERSION, res.getString(R.string.settings_native_version_title), RowValue.Info(BuildConfig.VERSION_NAME), res.getString(R.string.settings_native_version_description), tab = SettingsTab.ABOUT, section = delosSection)
+    row("about_version", Symbols.VERSION, res.getString(R.string.settings_native_version_title), RowValue.Info(appVersionLabel(res)), res.getString(R.string.settings_native_version_description), tab = SettingsTab.ABOUT, section = delosSection)
     row("about_based", Symbols.ACCOUNT_TREE, res.getString(R.string.settings_native_based_title), RowValue.Info("Artemis · Moonlight"), // l10n-ignore: product names
         res.getString(R.string.settings_native_based_description), tab = SettingsTab.ABOUT, section = delosSection)
     // The intro and the controls tutorial again (owner, 2026-11-24); B on the intro or the tutorial's end comes back here
@@ -354,7 +354,7 @@ internal fun nativeSettings(
             }, "Debug builds only: where the update check asks instead of GitHub.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
         // The PlayStation Remote Play bench (issue #25); its activity exists only in debug builds, so it is opened by name
-        row("about_ps_remote_play_debug", Symbols.DEBUG, "PS Remote Play (debug)", // l10n-ignore: debug build only
+        if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) row("about_ps_remote_play_debug", Symbols.DEBUG, "PS Remote Play (debug)", // l10n-ignore: debug build only
             RowValue.Text("Open") { // l10n-ignore: debug build only
                 context.startActivity(com.limelight.shell.platform.Intent().setClassName(context, "com.limelight.ps.PsDebugActivity"))
             }, "Debug builds only: search, pair and stream a PlayStation.", // l10n-ignore: debug build only

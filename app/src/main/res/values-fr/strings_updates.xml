@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">Pas dans les versions de débogage</string>
     <string name="help_about_update_check">Une fois par jour, au démarrage, Delos interroge api.github.com pour connaître la dernière version. GitHub voit l’adresse IP de cet appareil ; rien d’autre n’est envoyé. S’il existe une version plus récente, l’écran d’accueil la propose avec ses notes. Ce n’est que lorsque tu appuies sur Mettre à jour que Delos la télécharge depuis GitHub et vérifie son SHA-256 d’après la liste publiée avec la version ; Android te demande ensuite avant d’installer et refuse une mise à jour signée avec une autre clé. Désactivé : aucune requête. Pas encore testé sur un appareil.</string>
     <string name="help_about_update_now">Interroge GitHub maintenant, même s’il l’a fait il y a moins d’un jour. Une version plus récente est proposée sur l’écran d’accueil. Nécessite que Rechercher les mises à jour soit activé.</string>
+    <string name="update_card_question_page">Ouvre sa page de version pour la télécharger.</string>
+    <string name="update_card_open_page">Ouvrir la page de version</string>
+    <string name="update_linux_preview_label">préversion Linux %1$d</string>
 </resources>

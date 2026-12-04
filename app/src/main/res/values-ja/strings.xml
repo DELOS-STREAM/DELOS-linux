@@ -426,4 +426,6 @@
     <string name="summary_checkbox_dualsense_usb">USB接続のDualSenseでゲームのアダプティブトリガーとライトバーを使います。Androidが初回にUSB使用許可を求めます。オフではAndroidが通常の振動を制御します。PCの音声ハプティクスは非対応です。</string>
     <string name="title_checkbox_sound_on_device">この端末で音声を再生</string>
     <string name="summary_checkbox_sound_on_device">USB接続のDualSenseを使うとき、ストリーム音声をコントローラーではなく端末のスピーカーやヘッドホンで再生します。音量キーでストリーム音量を調整できます。</string>
+    <string name="title_checkbox_window_fullscreen">全画面で開く</string>
+    <string name="summary_checkbox_window_fullscreen">Delos をウィンドウではなく画面全体に表示します。F11 でいつでも切り替えられます。</string>
 </resources>

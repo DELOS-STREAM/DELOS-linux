@@ -9,8 +9,18 @@ class Intent(var action: String? = null) {
     constructor(other: Intent) : this(other.action) {
         className = other.className
         flags = other.flags
+        data = other.data
         extras.putAll(other.extras)
     }
+
+    /** Android's constructor of a view request: [action] on [data] (an art:// link given to DELOS for Linux). */
+    constructor(action: String, data: Uri) : this(action) {
+        this.data = data
+    }
+
+    /** The address the intent acts on (an art:// link), as Android's getData. */
+    var data: Uri? = null
+        private set
 
     var className: String? = null
         private set

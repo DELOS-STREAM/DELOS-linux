@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop
+
+import java.io.File
+import java.io.IOException
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.ServerSocketChannel
+import java.nio.channels.SocketChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+
+/**
+ * One DELOS per user, as Android keeps one shell activity: the running DELOS listens on a Unix socket only this user can open
+ * ([socketPath]), and a second start (an art:// link the browser hands to the desktop entry, or the menu entry again) passes its link
+ * there and exits, so the running window gets the link (Android's onNewIntent) and comes to the front. One line per start: the link,
+ * or nothing for "come to the front". The link is not trusted: the shell asks before it pairs or starts anything.
+ */
+internal class SingleInstance private constructor(private val server: ServerSocketChannel, private val path: Path) : AutoCloseable {
+    @Volatile private var open = true
+
+    private fun serve(onMessage: (String) -> Unit) {
+        Thread({
+            while (open) {
+                val client = try { server.accept() } catch (_: IOException) { break }
+                client.use { readLine(it)?.let(onMessage) }
+            }
+        }, "DELOS single instance").apply { isDaemon = true; start() }
+    }
+
+    override fun close() {
+        open = false
+        runCatching { server.close() }
+        runCatching { Files.deleteIfExists(path) }
+    }
+
+    companion object {
+        /** The longest line read from a second start: a link is far shorter, anything longer is not one. */
+        const val MAX_LINE = 4096
+
+        /** `$XDG_RUNTIME_DIR/delos.sock` (the user's private runtime folder), else in DELOS's cache folder. */
+        fun socketPath(env: Map<String, String> = System.getenv()): Path =
+            (env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() && Path.of(it).isAbsolute }?.let(::File) ?: LinuxDataDirs.cache(env))
+                .toPath().resolve("delos.sock")
+
+        /** Hands [link] (null: come to the front) to the DELOS running at [path]; false when none runs there. */
+        fun forward(path: Path, link: String?): Boolean = try {
+            SocketChannel.open(UnixDomainSocketAddress.of(path)).use { channel ->
+                val bytes = ByteBuffer.wrap(((link ?: "") + "\n").toByteArray(Charsets.UTF_8))
+                while (bytes.hasRemaining()) channel.write(bytes)
+            }
+            true
+        } catch (_: IOException) {
+            false
+        }
+
+        /**
+         * Becomes the running DELOS at [path]: every later start's line goes to [onMessage] (on the listener's thread; empty for
+         * "come to the front"). Null when the socket cannot be made; DELOS then runs without it.
+         */
+        fun listen(path: Path, onMessage: (String) -> Unit): SingleInstance? = runCatching {
+            // A socket file left by a DELOS that did not exit cleanly: nothing answers on it (forward failed), so it goes
+            Files.deleteIfExists(path)
+            val server = ServerSocketChannel.open(StandardProtocolFamily.UNIX).bind(UnixDomainSocketAddress.of(path))
+            runCatching { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")) }
+            SingleInstance(server, path).also { it.serve(onMessage) }
+        }.getOrNull()
+
+        private fun readLine(channel: SocketChannel): String? {
+            val buffer = ByteBuffer.allocate(MAX_LINE)
+            while (buffer.hasRemaining()) {
+                if (channel.read(buffer) < 0) break
+                val text = String(buffer.array(), 0, buffer.position(), Charsets.UTF_8)
+                if ('\n' in text) return text.substringBefore('\n').trim()
+            }
+            return null
+        }
+    }
+}

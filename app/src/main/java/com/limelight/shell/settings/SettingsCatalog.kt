@@ -178,6 +178,7 @@ fun settingIcon(key: String): String? = when (key) {
     "seekbar_ambient_opacity" -> Symbols.OPACITY
     "seekbar_ambient_blur" -> Symbols.BLUR_ON
     "checkbox_enable_pip" -> Symbols.PICTURE_IN_PICTURE
+    "checkbox_window_fullscreen" -> Symbols.FULLSCREEN
     "checkbox_show_onscreen_controls" -> Symbols.JOYSTICK
     "checkbox_hide_osc_when_has_gamepad" -> Symbols.VISIBILITY_OFF
     "checkbox_only_show_L3R3" -> Symbols.BUTTON_L3R3

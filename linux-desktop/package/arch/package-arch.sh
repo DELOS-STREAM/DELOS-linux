@@ -3,7 +3,11 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-1.3.3-preview-32-x86_64.tar.gz"}
+# DELOS's one version: Android's versionName (app/build.gradle) and the preview number (linux-desktop/build.gradle.kts)
+version_part() { sed -n "s/^ *def $1 = \([0-9]*\).*/\1/p" "$repo_root/app/build.gradle" | head -n1; }
+export DELOS_APP_VERSION="$(version_part versionMajor).$(version_part versionMinor).$(version_part versionPatch)"
+export DELOS_PREVIEW=$(sed -n 's/^val previewVersion = "\([0-9]*\)"/\1/p' "$repo_root/linux-desktop/build.gradle.kts")
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-$DELOS_APP_VERSION-preview-$DELOS_PREVIEW-x86_64.tar.gz"}
 archive=$(realpath -- "$archive")
 checksum_file="$archive.sha256"
 if [[ ! -f "$archive" || ! -f "$checksum_file" ]]; then

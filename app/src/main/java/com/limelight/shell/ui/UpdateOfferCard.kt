@@ -55,10 +55,10 @@ internal fun updateFailureText(res: ShellText, failure: UpdateFailure): String =
 internal fun downloadPercent(received: Long, total: Long): Int? = if (total <= 0) null else (received * 100 / total).toInt().coerceIn(0, 100)
 
 /** What the card's buttons do in [state]: the first is focused and bound to A, the second is B. */
-internal enum class UpdateCardPrimary { UPDATE, ALLOW, CANCEL, RETRY, NONE }
+internal enum class UpdateCardPrimary { UPDATE, OPEN_PAGE, ALLOW, CANCEL, RETRY, NONE }
 
 internal fun updateCardPrimary(state: UpdateState): UpdateCardPrimary = when (state) {
-    is UpdateState.Offer -> UpdateCardPrimary.UPDATE
+    is UpdateState.Offer -> if (state.candidate.pageUrl != null) UpdateCardPrimary.OPEN_PAGE else UpdateCardPrimary.UPDATE
     is UpdateState.NeedsPermission -> UpdateCardPrimary.ALLOW
     is UpdateState.Downloading -> UpdateCardPrimary.CANCEL
     is UpdateState.Failed -> if (state.failure == UpdateFailure.SIGNATURE) UpdateCardPrimary.NONE else UpdateCardPrimary.RETRY
@@ -75,7 +75,7 @@ internal fun updateCardPrimary(state: UpdateState): UpdateCardPrimary = when (st
 @Composable
 fun UpdateOfferCard(
     state: UpdateState?, haze: HazeState, reducedMotion: Boolean,
-    onUpdate: () -> Unit, onAllow: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit,
+    onUpdate: () -> Unit, onAllow: () -> Unit, onCancel: () -> Unit, onLater: () -> Unit, onOpenPage: (String) -> Unit,
 ) {
     val colors = LocalDelosColors.current
     var shown by remember { mutableStateOf(state) }
@@ -118,14 +118,14 @@ fun UpdateOfferCard(
                         Symbol(Symbols.DOWNLOAD, 46.tpx, colors.onAccent, filled = true)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(10.px)) {
-                        BasicText(res.getString(R.string.update_card_title, candidate.version.toString()), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, lineHeight = 1.3.em))
+                        BasicText(res.getString(R.string.update_card_title, candidate.label), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, lineHeight = 1.3.em))
                         BasicText(
                             when (s) {
                                 is UpdateState.Failed -> updateFailureText(res, s.failure)
                                 is UpdateState.NeedsPermission -> res.getString(R.string.update_card_needs_permission)
                                 is UpdateState.Downloading -> res.getString(R.string.update_card_downloading)
                                 is UpdateState.Verified, is UpdateState.Installing -> res.getString(R.string.update_card_installing)
-                                else -> res.getString(R.string.update_card_question)
+                                else -> res.getString(if (candidate.pageUrl != null) R.string.update_card_question_page else R.string.update_card_question)
                             },
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.45.em),
                         )
@@ -147,6 +147,8 @@ fun UpdateOfferCard(
                     FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, Modifier.padding(top = 8.px)) {
                         when (primary) {
                             UpdateCardPrimary.UPDATE -> PillButton(res.getString(R.string.update_card_update), Symbols.DOWNLOAD, onUpdate, Modifier.focusRequester(first), primary = true, compact = true)
+                            UpdateCardPrimary.OPEN_PAGE -> PillButton(res.getString(R.string.update_card_open_page), Symbols.DOWNLOAD,
+                                { candidate.pageUrl?.let(onOpenPage) }, Modifier.focusRequester(first), primary = true, compact = true)
                             UpdateCardPrimary.ALLOW -> PillButton(res.getString(R.string.update_card_allow), Symbols.SETTINGS, onAllow, Modifier.focusRequester(first), primary = true, compact = true)
                             UpdateCardPrimary.RETRY -> PillButton(res.getString(R.string.update_card_retry), Symbols.REFRESH, onUpdate, Modifier.focusRequester(first), primary = true, compact = true)
                             UpdateCardPrimary.CANCEL -> PillButton(res.getString(R.string.update_card_cancel), Symbols.CLOSE, onCancel, Modifier.focusRequester(first), compact = true, clickCue = Cue.BACK)

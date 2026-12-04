@@ -152,4 +152,5 @@
     <string name="debug_display_built_in_description">이 기기의 일부인 두 번째 패널이에요. Delos 는 외부 디스플레이처럼 스트림을 보내지 않아요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요.</string>
     <string name="debug_display_external_description">이 기기에 연결된 모니터나 TV예요. 외부 디스플레이 모드가 스트림을 표시할 수 있어요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요.</string>
     <string name="debug_display_virtual_description">오버레이, 가상 또는 비공개 디스플레이예요. Delos 는 스트림을 표시하지 않아요.</string>
+    <string name="debug_share_saved_toast">다운로드에 %1$s(으)로 저장했어요</string>
 </resources>

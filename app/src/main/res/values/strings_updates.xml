@@ -35,4 +35,7 @@
     <string name="settings_native_update_result_debug">Not in debug builds</string>
     <string name="help_about_update_check">Once a day, when Delos starts, it asks api.github.com for the newest release. GitHub sees this device’s IP address; nothing else is sent. If a newer version exists, the start screen offers it with its release notes. Only when you press Update does Delos download it from GitHub and check its SHA-256 against the list published with the release; Android then asks you before it installs, and refuses an update signed with another key. Off: no request at all. Not tested on a device yet.</string>
     <string name="help_about_update_now">Asks GitHub now, even if it asked less than a day ago. A newer version is offered on the start screen. Needs Check for updates to be on.</string>
+    <string name="update_card_question_page">Open its release page to download it.</string>
+    <string name="update_card_open_page">Open release page</string>
+    <string name="update_linux_preview_label">Linux preview %1$d</string>
 </resources>

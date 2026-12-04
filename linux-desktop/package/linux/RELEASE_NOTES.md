@@ -1,4 +1,4 @@
-# DELOS Linux 1.3.3 Preview
+# DELOS for Linux Preview
 
 ## Next preview (unreleased)
 
@@ -13,6 +13,18 @@
 - **Controller settings work in the stream**: dead zone, swapped face buttons, rumble feel and strength, controller battery,
   Right Alt as Command and the mouse's back and forward buttons now do what they say.
 - **DualSense light and triggers**: games can set the light bar colour and the adaptive triggers.
+- **One version**: About shows DELOS's version with the Linux preview number, for example "1.6.3 (Linux preview 32)", and
+  the package carries the same version.
+- **Updates**: DELOS checks for new Linux previews and offers to open the release page.
+- **Pairing links**: art:// links from your PC (pairing with a code, starting a game) open in DELOS. If DELOS is already
+  running, the link goes to its window.
+- **Leaving with a controller**: B on the start screen closes DELOS, as on Android. The mouse's back button works as Back.
+- **Steam and Game Mode**: Links open in Steam's browser, and sharing the diagnostic log saves it to Downloads. Big Picture
+  on a TV uses the TV look. The installer can add DELOS to Steam.
+- **Settings**: New "Open in full screen" row under Display (not shown when Steam keeps DELOS full screen). The Haptics row
+  and the PlayStation side are hidden, because DELOS for Linux has neither yet.
+- **Fixes**: A controller's or mouse's battery no longer shows as the computer's battery. The file picker opens over the
+  DELOS window. Game Mode gets a fix for keyboard and controller focus.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

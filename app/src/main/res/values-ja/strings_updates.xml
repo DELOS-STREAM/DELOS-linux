@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">デバッグビルドでは使えません</string>
     <string name="help_about_update_check">Delos は起動時に 1 日 1 回、api.github.com に最新バージョンを問い合わせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。新しいバージョンがあると、スタート画面がリリースノートとともに知らせます。「更新」を押したときだけ、 Delos が GitHub からダウンロードし、リリースと一緒に公開されたリストで SHA-256 を確認します。そのあと Android がインストール前に確認し、別の鍵で署名されたアップデートは拒否します。オフ: リクエストは一切しません。端末ではまだテストしていません。</string>
     <string name="help_about_update_now">1 日以内に問い合わせていても、今すぐ GitHub に問い合わせます。新しいバージョンはスタート画面で知らせます。「アップデートを確認」がオンのときに使えます。</string>
+    <string name="update_card_question_page">リリースページを開いてダウンロードしてください。</string>
+    <string name="update_card_open_page">リリースページを開く</string>
+    <string name="update_linux_preview_label">Linux プレビュー %1$d</string>
 </resources>

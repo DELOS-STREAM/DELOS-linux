@@ -291,4 +291,5 @@
     <string name="settings_section_clipboard">Clipboard</string>
     <string name="settings_section_colors">Theme and colors</string>
     <string name="settings_section_backgrounds">Backgrounds</string>
+    <string name="settings_native_version_linux">%1$s (Linux preview %2$d)</string>
 </resources>

@@ -1043,6 +1043,11 @@ fun Shell(
             UpdateOfferCard(
                 if (updateShown) updateState else null, haze, appearance.reducedMotion,
                 onUpdate = { updates.accept() }, onAllow = updates::openPermissionSettings, onCancel = ::updateBack, onLater = ::updateBack,
+                // A release without an install of its own (DELOS for Linux): its page opens in the browser and the card goes away as with Later
+                onOpenPage = { url ->
+                    runCatching { com.limelight.shell.screens.openUrl(activityContext, url) }
+                    updateBack()
+                },
             )
             // The second panel of a dual-screen device shows the launch, the portal, the result and the problem too, with the callbacks of these layers
             com.limelight.shell.companion.PublishCompanionOverlays(

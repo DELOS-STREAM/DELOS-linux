@@ -7,6 +7,12 @@ import javax.sound.sampled.Clip
 import javax.sound.sampled.LineEvent
 
 /**
+ * Whether the platform plays UI haptics: DELOS for Linux has none (a desktop pad rumbles through the stream engine only), so the
+ * "Haptics" row is not shown rather than shown doing nothing (DELOS-STREAM/DELOS-linux#8).
+ */
+internal const val UI_HAPTICS = false
+
+/**
  * DELOS for Linux's [Feedback] (Android: Feedback.android.kt): the same UI sounds (res/raw/ui_<cue>.wav and its takes,
  * bundled as /delos/raw/), a random take that is never the one just played, the same repeat guard, and the intro's sound
  * track as the intro's clock. No haptics yet (desktop pads rumble through the stream engine only).

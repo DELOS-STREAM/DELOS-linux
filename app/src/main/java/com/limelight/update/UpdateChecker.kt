@@ -39,6 +39,11 @@ sealed interface CheckResult {
  * answer costs no quota, and a newer release is only offered with its APK for this device and the SHA-256 from the same
  * release. Blocking; call it off the main thread. [log] receives developer-readable lines for `DiagLog`.
  */
+/** One update check (Android: [UpdateChecker]; DELOS for Linux has its own, against its pre-releases). Blocking. */
+fun interface UpdateCheck {
+    fun check(): CheckResult
+}
+
 class UpdateChecker(
     private val http: UpdateHttp,
     private val store: UpdateStore,
@@ -47,9 +52,9 @@ class UpdateChecker(
     private val abis: List<String>,
     private val clock: () -> Long,
     private val log: (String) -> Unit,
-) {
+) : UpdateCheck {
     /** Asks GitHub unless the setting is off. */
-    fun check(): CheckResult {
+    override fun check(): CheckResult {
         if (!store.enabled) return CheckResult.Disabled
         if (!policy.offersUpdates) return CheckResult.DebugBuild
         val installed = SemVer.parse(installedVersion) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER).also { log("installed version '$installedVersion' is not a version") }

@@ -152,4 +152,5 @@
     <string name="debug_display_built_in_description">属于本设备的第二块面板。 Delos 绝不会像对待外接显示器那样向它串流。有误请在显示设置中更改“副屏”。</string>
     <string name="debug_display_external_description">连接到本设备的显示器或电视。外接显示器模式可以向它串流。有误请在显示设置中更改“副屏”。</string>
     <string name="debug_display_virtual_description">叠加层、虚拟或私有显示屏。 Delos 绝不会把串流放到上面。</string>
+    <string name="debug_share_saved_toast">已保存到“下载”，文件名 %1$s</string>
 </resources>

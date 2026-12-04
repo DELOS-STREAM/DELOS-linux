@@ -246,4 +246,5 @@
     <string name="settings_section_clipboard">クリップボード</string>
     <string name="settings_section_colors">テーマと色</string>
     <string name="settings_section_backgrounds">背景</string>
+    <string name="settings_native_version_linux">%1$s（Linux プレビュー %2$d）</string>
 </resources>
