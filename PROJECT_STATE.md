@@ -3,6 +3,16 @@
 Updated 2026-12-04 for local backend process ownership; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
+## Preserved checkpoint and next validation stage
+
+Local stable experimental checkpoint tag backend-experimental-checkpoint-20261204
+preserves 62ad1f749 evidence and 39ade46eb code/packages. GUI/backend architecture
+unchanged. Moving 1080p60 source and guarded comparison are prepared; actual Windows
+playback and reference 60-FPS delivery remain prerequisites, not new passing results.
+Michal's concise integration status is in docs/backend/INTERFACE_REVIEW.md. Current
+checkpoint assets, source eligibility, helper/gate state and limits belong in newest
+PORTING/HANDOVER and docs/backend/MOVING_60FPS_VALIDATION.md. No publish/install/push.
+
 ## Native physical-output target
 
 KRDP is remote administration only, not a DELOS requirement/dependency. Target:

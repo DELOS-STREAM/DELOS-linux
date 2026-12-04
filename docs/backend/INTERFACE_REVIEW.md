@@ -1,4 +1,59 @@
-# Backend interface review — Phase 2 preparation
+# Backend integration status and interface review
+
+## Status for Michal — 2026-12-04
+
+**Stable experimental checkpoint for integration review; physical production
+acceptance is pending.** Local annotated tag
+`backend-experimental-checkpoint-20261204` points to `62ad1f749`; immutable
+implementation/package source is `39ade46eb`. Portable, Arch and matching backend/
+worker sources remain checksum-verified. Exact assets and rollback identity:
+[checkpoint manifest](CHECKPOINT_2026-12-04.json). No push, publication or install.
+
+**Boundary ready for review:** Java 17 API 2 / IPC 1 is application-owned and
+independent of Compose. It owns admission, typed lifecycle/failures, cancellation,
+process ownership/reaping, bounded observations, latest-only telemetry and native
+input-mode acknowledgements. Decoder, renderer/pacing, audio and SDL input/window
+stay native; frames/PCM/controller samples do not pass through the JVM. The
+60-second parent-thread-retirement defect is fixed with deterministic process
+ownership while retaining orphan protection. Unsolicited worker end cannot report
+COMPLETED merely because its exit code is zero.
+
+**GUI integration:** current GUI remains on API 1/protected worker. Michal's review
+of the [API 2 contract](COMPOSE_INTEGRATION.md) remains required before wiring it.
+Keep the service at application scope, consume snapshots/events asynchronously on
+the UI dispatcher, inspect completion failures and preserve the external settings/
+fullscreen owner. Native video remains a separate window; embedding/overlay ordering
+is not promised. Menu/input resume requires real focus/capture acknowledgement.
+No GUI changes or architectural changes were made for this validation preparation.
+
+**Evidence:** checkpoint regressions passed 99 backend/tool/native checks and 173
+desktop tests, plus extracted-package/source/launcher verification. Native HD 630 /
+awake fullscreen DP-1, with KRDP client and capture absent, streamed >5min per client:
+DELOS 21.85 incoming/decoded and 21.81 rendered FPS; Moonlight 21.66 at all stages.
+Source delivery was only ~22 FPS, so this does not establish 1080p60 gameplay.
+[Measured native results and limits](../../PORTING.md#unattended-native-output-comparison--2026-12-04).
+KRDP is administration only, not a dependency or optimization target.
+
+**Next validation:** deterministic 1080p60 moving clip verified as 3,600 distinct
+decoded frames; real Windows fullscreen playback and reference 60-FPS delivery must
+be established before long comparisons. Planned native comparison: identical H264 /
+20 Mbps / stereo / hardware decode / fullscreen / VSync/frame pacing, no RDP capture,
+120s settling + 600s observation per client. Record native FPS/pacing counters,
+CPU/RSS/DRM engine utilization and termination/cleanup. Per-frame client timing
+percentiles remain unavailable, not inferred from 1Hz averages.
+[Moving-source procedure](MOVING_60FPS_VALIDATION.md).
+
+**Remaining physical acceptance:** moving 60-FPS source and sustained gameplay;
+actual visible video/corruption/stutter; audio route/sync; Xbox input/rumble/hotplug;
+Guide/menu/capture and focus; normal/error fullscreen return, fresh-launch preference
+restoration and repeated sessions; TV/Deck/other GPU/compositor matrices. Native
+mapping/counters do not replace a physical observer. HDR/AV1/live host bitrate/quit,
+text injection and PyroWave/SGSR extensions are not advertised by this adapter.
+
+Prepared for Michal; not sent. The historical API 1 review below explains the
+motivation; current API 2 implementation/contract supersedes its implementation status.
+
+## Historical Phase 1 review — 2026-12-02
 
 Reviewed 2026-12-02 against implementation `d1802cfce` and documentation
 `b910ba25b`. No application, GUI or worker source changes in this review.

@@ -1,5 +1,79 @@
 # DELOS native Linux port
 
+## Experimental checkpoint and moving-source preparation — 2026-12-04
+
+Local annotated tag `backend-experimental-checkpoint-20261204` preserves
+62ad1f74916ce28cbbe320eb73d2373037289d40 (native validation evidence), including
+immutable implementation/package source 39ade46ebd328a47f9e6c103802fd1fc70d048ae.
+No tag move, force operation, push, publication or install. All four existing
+portable/Arch/backend-source/worker-source archives and relative sidecars reverify.
+[Checkpoint manifest](docs/backend/CHECKPOINT_2026-12-04.json) records exact hashes,
+sizes, stripped/protected worker and extracted JAR identity. Existing rollback
+archives and original dirty GUI worktree are preserved; application/GUI/native
+source is unchanged. This is a stable experimental checkpoint, not stable release
+or physical gameplay acceptance.
+
+New validation-only tools generate/verify an original silent 1080p60 stimulus and
+serve it on an expiring LAN/Tailscale helper. Generation used existing FFmpeg and
+two encoder threads, no installs/builds: 60.000s, 1920x1080, H264/yuv420p, 60/1 FPS,
+3,600 encoded and decoded frames; every decoded framemd5 is distinct. Clip SHA256
+e6fb9370f7f67ea12f1e0fff0470bcda1318a8ba68c92cefe1e211281d587841.
+Generated binaries/frame hashes remain ignored under
+linux-backend/build/validation/moving60-20261204, never committed.
+
+`python3 -m unittest discover -s linux-backend/tools -p 'test_*.py'`: eight pass
+(four existing benchmark + four new source-helper tests). Actual HTTP range delivery,
+path/peer restrictions, malformed/non-finite telemetry rejection and receiver-clock
+recording are exercised. Initial tests emitted HTTPError cleanup warnings; test
+responses now close explicitly and the final run is clean. FFmpeg/ffprobe/framehash
+verification and HTTP 200/206 smoke checks pass. Product code unchanged, so the
+checkpoint's 99 backend/tool/native and 173 desktop results are retained as dated
+checkpoint evidence, not falsely claimed as newly rerun here.
+
+Windows lists available game apps, but no repeatable 60-FPS benchmark/replay was
+selected or started. The user was asked to choose a controlled clip or named game.
+The generated file is only a stimulus: Windows fullscreen playback/cadence and
+Sunshine delivery must actually qualify before long measurements. A 60-FPS file
+or a game menu is not source-delivery validation.
+
+The original temporary helper was running and listening on its correct LAN IPv4
+address/8765 and returned local HTTP 200; Windows could not load it. The precise
+LAN failure is unconfirmed: packet-filter reads lacked privilege and no rules
+were changed. Existing Tailscale ping verified the Windows peer reaches the same
+Sunshine LAN host. Restarted only the temporary source helper on 0.0.0.0:8765,
+allowing that verified Windows LAN/Tailscale identity and local health checks.
+Minimal peer/method/status logging exposes no request bodies, credentials or backend
+artifacts. Player GET 200 and video byte-range 206 verify on LAN, Tailscale and
+loopback. Windows-browser success/real playback telemetry is still pending, not
+asserted from host-side probes. No permanent or temporary firewall/network rules,
+VPN configuration or KRDP settings were changed; RDP remains disconnected.
+
+Current helper unit delos-motion60-player-20261204 has a one-hour lease. The waiting
+benchmark gate was safely stopped/reloaded before any stream, to recognize the
+same Windows peer via its existing Tailscale address. Current gate unit
+`delos-moving60-validation-recovery-20261204` waits up to 20min for fresh actual
+Windows fullscreen 58–62 FPS callback telemetry and no active RDP capture. It then
+uses a short Moonlight hardware/incoming-FPS pilot before the 120s warm-up + 600s
+native comparison per client. It invalidates source/output/capture changes, never
+forces a disconnect, and preserves source/checkpoint hashes. Original immutable
+runtime lease extension was unsupported; the restarted helper retains its bounded
+one-hour lease, sufficient for the fresh gate/test window.
+
+Prepared private controller /tmp/delos-moving60-stage.py and runner
+/tmp/delos-moving60-runner.py; live state
+/tmp/delos-moving60-validation-20261204/stage-status.json. Current state is waiting
+for moving source; no new moving-source FPS, pacing, CPU/GPU or stability result
+is claimed. Procedure, source eligibility, measurements and limits:
+[moving validation](docs/backend/MOVING_60FPS_VALIDATION.md). Keep native client
+per-frame percentiles unavailable; host browser callbacks are not client latency.
+
+[Concise integration status for Michal](docs/backend/INTERFACE_REVIEW.md#status-for-michal--2026-12-04)
+is prepared in the repository, not sent. Original API 1 review is retained as
+historical motivation; current API 2/IPC 1 contract is unchanged. Remaining physical
+acceptance includes controlled moving 60-FPS gameplay, actual panel/video/audio,
+Xbox/focus/menu/capture, normal/error fullscreen return and TV/Deck/other GPUs.
+No architectural change is authorized merely by missing measurements.
+
 ## Unattended native-output comparison — 2026-12-04
 
 User closed the RDP client. The prepared gate opened with zero established RDP

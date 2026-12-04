@@ -1,3 +1,38 @@
+# Checkpoint and moving-source stage prepared — 2026-12-04
+
+Local tag backend-experimental-checkpoint-20261204 preserves 62ad1f749 evidence and
+39ade46eb immutable code/packages; exact identities in
+[checkpoint manifest](docs/backend/CHECKPOINT_2026-12-04.json). No application, GUI,
+native/architecture change, rebuild, install, push or publication. New work is
+validation tooling/source assets and documentation only; eight tooling tests pass.
+
+Original 1080p60 clip is verified: 60s, 3,600 distinct decoded frames, SHA in newest
+PORTING entry. Windows source player must be opened fullscreen/looping on the actual
+Sunshine PC. File FPS does not prove playback/capture FPS. No new game/moving-source
+measurement yet. A named game would need its exact repeatable benchmark/replay and
+fresh authenticated single-app profile; never silently substitute a menu.
+
+Temporary helper delos-motion60-player-20261204 serves only stimulus/player on LAN
+and existing Tailscale, port 8765, explicit peer allowlist; one-hour lease. Restarted
+after Windows reachability report. Host-side HTTP 200/206 and Windows Tailscale route
+verify; actual Windows browser success/playback remains pending. No firewall,
+network or KRDP configuration changes. Existing RDP remains disconnected.
+
+Gate delos-moving60-validation-recovery-20261204 waits for actual Windows 60-FPS
+fullscreen telemetry + no RDP capture, then pilot-checks reference delivery and runs
+120s settling + 600s observation per native client. Status:
+/tmp/delos-moving60-validation-20261204/stage-status.json (currently waiting).
+Private controller/runner are /tmp/delos-moving60-stage.py and
+/tmp/delos-moving60-runner.py; no static Desktop run is counted as this stage.
+
+[Method and limits](docs/backend/MOVING_60FPS_VALIDATION.md),
+[status report for Michal](docs/backend/INTERFACE_REVIEW.md#status-for-michal--2026-12-04),
+[actual preparation evidence](PORTING.md#experimental-checkpoint-and-moving-source-preparation--2026-12-04).
+Report prepared, not sent. Next: user opens the controlled source or identifies
+specific game/replay; inspect live source/gate state before any performance claim.
+Keep physical observation/audio/controller/60-FPS acceptance pending. Older native
+and remote-control results below remain separate dated evidence.
+
 # Native disconnected comparison complete — 2026-12-04
 
 KRDP is administration only; native CachyOS / physical KDE Wayland / HD 630 decode /

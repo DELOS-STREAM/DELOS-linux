@@ -1,0 +1,40 @@
+{
+  "checkpoint_tag": "backend-experimental-checkpoint-20261204",
+  "checkpoint_commit": "62ad1f74916ce28cbbe320eb73d2373037289d40",
+  "implementation_commit": "39ade46ebd328a47f9e6c103802fd1fc70d048ae",
+  "status": "stable experimental checkpoint, not a stable release",
+  "published": false,
+  "installed": false,
+  "api": 2,
+  "ipc": 1,
+  "worker_sha256": "e6b48205178ebea8f5cb7f92e7894819a94779fcd1d997dea0dd2ad4aaf88173",
+  "protected_worker_sha256": "620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27",
+  "artifacts": [
+    {
+      "file": "delos-backend-experimental-0.2.r1796388982.39ade46eb-1-x86_64.pkg.tar.zst",
+      "sha256": "7b824fdec92c2948043972f425a951e14d74e60528d496163390180ca3207ad5",
+      "size_bytes": 1721019,
+      "sidecar": "delos-backend-experimental-0.2.r1796388982.39ade46eb-1-x86_64.pkg.tar.zst.sha256"
+    },
+    {
+      "file": "delos-backend-experimental-api2-39ade46eb-x86_64-backend-source.tar.gz",
+      "sha256": "815e08b7068fbed1177a7477b5dcffbfc705bc0af52b9d8d0016fb4a6f0153cb",
+      "size_bytes": 547813,
+      "sidecar": "delos-backend-experimental-api2-39ade46eb-x86_64-backend-source.tar.gz.sha256"
+    },
+    {
+      "file": "delos-backend-experimental-api2-39ade46eb-x86_64-worker-source.tar.gz",
+      "sha256": "f7ab0a2b286a4755cbdd56464546a0f0b445d078a30c671ff8566006460bf456",
+      "size_bytes": 2060097,
+      "sidecar": "delos-backend-experimental-api2-39ade46eb-x86_64-worker-source.tar.gz.sha256"
+    },
+    {
+      "file": "delos-backend-experimental-api2-39ade46eb-x86_64.tar.gz",
+      "sha256": "9ef2705a5d118f412542187334be8820f1081aa7c81770a4e74bfdf52b2c2f10",
+      "size_bytes": 1822248,
+      "sidecar": "delos-backend-experimental-api2-39ade46eb-x86_64.tar.gz.sha256"
+    }
+  ],
+  "acceptance": "Controlled moving 60 FPS and observed physical gameplay remain pending",
+  "backend_jar_sha256": "37135a60332c52b8cd4bd6765b2236a309f8fdbc08187d1b7f04e610da179f2b"
+}
