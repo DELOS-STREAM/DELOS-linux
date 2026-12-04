@@ -76,6 +76,45 @@ class NativeStreamLinuxTest {
     }
 
     /**
+     * The connection runs but the decoder never delivers a frame: once the first-frame deadline passes, the start fails with
+     * Android's result for a video decoder that could not start; a stream left before the deadline shows nothing.
+     */
+    @Test fun aConnectionWithoutAnyDecodedFrameFailsToStart() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-no-frame").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val started = CopyOnWriteArrayList<Intent>()
+            app.activityStarter = { started += it }
+            val intent = Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "Desktop")
+            val ended = AtomicInteger()
+            val stream = NativeStream(app, intent, noFrameMs = 200) { ended.incrementAndGet() }
+            stream.onConnectionStarted()
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (started.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                EventQueue.invokeAndWait {}
+            }
+            val result = StreamResult.take(started.single())
+            assertEquals(StreamResultKind.FAILED_TO_START, result?.kind)
+            assertEquals(app.resources.getString(com.limelight.R.string.stream_result_decoder), result?.sentence)
+            assertEquals(1, ended.get())
+
+            // Left before the deadline: no result
+            started.clear()
+            val left = NativeStream(app, intent, noFrameMs = 200) {}
+            left.onConnectionStarted()
+            EventQueue.invokeAndWait { left.disconnect() }
+            Thread.sleep(500)
+            repeat(3) { EventQueue.invokeAndWait {} }
+            assertTrue(started.isEmpty(), "a stream left before the deadline shows no result")
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /**
      * A stream started while an earlier stream still stops (Quit game's retries) waits on its loader before it contacts the PC, and
      * goes on once that stop is over.
      */

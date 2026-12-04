@@ -51,6 +51,8 @@ internal class NativeStream(
     /** The app (the shell's context): the toasts that outlive the stream are its. */
     private val app: Context,
     intent: Intent,
+    /** How long the first decoded frame may take once the connection runs ([NO_FRAME_MS]; tests shorten it). */
+    private val noFrameMs: Long = NO_FRAME_MS,
     private val onEnded: (NativeStream) -> Unit,
 ) : StreamSession(app, intent), NativeConnectionListener {
     override val prefConfig: PreferenceConfiguration by lazy { PreferenceConfiguration.readPreferences(this) }
@@ -182,6 +184,24 @@ internal class NativeStream(
             loader?.dismiss()
             input.connectionStarted(connection?.sessionId.orEmpty())
         }
+        watchFirstFrame()
+    }
+
+    /**
+     * The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
+     * decoded frame [noFrameMs] after the connection started, the start fails with Android's result for a video decoder that
+     * could not start (a failed video stage, describeStreamFailure's decoder sentence). The connection's own watchdog only covers
+     * the network (ML_ERROR_NO_VIDEO_TRAFFIC, ML_ERROR_NO_VIDEO_FRAME). After Lee's (@waspsoton) NO_VIDEO readiness rule.
+     */
+    private fun watchFirstFrame() {
+        Thread({
+            Thread.sleep(noFrameMs)
+            runOnUiThread {
+                if (finishing || endedWithResult || renderer.hasDrawnFrame || renderer.renderCounters().delivered > 0) return@runOnUiThread
+                DiagLog.e("Stream", "No video frame was decoded ${noFrameMs / 1000} s after the connection started") // l10n-ignore
+                failToStart(NativeMoonlightCore.stageName(STAGE_VIDEO_STREAM_START), MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null)
+            }
+        }, "DELOS first frame").apply { isDaemon = true }.start()
     }
 
     override fun onConnectionTerminated(errorCode: Int) {
@@ -479,6 +499,15 @@ internal class NativeStream(
         const val RUMBLE_MS = 30_000
 
         const val QUIT_ATTEMPTS = 12
+
+        /**
+         * How long after the connection started the first decoded frame may take: the connection's own first-frame budget
+         * (common-c's FIRST_FRAME_TIMEOUT_SEC), which already covers the network part.
+         */
+        const val NO_FRAME_MS = 10_000L
+
+        /** common-c's STAGE_VIDEO_STREAM_START: the stage a decoder that never shows a frame is reported under. */
+        const val STAGE_VIDEO_STREAM_START = 9
 
         /** This engine's name in the A/B log lines. */
         const val AB_ENGINE = "native"

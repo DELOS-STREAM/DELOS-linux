@@ -29,6 +29,13 @@ drawn waits one refresh instead of replacing it, a third replaces the oldest,
 and when two frames were queued at every refresh for half a second the older is
 dropped (Moonlight Qt's `Pacer::handleVsync` rule).
 
+First frame: when the connection runs but no frame has come out of the decoder
+10 s later (the connection's own first-frame budget), the start fails with
+Android's result for a video decoder that could not start ("This device couldn't
+start the video decoder."), instead of leaving the player in front of a black
+stream. The connection's own watchdog covers only the network (no video traffic,
+no complete frame). After Lee's (@waspsoton) NO_VIDEO readiness rule.
+
 Measurement: `NativeStreamLinuxTest.decodedFramesAreDrawnAtTheNextRefresh`
 draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
 (the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
