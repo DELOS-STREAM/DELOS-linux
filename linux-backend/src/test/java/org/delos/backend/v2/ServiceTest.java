@@ -94,6 +94,65 @@ public final class ServiceTest {
         check(!result.toString().contains("private-launch"));
       }
     });
+    test("native failure before readiness rejects late ready and reaps worker", () -> {
+      Fake f = new Fake() {
+        public BackendService.Run launch(BackendService.Context c) {
+          ready = false;
+          super.launch(c);
+          c.failed(new Failure("CONNECTION_FAILED", "native-connection", false, "fixture"));
+          c.ready(Map.of());
+          return this;
+        }
+      };
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("native-error")));
+        check(get(h.completion()).outcome().equals("FAILED"));
+        check(!h.snapshot().firstPresentationSubmission());
+        check(!f.alive && f.cleaned.get() == 1);
+      }
+    });
+    test("failure after readiness promptly disconnects and releases admission", () -> {
+      Fake f = new Fake();
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("running-error")));
+        ready(h);
+        f.context.failed(new Failure("CONNECTION_FAILED", "native-connection", false, "fixture"));
+        check(get(h.completion()).outcome().equals("FAILED"));
+        check(!f.alive && f.cleaned.get() == 1);
+        var next = get(b.start(request("after-error")));
+        get(next.disconnect("stop"));
+      }
+    });
+    test("disconnect racing an existing nonzero exit preserves failure", () -> {
+      var entered = new CountDownLatch(1);
+      var release = new CountDownLatch(1);
+      Fake f = new Fake() {
+        public Integer exitCode() {
+          entered.countDown();
+          try { if (!release.await(2, TimeUnit.SECONDS)) throw new AssertionError(); }
+          catch (InterruptedException e) { throw new AssertionError(e); }
+          return 9;
+        }
+      };
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("exit-disconnect-race")));
+        ready(h); f.alive = false;
+        check(entered.await(2, TimeUnit.SECONDS));
+        var stopped = h.disconnect("stop");
+        release.countDown();
+        var result = get(stopped);
+        check(result.outcome().equals("FAILED"));
+        check(result.failures().stream().anyMatch(e -> e.code().equals("WORKER_FAILED")));
+        check(f.cleaned.get() == 1);
+      } finally { release.countDown(); }
+    });
+    test("zero exit without video cannot complete successfully", () -> {
+      Fake f = new Fake(); f.ready = false; f.alive = false;
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("empty-exit")));
+        check(get(h.completion()).failures().stream().anyMatch(e -> e.code().equals("NO_VIDEO")));
+      }
+    });
     test("normal readiness and cleanup", () -> {
       Fake f = new Fake();
       try (var b = new BackendService(f)) {

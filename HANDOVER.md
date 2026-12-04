@@ -1,3 +1,18 @@
+# Phase 2.1 follow-up — 2026-12-04
+
+Latest private physical log shows accepted Desktop launch, VAAPI/Wayland packet
+receive and rendering counters; earlier IPC timeout is superseded. Exact observed
+window/game/input failure and 59s disconnect trigger remain unconfirmed. No saved
+client result. Do not equate native counters with physical presentation acceptance.
+
+Fixed backend failure supervision/late readiness and exit/disconnect race only;
+worker unchanged, no rebuild, GUI untouched, API/IPC unchanged. New regression cases
+exercise prompt stop/reap, admission reuse, late readiness, NO_VIDEO and exit race.
+Current verification/package evidence belongs in newest PORTING entry. Next action:
+physical retest with saved client JSON and private native diagnostics, specifying
+whether Desktop appears and whether a game is selected inside it. No push/install.
+Earlier handovers below remain dated evidence.
+
 # Phase 2.1 handover — 2026-12-03
 
 Local backend/phase1-interface only. Physical 520a9e398 real stream failed before

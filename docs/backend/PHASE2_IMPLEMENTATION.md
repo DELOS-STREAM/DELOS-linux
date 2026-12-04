@@ -158,3 +158,22 @@ platform initialization, while probes bypassed that work. The exact initializer
 that stalled on the physical machine is not confirmed by the seven-line log.
 Exit 137 after timeout/forced cleanup is not evidence of kernel OOM. Physical
 streaming success remains unverified; next test must retain the private log.
+
+## December 4 follow-up: failure supervision
+
+Latest available private physical log (December 3, experimental-16095527689959596210.log)
+confirms authenticated Desktop app 881448767 launch acceptance, first audio/video
+packets, VAAPI on Wayland and native counters near 39.5 rendered FPS. At 59 seconds
+it records control connection failure 4 during shutdown. There is no saved client
+JSON result to distinguish remote failure from user-initiated shutdown, nor evidence
+of what appeared on screen. This does not establish physical acceptance or explain
+a game launched inside Desktop. The preceding five-second IPC failure is superseded
+by this later log. No worker modification/rebuild is justified by that evidence.
+
+Service supervision now stops/reaps on recorded native failure, ignores late ready
+callbacks after failure or cancellation, and preserves an exit already observed
+before cancellation cleanup. An intentional termination triggered by cancellation
+retains CANCELLED semantics. Zero exit without required video remains NO_VIDEO.
+No API signature, IPC wire, Compose or native worker change. Admission, app identity,
+mutual TLS and readiness requirements remain unchanged. start() returns an admitted
+handle, not proof of a successful stream; completion and its failures are authoritative.

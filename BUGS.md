@@ -1,3 +1,15 @@
+## BACKEND-R4 — failure supervision follow-up (2026-12-04)
+
+Recorded native failures previously left supervision running until exit/readiness
+timeout; late readiness could mark that failed session STREAMING. A disconnect race
+could suppress a nonzero exit observed before stop. Fixed with failure-aware wait,
+late-ready guard and pre-stop exit preservation. Regressions cover failed launch,
+post-readiness failure/reaping/admission reuse, zero-exit NO_VIDEO and exit/disconnect
+race. These fixes do not establish the cause of the reported physical game failure.
+Latest physical native log proves accepted Desktop stream and rendering counters;
+visible window/game/input and the 59s shutdown trigger remain unknown. See
+[implementation](docs/backend/PHASE2_IMPLEMENTATION.md). Keep worker unchanged.
+
 ## BACKEND-R3 — real startup times out before IPC (Phase 2.1)
 
 Physical 520a9e398: offline probe passes, real 1080p60 H264 fails before hello

@@ -184,7 +184,7 @@ public final class BackendService implements AutoCloseable {
     }
     public void ready(Map<String, String> effective) {
       synchronized (handle) {
-        if (handle.terminal())
+        if (handle.terminal() || handle.cancelled.get() || !handle.failures.isEmpty())
           return;
         var merged = new HashMap<>(handle.effective);
         merged.putAll(effective);
@@ -434,10 +434,10 @@ public final class BackendService implements AutoCloseable {
           });
         } else {
           state(State.CONNECTING);
-          if (snapshot().firstPresentationSubmission())
+          if (snapshot().firstPresentationSubmission() && !hasFailures())
             state(State.STREAMING);
           long readyDeadline = System.nanoTime() + deadlines.start().toNanos();
-          while (run.isAlive() && !cancelled.get() && !run.sessionEnded()) {
+          while (run.isAlive() && !cancelled.get() && !run.sessionEnded() && !hasFailures()) {
             if (driver.capabilities().readiness() && snapshot().state() != State.STREAMING
                 && System.nanoTime() > readyDeadline) {
               add(failure("READINESS_TIMEOUT", "connection"));
@@ -446,7 +446,9 @@ public final class BackendService implements AutoCloseable {
             }
             Thread.sleep(20);
           }
-          if (cancelled.get())
+          // Preserve an already observed exit failure even when disconnect races it.
+          Integer exitBeforeStop = run.exitCode();
+          if (cancelled.get() || hasFailures())
             stopRun(run);
           else if (run.sessionEnded() && !waitDead(run, deadlines.stop())) {
             run.terminate(true);
@@ -454,7 +456,7 @@ public final class BackendService implements AutoCloseable {
             add(failure("SHUTDOWN_TIMEOUT", "worker"));
           }
           exit = run.exitCode();
-          if (exit != null && exit != 0 && !cancelled.get())
+          if (exit != null && exit != 0 && (!cancelled.get() || exitBeforeStop != null))
             add(failure("WORKER_FAILED", "worker"));
           if (failures.isEmpty() && !cancelled.get() && driver.capabilities().readiness()
               && !snapshot().firstPresentationSubmission())
@@ -507,6 +509,9 @@ public final class BackendService implements AutoCloseable {
           ADMISSION.compareAndSet(this, null);
         completion.complete(result);
       }
+    }
+    private synchronized boolean hasFailures() {
+      return !failures.isEmpty();
     }
     private synchronized void add(Failure failure) {
       if (failures.size() < 32)
