@@ -1,5 +1,65 @@
 # DELOS native Linux port
 
+## Invisible native window investigation — 2026-12-04
+
+Source/package commit 91e10be4a. Maintainer confirms no window appeared. Full trace
+and limits: [implementation](docs/backend/PHASE2_IMPLEMENTATION.md); exact next
+physical commands: [runbook](docs/backend/PHASE21_PHYSICAL_TEST.md).
+
+Admission/worker invocation/private profile and authenticated numeric Desktop
+selection succeed in latest physical log. SDL matches display 0 at 0,0, handles a
+SHOWN event and recreates EGL/GLES+VAAPI renderer. First packets arrive; upstream
+native counters record decoded/rendered rates 39.60/39.54 FPS and shaders initialize.
+This establishes decode/render-call work, not compositor/panel visibility. Both
+standalone and retained desktop client inherit display/runtime environment, isolate
+config/cache/data, use --delos-worker, vsync and requested display mode. Shared Qt
+connection-window hiding does not explicitly hide SDL's independent stream window.
+Current tool environment wayland-1/:0 with existing runtime socket cannot establish
+the environment of the previous physical launch. Flatpak Moonlight GUI remains the
+physical reference with its own saved settings; it is not a runtime dependency.
+Control failure 4 is logged after stopping begins, so it is teardown evidence,
+not evidence explaining the preceding invisible window. Initial stop trigger unknown.
+No root cause or physical visibility success is asserted without new evidence.
+
+Minimal diagnostic changes only: Java whitelisted display-variable presence/socket
+existence/display identity hash; native experimental worker bounded window ID/flags,
+shown/hidden/minimized/focus/fullscreen/display/geometry reports and first decoded/
+render-call markers. Existing telemetry lacked these facts, justifying focused
+experimental instrumentation. No window/renderer/media behavior change, GUI change,
+API/IPC change, protected worker rebuild, install, push or publication.
+
+Checks: 66 Java (18 API1, 29 service, 13 wire, six profile) + four tool + 19 native
+checks pass in final runs (89). New regression covers environment redaction/identity;
+real non-probe cancellation asserts it cannot fabricate window/first-frame markers.
+First native invocation failed pre-handshake with socket timeout and no native
+markers; retained window-native.log. Isolated retry and stripped package run pass.
+No timeout/authentication change; intermittent pre-marker launch remains a separate
+unresolved issue. Full desktop suite: 173 tests, zero failures/errors/skips, BUILD
+SUCCESSFUL in 3m37s. No automated test establishes physical presentation.
+
+Experimental make -j1 reused existing objects. New diagnostic worker unstripped
+SHA256 fe2e2c83896a5207f21e5a0b6d5008cf82129554d512492f9c4841e7b0d2c9c9.
+Both protected workers retain 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27;
+all 21 original dirty paths match saved baseline. Compose untouched.
+
+Local distributions (linux-backend/build/distributions), relative SHA256 sidecars:
+
+- delos-backend-experimental-api2-91e10be4a-x86_64.tar.gz
+- delos-backend-experimental-0.2.r1796381823.91e10be4a-1-x86_64.pkg.tar.zst
+- delos-backend-experimental-api2-91e10be4a-x86_64-backend-source.tar.gz
+- delos-backend-experimental-api2-91e10be4a-x86_64-worker-source.tar.gz
+
+Portable SHA256 0162364b3cdb03b9f822bdbcd63bd40f90f7e184c7c7f5e660f6606dd6e924a5;
+Arch eaaa09c3385e8a4731edf595cecf6c099d39ff0308946cd458cdb34babac41bb.
+Extracted help/capabilities, symlink launchers, both offline probes, 19 stripped-worker
+checks, all sidecars, matching workers and recursive corresponding-source bytes,
+licenses and documentation links pass. Script /tmp/verify-delos-window.py;
+extraction /tmp/delos-package-check-spib881w. Logs ignored build/window-*.log.
+Next: physical KDE terminal windowed/fullscreen comparison with saved client JSON,
+new visibility diagnostics and working Moonlight baseline. Do not develop speculative
+visibility fixes until those results identify the failing boundary.
+
+
 ## Phase 2.1 failed-game follow-up — 2026-12-04
 
 Source/package commit 4cb54cbd7, local backend/phase1-interface. Backend-only fixes;

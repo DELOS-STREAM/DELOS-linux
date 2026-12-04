@@ -11,8 +11,9 @@ bounded SDL window flags/geometry/output changes, first decode/render markers.
 Necessary because previous telemetry lacked visibility evidence. Protected worker
 and GUI untouched; no API/IPC changes. Next: physical-terminal windowed/fullscreen
 comparison with captured client JSON and private native logs using
-[runbook](docs/backend/PHASE21_PHYSICAL_TEST.md). Actual verification/artifacts belong
-in newest PORTING entry. Physical cause remains unresolved; no success claim.
+[runbook](docs/backend/PHASE21_PHYSICAL_TEST.md). 89 backend/tool/native and 173 desktop checks pass in final runs. One pre-marker
+handshake failure remains documented; retry and packaged tests pass. Verified
+91e10be4a portable/Arch/source packages and checksums: newest PORTING entry. Physical cause remains unresolved; no success claim.
 
 # Phase 2.1 follow-up — 2026-12-04
 
