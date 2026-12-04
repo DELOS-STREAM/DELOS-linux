@@ -142,7 +142,11 @@ public class MoonBridge {
     private static NvConnectionListener connectionListener;
 
     static {
-        System.loadLibrary("moonlight-core");
+        // The Linux host loads the packaged adapter (and its common-c dependency)
+        // before using this class. Android retains its normal bundled-library load.
+        if (!"Linux".equals(System.getProperty("os.name")) || "Dalvik".equals(System.getProperty("java.vm.name"))) {
+            System.loadLibrary("moonlight-core");
+        }
         init();
     }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <jni.h>
-#include "Limelight.h"
+#include "linux_moonbridge.h"
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
 #include "egl_dma_buf_renderer.h"
@@ -44,6 +44,7 @@ std::mutex g_refs_mutex;
 // until common-c has stopped and joined its callback threads.
 std::mutex g_lifecycle_mutex;
 bool g_core_started = false;
+thread_local bool g_prepared_start = false;
 bool g_host_terminated = false;
 std::vector<uint8_t> g_decode_buffer;
 jmethodID g_stage_starting = nullptr;
@@ -134,11 +135,6 @@ void releaseForwardedInput() {
     for (int button : g_pressed_mouse_buttons) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
     g_pressed_keys.clear();
     g_pressed_mouse_buttons.clear();
-}
-
-void secureClear(char* data, size_t length) {
-    volatile unsigned char* cursor = reinterpret_cast<volatile unsigned char*>(data);
-    while (length-- != 0) *cursor++ = 0;
 }
 
 int streamEncryptionFlags() {
@@ -584,6 +580,24 @@ jstring smokeDescription(JNIEnv* env) {
 }
 } // namespace
 
+extern "C" int DelosLinuxStartConnection(PSERVER_INFORMATION server, PSTREAM_CONFIGURATION stream, int videoCapabilities) {
+    if (!g_prepared_start) return -2;
+    stream->encryptionFlags = streamEncryptionFlags();
+    videoCallbacks.capabilities = videoCapabilities;
+    return LiStartConnection(server, stream, &connectionCallbacks, &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv* env, jclass) {
+    // Platform callbacks use the VM registered when the host loaded the library.
+    JavaVM* vm = nullptr;
+    if (env->GetJavaVM(&vm) != JNI_OK || vm != g_vm) {
+        if (jclass error = env->FindClass("java/lang/IllegalStateException")) {
+            env->ThrowNew(error, "MoonBridge native connection library is not initialized");
+        }
+    }
+}
+
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) { g_vm = vm; return JNI_VERSION_1_6; }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -772,22 +786,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     }
 
     const char* session = env->GetStringUTFChars(sessionId, nullptr);
-    const char* host = env->GetStringUTFChars(address, nullptr);
-    const char* version = env->GetStringUTFChars(appVersion, nullptr);
-    const char* gfe = gfeVersion == nullptr ? nullptr : env->GetStringUTFChars(gfeVersion, nullptr);
-    const char* rtsp = sessionUrl == nullptr ? nullptr : env->GetStringUTFChars(sessionUrl, nullptr);
     const char* selectedApi = preferredHardwareApi == nullptr ? nullptr : env->GetStringUTFChars(preferredHardwareApi, nullptr);
     const char* rendererChoice = selectedRenderer == nullptr ? nullptr : env->GetStringUTFChars(selectedRenderer, nullptr);
     const char* rendererImplementation = selectedRendererImplementation == nullptr ? nullptr : env->GetStringUTFChars(selectedRendererImplementation, nullptr);
-    if (session == nullptr || host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) ||
-        (sessionUrl != nullptr && rtsp == nullptr) || (preferredHardwareApi != nullptr && selectedApi == nullptr) ||
+    if (session == nullptr || (preferredHardwareApi != nullptr && selectedApi == nullptr) ||
         (selectedRenderer != nullptr && rendererChoice == nullptr) ||
         (selectedRendererImplementation != nullptr && rendererImplementation == nullptr)) {
         if (session) env->ReleaseStringUTFChars(sessionId, session);
-        if (host) env->ReleaseStringUTFChars(address, host);
-        if (version) env->ReleaseStringUTFChars(appVersion, version);
-        if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
-        if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
         if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
         if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
         if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
@@ -808,40 +813,14 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         g_video_presentation.c_str(), presentation != nullptr ? "user-override" : "capability-engine");
     env->ReleaseStringUTFChars(sessionId, session);
 
-    SERVER_INFORMATION server{};
-    STREAM_CONFIGURATION stream{};
-    LiInitializeServerInformation(&server);
-    LiInitializeStreamConfiguration(&stream);
-    server.address = host;
-    server.serverInfoAppVersion = version;
-    server.serverInfoGfeVersion = gfe;
-    server.rtspSessionUrl = rtsp;
-    server.serverCodecModeSupport = codecSupport;
-    stream.width = width;
-    stream.height = height;
-    stream.fps = fps;
-    stream.bitrate = bitrate;
-    stream.packetSize = packetSize;
-    stream.streamingRemotely = STREAM_CFG_AUTO;
-    stream.audioConfiguration = audioConfiguration;
-    stream.supportedVideoFormats = supportedFormats;
-    stream.clientRefreshRateX100 = refreshRate;
-    stream.colorSpace = COLORSPACE_REC_709;
-    stream.colorRange = COLOR_RANGE_LIMITED;
-    stream.encryptionFlags = streamEncryptionFlags();
     g_prefer_hardware_decoder = preferHardwareDecoder == JNI_TRUE;
-    env->GetByteArrayRegion(inputKey, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesKey));
-    env->GetByteArrayRegion(inputIv, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesIv));
-
-    videoCallbacks.capabilities = 0;
-    int result = env->ExceptionCheck() ? -4 : LiStartConnection(&server, &stream, &connectionCallbacks, &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
+    g_prepared_start = true;
+    const int result = Java_com_limelight_nvstream_jni_MoonBridge_startConnection(
+        env, nullptr, address, appVersion, gfeVersion, sessionUrl, codecSupport,
+        width, height, fps, bitrate, packetSize, STREAM_CFG_AUTO, audioConfiguration,
+        supportedFormats, refreshRate, inputKey, inputIv, 0, COLORSPACE_REC_709, COLOR_RANGE_LIMITED);
+    g_prepared_start = false;
     if (env->ExceptionCheck()) env->ExceptionClear();
-    secureClear(stream.remoteInputAesKey, sizeof(stream.remoteInputAesKey));
-    secureClear(stream.remoteInputAesIv, sizeof(stream.remoteInputAesIv));
-    if (host) env->ReleaseStringUTFChars(address, host);
-    if (version) env->ReleaseStringUTFChars(appVersion, version);
-    if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
-    if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
     if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
     if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
     if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
@@ -993,20 +972,20 @@ Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeBenchmark(
     return env->NewStringUTF(result.c_str());
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeInterrupt(JNIEnv* env, jobject owner) {
+extern "C" void DelosLinuxInterruptConnection(JNIEnv* env, jobject owner) {
     std::lock_guard<std::mutex> guard(g_refs_mutex);
-    if (g_owner == nullptr || env->IsSameObject(g_owner, owner)) {
+    if ((owner != nullptr && g_owner == nullptr) ||
+        (g_owner != nullptr && (owner == nullptr || env->IsSameObject(g_owner, owner)))) {
         g_cancel_requested.store(true);
         LiInterruptConnection();
     }
 }
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv* env, jobject owner) {
+
+extern "C" void DelosLinuxStopConnection(JNIEnv* env, jobject owner) {
     std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     {
         std::lock_guard<std::mutex> guard(g_refs_mutex);
-        if (g_owner == nullptr || !env->IsSameObject(g_owner, owner)) return;
+        if (g_owner == nullptr || (owner != nullptr && !env->IsSameObject(g_owner, owner))) return;
     }
     {
         std::lock_guard<std::mutex> guard(g_input_mutex);
@@ -1022,6 +1001,16 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv
     cbVideoCleanup();
     cbAudioCleanup();
     releaseRefs(env);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeInterrupt(JNIEnv* env, jobject owner) {
+    DelosLinuxInterruptConnection(env, owner);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv* env, jobject owner) {
+    DelosLinuxStopConnection(env, owner);
 }
 
 extern "C" JNIEXPORT void JNICALL
