@@ -21,6 +21,7 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
         include(
             "com/limelight/shell/ui/Colors.kt",
             "com/limelight/shell/ui/Motion.kt",
+            "com/limelight/shell/ui/TvLook.kt",
             "com/limelight/shell/ui/StagePlanner.kt",
             "com/limelight/shell/ui/Compact.kt",
             "com/limelight/shell/ui/CircleRowFit.kt",
@@ -30,6 +31,7 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
             "com/limelight/shell/ui/Art.kt",
             "com/limelight/shell/screens/BootContent.kt",
             "com/limelight/shell/screens/HomeCompactLayout.kt",
+            "com/limelight/shell/screens/StatLines.kt",
             "com/limelight/shell/screens/HomeStandardInfo.kt",
             "com/limelight/nvstream/http/PairingTransport.java",
             "com/limelight/nvstream/http/PairingManager.java",

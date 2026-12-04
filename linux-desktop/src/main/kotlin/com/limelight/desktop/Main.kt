@@ -1234,7 +1234,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                     onBack = { screen = DesktopScreen.DEVICES },
                 )
                 else BootContent(
-                        DelosStrings["firstrun_boot_tagline"], DelosStrings["firstrun_boot_begin"], "Find a PC",
+                        // Android dropped firstrun_boot_begin for its welcome film; this look-alike boot goes in M2 (#2).
+                        DelosStrings["firstrun_boot_tagline"], "Get started", "Find a PC",
                         onBegin = { showNotice = false; showHome = false; screen = DesktopScreen.DEVICES },
                         onSkip = { showHome = false; screen = DesktopScreen.DEVICES },
                     )

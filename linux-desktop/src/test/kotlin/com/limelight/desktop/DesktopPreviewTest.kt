@@ -105,7 +105,7 @@ class DesktopPreviewTest {
     }
 
     @Test fun originalStringsAndPalettesAreAvailable() {
-        assertEquals("Get started", DelosStrings["firstrun_boot_begin"])
+        assertEquals("Skip to home", DelosStrings["firstrun_boot_skip"])
         assertTrue(DelosStrings["firstrun_boot_tagline"].isNotBlank())
         val colors = delosColors(Appearance(), null)
         assertEquals(hsl(222f, 38f, 7f), colors.bg)
