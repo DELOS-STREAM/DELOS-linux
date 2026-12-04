@@ -14,6 +14,7 @@ import androidx.preference.PreferenceManager;
 import com.limelight.R;
 import com.limelight.SensitivityBean;
 import com.limelight.binding.input.capture.InputCaptureProvider;
+import com.limelight.binding.input.touch.HandlerTouchTimer;
 import com.limelight.binding.input.touch.TouchContext;
 import com.limelight.binding.input.touch.TrackpadContext;
 import com.limelight.nvstream.StreamConnection;
@@ -116,7 +117,8 @@ public final class StreamPointerHandler {
     /** The trackpad contexts for touchpads and two-finger swipes; created once the connection exists. */
     public void createTrackpadContexts() {
         for (int i = 0; i < trackpadContextMap.length; i++) {
-            trackpadContextMap[i] = new TrackpadContext(host.conn(), i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            trackpadContextMap[i] = new TrackpadContext(host.conn(), i, new HandlerTouchTimer(), prefConfig.trackpadSwapAxis,
+                    prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
         }
     }
 

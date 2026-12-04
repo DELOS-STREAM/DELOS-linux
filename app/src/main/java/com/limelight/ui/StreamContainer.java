@@ -13,13 +13,14 @@ import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
 import com.limelight.DelosStreamActivity;
+import com.limelight.binding.input.touch.TouchArea;
 import com.limelight.preferences.PreferenceConfiguration;
 
 /**
  * A container for the stream SurfaceView that handles input callbacks,
  * aspect ratio scaling and the surface lifecycle.
  */
-public class StreamContainer extends FrameLayout implements SurfaceHolder.Callback {
+public class StreamContainer extends FrameLayout implements SurfaceHolder.Callback, TouchArea {
 
     public interface InputCallbacks {
         boolean handleKeyUp(KeyEvent event);

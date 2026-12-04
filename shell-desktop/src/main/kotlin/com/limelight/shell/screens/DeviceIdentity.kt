@@ -15,7 +15,5 @@ internal fun deviceName(@Suppress("UNUSED_PARAMETER") context: Context): String 
         ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf { it.isNotBlank() }
         ?: deviceModel()
 
-/** Whether the computer has a touchscreen: an input device that the kernel names a touchscreen (/proc/bus/input/devices). */
-internal fun hasTouchscreen(@Suppress("UNUSED_PARAMETER") context: Context): Boolean =
-    runCatching { File("/proc/bus/input/devices").readLines() }.getOrNull().orEmpty()
-        .any { it.startsWith("N: Name=") && it.contains("touchscreen", ignoreCase = true) }
+/** Whether the computer has a touchscreen: the one the input registered (LinuxInput.registerDevices), the rule the input kind uses too. */
+internal fun hasTouchscreen(context: Context): Boolean = com.limelight.shell.ui.hasTouchscreen(context)

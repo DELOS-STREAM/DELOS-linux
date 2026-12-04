@@ -2,6 +2,7 @@ package com.limelight.nvstream;
 
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
+import com.limelight.nvstream.input.MouseInput;
 
 import org.xmlpull.v1.XmlPullParserException;
 
@@ -13,7 +14,7 @@ import java.io.IOException;
  * only this interface, so a PlayStation stream gets the same decoder, upscalers, pacing, overlay, stream menu and controller handling.
  * Input a host does not take returns {@link com.limelight.nvstream.jni.MoonBridge#LI_ERR_UNSUPPORTED} (or does nothing).
  */
-public interface StreamConnection {
+public interface StreamConnection extends MouseInput {
     /** Starts the stream on a background thread; the renderers are set up and started by the connection, the listener hears every stage. */
     void start(AudioRenderer audioRenderer, VideoDecoderRenderer videoDecoderRenderer, NvConnectionListener connectionListener);
 
@@ -45,16 +46,6 @@ public interface StreamConnection {
 
     void sendExecServerCmd(int cmdId);
 
-    void sendMouseMove(short deltaX, short deltaY);
-
-    void sendMousePosition(short x, short y, short referenceWidth, short referenceHeight);
-
-    void sendMouseMoveAsMousePosition(short deltaX, short deltaY, short referenceWidth, short referenceHeight);
-
-    void sendMouseButtonDown(byte mouseButton);
-
-    void sendMouseButtonUp(byte mouseButton);
-
     void sendControllerInput(short controllerNumber, short activeGamepadMask, int buttonFlags,
                              byte leftTrigger, byte rightTrigger,
                              short leftStickX, short leftStickY, short rightStickX, short rightStickY);
@@ -64,10 +55,6 @@ public interface StreamConnection {
     void sendMouseScroll(byte scrollClicks);
 
     void sendMouseHScroll(byte scrollClicks);
-
-    void sendMouseHighResScroll(short scrollAmount);
-
-    void sendMouseHighResHScroll(short scrollAmount);
 
     int sendTouchEvent(byte eventType, int pointerId, float x, float y, float pressureOrDistance,
                        float contactAreaMajor, float contactAreaMinor, short rotation);

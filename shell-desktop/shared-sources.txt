@@ -129,7 +129,12 @@ com/limelight/binding/input/MotionSendRate.java
 com/limelight/binding/input/driver/AbstractController.java
 com/limelight/binding/input/driver/UsbDriverListener.java
 com/limelight/binding/input/evdev/EvdevListener.java
+com/limelight/binding/input/touch/AbsoluteTouchContext.java
+com/limelight/binding/input/touch/RelativeTouchContext.java
+com/limelight/binding/input/touch/TouchArea.java
 com/limelight/binding/input/touch/TouchContext.java
+com/limelight/binding/input/touch/TouchTimer.java
+com/limelight/binding/input/touch/TrackpadContext.java
 com/limelight/binding/input/virtual_controller/OscGeometry.java
 com/limelight/binding/input/virtual_controller/keyboard/KeyBoardGeometry.java
 com/limelight/binding/video/CrashListener.java
@@ -162,6 +167,7 @@ com/limelight/nvstream/ConnectionGate.java
 com/limelight/nvstream/NvConnectionListener.java
 com/limelight/nvstream/StreamConfiguration.java
 com/limelight/nvstream/StreamConnection.java
+com/limelight/nvstream/input/MouseInput.java
 com/limelight/nvstream/av/audio/AudioRenderer.java
 com/limelight/nvstream/av/video/VideoDecoderRenderer.java
 com/limelight/nvstream/http/HostHttpResponseException.java

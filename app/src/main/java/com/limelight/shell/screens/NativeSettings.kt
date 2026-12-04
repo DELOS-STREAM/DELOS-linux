@@ -186,7 +186,7 @@ internal fun nativeSettings(
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     // The on-screen controls' opacity, the same profile value as the stream menu's More slider; only where there is a touchscreen to use them
     // (the other on-screen controls settings are phone-only, see PhoneOnlySettings)
-    if (hasTouchscreen(context)) {
+    if (hasTouchscreen(context) && OscOpacity.KEY !in com.limelight.shell.settings.platformUnportedKeys) {
         row(OscOpacity.KEY, Symbols.OPACITY, res.getString(R.string.settings_native_osc_opacity_title),
             RowValue.Slider(OscOpacity.read(settings), OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") { v -> OscOpacity.write(settings, v) },
             res.getString(R.string.summary_osc_opacity), tab = SettingsTab.CONTROLS, section = res.getString(R.string.category_on_screen_controls_settings))

@@ -135,6 +135,10 @@ data class SettingsCapabilities(
             if (!hdr10 || !main10) hidden += "checkbox_enable_hdr"
             hidden += vrrHiddenKeys(device.sdk)
             hidden += ambientHiddenKeys(device.sdk)
+            hidden += platformUnportedKeys
+            if (platformUnportedCategories.isNotEmpty()) {
+                hidden += SettingsCatalog(activity).all.filter { it.category in platformUnportedCategories }.map { it.key }
+            }
             val largest = modes.maxByOrNull { it.width.toLong() * it.height }
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
                 modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,

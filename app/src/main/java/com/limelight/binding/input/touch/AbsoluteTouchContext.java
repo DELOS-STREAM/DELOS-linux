@@ -1,10 +1,6 @@
 package com.limelight.binding.input.touch;
 
-import android.os.Handler;
-import android.os.Looper;
-import android.view.View;
-
-import com.limelight.nvstream.StreamConnection;
+import com.limelight.nvstream.input.MouseInput;
 import com.limelight.nvstream.input.MouseButtonPacket;
 
 public class AbsoluteTouchContext implements TouchContext {
@@ -46,10 +42,10 @@ public class AbsoluteTouchContext implements TouchContext {
         }
     };
 
-    private final StreamConnection conn;
+    private final MouseInput conn;
     private final int actionIndex;
-    private final View targetView;
-    private final Handler handler;
+    private final TouchArea targetView;
+    private final TouchTimer handler;
 
     private final Runnable leftButtonUpRunnable = new Runnable() {
         @Override
@@ -69,12 +65,12 @@ public class AbsoluteTouchContext implements TouchContext {
     private static final int TOUCH_DOWN_DEAD_ZONE_TIME_THRESHOLD = 100;
     private static final int TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD = 20;
 
-    public AbsoluteTouchContext(StreamConnection conn, int actionIndex, View view, boolean swapped)
+    public AbsoluteTouchContext(MouseInput conn, int actionIndex, TouchArea view, boolean swapped, TouchTimer timer)
     {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.targetView = view;
-        this.handler = new Handler(Looper.getMainLooper());
+        this.handler = timer;
 
         if (swapped) {
             buttonPrimary = MouseButtonPacket.BUTTON_RIGHT;
