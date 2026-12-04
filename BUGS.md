@@ -1,9 +1,21 @@
+## BACKEND-R6 — cached launch-thread retirement terminates live worker (2026-12-04)
+
+Confirmed: the experimental worker's Linux parent-death guard followed a cached
+Java launch thread. Its 60-second idle retirement sent SIGTERM while the JVM was
+alive; SDL returned zero and the backend misreported COMPLETED. Fixed with a
+session-owned process-creating thread retained until reaping, existing orphan
+protection intact, and explicit unexpected-exit failure classification.
+[Ownership architecture](docs/backend/PHASE2_IMPLEMENTATION.md#session-owned-process-lifetime-2026-12-04).
+No executor-timeout increase, native rebuild, API/GUI/protected-worker change.
+Automated and live/package results belong in the newest PORTING entry. Remote
+visibility and the non-reproduced original pacing-discard gap remain separate.
+
 ## BACKEND-R5 — invisible physical native window (2026-12-04)
 
 Maintainer confirms no window, despite accepted Desktop and native media counters.
 Existing physical log shows SDL SHOWN event, display 0, EGL/VAAPI rendering. Control
-failure occurs during teardown, after stopping begins. Visibility/compositor and
-shutdown trigger remain unconfirmed. Add whitelisted Java environment and bounded
+failure occurs during teardown, after stopping begins. Visibility/compositor remains unconfirmed. The shutdown trigger is superseded
+by BACKEND-R6 below its own architecture/evidence links. Add whitelisted Java environment and bounded
 experimental SDL state/first-frame diagnostics; no speculative renderer/window fix.
 [Trace and limits](docs/backend/PHASE2_IMPLEMENTATION.md),
 [physical procedure](docs/backend/PHASE21_PHYSICAL_TEST.md). Physical acceptance pending.

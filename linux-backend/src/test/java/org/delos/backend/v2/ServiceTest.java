@@ -165,8 +165,10 @@ public final class ServiceTest {
       env.put("WAYLAND_DISPLAY", "wayland-fixture-b");
       check(!first.get("displayIdentity").equals(IpcWorkerDriver.environmentEvidence(env).get("displayIdentity")));
     });
-    test("normal readiness and cleanup", () -> {
-      Fake f = new Fake();
+    test("acknowledged native end and cleanup", () -> {
+      Fake f = new Fake() {
+        public boolean sessionEnded() { return !alive; }
+      };
       try (var b = new BackendService(f)) {
         var h = get(b.start(request("normal")));
         ready(h);
@@ -174,6 +176,18 @@ public final class ServiceTest {
         check(get(h.completion()).outcome().equals("COMPLETED"));
         check(f.cleaned.get() == 1);
         check(h.snapshot().terminal() != null);
+      }
+    });
+    test("unexpected zero exit after streaming cannot report completed", () -> {
+      Fake f = new Fake();
+      try (var b = new BackendService(f)) {
+        var h = get(b.start(request("unexpected-zero")));
+        ready(h);
+        f.alive = false;
+        var result = get(h.completion());
+        check(result.outcome().equals("FAILED"));
+        check(result.failures().stream().anyMatch(e -> e.code().equals("WORKER_UNEXPECTED_EXIT")));
+        check(f.cleaned.get() == 1);
       }
     });
     test("LinkageError exit cannot report success", () -> {

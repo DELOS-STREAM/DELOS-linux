@@ -456,6 +456,9 @@ public final class BackendService implements AutoCloseable {
             add(failure("SHUTDOWN_TIMEOUT", "worker"));
           }
           exit = run.exitCode();
+          if (!cancelled.get() && !hasFailures() && snapshot().firstPresentationSubmission()
+              && !run.sessionEnded())
+            add(failure("WORKER_UNEXPECTED_EXIT", "worker"));
           if (exit != null && exit != 0 && (!cancelled.get() || exitBeforeStop != null))
             add(failure("WORKER_FAILED", "worker"));
           if (failures.isEmpty() && !cancelled.get() && driver.capabilities().readiness()

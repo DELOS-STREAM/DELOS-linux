@@ -1,9 +1,16 @@
 # Current Linux project state
 
-Updated 2026-12-04 for local backend Phase 2.1 startup reliability; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
+Updated 2026-12-04 for local backend process ownership; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
 ## Backend Phase 2 — local experimental implementation
+
+Current local work fixes confirmed BACKEND-R6: cached launch-thread retirement
+triggered the worker's parent-death SIGTERM at 60 seconds. A dedicated session
+process owner retains orphan protection and reaps before cleanup; unexpected
+native zero exits fail. API/IPC/Compose and protected worker unchanged. Validation
+and package/live evidence: newest PORTING entry and HANDOVER. Remote visibility
+remains separate. No push/publication/install authorized for this experiment.
 
 Permanent worktree `/home/lee/projects/delos-linux/DELOS-linux-backend`, branch
 `backend/phase1-interface`. Maintainer approved working API 2 (provisional for GUI

@@ -5,6 +5,22 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-04 — local lifecycle experiment review
+
+Fetched origin with `git fetch origin --tags --prune` after initial fix/tests and
+before packaging, not a pre-build review. Previous reviewed tip
+0c27b877ba20919910b701070eae6d016a97c31d; new tip
+cf273c7189391108ef01cd319708eccc4aedd170. Stable release remains v1.6.3,
+9d040dc160ceea0d6c13deb94cfd20a35c8c3616. Reviewed changelog/hardware limits,
+81 intervening commit subjects, 419-path change summary and relevant platform/
+StreamSession/native boundaries. No JNI/common-c change or applicable parent-death
+worker-ownership fix. Integrations: none. Android banner/assets, Discord tooling
+and desktop shell/platform twins are excluded from this backend lifecycle task.
+New upstream StreamSession is a UI-facing host seam, not this experimental
+process owner; broader shell integration is deferred for original developer review
+and would violate this assignment's unchanged-GUI/API scope. No merge/rebase or
+Android edits. Experimental package only; no preview, install, push or publication.
+
 ## 2026-12-02 — local API 2 experiment review
 
 Fetched origin with tags/prune during implementation, after initial experimental

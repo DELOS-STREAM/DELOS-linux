@@ -98,6 +98,26 @@ public final class NativeWorkerTest {
             "PASS native terminal-event draining " + operation + " (fixture, no media)");
       }
     }
+    for (int i = 0; i < 3; i++) {
+      try (var service = new BackendService(driver)) {
+        var handle = get(service.start(ServiceTest.request("repeat-" + i)));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(7);
+        while (handle.latestStatistics() == null && !handle.completion().toCompletableFuture().isDone()
+            && System.nanoTime() < deadline) Thread.sleep(10);
+        check(handle.latestStatistics() != null);
+        long pid = Long.parseLong(handle.snapshot().effective().get("workerPid"));
+        Path directory = lease(pid);
+        if (i == 0) {
+          ProcessHandle.of(pid).orElseThrow().destroyForcibly();
+          check(get(handle.completion()).outcome().equals("FAILED"));
+        } else check(get(handle.disconnect("repeat-stop")).outcome().equals("CANCELLED"));
+        check(!live(pid) && !Files.exists(directory));
+      }
+    }
+    check(Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.getName().equals("delos-worker-owner")));
+    passed++;
+    System.out.println("PASS native unexpected worker death, repeated sessions and owner cleanup");
+    for (boolean force : List.of(true, false)) {
     Process supervisor =
         new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin/java").toString(),
             "-Xmx128m", "--add-modules", "jdk.net", "-cp", System.getProperty("java.class.path"),
@@ -124,13 +144,14 @@ public final class NativeWorkerTest {
       }
       check(child > 0);
       abandoned = lease(child);
-      supervisor.destroyForcibly();
+      if (force) supervisor.destroyForcibly();
+      else supervisor.destroy();
       check(supervisor.waitFor(2, TimeUnit.SECONDS));
       end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       while (live(child) && System.nanoTime() < end) Thread.sleep(20);
       check(!live(child));
       passed++;
-      System.out.println("PASS native parent-death termination");
+      System.out.println("PASS native backend termination force=" + force);
       SessionDirectories.reap();
       check(!Files.exists(abandoned));
       passed++;
@@ -140,6 +161,7 @@ public final class NativeWorkerTest {
         supervisor.destroyForcibly();
       if (child > 0 && live(child))
         ProcessHandle.of(child).ifPresent(ProcessHandle::destroyForcibly);
+    }
     }
     System.out.println("Native IPC tests: " + passed
         + ", failures: 0; probe mode only, no streaming host/display");

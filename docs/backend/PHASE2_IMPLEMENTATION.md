@@ -205,3 +205,47 @@ SDL/EGL behavior, media, GUI and API 2/IPC 1 wire contract remain unchanged. No
 visibility fix or physical success is claimed; next test compares windowed and
 fullscreen in the same physical terminal. Current tool environment is wayland-1,
 DISPLAY :0 and /run/user/1000 with a matching socket; this is not historical proof.
+
+## Session-owned process lifetime (2026-12-04)
+
+The 91e10be4a live investigation confirmed BACKEND-R6 independently of remote
+visibility. Linux `PR_SET_PDEATHSIG` follows the **thread that created the child**,
+not the JVM lifetime. The cached launch executor retired that thread after 60 idle
+seconds, sending SIGTERM while the backend and session were still active. SDL
+handled it and returned zero, so the previous supervisor called it COMPLETED.
+The creating TID disappeared at 60.40 seconds while the JVM remained alive;
+a separate debugger run identified that JVM as the signal's parent identity.
+[Linux parent-death semantics](https://man7.org/linux/man-pages/man2/PR_SET_PDEATHSIG.2const.html).
+This supersedes the earlier unknown 59/60-second shutdown trigger; it does not
+resolve the invisible-window symptom or identify a frame-pacing defect.
+
+`WorkerProcessOwner` now creates each experimental worker on a dedicated daemon
+thread and waits there until child exit/reaping. The session driver retains that
+owner, process and private runtime lease until cleanup. Launch and control pool
+threads may retire normally; no executor timeout is increased. Cancellation is
+registered before spawning, recorded even before process publication, and applied
+to a late-created child. Launch failures complete ownership exceptionally. A
+thread interruption forces/reaps the child rather than abandoning it. Cleanup
+joins the owner before deleting private files; unconfirmed death remains quarantined.
+
+The native `PR_SET_PDEATHSIG(SIGTERM)` guard is unchanged, as are the private IPC
+EOF/parent checks and bounded pre-SDL cancellation. JVM crash/SIGKILL kills the
+owner thread and therefore the native worker. Graceful backend shutdown uses the
+existing disconnect, bounded force/reap and lease cleanup. Abandoned dead leases
+are still recovered conservatively on a later launch. No GUI, protected worker,
+API 2 signature, Compose ownership or IPC 1 wire change is required.
+
+An unsolicited native ENDED in a real session is now WORKER_UNEXPECTED_EXIT even
+when its exit status is zero. An unannounced zero exit after video readiness is
+also a failure. Explicit API disconnect keeps CANCELLED semantics and drains
+native messages before reaping; explicit offline probe exits retain NO_VIDEO or
+their structured fixture failure. A native window close/remote session end without
+an API disconnect is unsolicited and must be inspected as a failure, not assumed
+successful from exit code zero. Error/failure codes use the existing contract.
+
+Regression coverage includes a launch pool retired after 100 ms while the compiled
+worker guard remains armed, 65-second native ownership/telemetry, cancellation
+before spawn and during pre-SDL connection, launch failure, unexpected worker
+termination, graceful/abrupt backend termination, repeated sessions and owner/file
+cleanup. Protocol probes do not fabricate streaming readiness. Actual sustained
+streaming and Moonlight comparison evidence belongs in the newest PORTING entry.

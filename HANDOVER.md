@@ -1,3 +1,27 @@
+# Backend lifetime fix — 2026-12-04
+
+Current assignment authorizes local implementation, complete regressions, new
+experimental packages and >=5-minute live/Moonlight comparison. No push, publish
+or installation. Work remains on backend/phase1-interface; original GUI worktree
+and protected workers are preserved.
+
+BACKEND-R6 is fixed with a dedicated process owner that outlives launch executor
+retirement, retains the unchanged native parent-death guard, and joins before
+private-file cleanup. Unsolicited native ENDED/zero exit cannot report COMPLETED.
+API 2, IPC 1 and Compose contract unchanged. Owner architecture:
+[implementation](docs/backend/PHASE2_IMPLEMENTATION.md#session-owned-process-lifetime-2026-12-04).
+
+Standalone backend/tool checks pass: 70 Java + four tool. Initial complete native
+run passed 24 checks; final packaged run also covers a STREAMING service fixture
+held across the 65-second native ownership test. Full desktop suite passes: 173,
+zero failures/errors/skips, 2m30s. Initial checks stopped at missing unchanged
+native submodule and smoke binary in this worktree. Exact source/library/smoke
+artifact equivalence was verified before native reuse; final wrapper excludes
+only buildNativeAdapters and runs smoke plus pinned-worker verification. Package
+and live results will replace this current status before final handoff.
+
+Earlier dated handovers below are superseded for the 60-second shutdown only.
+
 # Invisible-window investigation — 2026-12-04
 
 Maintainer confirms no streaming window appeared. Latest native log shows SDL

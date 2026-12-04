@@ -12,7 +12,7 @@ mapfile -t sources < <(find "$root/src/main/java" "$root/src/test/java" -name '*
 javac -J-Xmx256m --release 17 --add-modules jdk.net -cp "$gson" -d "$build/classes" "${sources[@]}"
 case "${1:-help}" in
  test)
-  for suite in org.delos.backend.BackendTest org.delos.backend.v2.ServiceTest org.delos.backend.v2.WireTest org.delos.backend.v2.ProfileTest; do java -Xmx256m -ea --add-modules jdk.net -cp "$build/classes:$gson" "$suite"; done ;;
+  for suite in org.delos.backend.BackendTest org.delos.backend.v2.ServiceTest org.delos.backend.v2.WireTest org.delos.backend.v2.ProfileTest org.delos.backend.v2.WorkerProcessOwnerTest; do java -Xmx256m -ea --add-modules jdk.net -cp "$build/classes:$gson" "$suite"; done ;;
  native-test)
   shift; worker=${1:?Provide experimental worker path}; for suite in org.delos.backend.v2.NativeWorkerTest org.delos.backend.v2.NativeProtocolTest; do java -Xmx256m -ea --add-modules jdk.net -cp "$build/classes:$gson" "$suite" "$worker"; done ;;
  v2) shift; java -Xmx256m --add-modules jdk.net -cp "$build/classes:$gson" org.delos.backend.v2.Client "$@" ;;

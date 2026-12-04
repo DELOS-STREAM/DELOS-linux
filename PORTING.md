@@ -1,5 +1,63 @@
 # DELOS native Linux port
 
+## Backend process ownership fix — 2026-12-04
+
+Local backend/phase1-interface, based on 560ed8133; no push, publication or install
+is authorized. Architecture and failure semantics are owned by
+[implementation](docs/backend/PHASE2_IMPLEMENTATION.md#session-owned-process-lifetime-2026-12-04),
+bug BACKEND-R6. GUI/API/IPC and protected/native worker code are unchanged.
+The shutdown trigger described as unknown in older entries is superseded here;
+remote visibility remains unresolved.
+
+Prior diagnostic evidence `/tmp/delos-compare-20261204`: original native rates
+21.57 incoming/decoded, 9.98 rendered FPS, pacing discard statistic 50.33%.
+Sequential short KRDP repeat: DELOS paced 22.06/22.06/22.06 and Moonlight 6.2.0
+paced 21.73/21.73/21.73 incoming/decoded/rendered FPS; no pacing discards. Unpaced
+DELOS 22.05 and Moonlight 22.46 at all three stages. KRDP CPU ~148–150% paced,
+70–74% unpaced (100%=one core); client video engine ~4%. Those uncontrolled
+Desktop runs do not establish cause or performance parity. Native jitter label
+is pacerDroppedFrames/decodedFrames, not evidence of network causation. Worker
+cumulative counters and native completed-window FPS have different clock origins.
+No panel presentation or exact missing-submission drop count is inferred.
+
+Confirmed lifetime evidence: debugger caught SIGTERM with live Java supervisor
+identity; `/proc` child/thread mapping found creator TID 2421297 retiring at
+60.399s while Java PID 2421274 stayed alive; worker PID 2421300 received SIGTERM,
+Java/worker gone by 60.650s despite a 75s limit. Installed JDK bytecode confirms
+cached-pool 60s keepalive. Dedicated WorkerProcessOwner now spawns/waits/reaps on
+a retained session thread; native parent-death guard remains armed. Unsolicited
+native end/zero exit is a failure. No timeout increase or speculative pacing fix.
+
+Commands/checks: `linux-backend/tools/backend test` (70 Java: 18 API1, 30 service,
+13 wire, six profile, three owner) and `python3 -m unittest discover -s
+linux-backend/tools -p 'test_*.py'` (four tools) pass. Complete native suites use
+`linux-backend/tools/backend native-test linux-backend/build/experimental/bin/delos-stream-worker-ipc1`;
+initial 24-check run passes; final run adds the service STREAMING-state fixture
+across 65 seconds. No fixture emits real native video evidence.
+
+Full desktop suite: 173 tests, zero failures/errors/skips, BUILD SUCCESSFUL in
+2m30s using `./linux-desktop/gradlew test -x buildNativeAdapters --offline
+--console=plain --no-daemon --max-workers=1`. Initial unexcluded attempt failed
+CMake before tests because this worktree lacks the unchanged common-c submodule;
+first reuse attempt lacked the smoke executable. Matching sources and exact
+library hashes were verified against the original worktree, then only the matching
+smoke build artifact was copied. Final wrapper runs real dummy-SDL smoke, 24/24
+frames, and pinned-worker verification. Logs retained as ignored
+`linux-backend/build/lifetime-*.log`; failed setup attempts are not test passes.
+
+Both protected worker copies retain
+620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27.
+Unchanged experimental worker unstripped SHA256
+fe2e2c83896a5207f21e5a0b6d5008cf82129554d512492f9c4841e7b0d2c9c9.
+JNI bridge SHA256 4204140561356dc3e167c1735cf72b3b72e9842a473cb1a6257a508115f168ce;
+SDL controller 38319c4344d2edf027471aa52d673ba63cac924f913fe168a76244e78caf9a0b;
+common-c 0b98d08eed77e891d2a48733025b67cef403f5f9d10ec6ba40eff90e506a81b7;
+smoke e55cb4fee749f0cc7566228a75ed9878a69bbe85440e40321cf4dba20836541d.
+Original 21 dirty paths are preserved, baseline hashes in
+`/tmp/delos-lifetime-original-baseline.json`. Upstream local review is recorded in
+UPSTREAM_SYNC.md. Package and >=5-minute live comparison results will be appended
+after verification; they are not claimed by these build/probe results.
+
 ## Invisible native window investigation — 2026-12-04
 
 Source/package commit 91e10be4a. Maintainer confirms no window appeared. Full trace

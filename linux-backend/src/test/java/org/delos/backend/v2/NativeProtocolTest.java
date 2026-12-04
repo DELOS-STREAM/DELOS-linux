@@ -16,10 +16,12 @@ public final class NativeProtocolTest {
     final Path root = Files.createTempDirectory("delos-native-wire-");
     final ServerSocketChannel server;
     final Process process;
+    final WorkerProcessOwner owner;
     final SocketChannel socket;
     final Wire.Channel wire;
     Peer() throws Exception { this(true); }
-    Peer(boolean probe) throws Exception {
+    Peer(boolean probe) throws Exception { this(probe, null); }
+    Peer(boolean probe, ExecutorService launcher) throws Exception {
       Files.setPosixFilePermissions(root, PosixFilePermissions.fromString("rwx------"));
       Path endpoint = root.resolve("socket");
       server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
@@ -36,7 +38,17 @@ public final class NativeProtocolTest {
       }
       builder.environment().put("DELOS_EXPERIMENTAL_IPC", "1");
       builder.environment().put("DELOS_IPC_PARENT_PID", "" + ProcessHandle.current().pid());
-      process = builder.start();
+      if (launcher == null) {
+        owner = new WorkerProcessOwner(builder);
+        owner.start();
+      } else {
+        owner = launcher.submit(() -> {
+          var o = new WorkerProcessOwner(builder);
+          o.start();
+          return o;
+        }).get(2, TimeUnit.SECONDS);
+      }
+      process = owner.process();
       try (var stdin = process.getOutputStream()) {
         stdin.write((Wire.object("socket", endpoint.toString(), "token", "1".repeat(64),
                          "sessionId", "test-session", "generation", "1")
@@ -94,12 +106,50 @@ public final class NativeProtocolTest {
           process.destroyForcibly();
           process.waitFor(2, TimeUnit.SECONDS);
         }
+        owner.awaitExit(2000);
         SessionDirectories.delete(root);
       }
     }
   }
   public static void main(String[] args) throws Exception {
     executable = Path.of(args[0]).toAbsolutePath();
+    // Retire the launch executor deterministically; only the owner may be the
+    // native child's Linux creating thread. Keep the compiled guard armed.
+    var launcher = new ThreadPoolExecutor(1, 1, 100, TimeUnit.MILLISECONDS,
+        new SynchronousQueue<Runnable>());
+    try (var service = new BackendService(new ServiceTest.Fake());
+         Peer peer = new Peer(true, launcher)) {
+      var session = ServiceTest.get(service.start(ServiceTest.request("sustained-streaming-fixture")));
+      ServiceTest.ready(session);
+      peer.wire.write(peer.request("start", "long-probe", Wire.object("appId", 42)));
+      peer.result();
+      // Retire only after the authenticated hello/start prove the guard is armed.
+      launcher.allowCoreThreadTimeOut(true);
+      long retire = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+      while (launcher.getPoolSize() != 0 && System.nanoTime() < retire) Thread.sleep(10);
+      if (launcher.getPoolSize() != 0 || !peer.process.isAlive())
+        throw new AssertionError("Launch retirement killed native owner");
+      passed++;
+      System.out.println("PASS native cached launch executor retirement preserves child");
+      long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(65);
+      int samples = 0;
+      while (System.nanoTime() < end) {
+        var frame = peer.wire.read(250);
+        if (!peer.process.isAlive()) throw new AssertionError("Native owner died before 65 seconds");
+        if (session.snapshot().state() != Api.State.STREAMING
+            || session.completion().toCompletableFuture().isDone())
+          throw new AssertionError("Streaming lifecycle ended before 65 seconds");
+        if (frame != null && Wire.string(frame, "type").equals("statistics")) samples++;
+      }
+      if (samples < 60) throw new AssertionError("Sustained native telemetry missing");
+      ServiceTest.get(session.disconnect("long-streaming-stop"));
+      passed++;
+      System.out.println("PASS service STREAMING lifecycle survives 65 seconds (service fixture, no media)");
+      peer.wire.write(peer.request("disconnect", "long-stop", Wire.object()));
+      if (!peer.process.waitFor(3, TimeUnit.SECONDS)) throw new AssertionError("Long probe did not stop");
+      passed++;
+      System.out.println("PASS native ownership survives 65 seconds (protocol fixture, no media)");
+    } finally { launcher.shutdownNow(); }
     // Real entry path must authenticate before Qt/display/profile work. Delay start
     // deliberately, then cancel without starting any host or media fixture.
     try (Peer peer = new Peer(false)) {

@@ -115,7 +115,10 @@ public final class IpcWorkerDriver implements BackendService.Driver {
         throw new InterruptedException("Launch cancelled");
       Files.writeString(log, "DELOS environment: " + environmentEvidence(builder.environment()) + "\n",
           StandardOpenOption.APPEND);
-      run.process = builder.start();
+      run.owner = new WorkerProcessOwner(builder);
+      context.onAbort(() -> run.terminate(true));
+      run.owner.start();
+      run.process = run.owner.process();
       SessionDirectories.lease(root, run.process);
       context.onAbort(() -> run.terminate(true));
       context.connecting(log.getFileName().toString());
@@ -167,7 +170,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
       return run;
     } catch (Throwable failure) {
       run.diagnostic(failure);
-      if (run.process != null) {
+      if (run.owner != null) {
         if (!context.cancelled())
           context.failed(failure instanceof Rejected rejected ? rejected.failure() :
               new Failure("START_FAILED", startupStage, false,
@@ -235,6 +238,8 @@ public final class IpcWorkerDriver implements BackendService.Driver {
     private final boolean probe;
     private Path log;
     private volatile Process process;
+    private volatile WorkerProcessOwner owner;
+    private final AtomicBoolean disconnectRequested = new AtomicBoolean();
     private volatile Wire.Channel channel;
     private volatile ServerSocketChannel server;
     private Thread reader;
@@ -256,7 +261,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
         }
     }
     public boolean isAlive() {
-      return process != null && process.isAlive();
+      return owner != null && owner.isAlive();
     }
     public boolean sessionEnded() {
       return nativeEnded.get();
@@ -323,6 +328,9 @@ public final class IpcWorkerDriver implements BackendService.Driver {
             }
             case "state" -> {
               if (Wire.string(data, "state").equals("ENDED")) {
+                if (!disconnectRequested.get() && !probe)
+                  context.failed(new Failure("WORKER_UNEXPECTED_EXIT", "worker", false,
+                      "Native session ended without an API disconnect"));
                 nativeEnded.set(true);
                 break;
               }
@@ -422,20 +430,19 @@ public final class IpcWorkerDriver implements BackendService.Driver {
           status, control.value(), applied, status.equals("APPLIED") ? null : status);
     }
     public void terminate(boolean force) {
+      disconnectRequested.set(true);
       if (force) {
         stopping.set(true);
-        if (process != null && process.isAlive())
-          process.destroyForcibly();
+        if (owner != null) owner.terminate(true);
         closeSocket();
       } else if (channel != null) {
         try {
           send("disconnect", UUID.randomUUID().toString(), Wire.object());
         } catch (Exception ignored) {
-          if (process != null)
-            process.destroy();
+          if (owner != null) owner.terminate(false);
         }
-      } else if (process != null)
-        process.destroy();
+      } else if (owner != null)
+        owner.terminate(false);
     }
     private void closeSocket() {
       try {
@@ -456,6 +463,7 @@ public final class IpcWorkerDriver implements BackendService.Driver {
         reader.join(500);
       if (isAlive())
         throw new java.io.IOException("Worker death unconfirmed");
+      if (owner != null) owner.awaitExit(500);
       try (var paths = Files.walk(root)) {
         for (Path file : paths.sorted(Comparator.reverseOrder()).toList())
           Files.deleteIfExists(file);
