@@ -10,6 +10,7 @@ import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.nativeapi.NativeVideoFrames
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
@@ -21,6 +22,9 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.ShellText
 import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.DirectContext
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Surface
 import org.junit.Assume.assumeTrue
 import java.awt.EventQueue
 import java.nio.file.Files
@@ -70,68 +74,94 @@ class NativeStreamLinuxTest {
     }
 
     /**
-     * The decode-to-draw measurement of the in-window presentation: a 720p60 clip goes through the stream's own video path (the
-     * native callbacks, FFmpeg, the renderer) at 60 frames per second, while a scene draws [StreamFrames] at a 60 Hz refresh as the
-     * window does. Every decoded frame must become drawable, nearly every one must be drawn, and a frame must wait for its drawing
-     * no longer than about one refresh (the latest-frame rule: no queue builds up).
+     * The decode-to-draw measurement of the in-window presentation: a 1280x800 clip at 90 fps (the Steam Deck OLED's screen) goes
+     * through the stream's own video path (the native callbacks, FFmpeg, the renderer) at its frame rate, while a scene draws
+     * [StreamFrames] at a 90 Hz refresh as the window does, with a GPU (an offscreen GL context of the kind Skiko's windows use)
+     * when the machine has a display. Every decoded frame must become drawable, nearly every one must be drawn, and a frame must
+     * wait for its drawing no longer than about one refresh (the latest-frame rule: no queue builds up).
      */
     @Test fun decodedFramesAreDrawnAtTheNextRefresh() {
         linux()
         val directory = Files.createTempDirectory("delos-pipeline-smoke")
+        val gl = NativeVideoFrames.makeOffscreenGlCurrent()
+        val context = if (gl) DirectContext.makeGL() else null
         try {
             val sample = directory.resolve("clip.h264")
             val process = ProcessBuilder(
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=60",
-                "-frames:v", "240", "-an", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
-                "-g", "60", "-bf", "0", "-f", "h264", sample.toString(),
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=${WIDTH}x$HEIGHT:rate=$FPS",
+                "-frames:v", "${FRAMES}", "-an", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
+                "-g", "$FPS", "-bf", "0", "-f", "h264", sample.toString(),
             ).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().use { it.readText() }
             assertEquals(0, process.waitFor(), "clip generation failed: $output")
-
-            val renderer = FfmpegVideoRenderer("pipeline-smoke")
-            val scene = ImageComposeScene(1280, 800, coroutineContext = Dispatchers.Unconfined) {
-                StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
-            }
-            val done = AtomicBoolean(false)
-            var submitted = 0
-            val feeder = thread(name = "pipeline smoke") {
-                try {
-                    submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, NativeMoonlightConnection.VIDEO_FORMAT_H264,
-                        Files.readAllBytes(sample), 60)
-                } finally {
-                    done.set(true)
-                }
-            }
-            val refresh = 1_000_000_000L / 60
-            var next = System.nanoTime()
-            var drawTotal = 0L
-            var draws = 0
-            while (!done.get()) {
-                val before = System.nanoTime()
-                scene.render(before).close()
-                drawTotal += System.nanoTime() - before
-                draws++
-                next += refresh
-                LockSupport.parkNanos(next - System.nanoTime())
-            }
-            feeder.join()
-            val video = videoStats()
-            val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
-            val counters = renderer.renderCounters()
-            scene.close()
-            println(String.format(Locale.US,
-                "PIPELINE: submitted=%d decoded-delivered=%d drawn=%d decode avg %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | scene render avg %.2f ms",
-                submitted, counters.delivered, counters.composeDrawCallbacks,
-                if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
-                latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6))
-
-            assertEquals(240, submitted)
-            assertTrue(counters.delivered >= 236, "every decoded frame becomes drawable: ${counters.delivered}")
-            assertTrue(counters.composeDrawCallbacks >= counters.delivered * 9 / 10, "nearly every frame is drawn: ${counters.composeDrawCallbacks} of ${counters.delivered}")
-            assertTrue(latency != null && latency.p95Ms < 2 * 16.7f, "a frame waits about one refresh at most: p95 ${latency?.p95Ms} ms")
+            val run = drawPipeline(Files.readAllBytes(sample), context)
+            println(run.line)
+            assertEquals(FRAMES, run.submitted)
+            assertTrue(run.delivered >= FRAMES - 4, "every decoded frame becomes drawable: ${run.line}")
+            assertTrue(run.drawn >= run.delivered * 9 / 10, "nearly every frame is drawn: ${run.line}")
+            assertTrue(run.waitP95Ms < 2 * 1000f / FPS, "a frame waits about one refresh at most: ${run.line}")
         } finally {
+            context?.close()
+            if (gl) NativeVideoFrames.releaseOffscreenGl()
             directory.toFile().deleteRecursively()
         }
+    }
+
+    private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val waitP95Ms: Float, val line: String)
+
+    /** The clip through the video path into a scene drawn at [FPS] Hz, on [context]'s GPU when there is one (else Skia's CPU raster). */
+    private fun drawPipeline(clip: ByteArray, context: DirectContext?): PipelineRun {
+        val renderer = FfmpegVideoRenderer("pipeline-smoke")
+        val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
+            StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
+        }
+        // The scene draws into a GPU render target instead of its raster surface, as the window's Skiko layer does
+        val surface = context?.let { Surface.makeRenderTarget(it, false, ImageInfo.makeN32Premul(WIDTH, HEIGHT)) }
+        if (surface != null) {
+            val field = ImageComposeScene::class.java.getDeclaredField("surface").apply { isAccessible = true }
+            (field.get(scene) as Surface).close()
+            field.set(scene, surface)
+        }
+        val done = AtomicBoolean(false)
+        var submitted = 0
+        val cpu = ProcessCpu(ProcessHandle.current().pid())
+        cpu.sample()
+        val feeder = thread(name = "pipeline smoke") {
+            try {
+                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, NativeMoonlightConnection.VIDEO_FORMAT_H264,
+                    clip, WIDTH, HEIGHT, FPS)
+            } finally {
+                done.set(true)
+            }
+        }
+        val refresh = 1_000_000_000L / FPS
+        var next = System.nanoTime()
+        var drawTotal = 0L
+        var draws = 0
+        while (!done.get()) {
+            val before = System.nanoTime()
+            scene.render(before).close()
+            // A window's frame ends when the GPU has drawn it: count that time too
+            if (surface != null) context?.flushAndSubmit(surface, true)
+            drawTotal += System.nanoTime() - before
+            draws++
+            next += refresh
+            LockSupport.parkNanos(next - System.nanoTime())
+        }
+        feeder.join()
+        val cpuPercent = cpu.sample() ?: -1.0
+        val video = videoStats()
+        val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
+        val counters = renderer.renderCounters()
+        scene.close()
+        val line = String.format(Locale.US,
+            "PIPELINE %s %dx%d@%d: submitted=%d delivered=%d drawn=%d decode avg %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
+            if (surface != null) "gpu-scene" else "raster-scene", WIDTH, HEIGHT, FPS,
+            submitted, counters.delivered, counters.composeDrawCallbacks,
+            if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
+            latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6,
+            cpuPercent)
+        return PipelineRun(submitted, counters.delivered, counters.composeDrawCallbacks, latency?.p95Ms ?: Float.MAX_VALUE, line)
     }
 
     /** The decoder's own numbers (they live in the native bridge, read through any connection object). */
@@ -150,5 +180,12 @@ class NativeStreamLinuxTest {
         override fun onStatusUpdate(status: Int) = Unit
         override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) = Unit
         override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) = Unit
+    }
+
+    private companion object {
+        const val WIDTH = 1280
+        const val HEIGHT = 800
+        const val FPS = 90
+        const val FRAMES = 360
     }
 }

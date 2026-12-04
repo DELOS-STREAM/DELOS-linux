@@ -781,8 +781,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
 // is contacted. Returns the decode units submitted, or a negative step that failed.
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNIEnv* env, jobject owner, jobject listener, jobject renderer,
-                                                                         jint codec, jbyteArray sample, jint fps) {
-    if (sample == nullptr || fps < 1 || fps > 240) return -1;
+                                                                         jint codec, jbyteArray sample, jint width, jint height, jint fps) {
+    if (sample == nullptr || fps < 1 || fps > 240 || width < 16 || height < 16 || width > 8192 || height > 8192) return -1;
     const jsize length = env->GetArrayLength(sample);
     if (length <= 0 || length > 64 * 1024 * 1024) return -1;
     std::vector<uint8_t> compressed(static_cast<size_t>(length) + AV_INPUT_BUFFER_PADDING_SIZE);
@@ -794,7 +794,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNI
     g_video_presentation = "compose";
     g_prefer_hardware_decoder = true;
     g_preferred_hardware_api.clear();
-    if (cbVideoSetup(codec, 1280, 720, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
+    if (cbVideoSetup(codec, width, height, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
     cbVideoStart();
     const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
     AVCodecParserContext* parser = av_parser_init(codecId);

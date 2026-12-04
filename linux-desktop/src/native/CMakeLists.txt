@@ -9,6 +9,8 @@ pkg_check_modules(FFMPEG_TRAILER REQUIRED IMPORTED_TARGET libavformat libavcodec
 pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl glesv2 libdrm libva libva-drm)
+# The window's GL (Skiko draws with GLX on Linux): the video frames are imported into it
+pkg_check_modules(GLX REQUIRED IMPORTED_TARGET gl x11)
 
 get_filename_component(DELOS_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 find_library(MOONLIGHT_COMMON_C_LIBRARY
@@ -31,6 +33,7 @@ set_target_properties(delos-sdl-controller PROPERTIES
 
 set(MOONBRIDGE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core")
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
+    video_gl_frames.cpp
     "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
 # Android's NDK headers bring NULL in through jni.h; glibc's do not, and controller_list.h (minisdl.c) uses it.
@@ -41,7 +44,7 @@ target_include_directories(delos-core-bridge PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/src"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/enet/include")
-target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL)
+target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL PkgConfig::GLX)
 target_link_options(delos-core-bridge PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-core-bridge PROPERTIES
     CXX_VISIBILITY_PRESET hidden
