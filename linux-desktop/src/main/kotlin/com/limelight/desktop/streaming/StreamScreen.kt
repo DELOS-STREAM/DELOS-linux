@@ -82,7 +82,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val hidden = remember { PointerIcon(blankCursor()) }
-    val cursor = if (input.captured || !input.localCursorVisible) hidden else PointerIcon.Default
+    // The Delos keyboard's keys need the pointer: it shows while the keyboard is up
+    val cursor = if (!input.keyboard.shown && (input.captured || !input.localCursorVisible)) hidden else PointerIcon.Default
     Box(modifier
         .onSizeChanged { size = it }
         .onGloballyPositioned { origin = it.positionInRoot() }
@@ -121,7 +122,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                         }
                         PointerEventType.Move, PointerEventType.Enter -> when {
                             current == null -> Unit
-                            input.captured && !touch && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
+                            input.pointerCaptured && !touch && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
                             else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
                         }
                     }
