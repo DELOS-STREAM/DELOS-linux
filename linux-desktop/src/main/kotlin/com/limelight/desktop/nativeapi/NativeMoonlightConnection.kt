@@ -19,6 +19,10 @@ interface NativeConnectionListener {
     fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int)
     /** The host wants controller [controllerNumber]'s LI_MOTION_TYPE_* [motionType] at [reportRateHz] (0: off). */
     fun onSetMotionEventState(controllerNumber: Int, motionType: Int, reportRateHz: Int) = Unit
+    /** The host sets controller [controllerNumber]'s light bar. */
+    fun onSetControllerLED(controllerNumber: Int, r: Int, g: Int, b: Int) = Unit
+    /** The host sets a DualSense's adaptive triggers: DS_EFFECT_* [eventFlags], each trigger's effect type and payload. */
+    fun onSetAdaptiveTriggers(controllerNumber: Int, eventFlags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray) = Unit
 }
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */

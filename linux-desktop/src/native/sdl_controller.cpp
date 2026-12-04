@@ -505,6 +505,9 @@ void announce(Pad& pad) {
 #endif
     int batteryState = 0, batteryPercent = 0;
     if (batteryOf(controller, batteryState, batteryPercent)) capabilities |= LI_CCAP_BATTERY_STATE;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (SDL_GameControllerHasLED(controller)) capabilities |= LI_CCAP_RGB_LED;
+#endif
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
@@ -939,6 +942,60 @@ Java_com_limelight_desktop_input_SdlController_nativeSendMotion(JNIEnv*, jobject
     }
 }
 
+// The host's light bar colour for controller [number] (ControllerHandler.handleSetControllerLED), through SDL.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetLed(JNIEnv*, jobject, jint number, jint r, jint g, jint b) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    for (const Pad& pad : pads) {
+        if (!pad.assigned || pad.number != number) continue;
+        SDL_GameControllerSetLED(pad.controller, static_cast<Uint8>(r), static_cast<Uint8>(g), static_cast<Uint8>(b));
+    }
+#endif
+}
+
+// SDL's DualSense effects report (DS5EffectsState_t in SDL_hidapi_ps5.c): where the enable bits and the triggers' effects go.
+constexpr int DS5_EFFECTS_SIZE = 47;
+constexpr int DS5_ENABLE_BITS1 = 0;
+constexpr int DS5_RIGHT_TRIGGER = 10;
+constexpr int DS5_LEFT_TRIGGER = 21;
+
+/** Packs the host's DS_EFFECT_* [flags], effect types and payloads into SDL's DualSense effects report [effects]; false when empty. */
+bool packTriggerEffects(Uint8* effects, int flags, int typeLeft, int typeRight, const Uint8* left, const Uint8* right) {
+    std::fill(effects, effects + DS5_EFFECTS_SIZE, 0);
+    if (flags & DS_EFFECT_RIGHT_TRIGGER) {
+        effects[DS5_ENABLE_BITS1] |= DS_EFFECT_RIGHT_TRIGGER;
+        effects[DS5_RIGHT_TRIGGER] = static_cast<Uint8>(typeRight);
+        std::copy(right, right + DS_EFFECT_PAYLOAD_SIZE, effects + DS5_RIGHT_TRIGGER + 1);
+    }
+    if (flags & DS_EFFECT_LEFT_TRIGGER) {
+        effects[DS5_ENABLE_BITS1] |= DS_EFFECT_LEFT_TRIGGER;
+        effects[DS5_LEFT_TRIGGER] = static_cast<Uint8>(typeLeft);
+        std::copy(left, left + DS_EFFECT_PAYLOAD_SIZE, effects + DS5_LEFT_TRIGGER + 1);
+    }
+    return effects[DS5_ENABLE_BITS1] != 0;
+}
+
+// The host's adaptive triggers for controller [number] (ControllerHandler.handleSetAdaptiveTriggers, Android's DualSense driver): each
+// trigger the DS_EFFECT_* [flags] name gets its effect type and payload, sent to a DualSense as SDL's effects report, as moonlight-qt does.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetAdaptiveTriggers(JNIEnv* env, jobject, jint number, jint flags, jint typeLeft,
+                                                                        jint typeRight, jbyteArray left, jbyteArray right) {
+    Uint8 leftPayload[DS_EFFECT_PAYLOAD_SIZE] = {};
+    Uint8 rightPayload[DS_EFFECT_PAYLOAD_SIZE] = {};
+    env->GetByteArrayRegion(left, 0, DS_EFFECT_PAYLOAD_SIZE, reinterpret_cast<jbyte*>(leftPayload));
+    env->GetByteArrayRegion(right, 0, DS_EFFECT_PAYLOAD_SIZE, reinterpret_cast<jbyte*>(rightPayload));
+    Uint8 effects[DS5_EFFECTS_SIZE];
+    if (env->ExceptionCheck() || !packTriggerEffects(effects, flags, typeLeft, typeRight, leftPayload, rightPayload)) return;
+    std::lock_guard<std::mutex> guard(sdlMutex);
+#if SDL_VERSION_ATLEAST(2, 0, 16)
+    for (const Pad& pad : pads) {
+        if (!pad.assigned || pad.number != number || SDL_GameControllerGetType(pad.controller) != SDL_CONTROLLER_TYPE_PS5) continue;
+        SDL_GameControllerSendEffect(pad.controller, effects, sizeof(effects));
+    }
+#endif
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeClose(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
@@ -1014,6 +1071,13 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     applyDeadzone(x, y);
     values.push_back(x);
     stickDeadzone = savedDeadzone;
+    // The right trigger's effect 0x21 with payload 1..10: its enable bit, type, first and last payload byte; the left one stays empty
+    Uint8 payload[DS_EFFECT_PAYLOAD_SIZE];
+    for (int i = 0; i < DS_EFFECT_PAYLOAD_SIZE; ++i) payload[i] = static_cast<Uint8>(i + 1);
+    Uint8 effects[DS5_EFFECTS_SIZE];
+    packTriggerEffects(effects, DS_EFFECT_RIGHT_TRIGGER, 0x26, 0x21, payload, payload);
+    for (int at : {DS5_ENABLE_BITS1, DS5_RIGHT_TRIGGER, DS5_RIGHT_TRIGGER + 1, DS5_RIGHT_TRIGGER + DS_EFFECT_PAYLOAD_SIZE, DS5_LEFT_TRIGGER})
+        values.push_back(effects[at]);
     streamHeld = savedHeld;
     guideDown = savedGuide;
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));

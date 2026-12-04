@@ -10,6 +10,9 @@
   and Start+Select is Guide on a pad without a Guide button.
 - **Gyro aiming**: controllers with motion sensors send them to the PC, with the same Gyro smoothing as on Android.
 - **PlayStation touchpad**: the touchpad click and touches reach the game, or move the mouse with "Touchpad as mouse".
+- **Controller settings work in the stream**: dead zone, swapped face buttons, rumble feel and strength, controller battery,
+  Right Alt as Command and the mouse's back and forward buttons now do what they say.
+- **DualSense light and triggers**: games can set the light bar colour and the adaptive triggers.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

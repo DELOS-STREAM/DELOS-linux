@@ -269,6 +269,12 @@ internal class NativeStream(
         SdlController.setMotionEventState(controllerNumber, motionType, reportRateHz)
     }
 
+    // The host's DualSense light bar and adaptive triggers (DelosStreamActivity.setControllerLED / setAdaptiveTriggers), through SDL
+    override fun onSetControllerLED(controllerNumber: Int, r: Int, g: Int, b: Int) = SdlController.setLed(controllerNumber, r, g, b)
+
+    override fun onSetAdaptiveTriggers(controllerNumber: Int, eventFlags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray) =
+        SdlController.setAdaptiveTriggers(controllerNumber, eventFlags, typeLeft, typeRight, left, right)
+
     // The end of the stream
 
     /**

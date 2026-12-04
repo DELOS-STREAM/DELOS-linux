@@ -64,6 +64,8 @@ jmethodID g_status_update = nullptr;
 jmethodID g_rumble = nullptr;
 jmethodID g_rumble_triggers = nullptr;
 jmethodID g_motion_state = nullptr;
+jmethodID g_controller_led = nullptr;
+jmethodID g_adaptive_triggers = nullptr;
 jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
@@ -291,6 +293,31 @@ void cbSetMotionEventState(uint16_t controller, uint8_t motionType, uint16_t rep
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_motion_state, static_cast<jint>(controller), static_cast<jint>(motionType), static_cast<jint>(reportRateHz));
+    finishCallback(env);
+}
+// The host sets a controller's light bar (DelosStreamActivity.setControllerLED).
+void cbSetControllerLED(uint16_t controller, uint8_t r, uint8_t g, uint8_t b) {
+    if (g_listener == nullptr || g_controller_led == nullptr) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_listener, g_controller_led, static_cast<jint>(controller), static_cast<jint>(r), static_cast<jint>(g), static_cast<jint>(b));
+    finishCallback(env);
+}
+// The host sets a DualSense's adaptive triggers: DS_EFFECT_* flags, each trigger's effect type and DS_EFFECT_PAYLOAD_SIZE bytes.
+void cbSetAdaptiveTriggers(uint16_t controller, uint8_t eventFlags, uint8_t typeLeft, uint8_t typeRight, uint8_t* left, uint8_t* right) {
+    if (g_listener == nullptr || g_adaptive_triggers == nullptr || left == nullptr || right == nullptr) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    jbyteArray leftBytes = env->NewByteArray(DS_EFFECT_PAYLOAD_SIZE);
+    jbyteArray rightBytes = env->NewByteArray(DS_EFFECT_PAYLOAD_SIZE);
+    if (leftBytes != nullptr && rightBytes != nullptr) {
+        env->SetByteArrayRegion(leftBytes, 0, DS_EFFECT_PAYLOAD_SIZE, reinterpret_cast<const jbyte*>(left));
+        env->SetByteArrayRegion(rightBytes, 0, DS_EFFECT_PAYLOAD_SIZE, reinterpret_cast<const jbyte*>(right));
+        env->CallVoidMethod(g_listener, g_adaptive_triggers, static_cast<jint>(controller), static_cast<jint>(eventFlags),
+            static_cast<jint>(typeLeft), static_cast<jint>(typeRight), leftBytes, rightBytes);
+    }
+    if (leftBytes != nullptr) env->DeleteLocalRef(leftBytes);
+    if (rightBytes != nullptr) env->DeleteLocalRef(rightBytes);
     finishCallback(env);
 }
 void cbStageFailed(int stage, int error) {
@@ -558,7 +585,7 @@ CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .connectionStarted = cbConnectionStarted, .connectionTerminated = cbConnectionTerminated,
     .logMessage = cbLogMessage,
     .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .rumbleTriggers = cbRumbleTriggers,
-    .setMotionEventState = cbSetMotionEventState,
+    .setMotionEventState = cbSetMotionEventState, .setControllerLED = cbSetControllerLED, .setAdaptiveTriggers = cbSetAdaptiveTriggers,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
     .setup = cbVideoSetup, .start = cbVideoStart, .stop = cbVideoStop, .cleanup = cbVideoCleanup,
@@ -597,6 +624,10 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     // Optional: a listener without it (a smoke test's) gets no motion requests
     g_motion_state = env->GetMethodID(listenerClass, "onSetMotionEventState", "(III)V");
     if (g_motion_state == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_controller_led = env->GetMethodID(listenerClass, "onSetControllerLED", "(IIII)V");
+    if (g_controller_led == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_adaptive_triggers = env->GetMethodID(listenerClass, "onSetAdaptiveTriggers", "(IIII[B[B)V");
+    if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");

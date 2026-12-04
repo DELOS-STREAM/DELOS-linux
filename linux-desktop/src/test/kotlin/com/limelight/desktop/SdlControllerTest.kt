@@ -40,8 +40,9 @@ class SdlControllerTest {
         assumeTrue("The SDL controller bridge is not built here", result != null)
         // The touchpad click is the touchpad flag; a Steam Deck's back buttons never reach the PC, another pad's paddles do; a pad
         // without Guide sends Start+Select as Guide until Select comes up; a pad with Guide sends Start+Select as they are; a 10 %
-        // dead zone rests a stick at 3000 and passes 4000 as it is; without one a 1 % zone still centres the stick
-        assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0), result)
+        // dead zone rests a stick at 3000 and passes 4000 as it is; without one a 1 % zone still centres the stick; a right adaptive
+        // trigger lands in SDL's DualSense effects report (enable bit, type, payload) and leaves the left one empty
+        assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0, 0x04, 0x21, 1, 10, 0), result)
     }
 
     @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {

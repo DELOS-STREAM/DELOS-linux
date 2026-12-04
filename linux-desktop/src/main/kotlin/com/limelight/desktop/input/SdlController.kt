@@ -150,6 +150,16 @@ object SdlController {
         if (initialized) runCatching { nativeSendMotion(instance, type, x, y, z) }
     }
 
+    /** The host's light bar colour for controller [number] (ControllerHandler.handleSetControllerLED). */
+    fun setLed(number: Int, r: Int, g: Int, b: Int) {
+        if (initialized) runCatching { nativeSetLed(number, r, g, b) }
+    }
+
+    /** The host's DualSense adaptive triggers for controller [number] (ControllerHandler.handleSetAdaptiveTriggers). */
+    fun setAdaptiveTriggers(number: Int, flags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray) {
+        if (initialized) runCatching { nativeSetAdaptiveTriggers(number, flags, typeLeft, typeRight, left, right) }
+    }
+
     /** The launch's gamepad mask (DelosStreamActivity): a bit for each of [attached] pads, only player 1 without multi-controller. */
     fun attachedGamepadMask(attached: Int, multiController: Boolean): Int =
         if (!multiController) 1 else (0 until minOf(attached, MAX_GAMEPADS)).fold(0) { mask, i -> mask or (1 shl i) }
@@ -217,6 +227,8 @@ object SdlController {
     private external fun nativeSetPadOptions(motion: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean)
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
+    private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)
+    private external fun nativeSetAdaptiveTriggers(number: Int, flags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray)
     private external fun nativeControllerName(instance: Int): String
     private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
