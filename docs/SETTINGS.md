@@ -38,7 +38,9 @@ mode, labelled with its ratio, e.g. "Device native (16:9)"), 16:9, 16:10, 21:9, 
 resolution list (presets of that ratio, or the screen's shape at 360p–2160p plus the screen itself; within the decoder's
 limit of a quarter more pixels than its 16:9 class) and, when changed, keeps the resolution if it fits else takes the one
 of nearest height. The stream still sends `list_resolution`. Device rules (`normalize`) check a saved resolution against
-every ratio, so loading never changes it. Global and per-app settings; not PlayStation (fixed 16:9 sizes).
+every ratio, so loading never changes it; the unset default (1280 × 720) and a size the decoder cannot handle take the
+closest size the ratio offers (`AspectRatios.closest`; 1280 × 800 on a 16:10 screen). A saved size the ratio does not offer
+shows by its exact size with "(unavailable)". Global and per-app settings; not PlayStation (fixed 16:9 sizes).
 
 | Tab | Sections, in order |
 |---|---|

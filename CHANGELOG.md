@@ -13,6 +13,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ### Changed
 - **Android TV banner**: The DELOS tile on Android TV and NVIDIA Shield home screens shows the new artwork: the island at sunset with the lyre in the sea.
 
+### Fixed
+- **Video resolution on 16:10 screens**: On a Steam Deck or a 16:10 tablet the resolution no longer shows "360p (unavailable)" at first; it starts at the screen's own HD size (1280 × 800).
+
 ## [1.6.3] - 2026-12-02
 _Low-latency audio for TV boxes, the SteamGridDB key from your phone, update checks every time you open DELOS and a fast diagnostic log._
 

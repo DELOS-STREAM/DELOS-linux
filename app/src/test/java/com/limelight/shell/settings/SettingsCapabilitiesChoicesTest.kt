@@ -79,6 +79,44 @@ class SettingsCapabilitiesChoicesTest {
         stream.close()
     }
 
+    /** A 16:10 handheld (Steam Deck, 1280 x 800) whose decoder class is HD: no 16:9 size is in its native list. */
+    private val deck = SettingsCapabilities(listOf(NativeResolution(1280, 800)), 1280, 60f, hdr = false, brokenHdr = false, hevc = true,
+        av1 = false, hidden = emptySet(), nativeWidth = 1280, nativeHeight = 800)
+
+    private fun deckStore(vararg saved: Pair<String, String>): Pair<StreamSettingsStore, android.content.SharedPreferences> {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("deck_test", Context.MODE_PRIVATE)
+        prefs.edit().clear().apply { saved.forEach { (k, v) -> putString(k, v) } }.commit()
+        return StreamSettingsStore(catalog) { prefs } to prefs
+    }
+
+    @Test fun theUnsetDefaultTakesTheClosestSizeOfA1610Screen() {
+        val (stream, prefs) = deckStore()
+        stream.normalize(res, deck)
+        assertEquals("1280x800", prefs.getString("list_resolution", null))
+        stream.close()
+        // A saved 16:9 size the device decodes stays as it is: loading never changes a saved resolution
+        val (kept, keptPrefs) = deckStore("list_resolution" to "1280x720")
+        kept.normalize(res, deck)
+        assertEquals("1280x720", keptPrefs.getString("list_resolution", null))
+        kept.close()
+    }
+
+    @Test fun aSizeTheDeviceCannotDecodeTakesTheClosestOfferedOneNot360p() {
+        val (stream, prefs) = deckStore("list_resolution" to "1920x1080")
+        stream.normalize(res, deck)
+        assertEquals("1280x800", prefs.getString("list_resolution", null))
+        stream.close()
+    }
+
+    @Test fun anUnavailableResolutionIsLabelledByItsSize() {
+        val spec = spec("list_resolution")
+        val offered = deck.choices(res, spec, emptyMap<String, Any>())
+        assertEquals(listOf("1280x800"), offered.map { it.value })
+        assertEquals(res.getString(com.limelight.R.string.settings_choice_unavailable, "1280 × 720"), spec.choiceLabel(res, "1280x720", offered))
+        assertEquals(res.getString(com.limelight.R.string.settings_choice_unavailable, "640 × 360"), spec.choiceLabel(res, "640x360", offered))
+        assertTrue(SettingsHelp.details(res, spec, mapOf("list_resolution" to "1280x720"), offered).startsWith("1280 × 720\n"))
+    }
+
     @Test fun frameRatesFollowTheDisplayUnlessUnlocked() {
         val plain = values(caps(maxFps = 60f), "list_fps")
         assertTrue(plain.all { (it.toFloatOrNull() ?: 0f) <= 62f })

@@ -30,7 +30,15 @@ data class SettingChoice(val label: String, val value: String)
 /** Keep an unavailable stored choice visible rather than displaying a different value as selected. */
 fun SettingSpec.choiceLabel(res: ShellText, value: Any?, available: List<SettingChoice>): String =
     available.firstOrNull { it.value == value }?.label
-        ?: res.getString(R.string.settings_choice_unavailable, choices.firstOrNull { it.value == value }?.label ?: value.toString())
+        ?: res.getString(R.string.settings_choice_unavailable, storedLabel(value))
+
+/**
+ * The label of a stored value the device's choices do not offer: a resolution by its exact size ("1280 × 720", as the list names
+ * them), never the classic catalog's class name ("720p"); any other setting by the catalog's label.
+ */
+fun SettingSpec.storedLabel(value: Any?): String =
+    if (key == "list_resolution" && value is String) AspectRatios.name(value)
+    else choices.firstOrNull { it.value == value }?.label ?: value.toString()
 
 fun nextSettingChoice(value: Any?, available: List<SettingChoice>, direction: Int): SettingChoice? {
     if (available.isEmpty()) return null

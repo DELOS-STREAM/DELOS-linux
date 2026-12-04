@@ -141,10 +141,17 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             val spec = catalog.all.first { it.key == key }
             // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
             val choices = caps.choices(res, spec, if (key == "list_resolution") state.value + (AspectRatios.KEY to AspectRatios.ALL) else state.value)
-            if (choices.isNotEmpty() && choices.none { it.value == value(spec) }) {
-                val fallback = if (key == "list_resolution") choices.lastOrNull { it in spec.choices } ?: choices.first()
-                    else choices.firstOrNull { it.value == if (key == "list_fps") "60" else "auto" } ?: choices.first()
-                write(spec, fallback.value)
+            if (choices.isEmpty()) return@forEach
+            val current = value(spec)
+            if (key == "list_resolution") {
+                // The unset default (1280 x 720) and a size the device cannot decode take the closest size the ratio offers:
+                // 1280 x 800 on a 16:10 screen
+                if (state.value[key] != null && choices.any { it.value == current }) return@forEach
+                val offered = caps.choices(res, spec, state.value).map { it.value }
+                val fallback = AspectRatios.closest(current as String, offered) ?: choices.first().value
+                if (fallback != current) write(spec, fallback)
+            } else if (choices.none { it.value == current }) {
+                write(spec, (choices.firstOrNull { it.value == if (key == "list_fps") "60" else "auto" } ?: choices.first()).value)
             }
         }
         if (caps.brokenHdr) catalog.all.firstOrNull { it.key == "checkbox_enable_hdr" }?.let { write(it, false) }

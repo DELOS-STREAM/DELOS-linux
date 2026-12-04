@@ -41,7 +41,8 @@ object SettingsHelp {
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices): String {
         val value = values[spec.key] ?: spec.default
-        val selected = choices.firstOrNull { it.value == value } ?: spec.choices.firstOrNull { it.value == value }
+        val selected = choices.firstOrNull { it.value == value }
+            ?: spec.choices.firstOrNull { it.value == value }?.let { it.copy(label = spec.storedLabel(value)) }
         val explanation = selected?.let { choice(res, spec.key, it.value) }.orEmpty()
         val head = if (selected != null && explanation.isNotBlank()) "${selected.label}\n$explanation" else spec.description
         return listOfNotNull(
