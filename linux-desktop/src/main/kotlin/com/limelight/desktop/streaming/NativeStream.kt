@@ -407,7 +407,8 @@ internal class NativeStream(
         val counters = renderer.renderCounters()
         val video = live.videoStats()
         val rtt = runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
-        val window = statsWindow.next(System.nanoTime(), counters.delivered, counters.composeDrawCallbacks, video)
+        // The first call only sets the window's start: there is no rate yet (unavailable, not zero)
+        val window = statsWindow.next(System.nanoTime(), counters.delivered, counters.composeDrawCallbacks, video) ?: return
         val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
         val onePercentLow = renderer.drawnFrameTimes.onePercentLowFps()
         val rttMs = if (rtt < 0) 0 else (rtt shr 32).toInt()
@@ -416,8 +417,8 @@ internal class NativeStream(
         stats?.update(StreamStats(
             frame.width, frame.height, prefConfig.fps,
             window.incomingFps, window.renderingFps, codecName(renderer.videoFormat), false, renderer.decoderStatus.value, null,
-            window.lossPercent, rttMs, rttVarianceMs,
-            window.decodeMs, 0f, -1f, -1f, -1f, -1f,
+            window.lossPercent ?: 0f, rttMs, rttVarianceMs,
+            window.decodeMs ?: 0f, 0f, -1f, -1f, -1f, -1f,
             onePercentLow,
             renderLatency = latency,
         ))
@@ -442,15 +443,16 @@ internal class NativeStream(
         values["decodedFps"] = window.incomingFps.toDouble()
         values["drawnFps"] = window.renderingFps.toDouble()
         if (onePercentLow >= 0f) values["onePercentLowFps"] = onePercentLow.toDouble()
-        values["decodeMs"] = window.decodeMs.toDouble()
+        // A metric the window could not measure is left out, never recorded as 0 (it would pull the averages down)
+        window.decodeMs?.let { values["decodeMs"] = it.toDouble() }
         // The engine's own step after decoding (GPU conversion or CPU plane copy), which Moonlight Qt's decoding time has no part of
-        values["handOffMs"] = window.handOffMs.toDouble()
+        window.handOffMs?.let { values["handOffMs"] = it.toDouble() }
         // The engine's frame wait: a decoded frame until the window drew it (avail->draw)
         if (latency != null) {
             values["frameWaitMs"] = latency.avgMs.toDouble()
             values["frameWaitP95Ms"] = latency.p95Ms.toDouble()
         }
-        values["lossPct"] = window.lossPercent.toDouble()
+        window.lossPercent?.let { values["lossPct"] = it.toDouble() }
         if (rttMs > 0) {
             values["rttMs"] = rttMs.toDouble()
             values["rttVarMs"] = rttVarianceMs.toDouble()
@@ -509,29 +511,35 @@ internal class NativeStream(
     }
 }
 
-/** The per-second rates of the statistics panel, from the running counters. */
+/**
+ * The per-second rates of the statistics panel, from the running counters. A value the window cannot measure is null, not 0: the
+ * decoding times of a window without decoded frames, the loss of a window without video traffic (the statistics rule of Lee's
+ * (@waspsoton) DELOS for Linux backend).
+ */
 internal class StatsWindow {
-    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float, val receivedFps: Float = 0f,
-                 val handOffMs: Float = 0f)
+    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float?, val lossPercent: Float?, val receivedFps: Float,
+                 val handOffMs: Float?)
 
     private var atNanos = Long.MIN_VALUE
     private var delivered = 0L
     private var drawn = 0L
     private var video = NativeMoonlightConnection.VideoStats(0, 0, 0, 0)
 
-    fun next(nowNanos: Long, delivered: Long, drawn: Long, video: NativeMoonlightConnection.VideoStats): Window {
+    /** The window since the last call; null on the first call (it only starts the window) and for a window of no time. */
+    fun next(nowNanos: Long, delivered: Long, drawn: Long, video: NativeMoonlightConnection.VideoStats): Window? {
         val seconds = if (atNanos == Long.MIN_VALUE) 0f else (nowNanos - atNanos) / 1e9f
         val decodedUnits = video.decodedUnits - this.video.decodedUnits
         val received = video.receivedUnits - this.video.receivedUnits
         val lost = video.lostFrames - this.video.lostFrames
-        val window = Window(
-            incomingFps = if (seconds > 0f) (delivered - this.delivered) / seconds else 0f,
-            receivedFps = if (seconds > 0f) (video.receivedUnits - this.video.receivedUnits) / seconds else 0f,
-            renderingFps = if (seconds > 0f) (drawn - this.drawn) / seconds else 0f,
-            decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else 0f,
-            handOffMs = if (decodedUnits > 0) (video.handOffNanos - this.video.handOffNanos) / decodedUnits / 1e6f else 0f,
-            lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else 0f,
+        val window = if (seconds <= 0f) null else Window(
+            incomingFps = (delivered - this.delivered) / seconds,
+            receivedFps = received / seconds,
+            renderingFps = (drawn - this.drawn) / seconds,
+            decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else null,
+            handOffMs = if (decodedUnits > 0) (video.handOffNanos - this.video.handOffNanos) / decodedUnits / 1e6f else null,
+            lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else null,
         )
+        if (seconds < 0f) return null
         atNanos = nowNanos
         this.delivered = delivered
         this.drawn = drawn

@@ -9,6 +9,7 @@ import java.awt.event.KeyEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NativeStreamTest {
@@ -49,16 +50,20 @@ class NativeStreamTest {
 
     @Test fun theStatisticsAreRatesOfTheLastWindow() {
         val window = StatsWindow()
-        window.next(0L, 0, 0, NativeMoonlightConnection.VideoStats(0, 0, 0, 0))
+        // The first call only starts the window: no rate exists yet, so there is none (not a window of zeros)
+        assertNull(window.next(0L, 0, 0, NativeMoonlightConnection.VideoStats(0, 0, 0, 0)))
         // Two seconds: 120 frames decoded, 110 drawn, 4 ms of decoding each, 2 of 120 frames lost
-        val second = window.next(2_000_000_000L, 120, 110, NativeMoonlightConnection.VideoStats(480_000_000L, 120, 118, 2))
+        val second = window.next(2_000_000_000L, 120, 110, NativeMoonlightConnection.VideoStats(480_000_000L, 120, 118, 2))!!
         assertEquals(60f, second.incomingFps)
         assertEquals(55f, second.renderingFps)
         assertEquals(4f, second.decodeMs)
         assertEquals(2f * 100f / 120f, second.lossPercent)
-        // A window without new frames reports nothing new, not the stream's totals
-        val idle = window.next(3_000_000_000L, 120, 110, NativeMoonlightConnection.VideoStats(480_000_000L, 120, 118, 2))
-        assertEquals(listOf(0f, 0f, 0f, 0f), listOf(idle.incomingFps, idle.renderingFps, idle.decodeMs, idle.lossPercent))
+        // A window without new frames reports nothing new, not the stream's totals; what it cannot measure is unavailable
+        val idle = window.next(3_000_000_000L, 120, 110, NativeMoonlightConnection.VideoStats(480_000_000L, 120, 118, 2))!!
+        assertEquals(listOf(0f, 0f), listOf(idle.incomingFps, idle.renderingFps))
+        assertNull(idle.decodeMs)
+        assertNull(idle.handOffMs)
+        assertNull(idle.lossPercent)
     }
 
     @Test fun ctrlAltShiftQLeavesOnceTheModifiersAreUpAndThePcNeverSeesQ() {

@@ -37,6 +37,18 @@ class AbStatsTest {
         assertNull(windows.add(mapOf("drawnFps" to 60.0)))
     }
 
+    @Test fun anUnavailableMetricDoesNotPullTheSampleDown() {
+        val windows = AbWindows(streamFps = 60.0)
+        // Two seconds decoded nothing (a stall): their decoding time is unavailable, not 0 ms
+        windows.add(mapOf("drawnFps" to 60.0, "decodeMs" to 4.0))
+        windows.add(mapOf("drawnFps" to 0.0))
+        windows.add(mapOf("drawnFps" to 0.0))
+        windows.add(mapOf("drawnFps" to 60.0, "decodeMs" to 4.0))
+        val sample = windows.add(mapOf("drawnFps" to 60.0, "decodeMs" to 4.0))!!
+        assertEquals(4.0, sample.getValue("decodeMs"))
+        assertEquals(2, windows.stalls)
+    }
+
     @Test fun cpuUseIsUserAndSystemTicksOverWallTime() {
         // A command with spaces and a parenthesis; utime 250, stime 50 (fields 14 and 15)
         val stat = "4242 (DELOS (main) x) S 1 2 3 4 5 6 7 8 9 10 250 50 0 0 20 0 30 0 99 0"
