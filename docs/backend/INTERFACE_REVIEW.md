@@ -1,5 +1,12 @@
 # Backend integration status and interface review
 
+## Source delivery for Michal — 2026-12-04
+
+The latest instruction authorizes our original backend history on `lee/backend-fixes`;
+Michal will integrate it himself. Start with [source handoff](SOURCE_HANDOFF.md) for
+current scope, regression results, audit and limits. The dated checkpoint status
+below predates this source-branch delivery; it does not authorize binary releases.
+
 ## Status for Michal — 2026-12-04
 
 **Stable experimental checkpoint for integration review; physical production

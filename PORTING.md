@@ -1,3 +1,23 @@
+## Backend source delivery for Michal — 2026-12-04
+
+User clarified source-push authorization: deliver our existing backend history to
+`DELOS-STREAM/DELOS-linux` on `lee/backend-fixes`, without merging Michal's rewrite.
+No main/linux-native push, force push, release, artifact publication or install.
+Retained original 17 commits through `4414a78ac`; preserved dirty helper fixes are
+committed as `574643501`. Previous local rewritten-engine review is preserved as
+`review/michal-native-baseline-20261204` at `b96989b62`, outside export ancestry.
+All original dirty work remains intact. Source audit found no credentials,
+local config or generated artifacts in our delta; desktop changes are backend
+wiring only. No layout, theme, resource or Android changes.
+
+[Source handoff](docs/backend/SOURCE_HANDOFF.md) owns current architecture/contract,
+commit inventory, source audit, actual verification, native timeout/retry and
+physical limits. Java 70 and tooling 10 checks passed; desktop 173 tests passed,
+zero failures/errors/skips.
+The unchanged serialized native retry passed all 25 checks. The initial
+three-second probe-stop timeout remains documented; its cause is unconfirmed. Historical evidence below
+retains its original date/scope. No new physical stream or 60-FPS gameplay claim.
+
 # DELOS native Linux port
 
 ## Experimental checkpoint and moving-source preparation — 2026-12-04

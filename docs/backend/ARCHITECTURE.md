@@ -1,5 +1,9 @@
 # Linux backend Phase 1
 
+Current delivery: [source handoff](SOURCE_HANDOFF.md) on `lee/backend-fixes`. The
+API 1 proposal below is historical; implemented API 2 owns the current service/IPC
+contract. Source-branch publication is now authorized; binary releases are not.
+
 Status: local proposal, API major 1, 2026-12-02. Interface agreement is pending.
 No push, tag or release is authorized. This session's explicit branch/publication
 constraints supersede the general preview workflow. The protected worker is

@@ -2,7 +2,8 @@
 
 Local experimental build explicitly authorized 2026-12-02. The protected Preview
 26 worker (SHA256 620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27)
-and original checkout are not build outputs. No publication is authorized.
+and original checkout are not build outputs. Binary release publication is not authorized; the current source-only branch handoff
+is described in [SOURCE_HANDOFF](../../docs/backend/SOURCE_HANDOFF.md).
 
 Moonlight Qt 6.2.0: https://github.com/moonlight-stream/moonlight-qt
 commit de2467e433821664cdd2224aad8c89a625be1ad9.

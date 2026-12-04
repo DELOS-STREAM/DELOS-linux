@@ -1,5 +1,10 @@
 # Provisional API 2.0 experimental backend
 
+Current source delivery: `lee/backend-fixes`; [handoff](SOURCE_HANDOFF.md) owns the
+latest audit/tests and integration considerations. The original branch/package
+chronology below is retained. Source push is authorized; binary releases and
+installation are not. No rewritten Michal backend is merged into this implementation.
+
 Implemented locally on `backend/phase1-interface`, 2026-12-02. The maintainer
 approved API 2.0 as the working development contract and explicitly authorized a
 separate experimental worker build. Original GUI developer review is still pending.
