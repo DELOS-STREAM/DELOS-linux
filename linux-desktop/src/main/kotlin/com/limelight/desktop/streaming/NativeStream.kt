@@ -78,7 +78,7 @@ internal class NativeStream(
     private var endedWithResult = false
     @Volatile private var loader: StreamLoader? = null
     private var stats: StreamStatsPanel? = null
-    private var poorConnection = false
+    private val connectionWarning = ConnectionWarning()
     private val statsWindow = StatsWindow()
 
     override val isFinishing: Boolean get() = finishing
@@ -90,6 +90,7 @@ internal class NativeStream(
     /** Shows the stream's interface and starts the stream (DelosStreamActivity.onCreate). UI thread. */
     fun start() {
         DelosToastOverlay.attach(this)
+        connectionWarning.attach(this)
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite).also { it.visible = prefConfig.enablePerfOverlay }
         menu = StreamMenu(this)
@@ -223,13 +224,7 @@ internal class NativeStream(
     override fun onStatusUpdate(status: Int) {
         DiagLog.i("Stream", "Connection quality: " + if (status == MoonBridge.CONN_STATUS_POOR) "poor" else "okay") // l10n-ignore
         runOnUiThread {
-            if (prefConfig.disableWarnings || finishing) return@runOnUiThread
-            val poor = status == MoonBridge.CONN_STATUS_POOR
-            if (poor && !poorConnection) {
-                DelosToast.show(this, getString(if (prefConfig.bitrate > 5000) R.string.slow_connection_msg else R.string.poor_connection_msg),
-                    DelosToast.LONG, ToastKind.WARNING)
-            }
-            poorConnection = poor
+            if (!finishing) connectionWarning.statusChanged(status, prefConfig.bitrate, prefConfig.disableWarnings)
         }
     }
 
