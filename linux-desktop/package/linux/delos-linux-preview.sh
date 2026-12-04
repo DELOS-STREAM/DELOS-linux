@@ -19,5 +19,7 @@ exec "$java" \
     -Dcompose.application.configure.swing.globals=true \
     -Dskiko.library.path="$app_dir" \
     -Xmx768m \
+    --add-exports=java.desktop/sun.awt=ALL-UNNAMED \
+    --add-exports=java.desktop/sun.awt.X11=ALL-UNNAMED \
     -cp "$app_dir/*" \
     com.limelight.desktop.MainKt "$@"

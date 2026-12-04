@@ -8,6 +8,10 @@ import com.limelight.desktop.streaming.NativeStream
 import com.limelight.diag.DiagLog
 import com.limelight.shell.StreamOutcome
 import com.limelight.shell.StreamSession
+import com.limelight.shell.StreamStops
+import java.awt.EventQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 
@@ -35,5 +39,33 @@ class LinuxStreams(private val app: Context) {
         StreamSession.instance = stream
         stream.start()
         active = stream
+    }
+
+    companion object {
+        /** How long DELOS's exit waits for a running stream's stop (LiStopConnection takes a few hundred milliseconds). */
+        const val EXIT_STOP_MS = 3_000L
+
+        /**
+         * DELOS is closing (the window's close button, Alt+F4, Steam's Exit game, the process being terminated) while a stream may run:
+         * the stream ends as DelosStreamActivity.onStop ends it (stopConnection, the game keeps running on the PC), the keys, buttons
+         * and pad the PC holds let go first ([NativeStream.finish]), and the exit waits for the stop ([StreamStops]) at most [timeoutMs].
+         * Any thread: the stream finishes on the window's thread when that answers within the time, else here. Returns whether every
+         * stop ended in time.
+         */
+        fun endForExit(timeoutMs: Long = EXIT_STOP_MS): Boolean {
+            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            StreamSession.instance?.let { stream ->
+                DiagLog.i("Stream", "DELOS is closing: the stream ends") // l10n-ignore
+                if (EventQueue.isDispatchThread()) stream.finish()
+                else {
+                    val finished = CountDownLatch(1)
+                    EventQueue.invokeLater { try { stream.finish() } finally { finished.countDown() } }
+                    if (!finished.await(timeoutMs, TimeUnit.MILLISECONDS)) stream.finish()
+                }
+            }
+            return StreamStops.awaitIdle { System.nanoTime() < deadline }.also { stopped ->
+                if (!stopped) DiagLog.w("Stream", "DELOS closed before the stream's stop ended") // l10n-ignore
+            }
+        }
     }
 }

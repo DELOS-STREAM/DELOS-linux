@@ -95,6 +95,30 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** Closing DELOS during a stream ends it as Android's onStop does, once, and the exit waits for the stop (DELOS-STREAM/DELOS-linux#8, M1). */
+    @Test fun closingDelosEndsTheRunningStream() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-exit").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val ended = AtomicInteger()
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) { ended.incrementAndGet() }
+            com.limelight.shell.StreamSession.instance = stream
+            // The process is terminated (a shutdown hook's thread), then the window closes too
+            var stopped = false
+            thread { stopped = com.limelight.desktop.LinuxStreams.endForExit(2_000) }.join()
+            EventQueue.invokeAndWait { com.limelight.desktop.LinuxStreams.endForExit(2_000) }
+            repeat(3) { EventQueue.invokeAndWait {} }
+            assertTrue(stopped)
+            assertTrue(stream.isFinishing)
+            assertEquals(1, ended.get())
+            assertTrue(!StreamStops.busy)
+        } finally {
+            com.limelight.shell.StreamSession.instance = null
+            root.deleteRecursively()
+        }
+    }
+
     /**
      * The connection runs but the decoder never delivers a frame: once the first-frame deadline passes, the start fails with
      * Android's result for a video decoder that could not start; a stream left before the deadline shows nothing.
