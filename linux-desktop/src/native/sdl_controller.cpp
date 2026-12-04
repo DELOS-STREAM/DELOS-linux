@@ -32,9 +32,12 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
-// Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: GuideTapHold on the Kotlin side), on the pad it came from.
+// Guide and Back as DELOS decided them (a tap opens the stream menu, a hold reaches the PC: PadMenuButtons on the Kotlin side), each
+// on the pad it came from.
 bool guideDown = false;
 SDL_JoystickID guideInstance = -1;
+bool backDown = false;
+SDL_JoystickID backInstance = -1;
 std::mutex sdlMutex;
 std::string streamSessionId = "unassigned";
 uint64_t capturedControllerEvents = 0;
@@ -263,11 +266,12 @@ ControllerState readController(SDL_GameController* controller) {
     return state;
 }
 
-/** What the PC is sent of [state] (a pad's own): at rest while the stream menu holds the pads, Guide only as DELOS decided it. */
+/** What the PC is sent of [state] (a pad's own): at rest while the stream menu holds the pads, Guide and Back only as DELOS decided them. */
 ControllerState forwardedState(ControllerState state, SDL_JoystickID instance) {
     if (streamHeld) return ControllerState{};
-    state.buttons &= ~static_cast<int>(SPECIAL_FLAG);
+    state.buttons &= ~static_cast<int>(SPECIAL_FLAG | BACK_FLAG);
     if (guideDown && instance == guideInstance) state.buttons |= SPECIAL_FLAG;
+    if (backDown && instance == backInstance) state.buttons |= BACK_FLAG;
     return state;
 }
 
@@ -406,6 +410,7 @@ void closeController(SDL_JoystickID which) {
                 sendControllerState(it->number, released);
             }
             if (guideInstance == which) guideInstance = -1;
+            if (backInstance == which) backInstance = -1;
             SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
             it = pads.erase(it);
@@ -544,6 +549,8 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     streamHeld = false;
     guideDown = false;
     guideInstance = -1;
+    backDown = false;
+    backInstance = -1;
     resetNumbering(multi == JNI_TRUE, attachedCount());
     if (shouldForward) {
         capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
@@ -561,14 +568,17 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
 }
 
-// The pads' part of a DELOS stream: [held] while the stream menu owns them (the PC sees them at rest), [guide] while a held Guide
-// button of the pad [instance] is Guide on the PC. Takes effect at the next poll.
+// The pads' part of a DELOS stream: [held] while the stream menu owns them (the PC sees them at rest), [guide] while the pad
+// [instance] has Guide down on the PC, [back] while the pad [backPad] has Back down on it. Takes effect at the next poll.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance,
+                                                                    jboolean back, jint backPad) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     streamHeld = held == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
+    backDown = back == JNI_TRUE;
+    backInstance = static_cast<SDL_JoystickID>(backPad);
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -96,6 +96,18 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
                     val current = renderer.frame.value
                     val awt = event.nativeEvent as? MouseEvent
                     val touch = change.type == PointerType.Touch
+                    // The swipe up that opens the menu sees a finger first (DelosStreamActivity.dispatchTouchEvent); what it takes stays here
+                    val swipeKind = when (event.type) {
+                        PointerEventType.Press -> StreamTouchSwipe.Kind.PRESS
+                        PointerEventType.Move -> StreamTouchSwipe.Kind.MOVE
+                        PointerEventType.Release -> StreamTouchSwipe.Kind.RELEASE
+                        else -> null
+                    }
+                    if (touch && swipeKind != null &&
+                        input.touch(swipeKind, event.changes.count { it.pressed }, change.position.x, change.position.y, size.height, density)) {
+                        event.changes.forEach { it.consume() }
+                        continue
+                    }
                     when (event.type) {
                         // Compose's wheel grows downwards and to the right; Moonlight's vertical wheel grows upwards
                         PointerEventType.Scroll -> input.scroll(VideoPointerMapper.wheelRotationToMoonlight(change.scrollDelta.y.toDouble()),

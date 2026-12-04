@@ -4,7 +4,7 @@ package com.limelight.desktop.streaming
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.limelight.binding.input.GuideTapHold
+import com.limelight.shell.StreamMenuSwipeGesture
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.input.WindowsKeyCode
@@ -12,6 +12,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.LoaderKey
 import com.limelight.shell.LoaderKeys
+import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SystemClock
@@ -25,7 +26,8 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * shortcut, and everything while it is open), and the rest reaches the PC. Keys go as Windows virtual keys with StreamKeyHandler's
  * Ctrl+Alt+Shift combos kept on the client (Q leaves, Z captures or frees the mouse, C shows or hides the local cursor); the mouse as
  * absolute positions over the picture or, captured, as relative motion; the pad as its whole state, which SDL forwards natively
- * ([SdlController.setStreamingForwarding]) while Guide is decided here (GuideTapHold: a tap opens the menu, a hold is Guide).
+ * ([SdlController.setStreamingForwarding]) while Guide and Back are decided here ([PadMenuButtons]: a tap opens the menu, a hold
+ * reaches the PC); a swipe up from the band above the bottom edge of the touch screen opens the menu too ([StreamTouchSwipe]).
  * Everything runs on the UI thread.
  */
 internal class StreamInput(
@@ -45,10 +47,19 @@ internal class StreamInput(
         }
     }
 
-    private val guide = GuideTapHold()
-    /** SDL's instance of the pad whose Guide GuideTapHold follows: only that pad's Guide reaches the PC. */
-    private var guidePad = -1
-    private var guideTimer: Timer? = null
+    /** Guide and Back: a tap opens the menu, a hold reaches the PC (issue #102). */
+    private val menuButtons = PadMenuButtons(
+        clock = SystemClock::uptimeMillis,
+        schedule = { delay, action -> Timer(delay) { action() }.apply { isRepeats = false; start() }.let { timer -> { timer.stop() } } },
+        openMenu = {
+            stream.menu?.show()
+            syncPad()
+        },
+        taskView = { stream.sendKeys(TASK_VIEW_KEYS) },
+        changed = ::syncPad,
+    )
+    private val swipe = StreamTouchSwipe()
+    private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
 
     /** The mouse is captured: relative motion, no cursor (Android's pointer capture; Ctrl+Alt+Shift+Z switches). */
     var captured by mutableStateOf(false)
@@ -81,8 +92,6 @@ internal class StreamInput(
     /** The stream is over: nothing more reaches the PC and SDL stops forwarding the pad. */
     fun stop() {
         block()
-        guideTimer?.stop()
-        guideTimer = null
         if (forwarding) SdlController.setStreamingForwarding(false)
         forwarding = false
         captured = false
@@ -107,13 +116,14 @@ internal class StreamInput(
     private fun releaseAll() {
         releaseHeld()
         pressedButtons.clear()
-        if (guide.reset()) syncPad()
+        if (menuButtons.reset()) syncPad()
     }
 
-    /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide as GuideTapHold decided. */
+    /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide and Back as PadMenuButtons decided. */
     fun syncPad() {
         if (!forwarding) return
-        SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = guide.isGuideDown, guideInstance = guidePad)
+        SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = menuButtons.guideDown,
+            guideInstance = menuButtons.guidePad, back = menuButtons.backDown, backInstance = menuButtons.backPad)
     }
 
     /** Whether the PC gets the mouse now (not while the loader, the menu or an exit is on screen). */
@@ -150,33 +160,25 @@ internal class StreamInput(
             syncPad()
             return
         }
-        if (menuWasOpen || event.keyCode != ShellKeys.KEYCODE_BUTTON_MODE || stream.liveConnection == null) return
-        val now = SystemClock.uptimeMillis()
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            if (event.repeatCount == 0 && guide.onDown(now)) {
-                guidePad = event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE
-                guideTimer?.stop()
-                guideTimer = Timer(guide.holdMs()) {
-                    guideTimer = null
-                    if (guide.onHoldTimeout(SystemClock.uptimeMillis()) == GuideTapHold.Action.GUIDE_DOWN) syncPad()
-                }.apply { isRepeats = false; start() }
-            }
-            return
+        if (menuWasOpen || stream.liveConnection == null) return
+        // ControllerHandler: Back's Windows mode (backGameBar) is captured per press, for PC streams (all of Linux's)
+        menuButtons.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled,
+            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, stream.prefConfig.backGameBar)
+    }
+
+    /**
+     * A finger on the stream (StreamScreen), DelosStreamActivity.dispatchTouchEvent's swipe check: returns whether the swipe up that
+     * opens the menu took it. Pending touches reach the PC; once the swipe is recognized the left button its press held is let go
+     * (Android cancels the touch's targets) and the menu opens.
+     */
+    fun touch(kind: StreamTouchSwipe.Kind, fingersDown: Int, x: Float, y: Float, height: Int, density: Float): Boolean {
+        if (blocked || !swipeEnabled || stream.loaderShowing || height <= 0) return false
+        val decision = swipe.onTouch(kind, fingersDown, x, y, height, density)
+        if (decision == StreamMenuSwipeGesture.Decision.Capture) {
+            button(BUTTON_LEFT, false)
+            stream.menu?.let { if (!it.isOpen) it.show() }
         }
-        guideTimer?.stop()
-        guideTimer = null
-        if (event.isCanceled) {
-            if (guide.reset()) syncPad()
-            return
-        }
-        when (guide.onUp()) {
-            GuideTapHold.Action.GUIDE_UP -> syncPad()
-            GuideTapHold.Action.TAP_MENU -> {
-                menu?.show()
-                syncPad()
-            }
-            else -> Unit
-        }
+        return decision != StreamMenuSwipeGesture.Decision.Pass
     }
 
     /** DelosStreamActivity.cancelLoaderOnKey: while the loader can be cancelled it takes Back, B and Escape. */
@@ -231,6 +233,8 @@ internal class StreamInput(
     }
 
     companion object {
+        /** ControllerHandler.TASK_VIEW_KEYS: Win+Tab (VK_LWIN, VK_TAB). */
+        private val TASK_VIEW_KEYS = shortArrayOf(0x5B, 0x09)
         const val BUTTON_LEFT = 1
         const val BUTTON_MIDDLE = 2
         const val BUTTON_RIGHT = 3

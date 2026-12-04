@@ -116,12 +116,12 @@ object SdlController {
     }
 
     /**
-     * The pads' part of a forwarded stream: [held] while DELOS's stream menu owns them (the PC sees them at rest), [guide] while a
-     * held Guide button of the pad [guideInstance] (SDL's instance id) is Guide on the PC (GuideTapHold: a tap opens the menu and
-     * never reaches the PC).
+     * The pads' part of a forwarded stream: [held] while DELOS's stream menu owns them (the PC sees them at rest), [guide] while the
+     * pad [guideInstance] (SDL's instance id) has Guide down on the PC, [back] while the pad [backInstance] has Back down on it
+     * (PadMenuButtons: a tap of either opens the menu and never reaches the PC).
      */
-    fun setStreamInput(held: Boolean, guide: Boolean, guideInstance: Int) {
-        if (initialized) runCatching { nativeSetStreamInput(held, guide, guideInstance) }
+    fun setStreamInput(held: Boolean, guide: Boolean, guideInstance: Int, back: Boolean, backInstance: Int) {
+        if (initialized) runCatching { nativeSetStreamInput(held, guide, guideInstance, back, backInstance) }
     }
 
     /** The launch's gamepad mask (DelosStreamActivity): a bit for each of [attached] pads, only player 1 without multi-controller. */
@@ -186,7 +186,7 @@ object SdlController {
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
-    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
+    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int, back: Boolean, backInstance: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
     private external fun nativeQueueSmoke(): IntArray?

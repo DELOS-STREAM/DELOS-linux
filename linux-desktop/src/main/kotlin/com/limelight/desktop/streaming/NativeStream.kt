@@ -382,6 +382,9 @@ internal class NativeStream(
 
     override val isLoaderCancellable: Boolean get() = loader?.cancellable == true && !endedWithResult
 
+    /** The loader is on screen: its view takes the touches, so no swipe opens the menu (DelosStreamActivity.dispatchTouchEvent). */
+    val loaderShowing: Boolean get() = loader != null
+
     /** Ends only this client's attempt in any phase of the loader; the game on the PC keeps running. UI thread. */
     override fun cancelLoader() {
         val current = loader ?: return
