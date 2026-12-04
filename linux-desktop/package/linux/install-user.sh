@@ -27,8 +27,8 @@ else
 fi
 trap - EXIT
 chmod 755 "$install_root"
-printf '[Desktop Entry]\nType=Application\nName=DELOS Linux Preview\nComment=Native DELOS GameStream client\nExec="%s/bin/delos-linux-preview"\nIcon=%s/lib/delos-linux-preview.png\nTerminal=false\nCategories=Game;Network;\nStartupNotify=true\n' \
+printf '[Desktop Entry]\nType=Application\nName=DELOS\nComment=Stream games from your PC\nExec="%s/bin/delos-linux-preview"\nIcon=%s/lib/delos-linux-preview.png\nTerminal=false\nCategories=Game;Network;\nStartupNotify=true\n' \
     "$install_root" "$install_root" > "$application_file"
 chmod 644 "$application_file"
-printf 'Installed DELOS Linux Preview under %s\n' "$install_root"
+printf 'Installed DELOS under %s\n' "$install_root"
 printf 'Launch it from the application menu or run: "%s/bin/delos-linux-preview"\n' "$install_root"
