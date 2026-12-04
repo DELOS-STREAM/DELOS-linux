@@ -5,23 +5,30 @@ import com.limelight.binding.input.GuideTapHold
 import com.limelight.shell.platform.ShellKeys
 
 /**
- * Guide and Back (View, Select) of the pads during a stream, ControllerHandler's two TapHoldButtons (issue #102), each with its own
- * state: a tap opens the stream menu and sends nothing to the PC. A hold of Guide is Guide on the PC; a hold of Back is Back on the
- * PC (the Steam Deck's Steam button belongs to Steam, so Back is how its player reaches the menu). With "Back opens Game Bar"
- * ([windowsBack], Android's backGameBar, which applies to every PC stream) a Back tap is a short Guide pulse and a hold Task View.
+ * ControllerHandler's pad shortcuts during a stream, 1:1 (issue #102), each button with its own state:
+ * - Guide/Home: a tap opens the stream menu and sends nothing to the PC, a hold of [GuideTapHold.HOLD_MS] is Guide.
+ * - The device's own Back key (KEYCODE_BACK, never a pad's Select): the same; with "Back opens Game Bar" ([onKey]'s windowsBack,
+ *   backGameBar, every PC stream) a tap is a short Guide pulse and a hold Task View.
+ * - Start: a quick second Start ([QUICK_MENU_FIRST_STAGE_MS]) held past [START_DOWN_TIME_MOUSE_MODE_MS] opens the menu; a single
+ *   Start held that long toggles mouse emulation (when the setting allows it). Start itself reaches the PC as it is.
+ * - The Steam Deck's back buttons (built-in controller only): each press is one of the shortcuts above whose buttons the Deck lacks
+ *   or Steam takes ([DECK_BACK_BUTTONS]); nothing else reaches the PC.
+ * Start+Select as Guide on a pad without Guide is the native bridge's (sdl_controller.cpp forwardedState).
  * Pure state with injected time: [schedule] runs its action after the delay unless the returned cancel runs first; [changed] tells
- * the caller that the pads' Guide or Back for the PC changed.
+ * the caller that the PC's Guide changed.
  */
 internal class PadMenuButtons(
     private val clock: () -> Long,
     private val schedule: (delayMs: Int, action: () -> Unit) -> () -> Unit,
     private val openMenu: () -> Unit,
+    /** Mouse emulation goes on or off for the pad (ControllerHandler.toggleMouseEmulation). */
+    private val toggleMouseEmulation: (pad: Int) -> Unit,
     private val taskView: () -> Unit,
     private val changed: () -> Unit,
 ) {
     private class Button {
         val gesture = GuideTapHold()
-        /** The SDL instance of the pad whose press this is: only that pad's button reaches the PC. */
+        /** The pad whose press this is (its SDL instance): only that pad's Guide reaches the PC. */
         var pad = -1
         var cancelTimer: (() -> Unit)? = null
         var cancelPulse: (() -> Unit)? = null
@@ -32,33 +39,90 @@ internal class PadMenuButtons(
         }
     }
 
+    /** ControllerHandler's startDownTime, startUpTime and backMenuPending of one pad. */
+    private class Start {
+        var down = false
+        var downAt = 0L
+        var upAt = Long.MIN_VALUE / 2
+        var menuPending = false
+    }
+
     private val guide = Button()
     private val back = Button()
+    private val starts = HashMap<Int, Start>()
+    /** The pad whose Deck Guide button (L4) is held, or -1. */
+    private var deckGuidePad = -1
 
-    /** Guide is down on the PC: a held Guide, or the Windows Back mode's short pulse. */
-    val guideDown: Boolean get() = guide.gesture.isGuideDown || back.cancelPulse != null
+    /** Guide is down on the PC: a held Guide, Back or Deck Guide, or the Windows Back mode's short pulse. */
+    val guideDown: Boolean get() = guide.gesture.isGuideDown || back.gesture.isGuideDown || back.cancelPulse != null || deckGuidePad >= 0
 
     /** The pad whose Guide reaches the PC. */
-    val guidePad: Int get() = if (guide.gesture.isGuideDown) guide.pad else back.pad
-
-    /** Back is held down on the PC. */
-    val backDown: Boolean get() = back.gesture.isGuideDown
-
-    /** The pad whose Back reaches the PC. */
-    val backPad: Int get() = back.pad
+    val guidePad: Int get() = when {
+        guide.gesture.isGuideDown -> guide.pad
+        deckGuidePad >= 0 -> deckGuidePad
+        else -> back.pad
+    }
 
     /**
-     * A pad button's edge from the pad [pad]; returns whether it was Guide or Back (both are always decided here, never forwarded as
-     * they are). [windowsBack] is captured for a Back press.
+     * A pad key from the pad [pad]; returns whether the stream must not treat it further (Guide and the device's Back are decided
+     * here). Start is watched and still reaches the PC. [mouseEmulation] is the setting allowing Start's hold.
      */
-    fun onKey(keyCode: Int, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean): Boolean {
-        val button = when (keyCode) {
-            ShellKeys.KEYCODE_BUTTON_MODE -> guide
-            ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BACK -> back
+    fun onKey(keyCode: Int, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean, mouseEmulation: Boolean): Boolean {
+        when (keyCode) {
+            ShellKeys.KEYCODE_BUTTON_MODE -> edge(guide, down, repeatCount, canceled, pad, false)
+            ShellKeys.KEYCODE_BACK -> edge(back, down, repeatCount, canceled, pad, windowsBack)
+            ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_MENU -> {
+                start(down, repeatCount, pad, mouseEmulation)
+                return false
+            }
             else -> return false
         }
+        return true
+    }
+
+    /** ControllerHandler's Start down and up (handleButtonDown / handleButtonUp). */
+    private fun start(down: Boolean, repeatCount: Int, pad: Int, mouseEmulation: Boolean) {
+        val start = starts.getOrPut(pad) { Start() }
+        val now = clock()
         if (down) {
-            if (repeatCount == 0 && button.gesture.onDown(clock(), button === back && windowsBack)) {
+            if (repeatCount == 0) {
+                start.downAt = now
+                start.menuPending = now - start.upAt <= QUICK_MENU_FIRST_STAGE_MS
+            }
+            start.down = true
+            return
+        }
+        start.upAt = now
+        // A spurious up (a pad going away) does nothing: Start must really have been down
+        if (start.down && start.upAt - start.downAt > START_DOWN_TIME_MOUSE_MODE_MS) {
+            if (start.menuPending) {
+                start.menuPending = false
+                openMenu()
+            } else if (mouseEmulation) {
+                toggleMouseEmulation(pad)
+            }
+        }
+        start.down = false
+    }
+
+    /** A Steam Deck back button ([index] 0..3: SDL's PADDLE1..4) of the pad [pad]: a press runs its [DeckShortcut]. */
+    fun onPaddle(index: Int, down: Boolean, pad: Int) {
+        when (DECK_BACK_BUTTONS[index] ?: return) {
+            DeckShortcut.MENU -> if (down) openMenu()
+            DeckShortcut.GUIDE -> {
+                val held = if (down) pad else -1
+                if (held == deckGuidePad) return
+                deckGuidePad = held
+                changed()
+            }
+            DeckShortcut.MOUSE_EMULATION -> if (down) toggleMouseEmulation(pad)
+            DeckShortcut.TASK_VIEW -> if (down) taskView()
+        }
+    }
+
+    private fun edge(button: Button, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean) {
+        if (down) {
+            if (repeatCount == 0 && button.gesture.onDown(clock(), windowsBack)) {
                 button.pad = pad
                 button.stopTimer()
                 button.cancelTimer = schedule(button.gesture.holdMs()) {
@@ -70,12 +134,12 @@ internal class PadMenuButtons(
                     }
                 }
             }
-            return true
+            return
         }
         button.stopTimer()
         if (canceled) {
             if (button.gesture.reset()) changed()
-            return true
+            return
         }
         when (button.gesture.onUp()) {
             GuideTapHold.Action.GUIDE_UP -> changed()
@@ -83,7 +147,6 @@ internal class PadMenuButtons(
             GuideTapHold.Action.TAP_MENU -> openMenu()
             else -> Unit
         }
-        return true
     }
 
     /** ControllerHandler.TapHoldButton.pulseGuide: Guide for [GUIDE_TAP_PULSE_MS]. */
@@ -96,20 +159,49 @@ internal class PadMenuButtons(
         changed()
     }
 
-    /** Forgets both buttons' presses (input stops, the menu takes the pads); returns whether the PC's Guide or Back was down. */
+    /** Forgets every press (input stops, the menu takes the pads); returns whether the PC had Guide down. */
     fun reset(): Boolean {
-        val wasDown = guideDown || backDown
+        val wasDown = guideDown
         for (button in listOf(guide, back)) {
             button.stopTimer()
             button.cancelPulse?.invoke()
             button.cancelPulse = null
             button.gesture.reset()
         }
+        deckGuidePad = -1
+        starts.values.forEach { it.down = false; it.menuPending = false }
         return wasDown
+    }
+
+    /** The existing shortcut a Deck back button stands in for. */
+    enum class DeckShortcut {
+        /** The Guide/Back tap and the double Start. */
+        MENU,
+        /** Holding Guide (and Start+Select on a pad without Guide): Guide on the PC while held. */
+        GUIDE,
+        /** Holding Start. */
+        MOUSE_EMULATION,
+        /** "Back opens Game Bar"'s hold: Win+Tab. */
+        TASK_VIEW,
     }
 
     companion object {
         /** ControllerHandler.GUIDE_TAP_PULSE_MS. */
         const val GUIDE_TAP_PULSE_MS = 80
+        /** ControllerHandler.START_DOWN_TIME_MOUSE_MODE_MS. */
+        const val START_DOWN_TIME_MOUSE_MODE_MS = 750
+        /** ControllerHandler.QUICK_MENU_FIRST_STAGE_MS. */
+        const val QUICK_MENU_FIRST_STAGE_MS = 200
+
+        /**
+         * The Steam Deck's back buttons by SDL paddle index (SDL's Steam Deck driver: PADDLE1 R4, PADDLE2 L4, PADDLE3 R5, PADDLE4 L5),
+         * each the stand-in for an existing shortcut (owner, 2026-12-04).
+         */
+        val DECK_BACK_BUTTONS: Map<Int, DeckShortcut> = mapOf(
+            0 to DeckShortcut.MENU, // R4
+            1 to DeckShortcut.GUIDE, // L4
+            2 to DeckShortcut.MOUSE_EMULATION, // R5
+            3 to DeckShortcut.TASK_VIEW, // L5
+        )
     }
 }

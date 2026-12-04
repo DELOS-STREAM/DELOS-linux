@@ -17,6 +17,18 @@ class PadInputTest {
 
     private fun connected(): PadInput = PadInput().apply { handle(PadEvent.Added(3, 0x045e, 0x0b13, "Xbox Wireless Controller"), 0) }
 
+    @Test fun theSteamDecksBackButtonsArePaddlesAndItsSelectStaysAPadKey() {
+        val deck = PadInput().apply { handle(PadEvent.Added(5, 0x28de, 0x1205, "Steam Deck"), 0) }
+        assertEquals(listOf(PadInput.Output.Paddle(PadInput.deviceId(5), 2, true)),
+            deck.handle(PadEvent.Button(5, PadInput.SDL_PADDLE1 + 2, true), 10))
+        // View/Select is the pad's Select, as on any pad: its state goes to the PC through SDL untouched
+        assertEquals(ShellKeys.KEYCODE_BUTTON_SELECT, keys(deck.handle(PadEvent.Button(5, ShellKeyMap.SDL_BACK, true), 20)).single().keyCode)
+    }
+
+    @Test fun anotherPadsPaddlesAreNotTheMenusButtons() {
+        assertEquals(emptyList<PadInput.Output>(), connected().handle(PadEvent.Button(3, PadInput.SDL_PADDLE1, true), 10))
+    }
+
     @Test fun aConnectedControllerIsAGamepadDevice() {
         val out = PadInput().handle(PadEvent.Added(3, 0x045e, 0x0b13, "Xbox Wireless Controller"), 0)
         val device = (out.single() as PadInput.Output.Added).device

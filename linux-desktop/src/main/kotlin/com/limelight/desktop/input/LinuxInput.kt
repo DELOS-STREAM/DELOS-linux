@@ -320,6 +320,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
             }
+            // The Steam Deck's back buttons matter to a stream only (its menu); a release always reaches it so no press stays decided
+            is PadInput.Output.Paddle -> if (window.isFocused || !output.down) {
+                shell.streams.active?.input?.onPaddle(output.deviceId, output.index, output.down)
+            }
         }
     }
 

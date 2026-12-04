@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -32,12 +33,17 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
-// Guide and Back as DELOS decided them (a tap opens the stream menu, a hold reaches the PC: PadMenuButtons on the Kotlin side), each
-// on the pad it came from.
+// Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: PadMenuButtons on the Kotlin side), on the pad it came from.
 bool guideDown = false;
 SDL_JoystickID guideInstance = -1;
-bool backDown = false;
-SDL_JoystickID backInstance = -1;
+// The Steam Deck's built-in controller (Valve 28de:1205): its back buttons (L4, R4, L5, R5: SDL's paddles) are DELOS's shortcuts
+// (PadMenuButtons.DECK_BACK_BUTTONS) and never reach the PC.
+constexpr Uint16 STEAM_DECK_VENDOR = 0x28de;
+constexpr Uint16 STEAM_DECK_PRODUCT = 0x1205;
+// ControllerHandler's mouse emulation: which stick moves and which scrolls (PreferenceConfiguration.AnalogStickForScrolling ordinal)
+constexpr int SCROLL_NONE = 0;
+constexpr int SCROLL_RIGHT = 1;
+constexpr int MOUSE_EMULATION_REPORT_MS = 50;
 std::mutex sdlMutex;
 std::string streamSessionId = "unassigned";
 uint64_t capturedControllerEvents = 0;
@@ -83,6 +89,17 @@ struct Pad {
     std::chrono::steady_clock::time_point lastArrivalAttemptAt{};
     ControllerState previous{};
     bool previousValid = false;
+    bool steamDeck = false;
+    // No Guide button: Start+Select is Guide (ControllerHandler's EMULATING_SPECIAL)
+    bool hasGuide = true;
+    bool emulatingSpecial = false;
+    // ControllerHandler's mouse emulation of this pad (hold Start, or the Deck's R5): the PC sees the pad at rest and gets a mouse
+    bool mouseEmulation = false;
+    int mouseScrollStick = SCROLL_NONE;
+    int mouseLastButtons = 0;
+    bool mouseXDown = false;
+    int mousePixelMultiplier = 1;
+    std::chrono::steady_clock::time_point mouseReportAt{};
 };
 std::vector<Pad> pads;
 
@@ -160,6 +177,9 @@ void openControllers() {
                 Pad pad;
                 pad.controller = controller;
                 pad.instance = instance;
+                pad.steamDeck = SDL_GameControllerGetVendor(controller) == STEAM_DECK_VENDOR
+                    && SDL_GameControllerGetProduct(controller) == STEAM_DECK_PRODUCT;
+                pad.hasGuide = SDL_GameControllerHasButton(controller, SDL_CONTROLLER_BUTTON_GUIDE) == SDL_TRUE;
                 pads.push_back(pad);
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
             }
@@ -266,13 +286,103 @@ ControllerState readController(SDL_GameController* controller) {
     return state;
 }
 
-/** What the PC is sent of [state] (a pad's own): at rest while the stream menu holds the pads, Guide and Back only as DELOS decided them. */
-ControllerState forwardedState(ControllerState state, SDL_JoystickID instance) {
+/**
+ * What the PC is sent of [state] (the pad [pad]'s own): at rest while the stream menu holds the pads, Guide only as DELOS decided it
+ * (or Start+Select on a pad without Guide, ControllerHandler), never a Steam Deck's back buttons.
+ */
+ControllerState forwardedState(ControllerState state, Pad& pad) {
     if (streamHeld) return ControllerState{};
-    state.buttons &= ~static_cast<int>(SPECIAL_FLAG | BACK_FLAG);
-    if (guideDown && instance == guideInstance) state.buttons |= SPECIAL_FLAG;
-    if (backDown && instance == backInstance) state.buttons |= BACK_FLAG;
+    state.buttons &= ~static_cast<int>(SPECIAL_FLAG);
+    if (!pad.hasGuide) {
+        const int startSelect = PLAY_FLAG | BACK_FLAG;
+        if (pad.emulatingSpecial) {
+            // If either start or select and RB is up, the special button comes up too
+            if ((state.buttons & PLAY_FLAG) == 0 || (state.buttons & (BACK_FLAG | RB_FLAG)) == 0) pad.emulatingSpecial = false;
+        } else if (state.buttons == startSelect) {
+            pad.emulatingSpecial = true;
+        }
+        if (pad.emulatingSpecial) state.buttons = (state.buttons & ~startSelect) | SPECIAL_FLAG;
+    }
+    if (guideDown && pad.instance == guideInstance) state.buttons |= SPECIAL_FLAG;
+    if (pad.steamDeck) state.buttons &= ~static_cast<int>(PADDLE1_FLAG | PADDLE2_FLAG | PADDLE3_FLAG | PADDLE4_FLAG);
     return state;
+}
+
+/** ControllerHandler.convertRawStickAxisToPixelMovement: faster the further the stick is from its centre. */
+void stickPixels(short stickX, short stickY, float& x, float& y) {
+    x = stickX / 32766.0f * 4;
+    y = stickY / 32766.0f * 4;
+    const float magnitude = std::sqrt(x * x + y * y);
+    if (magnitude > 0) {
+        x *= magnitude * magnitude;
+        y *= magnitude * magnitude;
+    }
+}
+
+/** ControllerHandler.sendEmulatedMouseMove: X held moves a fixed amount (its multiplier) in the stick's direction. */
+void emulatedMouseMove(const Pad& pad, short stickX, short stickY) {
+    float x, y;
+    stickPixels(stickX, stickY, x, y);
+    if (std::sqrt(x * x + y * y) < 1) return;
+    if (pad.mouseXDown) {
+        const int sx = static_cast<int>(x), sy = static_cast<int>(-y);
+        LiSendMouseMoveEvent(static_cast<short>(((sx > 0) - (sx < 0)) * pad.mousePixelMultiplier),
+            static_cast<short>(((sy > 0) - (sy < 0)) * pad.mousePixelMultiplier));
+    } else {
+        LiSendMouseMoveEvent(static_cast<short>(x), static_cast<short>(-y));
+    }
+}
+
+/** ControllerHandler.sendEmulatedMouseScroll. */
+void emulatedMouseScroll(short stickX, short stickY) {
+    float x, y;
+    stickPixels(stickX, stickY, x, y);
+    if (std::sqrt(x * x + y * y) < 1) return;
+    LiSendHighResScrollEvent(static_cast<short>(y));
+    LiSendHighResHScrollEvent(static_cast<short>(x));
+}
+
+/**
+ * ControllerHandler's mouse emulation of [pad] with its own [state]: A and B are the left and right mouse buttons, the D-pad scrolls a
+ * notch, X held moves a fixed amount, Y doubles that amount (back to 1 past 255) and every [MOUSE_EMULATION_REPORT_MS] the sticks
+ * move the mouse or scroll (mouseEmulationRunnable).
+ */
+void emulateMouse(Pad& pad, const ControllerState& state) {
+    const int buttons = state.buttons;
+    const int changed = buttons ^ pad.mouseLastButtons;
+    pad.mouseLastButtons = buttons;
+    if (changed & X_FLAG) pad.mouseXDown = (buttons & X_FLAG) != 0;
+    if ((changed & Y_FLAG) && (buttons & Y_FLAG)) {
+        pad.mousePixelMultiplier *= 2;
+        if (pad.mousePixelMultiplier > 255) pad.mousePixelMultiplier = 1;
+    }
+    if (changed & A_FLAG) LiSendMouseButtonEvent((buttons & A_FLAG) ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    if (changed & B_FLAG) LiSendMouseButtonEvent((buttons & B_FLAG) ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    if ((changed & UP_FLAG) && (buttons & UP_FLAG)) LiSendScrollEvent(1);
+    if ((changed & DOWN_FLAG) && (buttons & DOWN_FLAG)) LiSendScrollEvent(-1);
+    if ((changed & RIGHT_FLAG) && (buttons & RIGHT_FLAG)) LiSendHScrollEvent(1);
+    if ((changed & LEFT_FLAG) && (buttons & LEFT_FLAG)) LiSendHScrollEvent(-1);
+
+    const auto now = std::chrono::steady_clock::now();
+    if (now < pad.mouseReportAt) return;
+    pad.mouseReportAt = now + std::chrono::milliseconds(MOUSE_EMULATION_REPORT_MS);
+    if (pad.mouseScrollStick == SCROLL_RIGHT) {
+        emulatedMouseMove(pad, state.leftX, state.leftY);
+        emulatedMouseScroll(state.rightX, state.rightY);
+    } else if (pad.mouseScrollStick == SCROLL_NONE) {
+        emulatedMouseMove(pad, state.leftX, state.leftY);
+        emulatedMouseMove(pad, state.rightX, state.rightY);
+    } else {
+        emulatedMouseMove(pad, state.rightX, state.rightY);
+        emulatedMouseScroll(state.leftX, state.leftY);
+    }
+}
+
+/** Lets go of the mouse buttons a pad's mouse emulation holds. */
+void releaseEmulatedMouse(Pad& pad) {
+    if (pad.mouseLastButtons & A_FLAG) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    if (pad.mouseLastButtons & B_FLAG) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    pad.mouseLastButtons = 0;
 }
 
 int sendControllerState(short number, const ControllerState& state) {
@@ -353,7 +463,13 @@ void forwardPads() {
         }
         announce(pad);
         if (!pad.announced) continue;
-        const ControllerState current = forwardedState(own, pad.instance);
+        ControllerState current = forwardedState(own, pad);
+        if (pad.mouseEmulation) {
+            // The PC gets a mouse instead and sees the pad at rest (ControllerHandler.sendControllerInputPacket)
+            if (streamHeld) releaseEmulatedMouse(pad);
+            else emulateMouse(pad, own);
+            current = ControllerState{};
+        }
         if (pad.previousValid && current == pad.previous) continue;
         recordCapturedState(pad, current);
         sendControllerState(pad.number, current);
@@ -410,7 +526,7 @@ void closeController(SDL_JoystickID which) {
                 sendControllerState(it->number, released);
             }
             if (guideInstance == which) guideInstance = -1;
-            if (backInstance == which) backInstance = -1;
+            if (it->mouseEmulation) releaseEmulatedMouse(*it);
             SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
             it = pads.erase(it);
@@ -549,8 +665,11 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     streamHeld = false;
     guideDown = false;
     guideInstance = -1;
-    backDown = false;
-    backInstance = -1;
+    for (Pad& pad : pads) {
+        if (pad.mouseEmulation && !shouldForward) releaseEmulatedMouse(pad);
+        pad.mouseEmulation = false;
+        pad.emulatingSpecial = false;
+    }
     resetNumbering(multi == JNI_TRUE, attachedCount());
     if (shouldForward) {
         capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
@@ -569,16 +688,28 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
 }
 
 // The pads' part of a DELOS stream: [held] while the stream menu owns them (the PC sees them at rest), [guide] while the pad
-// [instance] has Guide down on the PC, [back] while the pad [backPad] has Back down on it. Takes effect at the next poll.
+// [instance] has Guide down on the PC. Takes effect at the next poll.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance,
-                                                                    jboolean back, jint backPad) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     streamHeld = held == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
-    backDown = back == JNI_TRUE;
-    backInstance = static_cast<SDL_JoystickID>(backPad);
+}
+
+// ControllerHandler.toggleMouseEmulation for the pad [instance]: [on] or off, [scrollStick] the AnalogStickForScrolling ordinal.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetMouseEmulation(JNIEnv*, jobject, jint instance, jboolean on, jint scrollStick) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (Pad& pad : pads) {
+        if (pad.instance != static_cast<SDL_JoystickID>(instance)) continue;
+        if (pad.mouseEmulation && on != JNI_TRUE) releaseEmulatedMouse(pad);
+        pad.mouseEmulation = on == JNI_TRUE;
+        pad.mouseScrollStick = scrollStick;
+        // The buttons already down when it starts are not clicks (mouseEmulationLastInputMap carries on from the pad's state)
+        pad.mouseLastButtons = pad.mouseEmulation ? readController(pad.controller).buttons : 0;
+        pad.mouseReportAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(MOUSE_EMULATION_REPORT_MS);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL

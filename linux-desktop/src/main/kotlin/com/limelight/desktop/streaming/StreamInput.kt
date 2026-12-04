@@ -26,8 +26,9 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * shortcut, and everything while it is open), and the rest reaches the PC. Keys go as Windows virtual keys with StreamKeyHandler's
  * Ctrl+Alt+Shift combos kept on the client (Q leaves, Z captures or frees the mouse, C shows or hides the local cursor); the mouse as
  * absolute positions over the picture or, captured, as relative motion; the pad as its whole state, which SDL forwards natively
- * ([SdlController.setStreamingForwarding]) while Guide and Back are decided here ([PadMenuButtons]: a tap opens the menu, a hold
- * reaches the PC); a swipe up from the band above the bottom edge of the touch screen opens the menu too ([StreamTouchSwipe]).
+ * ([SdlController.setStreamingForwarding]) while Guide, the device's Back and the Steam Deck's back buttons are decided here
+ * ([PadMenuButtons]: a tap opens the menu, a hold reaches the PC); a swipe up from the band above the bottom edge of the touch screen
+ * opens the menu too ([StreamTouchSwipe]).
  * Everything runs on the UI thread.
  */
 internal class StreamInput(
@@ -47,14 +48,12 @@ internal class StreamInput(
         }
     }
 
-    /** Guide and Back: a tap opens the menu, a hold reaches the PC (issue #102). */
+    /** ControllerHandler's pad shortcuts (Guide, the device's Back, Start) and the Steam Deck back buttons standing in for them. */
     private val menuButtons = PadMenuButtons(
         clock = SystemClock::uptimeMillis,
         schedule = { delay, action -> Timer(delay) { action() }.apply { isRepeats = false; start() }.let { timer -> { timer.stop() } } },
-        openMenu = {
-            stream.menu?.show()
-            syncPad()
-        },
+        openMenu = ::openMenu,
+        toggleMouseEmulation = ::toggleMouseEmulation,
         taskView = { stream.sendKeys(TASK_VIEW_KEYS) },
         changed = ::syncPad,
     )
@@ -95,6 +94,8 @@ internal class StreamInput(
         if (forwarding) SdlController.setStreamingForwarding(false)
         forwarding = false
         captured = false
+        // The native bridge ends every pad's mouse emulation with the forwarding
+        mouseEmulating.clear()
     }
 
     /** The window lost the focus: every key and button the PC holds is let go (the stream keeps running). */
@@ -119,11 +120,16 @@ internal class StreamInput(
         if (menuButtons.reset()) syncPad()
     }
 
-    /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide and Back as PadMenuButtons decided. */
+    /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide as PadMenuButtons decided. */
     fun syncPad() {
         if (!forwarding) return
         SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = menuButtons.guideDown,
-            guideInstance = menuButtons.guidePad, back = menuButtons.backDown, backInstance = menuButtons.backPad)
+            guideInstance = menuButtons.guidePad)
+    }
+
+    private fun openMenu() {
+        stream.menu?.show()
+        syncPad()
     }
 
     /** Whether the PC gets the mouse now (not while the loader, the menu or an exit is on screen). */
@@ -162,8 +168,26 @@ internal class StreamInput(
         }
         if (menuWasOpen || stream.liveConnection == null) return
         // ControllerHandler: Back's Windows mode (backGameBar) is captured per press, for PC streams (all of Linux's)
+        val prefs = stream.prefConfig
         menuButtons.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled,
-            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, stream.prefConfig.backGameBar)
+            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, prefs.backGameBar, prefs.mouseEmulation)
+    }
+
+    /** SDL instances of the pads in mouse emulation. */
+    private val mouseEmulating = HashSet<Int>()
+
+    /** ControllerHandler.toggleMouseEmulation: the pad [pad] becomes a mouse for the PC, or a pad again, with a toast. */
+    private fun toggleMouseEmulation(pad: Int) {
+        val on = mouseEmulating.add(pad) || !mouseEmulating.remove(pad)
+        SdlController.setMouseEmulation(pad, on, stream.prefConfig.analogStickForScrolling.ordinal)
+        com.limelight.utils.DelosToast.show(stream, if (on) com.limelight.R.string.stream_mouse_emulation_on
+            else com.limelight.R.string.stream_mouse_emulation_off, com.limelight.utils.DelosToast.SHORT)
+    }
+
+    /** A Steam Deck back button ([index] 0..3) of the pad [deviceId] (PadInput): a press runs its shortcut ([PadMenuButtons.DECK_BACK_BUTTONS]). */
+    fun onPaddle(deviceId: Int, index: Int, down: Boolean) {
+        if (blocked || stream.liveConnection == null || (down && stream.menu?.isOpen == true)) return
+        menuButtons.onPaddle(index, down, deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE)
     }
 
     /**

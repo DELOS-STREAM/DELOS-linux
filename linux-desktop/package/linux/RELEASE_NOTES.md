@@ -4,6 +4,10 @@
 
 - **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
   Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
+- **Stream menu on the Steam Deck**: the back buttons are the controller shortcuts: R4 opens the stream menu, L4 is Guide,
+  R5 turns mouse emulation on or off and L5 is Task View. A swipe up from near the bottom of the touch screen opens the menu too.
+- **Controller shortcuts like on Android**: double Start opens the stream menu, holding Start turns mouse emulation on or off,
+  and Start+Select is Guide on a pad without a Guide button.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

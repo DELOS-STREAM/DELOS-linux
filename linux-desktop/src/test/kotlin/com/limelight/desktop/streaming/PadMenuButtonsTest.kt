@@ -2,6 +2,8 @@
 package com.limelight.desktop.streaming
 
 import com.limelight.binding.input.GuideTapHold
+import com.limelight.desktop.streaming.PadMenuButtons.Companion.QUICK_MENU_FIRST_STAGE_MS
+import com.limelight.desktop.streaming.PadMenuButtons.Companion.START_DOWN_TIME_MOUSE_MODE_MS
 import com.limelight.shell.platform.ShellKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +15,7 @@ class PadMenuButtonsTest {
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private var menus = 0
     private var taskViews = 0
-    private var changes = 0
+    private val mouseToggles = mutableListOf<Int>()
     private val buttons = PadMenuButtons(
         clock = { now },
         schedule = { delay, action ->
@@ -22,8 +24,9 @@ class PadMenuButtonsTest {
             { timers.remove(timer) }
         },
         openMenu = { menus++ },
+        toggleMouseEmulation = { mouseToggles += it },
         taskView = { taskViews++ },
-        changed = { changes++ },
+        changed = {},
     )
 
     private fun advance(ms: Long) {
@@ -31,82 +34,125 @@ class PadMenuButtonsTest {
         timers.filter { it.first <= now }.forEach { timers.remove(it); it.second() }
     }
 
-    private fun key(code: Int, down: Boolean, pad: Int = 0, windowsBack: Boolean = false, canceled: Boolean = false) =
-        buttons.onKey(code, down, 0, canceled, pad, windowsBack)
+    private fun key(code: Int, down: Boolean, pad: Int = 0, windowsBack: Boolean = false, canceled: Boolean = false, mouseEmulation: Boolean = true) =
+        buttons.onKey(code, down, 0, canceled, pad, windowsBack, mouseEmulation)
 
-    @Test fun aBackTapOpensTheMenuAndNothingReachesThePc() {
-        assertTrue(key(ShellKeys.KEYCODE_BUTTON_SELECT, true))
-        advance(GuideTapHold.HOLD_MS - 1L)
-        assertTrue(key(ShellKeys.KEYCODE_BUTTON_SELECT, false))
+    // The Steam Deck's back buttons: R4 PADDLE1, L4 PADDLE2, R5 PADDLE3, L5 PADDLE4
+
+    @Test fun deckR4OpensTheMenuOnPress() {
+        buttons.onPaddle(0, true, pad = 2)
         assertEquals(1, menus)
-        assertFalse(buttons.backDown)
+        buttons.onPaddle(0, false, pad = 2)
+        assertEquals(1, menus)
         assertFalse(buttons.guideDown)
-        assertEquals(0, changes)
     }
 
-    @Test fun aBackHoldIsBackOnThePcFromTheHoldTimeUntilRelease() {
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, true, pad = 3)
-        advance(GuideTapHold.HOLD_MS - 1L)
-        assertFalse(buttons.backDown)
-        advance(1)
-        assertTrue(buttons.backDown)
-        assertEquals(3, buttons.backPad)
+    @Test fun deckL4IsGuideOnThePcWhileHeld() {
+        buttons.onPaddle(1, true, pad = 2)
+        assertTrue(buttons.guideDown)
+        assertEquals(2, buttons.guidePad)
+        buttons.onPaddle(1, false, pad = 2)
         assertFalse(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, false, pad = 3)
-        assertFalse(buttons.backDown)
         assertEquals(0, menus)
-        assertEquals(2, changes)
     }
 
-    @Test fun guideKeepsItsOwnTapHoldBesideBack() {
+    @Test fun deckR5TogglesMouseEmulationOnPress() {
+        buttons.onPaddle(2, true, pad = 2)
+        buttons.onPaddle(2, false, pad = 2)
+        assertEquals(listOf(2), mouseToggles)
+    }
+
+    @Test fun deckL5IsTaskView() {
+        buttons.onPaddle(3, true, pad = 2)
+        buttons.onPaddle(3, false, pad = 2)
+        assertEquals(1, taskViews)
+        assertEquals(0, menus)
+    }
+
+    @Test fun selectIsNeverTaken() {
+        assertFalse(key(ShellKeys.KEYCODE_BUTTON_SELECT, true))
+        advance(GuideTapHold.HOLD_MS.toLong())
+        assertFalse(key(ShellKeys.KEYCODE_BUTTON_SELECT, false))
+        assertEquals(0, menus)
+        assertFalse(buttons.guideDown)
+    }
+
+    @Test fun guideTapOpensTheMenuAndHoldIsGuide() {
+        assertTrue(key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1))
+        key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
+        assertEquals(1, menus)
         key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1)
         advance(GuideTapHold.HOLD_MS.toLong())
         assertTrue(buttons.guideDown)
         assertEquals(1, buttons.guidePad)
-        // Back tapped meanwhile is its own press: the menu, Guide stays down
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, true, pad = 2)
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, false, pad = 2)
-        assertEquals(1, menus)
-        assertTrue(buttons.guideDown)
         key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
         assertFalse(buttons.guideDown)
-        // A Guide tap opens the menu too
-        key(ShellKeys.KEYCODE_BUTTON_MODE, true)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, false)
-        assertEquals(2, menus)
+        assertEquals(1, menus)
     }
 
-    @Test fun windowsBackModeTapsGuideAndHoldsTaskView() {
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, true, pad = 4, windowsBack = true)
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, false, pad = 4, windowsBack = true)
-        assertEquals(0, menus)
+    @Test fun theDevicesBackKeyTapsTheMenuAndHoldsGuide() {
+        assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4))
+        key(ShellKeys.KEYCODE_BACK, false, pad = 4)
+        assertEquals(1, menus)
+        key(ShellKeys.KEYCODE_BACK, true, pad = 4)
+        advance(GuideTapHold.HOLD_MS.toLong())
         assertTrue(buttons.guideDown)
         assertEquals(4, buttons.guidePad)
+        key(ShellKeys.KEYCODE_BACK, false, pad = 4)
+        assertFalse(buttons.guideDown)
+    }
+
+    @Test fun backGameBarTapsGuideAndHoldsTaskView() {
+        key(ShellKeys.KEYCODE_BACK, true, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, false, windowsBack = true)
+        assertEquals(0, menus)
+        assertTrue(buttons.guideDown)
         advance(PadMenuButtons.GUIDE_TAP_PULSE_MS.toLong())
         assertFalse(buttons.guideDown)
-
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, true, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, true, windowsBack = true)
         advance(GuideTapHold.WINDOWS_HOLD_MS.toLong())
         assertEquals(1, taskViews)
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, false, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, false, windowsBack = true)
         assertEquals(0, menus)
-        assertFalse(buttons.backDown)
     }
 
-    @Test fun aCanceledOrResetPressLetsGoWithoutTheMenu() {
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, true)
-        advance(GuideTapHold.HOLD_MS.toLong())
-        assertTrue(buttons.reset())
-        assertFalse(buttons.backDown)
-        key(ShellKeys.KEYCODE_BUTTON_SELECT, false)
+    @Test fun holdingStartTogglesMouseEmulationAndStartStillReachesThePc() {
+        assertFalse(key(ShellKeys.KEYCODE_BUTTON_START, true, pad = 1))
+        advance(START_DOWN_TIME_MOUSE_MODE_MS + 1L)
+        assertFalse(key(ShellKeys.KEYCODE_BUTTON_START, false, pad = 1))
+        assertEquals(listOf(1), mouseToggles)
+        // Not without the setting, nor a short press
+        advance(1_000)
+        key(ShellKeys.KEYCODE_BUTTON_START, true, mouseEmulation = false)
+        advance(START_DOWN_TIME_MOUSE_MODE_MS + 1L)
+        key(ShellKeys.KEYCODE_BUTTON_START, false, mouseEmulation = false)
+        advance(1_000)
+        key(ShellKeys.KEYCODE_BUTTON_START, true)
+        advance(100)
+        key(ShellKeys.KEYCODE_BUTTON_START, false)
+        assertEquals(listOf(1), mouseToggles)
+        assertEquals(0, menus)
+    }
+
+    @Test fun aQuickDoubleStartHeldOpensTheMenuInsteadOfMouseEmulation() {
+        key(ShellKeys.KEYCODE_BUTTON_START, true)
+        advance(50)
+        key(ShellKeys.KEYCODE_BUTTON_START, false)
+        advance(QUICK_MENU_FIRST_STAGE_MS.toLong())
+        key(ShellKeys.KEYCODE_BUTTON_START, true)
+        advance(START_DOWN_TIME_MOUSE_MODE_MS + 1L)
+        key(ShellKeys.KEYCODE_BUTTON_START, false)
+        assertEquals(1, menus)
+        assertEquals(emptyList(), mouseToggles)
+    }
+
+    @Test fun aResetLetsGoOfGuide() {
+        buttons.onPaddle(1, true, pad = 2)
         key(ShellKeys.KEYCODE_BUTTON_MODE, true)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, false, canceled = true)
+        assertTrue(buttons.reset())
+        assertFalse(buttons.guideDown)
+        key(ShellKeys.KEYCODE_BUTTON_MODE, false)
         assertEquals(0, menus)
         assertTrue(timers.isEmpty())
-    }
-
-    @Test fun otherButtonsAreNotTaken() {
-        assertFalse(key(ShellKeys.KEYCODE_BUTTON_A, true))
-        assertFalse(key(ShellKeys.KEYCODE_BUTTON_START, true))
     }
 }

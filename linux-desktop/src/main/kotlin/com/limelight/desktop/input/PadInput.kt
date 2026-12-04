@@ -19,6 +19,8 @@ class PadInput {
         data class Motion(val event: MotionEvent) : Output
         data class Added(val device: InputDevice) : Output
         data class Removed(val id: Int) : Output
+        /** One of the Steam Deck's back buttons ([index] 0..3: SDL's PADDLE1..4, L4 R4 L5 R5) of its built-in controller. */
+        data class Paddle(val deviceId: Int, val index: Int, val down: Boolean) : Output
     }
 
     private class Held(val deviceId: Int, val keyCode: Int, val source: Int, val downTime: Long) {
@@ -26,7 +28,7 @@ class PadInput {
         var nextRepeat = downTime + KEY_REPEAT_TIMEOUT_MS
     }
 
-    private class Pad(val id: Int) {
+    private class Pad(val id: Int, val steamDeck: Boolean) {
         var stickX = 0
         var stickY = 0
         var stickKeyX = ShellKeys.KEYCODE_UNKNOWN
@@ -43,7 +45,7 @@ class PadInput {
         val id = deviceId(event.instance)
         return when (event) {
             is PadEvent.Added -> {
-                pads[event.instance] = Pad(id)
+                pads[event.instance] = Pad(id, isSteamDeck(event.vendor, event.product))
                 listOf(Output.Added(device(id, event)))
             }
             is PadEvent.Removed -> {
@@ -54,6 +56,10 @@ class PadInput {
                 out
             }
             is PadEvent.Button -> {
+                val paddle = event.button - SDL_PADDLE1
+                if (paddle in 0..3) {
+                    return if (pads[event.instance]?.steamDeck == true) listOf(Output.Paddle(id, paddle, event.down)) else emptyList()
+                }
                 val keyCode = ShellKeyMap.fromSdlButton(event.button)
                 if (keyCode == ShellKeys.KEYCODE_UNKNOWN) emptyList()
                 else listOfNotNull(press(id, keyCode, if (isDpad(keyCode)) DPAD_SOURCE else BUTTON_SOURCE, event.down, now))
@@ -148,6 +154,14 @@ class PadInput {
         const val PAD_ID_BASE = 1000
 
         fun deviceId(instance: Int) = PAD_ID_BASE + instance
+
+        /** SDL2's SDL_CONTROLLER_BUTTON_PADDLE1; PADDLE2..4 follow it. */
+        const val SDL_PADDLE1 = 16
+        private const val STEAM_DECK_VENDOR = 0x28de
+        private const val STEAM_DECK_PRODUCT = 0x1205
+
+        /** The Steam Deck's built-in controller (Valve 28de:1205), whose back buttons open the stream menu. */
+        fun isSteamDeck(vendor: Int, product: Int) = vendor == STEAM_DECK_VENDOR && product == STEAM_DECK_PRODUCT
 
         private const val AXIS_MAX = 32767f
         private const val STICK_HALF = 16384
