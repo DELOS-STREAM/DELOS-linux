@@ -87,6 +87,7 @@ com/limelight/update/SemVer.kt
 com/limelight/update/UpdateCandidate.kt
 com/limelight/update/UpdateHttp.kt
 com/limelight/update/UpdateSchedule.kt
+com/limelight/utils/ScreenshotPixels.kt
 com/limelight/utils/ToastKind.kt
 com/limelight/utils/ToastRouting.kt
 com/limelight/diag/CrashFile.kt
