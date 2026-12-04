@@ -12,13 +12,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class NativeStreamTest {
-    @Test fun theWorkerStaysTheDefaultUntilNativeIsChosen() {
-        assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = null, environment = null))
-        assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = null, environment = "worker"))
-        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = null, environment = " Native "))
+    @Test fun theEngineIsTheDefaultAndTheWorkerOnlyOnRequest() {
+        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = null, environment = null))
+        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = null, environment = "native"))
+        assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = null, environment = " Worker "))
         // The JVM property wins over the environment, both ways
         assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = "worker", environment = "native"))
-        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = "native", environment = null))
+        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = "native", environment = "worker"))
     }
 
     @Test fun thePcGetsTheStreamsOwnSettings() {

@@ -656,8 +656,9 @@ the upstream submodule pinned at `de2467e433821664cdd2224aad8c89a625be1ad9`,
 plus `linux-desktop/native/moonlight-qt-delos-worker.patch`. Worker mode hides
 Moonlight's QML window and dialogs and labels the SDL game window for DELOS.
 DELOS continues to own host selection, library, pairing identity and session
-confirmation. Set `DELOS_STREAM_ENGINE=native` only to use the experimental DELOS
-renderer rollback path.
+confirmation. Since 2026-12-04 (owner) the in-process engine is the default and the
+worker runs only with `DELOS_STREAM_ENGINE=worker`, as the reference to measure the
+engine against until what makes it fast is ported; then it is removed.
 
 `MoonlightQtWorker` resolves a bundled executable from the JAR (or the local
 Gradle build output), stages existing pairing material in a private temporary

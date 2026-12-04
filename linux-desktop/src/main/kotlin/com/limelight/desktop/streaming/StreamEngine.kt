@@ -2,8 +2,9 @@
 package com.limelight.desktop.streaming
 
 /**
- * How DELOS for Linux streams. The Moonlight worker stays the default until an A/B on the Steam Deck shows the in-process engine at
- * least as smooth (DELOS-STREAM/DELOS-linux#3); the engine is chosen with DELOS_STREAM_ENGINE=native or -Ddelos.stream.engine=native.
+ * How DELOS for Linux streams. The in-process engine is the default (owner, 2026-12-04): DELOS streams in its own window with
+ * its own interface, as on every platform. The Moonlight worker stays only as the reference to measure against, chosen with
+ * DELOS_STREAM_ENGINE=worker or -Ddelos.stream.engine=worker, until what makes it fast is ported to the engine; then it goes.
  */
 enum class StreamEngine {
     /** The bundled Moonlight Qt process, in its own window. */
@@ -13,10 +14,10 @@ enum class StreamEngine {
     NATIVE;
 
     companion object {
-        /** The engine the environment chooses ([property] wins over [environment]); anything but "native" is the worker. */
+        /** The engine the environment chooses ([property] wins over [environment]); anything but "worker" is the engine. */
         fun selected(
             property: String? = System.getProperty("delos.stream.engine"),
             environment: String? = System.getenv("DELOS_STREAM_ENGINE"),
-        ): StreamEngine = if ((property ?: environment)?.trim().equals("native", ignoreCase = true)) NATIVE else WORKER
+        ): StreamEngine = if ((property ?: environment)?.trim().equals("worker", ignoreCase = true)) WORKER else NATIVE
     }
 }

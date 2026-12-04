@@ -28,10 +28,10 @@ import java.awt.EventQueue
 
 /**
  * The shell's stream requests (Context.startActivity of DelosStreamActivity). The engine ([StreamEngine]) decides how a stream runs:
- * - the Moonlight worker (the default): a [WorkerStream] through [LinuxStreamLauncher], drawn in the worker's own window while the
- *   shell's window steps aside ([window]);
- * - the in-process engine (DELOS_STREAM_ENGINE=native): a [NativeStream] in the shell's own window ([active]), with the shell's own
- *   stream interface over the video.
+ * - the in-process engine (the default): a [NativeStream] in the shell's own window ([active]), with the shell's own stream
+ *   interface over the video;
+ * - the Moonlight worker (DELOS_STREAM_ENGINE=worker, the reference to measure against): a [WorkerStream] through
+ *   [LinuxStreamLauncher], drawn in the worker's own window while the shell's window steps aside ([window]).
  * Either way the shell comes back with the result, through the shared [StreamOutcome] as on Android.
  */
 class LinuxStreams(
