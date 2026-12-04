@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -120,7 +120,7 @@ fun ProfileScreen(profiles: Profiles, store: ProfileStore, defaultPcName: String
  * so the toast can undo it with Y or a tap. The next profile takes over; without one, the first launch
  * starts again (and Undo still brings the profile back).
  */
-private fun deleteProfile(res: Resources, shell: ShellState, store: ProfileStore, feedback: Feedback, id: String, name: String) {
+private fun deleteProfile(res: ShellText, shell: ShellState, store: ProfileStore, feedback: Feedback, id: String, name: String) {
     val another = store.delete(id)
     val undo = ToastAction(res.getString(R.string.profile_undo)) {
         if (store.undoDelete(id)) {
@@ -137,7 +137,7 @@ private fun deleteProfile(res: Resources, shell: ShellState, store: ProfileStore
 }
 
 /** The profiles to switch to (the current one marked), and a new one; [from] is where creating returns to. */
-fun profilesMenu(res: Resources, shell: ShellState, profiles: Profiles, store: ProfileStore, from: Screen): ContextMenu {
+fun profilesMenu(res: ShellText, shell: ShellState, profiles: Profiles, store: ProfileStore, from: Screen): ContextMenu {
     val current = profiles.current?.id
     return ContextMenu(
         res.getString(R.string.profile_menu_title),
@@ -154,12 +154,12 @@ fun profilesMenu(res: Resources, shell: ShellState, profiles: Profiles, store: P
 }
 
 /** Opens [profilesMenu] at the focused element. */
-fun openProfilesMenu(res: Resources, shell: ShellState, tracker: FocusTracker, feedback: Feedback, profiles: Profiles, store: ProfileStore, from: Screen) {
+fun openProfilesMenu(res: ShellText, shell: ShellState, tracker: FocusTracker, feedback: Feedback, profiles: Profiles, store: ProfileStore, from: Screen) {
     feedback.play(Cue.MENU_OPEN)
     shell.openLayer(Layer.Context(profilesMenu(res, shell, profiles, store, from), tracker.bounds()), tracker)
 }
 
-private fun renameProfile(res: Resources, shell: ShellState, tracker: FocusTracker, store: ProfileStore, feedback: Feedback, id: String, name: String) {
+private fun renameProfile(res: ShellText, shell: ShellState, tracker: FocusTracker, store: ProfileStore, feedback: Feedback, id: String, name: String) {
     openProfileNameDialog(res, shell, tracker, feedback, res.getString(R.string.profile_rename_title), name) { value ->
         store.update(id) { it.copy(name = value) }
         shell.showToast(res.getString(R.string.profile_renamed), Symbols.CHECK_CIRCLE)
@@ -170,7 +170,7 @@ private fun renameProfile(res: Resources, shell: ShellState, tracker: FocusTrack
  * The one dialog a profile's name is typed in: Rename on the profile screen and "Change name" on the new / edit profile pages. A blank
  * name is refused with the same toast; [onName] gets the trimmed name when it is accepted and the dialog closes.
  */
-fun openProfileNameDialog(res: Resources, shell: ShellState, tracker: FocusTracker, feedback: Feedback, title: String, initial: String, onName: (String) -> Unit) {
+fun openProfileNameDialog(res: ShellText, shell: ShellState, tracker: FocusTracker, feedback: Feedback, title: String, initial: String, onName: (String) -> Unit) {
     feedback.play(Cue.OPEN)
     shell.openLayer(
         Layer.Dialog(

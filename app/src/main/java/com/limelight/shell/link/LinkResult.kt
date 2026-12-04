@@ -1,6 +1,6 @@
 package com.limelight.shell.link
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import java.util.TimeZone
@@ -12,7 +12,7 @@ internal enum class LinkTransport(@StringRes private val labelRes: Int) {
     OTHER(R.string.link_transport_other);
 
     /** The name used inside a sentence ("Tested yesterday on Wi-Fi"); "this network" for anything else. */
-    fun label(res: Resources): String = res.getString(labelRes)
+    fun label(res: ShellText): String = res.getString(labelRes)
 
     companion object {
         fun parse(name: String?): LinkTransport = entries.firstOrNull { it.name == name } ?: OTHER
@@ -52,7 +52,7 @@ internal data class LinkTest(
  * How long ago a result is, by calendar days in [zone]: "just now", "12 min ago", "3 h ago", "yesterday",
  * "4 days ago", "2 weeks ago", "3 months ago". A timestamp in the future (the clock was changed) reads "just now".
  */
-internal fun ageText(res: Resources, nowMs: Long, thenMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
+internal fun ageText(res: ShellText, nowMs: Long, thenMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
     val elapsed = nowMs - thenMs
     if (elapsed < 60_000L) return res.getString(R.string.link_age_just_now)
     val minutes = elapsed / 60_000L
@@ -70,5 +70,5 @@ internal fun ageText(res: Resources, nowMs: Long, thenMs: Long, zone: TimeZone =
 }
 
 /** "Tested yesterday on Wi-Fi", the line under the recommendation. */
-internal fun LinkTest.summary(res: Resources, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String =
+internal fun LinkTest.summary(res: ShellText, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String =
     res.getString(R.string.link_tested_summary, ageText(res, nowMs, testedAtMs, zone), transport.label(res))

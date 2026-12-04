@@ -1,12 +1,12 @@
 package com.limelight.shell.data
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.text.TextUtils
 import com.limelight.R
 
 /** A self-contained page. The submitted key and the capability URL are never rendered into it. */
 internal class PhoneKeyPage(
-    resources: Resources, device: String, baseHue: Float, accentHue: Float, accent2Hue: Float,
+    resources: ShellText, device: String, baseHue: Float, accentHue: Float, accent2Hue: Float,
     private val background: String, private val accent: String, private val onAccent: String,
     loadFonts: () -> String,
 ) {

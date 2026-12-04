@@ -1,5 +1,6 @@
 package com.limelight.shell.ps
 
+import com.limelight.shell.platform.ShellKeys
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.animateColorAsState
@@ -336,8 +337,8 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
                 val code = e.nativeKeyEvent.keyCode
                 when {
                     e.type != KeyEventType.KeyDown -> false
-                    code in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 -> { type('0' + (code - android.view.KeyEvent.KEYCODE_0)); true }
-                    code == android.view.KeyEvent.KEYCODE_DEL -> { erase(); true }
+                    code in ShellKeys.KEYCODE_0..ShellKeys.KEYCODE_9 -> { type('0' + (code - ShellKeys.KEYCODE_0)); true }
+                    code == ShellKeys.KEYCODE_DEL -> { erase(); true }
                     else -> false
                 }
             },

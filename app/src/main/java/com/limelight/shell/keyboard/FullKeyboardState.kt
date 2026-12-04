@@ -1,5 +1,6 @@
 package com.limelight.shell.keyboard
 
+import com.limelight.shell.platform.ShellKeys
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -299,7 +300,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
     /** L3: Shift is latched (down on the host) or, when any Shift is latched, every latched Shift is let go. */
     private fun toggleShift() {
         val latchedShifts = latch.codes().filter(::isShiftCode)
-        val toggled = latchedShifts.ifEmpty { listOf(KeyEvent.KEYCODE_SHIFT_LEFT) }
+        val toggled = latchedShifts.ifEmpty { listOf(ShellKeys.KEYCODE_SHIFT_LEFT) }
         for (shift in toggled) {
             toggleLatch(shift)
             // A tap of the key, so it shows the press like a touch would
@@ -344,7 +345,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
 
     private fun keyDown(code: Int) {
         held.add(code)
-        if (code == KeyEvent.KEYCODE_CAPS_LOCK) capsOn = !capsOn
+        if (code == ShellKeys.KEYCODE_CAPS_LOCK) capsOn = !capsOn
         host.sendKey(code, true)
         host.haptic(KeyHaptic.PRESS)
     }

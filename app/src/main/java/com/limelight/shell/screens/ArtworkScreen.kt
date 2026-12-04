@@ -96,7 +96,7 @@ import com.limelight.shell.data.NONE
 import com.limelight.shell.data.Pc
 import com.limelight.shell.data.SgdbGame
 import com.limelight.shell.data.SgdbImage
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.companion.ArtLine
 import com.limelight.shell.companion.ArtTone
@@ -237,7 +237,7 @@ private enum class ArtTab(
         get() = if (this == COVER) ArtworkLayout.COVER_MAX else Float.MAX_VALUE
 
     /** "10 of 41 covers" ([countOf]) when the unfiltered total differs, else "41 covers"; [all] says "All 41 covers" for an unfiltered list. */
-    fun resultLine(res: Resources, shown: Int, total: Int?, all: Boolean): String = when {
+    fun resultLine(res: ShellText, shown: Int, total: Int?, all: Boolean): String = when {
         total != null && total != shown -> res.getQuantityString(countOf, total, shown, total)
         all -> res.getQuantityString(countAll, shown, shown)
         else -> res.getQuantityString(count, shown, shown)
@@ -720,7 +720,7 @@ private fun PublishArtworkPages(
 }
 
 /** The artwork page of [item]: the facts SteamGridDB told (a missing one is left out), or what the first choice is. */
-private fun artworkPage(res: Resources, tab: ArtTab, item: Described, chosen: Int?, picture: ImageBitmap?, onUse: (SgdbImage?) -> Unit): ArtworkPage {
+private fun artworkPage(res: ShellText, tab: ArtTab, item: Described, chosen: Int?, picture: ImageBitmap?, onUse: (SgdbImage?) -> Unit): ArtworkPage {
     fun line(text: String, tone: ArtTone, priority: Int, short: String = text) = ArtLine(text, short, tone, priority)
     val title: String
     val lines = ArrayList<ArtLine>()
@@ -971,7 +971,7 @@ private fun InfoStrip(item: Described, tab: ArtTab, chosen: Int?, modifier: Modi
 }
 
 /** The label and the value of an info strip fact, in the language of [res]. */
-private fun factText(res: Resources, fact: ArtworkFact): Pair<String, String> = when (fact) {
+private fun factText(res: ShellText, fact: ArtworkFact): Pair<String, String> = when (fact) {
     is ArtworkFact.Size -> res.getString(R.string.artwork_fact_size) to res.getString(R.string.artwork_fact_size_value, fact.width, fact.height)
     is ArtworkFact.File -> res.getString(R.string.artwork_fact_file) to fact.format
     is ArtworkFact.Score -> res.getString(R.string.artwork_fact_score) to when {
@@ -1321,7 +1321,7 @@ private fun GridMessage(icon: String, title: String, text: String?) {
     }
 }
 
-private fun apply(res: Resources, scope: CoroutineScope, shell: ShellState, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, tab: ArtTab, image: SgdbImage?) {
+private fun apply(res: ShellText, scope: CoroutineScope, shell: ShellState, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, tab: ArtTab, image: SgdbImage?) {
     feedback.play(Cue.SELECT)
     scope.launch {
         if (image != null) shell.showToast(res.getString(tab.downloading), Symbols.DOWNLOAD)
@@ -1335,7 +1335,7 @@ private fun apply(res: Resources, scope: CoroutineScope, shell: ShellState, feed
 }
 
 /** "Search for another name": the shared text dialog; the games found for the name come as a menu (see [changeGame]). */
-private fun searchDialog(res: Resources, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, term: String) {
+private fun searchDialog(res: ShellText, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, term: String) {
     feedback.play(Cue.OPEN)
     shell.openLayer(
         Layer.Dialog(
@@ -1355,7 +1355,7 @@ private fun searchDialog(res: Resources, scope: CoroutineScope, shell: ShellStat
 }
 
 /** The SteamGridDB games found for [term], and searching under another name; a chosen game re-matches the artwork. */
-private fun changeGame(res: Resources, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, term: String) {
+private fun changeGame(res: ShellText, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, feedback: Feedback, store: ArtworkStore, pc: Pc, app: App, term: String) {
     scope.launch {
         shell.showToast(res.getString(R.string.artwork_searching_toast, term), Symbols.SEARCH)
         val found = runCatching { store.search(term) }.getOrElse {

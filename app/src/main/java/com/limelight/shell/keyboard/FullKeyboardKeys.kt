@@ -1,6 +1,6 @@
 package com.limelight.shell.keyboard
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import androidx.compose.runtime.Immutable
 
 /** What a key is: it decides its look (character keys are the brightest) and whether it has a popup or can be latched. */
@@ -38,30 +38,30 @@ const val HIDE_CODE = -1
 
 /** The keys a sticky modifier setting latches: both sides, although the keyboard only has the left ones. */
 private val MODIFIER_CODES = setOf(
-    KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
-    KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT,
+    ShellKeys.KEYCODE_ALT_LEFT, ShellKeys.KEYCODE_ALT_RIGHT, ShellKeys.KEYCODE_CTRL_LEFT, ShellKeys.KEYCODE_CTRL_RIGHT,
+    ShellKeys.KEYCODE_SHIFT_LEFT, ShellKeys.KEYCODE_SHIFT_RIGHT, ShellKeys.KEYCODE_META_LEFT, ShellKeys.KEYCODE_META_RIGHT,
 )
 
 /** The keys that get no popup above them when pressed (besides the modifiers). */
 private val SPECIAL_CODES = setOf(
-    KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL,
-    KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.KEYCODE_INSERT,
-    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-    KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END,
+    ShellKeys.KEYCODE_TAB, ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_SPACE, ShellKeys.KEYCODE_DEL, ShellKeys.KEYCODE_FORWARD_DEL,
+    ShellKeys.KEYCODE_ESCAPE, ShellKeys.KEYCODE_CAPS_LOCK, ShellKeys.KEYCODE_INSERT,
+    ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT, ShellKeys.KEYCODE_DPAD_RIGHT,
+    ShellKeys.KEYCODE_PAGE_UP, ShellKeys.KEYCODE_PAGE_DOWN, ShellKeys.KEYCODE_MOVE_HOME, ShellKeys.KEYCODE_MOVE_END,
 )
 
 fun isModifierCode(code: Int): Boolean = code in MODIFIER_CODES
 
-fun isShiftCode(code: Int): Boolean = code == KeyEvent.KEYCODE_SHIFT_LEFT || code == KeyEvent.KEYCODE_SHIFT_RIGHT
+fun isShiftCode(code: Int): Boolean = code == ShellKeys.KEYCODE_SHIFT_LEFT || code == ShellKeys.KEYCODE_SHIFT_RIGHT
 
 /** The arrow keys, drawn as strokes. */
 enum class Arrow { UP, DOWN, LEFT, RIGHT }
 
 fun arrowOf(code: Int): Arrow? = when (code) {
-    KeyEvent.KEYCODE_DPAD_UP -> Arrow.UP
-    KeyEvent.KEYCODE_DPAD_DOWN -> Arrow.DOWN
-    KeyEvent.KEYCODE_DPAD_LEFT -> Arrow.LEFT
-    KeyEvent.KEYCODE_DPAD_RIGHT -> Arrow.RIGHT
+    ShellKeys.KEYCODE_DPAD_UP -> Arrow.UP
+    ShellKeys.KEYCODE_DPAD_DOWN -> Arrow.DOWN
+    ShellKeys.KEYCODE_DPAD_LEFT -> Arrow.LEFT
+    ShellKeys.KEYCODE_DPAD_RIGHT -> Arrow.RIGHT
     else -> null
 }
 
@@ -78,7 +78,7 @@ private fun keyOf(code: Int, legend: String, weight: Int, marginStart: Boolean =
     val glyph = when {
         code == HIDE_CODE -> KeyGlyph.HIDE
         arrowOf(code) != null -> KeyGlyph.ARROW
-        code == KeyEvent.KEYCODE_SPACE -> KeyGlyph.SPACE
+        code == ShellKeys.KEYCODE_SPACE -> KeyGlyph.SPACE
         isStacked(legend) -> KeyGlyph.STACKED
         else -> KeyGlyph.TEXT
     }
@@ -121,50 +121,50 @@ fun popupText(key: KeyDef, shift: Boolean = false, caps: Boolean = false): Strin
  */
 object FullKeyboardKeys {
     val rows: List<List<KeyDef>> = listOf(
-        listOf(keyOf(KeyEvent.KEYCODE_ESCAPE, "ESC", 150, marginEnd = true)) +
-            (1..12).map { keyOf(KeyEvent.KEYCODE_F1 + it - 1, "F$it", 100) } +
-            listOf(keyOf(KeyEvent.KEYCODE_INSERT, "Ins", 100, marginStart = true), keyOf(KeyEvent.KEYCODE_FORWARD_DEL, "Del", 100)),
+        listOf(keyOf(ShellKeys.KEYCODE_ESCAPE, "ESC", 150, marginEnd = true)) +
+            (1..12).map { keyOf(ShellKeys.KEYCODE_F1 + it - 1, "F$it", 100) } +
+            listOf(keyOf(ShellKeys.KEYCODE_INSERT, "Ins", 100, marginStart = true), keyOf(ShellKeys.KEYCODE_FORWARD_DEL, "Del", 100)),
         listOf(
-            keyOf(KeyEvent.KEYCODE_GRAVE, "~`", 90),
-            keyOf(KeyEvent.KEYCODE_1, "1", 100), keyOf(KeyEvent.KEYCODE_2, "2", 100), keyOf(KeyEvent.KEYCODE_3, "3", 100),
-            keyOf(KeyEvent.KEYCODE_4, "4", 100), keyOf(KeyEvent.KEYCODE_5, "5", 100), keyOf(KeyEvent.KEYCODE_6, "6", 100),
-            keyOf(KeyEvent.KEYCODE_7, "7", 100), keyOf(KeyEvent.KEYCODE_8, "8", 100), keyOf(KeyEvent.KEYCODE_9, "9", 100),
-            keyOf(KeyEvent.KEYCODE_0, "0", 100),
-            keyOf(KeyEvent.KEYCODE_MINUS, "_-", 100), keyOf(KeyEvent.KEYCODE_EQUALS, "+=", 100),
-            keyOf(KeyEvent.KEYCODE_DEL, "Back", 150), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_GRAVE, "~`", 90),
+            keyOf(ShellKeys.KEYCODE_1, "1", 100), keyOf(ShellKeys.KEYCODE_2, "2", 100), keyOf(ShellKeys.KEYCODE_3, "3", 100),
+            keyOf(ShellKeys.KEYCODE_4, "4", 100), keyOf(ShellKeys.KEYCODE_5, "5", 100), keyOf(ShellKeys.KEYCODE_6, "6", 100),
+            keyOf(ShellKeys.KEYCODE_7, "7", 100), keyOf(ShellKeys.KEYCODE_8, "8", 100), keyOf(ShellKeys.KEYCODE_9, "9", 100),
+            keyOf(ShellKeys.KEYCODE_0, "0", 100),
+            keyOf(ShellKeys.KEYCODE_MINUS, "_-", 100), keyOf(ShellKeys.KEYCODE_EQUALS, "+=", 100),
+            keyOf(ShellKeys.KEYCODE_DEL, "Back", 150), // l10n-ignore
         ),
         listOf(
-            keyOf(KeyEvent.KEYCODE_TAB, "Tab", 140),
-            keyOf(KeyEvent.KEYCODE_Q, "Q", 100), keyOf(KeyEvent.KEYCODE_W, "W", 100), keyOf(KeyEvent.KEYCODE_E, "E", 100),
-            keyOf(KeyEvent.KEYCODE_R, "R", 100), keyOf(KeyEvent.KEYCODE_T, "T", 100), keyOf(KeyEvent.KEYCODE_Y, "Y", 100),
-            keyOf(KeyEvent.KEYCODE_U, "U", 100), keyOf(KeyEvent.KEYCODE_I, "I", 100), keyOf(KeyEvent.KEYCODE_O, "O", 100),
-            keyOf(KeyEvent.KEYCODE_P, "P", 100),
-            keyOf(KeyEvent.KEYCODE_LEFT_BRACKET, "{[", 100), keyOf(KeyEvent.KEYCODE_RIGHT_BRACKET, "}]", 100),
-            keyOf(KeyEvent.KEYCODE_BACKSLASH, "|\\", 100),
+            keyOf(ShellKeys.KEYCODE_TAB, "Tab", 140),
+            keyOf(ShellKeys.KEYCODE_Q, "Q", 100), keyOf(ShellKeys.KEYCODE_W, "W", 100), keyOf(ShellKeys.KEYCODE_E, "E", 100),
+            keyOf(ShellKeys.KEYCODE_R, "R", 100), keyOf(ShellKeys.KEYCODE_T, "T", 100), keyOf(ShellKeys.KEYCODE_Y, "Y", 100),
+            keyOf(ShellKeys.KEYCODE_U, "U", 100), keyOf(ShellKeys.KEYCODE_I, "I", 100), keyOf(ShellKeys.KEYCODE_O, "O", 100),
+            keyOf(ShellKeys.KEYCODE_P, "P", 100),
+            keyOf(ShellKeys.KEYCODE_LEFT_BRACKET, "{[", 100), keyOf(ShellKeys.KEYCODE_RIGHT_BRACKET, "}]", 100),
+            keyOf(ShellKeys.KEYCODE_BACKSLASH, "|\\", 100),
         ),
         listOf(
-            keyOf(KeyEvent.KEYCODE_CAPS_LOCK, "Caps", 160), // l10n-ignore
-            keyOf(KeyEvent.KEYCODE_A, "A", 100), keyOf(KeyEvent.KEYCODE_S, "S", 100), keyOf(KeyEvent.KEYCODE_D, "D", 100),
-            keyOf(KeyEvent.KEYCODE_F, "F", 100), keyOf(KeyEvent.KEYCODE_G, "G", 100), keyOf(KeyEvent.KEYCODE_H, "H", 100),
-            keyOf(KeyEvent.KEYCODE_J, "J", 100), keyOf(KeyEvent.KEYCODE_K, "K", 100), keyOf(KeyEvent.KEYCODE_L, "L", 100),
-            keyOf(KeyEvent.KEYCODE_SEMICOLON, ":;", 100), keyOf(KeyEvent.KEYCODE_APOSTROPHE, "\"'", 100),
-            keyOf(KeyEvent.KEYCODE_ENTER, "Enter", 160), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_CAPS_LOCK, "Caps", 160), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_A, "A", 100), keyOf(ShellKeys.KEYCODE_S, "S", 100), keyOf(ShellKeys.KEYCODE_D, "D", 100),
+            keyOf(ShellKeys.KEYCODE_F, "F", 100), keyOf(ShellKeys.KEYCODE_G, "G", 100), keyOf(ShellKeys.KEYCODE_H, "H", 100),
+            keyOf(ShellKeys.KEYCODE_J, "J", 100), keyOf(ShellKeys.KEYCODE_K, "K", 100), keyOf(ShellKeys.KEYCODE_L, "L", 100),
+            keyOf(ShellKeys.KEYCODE_SEMICOLON, ":;", 100), keyOf(ShellKeys.KEYCODE_APOSTROPHE, "\"'", 100),
+            keyOf(ShellKeys.KEYCODE_ENTER, "Enter", 160), // l10n-ignore
         ),
         listOf(
-            keyOf(KeyEvent.KEYCODE_SHIFT_LEFT, "Shift", 160), // l10n-ignore
-            keyOf(KeyEvent.KEYCODE_Z, "Z", 100), keyOf(KeyEvent.KEYCODE_X, "X", 100), keyOf(KeyEvent.KEYCODE_C, "C", 100),
-            keyOf(KeyEvent.KEYCODE_V, "V", 100), keyOf(KeyEvent.KEYCODE_B, "B", 100), keyOf(KeyEvent.KEYCODE_N, "N", 100),
-            keyOf(KeyEvent.KEYCODE_M, "M", 100),
-            keyOf(KeyEvent.KEYCODE_COMMA, "<,", 100), keyOf(KeyEvent.KEYCODE_PERIOD, ">.", 100), keyOf(KeyEvent.KEYCODE_SLASH, "?/", 100),
-            keyOf(KeyEvent.KEYCODE_DPAD_UP, "\u2191", 103),
+            keyOf(ShellKeys.KEYCODE_SHIFT_LEFT, "Shift", 160), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_Z, "Z", 100), keyOf(ShellKeys.KEYCODE_X, "X", 100), keyOf(ShellKeys.KEYCODE_C, "C", 100),
+            keyOf(ShellKeys.KEYCODE_V, "V", 100), keyOf(ShellKeys.KEYCODE_B, "B", 100), keyOf(ShellKeys.KEYCODE_N, "N", 100),
+            keyOf(ShellKeys.KEYCODE_M, "M", 100),
+            keyOf(ShellKeys.KEYCODE_COMMA, "<,", 100), keyOf(ShellKeys.KEYCODE_PERIOD, ">.", 100), keyOf(ShellKeys.KEYCODE_SLASH, "?/", 100),
+            keyOf(ShellKeys.KEYCODE_DPAD_UP, "\u2191", 103),
             keyOf(HIDE_CODE, "Hide", 103), // l10n-ignore
         ),
         listOf(
-            keyOf(KeyEvent.KEYCODE_CTRL_LEFT, "Ctrl", 105), keyOf(KeyEvent.KEYCODE_META_LEFT, "Win", 105), keyOf(KeyEvent.KEYCODE_ALT_LEFT, "Alt", 105), // l10n-ignore
-            keyOf(KeyEvent.KEYCODE_SPACE, "___", 310, marginStart = true, marginEnd = true),
-            keyOf(KeyEvent.KEYCODE_MOVE_HOME, "Home", 98, small = true), keyOf(KeyEvent.KEYCODE_MOVE_END, "End", 98, small = true), // l10n-ignore
-            keyOf(KeyEvent.KEYCODE_PAGE_UP, "PgUp", 98, small = true), keyOf(KeyEvent.KEYCODE_PAGE_DOWN, "PgDn", 98, small = true),
-            keyOf(KeyEvent.KEYCODE_DPAD_LEFT, "\u2190", 100), keyOf(KeyEvent.KEYCODE_DPAD_DOWN, "\u2193", 100), keyOf(KeyEvent.KEYCODE_DPAD_RIGHT, "\u2192", 100),
+            keyOf(ShellKeys.KEYCODE_CTRL_LEFT, "Ctrl", 105), keyOf(ShellKeys.KEYCODE_META_LEFT, "Win", 105), keyOf(ShellKeys.KEYCODE_ALT_LEFT, "Alt", 105), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_SPACE, "___", 310, marginStart = true, marginEnd = true),
+            keyOf(ShellKeys.KEYCODE_MOVE_HOME, "Home", 98, small = true), keyOf(ShellKeys.KEYCODE_MOVE_END, "End", 98, small = true), // l10n-ignore
+            keyOf(ShellKeys.KEYCODE_PAGE_UP, "PgUp", 98, small = true), keyOf(ShellKeys.KEYCODE_PAGE_DOWN, "PgDn", 98, small = true),
+            keyOf(ShellKeys.KEYCODE_DPAD_LEFT, "\u2190", 100), keyOf(ShellKeys.KEYCODE_DPAD_DOWN, "\u2193", 100), keyOf(ShellKeys.KEYCODE_DPAD_RIGHT, "\u2192", 100),
         ),
     )
 }

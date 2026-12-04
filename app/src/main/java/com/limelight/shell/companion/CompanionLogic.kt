@@ -1,6 +1,6 @@
 package com.limelight.shell.companion
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.StreamStats
 import com.limelight.shell.settings.ImpactLevel
 import com.limelight.shell.settings.SettingImpact
@@ -107,29 +107,29 @@ object KeyMap {
     private const val PLAIN_PUNCTUATION = "`-=[]\\;',./"
     private const val SHIFTED_PUNCTUATION = "~_+{}|:\"<>?"
     private val PUNCTUATION_CODES = intArrayOf(
-        KeyEvent.KEYCODE_GRAVE, KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET,
-        KeyEvent.KEYCODE_BACKSLASH, KeyEvent.KEYCODE_SEMICOLON, KeyEvent.KEYCODE_APOSTROPHE, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD,
-        KeyEvent.KEYCODE_SLASH,
+        ShellKeys.KEYCODE_GRAVE, ShellKeys.KEYCODE_MINUS, ShellKeys.KEYCODE_EQUALS, ShellKeys.KEYCODE_LEFT_BRACKET, ShellKeys.KEYCODE_RIGHT_BRACKET,
+        ShellKeys.KEYCODE_BACKSLASH, ShellKeys.KEYCODE_SEMICOLON, ShellKeys.KEYCODE_APOSTROPHE, ShellKeys.KEYCODE_COMMA, ShellKeys.KEYCODE_PERIOD,
+        ShellKeys.KEYCODE_SLASH,
     )
 
     /** The stroke that types [c], null for a character the US layout has no key for. */
     fun stroke(c: Char): KeyStroke? = when (c) {
-        in 'a'..'z' -> KeyStroke(KeyEvent.KEYCODE_A + (c - 'a'))
-        in 'A'..'Z' -> KeyStroke(KeyEvent.KEYCODE_A + (c - 'A'), shift = true)
-        in '0'..'9' -> KeyStroke(KeyEvent.KEYCODE_0 + (c - '0'))
-        ' ' -> KeyStroke(KeyEvent.KEYCODE_SPACE)
-        else -> SHIFTED_DIGITS.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(KeyEvent.KEYCODE_0 + it, shift = true) }
+        in 'a'..'z' -> KeyStroke(ShellKeys.KEYCODE_A + (c - 'a'))
+        in 'A'..'Z' -> KeyStroke(ShellKeys.KEYCODE_A + (c - 'A'), shift = true)
+        in '0'..'9' -> KeyStroke(ShellKeys.KEYCODE_0 + (c - '0'))
+        ' ' -> KeyStroke(ShellKeys.KEYCODE_SPACE)
+        else -> SHIFTED_DIGITS.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(ShellKeys.KEYCODE_0 + it, shift = true) }
             ?: PLAIN_PUNCTUATION.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(PUNCTUATION_CODES[it]) }
             ?: SHIFTED_PUNCTUATION.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(PUNCTUATION_CODES[it], shift = true) }
     }
 
     /** The key events of a finger going down on [stroke], in order: the modifier first. */
     fun down(stroke: KeyStroke): List<Pair<Int, Boolean>> =
-        if (stroke.shift) listOf(KeyEvent.KEYCODE_SHIFT_LEFT to true, stroke.code to true) else listOf(stroke.code to true)
+        if (stroke.shift) listOf(ShellKeys.KEYCODE_SHIFT_LEFT to true, stroke.code to true) else listOf(stroke.code to true)
 
     /** The key events of the finger coming up: the key first, then the modifier. */
     fun up(stroke: KeyStroke): List<Pair<Int, Boolean>> =
-        if (stroke.shift) listOf(stroke.code to false, KeyEvent.KEYCODE_SHIFT_LEFT to false) else listOf(stroke.code to false)
+        if (stroke.shift) listOf(stroke.code to false, ShellKeys.KEYCODE_SHIFT_LEFT to false) else listOf(stroke.code to false)
 }
 
 /**

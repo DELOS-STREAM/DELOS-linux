@@ -1,6 +1,6 @@
 package com.limelight.shell.link
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 
 /** What the recommended bitrate rests on. */
@@ -37,7 +37,7 @@ internal data class LinkRecommendation(
     val droppedAtKbps: Int = 0,
 ) {
     /** The clause that says why ("link carries up to 665 Mbps"). */
-    fun reasonText(res: Resources): String = when (reason) {
+    fun reasonText(res: ShellText): String = when (reason) {
         LinkReason.UNTESTED -> res.getString(R.string.link_reason_untested)
         LinkReason.TESTED_OK -> res.getString(R.string.link_reason_tested_ok, mbps(testedKbps))
         LinkReason.TESTED_LIMITED -> res.getString(R.string.link_reason_tested_limited, mbps(testedKbps))
@@ -46,10 +46,10 @@ internal data class LinkRecommendation(
     }
 
     /** "Recommended: 225 Mbps · link carries up to 665 Mbps". */
-    fun line(res: Resources): String = res.getString(R.string.link_recommended_line, mbps(kbps), reasonText(res))
+    fun line(res: ShellText): String = res.getString(R.string.link_recommended_line, mbps(kbps), reasonText(res))
 
     /** "225 Mbps · link carries up to 665 Mbps", the value under Use recommended bitrate. */
-    fun valueText(res: Resources): String = res.getString(R.string.link_value_reason, mbps(kbps), reasonText(res))
+    fun valueText(res: ShellText): String = res.getString(R.string.link_value_reason, mbps(kbps), reasonText(res))
 }
 
 /** The most an ordinary codec is worth at [defaultKbps] (the app's default for the size and rate): a multiple of it, capped. */

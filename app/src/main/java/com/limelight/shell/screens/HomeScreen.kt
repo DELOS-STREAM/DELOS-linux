@@ -4,7 +4,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -869,7 +869,7 @@ enum class TileBadge(val icon: String, @StringRes val label: Int) {
  * dialogs: choosing "Quit" in this menu is the confirmation.
  */
 private fun gameMenu(
-    res: Resources,
+    res: ShellText,
     pc: Pc, app: App, hidden: Boolean, running: App?, image: ImageBitmap?, actions: GameActions, onHide: (App, Boolean) -> Unit,
     /** The facts the header states under the game's name. */
     lastPlayed: Boolean,
@@ -909,7 +909,7 @@ private fun gameMenu(
     )
 
 /** The game menu's header: an icon in the game's main color, whether it runs, and what else is worth a line (last played, custom settings, another game running, hidden). */
-private fun gameMenuHeader(res: Resources, app: App, hidden: Boolean, running: App?, tint: () -> HeaderTint, lastPlayed: Boolean, custom: Boolean): MenuHeader {
+private fun gameMenuHeader(res: ShellText, app: App, hidden: Boolean, running: App?, tint: () -> HeaderTint, lastPlayed: Boolean, custom: Boolean): MenuHeader {
     val other = running?.takeIf { it.id != app.id }
     return MenuHeader(
         status = res.getString(if (app.running) R.string.home_header_running else R.string.home_header_game),

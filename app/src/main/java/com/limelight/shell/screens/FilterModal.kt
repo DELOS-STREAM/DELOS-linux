@@ -1,7 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
@@ -134,12 +134,12 @@ internal fun themeCounts(games: List<GameMetadata?>): Map<Int, Int> =
     countGames(games) { it.candidate?.themes.orEmpty() }
 
 /** The live result line of the filter modal: "27 of 55 games", or "All 55 games" without a filter. */
-internal fun filterResultLine(res: Resources, shown: Int, total: Int, active: Boolean): String =
+internal fun filterResultLine(res: ShellText, shown: Int, total: Int, active: Boolean): String =
     if (active) res.getQuantityString(R.plurals.filters_result_active, total, shown, total)
     else res.getQuantityString(R.plurals.filters_result_all, total, total)
 
 /** The values that narrow the library as the sheet names them, in the order of its rows and chips: genres, themes, HDR support, length. */
-internal fun libraryFilterLabels(res: Resources, filters: MetadataFilters, genres: List<GameGenre>, themes: List<GameGenre>): List<String> = buildList {
+internal fun libraryFilterLabels(res: ShellText, filters: MetadataFilters, genres: List<GameGenre>, themes: List<GameGenre>): List<String> = buildList {
     // A chosen value the library no longer lists comes after the listed ones
     fun named(chosen: Set<Int>, listed: List<GameGenre>, name: (GameGenre) -> String, fallback: (Int) -> String) {
         listed.filter { it.id in chosen }.forEach { add(name(it)) }
@@ -152,7 +152,7 @@ internal fun libraryFilterLabels(res: Resources, filters: MetadataFilters, genre
 }
 
 /** The label of the button that applies the chosen filters: "Show 12 apps". */
-internal fun filterShowLabel(res: Resources, matching: Int): String = res.getQuantityString(R.plurals.filters_show, matching, matching)
+internal fun filterShowLabel(res: ShellText, matching: Int): String = res.getQuantityString(R.plurals.filters_show, matching, matching)
 
 /**
  * The sheet's choices while it is open: the library keeps the applied filter ([applied]) until [confirm] hands the choices to [apply];
@@ -170,7 +170,7 @@ class FilterDraft(private val applied: () -> MetadataFilters, private val apply:
 }
 
 /** The home hint bar's label for Y: "Filter", with the number of narrowing criteria while any is set. */
-internal fun filterHintLabel(res: Resources, filters: MetadataFilters): String =
+internal fun filterHintLabel(res: ShellText, filters: MetadataFilters): String =
     if (filters.active) res.getQuantityString(R.plurals.filters_hint_active, filters.activeCount, filters.activeCount) else res.getString(R.string.filters_hint)
 
 @StringRes

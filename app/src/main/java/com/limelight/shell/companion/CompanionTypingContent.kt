@@ -1,6 +1,6 @@
 package com.limelight.shell.companion
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +46,8 @@ internal sealed interface Cell {
 }
 
 internal enum class Kind(val code: Int?) {
-    BACKSPACE(KeyEvent.KEYCODE_DEL), ENTER(KeyEvent.KEYCODE_ENTER), SPACE(KeyEvent.KEYCODE_SPACE),
-    LEFT(KeyEvent.KEYCODE_DPAD_LEFT), RIGHT(KeyEvent.KEYCODE_DPAD_RIGHT), SHIFT(null), SYMBOLS(null),
+    BACKSPACE(ShellKeys.KEYCODE_DEL), ENTER(ShellKeys.KEYCODE_ENTER), SPACE(ShellKeys.KEYCODE_SPACE),
+    LEFT(ShellKeys.KEYCODE_DPAD_LEFT), RIGHT(ShellKeys.KEYCODE_DPAD_RIGHT), SHIFT(null), SYMBOLS(null),
 }
 
 /**

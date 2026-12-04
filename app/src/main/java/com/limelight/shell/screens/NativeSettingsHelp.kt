@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.display.MainScreenChoice
 import com.limelight.display.SecondDisplayOverride
@@ -24,7 +24,7 @@ internal object NativeSettingsHelp {
      * `BackgroundKind`, `StatsPosition`, `Palette`) or, for the two-way rows, `dark` / `light`, `reduced` / `full` and `none` / `pc`
      * (a default device or no default device).
      */
-    fun choice(res: Resources, key: String, id: String): String {
+    fun choice(res: ShellText, key: String, id: String): String {
         val text = when (key) {
             "ui_dark" -> if (id == "dark") R.string.settings_native_help_theme_dark else R.string.settings_native_help_theme_light
             "ui_clock" -> when (id) {

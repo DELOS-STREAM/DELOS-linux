@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.os.LocaleList
 import android.util.AttributeSet
 import android.util.Xml
@@ -21,9 +21,9 @@ enum class SettingsTab(@StringRes val labelRes: Int, val icon: String, @StringRe
     DEVICES(R.string.settings_tab_devices, Symbols.DESKTOP_WINDOWS, R.string.settings_tab_devices_description),
     ABOUT(R.string.settings_tab_about, Symbols.INFO, R.string.settings_tab_about_description);
 
-    fun label(res: Resources): String = res.getString(labelRes)
+    fun label(res: ShellText): String = res.getString(labelRes)
 
-    fun description(res: Resources): String = res.getString(descriptionRes)
+    fun description(res: ShellText): String = res.getString(descriptionRes)
 }
 
 enum class SettingKind { TOGGLE, CHOICE, SLIDER, TEXT, ACTION }
@@ -31,7 +31,7 @@ enum class SettingKind { TOGGLE, CHOICE, SLIDER, TEXT, ACTION }
 data class SettingChoice(val label: String, val value: String)
 
 /** Keep an unavailable stored choice visible rather than displaying a different value as selected. */
-fun SettingSpec.choiceLabel(res: Resources, value: Any?, available: List<SettingChoice>): String =
+fun SettingSpec.choiceLabel(res: ShellText, value: Any?, available: List<SettingChoice>): String =
     available.firstOrNull { it.value == value }?.label
         ?: res.getString(R.string.settings_choice_unavailable, choices.firstOrNull { it.value == value }?.label ?: value.toString())
 
@@ -68,7 +68,7 @@ data class SettingSpec(
 fun isBetaSetting(key: String): Boolean = key == "list_frame_generation" || key == "checkbox_sgsr"
 
 /** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation. */
-fun settingSubtitle(res: Resources, key: String): String? =
+fun settingSubtitle(res: ShellText, key: String): String? =
     if (key == "list_frame_generation") res.getString(R.string.subtitle_frame_generation) else null
 
 /**
@@ -211,17 +211,17 @@ class SettingsCatalog(context: Context) {
     val visible: List<SettingSpec> get() = rows.visible
 
     /** Rebuilds the rows for the language of [resources] when it differs from the one they were built for. */
-    fun refresh(resources: Resources) {
+    fun refresh(resources: ShellText) {
         if (rows.locales != resources.configuration.locales) rows = build(resources)
     }
 
-    private fun build(resources: Resources): Rows {
+    private fun build(resources: ShellText): Rows {
         val all = read(resources)
         return Rows(resources.configuration.locales, all,
             all.filterNot { PhoneOnlySettings.isHidden(it.key) }.sortedBy { SettingsLayout.order(it.key) })
     }
 
-    private fun read(resources: Resources): List<SettingSpec> {
+    private fun read(resources: ShellText): List<SettingSpec> {
         fun text(attrs: AttributeSet, name: String): String {
             val id = attrs.getAttributeResourceValue(ANDROID, name, 0)
             return if (id != 0) resources.getText(id).toString() else attrs.getAttributeValue(ANDROID, name) ?: ""

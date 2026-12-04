@@ -1,6 +1,6 @@
 package com.limelight.shell.data
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import java.text.NumberFormat
 import java.util.Locale
@@ -28,10 +28,10 @@ object PlaytimeFormat {
      * its language per app (`AppLanguage`), which the resources follow and `Locale.getDefault()` does not, so every number, date and upper-casing
      * that sits next to a string of [res] takes its locale from here.
      */
-    fun localeOf(res: Resources): Locale = res.configuration.locales[0]
+    fun localeOf(res: ShellText): Locale = res.configuration.locales[0]
 
     /** The amount of [millis] in the language of [res] and the decimal separator of its locale ([localeOf]); zero is "0" with the hours unit (its plural form per language). */
-    fun parts(res: Resources, millis: Long, short: Boolean = false, locale: Locale = localeOf(res)): Parts {
+    fun parts(res: ShellText, millis: Long, short: Boolean = false, locale: Locale = localeOf(res)): Parts {
         val amount = amount(millis)
         val count = amount.tenths.toInt()
         return when (amount.unit) {

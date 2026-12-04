@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalResources
  */
 @Composable
 @ReadOnlyComposable
-fun textResources(): Resources {
+fun textResources(): ShellText {
     LocalConfiguration.current
     return LocalResources.current
 }

@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
@@ -657,13 +658,13 @@ internal sealed interface ExternalMenuAction {
  */
 internal fun externalMenuKeyAction(keyCode: Int, keyAction: Int, repeatCount: Int, canceled: Boolean): ExternalMenuAction? {
     val action = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP -> ExternalMenuAction.Move(MenuDirection.UP, repeatCount)
-        KeyEvent.KEYCODE_DPAD_DOWN -> ExternalMenuAction.Move(MenuDirection.DOWN, repeatCount)
-        KeyEvent.KEYCODE_DPAD_LEFT -> ExternalMenuAction.Move(MenuDirection.LEFT, repeatCount)
-        KeyEvent.KEYCODE_DPAD_RIGHT -> ExternalMenuAction.Move(MenuDirection.RIGHT, repeatCount)
-        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER,
-        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> ExternalMenuAction.Activate
-        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> ExternalMenuAction.Back
+        ShellKeys.KEYCODE_DPAD_UP -> ExternalMenuAction.Move(MenuDirection.UP, repeatCount)
+        ShellKeys.KEYCODE_DPAD_DOWN -> ExternalMenuAction.Move(MenuDirection.DOWN, repeatCount)
+        ShellKeys.KEYCODE_DPAD_LEFT -> ExternalMenuAction.Move(MenuDirection.LEFT, repeatCount)
+        ShellKeys.KEYCODE_DPAD_RIGHT -> ExternalMenuAction.Move(MenuDirection.RIGHT, repeatCount)
+        ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_DPAD_CENTER,
+        ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_NUMPAD_ENTER -> ExternalMenuAction.Activate
+        ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BACK, ShellKeys.KEYCODE_ESCAPE -> ExternalMenuAction.Back
         else -> return null
     }
     val trigger = when (action) {

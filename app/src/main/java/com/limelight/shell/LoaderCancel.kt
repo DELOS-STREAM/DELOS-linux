@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.KeyEvent
 
 /** Where the stream loader is in its life; [CANCELLED] and [GONE] are terminal. */
@@ -59,7 +60,7 @@ object LoaderKeys {
      */
     @JvmStatic
     internal fun policy(keyCode: Int, action: Int, canceled: Boolean): LoaderKey = when (keyCode) {
-        KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE ->
+        ShellKeys.KEYCODE_BACK, ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_ESCAPE ->
             if (action == KeyEvent.ACTION_UP && !canceled) LoaderKey.CANCEL else LoaderKey.CONSUME
         else -> LoaderKey.NONE
     }

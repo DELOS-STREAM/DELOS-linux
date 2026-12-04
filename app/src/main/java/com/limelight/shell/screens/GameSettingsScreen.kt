@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.platform.ShellKeys
 import android.content.SharedPreferences
 import com.limelight.R
 import androidx.activity.compose.LocalActivity
@@ -561,13 +562,13 @@ internal fun GameSettingsPanel(
  * per tab, [customCounts]). The value is the [HelpSource.strong] part, set in bold.
  */
 internal fun gameSettingsSource(
-    res: android.content.res.Resources, focused: SettingSpec?, isCustom: Boolean, touch: Boolean,
+    res: com.limelight.shell.platform.ShellText, focused: SettingSpec?, isCustom: Boolean, touch: Boolean,
     currentLabel: String?, profileLabel: String?, tabCustom: List<Int>,
 ): HelpSource {
     val total = tabCustom.sum()
     // The string is formatted around a marker that the value then replaces; %2$s is the name of the X button (the touch sentence has no second argument)
     val marker = "\u0001"
-    val xButton = StreamMenuSettings.buttonName(res, android.view.KeyEvent.KEYCODE_BUTTON_X)
+    val xButton = StreamMenuSettings.buttonName(res, ShellKeys.KEYCODE_BUTTON_X)
     fun sentence(@androidx.annotation.StringRes id: Int, value: String, custom: Boolean, icon: String, title: String) =
         helpSource(custom, icon, title, res.getString(id, marker, xButton), marker, value)
     return when {

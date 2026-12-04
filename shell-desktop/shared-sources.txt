@@ -17,3 +17,4 @@ com/limelight/shell/screens/HomeStandardInfo.kt
 com/limelight/nvstream/http/PairingTransport.java
 com/limelight/nvstream/http/PairingManager.java
 com/limelight/nvstream/http/LimelightCryptoProvider.java
+com/limelight/shell/platform/ShellKeys.kt

@@ -27,7 +27,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.textResources
@@ -165,7 +165,7 @@ private fun pcStatus(pc: Pc, default: Boolean): String {
     return if (default) stringResource(R.string.devices_status_with_default, status, stringResource(R.string.devices_status_default)) else status
 }
 
-private fun startMenu(res: Resources, pc: Pc, default: Boolean, actions: DeviceActions) = ContextMenu(
+private fun startMenu(res: ShellText, pc: Pc, default: Boolean, actions: DeviceActions) = ContextMenu(
     pc.name,
     below = true,
     items = listOfNotNull(
@@ -262,7 +262,7 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
     }
 }
 
-private fun deviceMenu(res: Resources, pc: Pc, active: Boolean, actions: DeviceActions) = ContextMenu(
+private fun deviceMenu(res: ShellText, pc: Pc, active: Boolean, actions: DeviceActions) = ContextMenu(
     pc.name,
     below = true,
     items = listOfNotNull(

@@ -1,7 +1,7 @@
 package com.limelight.shell.ui
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.InputDevice
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,14 +56,14 @@ data class RemoteKeys(val keys: Set<RemoteKey>) {
     companion object {
         /** The Android key codes of each [RemoteKey] (Channel also Page Up / Down, Play/Pause also the separate keys of some remotes). */
         private val CODES = mapOf(
-            RemoteKey.RED to intArrayOf(KeyEvent.KEYCODE_PROG_RED),
-            RemoteKey.GREEN to intArrayOf(KeyEvent.KEYCODE_PROG_GREEN),
-            RemoteKey.YELLOW to intArrayOf(KeyEvent.KEYCODE_PROG_YELLOW),
-            RemoteKey.BLUE to intArrayOf(KeyEvent.KEYCODE_PROG_BLUE),
-            RemoteKey.MENU to intArrayOf(KeyEvent.KEYCODE_MENU),
-            RemoteKey.PLAY_PAUSE to intArrayOf(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE),
-            RemoteKey.CHANNEL_UP to intArrayOf(KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP),
-            RemoteKey.CHANNEL_DOWN to intArrayOf(KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN),
+            RemoteKey.RED to intArrayOf(ShellKeys.KEYCODE_PROG_RED),
+            RemoteKey.GREEN to intArrayOf(ShellKeys.KEYCODE_PROG_GREEN),
+            RemoteKey.YELLOW to intArrayOf(ShellKeys.KEYCODE_PROG_YELLOW),
+            RemoteKey.BLUE to intArrayOf(ShellKeys.KEYCODE_PROG_BLUE),
+            RemoteKey.MENU to intArrayOf(ShellKeys.KEYCODE_MENU),
+            RemoteKey.PLAY_PAUSE to intArrayOf(ShellKeys.KEYCODE_MEDIA_PLAY_PAUSE),
+            RemoteKey.CHANNEL_UP to intArrayOf(ShellKeys.KEYCODE_CHANNEL_UP, ShellKeys.KEYCODE_PAGE_UP),
+            RemoteKey.CHANNEL_DOWN to intArrayOf(ShellKeys.KEYCODE_CHANNEL_DOWN, ShellKeys.KEYCODE_PAGE_DOWN),
         )
 
         /** [has]: whether the remote has a key code (InputDevice.hasKeys). */

@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import com.limelight.shell.data.GameGenre
@@ -67,10 +67,10 @@ internal fun themeNameRes(id: Int): Int? = when (id) {
 }
 
 /** What the user reads for [genre]: the translated name of its id, or IGDB's own (English) name for a genre we have no string for. */
-fun genreName(res: Resources, genre: GameGenre): String = genreNameRes(genre.id)?.let(res::getString) ?: genre.name
+fun genreName(res: ShellText, genre: GameGenre): String = genreNameRes(genre.id)?.let(res::getString) ?: genre.name
 
 /** What the user reads for [theme]; see [genreName]. */
-fun themeName(res: Resources, theme: GameGenre): String = themeNameRes(theme.id)?.let(res::getString) ?: theme.name
+fun themeName(res: ShellText, theme: GameGenre): String = themeNameRes(theme.id)?.let(res::getString) ?: theme.name
 
 /**
  * Icon of an IGDB genre chip. The ids are IGDB's fixed genre list; one genre gets one icon, so no two

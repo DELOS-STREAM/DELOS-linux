@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.input.KeyboardType
@@ -96,7 +96,7 @@ class ShellDeviceActions internal constructor(
     private val linkTests: LinkTestStore,
     private val reducedMotion: () -> Boolean,
 ) : DeviceActions {
-    private val res: Resources get() = context.resources
+    private val res: ShellText get() = context.resources
     private var portals = 0
     private var portalJob: Job? = null
 

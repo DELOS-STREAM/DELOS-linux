@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.res.stringResource
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import com.limelight.shell.data.MetadataProblem
@@ -114,7 +114,7 @@ internal fun FilteredLibraryEmpty() {
 }
 
 /** The sentence for why a game's information is missing or stale. */
-internal fun MetadataProblem.text(res: Resources): String = res.getString(
+internal fun MetadataProblem.text(res: ShellText): String = res.getString(
     when (this) {
         MetadataProblem.UNAVAILABLE -> R.string.metadata_error_unavailable
         MetadataProblem.UPDATE_FAILED -> R.string.metadata_error_update
@@ -126,7 +126,7 @@ internal fun MetadataProblem.text(res: Resources): String = res.getString(
  * How long a game takes, rounded like HowLongToBeat's website: minutes below an hour, half hours up to 100 hours, whole hours
  * beyond ("45 Mins", "3½ Hours").
  */
-internal fun completionText(res: Resources, seconds: Long): String {
+internal fun completionText(res: ShellText, seconds: Long): String {
     if (seconds < 3600) {
         val minutes = ((seconds + 30) / 60).toInt()
         return res.getQuantityString(R.plurals.metadata_hltb_minutes, minutes, minutes)
@@ -136,7 +136,7 @@ internal fun completionText(res: Resources, seconds: Long): String {
     return res.getQuantityString(R.plurals.metadata_hltb_hours, ((halves + 1) / 2).toInt(), hours)
 }
 
-internal fun openMetadataMenu(res: Resources, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, store: GameMetadataStore, pc: Pc, app: App) {
+internal fun openMetadataMenu(res: ShellText, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, store: GameMetadataStore, pc: Pc, app: App) {
     if (BundledArtwork.kind(app) != null) return
     fun operation(@StringRes success: Int, block: suspend () -> Unit) {
         scope.launch {
@@ -168,7 +168,7 @@ internal fun openMetadataMenu(res: Resources, scope: CoroutineScope, shell: Shel
     )
 }
 
-private fun searchMetadata(res: Resources, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, store: GameMetadataStore, pc: Pc, app: App, term: String) {
+private fun searchMetadata(res: ShellText, scope: CoroutineScope, shell: ShellState, tracker: FocusTracker, store: GameMetadataStore, pc: Pc, app: App, term: String) {
     scope.launch {
         shell.showToast(res.getString(R.string.metadata_searching_toast, term), Symbols.SEARCH)
         val found = try {

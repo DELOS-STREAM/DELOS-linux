@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import android.app.ActivityOptions
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import android.app.Activity
 import android.content.Intent
@@ -115,7 +115,7 @@ data class ResultText(val title: String, val sentence: String, val details: Stri
  * check ([MoonBridge.stringifyPortFlags], null when none), [portsBlocked] says the connection test found
  * this network blocking Delos, and [decoderFailed] that the video decoder could not start.
  */
-fun describeStreamFailure(res: Resources, stage: String?, errorCode: Int, ports: String?, portsBlocked: Boolean, decoderFailed: Boolean = false): ResultText {
+fun describeStreamFailure(res: ShellText, stage: String?, errorCode: Int, ports: String?, portsBlocked: Boolean, decoderFailed: Boolean = false): ResultText {
     val blockedHint = res.getString(R.string.stream_result_blocked_hint)
     val title: String
     val sentence: String
@@ -181,7 +181,7 @@ fun describeStreamFailure(res: Resources, stage: String?, errorCode: Int, ports:
 }
 
 /** Console refusal reasons are protocol codes, not MoonBridge errors; keep them in Details, not in the instructions. */
-fun describePlayStationStreamFailure(res: Resources, stage: String, errorCode: Int, consoleName: String, decoderFailed: Boolean = false): ResultText {
+fun describePlayStationStreamFailure(res: ShellText, stage: String, errorCode: Int, consoleName: String, decoderFailed: Boolean = false): ResultText {
     val reason = com.limelight.ps.PsRegistError.of(errorCode.toLong() and 0xffffffffL)
     val sentenceId = when (reason) {
         com.limelight.ps.PsRegistError.IN_USE -> R.string.ps_error_in_use
@@ -203,7 +203,7 @@ fun describePlayStationStreamFailure(res: Resources, stage: String, errorCode: I
 }
 
 /** A device that cannot decode H.264 in hardware cannot stream at all. */
-fun describeNoH264Decoder(res: Resources): ResultText = ResultText(
+fun describeNoH264Decoder(res: ShellText): ResultText = ResultText(
     res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_no_h264),
     res.getString(R.string.stream_result_no_h264_details),
 )
@@ -211,13 +211,13 @@ fun describeNoH264Decoder(res: Resources): ResultText = ResultText(
 /** Why a shortcut or link could not start its game although it named a known PC. */
 enum class ShortcutFailure { OFFLINE, NOT_PAIRED }
 
-fun describeShortcutFailure(res: Resources, pcName: String, failure: ShortcutFailure): ResultText = when (failure) {
+fun describeShortcutFailure(res: ShellText, pcName: String, failure: ShortcutFailure): ResultText = when (failure) {
     ShortcutFailure.OFFLINE -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_offline, pcName), res.getString(R.string.stream_result_offline_details))
     ShortcutFailure.NOT_PAIRED -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_unpaired, pcName), res.getString(R.string.stream_result_unpaired_details))
 }
 
 /** The shown text of the PC or console named [hostName] (the name the user gave it in DELOS) ending the stream normally. */
-fun hostClosedToast(res: Resources, hostName: String): String = res.getString(R.string.stream_result_host_closed, hostName)
+fun hostClosedToast(res: ShellText, hostName: String): String = res.getString(R.string.stream_result_host_closed, hostName)
 
 /**
  * Where a stream that ended on its own goes: the shell (Home of the PC) with the [StreamResult], where a

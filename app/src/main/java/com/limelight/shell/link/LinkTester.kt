@@ -1,7 +1,7 @@
 package com.limelight.shell.link
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.runtime.getValue
@@ -64,7 +64,7 @@ internal sealed interface LinkTestResult {
      * yet. [text] words it in a sentence.
      */
     data class Failed(val failure: LinkFailure, val noRate: LinkSearchResult.NoRate? = null, val pcName: String = "") : LinkTestResult {
-        fun text(res: Resources): String = when {
+        fun text(res: ShellText): String = when {
             noRate != null -> noRate.noRateText(res)
             failure == LinkFailure.NOT_CONNECTED -> res.getString(R.string.link_failure_not_connected, pcName)
             else -> failure.text(res)

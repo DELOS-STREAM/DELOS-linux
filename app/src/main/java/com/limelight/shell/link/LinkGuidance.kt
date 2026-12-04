@@ -1,7 +1,7 @@
 package com.limelight.shell.link
 
-import android.content.res.Resources
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.nvstream.http.PyroWaveHostInfo
 import com.limelight.shell.settings.StreamMenuSettings
@@ -15,7 +15,7 @@ internal enum class LinkUnavailable {
     /** An older Vibepollo, or a host without PyroWave support. */
     HOST_OUTDATED;
 
-    fun text(res: Resources): String = res.getString(
+    fun text(res: ShellText): String = res.getString(
         when (this) {
             NEEDS_NEWER_DELOS -> R.string.link_unavailable_newer_delos
             HOST_OUTDATED -> R.string.link_unavailable_host_outdated
@@ -36,13 +36,13 @@ internal data class LinkGuidance(
     val testUnavailable: LinkUnavailable?,
 ) {
     /** The `Recommended: N Mbps · reason` line of the bitrate row. */
-    fun line(res: Resources): String = recommendation.line(res)
+    fun line(res: ShellText): String = recommendation.line(res)
 
     /**
      * The long text of the help panel: the test with its age and the one sentence that names both numbers ("Wi-Fi carries up
      * to 665 Mbps; 225 Mbps is enough for 1080p60 PyroWave 4:2:0."), or why there is no test.
      */
-    fun help(res: Resources, nowMs: Long, transport: LinkTransport, zone: TimeZone = TimeZone.getDefault()): String {
+    fun help(res: ShellText, nowMs: Long, transport: LinkTransport, zone: TimeZone = TimeZone.getDefault()): String {
         val test = tested ?: return testUnavailable?.text(res) ?: res.getString(R.string.link_help_untested, transport.label(res))
         val r = recommendation
         val wire = mbps(test.wireKbps)
@@ -59,10 +59,10 @@ internal data class LinkGuidance(
      * The stream menu's help for the recommendation row. There is no test here (the host refuses probes during a
      * stream), so an untested link points to Settings, before connecting.
      */
-    fun streamHelp(res: Resources, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    fun streamHelp(res: ShellText, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): String {
         val dropping = recommendation.reason == LinkReason.DROPPING
         val dropped = mbps(recommendation.droppedAtKbps)
-        val confirm = StreamMenuSettings.buttonName(res, KeyEvent.KEYCODE_BUTTON_A)
+        val confirm = StreamMenuSettings.buttonName(res, ShellKeys.KEYCODE_BUTTON_A)
         return when {
             dropping && tested != null -> res.getString(R.string.link_stream_help_dropping, dropped, confirm)
             dropping -> res.getString(R.string.link_stream_help_dropping_untested, dropped, confirm)
@@ -72,7 +72,7 @@ internal data class LinkGuidance(
     }
 
     /** What the Test link row says under its label. */
-    fun testRowText(res: Resources, nowMs: Long, transport: LinkTransport, zone: TimeZone = TimeZone.getDefault()): String =
+    fun testRowText(res: ShellText, nowMs: Long, transport: LinkTransport, zone: TimeZone = TimeZone.getDefault()): String =
         tested?.summary(res, nowMs, zone) ?: testUnavailable?.text(res) ?: res.getString(R.string.link_test_row_untested, transport.label(res))
 }
 

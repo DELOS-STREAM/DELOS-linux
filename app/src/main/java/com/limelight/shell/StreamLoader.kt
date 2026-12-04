@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -161,12 +161,12 @@ class StreamLoader private constructor(
             LaunchHandoff.lineAt = 0L
         }
 
-        @JvmStatic fun firstLine(res: Resources, pcName: String): String = lineFor(res, "platform", pcName).also {
+        @JvmStatic fun firstLine(res: ShellText, pcName: String): String = lineFor(res, "platform", pcName).also {
             LaunchHandoff.line = it
             LaunchHandoff.lineAt = System.nanoTime()
         }
 
-        private fun lineFor(res: Resources, message: String, pcName: String): String {
+        private fun lineFor(res: ShellText, message: String, pcName: String): String {
             val m = message.lowercase()
             val key = STAGE_LINES.keys.firstOrNull { it in m } ?: return message
             val options = res.getStringArray(STAGE_LINES.getValue(key))
@@ -189,10 +189,10 @@ class StreamLoader private constructor(
             "remote play session" to R.array.stream_loader_lines_ps_session,
         )
 
-        @JvmStatic fun greeting(res: Resources, pcName: String): String = res.getString(R.string.stream_loader_greeting, pcName)
+        @JvmStatic fun greeting(res: ShellText, pcName: String): String = res.getString(R.string.stream_loader_greeting, pcName)
 
         /** Before negotiation show the selected policy honestly; after setup use the active codec. */
-        @JvmStatic fun parameters(res: Resources, config: PreferenceConfiguration, activeFormat: Int, width: Int, height: Int): String {
+        @JvmStatic fun parameters(res: ShellText, config: PreferenceConfiguration, activeFormat: Int, width: Int, height: Int): String {
             val codec = when {
                 activeFormat and MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE != 0 -> "PyroWave"
                 activeFormat and MoonBridge.VIDEO_FORMAT_MASK_AV1 != 0 -> "AV1"

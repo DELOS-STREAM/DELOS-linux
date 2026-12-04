@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.shell.StatsPosition
 import com.limelight.shell.settings.GameSettingsStore
@@ -18,7 +18,7 @@ import java.util.Locale
 /** Pure rules of the per-game settings screen (the composables only draw them). */
 
 /** The banner chip: how many of this game's settings differ from the profile. */
-internal fun customSettingsLabel(res: Resources, count: Int): String =
+internal fun customSettingsLabel(res: ShellText, count: Int): String =
     if (count <= 0) res.getString(R.string.settings_game_follows_profile) else res.getQuantityString(R.plurals.settings_game_custom_count, count, count)
 
 /** How many of [keys] (a tab's settings) the game overrides; [custom] is the game's custom rows. */
@@ -28,7 +28,7 @@ internal fun customCount(custom: Set<String>, keys: Collection<String>): Int = k
 internal fun customCounts(custom: Set<String>): List<Int> = GameSettingsStore.TABS.map { customCount(custom, GameSettingsStore.rowKeys(it)) }
 
 /** The panel's summary while no row is focused: where the custom settings are ([counts] per tab, Stream, Display, Audio, Controls), or what makes a setting custom. */
-internal fun customSummary(res: Resources, counts: List<Int>): String =
+internal fun customSummary(res: ShellText, counts: List<Int>): String =
     if (counts.sum() == 0) res.getString(R.string.settings_game_summary_none)
     else res.getString(R.string.settings_game_summary, counts[0], counts[1], counts[2], counts[3])
 
@@ -37,7 +37,7 @@ internal fun customSummary(res: Resources, counts: List<Int>): String =
  * rows this device hides ([hidden], the capability rules) and, without a touchscreen, the touch-only rows ([TouchOnlySettings]). Two rows are the global
  * screen's own rows rather than catalog rows: the on-screen controls' opacity (its native row's title and range) and the statistics corner.
  */
-internal fun gameSettingRows(res: Resources, catalog: SettingsCatalog, tab: SettingsTab, hidden: Set<String>, touchscreen: Boolean): List<SettingSpec> =
+internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: SettingsTab, hidden: Set<String>, touchscreen: Boolean): List<SettingSpec> =
     GameSettingsStore.rowKeys(tab).mapNotNull { key ->
         when (key) {
             StatsPosition.KEY -> SettingSpec(key, res.getString(R.string.settings_native_stats_position_title),
@@ -54,7 +54,7 @@ internal fun gameSettingRows(res: Resources, catalog: SettingsCatalog, tab: Sett
     }
 
 /** The focused row's help: the global settings' details; the statistics corner explains its choice like its native row (its own text alone). */
-internal fun gameSettingDetails(res: Resources, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
+internal fun gameSettingDetails(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
     if (spec.key != StatsPosition.KEY) return SettingsHelp.details(res, spec, values, choices)
     val value = values[spec.key] as? String ?: StatsPosition.TOP_LEFT.name
     val help = NativeSettingsHelp.choice(res, spec.key, value)
@@ -62,11 +62,11 @@ internal fun gameSettingDetails(res: Resources, spec: SettingSpec, values: Map<S
 }
 
 /** The parts that are present, joined with the middle dot ("From profile · Recommended: 225 Mbps"). */
-internal fun dotJoin(res: Resources, vararg parts: String?): String =
+internal fun dotJoin(res: ShellText, vararg parts: String?): String =
     parts.filterNotNull().reduceOrNull { joined, next -> res.getString(R.string.settings_screen_dot_join, joined, next) }.orEmpty()
 
 /** [value] of [spec] as its row shows it (the profile's value in "Profile: …"), like the row's own value label. */
-internal fun profileValueLabel(res: Resources, spec: SettingSpec, value: Any?, choices: List<SettingChoice>): String = when (spec.kind) {
+internal fun profileValueLabel(res: ShellText, spec: SettingSpec, value: Any?, choices: List<SettingChoice>): String = when (spec.kind) {
     SettingKind.TOGGLE -> res.getString(if (value == true) R.string.settings_game_value_on else R.string.settings_game_value_off)
     SettingKind.CHOICE -> spec.choiceLabel(res, value, choices)
     SettingKind.SLIDER -> {
@@ -82,7 +82,7 @@ internal fun profileValueLabel(res: Resources, spec: SettingSpec, value: Any?, c
  * A typed-in value as its row shows it, with its unit (owner, 2026-12-01: every value names its unit): the custom frame rate in FPS,
  * the custom bitrate in Mbps, the custom resolution as "1920 × 1080". Empty when nothing is set.
  */
-internal fun textValueLabel(res: Resources, key: String, value: Any?): String {
+internal fun textValueLabel(res: ShellText, key: String, value: Any?): String {
     val text = value?.toString().orEmpty().trim()
     if (text.isEmpty()) return ""
     return when (key) {

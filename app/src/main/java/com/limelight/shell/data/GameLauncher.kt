@@ -3,7 +3,7 @@ package com.limelight.shell.data
 import android.app.Activity
 import android.content.Intent
 import com.limelight.DelosStreamActivity
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
@@ -73,7 +73,7 @@ class GameLauncher(private val activity: Activity, private val repo: PcRepositor
     data class QuitResult(val outcome: QuitOutcome, val detail: String? = null) {
         val success: Boolean get() = outcome == QuitOutcome.QUIT
 
-        fun text(res: Resources, pcName: String, appName: String): String = when (outcome) {
+        fun text(res: ShellText, pcName: String, appName: String): String = when (outcome) {
             QuitOutcome.QUIT -> res.getString(R.string.home_quit_done, appName)
             QuitOutcome.STARTING -> res.getString(R.string.home_quit_starting, pcName)
             QuitOutcome.NOT_QUIT -> detail ?: res.getString(R.string.home_quit_failed, appName)

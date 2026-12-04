@@ -1,6 +1,6 @@
 package com.limelight.shell.link
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import java.util.Locale
 
@@ -47,7 +47,7 @@ data class LinkReading(
     val suggestedKbps: Int,
 ) {
     /** "Link drops frames at 220 Mbps, try 170", or the one-line state otherwise. */
-    fun text(res: Resources): String = when (verdict) {
+    fun text(res: ShellText): String = when (verdict) {
         LinkVerdict.MEASURING -> res.getString(R.string.link_reading_measuring)
         LinkVerdict.KEEPING_UP -> res.getString(R.string.link_reading_keeps_up, mbps(targetKbps))
         LinkVerdict.DROPPING -> res.getString(R.string.link_reading_drops, mbps(targetKbps), mbps(suggestedKbps))

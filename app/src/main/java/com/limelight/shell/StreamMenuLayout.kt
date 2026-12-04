@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.shell.ui.CardCaret
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.binding.video.UpscalerStatus
 import com.limelight.preferences.UpscalerMode
@@ -683,7 +683,7 @@ internal fun wrappedLineCount(text: String, lineChars: Int): Int {
 }
 
 /** The heading of a popover. */
-internal fun pageTitle(res: Resources, page: MenuPage, supersampling: Boolean): String = when (page) {
+internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): String = when (page) {
     MenuPage.MAIN -> ""
     MenuPage.MORE -> res.getString(R.string.stream_menu_title_more)
     MenuPage.INPUT -> res.getString(MoreSection.INPUT.title)
@@ -749,7 +749,7 @@ internal fun showsSupersamplingQuality(supersamplingMode: Boolean, mode: Int): B
  * the upscaler's toggles start with the renderer's status.
  */
 internal fun streamMenuHelp(
-    res: Resources,
+    res: ShellText,
     key: String,
     upscalerStatus: UpscalerStatus,
     upscalerMode: Int,
@@ -777,7 +777,7 @@ internal val PS_HELP = mapOf(
 )
 
 /** What the Apply row of the Bitrate page says on its right: null before anything was applied. */
-internal fun bitrateStatusText(res: Resources, busy: Boolean, result: BitrateResult?): String? = when {
+internal fun bitrateStatusText(res: ShellText, busy: Boolean, result: BitrateResult?): String? = when {
     busy -> res.getString(R.string.stream_menu_bitrate_applying)
     result is BitrateResult.Accepted -> res.getString(R.string.stream_menu_bitrate_accepted, result.kbps / 1000)
     result is BitrateResult.Limited -> res.getString(R.string.stream_menu_bitrate_limited, result.kbps / 1000)
@@ -788,7 +788,7 @@ internal fun bitrateStatusText(res: Resources, busy: Boolean, result: BitrateRes
 /** The reasons a bitrate change can fail, as the help says them (all short enough for it). */
 internal class BitrateFailure private constructor(private val message: Int, private val detail: String? = null) {
     /** The sentence the help shows, in the language of [res]. */
-    fun text(res: Resources): String = if (detail == null) res.getString(message) else res.getString(message, detail)
+    fun text(res: ShellText): String = if (detail == null) res.getString(message) else res.getString(message, detail)
 
     companion object {
         val NOT_CONNECTED = BitrateFailure(R.string.stream_menu_bitrate_not_connected)
@@ -809,7 +809,7 @@ internal class BitrateFailure private constructor(private val message: Int, priv
  * The renderer's status as the help of the upscaler's tile and page says it first: "On: SGSR2-DV (Normal)", "Starting",
  * "Unavailable; direct rendering is active".
  */
-internal fun UpscalerStatus.statusText(res: Resources): String = when (state) {
+internal fun UpscalerStatus.statusText(res: ShellText): String = when (state) {
     UpscalerStatus.State.OFF -> res.getString(R.string.common_off)
     UpscalerStatus.State.STARTING -> res.getString(R.string.stream_menu_upscaler_starting)
     UpscalerStatus.State.STOPPING -> res.getString(R.string.stream_menu_upscaler_stopping)
@@ -818,7 +818,7 @@ internal fun UpscalerStatus.statusText(res: Resources): String = when (state) {
 }
 
 /** The one word that fits in the pill of the upscaler's tile ("On", "Off", "Starting", "Unavailable"). The full status stays in the help. */
-internal fun UpscalerStatus.pillText(res: Resources): String = res.getString(when (state) {
+internal fun UpscalerStatus.pillText(res: ShellText): String = res.getString(when (state) {
     UpscalerStatus.State.OFF -> R.string.common_off
     UpscalerStatus.State.STARTING -> R.string.stream_menu_upscaler_starting
     UpscalerStatus.State.STOPPING -> R.string.stream_menu_upscaler_stopping

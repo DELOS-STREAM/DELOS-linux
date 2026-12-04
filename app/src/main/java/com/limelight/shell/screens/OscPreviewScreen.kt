@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -51,7 +51,7 @@ fun OscPreviewScreen() {
         ),
     ) {
         BasicText(
-            stringResource(R.string.settings_osc_preview_note, StreamMenuSettings.buttonName(textResources(), KeyEvent.KEYCODE_BUTTON_B)),
+            stringResource(R.string.settings_osc_preview_note, StreamMenuSettings.buttonName(textResources(), ShellKeys.KEYCODE_BUTTON_B)),
             style = TextStyle(color = Color.White.copy(alpha = .45f), fontFamily = Figtree, fontSize = 20.tpx, textAlign = TextAlign.Center),
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.px),
         )

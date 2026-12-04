@@ -3,7 +3,7 @@ package com.limelight.shell.settings
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.media.MediaCodecInfo
 import android.os.Build
 import android.os.Vibrator
@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 data class NativeResolution(val width: Int, val height: Int, val fullscreen: Boolean = false, val portrait: Boolean = false) {
     val value: String get() = "${width}x$height"
 
-    fun label(res: Resources): String = res.getString(when {
+    fun label(res: ShellText): String = res.getString(when {
         fullscreen && portrait -> R.string.settings_resolution_native_fullscreen_portrait
         fullscreen -> R.string.settings_resolution_native_fullscreen
         portrait -> R.string.settings_resolution_native_portrait
@@ -62,7 +62,7 @@ data class SettingsCapabilities(
         return AspectRatios.resolutions(aspect, nativeWidth, nativeHeight).filter { AspectRatios.pixels(it) <= limit }
     }
 
-    fun choices(res: Resources, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
+    fun choices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
         "list_resolution" -> {
             val aspect = values[AspectRatios.KEY] as? String ?: AspectRatios.NATIVE
             val custom = (values["edit_diy_w_h"] as? String)?.takeIf { it.matches(Regex("[1-9][0-9]*x[1-9][0-9]*")) }

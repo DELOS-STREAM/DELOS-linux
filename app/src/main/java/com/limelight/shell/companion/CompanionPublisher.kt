@@ -164,6 +164,6 @@ internal fun PublishCompanionContext(hints: List<com.limelight.shell.ui.Hint>, l
 }
 
 /** The status of a PC as a word, as the PC screens say it: online, asleep and waking up, or offline. */
-internal fun pcStatusText(res: android.content.res.Resources, pc: Pc): String =
+internal fun pcStatusText(res: com.limelight.shell.platform.ShellText, pc: Pc): String =
     res.getString(if (pc.online) com.limelight.R.string.devices_status_online else if (pc.canWake) com.limelight.R.string.devices_status_asleep_wakes else com.limelight.R.string.devices_status_offline)
 

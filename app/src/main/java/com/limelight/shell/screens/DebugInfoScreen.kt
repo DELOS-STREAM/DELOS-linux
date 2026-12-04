@@ -1,7 +1,7 @@
 package com.limelight.shell.screens
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.hardware.Sensor
 import android.hardware.input.InputManager
 import android.os.Build
@@ -703,7 +703,7 @@ private fun DisplayRole.descriptionRes() = when (this) {
     DisplayRole.VIRTUAL -> R.string.debug_display_virtual_description
 }
 
-private fun sensors(res: Resources, dev: InputDevice): String {
+private fun sensors(res: ShellText, dev: InputDevice): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return res.getString(R.string.debug_sensors_unknown)
     val accelerometer = dev.sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
     val gyroscope = dev.sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null

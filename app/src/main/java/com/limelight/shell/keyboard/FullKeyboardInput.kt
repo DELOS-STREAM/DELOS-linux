@@ -1,5 +1,6 @@
 package com.limelight.shell.keyboard
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.KeyEvent
 import com.limelight.shell.MenuDirection
 import kotlin.math.abs
@@ -78,7 +79,7 @@ internal class KeyGrid(val rows: List<List<KeyDef>>) {
         const val NAV_WIDTH = KeyboardMetrics.MAX_BODY_WIDTH
 
         /** The key at which the controller focus starts (and the one it falls back to): Q. */
-        const val FIRST_KEY = KeyEvent.KEYCODE_Q
+        const val FIRST_KEY = ShellKeys.KEYCODE_Q
 
         val standard = KeyGrid(FullKeyboardKeys.rows)
 
@@ -168,8 +169,8 @@ internal sealed interface PadAction {
 
 /** The key a face button types while the keyboard is up: X is Backspace, Y is Space. */
 internal fun boundKeyCode(keyCode: Int): Int? = when (keyCode) {
-    KeyEvent.KEYCODE_BUTTON_X -> KeyEvent.KEYCODE_DEL
-    KeyEvent.KEYCODE_BUTTON_Y -> KeyEvent.KEYCODE_SPACE
+    ShellKeys.KEYCODE_BUTTON_X -> ShellKeys.KEYCODE_DEL
+    ShellKeys.KEYCODE_BUTTON_Y -> ShellKeys.KEYCODE_SPACE
     else -> null
 }
 
@@ -181,16 +182,16 @@ internal fun boundKeyCode(keyCode: Int): Int? = when (keyCode) {
  * also takes the hat axes of the same D-pad.
  */
 internal fun padKeyAction(keyCode: Int, keyAction: Int, repeatCount: Int, canceled: Boolean): PadAction? = when (keyCode) {
-    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER -> when (keyAction) {
+    ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_DPAD_CENTER -> when (keyAction) {
         KeyEvent.ACTION_DOWN -> if (repeatCount == 0) PadAction.PressDown else null
         KeyEvent.ACTION_UP -> PadAction.PressUp
         else -> null
     }
-    KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK ->
+    ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BACK ->
         if (keyAction == KeyEvent.ACTION_UP && !canceled) PadAction.Close else null
-    KeyEvent.KEYCODE_BUTTON_THUMBL ->
+    ShellKeys.KEYCODE_BUTTON_THUMBL ->
         if (keyAction == KeyEvent.ACTION_DOWN && repeatCount == 0) PadAction.ToggleShift else null
-    KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> when (keyAction) {
+    ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y -> when (keyAction) {
         KeyEvent.ACTION_DOWN -> if (repeatCount == 0) PadAction.BoundDown(boundKeyCode(keyCode)!!) else null
         KeyEvent.ACTION_UP -> PadAction.BoundUp(boundKeyCode(keyCode)!!)
         else -> null
@@ -200,10 +201,10 @@ internal fun padKeyAction(keyCode: Int, keyAction: Int, repeatCount: Int, cancel
 
 /** The direction a D-pad key code means, null for any other key. */
 internal fun dpadDirection(keyCode: Int): MenuDirection? = when (keyCode) {
-    KeyEvent.KEYCODE_DPAD_UP -> MenuDirection.UP
-    KeyEvent.KEYCODE_DPAD_DOWN -> MenuDirection.DOWN
-    KeyEvent.KEYCODE_DPAD_LEFT -> MenuDirection.LEFT
-    KeyEvent.KEYCODE_DPAD_RIGHT -> MenuDirection.RIGHT
+    ShellKeys.KEYCODE_DPAD_UP -> MenuDirection.UP
+    ShellKeys.KEYCODE_DPAD_DOWN -> MenuDirection.DOWN
+    ShellKeys.KEYCODE_DPAD_LEFT -> MenuDirection.LEFT
+    ShellKeys.KEYCODE_DPAD_RIGHT -> MenuDirection.RIGHT
     else -> null
 }
 

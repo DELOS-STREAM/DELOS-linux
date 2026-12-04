@@ -1,7 +1,7 @@
 package com.limelight.shell.data
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.net.Uri
 import com.limelight.R
 import com.limelight.binding.PlatformBinding
@@ -33,7 +33,7 @@ open class PcSetup(context: Context, private val repo: PcRepository, private val
 
         /** [detail] is the backend's own message of an unexpected [PairFailure.FAILED] (English, shown as it is). */
         data class Failed(val reason: PairFailure, val detail: String? = null) : PairResult {
-            fun text(res: Resources, pcName: String): String = when (reason) {
+            fun text(res: ShellText, pcName: String): String = when (reason) {
                 PairFailure.STARTING -> res.getString(R.string.devices_starting)
                 PairFailure.OFFLINE -> res.getString(R.string.pairing_failed_offline, pcName)
                 PairFailure.PIN_WRONG -> res.getString(R.string.pairing_failed_pin_wrong)
@@ -56,7 +56,7 @@ open class PcSetup(context: Context, private val repo: PcRepository, private val
         data object NoAnswer : AddResult
 
         /** The sentence to show when nothing was added; null once [Added]. */
-        fun errorText(res: Resources, address: String): String? = when (this) {
+        fun errorText(res: ShellText, address: String): String? = when (this) {
             is Added -> null
             Starting -> res.getString(R.string.devices_starting)
             NotAnAddress -> res.getString(R.string.devices_add_not_an_address, address)
@@ -69,7 +69,7 @@ open class PcSetup(context: Context, private val repo: PcRepository, private val
         SENT, NO_MAC, FAILED;
 
         /** The sentence to show when the signal was not sent; null once [SENT]. */
-        fun errorText(res: Resources, pcName: String): String? = when (this) {
+        fun errorText(res: ShellText, pcName: String): String? = when (this) {
             SENT -> null
             NO_MAC -> res.getString(R.string.devices_wake_unsupported, pcName)
             FAILED -> res.getString(R.string.devices_wake_failed)
@@ -82,7 +82,7 @@ open class PcSetup(context: Context, private val repo: PcRepository, private val
 
         val success: Boolean get() = this == UNPAIRED
 
-        fun text(res: Resources, pcName: String): String = when (this) {
+        fun text(res: ShellText, pcName: String): String = when (this) {
             UNPAIRED -> res.getString(R.string.devices_unpaired, pcName)
             STARTING -> res.getString(R.string.devices_starting)
             OFFLINE -> res.getString(R.string.devices_unpair_offline, pcName)

@@ -3,7 +3,7 @@ package com.limelight.shell.screens
 import android.content.Intent
 import android.net.Uri
 import android.content.SharedPreferences
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +71,7 @@ internal data class SettingsItem(
 )
 
 /** The choice names and the alias words (English and localized, see [SearchAliases]) a setting can be found by, besides its own texts. */
-internal fun settingSearchTerms(res: Resources, spec: SettingSpec): String =
+internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =
     (spec.choices.map { "${it.label} ${SettingsHelp.choice(res, spec.key, it.value)}" } + listOfNotNull(SearchAliases.terms(res, spec.key).ifEmpty { null }))
         .joinToString(" ")
 
@@ -79,7 +79,7 @@ internal fun settingSearchTerms(res: Resources, spec: SettingSpec): String =
  * The settings whose texts contain every word of [query], in any order and case. Kana, Hangul initials and pinyin initials
  * match too, so the letter picker of Japanese, Korean and Chinese reaches every title (see [SearchText]).
  */
-internal fun searchSettings(res: Resources, items: List<SettingsItem>, query: String): List<SettingsItem> {
+internal fun searchSettings(res: ShellText, items: List<SettingsItem>, query: String): List<SettingsItem> {
     val words = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+"))
     val language = res.configuration.locales.get(0).language
     return items.filter { item ->

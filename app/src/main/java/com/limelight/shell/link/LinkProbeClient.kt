@@ -1,6 +1,6 @@
 package com.limelight.shell.link
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.os.Process
 import android.util.Log
 import com.limelight.BuildConfig
@@ -32,7 +32,7 @@ internal enum class LinkFailure {
 internal class LinkTestException(val failure: LinkFailure, message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** One sentence for a failed test ("Delos could not reach the PC"), without technical detail. */
-internal fun LinkFailure.text(res: Resources): String = res.getString(
+internal fun LinkFailure.text(res: ShellText): String = res.getString(
     when (this) {
         LinkFailure.HOST_UNSUPPORTED -> R.string.link_failure_host_unsupported
         LinkFailure.STREAM_ACTIVE -> R.string.link_failure_stream_active

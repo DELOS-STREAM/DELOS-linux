@@ -1,7 +1,7 @@
 package com.limelight.shell.data
 
 import android.content.Context
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import android.graphics.Bitmap
@@ -153,7 +153,7 @@ class SteamGridDbException(val failure: SgdbFailure, val code: Int = 0) : IOExce
         SgdbFailure.SAVE_FAILED -> "could not save the image" // l10n-ignore
     }
 ) {
-    fun text(res: Resources): String = when (failure) {
+    fun text(res: ShellText): String = when (failure) {
         SgdbFailure.NO_KEY -> res.getString(R.string.artwork_error_no_key)
         SgdbFailure.KEY_REJECTED -> res.getString(R.string.artwork_error_key_rejected)
         SgdbFailure.API_HTTP -> res.getString(R.string.artwork_error_api_http, code)
@@ -165,7 +165,7 @@ class SteamGridDbException(val failure: SgdbFailure, val code: Int = 0) : IOExce
 }
 
 /** The sentence for a failed SteamGridDB call: its own when [error] is one, else [fallback] (a network failure and the like). */
-fun sgdbErrorText(res: Resources, error: Throwable, @StringRes fallback: Int): String =
+fun sgdbErrorText(res: ShellText, error: Throwable, @StringRes fallback: Int): String =
     (error as? SteamGridDbException)?.text(res) ?: res.getString(fallback)
 
 /** The SteamGridDB API (v2) with the user's own key. Blocking calls, run them off the main thread. */

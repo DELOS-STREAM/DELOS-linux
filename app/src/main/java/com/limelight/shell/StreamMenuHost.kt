@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.binding.video.UpscalerStatus
 import com.limelight.shell.link.LinkGuidance
 import com.limelight.shell.settings.SettingChoice
@@ -157,7 +157,7 @@ internal interface StreamMenuHost {
         rumbleUnavailable(preset) != null || (preset == rumblePreset && rumbleRuntimeProblem != null)
 
     /** The sentence for [rumbleHasProblem], in the language of [res]; null when there is none. */
-    fun rumbleProblemText(res: Resources, preset: RumblePresets): String? =
+    fun rumbleProblemText(res: ShellText, preset: RumblePresets): String? =
         rumbleUnavailable(preset)?.text(res) ?: if (preset == rumblePreset) rumbleRuntimeProblem?.text(res) else null
 
     /** Saves [preset] like the laboratory does and applies it to the running stream at once; no sample is played. */

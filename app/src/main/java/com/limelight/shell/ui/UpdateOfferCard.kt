@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,7 +40,7 @@ import com.limelight.update.UpdateState
 import dev.chrisbanes.haze.HazeState
 
 /** The sentence under the title of a failed update. */
-internal fun updateFailureText(res: Resources, failure: UpdateFailure): String = res.getString(
+internal fun updateFailureText(res: ShellText, failure: UpdateFailure): String = res.getString(
     when (failure) {
         UpdateFailure.DOWNLOAD -> R.string.update_card_failed_download
         UpdateFailure.TOO_LARGE -> R.string.update_card_failed_too_large

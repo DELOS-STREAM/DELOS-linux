@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import android.content.Intent
 import android.content.Context
 import android.content.SharedPreferences
@@ -252,11 +253,11 @@ class ShellActivity : ComponentActivity() {
         shellState?.overviewViewerInput?.invoke()
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them (a remote's keys as pad buttons)
         if (keys.capture != null && !keys.captureMapped) return keys.dispatch(event) || super.dispatchKeyEvent(event)
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER && tvRemote(event)) {
+        if (event.keyCode == ShellKeys.KEYCODE_DPAD_CENTER && tvRemote(event)) {
             when (remoteHold.step(event.action, event.repeatCount)) {
                 RemoteHold.Step.FIRE -> {
                     // GlobalKeys acts on a button's release, so the release alone is the whole press of X
-                    keys.dispatch(KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_X, 0, 0, event.deviceId, event.scanCode, event.flags, event.source))
+                    keys.dispatch(KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_UP, ShellKeys.KEYCODE_BUTTON_X, 0, 0, event.deviceId, event.scanCode, event.flags, event.source))
                     return true
                 }
                 RemoteHold.Step.CONSUME -> return true
@@ -302,7 +303,7 @@ class ShellActivity : ComponentActivity() {
     private fun keyboardAsPad(event: KeyEvent): KeyEvent {
         if (InputKinds.fromPad(event.source) || !InputKinds.isKeyboard(event.device)) return event
         // In the filter, Return applies (FilterChip's own Return handler) where A toggles a chip: it must reach Compose as Return
-        if (shellState?.layer == Layer.Filters && (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) return event
+        if (shellState?.layer == Layer.Filters && (event.keyCode == ShellKeys.KEYCODE_ENTER || event.keyCode == ShellKeys.KEYCODE_NUMPAD_ENTER)) return event
         val typing = currentFocus?.onCheckIsTextEditor() == true
         val modified = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
         val button = GlobalKeys.keyboardButton(event.keyCode, typing, modified) ?: return event
@@ -458,9 +459,9 @@ private fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Com
 
 /** The pad keys the shell uses: any other key a pad sends is logged once (ShellActivity.logUnknownPadKey). */
 private val SHELL_PAD_KEYS = setOf(
-    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
-    KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
-    KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT,
-    KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+    ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y,
+    ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
+    ShellKeys.KEYCODE_BUTTON_THUMBL, ShellKeys.KEYCODE_BUTTON_THUMBR, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_SELECT,
+    ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
+    ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
 )

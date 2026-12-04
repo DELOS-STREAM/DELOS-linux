@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.KeyEvent
 
 /**
@@ -35,7 +36,7 @@ class GlobalKeys {
     /** Returns whether the event was consumed: both edges are, so no fallback key is synthesized. */
     fun dispatch(event: KeyEvent): Boolean {
         capture?.let { if (it(event)) return true }
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
+        if (event.keyCode == ShellKeys.KEYCODE_BUTTON_Y) {
             val undo = onUndo?.takeIf { canUndo() }
             val search = onSearch?.takeIf { undo == null && canSearch() }
             val filter = onFilter?.takeIf { undo == null && search == null && canFilter() }
@@ -51,8 +52,8 @@ class GlobalKeys {
 
     companion object {
         val KEYS = setOf(
-            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_X,
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+            ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_X,
+            ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1,
         )
 
         /**
@@ -64,15 +65,15 @@ class GlobalKeys {
          */
         fun keyboardButton(keyCode: Int, typing: Boolean, modified: Boolean): Int? {
             if (modified) return null
-            if (keyCode == KeyEvent.KEYCODE_ESCAPE) return KeyEvent.KEYCODE_BUTTON_B
+            if (keyCode == ShellKeys.KEYCODE_ESCAPE) return ShellKeys.KEYCODE_BUTTON_B
             if (typing) return null
             return when (keyCode) {
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> KeyEvent.KEYCODE_BUTTON_A
-                KeyEvent.KEYCODE_TAB -> KeyEvent.KEYCODE_BUTTON_SELECT
-                KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_MENU -> KeyEvent.KEYCODE_BUTTON_X
-                KeyEvent.KEYCODE_F -> KeyEvent.KEYCODE_BUTTON_Y
-                KeyEvent.KEYCODE_LEFT_BRACKET -> KeyEvent.KEYCODE_BUTTON_L1
-                KeyEvent.KEYCODE_RIGHT_BRACKET -> KeyEvent.KEYCODE_BUTTON_R1
+                ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_NUMPAD_ENTER, ShellKeys.KEYCODE_SPACE -> ShellKeys.KEYCODE_BUTTON_A
+                ShellKeys.KEYCODE_TAB -> ShellKeys.KEYCODE_BUTTON_SELECT
+                ShellKeys.KEYCODE_O, ShellKeys.KEYCODE_MENU -> ShellKeys.KEYCODE_BUTTON_X
+                ShellKeys.KEYCODE_F -> ShellKeys.KEYCODE_BUTTON_Y
+                ShellKeys.KEYCODE_LEFT_BRACKET -> ShellKeys.KEYCODE_BUTTON_L1
+                ShellKeys.KEYCODE_RIGHT_BRACKET -> ShellKeys.KEYCODE_BUTTON_R1
                 else -> null
             }
         }
@@ -86,13 +87,13 @@ class GlobalKeys {
          * (vendor code 4514) never reaches apps: the TV opens its own menu.
          */
         fun remoteButton(keyCode: Int): Int? = when (keyCode) {
-            KeyEvent.KEYCODE_MENU -> KeyEvent.KEYCODE_BUTTON_X
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_PROG_GREEN -> KeyEvent.KEYCODE_BUTTON_START
-            KeyEvent.KEYCODE_PROG_RED -> KeyEvent.KEYCODE_BUTTON_SELECT
-            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> KeyEvent.KEYCODE_BUTTON_R1
-            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> KeyEvent.KEYCODE_BUTTON_L1
-            KeyEvent.KEYCODE_PROG_YELLOW -> KeyEvent.KEYCODE_BUTTON_Y
-            KeyEvent.KEYCODE_PROG_BLUE -> KeyEvent.KEYCODE_BUTTON_X
+            ShellKeys.KEYCODE_MENU -> ShellKeys.KEYCODE_BUTTON_X
+            ShellKeys.KEYCODE_MEDIA_PLAY_PAUSE, ShellKeys.KEYCODE_PROG_GREEN -> ShellKeys.KEYCODE_BUTTON_START
+            ShellKeys.KEYCODE_PROG_RED -> ShellKeys.KEYCODE_BUTTON_SELECT
+            ShellKeys.KEYCODE_CHANNEL_UP, ShellKeys.KEYCODE_PAGE_UP -> ShellKeys.KEYCODE_BUTTON_R1
+            ShellKeys.KEYCODE_CHANNEL_DOWN, ShellKeys.KEYCODE_PAGE_DOWN -> ShellKeys.KEYCODE_BUTTON_L1
+            ShellKeys.KEYCODE_PROG_YELLOW -> ShellKeys.KEYCODE_BUTTON_Y
+            ShellKeys.KEYCODE_PROG_BLUE -> ShellKeys.KEYCODE_BUTTON_X
             else -> null
         }
     }

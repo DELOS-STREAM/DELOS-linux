@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
@@ -68,8 +69,8 @@ class VolumeHud(
     }
 
     fun handle(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
-            event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) return false
+        if (event.keyCode != ShellKeys.KEYCODE_VOLUME_UP && event.keyCode != ShellKeys.KEYCODE_VOLUME_DOWN &&
+            event.keyCode != ShellKeys.KEYCODE_VOLUME_MUTE) return false
         volume.keepSoundOnDevice(keepOnDevice.asBoolean)
         val press = volume.state.value.press
         if (!volume.key(event)) return false

@@ -1,6 +1,6 @@
 package com.limelight.shell.data
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import java.time.Instant
@@ -67,7 +67,7 @@ object ArtFilterRules {
      * "white_logo" → "White logo". SteamGridDB's styles are a closed list of identifiers; one this version does not know
      * shows its identifier in words, in English.
      */
-    fun styleLabel(res: Resources, style: String): String = when (style) {
+    fun styleLabel(res: ShellText, style: String): String = when (style) {
         "alternate" -> res.getString(R.string.filters_art_style_alternate)
         "blurred" -> res.getString(R.string.filters_art_style_blurred)
         "white_logo" -> res.getString(R.string.filters_art_style_white_logo)
@@ -155,22 +155,22 @@ object ArtFilterRules {
 
 /** An active filter as a chip; each kind clears one field. [label] is the chip's text. */
 sealed interface ActiveFilter {
-    fun label(res: Resources): String
+    fun label(res: ShellText): String
 
     data class Type(val type: ArtType) : ActiveFilter {
-        override fun label(res: Resources) = res.getString(type.label)
+        override fun label(res: ShellText) = res.getString(type.label)
     }
 
     data class Style(val style: String) : ActiveFilter {
-        override fun label(res: Resources) = ArtFilterRules.styleLabel(res, style)
+        override fun label(res: ShellText) = ArtFilterRules.styleLabel(res, style)
     }
 
     data class Dimensions(val dimensions: String) : ActiveFilter {
-        override fun label(res: Resources) = ArtFilterRules.dimensionsLabel(dimensions)
+        override fun label(res: ShellText) = ArtFilterRules.dimensionsLabel(dimensions)
     }
 
     data class Sort(val sort: ArtSort) : ActiveFilter {
-        override fun label(res: Resources) = res.getString(sort.chip)
+        override fun label(res: ShellText) = res.getString(sort.chip)
     }
 }
 
@@ -187,7 +187,7 @@ sealed interface ArtworkFact {
 /** What the info strip tells about the focused image: only what SteamGridDB's answer contained. */
 object ArtworkInfo {
     /** The strip's title: the image's style ("White logo"), else the kind's own name ([fallback]). */
-    fun title(res: Resources, image: SgdbImage, fallback: String): String =
+    fun title(res: ShellText, image: SgdbImage, fallback: String): String =
         image.style?.let { ArtFilterRules.styleLabel(res, it) } ?: fallback
 
     /** The facts in the order of the strip; a missing fact is left out. */

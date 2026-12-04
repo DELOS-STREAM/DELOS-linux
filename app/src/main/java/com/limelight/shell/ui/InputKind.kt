@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -90,9 +91,9 @@ object InputKinds {
 
     /** Keys that the system or the hardware sends on its own, or that change the device, not the interface: never an input kind. */
     fun systemKey(keyCode: Int): Boolean = when (keyCode) {
-        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_POWER,
-        KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP, KeyEvent.KEYCODE_CAMERA, KeyEvent.KEYCODE_FOCUS,
-        KeyEvent.KEYCODE_BRIGHTNESS_UP, KeyEvent.KEYCODE_BRIGHTNESS_DOWN, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_UNKNOWN,
+        ShellKeys.KEYCODE_VOLUME_UP, ShellKeys.KEYCODE_VOLUME_DOWN, ShellKeys.KEYCODE_VOLUME_MUTE, ShellKeys.KEYCODE_POWER,
+        ShellKeys.KEYCODE_SLEEP, ShellKeys.KEYCODE_WAKEUP, ShellKeys.KEYCODE_CAMERA, ShellKeys.KEYCODE_FOCUS,
+        ShellKeys.KEYCODE_BRIGHTNESS_UP, ShellKeys.KEYCODE_BRIGHTNESS_DOWN, ShellKeys.KEYCODE_HEADSETHOOK, ShellKeys.KEYCODE_UNKNOWN,
         -> true
         else -> false
     }

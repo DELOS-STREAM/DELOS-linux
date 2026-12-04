@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
 import android.content.SharedPreferences
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +22,7 @@ enum class BackgroundKind(@StringRes val labelRes: Int) {
     ORBIT(R.string.settings_option_background_orbit),
     STILL(R.string.settings_option_background_still);
 
-    fun label(res: Resources): String = res.getString(labelRes)
+    fun label(res: ShellText): String = res.getString(labelRes)
 }
 
 /**
@@ -51,14 +51,14 @@ enum class Palette(
     GRAPHITE(R.string.settings_option_palette_graphite, 220f, 7f, 205f, 175f, 45f, soft = true),
     MINT(R.string.settings_option_palette_mint, 190f, 22f, 150f, 190f, 330f, soft = true);
 
-    fun label(res: Resources): String = res.getString(labelRes)
+    fun label(res: ShellText): String = res.getString(labelRes)
 }
 
 /** How the status bar shows the time. */
 enum class ClockFormat(@StringRes val labelRes: Int) {
     SYSTEM(R.string.settings_option_clock_system), H12(R.string.settings_option_clock_12), H24(R.string.settings_option_clock_24);
 
-    fun label(res: Resources): String = res.getString(labelRes)
+    fun label(res: ShellText): String = res.getString(labelRes)
 }
 
 /**

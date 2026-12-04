@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
-import android.content.res.Resources
-import android.view.KeyEvent
+import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.shell.MenuKey
 import com.limelight.shell.MoreRow
@@ -21,7 +21,7 @@ object StreamMenuHelp {
     fun rumblePreset(key: String): RumblePresets? = RumblePresets.values().firstOrNull { rumbleKey(it) == key }
 
     /** Labels of key combinations and commands come from the user and the host, so the prefixes are tested before any lookup by name. */
-    fun description(res: Resources, label: String): String = when {
+    fun description(res: ShellText, label: String): String = when {
         label.startsWith("Keys: ") -> res.getString(R.string.stream_help_format_keys, label.removePrefix("Keys: "))
         label.startsWith("Command: ") -> res.getString(R.string.stream_help_format_command,
             label.removePrefix("Command: ").let { if (it.length > 36) it.take(35) + "\u2026" else it })
@@ -35,11 +35,11 @@ object StreamMenuHelp {
      * The button names a help sentence mentions, in the order of its placeholders: the Keyboard help says "A types, B closes"
      * (`%1$s` = A, `%2$s` = B), the Rumble feel help "B goes back" (`%1$s` = B).
      */
-    private fun buttonArgs(res: Resources, key: String): Array<Any> {
+    private fun buttonArgs(res: ShellText, key: String): Array<Any> {
         fun name(code: Int) = StreamMenuSettings.buttonName(res, code)
         return when (key) {
-            MenuKey.KEYBOARD -> arrayOf(name(KeyEvent.KEYCODE_BUTTON_A), name(KeyEvent.KEYCODE_BUTTON_B))
-            MoreRow.RUMBLE -> arrayOf(name(KeyEvent.KEYCODE_BUTTON_B))
+            MenuKey.KEYBOARD -> arrayOf(name(ShellKeys.KEYCODE_BUTTON_A), name(ShellKeys.KEYCODE_BUTTON_B))
+            MoreRow.RUMBLE -> arrayOf(name(ShellKeys.KEYCODE_BUTTON_B))
             else -> emptyArray()
         }
     }

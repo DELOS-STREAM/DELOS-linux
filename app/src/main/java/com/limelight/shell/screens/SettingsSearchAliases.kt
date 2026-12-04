@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 
 /**
@@ -127,6 +127,6 @@ internal object SearchAliases {
     )
 
     /** The English and the localized alias words of the row [key], empty when it has none. */
-    fun terms(res: Resources, key: String): String =
+    fun terms(res: ShellText, key: String): String =
         listOfNotNull(ENGLISH[key], LOCALIZED[key]?.let { res.getString(it) }).joinToString(" ")
 }

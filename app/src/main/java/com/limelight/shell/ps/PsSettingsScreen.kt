@@ -41,7 +41,7 @@ import com.limelight.shell.screens.SettingsPanelFrame
 import com.limelight.shell.screens.ShoulderLabel
 import com.limelight.shell.screens.TabPill
 import com.limelight.shell.screens.TabRow
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.*
 import com.limelight.shell.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -254,14 +254,14 @@ private fun psRows(
 private const val BITRATE_KEY = "seekbar_bitrate_kbps"
 
 /** The console picks its bitrate from the loss DELOS reports (PsPrefs.AUTO_BITRATE); the fixed bitrate row is off while it does. */
-private fun autoBitrateRow(res: android.content.res.Resources, on: Boolean, prefs: SharedPreferences): PsRow {
+private fun autoBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, prefs: SharedPreferences): PsRow {
     val text = res.getString(R.string.ps_settings_auto_bitrate_description)
     return PsRow(PsPrefs.AUTO_BITRATE, Symbols.NETWORK_CHECK, res.getString(R.string.ps_settings_auto_bitrate_title), text, text,
         RowValue.Toggle(on) { prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, it).apply() })
 }
 
 /** A fixed bitrate past what a PS5 is reported to send (PsPrefs.UNLOCK_BITRATE); locking it again brings a higher bitrate back down. */
-private fun unlockBitrateRow(res: android.content.res.Resources, on: Boolean, enabled: Boolean, prefs: SharedPreferences): PsRow {
+private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, enabled: Boolean, prefs: SharedPreferences): PsRow {
     val text = res.getString(R.string.ps_settings_unlock_bitrate_description)
     return PsRow(PsPrefs.UNLOCK_BITRATE, Symbols.MANUAL_BITRATE, res.getString(R.string.ps_settings_unlock_bitrate_title), text, text,
         RowValue.Toggle(on) { unlock ->
@@ -408,7 +408,7 @@ internal object PsSettingsLogic {
      * The panel text of a console row: the selected choice's own console text (`ps_help_<key>_<value>`; every choice of the rows in
      * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
      */
-    fun details(res: Resources, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
+    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
         if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices)
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }

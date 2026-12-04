@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.platform.ShellKeys
 import android.view.KeyEvent as AndroidKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -329,11 +330,11 @@ private fun handleKey(event: AndroidKey, page: Page, lesson: Lesson?, scene: Sce
             if (!success && !event.isCanceled) streamShortcut.onKey(event.keyCode, event.action, event.repeatCount)
             return true
         }
-        if (event.keyCode == AndroidKey.KEYCODE_BACK || event.keyCode == AndroidKey.KEYCODE_BUTTON_MODE) return true
+        if (event.keyCode == ShellKeys.KEYCODE_BACK || event.keyCode == ShellKeys.KEYCODE_BUTTON_MODE) return true
     }
     when (event.keyCode) {
-        AndroidKey.KEYCODE_BUTTON_Y -> { if (up && page !is Page.Intro && page !is Page.End) skip(); return true }
-        AndroidKey.KEYCODE_BUTTON_SELECT -> {
+        ShellKeys.KEYCODE_BUTTON_Y -> { if (up && page !is Page.Intro && page !is Page.End) skip(); return true }
+        ShellKeys.KEYCODE_BUTTON_SELECT -> {
             if (up && !success) when (lesson) {
                 Lesson.SIDE -> { scene.side = true; complete() }
                 Lesson.PS_BUTTONS -> { scene.selectTapped = true; complete() }
@@ -341,18 +342,18 @@ private fun handleKey(event: AndroidKey, page: Page, lesson: Lesson?, scene: Sce
             }
             return true
         }
-        AndroidKey.KEYCODE_BUTTON_START, AndroidKey.KEYCODE_BUTTON_X -> {
+        ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_X -> {
             if (up && lesson == Lesson.OPTIONS && !success) { scene.menu = true; complete() }
             return true
         }
-        AndroidKey.KEYCODE_BUTTON_L1, AndroidKey.KEYCODE_BUTTON_R1 -> {
-            if (up && lesson == Lesson.SWITCH && !success && event.keyCode == AndroidKey.KEYCODE_BUTTON_R1) complete()
+        ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1 -> {
+            if (up && lesson == Lesson.SWITCH && !success && event.keyCode == ShellKeys.KEYCODE_BUTTON_R1) complete()
             return true
         }
-        AndroidKey.KEYCODE_BACK, AndroidKey.KEYCODE_BUTTON_MODE -> {
+        ShellKeys.KEYCODE_BACK, ShellKeys.KEYCODE_BUTTON_MODE -> {
             // The stream lessons take Back and Guide as the stream does: a tap opens the menu, a hold is Guide
             if (lesson != Lesson.STREAM && lesson != Lesson.HOLD_GUIDE) return false
-            if (windowsBack && event.keyCode == AndroidKey.KEYCODE_BACK) return true
+            if (windowsBack && event.keyCode == ShellKeys.KEYCODE_BACK) return true
             if (down) scene.holdSince = event.downTime
             if (up) {
                 val held = event.eventTime - event.downTime
@@ -362,7 +363,7 @@ private fun handleKey(event: AndroidKey, page: Page, lesson: Lesson?, scene: Sce
             }
             return true
         }
-        AndroidKey.KEYCODE_BUTTON_A, AndroidKey.KEYCODE_ENTER, AndroidKey.KEYCODE_DPAD_CENTER -> {
+        ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_DPAD_CENTER -> {
             if (up && page is Page.Opening) { next(); return true }
         }
     }

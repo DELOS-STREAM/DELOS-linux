@@ -1,12 +1,12 @@
 package com.limelight.shell.screens
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.update.CheckResult
 import com.limelight.update.UpdateErrorKind
 
 /** The value of the Check now row after a check: what the user wants to know in a few words. */
-internal fun updateResultText(res: Resources, result: CheckResult): String = when (result) {
+internal fun updateResultText(res: ShellText, result: CheckResult): String = when (result) {
     CheckResult.Disabled -> res.getString(R.string.settings_native_update_result_disabled)
     CheckResult.DebugBuild -> res.getString(R.string.settings_native_update_result_debug)
     is CheckResult.UpToDate -> res.getString(R.string.settings_native_update_result_current)

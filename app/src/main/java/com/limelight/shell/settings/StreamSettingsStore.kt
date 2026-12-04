@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
 import android.content.SharedPreferences
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import android.os.Build
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
@@ -109,7 +109,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
     }
 
     /** Returns a short validation error, or null after applying the value. No confirmation dialogs. */
-    fun writeText(res: Resources, spec: SettingSpec, input: String): String? {
+    fun writeText(res: ShellText, spec: SettingSpec, input: String): String? {
         val value = input.trim().lowercase(Locale.ROOT)
         when (spec.key) {
             "edit_diy_w_h" -> {
@@ -137,7 +137,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
      * Match the classic screen's fallback when device rules remove the selected resolution or FPS. [res] only labels the
      * choices that are compared; the stored values do not depend on the language.
      */
-    fun normalize(res: Resources, caps: SettingsCapabilities) {
+    fun normalize(res: ShellText, caps: SettingsCapabilities) {
         listOf("list_resolution", "list_fps", "video_format").forEach { key ->
             val spec = catalog.all.first { it.key == key }
             // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes

@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
 import android.annotation.SuppressLint
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
@@ -34,13 +34,13 @@ internal fun pyroWaveRecommendedBitrateKbps(values: Map<String, *>): Int? {
  */
 object SettingsHelp {
 
-    fun description(res: Resources, key: String, fallback: String): String = lookup(res, "help_$key") ?: fallback
+    fun description(res: ShellText, key: String, fallback: String): String = lookup(res, "help_$key") ?: fallback
 
     /**
      * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
      * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice.
      */
-    fun details(res: Resources, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices): String {
+    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value } ?: spec.choices.firstOrNull { it.value == value }
         val explanation = selected?.let { choice(res, spec.key, it.value) }.orEmpty()
@@ -53,7 +53,7 @@ object SettingsHelp {
     }
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */
-    fun choice(res: Resources, key: String, value: String): String = lookup(res, "help_${key}_${slug(value)}") ?: when (key) {
+    fun choice(res: ShellText, key: String, value: String): String = lookup(res, "help_${key}_${slug(value)}") ?: when (key) {
         "list_resolution" -> res.getString(R.string.help_dynamic_resolution, value.replace("x", " × "))
         "list_fps" -> res.getString(R.string.help_dynamic_fps, value)
         "list_languages" -> res.getString(R.string.help_dynamic_language)
@@ -61,7 +61,7 @@ object SettingsHelp {
         else -> ""
     }
 
-    private fun context(res: Resources, key: String, values: Map<String, *>): String {
+    private fun context(res: ShellText, key: String, values: Map<String, *>): String {
         val pyro = values["video_format"] == "pyrowave"
         return when {
             key == "seekbar_bitrate_kbps" -> pyroWaveRecommendedBitrateKbps(values)?.let {
@@ -96,7 +96,7 @@ private val NOT_ALPHANUMERIC = Regex("[^a-z0-9]+")
  * list asks for every row's help on each recomposition, and a lookup by name searches the resource table.
  */
 @SuppressLint("DiscouragedApi") // the help keys are built from setting keys; res/raw/keep.xml keeps the resources
-internal fun lookup(res: Resources, name: String, vararg args: Any): String? {
+internal fun lookup(res: ShellText, name: String, vararg args: Any): String? {
     val id = helpIds.getOrPut(name) { res.getIdentifier(name, "string", res.getResourcePackageName(R.string.help_dynamic_fps)) }
     return if (id == 0) null else res.getString(id, *args)
 }

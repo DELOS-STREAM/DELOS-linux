@@ -1,6 +1,6 @@
 package com.limelight.shell.data
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import java.time.Instant
 import java.time.LocalDate
@@ -48,7 +48,7 @@ object LastStreamed {
 
     /** The text in the language of [res]. */
     fun format(
-        res: Resources,
+        res: ShellText,
         lastMillis: Long,
         nowMillis: Long = System.currentTimeMillis(),
         zone: ZoneId = ZoneId.systemDefault(),

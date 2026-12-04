@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.ShellKeys
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -10,14 +11,13 @@ import androidx.compose.ui.unit.dp
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.sideMenuWidthPx
 import android.app.ActivityOptions
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
 import com.limelight.display.DualScreen
 import com.limelight.shell.ui.textResources
-import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalActivity
@@ -716,9 +716,9 @@ fun Shell(
             if (shell.launch != null || shell.portal != null || shell.result != null || shell.picker != null) return@listener
             when (code) {
                 // Read the screen now: this listener is set once, so a value captured at the first composition (the first launch) would stay false
-                KeyEvent.KEYCODE_BUTTON_SELECT -> if (shell.screen.sideMenu && shell.overviewGame == null) toggleSide()
-                KeyEvent.KEYCODE_BUTTON_START -> toggleContext()
-                KeyEvent.KEYCODE_BUTTON_X -> if (shell.layer == Layer.Filters) {
+                ShellKeys.KEYCODE_BUTTON_SELECT -> if (shell.screen.sideMenu && shell.overviewGame == null) toggleSide()
+                ShellKeys.KEYCODE_BUTTON_START -> toggleContext()
+                ShellKeys.KEYCODE_BUTTON_X -> if (shell.layer == Layer.Filters) {
                     if (filterDraft.value.active) {
                         feedback.play(Cue.SELECT)
                         filterDraft.reset()
@@ -726,8 +726,8 @@ fun Shell(
                 } else if (shell.screen is Screen.Artwork && shell.layer == null && shell.onArtworkSearch != null) shell.onArtworkSearch?.invoke()
                 else if (shell.screen is Screen.GameSettings && shell.layer == null && shell.onGameReset != null) shell.onGameReset?.invoke()
                 else toggleContext()
-                KeyEvent.KEYCODE_BUTTON_L1 -> if (shell.layer == null) shell.onShoulder?.invoke(-1)
-                KeyEvent.KEYCODE_BUTTON_R1 -> if (shell.layer == null) shell.onShoulder?.invoke(1)
+                ShellKeys.KEYCODE_BUTTON_L1 -> if (shell.layer == null) shell.onShoulder?.invoke(-1)
+                ShellKeys.KEYCODE_BUTTON_R1 -> if (shell.layer == null) shell.onShoulder?.invoke(1)
             }
         }
         onDispose {
@@ -1101,7 +1101,7 @@ private fun SideMenuRows(
 
 /** The game actions of the shell: start with the launch animation, quit with toasts, no dialogs. */
 private class ShellGameActions(
-    private val res: Resources,
+    private val res: ShellText,
     private val shell: ShellState,
     private val launcher: GameLauncher,
     private val feedback: Feedback,
@@ -1205,7 +1205,7 @@ private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, 
 }
 
 /** Button hints for the current screen and layer (the prototype's updateHints). */
-private fun hints(res: Resources, shell: ShellState, adjustable: Boolean, options: Boolean, filterHint: String?): List<Hint> {
+private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, options: Boolean, filterHint: String?): List<Hint> {
     // [short]: an existing, shorter hint word a cramped (compact) bar tries before it drops the label
     fun hint(glyph: Glyph, @StringRes label: Int, @StringRes short: Int? = null) = Hint(glyph, res.getString(label), short?.let { res.getString(it) })
     val optionsHint = hint(Glyph.MENU_RIGHT, R.string.shell_hint_options).takeIf { options }

@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
 import androidx.compose.animation.AnimatedVisibility
@@ -49,7 +49,7 @@ import dev.chrisbanes.haze.HazeState
 internal fun offerTitle(kind: ProblemKind): String = stringResource(if (kind == ProblemKind.STREAM_FAILED) R.string.shell_problem_title_stream else R.string.shell_problem_title_generic)
 
 /** The sentence under the title: what happened the last time, by [kind]. */
-internal fun problemSentence(res: Resources, kind: ProblemKind): String = res.getString(
+internal fun problemSentence(res: ShellText, kind: ProblemKind): String = res.getString(
     when (kind) {
         ProblemKind.JAVA_CRASH -> R.string.diag_problem_java_crash
         ProblemKind.NATIVE_CRASH -> R.string.diag_problem_native_crash
@@ -63,7 +63,7 @@ internal fun problemSentence(res: Resources, kind: ProblemKind): String = res.ge
  * The line with the facts under the sentence: the kind and the technical subject (exception, signal, system description or
  * the title of the failed stream). The subject is data and stays as the system or the stream reported it.
  */
-internal fun problemSummary(res: Resources, problem: Problem): String {
+internal fun problemSummary(res: ShellText, problem: Problem): String {
     val subject = problem.subject.take(Problem.SUMMARY_MAX)
     return when (problem.kind) {
         ProblemKind.JAVA_CRASH ->
