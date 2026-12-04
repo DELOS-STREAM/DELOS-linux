@@ -5,11 +5,11 @@
 #include <opus/opus_multistream.h>
 #include <pulse/error.h>
 #include <pulse/pulseaudio.h>
+#include <pulse/rtclock.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +27,7 @@ struct LinuxAudioRenderer::Impl {
     int channels = 0;
     std::string backend = "closed";
     std::mutex submitMutex;
+    std::vector<std::int16_t> pcm;
     std::atomic_bool ready{false};
     std::atomic_bool streamFailed{false};
     std::atomic_bool started{false};
@@ -38,7 +39,26 @@ namespace {
 constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
 constexpr std::uint32_t kTargetBufferUsec = 30000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
-constexpr auto kConnectTimeout = std::chrono::seconds(5);
+constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
+
+pa_channel_map channelMap(int channels) {
+    pa_channel_map map;
+    pa_channel_map_init(&map);
+    if (channels != 6 && channels != 8) {
+        pa_channel_map_init_auto(&map, channels, PA_CHANNEL_MAP_DEFAULT);
+        return map;
+    }
+    // Opus output uses WAVE order, including rear before side in 7.1.
+    constexpr pa_channel_position_t wave[] = {
+        PA_CHANNEL_POSITION_FRONT_LEFT, PA_CHANNEL_POSITION_FRONT_RIGHT,
+        PA_CHANNEL_POSITION_FRONT_CENTER, PA_CHANNEL_POSITION_LFE,
+        PA_CHANNEL_POSITION_REAR_LEFT, PA_CHANNEL_POSITION_REAR_RIGHT,
+        PA_CHANNEL_POSITION_SIDE_LEFT, PA_CHANNEL_POSITION_SIDE_RIGHT,
+    };
+    map.channels = static_cast<std::uint8_t>(channels);
+    for (int i = 0; i < channels; ++i) map.map[i] = wave[i];
+    return map;
+}
 
 void signalMainloop(pa_context*, void* userdata) {
     auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
@@ -71,23 +91,39 @@ void streamMoved(pa_stream*, void* userdata) {
     ++state->deviceMoves;
 }
 
+struct PulseDeadline {
+    pa_threaded_mainloop* mainloop;
+    bool expired = false;
+};
+
+void pulseDeadlineReached(pa_mainloop_api*, pa_time_event*, const timeval*, void* userdata) {
+    auto& deadline = *static_cast<PulseDeadline*>(userdata);
+    deadline.expired = true;
+    pa_threaded_mainloop_signal(deadline.mainloop, 0);
+}
+
+template<typename Pending, typename Ready>
+bool waitForPulse(LinuxAudioRenderer::Impl* state, Pending pending, Ready ready) {
+    if (!pending()) return ready();
+    PulseDeadline deadline{state->mainloop};
+    auto* timer = pa_context_rttime_new(state->context, pa_rtclock_now() + kConnectTimeoutUsec, pulseDeadlineReached, &deadline);
+    if (timer == nullptr) return false;
+    while (!deadline.expired && pending()) pa_threaded_mainloop_wait(state->mainloop);
+    pa_threaded_mainloop_get_api(state->mainloop)->time_free(timer);
+    return !deadline.expired && ready();
+}
+
 bool waitForContext(LinuxAudioRenderer::Impl* state) {
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
-    while (pa_context_get_state(state->context) != PA_CONTEXT_READY &&
-           PA_CONTEXT_IS_GOOD(pa_context_get_state(state->context))) {
-        if (std::chrono::steady_clock::now() >= deadline) return false;
-        pa_threaded_mainloop_wait(state->mainloop);
-    }
-    return pa_context_get_state(state->context) == PA_CONTEXT_READY;
+    return waitForPulse(state, [&] {
+        const auto status = pa_context_get_state(state->context);
+        return status != PA_CONTEXT_READY && PA_CONTEXT_IS_GOOD(status);
+    }, [&] { return pa_context_get_state(state->context) == PA_CONTEXT_READY; });
 }
 
 bool waitForStream(LinuxAudioRenderer::Impl* state) {
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
-    while (!state->ready && !state->streamFailed && PA_STREAM_IS_GOOD(pa_stream_get_state(state->stream))) {
-        if (std::chrono::steady_clock::now() >= deadline) return false;
-        pa_threaded_mainloop_wait(state->mainloop);
-    }
-    return state->ready && !state->streamFailed;
+    return waitForPulse(state, [&] {
+        return !state->ready && !state->streamFailed && PA_STREAM_IS_GOOD(pa_stream_get_state(state->stream));
+    }, [&] { return state->ready && !state->streamFailed; });
 }
 
 bool decodeOpus(OpusMSDecoder* decoder, int channels, const unsigned char* packet, int length,
@@ -134,7 +170,9 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
         pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
         if (!pa_sample_spec_valid(&spec)) ok = false;
         else {
-            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec, nullptr);
+            const auto map = channelMap(channels);
+            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec,
+                pa_channel_map_valid(&map) ? &map : nullptr);
             if (impl->stream == nullptr) ok = false;
         }
     }
@@ -226,7 +264,8 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     if (impl == nullptr || !impl->started || impl->streamFailed || length < 0 ||
         (length > 0 && packet == nullptr) || length > 65536) return;
     std::lock_guard<std::mutex> guard(impl->submitMutex);
-    std::vector<std::int16_t> pcm;
+    if (!impl->started || impl->streamFailed) return;
+    auto& pcm = impl->pcm;
     int frames = 0;
     if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames) || frames == 0) return;
     pa_threaded_mainloop_lock(impl->mainloop);
@@ -236,10 +275,10 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
         // If the server queue backs up, discard stale queued audio to restore interactivity.
         pa_usec_t queuedUsec = 0;
         int negativeLatency = 0;
-        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 && queuedUsec > kMaximumBufferUsec) {
+        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 &&
+                !negativeLatency && queuedUsec > kMaximumBufferUsec) {
             if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
-        }
-        if (writable == static_cast<size_t>(-1) || writable >= bytes) {
+        } else if (writable != static_cast<size_t>(-1) && writable >= bytes) {
             pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE);
         }
     }

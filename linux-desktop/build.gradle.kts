@@ -189,6 +189,9 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     workingDir(projectDir)
     commandLine("cmake", "--build", nativeBuildDirectory.get().asFile.absolutePath, "--parallel", "2")
     inputs.files(fileTree("src/native"))
+    inputs.files(fileTree(moonlightCoreSource.parentFile) {
+        include("callbacks.c", "simplejni.c", "minisdl.c", "minisdl.h", "controller_*.h", "usb_ids.h")
+    })
     outputs.files(
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },

@@ -29,6 +29,11 @@ struct FfmpegVideoDecoder::Impl {
     AVFrame* decodedFrame = nullptr;
     AVFrame* softwareFrame = nullptr;
     SwsContext* scaler = nullptr;
+    int scalerWidth = 0;
+    int scalerHeight = 0;
+    int scalerFormat = AV_PIX_FMT_NONE;
+    int scalerMatrix = -1;
+    int scalerFullRange = -1;
     AVPixelFormat hardwarePixelFormat = AV_PIX_FMT_NONE;
     std::string hardwareDevicePath;
     std::string hardwareApi;
@@ -56,20 +61,21 @@ std::vector<std::string> vaapiDeviceCandidates() {
     const char* configuredDirectory = std::getenv("DELOS_DRM_DEVICE_DIR");
     const std::filesystem::path drmDirectory = configuredDirectory != nullptr && configuredDirectory[0] != '\0'
         ? configuredDirectory : "/dev/dri";
-    if (std::filesystem::exists(drmDirectory, error)) {
-        for (const auto& entry : std::filesystem::directory_iterator(drmDirectory, error)) {
-            const std::string name = entry.path().filename().string();
-            if (name.rfind("renderD", 0) != 0 || name.size() == 7) continue;
-            if (!std::all_of(name.begin() + 7, name.end(), [](unsigned char c) { return c >= '0' && c <= '9'; })) continue;
-            if (!entry.is_character_file(error)) continue;
-            candidates.push_back(entry.path().string());
-        }
+    const auto overrideCount = candidates.size();
+    const std::filesystem::directory_iterator end;
+    for (std::filesystem::directory_iterator it(drmDirectory, error); !error && it != end; it.increment(error)) {
+        const auto& entry = *it;
+        const std::string name = entry.path().filename().string();
+        if (name.rfind("renderD", 0) != 0 || name.size() == 7) continue;
+        if (!std::all_of(name.begin() + 7, name.end(), [](unsigned char c) { return c >= '0' && c <= '9'; })) continue;
+        std::error_code statusError;
+        if (!entry.is_character_file(statusError)) continue;
+        auto candidate = entry.path().string();
+        if (overrideCount == 0 || candidates.front() != candidate) candidates.push_back(std::move(candidate));
     }
-    std::vector<std::string> unique;
-    for (auto& candidate : candidates) {
-        if (std::find(unique.begin(), unique.end(), candidate) == unique.end()) unique.push_back(candidate);
-    }
-    return unique;
+    // Keep an explicit device ahead of the stable automatic order.
+    std::sort(candidates.begin() + overrideCount, candidates.end());
+    return candidates;
 }
 
 AVPixelFormat chooseHardwareFormat(AVCodecContext* context, const AVPixelFormat* formats) {
@@ -317,13 +323,32 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
         ++stats.droppedFrames;
         return false;
     }
-    state->scaler = sws_getCachedContext(state->scaler, width, height,
-        static_cast<AVPixelFormat>(source->format), width, height, AV_PIX_FMT_BGRA,
-        SWS_FAST_BILINEAR | SWS_BITEXACT, nullptr, nullptr, nullptr);
-    if (state->scaler == nullptr) {
-        ++stats.errors;
-        ++stats.droppedFrames;
-        return false;
+    // When the bitstream omits its matrix, use the stream's negotiated Rec.709 default.
+    const auto space = source->colorspace == AVCOL_SPC_UNSPECIFIED
+        ? state->codecContext->colorspace : source->colorspace;
+    const int matrix = space == AVCOL_SPC_BT2020_NCL || space == AVCOL_SPC_BT2020_CL
+        ? SWS_CS_BT2020 : (space == AVCOL_SPC_BT470BG || space == AVCOL_SPC_SMPTE170M
+            ? SWS_CS_ITU601 : (space == AVCOL_SPC_SMPTE240M ? SWS_CS_SMPTE240M : SWS_CS_ITU709));
+    const int fullRange = (source->color_range == AVCOL_RANGE_UNSPECIFIED
+        ? state->codecContext->color_range : source->color_range) == AVCOL_RANGE_JPEG;
+    if (state->scaler == nullptr || width != state->scalerWidth || height != state->scalerHeight ||
+        source->format != state->scalerFormat || matrix != state->scalerMatrix || fullRange != state->scalerFullRange) {
+        state->scaler = sws_getCachedContext(state->scaler, width, height,
+            static_cast<AVPixelFormat>(source->format), width, height, AV_PIX_FMT_BGRA,
+            SWS_FAST_BILINEAR | SWS_BITEXACT, nullptr, nullptr, nullptr);
+        const int* coefficients = sws_getCoefficients(matrix);
+        if (state->scaler == nullptr || sws_setColorspaceDetails(state->scaler, coefficients, fullRange, coefficients, 1, 0, 1 << 16, 1 << 16) < 0) {
+            sws_freeContext(state->scaler);
+            state->scaler = nullptr;
+            ++stats.errors;
+            ++stats.droppedFrames;
+            return false;
+        }
+        state->scalerWidth = width;
+        state->scalerHeight = height;
+        state->scalerFormat = source->format;
+        state->scalerMatrix = matrix;
+        state->scalerFullRange = fullRange;
     }
 
     const int slot = frameSlot++ % 3;

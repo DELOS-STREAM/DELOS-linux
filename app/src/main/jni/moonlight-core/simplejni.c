@@ -13,6 +13,10 @@
 #include "controller_type.h"
 #include "controller_list.h"
 
+#ifdef DELOS_LINUX_NATIVE
+#include "linux_moonbridge.h"
+#endif
+
 JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_sendMouseMove(JNIEnv *env, jclass clazz, jshort deltaX, jshort deltaY) {
     LiSendMouseMoveEvent(deltaX, deltaY);
@@ -139,12 +143,20 @@ Java_com_limelight_nvstream_jni_MoonBridge_sendUtf8Text(JNIEnv *env, jclass claz
 
 JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_stopConnection(JNIEnv *env, jclass clazz) {
+#ifdef DELOS_LINUX_NATIVE
+    DelosLinuxStopConnection(env, NULL);
+#else
     LiStopConnection();
+#endif
 }
 
 JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_interruptConnection(JNIEnv *env, jclass clazz) {
+#ifdef DELOS_LINUX_NATIVE
+    DelosLinuxInterruptConnection(env, NULL);
+#else
     LiInterruptConnection();
+#endif
 }
 
 JNIEXPORT jstring JNICALL

@@ -81,7 +81,7 @@ class NativeMoonlightConnection(
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),
                     session.remoteInputKey, session.remoteInputIv,
-                    listener, renderer, preferHardwareDecoder,
+                    listener, renderer, preferHardwareDecoder, shutdownRequested,
                 )
                 state.set(if (result == 0) State.RUNNING else State.STOPPED)
                 log("LiStartConnection returned $result for appId=${session.app.id}")
@@ -101,11 +101,6 @@ class NativeMoonlightConnection(
     fun sendKey(keyCode: Int, down: Boolean, modifiers: Int) {
         require(keyCode in 1..0xffff && modifiers in 0..0xff)
         nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers)
-    }
-
-    fun sendMouseMove(deltaX: Int, deltaY: Int) {
-        nativeSendMouseMove(deltaX.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()),
-            deltaY.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
     }
 
     fun sendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int) {
@@ -159,12 +154,11 @@ class NativeMoonlightConnection(
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
         preferredHardwareApi: String, selectedRenderer: String, selectedRendererImplementation: String,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
-        preferHardwareDecoder: Boolean,
+        preferHardwareDecoder: Boolean, shutdownRequested: java.util.concurrent.atomic.AtomicBoolean,
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()
     private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int)
-    private external fun nativeSendMouseMove(deltaX: Int, deltaY: Int)
     private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
     private external fun nativeSendMouseButton(button: Int, action: Int)
     private external fun nativeSendMouseScroll(amount: Int)

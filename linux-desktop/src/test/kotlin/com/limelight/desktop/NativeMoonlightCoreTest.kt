@@ -5,11 +5,25 @@ import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeStreamRenderer
+import com.limelight.nvstream.jni.MoonBridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeMoonlightCoreTest {
+    @Test fun sharedMoonBridgeApiLoadsAndRejectsAnUnpreparedStart() {
+        org.junit.Assume.assumeTrue(System.getProperty("os.name") == "Linux")
+        assertTrue(NativeMoonlightCore.load())
+        assertTrue(MoonBridge.getStageName(0).isNotBlank())
+        val result = MoonBridge.startConnection(
+            "localhost", "7.1.0", null, null, 1, 1280, 720, 60, 10_000, 1392,
+            0, 0, 1, 6000, ByteArray(16), ByteArray(16), 0, 0, 0,
+        )
+        assertEquals(-2, result)
+        // No connection was claimed or opened; the static stop must be harmless.
+        MoonBridge.stopConnection()
+    }
+
     @Test fun nativeConnectionConfigurationSmokeDoesNotContactAHost() {
         val result = NativeMoonlightCore.connectionSmoke()
         assertTrue(result.contains("SERVER_INFORMATION"))

@@ -182,16 +182,16 @@ ControllerState readPrimaryController() {
     return state;
 }
 
-int sendControllerState(const ControllerState& state) {
+int sendControllerState(const ControllerState& state, uint16_t activeMask = 0x0001) {
     ++forwardedControllerEvents;
-    lastInputReturnCode = LiSendMultiControllerEvent(0, 0x0001, state.buttons,
+    lastInputReturnCode = LiSendMultiControllerEvent(0, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     if (lastInputReturnCode == 0) ++acceptedControllerEvents;
     else {
         ++failedControllerEvents;
-        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x0001 result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
+        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x%04x result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
-            streamSessionId.c_str(), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
+            streamSessionId.c_str(), static_cast<unsigned>(activeMask), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
             state.leftX, state.leftY, state.rightX, state.rightY);
     }
     return lastInputReturnCode;
@@ -266,10 +266,11 @@ void closeController(SDL_JoystickID which) {
     for (auto it = controllers.begin(); it != controllers.end();) {
         SDL_GameController* controller = *it;
         if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == which) {
-            if (streamForwarding && which == registeredControllerInstance && previousControllerStateValid) {
+            // The host must see the pad's last state as released and the pad gone (mask 0).
+            if (streamForwarding && which == registeredControllerInstance) {
                 const ControllerState released{};
                 recordCapturedState(released);
-                sendControllerState(released);
+                sendControllerState(released, 0);
                 previousControllerStateValid = false;
                 registeredControllerInstance = -1;
             }
@@ -311,6 +312,7 @@ void drainPadEvents() {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
     joystickRecordsLeft = JOYSTICK_RECORDS;
@@ -323,6 +325,9 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     std::lock_guard<std::mutex> guard(sdlMutex);
     openControllers();
     SDL_PumpEvents();
+    // DELOS uses its window's own keyboard and mouse events; drop SDL's copies so the queue
+    // never fills up and hides pad events.
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
     drainPadEvents();
     // SDL emits axis-motion events only when the value changes. Sample the
     // controller state every poll so a held stick keeps repeating (the

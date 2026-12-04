@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <jni.h>
-#include "Limelight.h"
+#include "linux_moonbridge.h"
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
 #include "egl_dma_buf_renderer.h"
@@ -32,6 +32,12 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#if defined(__aarch64__)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+#include <unistd.h>
+
 namespace {
 JavaVM* g_vm = nullptr;
 jobject g_listener = nullptr;
@@ -40,6 +46,13 @@ jobject g_owner = nullptr;
 bool g_is_connected = false;
 std::atomic<bool> g_cancel_requested{false};
 std::mutex g_refs_mutex;
+// Serialize native start/stop across owners. Callback refs stay installed
+// until common-c has stopped and joined its callback threads.
+std::mutex g_lifecycle_mutex;
+bool g_core_started = false;
+thread_local bool g_prepared_start = false;
+bool g_host_terminated = false;
+std::vector<uint8_t> g_decode_buffer;
 jmethodID g_stage_starting = nullptr;
 jmethodID g_stage_complete = nullptr;
 jmethodID g_stage_failed = nullptr;
@@ -130,33 +143,38 @@ void releaseForwardedInput() {
     g_pressed_mouse_buttons.clear();
 }
 
-void secureClear(char* data, size_t length) {
-    volatile unsigned char* cursor = reinterpret_cast<volatile unsigned char*>(data);
-    while (length-- != 0) *cursor++ = 0;
-}
-
 int streamEncryptionFlags() {
+    if (sysconf(_SC_NPROCESSORS_ONLN) <= 2) return ENCFLG_AUDIO;
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_cpu_init();
     if (__builtin_cpu_supports("aes")) return ENCFLG_ALL;
+#elif defined(__aarch64__)
+    if ((getauxval(AT_HWCAP) & HWCAP_AES) != 0) return ENCFLG_ALL;
 #endif
     return ENCFLG_AUDIO;
 }
 
-JNIEnv* callbackEnv(bool& detach) {
-    detach = false;
+struct NativeThreadAttachment {
+    JavaVM* vm = nullptr;
+    ~NativeThreadAttachment() { if (vm != nullptr) vm->DetachCurrentThread(); }
+};
+
+JNIEnv* callbackEnv() {
     if (g_vm == nullptr) return nullptr;
     JNIEnv* env = nullptr;
-    jint result = g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    const jint result = g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
     if (result == JNI_OK) return env;
-    if (result != JNI_EDETACHED || g_vm->AttachCurrentThread(reinterpret_cast<void**>(&env), nullptr) != JNI_OK) return nullptr;
-    detach = true;
+    if (result != JNI_EDETACHED || g_vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), nullptr) != JNI_OK) {
+        return nullptr;
+    }
+    // Only the native threads we attached are detached here, once at thread exit.
+    thread_local NativeThreadAttachment attachment;
+    attachment.vm = g_vm;
     return env;
 }
 
-void finishCallback(JNIEnv* env, bool detach) {
-    if (env != nullptr && env->ExceptionCheck()) env->ExceptionClear();
-    if (detach) g_vm->DetachCurrentThread();
+void finishCallback(JNIEnv* env) {
+    if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
 bool submitEglFrame(const AVFrame* frame) {
@@ -167,11 +185,10 @@ bool submitEglFrame(const AVFrame* frame) {
 
 void listenerVoid(jmethodID method, jint value) {
     if (g_listener == nullptr || method == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, method, value);
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 
 void cbStageStarting(int stage) {
@@ -181,19 +198,34 @@ void cbStageStarting(int stage) {
 void cbStageComplete(int stage) { listenerVoid(g_stage_complete, stage); }
 void cbConnectionStarted() {
     if (g_listener == nullptr || g_connection_started == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_connection_started);
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 void cbConnectionTerminated(int error) {
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    jobject listener = nullptr;
+    jmethodID terminated = nullptr;
     {
+        // Common-c dispatches termination on a detached thread. Pin the
+        // listener before stop can release its global references.
+        std::lock_guard<std::mutex> refs(g_refs_mutex);
+        if (g_listener != nullptr) {
+            listener = env->NewLocalRef(g_listener);
+            terminated = g_connection_terminated;
+        }
         std::lock_guard<std::mutex> guard(g_input_mutex);
         if (g_is_connected) releaseForwardedInput();
         g_is_connected = false;
+        g_host_terminated = true;
     }
-    listenerVoid(g_connection_terminated, error);
+    if (listener != nullptr) {
+        env->CallVoidMethod(listener, terminated, error);
+        env->DeleteLocalRef(listener);
+    }
+    finishCallback(env);
 }
 // Keep only this non-sensitive Moonlight diagnostic. Forwarding every upstream
 // debug line can expose RTSP/session URLs, while this specific line explains
@@ -214,27 +246,24 @@ void cbLogMessage(const char* format, ...) {
 void cbStatusUpdate(int status) { listenerVoid(g_status_update, status); }
 void cbRumble(unsigned short controller, unsigned short low, unsigned short high) {
     if (g_listener == nullptr || g_rumble == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_rumble, static_cast<jint>(controller), static_cast<jint>(low), static_cast<jint>(high));
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 void cbRumbleTriggers(uint16_t controller, uint16_t left, uint16_t right) {
     if (g_listener == nullptr || g_rumble_triggers == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_rumble_triggers, static_cast<jint>(controller), static_cast<jint>(left), static_cast<jint>(right));
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 void cbStageFailed(int stage, int error) {
     if (g_listener == nullptr || g_stage_failed == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_stage_failed, stage, error);
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 
 bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
@@ -244,8 +273,7 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
         return true;
     }
     if (g_renderer == nullptr || g_video_setup == nullptr) return false;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
     auto buffers = static_cast<jlongArray>(env->CallObjectMethod(g_renderer, g_video_setup, g_video_format, width, height, g_video_rate));
     bool failed = env->ExceptionCheck();
@@ -263,7 +291,7 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
         }
     }
     if (buffers != nullptr) env->DeleteLocalRef(buffers);
-    finishCallback(env, detach);
+    finishCallback(env);
     if (!accepted || failed) return false;
     surface = g_video_surface;
     return true;
@@ -281,13 +309,12 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
         }
     }
     if (g_renderer == nullptr || g_video_present == nullptr) return false;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
     const jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_present, slot, width, height, frameNumber,
                         static_cast<jlong>(pts), hdr ? JNI_TRUE : JNI_FALSE, colorSpace);
     const bool delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
-    finishCallback(env, detach);
+    finishCallback(env);
     if (delivered || nativeAccepted) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
     else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
     return delivered;
@@ -298,13 +325,12 @@ void reportDecoderStatusIfChanged() {
     const std::string& current = g_video_decoder->backendName();
     if (current == g_last_reported_decoder_status) return;
     g_last_reported_decoder_status = current;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     jstring status = env->NewStringUTF(current.c_str());
     if (status != nullptr) env->CallVoidMethod(g_renderer, g_video_decoder_status, status);
     if (status != nullptr) env->DeleteLocalRef(status);
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 
 int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
@@ -350,11 +376,10 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
 }
 void rendererVoid(jmethodID method) {
     if (g_renderer == nullptr || method == nullptr) return;
-    bool detach;
-    JNIEnv* env = callbackEnv(detach);
+    JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_renderer, method);
-    finishCallback(env, detach);
+    finishCallback(env);
 }
 void cbVideoStart() {
     std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
@@ -395,24 +420,18 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
         g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
     }
-    int result;
-    if (unit->bufferList != nullptr && unit->bufferList->next == nullptr && unit->bufferList->data != nullptr &&
-        unit->bufferList->length == unit->fullLength) {
-        result = g_video_decoder->submit(reinterpret_cast<const uint8_t*>(unit->bufferList->data),
-            static_cast<size_t>(unit->fullLength), unit->frameNumber, unit->frameType,
-            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
-    } else {
-        std::vector<uint8_t> bytes(static_cast<size_t>(unit->fullLength));
-        size_t copied = 0;
-        for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
-            if (entry->data == nullptr || entry->length <= 0 || copied + static_cast<size_t>(entry->length) > bytes.size()) return DR_NEED_IDR;
-            std::memcpy(bytes.data() + copied, entry->data, static_cast<size_t>(entry->length));
-            copied += static_cast<size_t>(entry->length);
-        }
-        if (copied != bytes.size()) return DR_NEED_IDR;
-        result = g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
-            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    const auto length = static_cast<size_t>(unit->fullLength);
+    g_decode_buffer.resize(length + AV_INPUT_BUFFER_PADDING_SIZE);
+    size_t copied = 0;
+    for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
+        if (entry->data == nullptr || entry->length <= 0 || static_cast<size_t>(entry->length) > length - copied) return DR_NEED_IDR;
+        std::memcpy(g_decode_buffer.data() + copied, entry->data, static_cast<size_t>(entry->length));
+        copied += static_cast<size_t>(entry->length);
     }
+    if (copied != length) return DR_NEED_IDR;
+    std::memset(g_decode_buffer.data() + length, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    const int result = g_video_decoder->submit(g_decode_buffer.data(), length, unit->frameNumber, unit->frameType,
+        static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
     reportDecoderStatusIfChanged();
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
@@ -462,6 +481,8 @@ void cbAudioSubmit(char* data, int length) {
     std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
     if (g_audio_renderer == nullptr) return;
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
+    // Keep the playout queue bounded like Android's audio renderer.
+    if (LiGetPendingAudioDuration() > 40) return;
     g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);
 }
 
@@ -488,7 +509,6 @@ void releaseRefs(JNIEnv* env) {
     g_listener = nullptr;
     g_renderer = nullptr;
     g_owner = nullptr;
-    g_is_connected = false;
     g_cancel_requested.store(false);
 }
 
@@ -566,6 +586,24 @@ jstring smokeDescription(JNIEnv* env) {
 }
 } // namespace
 
+extern "C" int DelosLinuxStartConnection(PSERVER_INFORMATION server, PSTREAM_CONFIGURATION stream, int videoCapabilities) {
+    if (!g_prepared_start) return -2;
+    stream->encryptionFlags = streamEncryptionFlags();
+    videoCallbacks.capabilities = videoCapabilities;
+    return LiStartConnection(server, stream, &connectionCallbacks, &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv* env, jclass) {
+    // Platform callbacks use the VM registered when the host loaded the library.
+    JavaVM* vm = nullptr;
+    if (env->GetJavaVM(&vm) != JNI_OK || vm != g_vm) {
+        if (jclass error = env->FindClass("java/lang/IllegalStateException")) {
+            env->ThrowNew(error, "MoonBridge native connection library is not initialized");
+        }
+    }
+}
+
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) { g_vm = vm; return JNI_VERSION_1_6; }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -584,6 +622,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeConnectionSmoke(JNIEnv* env, jobject) { return smokeDescription(env); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNIEnv* env, jobject owner, jobject listener, jobject renderer) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (!installRefs(env, owner, listener, renderer)) return JNI_FALSE;
     cbStageStarting(STAGE_RTSP_HANDSHAKE);
     cbStageComplete(STAGE_RTSP_HANDSHAKE);
@@ -606,7 +645,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     if (sample == nullptr) return nullptr;
     const jsize length = env->GetArrayLength(sample);
     if (length <= 0 || length > 32 * 1024 * 1024) return nullptr;
-    std::vector<uint8_t> compressed(static_cast<size_t>(length));
+    std::vector<uint8_t> compressed(static_cast<size_t>(length) + AV_INPUT_BUFFER_PADDING_SIZE);
     env->GetByteArrayRegion(sample, 0, length, reinterpret_cast<jbyte*>(compressed.data()));
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
@@ -669,17 +708,23 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     }
     int frameNumber = 0;
     size_t offset = 0;
-    while (offset < compressed.size()) {
+    std::vector<uint8_t> packet;
+    const auto submitParsed = [&](const uint8_t* data, int bytes) {
+        packet.resize(static_cast<size_t>(bytes) + AV_INPUT_BUFFER_PADDING_SIZE);
+        std::memcpy(packet.data(), data, bytes);
+        std::memset(packet.data() + bytes, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+        ++frameNumber;
+        return decoder.submit(packet.data(), static_cast<size_t>(bytes), frameNumber, static_cast<int>(FRAME_TYPE_IDR),
+                              static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709);
+    };
+    while (offset < static_cast<size_t>(length)) {
         uint8_t* parsed = nullptr;
         int parsedLength = 0;
         const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength,
-            compressed.data() + offset, static_cast<int>(compressed.size() - offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            compressed.data() + offset, length - static_cast<int>(offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
         if (consumed < 0) break;
         offset += static_cast<size_t>(consumed);
-        if (parsedLength > 0) {
-            if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
-                               static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
-        }
+        if (parsedLength > 0 && submitParsed(parsed, parsedLength) == DR_NEED_IDR) break;
         if (consumed == 0 && parsedLength == 0) break;
     }
     for (;;) {
@@ -688,8 +733,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
         const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength, nullptr, 0,
                                                AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
         if (consumed < 0 || parsedLength == 0) break;
-        if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
-                           static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
+        if (submitParsed(parsed, parsedLength) == DR_NEED_IDR) break;
     }
     av_parser_close(parser);
     avcodec_free_context(&parserContext);
@@ -733,37 +777,38 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     jint supportedFormats, jint refreshRate, jstring preferredHardwareApi, jstring selectedRenderer,
     jstring selectedRendererImplementation,
     jbyteArray inputKey, jbyteArray inputIv,
-    jobject listener, jobject renderer, jboolean preferHardwareDecoder) {
+    jobject listener, jobject renderer, jboolean preferHardwareDecoder, jobject shutdownRequested) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
         width < 640 || height < 360 || width > 8192 || height > 8192 || (width & 1) || (height & 1) ||
         fps < 30 || fps > 240 || bitrate < 1000 || packetSize < 16 || supportedFormats == 0) {
-        g_cancel_requested.store(false);
         return -1;
     }
     if (!installRefs(env, owner, listener, renderer)) return -2;
-    if (g_cancel_requested.exchange(false)) {
+    {
+        std::lock_guard<std::mutex> input(g_input_mutex);
+        g_host_terminated = false;
+    }
+    // Close may have raced the handshake before this owner installed its refs.
+    // Read that owner's flag after installation; later closes see the installed owner.
+    jclass cancellationClass = env->GetObjectClass(shutdownRequested);
+    jmethodID isCancelled = cancellationClass == nullptr ? nullptr : env->GetMethodID(cancellationClass, "get", "()Z");
+    const bool cancelled = isCancelled != nullptr && env->CallBooleanMethod(shutdownRequested, isCancelled);
+    if (cancellationClass != nullptr) env->DeleteLocalRef(cancellationClass);
+    if (isCancelled == nullptr || env->ExceptionCheck() || cancelled) {
         releaseRefs(env);
         return -5;
     }
 
     const char* session = env->GetStringUTFChars(sessionId, nullptr);
-    const char* host = env->GetStringUTFChars(address, nullptr);
-    const char* version = env->GetStringUTFChars(appVersion, nullptr);
-    const char* gfe = gfeVersion == nullptr ? nullptr : env->GetStringUTFChars(gfeVersion, nullptr);
-    const char* rtsp = sessionUrl == nullptr ? nullptr : env->GetStringUTFChars(sessionUrl, nullptr);
     const char* selectedApi = preferredHardwareApi == nullptr ? nullptr : env->GetStringUTFChars(preferredHardwareApi, nullptr);
     const char* rendererChoice = selectedRenderer == nullptr ? nullptr : env->GetStringUTFChars(selectedRenderer, nullptr);
     const char* rendererImplementation = selectedRendererImplementation == nullptr ? nullptr : env->GetStringUTFChars(selectedRendererImplementation, nullptr);
-    if (session == nullptr || host == nullptr || version == nullptr || (gfeVersion != nullptr && gfe == nullptr) ||
-        (sessionUrl != nullptr && rtsp == nullptr) || (preferredHardwareApi != nullptr && selectedApi == nullptr) ||
+    if (session == nullptr || (preferredHardwareApi != nullptr && selectedApi == nullptr) ||
         (selectedRenderer != nullptr && rendererChoice == nullptr) ||
         (selectedRendererImplementation != nullptr && rendererImplementation == nullptr)) {
         if (session) env->ReleaseStringUTFChars(sessionId, session);
-        if (host) env->ReleaseStringUTFChars(address, host);
-        if (version) env->ReleaseStringUTFChars(appVersion, version);
-        if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
-        if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
         if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
         if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
         if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
@@ -784,44 +829,19 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         g_video_presentation.c_str(), presentation != nullptr ? "user-override" : "capability-engine");
     env->ReleaseStringUTFChars(sessionId, session);
 
-    SERVER_INFORMATION server{};
-    STREAM_CONFIGURATION stream{};
-    LiInitializeServerInformation(&server);
-    LiInitializeStreamConfiguration(&stream);
-    server.address = host;
-    server.serverInfoAppVersion = version;
-    server.serverInfoGfeVersion = gfe;
-    server.rtspSessionUrl = rtsp;
-    server.serverCodecModeSupport = codecSupport;
-    stream.width = width;
-    stream.height = height;
-    stream.fps = fps;
-    stream.bitrate = bitrate;
-    stream.packetSize = packetSize;
-    stream.streamingRemotely = STREAM_CFG_AUTO;
-    stream.audioConfiguration = audioConfiguration;
-    stream.supportedVideoFormats = supportedFormats;
-    stream.clientRefreshRateX100 = refreshRate;
-    stream.colorSpace = COLORSPACE_REC_709;
-    stream.colorRange = COLOR_RANGE_LIMITED;
-    stream.encryptionFlags = streamEncryptionFlags();
     g_prefer_hardware_decoder = preferHardwareDecoder == JNI_TRUE;
-    env->GetByteArrayRegion(inputKey, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesKey));
-    env->GetByteArrayRegion(inputIv, 0, 16, reinterpret_cast<jbyte*>(stream.remoteInputAesIv));
-
-    videoCallbacks.capabilities = 0;
-    int result = env->ExceptionCheck() ? -4 : LiStartConnection(&server, &stream, &connectionCallbacks, &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
+    g_prepared_start = true;
+    const int result = Java_com_limelight_nvstream_jni_MoonBridge_startConnection(
+        env, nullptr, address, appVersion, gfeVersion, sessionUrl, codecSupport,
+        width, height, fps, bitrate, packetSize, STREAM_CFG_AUTO, audioConfiguration,
+        supportedFormats, refreshRate, inputKey, inputIv, 0, COLORSPACE_REC_709, COLOR_RANGE_LIMITED);
+    g_prepared_start = false;
     if (env->ExceptionCheck()) env->ExceptionClear();
-    secureClear(stream.remoteInputAesKey, sizeof(stream.remoteInputAesKey));
-    secureClear(stream.remoteInputAesIv, sizeof(stream.remoteInputAesIv));
-    if (host) env->ReleaseStringUTFChars(address, host);
-    if (version) env->ReleaseStringUTFChars(appVersion, version);
-    if (gfe) env->ReleaseStringUTFChars(gfeVersion, gfe);
-    if (rtsp) env->ReleaseStringUTFChars(sessionUrl, rtsp);
     if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
     if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
     if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
-    { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = result == 0; }
+    g_core_started = result == 0;
+    { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = g_core_started && !g_host_terminated; }
     if (result != 0) {
         cbVideoCleanup();
         cbAudioCleanup();
@@ -968,33 +988,44 @@ Java_com_limelight_desktop_nativeapi_NativeGraphicsProbe_nativeBenchmark(
     return env->NewStringUTF(result.c_str());
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeInterrupt(JNIEnv* env, jobject owner) {
+extern "C" void DelosLinuxInterruptConnection(JNIEnv* env, jobject owner) {
     std::lock_guard<std::mutex> guard(g_refs_mutex);
-    if (g_owner == nullptr || env->IsSameObject(g_owner, owner)) {
+    if (g_owner != nullptr && (owner == nullptr || env->IsSameObject(g_owner, owner))) {
         g_cancel_requested.store(true);
         LiInterruptConnection();
     }
 }
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv* env, jobject owner) {
+
+extern "C" void DelosLinuxStopConnection(JNIEnv* env, jobject owner) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     {
         std::lock_guard<std::mutex> guard(g_refs_mutex);
-        if (g_owner == nullptr || !env->IsSameObject(g_owner, owner)) return;
+        if (g_owner == nullptr || (owner != nullptr && !env->IsSameObject(g_owner, owner))) return;
     }
-    bool stopConnection = false;
     {
         std::lock_guard<std::mutex> guard(g_input_mutex);
         if (g_is_connected) {
             releaseForwardedInput();
             g_is_connected = false;
-            stopConnection = true;
         }
     }
-    if (stopConnection) LiStopConnection();
+    if (g_core_started) {
+        LiStopConnection();
+        g_core_started = false;
+    }
     cbVideoCleanup();
     cbAudioCleanup();
     releaseRefs(env);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeInterrupt(JNIEnv* env, jobject owner) {
+    DelosLinuxInterruptConnection(env, owner);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv* env, jobject owner) {
+    DelosLinuxStopConnection(env, owner);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -1010,13 +1041,6 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKey(JNI
             if (it->first == key.first) it = g_pressed_keys.erase(it); else ++it;
         }
     }
-}
-
-extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseMove(JNIEnv*, jobject, jint deltaX, jint deltaY) {
-    std::lock_guard<std::mutex> guard(g_input_mutex);
-    if (g_is_connected) LiSendMouseMoveAsMousePositionEvent(static_cast<short>(std::clamp(deltaX, -32768, 32767)),
-        static_cast<short>(std::clamp(deltaY, -32768, 32767)), 65535, 65535);
 }
 
 extern "C" JNIEXPORT void JNICALL
