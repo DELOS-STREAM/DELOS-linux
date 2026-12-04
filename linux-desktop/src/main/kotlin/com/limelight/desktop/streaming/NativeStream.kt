@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import com.limelight.DelosStreamActivity
+import com.limelight.R
+import com.limelight.binding.video.LatencyStages
+import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.NativeConnectionListener
+import com.limelight.desktop.nativeapi.NativeMoonlightConnection
+import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.protocol.LinuxClientIdentity
+import com.limelight.desktop.protocol.LinuxGameStreamTransport
+import com.limelight.desktop.protocol.LinuxStreamRequest
+import com.limelight.desktop.protocol.SelectedApplication
+import com.limelight.diag.DiagLog
+import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.DelosToastOverlay
+import com.limelight.shell.ResultText
+import com.limelight.shell.StreamExit
+import com.limelight.shell.StreamLoader
+import com.limelight.shell.StreamMenu
+import com.limelight.shell.StreamOutcome
+import com.limelight.shell.StreamResultKind
+import com.limelight.shell.StreamSession
+import com.limelight.shell.StreamStats
+import com.limelight.shell.StreamStatsPanel
+import com.limelight.shell.StreamSurface
+import com.limelight.shell.describeStreamFailure
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.platform.StreamBitmap
+import com.limelight.shell.platform.StreamRect
+import com.limelight.utils.DelosToast
+import com.limelight.utils.ToastKind
+import kotlin.math.roundToInt
+
+/**
+ * A stream through the in-process engine (DELOS_STREAM_ENGINE=native): DELOS for Linux's DelosStreamActivity. The shell's window shows
+ * it ([StreamScreen]): the decoded video and, over it, the shell's own stream interface (the loader, the stream menu, the statistics,
+ * the toasts and the exit portal). It starts the game over pinned HTTPS like the worker's preflight, connects through the shared
+ * MoonBridge core ([NativeMoonlightConnection]) and ends once, through [StreamOutcome], as Android's activity does: a failed start or
+ * a lost connection with the result overlay, the PC closing the game with a toast, the player's Disconnect, Quit game or Cancel
+ * without one. Every end stops the connection ([NativeMoonlightConnection.close] always runs LiStopConnection after a start).
+ *
+ * [onEnded] runs on the UI thread once the stream is over: the host takes the stream off the window and shows the shell.
+ */
+internal class NativeStream(
+    /** The app (the shell's context): the toasts that outlive the stream are its. */
+    private val app: Context,
+    intent: Intent,
+    private val onEnded: (NativeStream) -> Unit,
+) : StreamSession(app, intent), NativeConnectionListener {
+    override val prefConfig: PreferenceConfiguration by lazy { PreferenceConfiguration.readPreferences(this) }
+
+    /** The decoder's frames; the window draws them ([StreamVideo]). */
+    val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION)
+
+    /** The window's keys, pointer and pads while the stream runs. */
+    val input = StreamInput(this)
+
+    /** The stream menu; null until the stream has started its interface ([start]). */
+    var menu: StreamMenu? = null
+        private set
+
+    private val lock = Any()
+    private var connection: NativeMoonlightConnection? = null
+    private var transport: LinuxGameStreamTransport? = null
+    @Volatile private var finishing = false
+    @Volatile private var connecting = false
+    @Volatile private var connectedFlag = false
+    @Volatile private var quitOnStop = false
+    /** A result (or a cancel) has been decided: later failures of the same stream show nothing (Android's endedWithResult). UI thread. */
+    private var endedWithResult = false
+    @Volatile private var loader: StreamLoader? = null
+    private var stats: StreamStatsPanel? = null
+    private var poorConnection = false
+    private val statsWindow = StatsWindow()
+
+    override val isFinishing: Boolean get() = finishing
+    override val connected: Boolean get() = connectedFlag
+
+    /** The connection while it runs, for the input paths. */
+    val liveConnection: NativeMoonlightConnection? get() = if (connectedFlag && !finishing) connection else null
+
+    /** Shows the stream's interface and starts the stream (DelosStreamActivity.onCreate). UI thread. */
+    fun start() {
+        DelosToastOverlay.attach(this)
+        loader = StreamLoader.show(this, prefConfig)
+        stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite).also { it.visible = prefConfig.enablePerfOverlay }
+        menu = StreamMenu(this)
+        Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
+    }
+
+    /** Prepares the session over pinned HTTPS and runs the native connection's handshake. Stream thread. */
+    private fun connect() {
+        try {
+            val target = LinuxStreamLauncher.Target.from(intent)
+            val request = streamRequest(prefConfig)
+            loader?.setMessage(target.appName)
+            val host = target.host
+            val transport = LinuxGameStreamTransport(
+                host.addresses.first(), host.port, LinuxClientIdentity(filesDir.toPath()),
+                pinnedServerCertificate = target.certificate, initialHttpsPort = host.httpsPort,
+            )
+            synchronized(lock) {
+                if (finishing) { transport.close(); return }
+                this.transport = transport
+            }
+            val serverInfo = transport.serverInfo()
+            check(transport.extractXmlString(serverInfo, "PairStatus", true) == "1") {
+                "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
+            }
+            val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
+            val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
+            // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
+            val session = transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
+                LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
+            DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName} with the in-process engine: " + // l10n-ignore
+                "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
+            val started = NativeMoonlightConnection(
+                session, request, supportedVideoFormats(prefConfig), preferHardwareDecoder = true,
+                selectedPresentation = PRESENTATION, listener = this, renderer = renderer,
+            )
+            synchronized(lock) {
+                if (finishing) { started.close("the stream ended before it connected"); return }
+                connection = started
+                connecting = true
+            }
+            val result = try { started.startBlocking(host.addresses.first()) } finally { connecting = false }
+            if (result != 0) runOnUiThread { failToStart(null, result, null) }
+        } catch (failure: Exception) {
+            DiagLog.e("Stream", "The stream did not start", failure) // l10n-ignore
+            runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
+        }
+    }
+
+    /** The start failed with no result shown yet: the result overlay says so. UI thread. */
+    private fun failToStart(stage: String?, errorCode: Int, details: String?) {
+        if (endedWithResult || finishing) return
+        endedWithResult = true
+        val res = resources
+        val text = if (details != null) ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_connecting), details)
+            else describeStreamFailure(res, stage, errorCode, null, false, stage?.contains("video", ignoreCase = true) == true)
+        StreamOutcome.failed(this, StreamResultKind.FAILED_TO_START, text)
+    }
+
+    // NativeConnectionListener: common-c's threads
+
+    override fun onStageStarting(stage: Int) {
+        loader?.setMessage(getString(R.string.conn_starting) + " " + NativeMoonlightCore.stageName(stage))
+    }
+
+    override fun onStageComplete(stage: Int) = Unit
+
+    override fun onStageFailed(stage: Int, errorCode: Int) {
+        val name = NativeMoonlightCore.stageName(stage)
+        val portFlags = MoonBridge.getPortFlagsFromStage(stage)
+        val ports = if (portFlags != 0) MoonBridge.stringifyPortFlags(portFlags, "\n") else null
+        DiagLog.e("Stream", "$name failed: $errorCode") // l10n-ignore
+        runOnUiThread {
+            if (endedWithResult || finishing) return@runOnUiThread
+            endedWithResult = true
+            StreamOutcome.failed(this, StreamResultKind.FAILED_TO_START,
+                describeStreamFailure(resources, name, errorCode, ports, false, name.contains("video", ignoreCase = true)))
+        }
+    }
+
+    override fun onConnectionStarted() {
+        connectedFlag = true
+        DiagLog.i("Stream", "Connection started") // l10n-ignore
+        runOnUiThread {
+            if (finishing) return@runOnUiThread
+            loader?.dismiss()
+            input.connectionStarted(connection?.sessionId.orEmpty())
+        }
+    }
+
+    override fun onConnectionTerminated(errorCode: Int) {
+        val portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
+        runOnUiThread {
+            if (endedWithResult || finishing) return@runOnUiThread
+            endedWithResult = true
+            DiagLog.e("Stream", "Connection terminated: $errorCode") // l10n-ignore
+            // An unexpected end shows the result overlay, the PC ending the session normally a toast (docs/GUI.md, "Stream exits")
+            if (errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION) {
+                val ports = if (portFlags != 0) MoonBridge.stringifyPortFlags(portFlags, "\n") else null
+                StreamOutcome.failed(this, StreamResultKind.CONNECTION_LOST, describeStreamFailure(resources, null, errorCode, ports, false, false))
+            } else {
+                StreamOutcome.hostClosed(this)
+            }
+        }
+    }
+
+    override fun onStatusUpdate(status: Int) {
+        DiagLog.i("Stream", "Connection quality: " + if (status == MoonBridge.CONN_STATUS_POOR) "poor" else "okay") // l10n-ignore
+        runOnUiThread {
+            if (prefConfig.disableWarnings || finishing) return@runOnUiThread
+            val poor = status == MoonBridge.CONN_STATUS_POOR
+            if (poor && !poorConnection) {
+                DelosToast.show(this, getString(if (prefConfig.bitrate > 5000) R.string.slow_connection_msg else R.string.poor_connection_msg),
+                    DelosToast.LONG, ToastKind.WARNING)
+            }
+            poorConnection = poor
+        }
+    }
+
+    override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
+        if (!prefConfig.enableRumble) return
+        val percent = prefConfig.controllerRumbleIntensity
+        SdlController.rumble(lowFrequency * percent / 100, highFrequency * percent / 100, RUMBLE_MS)
+    }
+
+    override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) {
+        if (!prefConfig.enableRumble) return
+        val percent = prefConfig.controllerRumbleIntensity
+        SdlController.rumbleTriggers(left * percent / 100, right * percent / 100, RUMBLE_MS)
+    }
+
+    // The end of the stream
+
+    /**
+     * Ends the stream's part of the window (Activity.finish): input stops, the connection stops on its own thread and the host shows
+     * the shell. Every way out comes here once.
+     */
+    override fun finish() {
+        val stopping: NativeMoonlightConnection?
+        val openTransport: LinuxGameStreamTransport?
+        synchronized(lock) {
+            if (finishing) return
+            finishing = true
+            stopping = connection
+            openTransport = transport
+            connection = null
+            transport = null
+        }
+        connectedFlag = false
+        input.stop()
+        val quit = quitOnStop
+        val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
+        val session = this
+        // Stop does network I/O for a few hundred ms (NvConnection.stop on Android's stop thread): off the UI thread
+        Thread({
+            try {
+                stopping?.close("the stream ended")
+                if (quit && openTransport != null) quitGame(openTransport, appName)
+            } finally {
+                StreamExit.quitting = false
+                runCatching { openTransport?.close() }
+            }
+        }, "DELOS stream stop").apply { isDaemon = true }.start()
+        runOnUiThread {
+            menu?.release()
+            menu = null
+            loader = null
+            stats = null
+            DelosToastOverlay.detach(session)
+            onEnded(session)
+        }
+    }
+
+    /**
+     * Quit game after the stop: the PC keeps tearing the stream down for a while and refuses the quit until then, so it is asked again
+     * (DelosStreamActivity's stop thread: 12 attempts, 1 s then 1.5 s apart); the result is a toast of the app, as there.
+     */
+    private fun quitGame(transport: LinuxGameStreamTransport, appName: String) {
+        var failure: String? = null
+        var quit = false
+        var attempt = 0
+        while (attempt < QUIT_ATTEMPTS && !quit) {
+            Thread.sleep(if (attempt == 0) 1000L else 1500L)
+            try {
+                transport.quitGame()
+                quit = true
+                failure = null
+            } catch (e: Exception) {
+                failure = e.message
+            }
+            attempt++
+        }
+        val message = if (quit) getString(R.string.applist_quit_success) + " " + appName
+            else failure?.takeIf { it.isNotEmpty() } ?: getString(R.string.stream_quit_failed, appName)
+        java.awt.EventQueue.invokeLater { DelosToast.show(app, message, DelosToast.LONG, if (quit) ToastKind.SUCCESS else ToastKind.ERROR) }
+    }
+
+    /** The menu's Disconnect, after its exit portal has brought the shell back: the game keeps running on the PC. */
+    override fun disconnect() = finish()
+
+    /** The menu's Quit game, after its exit portal: the game is quit once the stream has stopped. */
+    override fun quitWithoutAsking() {
+        quitOnStop = true
+        StreamExit.quitting = true
+        finish()
+    }
+
+    /** Ctrl+Alt+Shift+Q (StreamKeyHandler's quit, Activity.finish on Android): back to the shell at once, the game keeps running. */
+    fun quitShortcut() {
+        if (finishing) return
+        startActivity(StreamOutcome.homeIntent(this))
+        finish()
+    }
+
+    override fun blockInput() = input.block()
+
+    override fun setRuntimeBitrate(kbps: Int): Int {
+        val open = synchronized(lock) { transport } ?: throw IllegalStateException("The stream is not connected")
+        return open.setRuntimeBitrate(kbps)
+    }
+
+    // The loader
+
+    override val surfaceController: StreamSurface = object : StreamSurface {
+        override val isLaunchFrameReady: Boolean get() = renderer.hasDrawnFrame
+        // The arrival effect is Android's GPU pass over the decoder's output: the loader opens without it here
+        override val isLaunchArrivalReady: Boolean get() = false
+        override val isLaunchArrivalComplete: Boolean get() = false
+        override val launchArrivalError: String get() = "The launch arrival effect is not available on DELOS for Linux" // l10n-ignore
+        override fun setLaunchArrivalProgress(progress: Float) = Unit
+        override fun reportLaunchArrivalError(error: String) = Unit
+    }
+
+    override val launchStreamParameters: String
+        get() {
+            val frame = renderer.frame.value
+            return StreamLoader.parameters(resources, prefConfig, renderer.videoFormat, frame?.width ?: prefConfig.width, frame?.height ?: prefConfig.height)
+        }
+
+    override val isLoaderCancellable: Boolean get() = loader?.cancellable == true && !endedWithResult
+
+    /** Ends only this client's attempt in any phase of the loader; the game on the PC keeps running. UI thread. */
+    override fun cancelLoader() {
+        val current = loader ?: return
+        if (!isLoaderCancellable || !current.requestCancel()) return
+        endedWithResult = true
+        blockInput()
+        StreamOutcome.cancelled(this)
+    }
+
+    override fun onStreamLoaderGone() {
+        loader = null
+    }
+
+    // The stream menu
+
+    override fun toggleHUD() {
+        val panel = stats ?: return
+        // The stream menu's Overlay goes round full → compact → off (DelosStreamActivity.toggleHUD)
+        if (!prefConfig.enablePerfOverlay) {
+            prefConfig.enablePerfOverlay = true
+            prefConfig.enablePerfOverlayLite = false
+        } else if (!prefConfig.enablePerfOverlayLite) {
+            prefConfig.enablePerfOverlayLite = true
+        } else {
+            prefConfig.enablePerfOverlay = false
+        }
+        panel.setCompact(prefConfig.enablePerfOverlayLite)
+        panel.visible = prefConfig.enablePerfOverlay
+        com.limelight.shell.settings.MenuSaveRule.save(this, linkedMapOf<String, Any>(
+            "checkbox_enable_perf_overlay" to prefConfig.enablePerfOverlay,
+            "checkbox_enable_perf_overlay_lite" to prefConfig.enablePerfOverlayLite,
+        ))
+    }
+
+    /** A desktop has its own keyboard: there is no on-screen keyboard to show (the menu hides the tile where it can). */
+    override fun toggleKeyboard() = Unit
+
+    /** Screenshots are not wired on Linux yet: the menu reports the failure with its usual toast. */
+    override fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit) = onResult(false)
+
+    override fun sendClipboard(force: Boolean): Boolean = false
+    override fun getClipboard(delay: Int): Boolean = false
+
+    override fun sendKeys(keys: ShortArray) {
+        val live = liveConnection ?: return
+        for (key in keys) live.sendKey(key.toInt() and 0xFFFF, true, 0)
+        for (key in keys.reversedArray()) live.sendKey(key.toInt() and 0xFFFF, false, 0)
+    }
+
+    override val specialKeys: List<String> get() = emptyList()
+    override fun sendSpecialKey(index: Int) = Unit
+    override val serverCmds: List<String>? get() = null
+    override fun sendExecServerCmd(cmdId: Int) = Unit
+
+    override val isLocalMouseCursorVisible: Boolean get() = input.localCursorVisible
+    override fun toggleMouseLocalCursor() = input.toggleLocalCursor()
+
+    override fun setControllerRumbleIntensity(percent: Int) {
+        prefConfig.controllerRumbleIntensity = percent
+    }
+
+    /** The statistics panel's numbers of the last second (the decoder's, the drawing's and the network's). UI thread, once a second. */
+    fun updateStats() {
+        val panel = stats ?: return
+        val live = liveConnection ?: return
+        val frame = renderer.frame.value ?: return
+        val counters = renderer.renderCounters()
+        val video = live.videoStats()
+        val rtt = runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
+        val window = statsWindow.next(System.nanoTime(), counters.delivered, counters.composeDrawCallbacks, video)
+        val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
+        panel.update(StreamStats(
+            frame.width, frame.height, prefConfig.fps,
+            window.incomingFps, window.renderingFps, codecName(renderer.videoFormat), false, renderer.decoderStatus.value, null,
+            window.lossPercent,
+            if (rtt < 0) 0 else (rtt shr 32).toInt(), if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt(),
+            window.decodeMs, 0f, -1f, -1f, -1f, -1f,
+            renderer.drawnFrameTimes.onePercentLowFps(),
+            renderLatency = latency,
+        ))
+    }
+
+    companion object {
+        /** The engine draws into the shell's window (Compose); DELOS_VIDEO_PRESENTATION still overrides it for diagnostics. */
+        const val PRESENTATION = "compose"
+
+        /** How long a rumble lasts unless the PC changes it (Moonlight Qt's SDL rumble duration). */
+        const val RUMBLE_MS = 30_000
+
+        const val QUIT_ATTEMPTS = 12
+
+        /** The request the PC gets (the worker's settings, plus the audio channels and the virtual display Android sends). */
+        fun streamRequest(prefs: PreferenceConfiguration): LinuxStreamRequest {
+            val channels = prefs.audioConfiguration?.channelCount ?: 2
+            return LinuxStreamRequest(
+                width = prefs.width,
+                height = prefs.height,
+                framesPerSecond = prefs.fps.roundToInt(),
+                bitrateKbps = prefs.bitrate,
+                localAudio = prefs.playHostAudio,
+                audioChannels = channels,
+                audioChannelMask = prefs.audioConfiguration?.channelMask ?: 0x3,
+                virtualDisplay = prefs.useVirtualDisplay,
+            )
+        }
+
+        /** H.264 always, HEVC unless H.264 is forced: the engine's FFmpeg decoder takes both (no AV1 or 10-bit yet). */
+        fun supportedVideoFormats(prefs: PreferenceConfiguration): Int =
+            if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_H264) NativeMoonlightConnection.VIDEO_FORMAT_H264
+            else NativeMoonlightConnection.VIDEO_FORMAT_H264 or NativeMoonlightConnection.VIDEO_FORMAT_H265
+
+        fun codecName(format: Int): String = when {
+            format and MoonBridge.VIDEO_FORMAT_MASK_H265 != 0 -> "HEVC"
+            format and MoonBridge.VIDEO_FORMAT_MASK_H264 != 0 -> "H.264"
+            else -> "—"
+        }
+    }
+}
+
+/** The per-second rates of the statistics panel, from the running counters. */
+internal class StatsWindow {
+    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float)
+
+    private var atNanos = Long.MIN_VALUE
+    private var delivered = 0L
+    private var drawn = 0L
+    private var video = NativeMoonlightConnection.VideoStats(0, 0, 0, 0)
+
+    fun next(nowNanos: Long, delivered: Long, drawn: Long, video: NativeMoonlightConnection.VideoStats): Window {
+        val seconds = if (atNanos == Long.MIN_VALUE) 0f else (nowNanos - atNanos) / 1e9f
+        val decodedUnits = video.decodedUnits - this.video.decodedUnits
+        val received = video.receivedUnits - this.video.receivedUnits
+        val lost = video.lostFrames - this.video.lostFrames
+        val window = Window(
+            incomingFps = if (seconds > 0f) (delivered - this.delivered) / seconds else 0f,
+            renderingFps = if (seconds > 0f) (drawn - this.drawn) / seconds else 0f,
+            decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else 0f,
+            lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else 0f,
+        )
+        atNanos = nowNanos
+        this.delivered = delivered
+        this.drawn = drawn
+        this.video = video
+        return window
+    }
+}

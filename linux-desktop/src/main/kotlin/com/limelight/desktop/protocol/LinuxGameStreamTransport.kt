@@ -329,6 +329,29 @@ class LinuxGameStreamTransport(
     }
 
     /**
+     * Vibepollo's paired HTTPS command that changes only this client's running stream's bitrate (NvHTTP.setRuntimeBitrate); returns
+     * the bitrate the host applied. A host without the command answers 404 (FileNotFoundException, as OkHttp reports it on Android),
+     * a refusal carries the host's status (HostHttpResponseException), as the stream menu expects.
+     */
+    fun setRuntimeBitrate(bitrateKbps: Int): Int {
+        require(bitrateKbps in 1000..1_000_000) { "Bitrate must be between 1 and 1000 Mbps" }
+        check(serverCertificate != null) { "Pair with this host before changing its stream" }
+        val response = try {
+            request("https", requireHttpsPort(), "bitrate", "bitrate=$bitrateKbps", FOLLOW_UP_PAIRING_TIMEOUT_MS)
+        } catch (failure: GameStreamHttpException) {
+            if (failure.statusCode == 404) throw java.io.FileNotFoundException(failure.message)
+            throw com.limelight.nvstream.http.HostHttpResponseException(failure.statusCode, failure.message)
+        }
+        val applied = try {
+            extractXmlString(response, "bitrate", true)
+        } catch (failure: GameStreamHttpException) {
+            throw com.limelight.nvstream.http.HostHttpResponseException(failure.statusCode, failure.message)
+        }?.toIntOrNull()
+        if (applied == null || applied !in 1000..1_000_000) throw IOException("The host did not confirm a valid bitrate")
+        return applied
+    }
+
+    /**
      * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
      * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
      */

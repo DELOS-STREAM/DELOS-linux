@@ -29,6 +29,10 @@ constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
 constexpr int JOYSTICK_RECORDS = 64;
 int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
+// DELOS's stream menu owns the pad: the PC sees it at rest until the menu closes.
+bool streamHeld = false;
+// Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: GuideTapHold on the Kotlin side).
+bool guideDown = false;
 std::mutex sdlMutex;
 bool previousControllerStateValid = false;
 SDL_JoystickID registeredControllerInstance = -1;
@@ -179,6 +183,15 @@ ControllerState readPrimaryController() {
         state.rightY = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY, true);
         break; // Moonlight's primary-controller API maps the first SDL pad to controller zero.
     }
+    return state;
+}
+
+/** What the PC is sent of the primary pad: at rest while the stream menu holds it, Guide only as DELOS decided it. */
+ControllerState forwardedState() {
+    if (streamHeld) return ControllerState{};
+    ControllerState state = readPrimaryController();
+    state.buttons &= ~static_cast<int>(SPECIAL_FLAG);
+    if (guideDown) state.buttons |= SPECIAL_FLAG;
     return state;
 }
 
@@ -343,7 +356,7 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
 
     if (streamForwarding) {
         announcePrimaryControllerIfNeeded();
-        const ControllerState current = readPrimaryController();
+        const ControllerState current = forwardedState();
         if (registeredControllerInstance != -1 && !controllers.empty() && (!previousControllerStateValid || current != previousControllerState)) {
             recordCapturedState(current);
             sendControllerState(current);
@@ -416,6 +429,8 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
     streamForwarding = shouldForward;
     previousControllerStateValid = false;
+    streamHeld = false;
+    guideDown = false;
     if (shouldForward) {
         capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
         forwardedControllerEvents = acceptedControllerEvents = failedControllerEvents = 0;
@@ -427,7 +442,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding enabled; SDL primary controller maps to Moonlight index 0, active mask 0x0001\n", streamSessionId.c_str());
         announcePrimaryControllerIfNeeded();
         if (registeredControllerInstance != -1) {
-            const ControllerState initial = readPrimaryController();
+            const ControllerState initial = forwardedState();
             recordCapturedState(initial);
             sendControllerState(initial);
             previousControllerState = initial;
@@ -440,6 +455,15 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
             static_cast<unsigned long long>(forwardedControllerEvents), static_cast<unsigned long long>(acceptedControllerEvents),
             static_cast<unsigned long long>(failedControllerEvents), static_cast<unsigned long long>(controllerArrivalAccepted));
     }
+}
+
+// The pad's part of a DELOS stream: [held] while the stream menu owns the pad (the PC sees it at rest), [guide] while a held
+// Guide button is Guide on the PC. Takes effect at the next poll.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    streamHeld = held == JNI_TRUE;
+    guideDown = guide == JNI_TRUE;
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -54,6 +54,12 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         override fun windowOpened(event: java.awt.event.WindowEvent) = watchWindow()
         override fun windowActivated(event: java.awt.event.WindowEvent) = watchWindow()
     }
+    /** The window lost the focus: an in-process stream lets go of every key and button the PC holds. */
+    private val focus = object : java.awt.event.WindowAdapter() {
+        override fun windowLostFocus(event: java.awt.event.WindowEvent) {
+            shell.streams.active?.input?.focusLost()
+        }
+    }
 
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
@@ -69,6 +75,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
+        window.addWindowFocusListener(focus)
         if (InputDevice.getDevice(TOUCHSCREEN_ID) != null && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
             // The window's touches become DELOS's only where Compose can take them; else X keeps making pointer events of them
             composeTouch = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
@@ -99,6 +106,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         window.removeWindowListener(windowOpened)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
+        window.removeWindowFocusListener(focus)
     }
 
     private fun onAwtKey(event: AwtKeyEvent): Boolean {
@@ -122,6 +130,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         }
         val platform = KeyEvent(downTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, repeat,
             metaState(event.modifiersEx), KEYBOARD_ID, source = InputDevice.SOURCE_KEYBOARD)
+        // An in-process stream takes every key (its menu, its combos, the PC); F11 stays the window's full-screen key
+        shell.streams.active?.let { stream -> return event.keyCode != AwtKeyEvent.VK_F11 && stream.input.onKeyboard(platform, event) }
         val forward = shell.dispatchKey(platform, typing()) ?: return true
         deliver(forward, event)
         return true
@@ -297,8 +307,12 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             is PadInput.Output.Added -> InputDevice.add(output.device)
             is PadInput.Output.Removed -> InputDevice.remove(output.id)
             is PadInput.Output.Motion -> if (window.isFocused) shell.padMotion(output.event)
-            // Like Android, keys go to the focused window only (a stream's worker window has the pad then)
-            is PadInput.Output.Key -> if (window.isFocused) shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
+            // Like Android, keys go to the focused window only (a stream's worker window has the pad then); an in-process stream's
+            // menu and Guide get them first, the pad's state reaches the PC through SDL
+            is PadInput.Output.Key -> if (window.isFocused) {
+                val stream = shell.streams.active
+                if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
+            }
         }
     }
 

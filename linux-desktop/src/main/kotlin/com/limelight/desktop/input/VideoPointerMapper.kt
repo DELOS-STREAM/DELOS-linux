@@ -1,21 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
+import com.limelight.preferences.PreferenceConfiguration.ScaleMode
 import kotlin.math.roundToInt
 
-/** Maps a pointer in a letterboxed ContentScale.Fit surface to source-video coordinates. */
+/** Where the stream's picture sits in its view (the video scale modes of Android's stream) and a pointer there in video pixels. */
 object VideoPointerMapper {
     data class Point(val x: Int, val y: Int)
 
-    fun map(x: Float, y: Float, viewWidth: Float, viewHeight: Float, videoWidth: Int, videoHeight: Int): Point? {
+    /** The picture's rectangle in view pixels; it may reach past the view (FILL crops). */
+    data class Area(val left: Float, val top: Float, val width: Float, val height: Float)
+
+    /**
+     * Where a [videoWidth] × [videoHeight] picture is drawn in a [viewWidth] × [viewHeight] view: [ScaleMode.FIT] keeps its shape
+     * inside the view (black bars), [ScaleMode.FILL] keeps its shape and covers the view (cropped), [ScaleMode.STRETCH] fills it.
+     */
+    fun area(viewWidth: Float, viewHeight: Float, videoWidth: Int, videoHeight: Int, mode: ScaleMode = ScaleMode.FIT): Area? {
         if (viewWidth <= 0f || viewHeight <= 0f || videoWidth <= 0 || videoHeight <= 0) return null
-        val scale = minOf(viewWidth / videoWidth, viewHeight / videoHeight)
-        val renderedWidth = videoWidth * scale
-        val renderedHeight = videoHeight * scale
-        val left = (viewWidth - renderedWidth) / 2f
-        val top = (viewHeight - renderedHeight) / 2f
-        val px = ((x - left) / scale).toInt().coerceIn(0, videoWidth - 1)
-        val py = ((y - top) / scale).toInt().coerceIn(0, videoHeight - 1)
+        if (mode == ScaleMode.STRETCH) return Area(0f, 0f, viewWidth, viewHeight)
+        val sx = viewWidth / videoWidth
+        val sy = viewHeight / videoHeight
+        val scale = if (mode == ScaleMode.FILL) maxOf(sx, sy) else minOf(sx, sy)
+        val width = videoWidth * scale
+        val height = videoHeight * scale
+        return Area((viewWidth - width) / 2f, (viewHeight - height) / 2f, width, height)
+    }
+
+    /** The video pixel under ([x], [y]) of the view, clamped to the picture. */
+    fun map(x: Float, y: Float, viewWidth: Float, viewHeight: Float, videoWidth: Int, videoHeight: Int, mode: ScaleMode = ScaleMode.FIT): Point? {
+        val area = area(viewWidth, viewHeight, videoWidth, videoHeight, mode) ?: return null
+        val px = ((x - area.left) * videoWidth / area.width).toInt().coerceIn(0, videoWidth - 1)
+        val py = ((y - area.top) * videoHeight / area.height).toInt().coerceIn(0, videoHeight - 1)
         return Point(px, py)
     }
 

@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.limelight.R
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.streaming.LinuxStreamLauncher
 import com.limelight.desktop.streaming.MoonlightQtWorker
 import com.limelight.diag.DiagLog
+import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.streaming.NativeStream
+import com.limelight.desktop.streaming.StreamEngine
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.ResultText
 import com.limelight.shell.StreamOutcome
@@ -21,11 +27,18 @@ import com.limelight.shell.platform.StreamRect
 import java.awt.EventQueue
 
 /**
- * The shell's stream requests (Context.startActivity of DelosStreamActivity): each runs as a [WorkerStream] through the Moonlight
- * worker ([LinuxStreamLauncher]), which draws the stream in its own window. While it runs the shell's window steps aside ([window]);
- * when it ends the shell comes back with the result, through the shared [StreamOutcome] as on Android.
+ * The shell's stream requests (Context.startActivity of DelosStreamActivity). The engine ([StreamEngine]) decides how a stream runs:
+ * - the Moonlight worker (the default): a [WorkerStream] through [LinuxStreamLauncher], drawn in the worker's own window while the
+ *   shell's window steps aside ([window]);
+ * - the in-process engine (DELOS_STREAM_ENGINE=native): a [NativeStream] in the shell's own window ([active]), with the shell's own
+ *   stream interface over the video.
+ * Either way the shell comes back with the result, through the shared [StreamOutcome] as on Android.
  */
-class LinuxStreams(private val app: Context, newLauncher: () -> LinuxStreamLauncher = ::LinuxStreamLauncher) {
+class LinuxStreams(
+    private val app: Context,
+    newLauncher: () -> LinuxStreamLauncher = ::LinuxStreamLauncher,
+    private val engine: () -> StreamEngine = { StreamEngine.selected() },
+) {
     /** Made at the first stream: it finds the worker executable then, and a missing one fails that stream, not the app. */
     private val launcher by lazy(newLauncher)
 
@@ -35,16 +48,36 @@ class LinuxStreams(private val app: Context, newLauncher: () -> LinuxStreamLaunc
     /** Whether the window is full screen now (the stream's window follows it). */
     var fullscreen: () -> Boolean = { true }
 
+    /** The in-process stream the window shows instead of the shell, null when none runs. */
+    internal var active by mutableStateOf<NativeStream?>(null)
+        private set
+
     /** Starts the stream [intent] asks for; a request while one runs is ignored (Android's stream activity is single-top). */
     fun start(intent: Intent) {
         if (StreamSession.instance != null) {
             DiagLog.w("Stream", "A stream request arrived while a stream runs; ignored") // l10n-ignore
             return
         }
+        // The stream's settings name MoonBridge's audio configurations: its class needs the core bridge loaded (both engines)
+        val core = NativeMoonlightCore.load()
+        if (engine() == StreamEngine.NATIVE) {
+            if (core) return startNative(intent)
+            DiagLog.w("Stream", "The in-process engine was chosen but its native bridge did not load; using the Moonlight worker") // l10n-ignore
+        }
         val stream = WorkerStream(app, intent)
         StreamSession.instance = stream
         val fullscreen = fullscreen()
         Thread({ run(stream, fullscreen) }, "DELOS stream").apply { isDaemon = true }.start()
+    }
+
+    private fun startNative(intent: Intent) {
+        val stream = NativeStream(app, intent) { ended ->
+            if (StreamSession.instance === ended) StreamSession.instance = null
+            if (active === ended) active = null
+        }
+        StreamSession.instance = stream
+        stream.start()
+        active = stream
     }
 
     private fun run(stream: WorkerStream, fullscreen: Boolean) {

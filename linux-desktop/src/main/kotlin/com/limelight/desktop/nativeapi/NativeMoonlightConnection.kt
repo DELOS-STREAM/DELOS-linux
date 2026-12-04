@@ -117,6 +117,22 @@ class NativeMoonlightConnection(
         if (amount != 0) nativeSendMouseScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
     }
 
+    /** The horizontal wheel, positive to the right, in 120ths of a notch. */
+    fun sendMouseHScroll(amount: Int) {
+        if (amount != 0) nativeSendMouseHScroll(amount.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()))
+    }
+
+    /** Relative pointer motion (the pointer is captured), in client pixels. */
+    fun sendMouseMove(dx: Int, dy: Int) = nativeSendMouseMove(dx, dy)
+
+    /** The decoder's numbers since the video started (for the statistics panel). */
+    data class VideoStats(val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long)
+
+    fun videoStats(): VideoStats {
+        val values = nativeVideoStats() ?: return VideoStats(0, 0, 0, 0)
+        return VideoStats(values[0], values[1], values[2], values[3])
+    }
+
     /** Releases every key and mouse button still held by the native stream input bridge. */
     fun releaseForwardedInput() = nativeReleaseForwardedInput()
 
@@ -163,6 +179,9 @@ class NativeMoonlightConnection(
     private external fun nativeSendMouseButton(button: Int, action: Int)
     private external fun nativeSendMouseScroll(amount: Int)
     private external fun nativeReleaseForwardedInput()
+    private external fun nativeSendMouseMove(dx: Int, dy: Int)
+    private external fun nativeSendMouseHScroll(amount: Int)
+    private external fun nativeVideoStats(): LongArray?
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001

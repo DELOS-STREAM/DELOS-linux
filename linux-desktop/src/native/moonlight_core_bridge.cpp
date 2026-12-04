@@ -30,6 +30,7 @@ extern "C" {
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(__aarch64__)
@@ -89,6 +90,11 @@ std::atomic<uint64_t> g_video_decode_units_dropped{0};
 std::atomic<uint64_t> g_video_frames_delivered{0};
 std::atomic<uint64_t> g_video_frames_dropped{0};
 std::atomic<bool> g_video_accepting{false};
+// The statistics panel's decode time (submit to converted frame) and the frames the network lost (gaps in frame numbers).
+std::atomic<uint64_t> g_decode_ns_total{0};
+std::atomic<uint64_t> g_decode_units_timed{0};
+std::atomic<uint64_t> g_frames_lost{0};
+int g_last_frame_number = 0;
 std::chrono::steady_clock::time_point g_video_metrics_started;
 uint64_t g_previous_decoded_frames = 0;
 uint64_t g_previous_delivered_frames = 0;
@@ -343,6 +349,10 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_decode_units_dropped.store(0);
     g_video_frames_delivered.store(0);
     g_video_frames_dropped.store(0);
+    g_decode_ns_total.store(0);
+    g_decode_units_timed.store(0);
+    g_frames_lost.store(0);
+    g_last_frame_number = 0;
     g_video_metrics_started = std::chrono::steady_clock::now();
     g_previous_decoded_frames = 0;
     g_previous_delivered_frames = 0;
@@ -430,8 +440,16 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     }
     if (copied != length) return DR_NEED_IDR;
     std::memset(g_decode_buffer.data() + length, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    if (g_last_frame_number != 0 && unit->frameNumber > g_last_frame_number + 1) {
+        g_frames_lost.fetch_add(static_cast<uint64_t>(unit->frameNumber - g_last_frame_number - 1), std::memory_order_relaxed);
+    }
+    g_last_frame_number = unit->frameNumber;
+    const auto decodeStarted = std::chrono::steady_clock::now();
     const int result = g_video_decoder->submit(g_decode_buffer.data(), length, unit->frameNumber, unit->frameType,
         static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    g_decode_ns_total.fetch_add(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - decodeStarted).count()), std::memory_order_relaxed);
+    g_decode_units_timed.fetch_add(1, std::memory_order_relaxed);
     reportDecoderStatusIfChanged();
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
@@ -758,6 +776,77 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     return env->NewStringUTF(result);
 }
 
+// Drives the stream's own video path with a local Annex-B sample, paced at [fps] as the network delivers it: the video callbacks
+// (setup, start, submit of one decode unit per frame, stop, cleanup) into the Kotlin [renderer], exactly as a connection does. No host
+// is contacted. Returns the decode units submitted, or a negative step that failed.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNIEnv* env, jobject owner, jobject listener, jobject renderer,
+                                                                         jint codec, jbyteArray sample, jint fps) {
+    if (sample == nullptr || fps < 1 || fps > 240) return -1;
+    const jsize length = env->GetArrayLength(sample);
+    if (length <= 0 || length > 64 * 1024 * 1024) return -1;
+    std::vector<uint8_t> compressed(static_cast<size_t>(length) + AV_INPUT_BUFFER_PADDING_SIZE);
+    env->GetByteArrayRegion(sample, 0, length, reinterpret_cast<jbyte*>(compressed.data()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return -1; }
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
+    if (!installRefs(env, owner, listener, renderer)) return -2;
+    g_session_id = "pipeline-smoke";
+    g_video_presentation = "compose";
+    g_prefer_hardware_decoder = true;
+    g_preferred_hardware_api.clear();
+    if (cbVideoSetup(codec, 1280, 720, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
+    cbVideoStart();
+    const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
+    AVCodecParserContext* parser = av_parser_init(codecId);
+    const AVCodec* parserCodec = avcodec_find_decoder(codecId);
+    AVCodecContext* parserContext = parserCodec == nullptr ? nullptr : avcodec_alloc_context3(parserCodec);
+    int submitted = 0;
+    if (parser != nullptr && parserContext != nullptr) {
+        const auto interval = std::chrono::nanoseconds(1'000'000'000LL / fps);
+        auto due = std::chrono::steady_clock::now();
+        const auto submit = [&](uint8_t* data, int bytes) {
+            std::this_thread::sleep_until(due);
+            due += interval;
+            LENTRY entry{};
+            entry.data = reinterpret_cast<char*>(data);
+            entry.length = bytes;
+            entry.bufferType = BUFFER_TYPE_PICDATA;
+            DECODE_UNIT unit{};
+            unit.frameNumber = ++submitted;
+            unit.frameType = FRAME_TYPE_PFRAME;
+            unit.fullLength = bytes;
+            unit.bufferList = &entry;
+            unit.presentationTimeUs = static_cast<uint64_t>(submitted) * 1'000'000ULL / static_cast<uint64_t>(fps);
+            unit.colorspace = COLORSPACE_REC_709;
+            cbVideoSubmit(&unit);
+        };
+        size_t offset = 0;
+        while (offset < static_cast<size_t>(length)) {
+            uint8_t* parsed = nullptr;
+            int parsedLength = 0;
+            const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength,
+                compressed.data() + offset, length - static_cast<int>(offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            if (consumed < 0) break;
+            offset += static_cast<size_t>(consumed);
+            if (parsedLength > 0) submit(parsed, parsedLength);
+            if (consumed == 0 && parsedLength == 0) break;
+        }
+        for (;;) {
+            uint8_t* parsed = nullptr;
+            int parsedLength = 0;
+            const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength, nullptr, 0, AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            if (consumed < 0 || parsedLength == 0) break;
+            submit(parsed, parsedLength);
+        }
+    }
+    if (parser != nullptr) av_parser_close(parser);
+    if (parserContext != nullptr) avcodec_free_context(&parserContext);
+    cbVideoStop();
+    cbVideoCleanup();
+    releaseRefs(env);
+    return submitted;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeAudioSmoke(JNIEnv* env, jobject) {
     int decodedFrames = 0;
@@ -1072,4 +1161,36 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeReleaseForwardedInput(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(g_input_mutex);
     if (g_is_connected) releaseForwardedInput();
+}
+
+// Relative mouse motion (a captured pointer), in client pixels.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseMove(JNIEnv*, jobject, jint dx, jint dy) {
+    if (dx == 0 && dy == 0) return;
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendMouseMoveEvent(static_cast<short>(std::clamp(dx, SHRT_MIN, SHRT_MAX)),
+        static_cast<short>(std::clamp(dy, SHRT_MIN, SHRT_MAX)));
+}
+
+// Horizontal wheel, positive right, in 120ths of a notch.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseHScroll(JNIEnv*, jobject, jint amount) {
+    if (amount < SHRT_MIN || amount > SHRT_MAX || amount == 0) return;
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendHighResHScrollEvent(static_cast<short>(amount));
+}
+
+// The statistics panel's numbers since the stream's video started: decode time in ns, decode units timed, decode units received
+// and frames the network lost.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(JNIEnv* env, jobject) {
+    const jlong values[4] = {
+        static_cast<jlong>(g_decode_ns_total.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_decode_units_timed.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_video_decode_units_submitted.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_frames_lost.load(std::memory_order_relaxed)),
+    };
+    jlongArray result = env->NewLongArray(4);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 4, values);
+    return result;
 }

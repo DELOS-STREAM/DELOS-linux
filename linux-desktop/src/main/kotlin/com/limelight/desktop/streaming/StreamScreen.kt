@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import com.limelight.desktop.input.VideoPointerMapper
+import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.PresentedVideoFrame
+import com.limelight.preferences.PreferenceConfiguration
+import kotlinx.coroutines.delay
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import java.awt.event.MouseEvent
+import kotlin.math.roundToInt
+
+/**
+ * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the video, zoomed and blurred
+ * as the stream's exit and menu ask ([NativeStream.videoScale], [NativeStream.videoBlur]), and above it the stream's overlays (the
+ * loader, the stream menu, the statistics, the exit portal and the toasts, [NativeStream.Overlays]).
+ */
+@Composable
+internal fun StreamScreen(stream: NativeStream) {
+    // The pad is at rest for the PC exactly while the menu is open, however it opened or closed
+    LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.syncPad() } }
+    LaunchedEffect(stream) {
+        while (true) {
+            delay(STATS_INTERVAL_MS)
+            stream.updateStats()
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        StreamVideo(stream, Modifier.fillMaxSize().graphicsLayer {
+            val scale = stream.videoScale.value
+            scaleX = scale
+            scaleY = scale
+            val blur = stream.videoBlur
+            renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
+        })
+        stream.Overlays()
+    }
+}
+
+/**
+ * The video and its pointer: what the mouse and a finger do over it goes to the PC ([StreamInput]): absolute positions on the
+ * picture, or relative motion while the mouse is captured (the pointer is warped back to the middle and hidden); a finger is the
+ * left button where it touches.
+ */
+@Composable
+private fun StreamVideo(stream: NativeStream, modifier: Modifier) {
+    val renderer = stream.renderer
+    val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
+    val input = stream.input
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val hidden = remember { PointerIcon(blankCursor()) }
+    val cursor = if (input.captured || !input.localCursorVisible) hidden else PointerIcon.Default
+    Box(modifier
+        .onSizeChanged { size = it }
+        .onGloballyPositioned { origin = it.positionInRoot() }
+        .pointerHoverIcon(cursor)
+        .pointerInput(stream) {
+            val warp = PointerWarp()
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull() ?: continue
+                    val current = renderer.frame.value
+                    val awt = event.nativeEvent as? MouseEvent
+                    val touch = change.type == PointerType.Touch
+                    when (event.type) {
+                        // Compose's wheel grows downwards and to the right; Moonlight's vertical wheel grows upwards
+                        PointerEventType.Scroll -> input.scroll(VideoPointerMapper.wheelRotationToMoonlight(change.scrollDelta.y.toDouble()),
+                            -VideoPointerMapper.wheelRotationToMoonlight(change.scrollDelta.x.toDouble()))
+                        PointerEventType.Press, PointerEventType.Release -> {
+                            val down = event.type == PointerEventType.Press
+                            if (touch) {
+                                if (down && current != null) input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
+                                input.button(StreamInput.BUTTON_LEFT, down)
+                            } else awt?.let { moonlightButton(it.button) }?.let { input.button(it, down) }
+                        }
+                        PointerEventType.Move, PointerEventType.Enter -> when {
+                            current == null -> Unit
+                            input.captured && !touch && awt != null -> warp.moved(change.position, size, origin, density, awt, input)
+                            else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
+                        }
+                    }
+                    change.consume()
+                }
+            }
+        }) {
+        StreamFrames(renderer, mode, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * The decoded frames, drawn at the window's refresh: each new frame invalidates only this layer's drawing, and Compose draws the
+ * newest one at the window's next vsync (a frame that arrives while another waits replaces it, as Android's latest-frame renderer
+ * does). [mode] is the video scale mode.
+ */
+@Composable
+internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
+    val frame = renderer.frame.collectAsState()
+    DisposableEffect(renderer) {
+        renderer.attachComposeSurface()
+        onDispose {
+            renderer.logRenderCounters()
+            renderer.detachComposeSurface()
+        }
+    }
+    Spacer(modifier.drawBehind { drawFrame(renderer, frame.value, mode) })
+}
+
+/** Draws [frame] where the picture belongs (the video scale mode), straight from the decoder's frame memory. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
+    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame?, mode: PreferenceConfiguration.ScaleMode,
+) {
+    if (frame == null) return
+    val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
+    renderer.beginComposeDraw(frame)
+    try {
+        val pixmap = frame.image.asSkiaBitmap().peekPixels() ?: return
+        try {
+            // A new image every frame: Skia caches a raster image's upload by its identity, and the frame memory changes underneath
+            val image = Image.makeFromPixmap(pixmap)
+            try {
+                drawIntoCanvas {
+                    it.nativeCanvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
+                        Rect.makeXYWH(area.left, area.top, area.width, area.height), SamplingMode.LINEAR, null, true)
+                }
+            } finally {
+                image.close()
+            }
+        } finally {
+            pixmap.close()
+        }
+        renderer.recordComposeDraw(frame)
+    } finally {
+        renderer.endComposeDraw(frame)
+    }
+}
+
+/** Moonlight's button of AWT's mouse [button]; null for one it has none for. */
+private fun moonlightButton(button: Int): Int? = when (button) {
+    MouseEvent.BUTTON1 -> StreamInput.BUTTON_LEFT
+    MouseEvent.BUTTON2 -> StreamInput.BUTTON_MIDDLE
+    MouseEvent.BUTTON3 -> StreamInput.BUTTON_RIGHT
+    4 -> StreamInput.BUTTON_X1
+    5 -> StreamInput.BUTTON_X2
+    else -> null
+}
+
+/**
+ * The captured mouse: every move away from the video's middle is relative motion for the PC, and the pointer goes back to the middle
+ * (Robot's warp, which XWayland turns into a locked pointer while the cursor is hidden), so it never leaves the window.
+ */
+private class PointerWarp {
+    private val robot = runCatching { java.awt.Robot() }.getOrNull()
+
+    fun moved(position: Offset, size: IntSize, origin: Offset, density: Float, awt: MouseEvent, input: StreamInput) {
+        if (size.width <= 0 || size.height <= 0) return
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val dx = (position.x - cx).roundToInt()
+        val dy = (position.y - cy).roundToInt()
+        if (dx == 0 && dy == 0) return
+        input.pointerMoved(dx, dy)
+        // The component's top-left corner on the screen (AWT's logical pixels), then the middle of the video in it
+        val left = awt.xOnScreen - awt.x
+        val top = awt.yOnScreen - awt.y
+        robot?.mouseMove(left + ((origin.x + cx) / density).roundToInt(), top + ((origin.y + cy) / density).roundToInt())
+    }
+}
+
+/** An invisible cursor: the PC draws its own, or the mouse is captured. */
+private fun blankCursor(): java.awt.Cursor = java.awt.Toolkit.getDefaultToolkit().createCustomCursor(
+    java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), java.awt.Point(0, 0), "DELOS stream cursor", // l10n-ignore
+)
+
+private const val STATS_INTERVAL_MS = 1000L

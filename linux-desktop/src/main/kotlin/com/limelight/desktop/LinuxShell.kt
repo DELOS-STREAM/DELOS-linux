@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -289,9 +290,24 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         DelosToast.unregister(app)
     }
 
+    /**
+     * The shell's own lifecycle (ShellActivity's): the window's, except that an in-process stream in front of it stops it, as Android's
+     * stream activity stops the shell's. The shell's lifecycle effects run as there (the launch hands over to the stream, the
+     * animated backgrounds and trailers pause, the exit portal's arrival plays on resume), and it is not drawn while it is stopped.
+     */
+    private val shellLifecycle = ShellLifecycle()
+
     @Composable
     fun Content() {
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val window = LocalLifecycleOwner.current.lifecycle
+        val stream = streams.active
+        DisposableEffect(window) {
+            val follow = LifecycleEventObserver { _, _ -> shellLifecycle.follow(window.currentState, streams.active != null) }
+            window.addObserver(follow)
+            onDispose { window.removeObserver(follow) }
+        }
+        androidx.compose.runtime.SideEffect { shellLifecycle.follow(window.currentState, stream != null) }
+        val lifecycle = shellLifecycle.lifecycle
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
@@ -320,8 +336,14 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 LocalBackDispatcher provides back, LocalConfiguration provides shown.configuration,
                 androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
-                Box(Modifier.arrowFocus()) {
-                    ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
+                Box {
+                    CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
+                        // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
+                        Box(Modifier.arrowFocus().drawWithContent { if (streams.active == null) drawContent() }) {
+                            ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
+                        }
+                    }
+                    if (stream != null) com.limelight.desktop.streaming.StreamScreen(stream)
                 }
             }
         }
@@ -343,5 +365,21 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
             ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
         )
+    }
+}
+
+/**
+ * A lifecycle that follows another (the window's) up to a cap: CREATED while a stream is in front (stopped, as an activity behind
+ * another), else the window's own state.
+ */
+internal class ShellLifecycle : androidx.lifecycle.LifecycleOwner {
+    private val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
+    override val lifecycle: Lifecycle get() = registry
+
+    /** Takes the state of [window], at most CREATED while [covered]. Never DESTROYED: the window's end is the app's end. */
+    fun follow(window: Lifecycle.State, covered: Boolean) {
+        val target = if (covered && window.isAtLeast(Lifecycle.State.STARTED)) Lifecycle.State.CREATED else window
+        if (target == Lifecycle.State.DESTROYED || target == registry.currentState) return
+        registry.currentState = if (target == Lifecycle.State.INITIALIZED) Lifecycle.State.CREATED else target
     }
 }

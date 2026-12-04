@@ -98,6 +98,23 @@ object NativeMoonlightCore {
     /** Stable upstream Moonlight stage name, including the RTSP handshake stage. */
     fun stageName(stage: Int): String = nativeStageName(stage) ?: "stage $stage"
 
+    /** The core's own launch parameters, appended to /launch and /resume (NvHTTP.launchApp does the same on Android). */
+    fun launchQueryParameters(): String {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        return checkNotNull(nativeLaunchQueryParameters()) { "Moonlight launch-query parameters unavailable" }
+    }
+
+    /**
+     * Runs a local Annex-B [annexB] clip through the stream's own video path into [renderer] at [fps] frames per second, as a
+     * connection delivers it (no host). Blocks until the clip ends; returns the decode units submitted.
+     */
+    fun pipelineSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer, codec: Int, annexB: ByteArray, fps: Int): Int {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        val result = nativePipelineSmoke(listener, renderer, codec, annexB, fps)
+        check(result > 0) { "The video pipeline smoke failed at step $result" }
+        return result
+    }
+
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
     private external fun nativeLaunchQueryParameters(): String?
@@ -105,4 +122,5 @@ object NativeMoonlightCore {
     private external fun nativeCallbackSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer): Boolean
     private external fun nativeVideoSmoke(codec: Int, annexB: ByteArray, forceSoftware: Boolean): String?
     private external fun nativeAudioSmoke(): String?
+    private external fun nativePipelineSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer, codec: Int, annexB: ByteArray, fps: Int): Int
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.nativeapi
 
+import com.limelight.binding.video.FrameTimes
+import com.limelight.binding.video.LatencyStages
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.awt.EventQueue
@@ -32,6 +34,8 @@ data class PresentedVideoFrame(
     val hdr: Boolean,
     val colorSpace: Int,
     val presentationId: Long,
+    /** When the decoded, converted frame became available to draw (System.nanoTime); 0 when unknown. */
+    val availableNanos: Long = 0L,
 )
 
 data class VideoRenderCounters(
@@ -95,6 +99,13 @@ class FfmpegVideoRenderer(
         return composeDrawTimes.size
     }
 
+    /** The video format the stream negotiated (Moonlight's VIDEO_FORMAT_*), 0 before the video starts. */
+    @Volatile var videoFormat = 0
+        private set
+
+    /** A decoded frame has been drawn (the loader may open onto the stream). */
+    val hasDrawnFrame: Boolean get() = lastDrawnPresentation.get() > 0
+
     /** Allocates Skia-owned pixel memory; JNI/FFmpeg writes into these addresses without a frame copy. */
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
@@ -105,6 +116,7 @@ class FfmpegVideoRenderer(
         streamWidth = width
         streamHeight = height
         streamFps = frameRate
+        videoFormat = format
         if (slots.isNotEmpty() && slots.first().bitmap.width == width && slots.first().bitmap.height == height) {
             return addresses()
         }
@@ -281,7 +293,7 @@ class FfmpegVideoRenderer(
                 immutableDiagnosticFrames.incrementAndGet()
             }
         } else target.image
-        mutableFrame.value = PresentedVideoFrame(image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId)
+        mutableFrame.value = PresentedVideoFrame(image, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, presentationId, System.nanoTime())
         deliveredFrames.incrementAndGet()
         return true
     }
@@ -295,7 +307,10 @@ class FfmpegVideoRenderer(
                     skippedComposeFrames.addAndGet(frame.presentationId - previous - 1)
                 }
                 composeDrawCallbacks.incrementAndGet()
-                composeDrawTimes.addLast(System.nanoTime())
+                val now = System.nanoTime()
+                composeDrawTimes.addLast(now)
+                drawnFrameTimes.add(now)
+                if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, now - frame.availableNanos)
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
                 }
@@ -303,6 +318,12 @@ class FfmpegVideoRenderer(
             }
         }
     }
+
+    /** Frame available to drawn, over the stream's last window: the statistics panel's render latency on Linux (a draw, not the display's present). */
+    val latency = LatencyStages()
+
+    /** The drawn frames' times, for the panel's 1 % low. */
+    val drawnFrameTimes = FrameTimes()
 
     @Synchronized
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(

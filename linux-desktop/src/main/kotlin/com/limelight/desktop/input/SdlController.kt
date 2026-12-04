@@ -108,6 +108,14 @@ object SdlController {
         if (initialized) runCatching { nativeSetStreamingForwarding(enabled, sessionId) }
     }
 
+    /**
+     * The pad's part of a forwarded stream: [held] while DELOS's stream menu owns the pad (the PC sees it at rest), [guide] while a
+     * held Guide button is Guide on the PC (GuideTapHold: a tap opens the menu and never reaches the PC).
+     */
+    fun setStreamInput(held: Boolean, guide: Boolean) {
+        if (initialized) runCatching { nativeSetStreamInput(held, guide) }
+    }
+
     internal fun mappingSmoke(): IntArray {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         check(libraryLoaded) { "The bundled/native SDL controller bridge could not be loaded" }
@@ -157,6 +165,7 @@ object SdlController {
     private external fun nativeRumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String)
+    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
