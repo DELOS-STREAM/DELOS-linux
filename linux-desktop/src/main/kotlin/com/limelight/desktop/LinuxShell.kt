@@ -294,7 +294,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     /**
      * The engine A/B's measured run ([WindowOptions.AbStreamOptions]): the run's app on the paired default PC (the one Home shows),
      * started exactly as the shell starts it (GameLauncher.startIntent: the current profile with that app's own values), streamed for
-     * its seconds, then left with Disconnect (the app keeps running on the PC). The engines write their `[A/B …]` lines on the way.
+     * its seconds, then ended with Quit game, as a stream test must end (the stream-test rule): a Desktop left running keeps the PC on
+ * its virtual display with the monitor off. The engines write their `[A/B …]` lines on the way.
      * Returns whether the stream ran.
      */
     internal suspend fun abStream(run: WindowOptions.AbStreamOptions): Boolean {
@@ -318,14 +319,16 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         else DiagLog.e("Stream", "$tag the stream did not connect") // l10n-ignore
         when (val stream = com.limelight.shell.StreamSession.instance) {
             null -> Unit
-            is com.limelight.desktop.streaming.NativeStream -> stream.quitShortcut()
+            is com.limelight.desktop.streaming.NativeStream -> stream.quitWithoutAsking()
+            // The worker has no Quit game of its own (its window ends with Moonlight's quit)
             else -> stream.disconnect()
         }
         kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
             while (com.limelight.shell.StreamSession.instance != null) kotlinx.coroutines.delay(200)
         }
-        // The worker's summary is written once its process ended; the log writer gets a moment before the app exits
-        kotlinx.coroutines.delay(AB_LOG_MS)
+        // Quit game is asked of the PC after the stream stopped, up to 12 times (NativeStream.quitGame); and the worker's summary is
+        // written once its process ended: both get their time before the app exits
+        kotlinx.coroutines.delay(AB_QUIT_MS)
         DiagLog.i("Stream", "$tag done") // l10n-ignore
         kotlinx.coroutines.delay(AB_LOG_MS)
         return connected
@@ -393,7 +396,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     companion object {
         const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
         private const val AB_WAIT_MS = 60_000L
-        private const val AB_LOG_MS = 1_000L
+        private const val AB_QUIT_MS = 20_000L
+        const val AB_LOG_MS = 1_000L
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
         private const val APP_LANGUAGE_FILE = "app_language"
 
