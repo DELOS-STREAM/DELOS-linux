@@ -26,6 +26,7 @@ import com.limelight.shell.StreamResultKind
 import com.limelight.shell.StreamSession
 import com.limelight.shell.StreamStats
 import com.limelight.shell.StreamStatsPanel
+import com.limelight.shell.StreamStops
 import com.limelight.shell.StreamSurface
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.platform.Context
@@ -95,6 +96,12 @@ internal class NativeStream(
 
     /** Prepares the session over pinned HTTPS and runs the native connection's handshake. Stream thread. */
     private fun connect() {
+        // An earlier stream's stop and Quit game retries must be over first: a late quit of that stream would quit the game
+        // launched now, and its connection still holds the native core (StreamStops). Cancelling the loader ends the wait.
+        if (StreamStops.busy) {
+            DiagLog.i("Stream", "Waiting for the previous stream to stop") // l10n-ignore
+            if (!StreamStops.awaitIdle { !finishing }) return
+        }
         try {
             val target = LinuxStreamLauncher.Target.from(intent)
             val request = streamRequest(prefConfig)
@@ -241,14 +248,17 @@ internal class NativeStream(
         val quit = quitOnStop
         val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
         val session = this
-        // Stop does network I/O for a few hundred ms (NvConnection.stop on Android's stop thread): off the UI thread
+        // Stop does network I/O for a few hundred ms (NvConnection.stop on Android's stop thread): off the UI thread. A new stream
+        // connects only once it is over, Quit game's retries included (StreamStops).
+        val stop = StreamStops.begin()
         Thread({
             try {
                 stopping?.close("the stream ended")
                 if (quit && openTransport != null) quitGame(openTransport, appName)
             } finally {
-                StreamExit.quitting = false
+                StreamExit.quitEnded(session)
                 runCatching { openTransport?.close() }
+                stop.end()
             }
         }, "DELOS stream stop").apply { isDaemon = true }.start()
         runOnUiThread {
@@ -291,7 +301,7 @@ internal class NativeStream(
     /** The menu's Quit game, after its exit portal: the game is quit once the stream has stopped. */
     override fun quitWithoutAsking() {
         quitOnStop = true
-        StreamExit.quitting = true
+        StreamExit.quitStarted(this)
         finish()
     }
 

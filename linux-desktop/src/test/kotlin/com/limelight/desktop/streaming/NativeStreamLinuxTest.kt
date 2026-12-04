@@ -19,6 +19,7 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.StreamResult
 import com.limelight.shell.StreamResultKind
+import com.limelight.shell.StreamStops
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.ShellText
@@ -70,6 +71,43 @@ class NativeStreamLinuxTest {
             assertEquals(1, started.size, "the shell gets one result")
             assertEquals(StreamResultKind.HOST_CLOSED, StreamResult.take(started.single())?.kind)
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /**
+     * A stream started while an earlier stream still stops (Quit game's retries) waits on its loader before it contacts the PC, and
+     * goes on once that stop is over.
+     */
+    @Test fun aNewStreamWaitsUntilTheOldStreamHasStopped() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-admission").toFile()
+        val oldStop = StreamStops.begin()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val started = CopyOnWriteArrayList<Intent>()
+            app.activityStarter = { started += it }
+            // A PC the shell does not know: once admitted, the stream would fail at once with a result
+            val intent = Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(DelosStreamActivity.EXTRA_PC_UUID, "0E4A6D1C-2A3B-4C5D-8E9F-A0B1C2D3E4F5")
+                .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "Desktop")
+            val ended = AtomicInteger()
+            val stream = NativeStream(app, intent) { ended.incrementAndGet() }
+            EventQueue.invokeAndWait { stream.start() }
+            Thread.sleep(500)
+            repeat(3) { EventQueue.invokeAndWait {} }
+            assertTrue(started.isEmpty(), "the stream does not contact the PC while the old one stops")
+            assertEquals(0, ended.get())
+            // The old stream has stopped: the new one goes on (and fails at once, as this PC is unknown)
+            oldStop.end()
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (started.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                EventQueue.invokeAndWait {}
+            }
+            assertEquals(StreamResultKind.FAILED_TO_START, StreamResult.take(started.single())?.kind)
+        } finally {
+            oldStop.end()
             root.deleteRecursively()
         }
     }
