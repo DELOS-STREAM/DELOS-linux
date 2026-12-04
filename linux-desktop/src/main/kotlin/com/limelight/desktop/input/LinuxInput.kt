@@ -53,6 +53,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     override fun close() {
         running = false
+        // SDL is shut down on the pad thread (finally in pollPads) before the process exits: a pad thread still inside SDL
+        // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
+        padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
     }
@@ -163,6 +166,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     companion object {
         const val KEYBOARD_ID = 1
         const val MOUSE_ID = 2
+        const val PAD_STOP_MS = 1_000L
+
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L
     }

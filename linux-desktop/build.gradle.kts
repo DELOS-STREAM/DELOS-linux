@@ -228,15 +228,20 @@ tasks.withType<Test>().configureEach {
 compose.desktop {
     application {
         mainClass = "com.limelight.desktop.MainKt"
+        // The runtime the package carries. A JDK 21 or older built with a dynamic libstdc++ (Ubuntu's, Arch's) gives jpackage's
+        // launcher an abort at exit ("pure virtual method called", JDK-8348560; KDE shows a crash report): packages are made
+        // with a JDK 22 or newer (DELOS_PACKAGING_JDK), the code still targets 17.
+        providers.environmentVariable("DELOS_PACKAGING_JDK").orNull?.let { javaHome = it }
         jvmArgs += listOf("-Xmx768m")
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "delos-linux-preview"
-            packageVersion = "1.3.3"
+            packageVersion = "1.6.3"
             description = "DELOS native Linux port — development preview"
             vendor = "DELOS contributors"
             licenseFile.set(project.file("../LICENSE"))
-            modules("java.desktop", "java.xml")
+            // jdk.unsupported: Gson builds the stored profiles without constructors; java.logging: LimeLog
+            modules("java.desktop", "java.xml", "java.logging", "jdk.unsupported")
             linux {
                 iconFile.set(project.file("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"))
             }
