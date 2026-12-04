@@ -19,7 +19,7 @@ import java.lang.reflect.Method
  * Hands a window's touches ([TouchSequences]) to its Compose scene as touch pointers (PointerType.Touch), as Android's ComposeView gets
  * a finger: taps, drags, flings and long presses then behave as on Android (a scrollable takes a finger's drag, not a mouse's).
  * Compose for Desktop takes only AWT's mouse events, so the scene is reached through its window: ComposeWindow.composePanel →
- * ComposeWindowPanel.getComposeContainer() → ComposeContainer.mediator → ComposeSceneMediator.getScene() (Compose 1.12;
+ * ComposeWindowPanel.getComposeContainer() → ComposeContainer.mediator → ComposeSceneMediator.getScene() (Compose 1.12 and 1.13;
  * ComposeTouchTest fails when an update moves them). Positions follow the mediator's own mouse rule: the point in its container
  * times the density, less the scene's top left. Calls on the window's event thread.
  */

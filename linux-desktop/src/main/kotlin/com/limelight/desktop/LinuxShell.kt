@@ -308,10 +308,17 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             }
         }
         val shown = text
+        // A finger taps, drags, flings and long-presses at Android's thresholds, not Compose for Desktop's
+        val viewConfiguration = androidx.compose.ui.platform.LocalViewConfiguration.current
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val touchConfiguration = androidx.compose.runtime.remember(viewConfiguration, density) {
+            com.limelight.desktop.input.AndroidTouchConfiguration(viewConfiguration, density)
+        }
         key(shown) {
             CompositionLocalProvider(
                 LocalContext provides app, LocalActivity provides app, LocalShellText provides shown,
                 LocalBackDispatcher provides back, LocalConfiguration provides shown.configuration,
+                androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
                 Box(Modifier.arrowFocus()) {
                     ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)

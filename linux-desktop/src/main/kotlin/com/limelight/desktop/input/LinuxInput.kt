@@ -42,6 +42,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val sequences = TouchSequences()
     private val touchClock = TouchClock()
     private val pointerMoves = PointerMoves()
+    private val shadow = TouchShadow()
+    private var shadowQueue: ShadowQueue? = null
+    private var shadowsLogged = 0
     /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
     private val windowChanged = object : java.awt.event.ComponentAdapter() {
         override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
@@ -70,10 +73,15 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             // The window's touches become DELOS's only where Compose can take them; else X keeps making pointer events of them
             composeTouch = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
             touches = if (composeTouch == null) null
-            else X11TouchScreen.start(owning = true) { touch -> EventQueue.invokeLater { onTouch(touch) } }
+            else X11TouchScreen.start(owning = true) { touch ->
+                // Known at once on X's thread: the pointer events X makes of this finger may reach the window before the touch does
+                shadow.touched(touch, uptime())
+                EventQueue.invokeLater { onTouch(touch) }
+            }
             if (touches != null) {
                 window.addComponentListener(windowChanged)
                 window.addWindowListener(windowOpened)
+                shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
                 watchWindow()
             }
         }
@@ -86,6 +94,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
         touches?.close()
+        shadowQueue?.remove()
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
@@ -204,6 +213,34 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private fun fingerEvent(action: Int) =
         MotionEvent(action, InputDevice.SOURCE_TOUCHSCREEN, TOUCHSCREEN_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_FINGER))
 
+    private fun uptime() = System.nanoTime() / 1_000_000
+
+    /**
+     * The window's event queue, which drops the pointer events X makes of a finger ([TouchShadow]) before AWT, Compose and the input
+     * kind see them: the finger reaches Compose as touch only. Every other event passes as it is.
+     */
+    private inner class ShadowQueue : EventQueue() {
+        override fun dispatchEvent(event: AWTEvent) {
+            if (event is MouseEvent && event !is MouseWheelEvent && isShadow(event)) {
+                if (shadowsLogged < SHADOW_LOG_LINES) {
+                    shadowsLogged++
+                    DiagLog.i("Input", "Pointer event of a finger dropped: ${event.paramString().substringBefore(',')} at ${event.xOnScreen},${event.yOnScreen}") // l10n-ignore
+                }
+                return
+            }
+            super.dispatchEvent(event)
+        }
+
+        private fun isShadow(event: MouseEvent): Boolean {
+            val source = event.source as? Component ?: return false
+            if (source !== window && javax.swing.SwingUtilities.getWindowAncestor(source) !== window) return false
+            val scale = source.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
+            return shadow.shadows(event.xOnScreen * scale, event.yOnScreen * scale, uptime())
+        }
+
+        fun remove() = pop()
+    }
+
     /** SDL's controllers, polled on their own thread (SDL wants one thread); what they mean goes to the window's thread. */
     private fun pollPads() {
         if (!SdlController.initialize()) {
@@ -285,6 +322,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** How many of the controllers' first presses go to the diagnostic log. */
         private const val PAD_LOG_LINES = 32
+
+        /** How many dropped pointer events of a finger go to the diagnostic log. */
+        private const val SHADOW_LOG_LINES = 12
 
         private const val X_TOOLKIT = "sun.awt.X11.XToolkit"
 

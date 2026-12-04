@@ -54,6 +54,50 @@ internal class XTouch(val kind: Int, val id: Int, val rootX: Double, val rootY: 
 }
 
 /**
+ * The pointer events X still makes of a finger DELOS takes as touch. The touch drives X's pointer: X moves it to the finger, and AWT
+ * gets the pointer entering, leaving or moving there although no mouse moved. Reaching Compose, such a pointer event focused the
+ * element under the finger as a hover does (a swipe focused the cover it began on), and, being another pointer than the finger, it
+ * ended the finger's gesture in Compose's eyes (a list stopped following the finger). These are the shadows: every pointer event
+ * while a finger is down and for [tailMs] after the last one lifted, and later ones exactly where the last finger was until the
+ * pointer is seen anywhere else. A mouse wheel is never one. Called from X's thread and the window's, in X's root pixels.
+ */
+internal class TouchShadow(private val tailMs: Long = TAIL_MS) {
+    private val down = HashSet<Int>()
+    private var lastX = Double.NaN
+    private var lastY = Double.NaN
+    private var lifted = Long.MIN_VALUE / 2
+    /** X's pointer still stands where the last finger was. */
+    private var parked = false
+
+    @Synchronized
+    fun touched(touch: XTouch, now: Long) {
+        when (touch.kind) {
+            XTouch.BEGIN -> down += touch.id
+            XTouch.END -> {
+                down -= touch.id
+                lifted = now
+            }
+        }
+        lastX = touch.rootX
+        lastY = touch.rootY
+        parked = true
+    }
+
+    /** Whether a pointer event at root pixel ([x], [y]) at [now] is a finger's shadow, not the mouse. */
+    @Synchronized
+    fun shadows(x: Double, y: Double, now: Long): Boolean {
+        if (down.isNotEmpty() || now - lifted <= tailMs) return true
+        if (parked && abs(x - lastX) < 1.0 && abs(y - lastY) < 1.0) return true
+        parked = false
+        return false
+    }
+
+    companion object {
+        const val TAIL_MS = 300L
+    }
+}
+
+/**
  * The touch screen as X reports it to DELOS (XWayland on a Wayland desktop): X turns a touch into pointer events for every window
  * that has selected none of XInput 2's touch events, and AWT reads only those. This watch selects the touch events on DELOS's window
  * and every X window in it ([watchWindow]), so X gives that window's touches to DELOS as touches (press, moves, release with the

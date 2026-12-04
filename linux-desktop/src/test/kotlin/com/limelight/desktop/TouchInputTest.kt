@@ -5,8 +5,11 @@ import com.limelight.desktop.input.TouchClock
 import com.limelight.desktop.input.TouchSequences
 import com.limelight.desktop.input.TouchSequences.Finger
 import com.limelight.desktop.input.TouchSequences.Kind
+import com.limelight.desktop.input.TouchShadow
 import com.limelight.desktop.input.Touchscreens
+import com.limelight.desktop.input.XTouch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +50,23 @@ class TouchInputTest {
         assertEquals("Never backwards", 1_700_000_000_016L, clock.millis(5_010, 1_700_000_000_031L))
         // X's clock wrapped at 2^32: the offset is set again
         assertEquals(1_700_000_100_000L, clock.millis(3, 1_700_000_100_000L))
+    }
+
+    @Test fun thePointerEventsXMakesOfAFingerAreShadowsTheMouseIsNot() {
+        val shadow = TouchShadow(tailMs = 300)
+        assertFalse("The mouse before any finger", shadow.shadows(10.0, 10.0, 1_000))
+        shadow.touched(XTouch(XTouch.BEGIN, 4, 500.0, 300.0, 0), 2_000)
+        // X moves its pointer to the finger: entering there, and anything while the finger is down
+        assertTrue(shadow.shadows(500.0, 300.0, 2_001))
+        shadow.touched(XTouch(XTouch.UPDATE, 4, 420.0, 300.0, 0), 2_100)
+        assertTrue(shadow.shadows(420.0, 300.0, 2_101))
+        shadow.touched(XTouch(XTouch.END, 4, 400.0, 302.0, 0), 2_200)
+        assertTrue("Just after the lift", shadow.shadows(10.0, 10.0, 2_400))
+        // Later the pointer still stands where the finger left it (a cursor change reports it there): still no mouse
+        assertTrue(shadow.shadows(400.0, 302.0, 9_000))
+        // A trackpad moves it: the mouse again, also back at that spot
+        assertFalse(shadow.shadows(403.0, 305.0, 9_100))
+        assertFalse(shadow.shadows(400.0, 302.0, 9_200))
     }
 
     private companion object {
