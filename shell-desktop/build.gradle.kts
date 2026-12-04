@@ -6,7 +6,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     kotlin("jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
+    // 1.13.0 or newer (Skiko 0.156): 1.12.2 baked a ModulateAlpha layer's alpha into its recording and drew its child layers
+    // at full opacity, so the shell's fades (the game overview's backdrop above all) did not fade (ModulateAlphaTest)
+    id("org.jetbrains.compose") version "1.13.0"
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -65,8 +67,8 @@ sourceSets.test { kotlin.srcDir(syncSharedTests.map { it.destinationDir }) }
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.compose.foundation:foundation:1.12.2")
-    implementation("org.jetbrains.compose.animation:animation:1.12.2")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.compose.animation:animation:1.13.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
