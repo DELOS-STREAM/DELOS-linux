@@ -102,6 +102,8 @@ internal fun initialDesktopScreen(initiallyDevices: Boolean, pairedHostAvailable
 
 data class DesktopOptions(
     val width: Int = 1280, val height: Int = 720,
+    /** --size was given; otherwise the window opens at WindowChrome.initialSize(). */
+    val sizeGiven: Boolean = false,
     val appearance: Appearance = Appearance(),
     val render: Path? = null,
     val fullscreen: Boolean = false,
@@ -125,7 +127,7 @@ data class DesktopOptions(
                         require(parts.size == 2) { "Size must be WIDTHxHEIGHT" }
                         val w = parts[0].toInt(); val h = parts[1].toInt()
                         require(w in 640..3840 && h in 360..2160) { "Size must be between 640x360 and 3840x2160" }
-                        result = result.copy(width = w, height = h)
+                        result = result.copy(width = w, height = h, sizeGiven = true)
                     }
                     "--palette" -> { appearanceOverrides += "palette"; result = result.copy(appearance = result.appearance.copy(palette = Palette.valueOf(value().uppercase()))) }
                     "--background" -> { appearanceOverrides += "background"; result = result.copy(appearance = result.appearance.copy(background = BackgroundKind.valueOf(value().uppercase()))) }
@@ -346,23 +348,36 @@ fun main(args: Array<String>) {
         }
         // KWin owns fullscreen geometry through LinuxWindowMode. Compose/AWT's
         // simulated fullscreen can leave the Plasma panel and decorations visible.
-        val state = rememberWindowState(width = options.width.dp, height = options.height.dp)
+        // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen).
+        val forcedFullscreen = remember { WindowChrome.forcedFullscreen() }
+        if (forcedFullscreen && !desktopSettings.settings.fullscreen) desktopSettings.toggleFullscreen()
+        val (initialWidth, initialHeight) = remember { if (options.sizeGiven) options.width to options.height else WindowChrome.initialSize() }
+        val state = rememberWindowState(width = initialWidth.dp, height = initialHeight.dp)
         val firstCompositionLogged = remember { AtomicBoolean(false) }
         val firstDrawStartLogged = remember { AtomicBoolean(false) }
-        Window(onCloseRequest = { closeRequest++ }, title = "DELOS 1.3.3 — Linux", state = state,
+        Window(onCloseRequest = { closeRequest++ }, title = "DELOS", state = state,
             icon = painterResource("delos-icon.png"),
+            // DELOS draws its own frame (rounded corners, controls): WindowChrome.
+            undecorated = true, transparent = true, resizable = true,
             onPreviewKeyEvent = {
-                if (it.key == Key.F11) {
+                if (it.key == Key.F11 && !forcedFullscreen) {
                     if (it.type == KeyEventType.KeyUp) desktopSettings.toggleFullscreen()
                     true
                 } else false
             },
         ) {
+            LaunchedEffect(window) { window.minimumSize = java.awt.Dimension(WindowChrome.MIN_WIDTH, WindowChrome.MIN_HEIGHT) }
             val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
             DisposableEffect(windowMode) { onDispose { windowMode.close() } }
             LaunchedEffect(desktopSettings.settings.fullscreen) {
                 windowMode.setFullscreen(desktopSettings.settings.fullscreen)
             }
+            with(WindowChrome) { Frame(
+                fullscreen = desktopSettings.settings.fullscreen,
+                canLeaveFullscreen = !forcedFullscreen,
+                onToggleFullscreen = { desktopSettings.toggleFullscreen() },
+                onClose = { closeRequest++ },
+            ) {
             DesktopPreview(options, animate = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused,
                 initialKnownHosts = initialKnownHosts, pairedHostAvailable = pairedHostAvailable, discoveryEnabled = true,
                 onComposition = { if (firstCompositionLogged.compareAndSet(false, true)) startupTiming("first Compose composition committed") },
@@ -375,6 +390,7 @@ fun main(args: Array<String>) {
                 onExternalStreamWindowVisibility = windowMode::onExternalStreamVisibility,
                 onExit = { exitApplication() },
                 exitRequest = closeRequest)
+            } }
             LaunchedEffect(Unit) {
                 val visible = kotlinx.coroutines.withTimeoutOrNull(12_000) {
                     firstFrame.await()
