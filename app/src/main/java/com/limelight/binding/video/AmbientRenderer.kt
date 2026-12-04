@@ -595,10 +595,10 @@ class AmbientRenderer {
             "      int k = e * count + i; vec4 f = slices[2 * count + k / 4]; int c = k - 4 * (k / 4);\n" +
             "      float flare = c == 0 ? f.x : c == 1 ? f.y : c == 2 ? f.z : f.w;\n" +
             "      float x = float(i); float pulse = 1.0 + 0.05 * sin(time * 2.1 + x * 0.7);\n" +
-            "      float reach = reachBase * (0.5 + 1.35 * pow(strength, 0.6))\n" +
+            "      float reach = reachBase * (0.45 + 1.22 * pow(strength, 0.6))\n" +
             "        * (1.0 + 0.25 * ambientNoise(x * 0.21, time, seed) + 0.35 * flare) * pulse;\n" +
             "      float halfWidth = slice * (1.8 + 1.4 * strength) * (1.0 + 0.25 * ambientNoise(x * 0.3, time * 0.8, seed + 5.0));\n" +
-            "      float intensity = min(1.0, 2.8 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));\n" +
+            "      float intensity = min(1.0, 2.6 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));\n" +
             "      float tilt = 0.25 * ambientNoise(x * 0.25, time * 0.6, seed + 3.0);\n" +
             "      float position = start + (x + 0.5) * slice;\n" +
             "      vec2 anchor = tb ? vec2(position, edgeLine) : vec2(edgeLine, position);\n" +

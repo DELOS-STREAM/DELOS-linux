@@ -83,6 +83,7 @@
     <string name="help_checkbox_disable_warnings">Skryje varování o kvalitě spojení nad streamem. Neřeší problémy se sítí ani neskrývá panel statistik; při hledání problémů nech varování zobrazená.</string>
     <string name="help_checkbox_remember_zoom_pan">Obnoví přiblížení a polohu obrazu streamu v dalších relacích. Když je to vypnuté, úpravy přiblížení a posunu se po skončení streamu zahodí.</string>
     <string name="help_checkbox_enable_pip">Nechá stream viditelný v malém okně obrazu v obraze, zatímco používáš jiné aplikace Android. Malé okno slouží jen ke sledování; k ovládání PC se vrať do celého streamu.</string>
+    <string name="help_checkbox_window_fullscreen">Aplikace Delos se otevře přes celou obrazovku místo v okně. F11 kdykoli přepne mezi celou obrazovkou a oknem.</string>
     <string name="help_checkbox_show_onscreen_controls">Zobrazí nad videem virtuální gamepad pro hraní dotykem. Toto ovládání lze během hraní zobrazit nebo skrýt i v menu streamu.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Automaticky skryje virtuální gamepad, když Android rozpozná fyzický gamepad. Dotykové ovládání se vrátí po jeho odpojení.</string>
     <string name="help_checkbox_vibrate_osc">Při stisku tlačítek virtuálního gamepadu dává odezvu vibračním motorem tohoto zařízení. Neovládá vibrace posílané hrou.</string>

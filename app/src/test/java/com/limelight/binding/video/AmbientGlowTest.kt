@@ -107,7 +107,7 @@ class AmbientGlowTest {
         assertEquals(sixty.edges[0].envelope[20], thirty.edges[0].envelope[20], 0.03f)
     }
 
-    @Test fun theLightKeepsTheHueWithBoostedSaturationAtFullValue() {
+    @Test fun theLightKeepsTheHueAndSaturationAtFullValue() {
         val glow = AmbientGlow(36)
         val dull = edge(36, setOf(7), floatArrayOf(0.6f, 0.45f, 0.3f))
         run(glow, listOf(dull, dull), 4f)
@@ -115,7 +115,7 @@ class AmbientGlowTest {
         val hsv = AmbientGlow.hsv(c[21], c[22], c[23])
         val source = AmbientGlow.hsv(0.6f, 0.45f, 0.3f)
         assertEquals(source[0], hsv[0], 0.01f)
-        assertEquals(min(1f, source[1] * AmbientGlow.SATURATION_GAIN + AmbientGlow.SATURATION_LIFT), hsv[1], 0.01f)
+        assertEquals(source[1], hsv[1], 0.01f)
         assertEquals(1f, hsv[2], 0.01f)
     }
 

@@ -82,6 +82,7 @@
     <string name="help_checkbox_disable_warnings">Oculta os avisos de qualidade de conexão sobre o stream. Isso não corrige problemas de rede nem oculta o painel de estatísticas; deixe os avisos visíveis ao investigar problemas.</string>
     <string name="help_checkbox_remember_zoom_pan">Restaura o zoom e a posição da imagem do stream nas próximas sessões. Quando desativado, os ajustes de zoom e posição são descartados ao fim do stream atual.</string>
     <string name="help_checkbox_enable_pip">Mantém o stream visível em uma pequena janela picture-in-picture enquanto você usa outros apps do Android. A janela pequena é só para assistir; volte ao stream completo para controlar o PC.</string>
+    <string name="help_checkbox_window_fullscreen">O Delos abre ocupando a tela inteira em vez de uma janela. F11 alterna entre tela cheia e janela a qualquer momento.</string>
     <string name="help_checkbox_show_onscreen_controls">Exibe um controle virtual sobre o vídeo para jogar pelo toque. O menu do stream também pode mostrar ou ocultar esses controles durante o jogo.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automaticamente o controle virtual enquanto o Android detecta um controle físico. Os controles de toque voltam quando esse controle é desconectado.</string>
     <string name="help_checkbox_vibrate_osc">Dá resposta tátil pelo motor de vibração deste dispositivo ao pressionar botões do controle virtual. Isso não controla a vibração enviada pelo jogo.</string>

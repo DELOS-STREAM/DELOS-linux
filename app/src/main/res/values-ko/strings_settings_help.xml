@@ -82,6 +82,7 @@
     <string name="help_checkbox_disable_warnings">스트림 위에 표시되는 연결 품질 경고 메시지를 숨겨요. 네트워크 문제를 해결하거나 통계 패널을 숨기지는 않아요. 문제를 해결하는 동안에는 경고를 표시해 두세요.</string>
     <string name="help_checkbox_remember_zoom_pan">다음 세션에서도 스트림 확대와 화면 위치를 복원해요. 끄면 현재 스트림이 끝날 때 확대 및 이동 조정이 사라져요.</string>
     <string name="help_checkbox_enable_pip">다른 Android 앱을 사용하는 동안 스트림을 작은 PIP 창에 계속 표시해요. 작은 창은 보기 전용이에요. PC를 조작하려면 전체 스트림으로 돌아가세요.</string>
+    <string name="help_checkbox_window_fullscreen">Delos를 창 대신 전체 화면으로 열어요. F11로 언제든 전체 화면과 창을 전환할 수 있어요.</string>
     <string name="help_checkbox_show_onscreen_controls">터치 플레이를 위해 영상 위에 가상 게임패드를 표시해요. 플레이 중에 스트림 메뉴에서도 이 컨트롤을 표시하거나 숨길 수 있어요.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Android가 실제 컨트롤러를 감지하는 동안 가상 게임패드를 자동으로 숨겨요. 컨트롤러 연결이 끊기면 터치 컨트롤이 다시 나타나요.</string>
     <string name="help_checkbox_vibrate_osc">가상 게임패드 버튼을 누르면 이 기기의 진동 모터로 터치 피드백을 줘요. 게임이 보내는 럼블은 제어하지 않아요.</string>

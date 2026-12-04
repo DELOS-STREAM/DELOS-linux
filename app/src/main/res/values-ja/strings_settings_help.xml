@@ -82,6 +82,7 @@
     <string name="help_checkbox_disable_warnings">ストリーム上の接続品質に関する警告メッセージを非表示にします。ネットワークの問題は解決されず、統計パネルも非表示になりません。トラブルシューティング中は警告を表示したままにしてください。</string>
     <string name="help_checkbox_remember_zoom_pan">ストリームのズームと映像の位置を次回以降のセッションでも復元します。無効にすると、ズームとパンの調整は現在のストリーム終了時に破棄されます。</string>
     <string name="help_checkbox_enable_pip">他のAndroidアプリを使用している間も、ピクチャーインピクチャーの小さなウィンドウでストリームを表示し続けます。小さなウィンドウは視聴専用です。PCを操作するには全画面のストリームに戻ってください。</string>
+    <string name="help_checkbox_window_fullscreen">Delos をウィンドウではなく画面全体で開きます。F11 でいつでも全画面とウィンドウを切り替えられます。</string>
     <string name="help_checkbox_show_onscreen_controls">タッチ操作用に、映像の上に仮想コントローラーを表示します。プレイ中はストリームメニューからも表示・非表示を切り替えられます。</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Androidが物理コントローラーを検出している間、仮想コントローラーを自動的に非表示にします。コントローラーの接続が切れると、タッチ操作が再び表示されます。</string>
     <string name="help_checkbox_vibrate_osc">仮想コントローラーのボタンを押したときに、このデバイスの振動モーターでタッチフィードバックを返します。ゲームから送られる振動は制御しません。</string>

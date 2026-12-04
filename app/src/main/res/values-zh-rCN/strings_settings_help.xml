@@ -84,6 +84,7 @@
     <string name="help_checkbox_disable_warnings">隐藏串流画面上的连接质量警告。这不会解决网络问题，也不会隐藏统计信息面板；排查问题时请保留警告。</string>
     <string name="help_checkbox_remember_zoom_pan">在之后的会话中恢复串流的缩放和画面位置。关闭时，当前串流结束后会丢弃缩放和平移调整。</string>
     <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要控制电脑，请返回完整串流。</string>
+    <string name="help_checkbox_window_fullscreen">Delos 以全屏方式打开，而不是在窗口中打开。随时可按 F11 在全屏和窗口之间切换。</string>
     <string name="help_checkbox_show_onscreen_controls">在画面上显示虚拟手柄，用于触控游玩。游玩时也可以通过串流菜单显示或隐藏这些按键。</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Android 检测到实体手柄时自动隐藏虚拟手柄。该手柄断开后，触控按键会重新出现。</string>
     <string name="help_checkbox_vibrate_osc">按下虚拟手柄按键时，通过此设备的振动马达提供触感反馈。这不控制游戏发送的震动。</string>

@@ -31,7 +31,7 @@ class AmbientGlow(val slices: Int) {
         /** The flare of a sudden rise, 0–1. */
         val flare = FloatArray(slices)
 
-        /** The light's colour (step 4): the sample's hue, boosted saturation, full value. */
+        /** The light's colour (step 4): the sample's own hue and saturation, full value. */
         val colour = FloatArray(slices * 3) { 1f }
     }
 
@@ -65,10 +65,10 @@ class AmbientGlow(val slices: Int) {
                 val flareTarget = if (change > 0.03f) min(1f, change * 4) else 0f
                 edge.flare[i] += (flareTarget - edge.flare[i]) * (if (flareTarget > edge.flare[i]) rise else fade)
                 edge.envelope[i] += change * (if (change > 0) attack else decay)
-                // 4 Colour: the hue kept, the saturation pushed, full value
+                // 4 Colour: the game's own hue and saturation, full value
                 val hsv = hsv(smoothed[3 * i], smoothed[3 * i + 1], smoothed[3 * i + 2])
-                val boosted = rgb(hsv[0], min(1f, hsv[1] * SATURATION_GAIN + (if (hsv[1] > 0.04f) SATURATION_LIFT else 0f)), 1f)
-                for (c in 0..2) edge.colour[3 * i + c] += (boosted[c] - edge.colour[3 * i + c]) * colourEase
+                val light = rgb(hsv[0], hsv[1], 1f)
+                for (c in 0..2) edge.colour[3 * i + c] += (light[c] - edge.colour[3 * i + c]) * colourEase
             }
         }
     }
@@ -86,7 +86,7 @@ class AmbientGlow(val slices: Int) {
 
         /**
          * The time constants, seconds: the edge colour samples, the strength's soft attack and slow decay, the flare's rise and
-         * fade, and the boosted colour.
+         * fade, and the light's colour.
          */
         const val SAMPLE_TAU = 0.30f
         const val ATTACK_TAU = 0.15f
@@ -113,10 +113,6 @@ class AmbientGlow(val slices: Int) {
         const val CONTRAST_EXPONENT = 1.2f
         const val CONTRAST_GAIN = 1.3f
         const val GREY_WEIGHT = 0.7f
-
-        /** Step 4: the light's saturation, `min(1, SATURATION_GAIN × S + SATURATION_LIFT)`; greys (S ≤ 0.04) get no lift. */
-        const val SATURATION_GAIN = 2.4f
-        const val SATURATION_LIFT = 0.2f
 
         /**
          * The lobe's falloff from its anchor (0) to its ellipse's rim (1), linear between the stops (`r` then light, pairwise);
@@ -203,9 +199,9 @@ class AmbientGlow(val slices: Int) {
         @JvmStatic fun lobe(index: Int, strength: Float, flare: Float, t: Float, seed: Float, slice: Float, bar: Float): Lobe {
             val x = index.toFloat()
             val pulse = 1 + 0.05f * sin(t * 2.1f + x * 0.7f)
-            val reach = bar * (0.5f + 1.35f * strength.pow(0.6f)) * (1 + 0.25f * noise(x * 0.21f, t, seed) + 0.35f * flare) * pulse
+            val reach = bar * (0.45f + 1.22f * strength.pow(0.6f)) * (1 + 0.25f * noise(x * 0.21f, t, seed) + 0.35f * flare) * pulse
             val halfWidth = slice * (1.8f + 1.4f * strength) * (1 + 0.25f * noise(x * 0.3f, t * 0.8f, seed + 5))
-            val intensity = min(1f, 2.8f * (slice / halfWidth) * strength.pow(0.6f) * (1 + 0.3f * flare))
+            val intensity = min(1f, 2.6f * (slice / halfWidth) * strength.pow(0.6f) * (1 + 0.3f * flare))
             return Lobe(reach, halfWidth, intensity, 0.25f * noise(x * 0.25f, t * 0.6f, seed + 3))
         }
 
