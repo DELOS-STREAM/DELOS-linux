@@ -1,0 +1,48 @@
+# DELOS for Linux: build the desktop app (Kotlin, Compose for desktop, the Moonlight C core and the native adapters)
+# and run its tests. The Moonlight Qt worker is not rebuilt here: releases reuse the verified pinned binary.
+name: Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Shared Android sources match DELOS for Android
+        run: |
+          git fetch --no-tags https://github.com/DELOS-STREAM/DELOS-android.git main
+          git diff --stat FETCH_HEAD HEAD -- app/src/main/java app/src/main/res
+          git diff --quiet FETCH_HEAD HEAD -- app/src/main/java app/src/main/res
+
+      - name: Native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build build-essential pkg-config \
+            libsdl2-dev libavcodec-dev libavutil-dev libswscale-dev libopus-dev libpulse-dev libssl-dev \
+            libva-dev libx11-dev libegl-dev xvfb
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build and test
+        run: |
+          xvfb-run -a ./linux-desktop/gradlew test --console=plain --no-daemon --max-workers=2 \
+            -x buildMoonlightQtWorker -x verifyPinnedPreview27Worker
+
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-reports
+          path: linux-desktop/build/reports/tests

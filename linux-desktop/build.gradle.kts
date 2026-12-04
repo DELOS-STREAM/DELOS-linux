@@ -29,7 +29,6 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
             "com/limelight/shell/ui/Symbols.kt",
             "com/limelight/shell/ui/BackgroundShaderSources.kt",
             "com/limelight/shell/ui/Art.kt",
-            "com/limelight/shell/screens/BootContent.kt",
             "com/limelight/shell/screens/HomeCompactLayout.kt",
             "com/limelight/shell/screens/StatLines.kt",
             "com/limelight/shell/screens/HomeStandardInfo.kt",
