@@ -32,6 +32,12 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#if defined(__aarch64__)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#endif
+#include <unistd.h>
+
 namespace {
 JavaVM* g_vm = nullptr;
 jobject g_listener = nullptr;
@@ -138,9 +144,12 @@ void releaseForwardedInput() {
 }
 
 int streamEncryptionFlags() {
+    if (sysconf(_SC_NPROCESSORS_ONLN) <= 2) return ENCFLG_AUDIO;
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_cpu_init();
     if (__builtin_cpu_supports("aes")) return ENCFLG_ALL;
+#elif defined(__aarch64__)
+    if ((getauxval(AT_HWCAP) & HWCAP_AES) != 0) return ENCFLG_ALL;
 #endif
     return ENCFLG_AUDIO;
 }
