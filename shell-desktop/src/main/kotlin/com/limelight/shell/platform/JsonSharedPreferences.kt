@@ -28,15 +28,25 @@ class JsonSharedPreferences(private val file: File) : SharedPreferences {
     override fun registerOnSharedPreferenceChangeListener(listener: OnSharedPreferenceChangeListener) { listeners += listener }
     override fun unregisterOnSharedPreferenceChangeListener(listener: OnSharedPreferenceChangeListener) { listeners -= listener }
 
+    /**
+     * Applies an editor's [changes] (null removes) after [clear], saves, and tells the listeners on the UI thread, as
+     * Android does: a null key first when the file was cleared, then each key whose value really changed.
+     */
     internal fun commit(changes: Map<String, Any?>, clear: Boolean): Boolean {
-        val changed: List<String>
+        val changed = ArrayList<String?>()
         synchronized(this) {
-            if (clear) values.clear()
-            changed = changes.keys.toList()
-            for ((k, v) in changes) if (v == null) values.remove(k) else values[k] = v
+            if (clear && values.isNotEmpty()) { values.clear(); changed += null }
+            for ((k, v) in changes) {
+                val before = values[k]
+                if (v == null) { if (values.containsKey(k)) { values.remove(k); changed += k } }
+                else if (before != v || !values.containsKey(k)) { values[k] = v; changed += k }
+            }
             save()
         }
-        changed.forEach { key -> listeners.forEach { it.onSharedPreferenceChanged(this, key) } }
+        if (changed.isNotEmpty() && listeners.isNotEmpty()) {
+            val tell = Runnable { changed.forEach { key -> listeners.forEach { it.onSharedPreferenceChanged(this, key) } } }
+            if (java.awt.EventQueue.isDispatchThread()) tell.run() else java.awt.EventQueue.invokeLater(tell)
+        }
         return true
     }
 
@@ -75,7 +85,10 @@ class JsonSharedPreferences(private val file: File) : SharedPreferences {
         }
         file.parentFile.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.toString())
+        java.io.FileOutputStream(tmp).use { out ->
+            out.write(json.toString().toByteArray(Charsets.UTF_8))
+            out.fd.sync()
+        }
         runCatching { Files.setPosixFilePermissions(tmp.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")) }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }

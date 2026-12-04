@@ -29,7 +29,7 @@ def listed(name):
 def failing(task, folder):
     run = subprocess.run([str(ROOT / "gradlew"), "-p", "shell-desktop", task, "-q"], cwd=ROOT, capture_output=True, text=True)
     out = run.stdout + run.stderr
-    files = set(re.findall(rf"generated/{folder}/([^:]+\.kt):", out))
+    files = set(re.findall(rf"generated/{folder}/([^:]+\.(?:kt|java)):", out))
     if run.returncode != 0 and not files:
         sys.exit(f"{task} failed for another reason:\n{out[-3000:]}")
     return files
@@ -55,10 +55,11 @@ def grow(list_name, candidates, task, folder):
 def main():
     shared = set(listed("shared-sources.txt"))
     sources = sorted(
-        str(p.relative_to(MAIN)) for p in (MAIN / "com/limelight").rglob("*.kt")
+        str(p.relative_to(MAIN)) for p in (MAIN / "com/limelight").rglob("*")
+        if p.suffix in (".kt", ".java")
         if str(p.relative_to(MAIN)) not in shared and not p.name.endswith(".android.kt") and not ANDROID.search(p.read_text())
     )
-    added = grow("shared-sources.txt", sources, "compileKotlin", "shared")
+    added = grow("shared-sources.txt", sources, "compileJava", "shared")
     print(f"sources: +{len(added)} ({len(shared) + len(added)} shared of {sum(1 for _ in (MAIN / 'com/limelight/shell').rglob('*.kt'))} shell files)")
     for a in added:
         print("  " + a)

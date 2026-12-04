@@ -14,9 +14,6 @@ internal fun holdWifi(context: Context): () -> Unit {
     return { locks.release() }
 }
 
-/** The bytes of the app asset at [path] (assets/). */
-internal fun readAsset(context: Context, path: String): ByteArray = context.assets.open(path).use { it.readBytes() }
-
 /** The device's site-local IPv4 address on Wi-Fi or Ethernet, where the phone on the same network can reach it; null without one. */
 @Suppress("DEPRECATION") // Wi-Fi or Ethernet can coexist with a VPN or cellular default.
 internal fun localAddress(context: Context): Inet4Address? {

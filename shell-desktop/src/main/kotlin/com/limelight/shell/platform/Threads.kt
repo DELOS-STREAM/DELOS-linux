@@ -52,19 +52,19 @@ class Looper private constructor() {
 
 /** Android's Handler on the UI thread: [post] and [postDelayed] run there, [removeCallbacks] drops what has not run yet. */
 class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
-    private val pending = HashMap<Runnable, MutableList<ScheduledFuture<*>>>()
+    /** One post of a runnable; registered before it is scheduled, so a post from any thread runs exactly once. */
+    private class Post(val r: Runnable) {
+        @Volatile var future: ScheduledFuture<*>? = null
+    }
+
+    private val pending = HashMap<Runnable, MutableList<Post>>()
 
     fun post(r: Runnable): Boolean = postDelayed(r, 0)
 
     fun postDelayed(r: Runnable, delayMillis: Long): Boolean {
-        lateinit var future: ScheduledFuture<*>
-        future = timer.schedule({
-            EventQueue.invokeLater {
-                val live = synchronized(pending) { pending[r]?.remove(future) == true }
-                if (live) r.run()
-            }
-        }, delayMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
-        synchronized(pending) { pending.getOrPut(r) { ArrayList() } += future }
+        val post = Post(r)
+        synchronized(pending) { pending.getOrPut(r) { ArrayList() } += post }
+        post.future = timer.schedule({ EventQueue.invokeLater { if (take(post)) r.run() } }, delayMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
         return true
     }
 
@@ -72,12 +72,20 @@ class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
     fun postAtTime(r: Runnable, uptimeMillis: Long): Boolean = postDelayed(r, uptimeMillis - SystemClock.uptimeMillis())
 
     fun removeCallbacks(r: Runnable) {
-        synchronized(pending) { pending.remove(r) }?.forEach { it.cancel(false) }
+        synchronized(pending) { pending.remove(r) }?.forEach { it.future?.cancel(false) }
     }
 
     fun removeCallbacksAndMessages(@Suppress("UNUSED_PARAMETER") token: Any?) {
         val all = synchronized(pending) { pending.values.flatten().also { pending.clear() } }
-        all.forEach { it.cancel(false) }
+        all.forEach { it.future?.cancel(false) }
+    }
+
+    /** Whether [post] was still pending (not removed): it is taken off the list either way. */
+    private fun take(post: Post): Boolean = synchronized(pending) {
+        val list = pending[post.r] ?: return false
+        val live = list.remove(post)
+        if (list.isEmpty()) pending.remove(post.r)
+        live
     }
 
     private companion object {

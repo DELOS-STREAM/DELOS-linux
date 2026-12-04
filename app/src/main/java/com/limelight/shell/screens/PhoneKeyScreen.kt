@@ -206,6 +206,6 @@ private fun Color.phoneCss() = "#%06x".format(java.util.Locale.ROOT, toArgb() an
  * loads quickly over a slow Wi-Fi link. Other scripts fall back to the phone's own fonts.
  */
 private fun phoneFont(context: Context, file: String, name: String, weight: String): String {
-    val data = java.util.Base64.getEncoder().encodeToString(readAsset(context, "phone-key/$file.woff2"))
+    val data = java.util.Base64.getEncoder().encodeToString(com.limelight.shell.data.openAsset(context, "phone-key/$file.woff2").use { it.readBytes() })
     return "@font-face{font-family:$name;src:url(data:font/woff2;base64,$data) format('woff2');font-weight:$weight;font-display:swap}"
 }

@@ -2,6 +2,7 @@ package com.limelight.shell.platform
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -22,15 +23,20 @@ class SharedPreferencesTest {
         assertEquals(setOf("x", "y"), again.getStringSet("set", null))
     }
 
-    @Test fun removeAndClearReachTheListenerAndTheFile() {
+    @Test fun listenersHearRealChangesOnTheUiThreadAsOnAndroid() {
         val prefs = JsonSharedPreferences(file)
         prefs.edit().putInt("a", 1).putInt("b", 2).commit()
         val heard = mutableListOf<String?>()
-        prefs.registerOnSharedPreferenceChangeListener { _, key -> heard += key }
+        prefs.registerOnSharedPreferenceChangeListener { _, key ->
+            assertTrue(java.awt.EventQueue.isDispatchThread())
+            heard += key
+        }
+        prefs.edit().putInt("b", 2).remove("missing").commit() // nothing changes: nothing is heard
         prefs.edit().remove("a").commit()
         assertFalse(JsonSharedPreferences(file).contains("a"))
         prefs.edit().clear().putInt("c", 3).commit()
-        assertEquals(listOf("a", "c"), heard)
+        java.awt.EventQueue.invokeAndWait {}
+        assertEquals(listOf("a", null, "c"), heard)
         assertEquals(setOf("c"), JsonSharedPreferences(file).all.keys)
     }
 }
