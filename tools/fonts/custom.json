@@ -1708,5 +1708,15 @@
     "codepoint": "F155",
     "regular": "tide/tide-regular.svg",
     "fill": "tide/tide-fill.svg"
+  },
+  "delos-console-ps4": {
+    "codepoint": "F156",
+    "regular": "console/ps4-regular.svg",
+    "fill": "console/ps4-fill.svg"
+  },
+  "delos-remote-tv": {
+    "codepoint": "F157",
+    "regular": "remote/remote-regular.svg",
+    "fill": "remote/remote-fill.svg"
   }
 }

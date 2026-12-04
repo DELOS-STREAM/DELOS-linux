@@ -605,7 +605,9 @@ The PlayStation bar omits Keyboard, replaces Bitrate with Brightness and ends wi
 |---|---|---|
 | Display setting: DELOS Tide | `DELOS_TIDE` | frame generation brand |
 | Start mode tab | `PLAYSTATION_MARK` | PlayStation |
-| Console card | `CONSOLE_PS5` | console |
+| Saved and discovered PS4 console cards | `CONSOLE_PS4` | console |
+| Saved and discovered PS5 console cards | `CONSOLE_PS5` | console |
+| Tutorial input choice with a TV remote | `REMOTE_TV` | remote control |
 | PS settings tabs | `CAST`, `MONITOR`, `NETWORK_CHECK`, `SPORTS_ESPORTS`, `GRAPHIC_EQ` | Stream, Picture, Network, Controller, Audio |
 | Automatic bitrate / Unlock bitrate | `NETWORK_CHECK` / `MANUAL_BITRATE` | automatic / manual bitrate limits |
 | Keyframe on loss / Visible loss / Video queue | `REFRESH` / `HIGH_QUALITY` / `HOURGLASS_TOP` | recovery, picture and queue |

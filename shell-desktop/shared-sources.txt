@@ -187,6 +187,7 @@ com/limelight/utils/ConnectionProgress.java
 com/limelight/utils/HostIds.java
 com/limelight/utils/KeyConfigHelper.java
 com/limelight/utils/KeyMapper.java
+com/limelight/utils/SpecialKeys.kt
 com/limelight/utils/RumbleHaptics.java
 com/limelight/utils/RumbleProblem.java
 com/limelight/utils/RumbleTechnique.java

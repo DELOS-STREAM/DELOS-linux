@@ -106,6 +106,7 @@
 .ms[data-icon="format_size"] { --phosphor-glyph: "\e6ee"; }
 .ms[data-icon="fullscreen"] { --phosphor-glyph: "\e1d0"; }
 .ms[data-icon="window_minimize"] { --phosphor-glyph: "\e32a"; }
+.ms[data-icon="sparkle"] { --phosphor-glyph: "\e6a2"; }
 .ms[data-icon="graphic_eq"] { --phosphor-glyph: "\e802"; }
 .ms[data-icon="home"] { --phosphor-glyph: "\e2c2"; }
 .ms[data-icon="joystick"] { --phosphor-glyph: "\ea5e"; }
@@ -738,4 +739,6 @@
 .ms[data-icon="mac_magic_mouse_swipe_left"] { --phosphor-glyph: "\f150"; }
 .ms[data-icon="mac_magic_mouse_swipe_right"] { --phosphor-glyph: "\f151"; }
 .ms[data-icon="console_ps5"] { --phosphor-glyph: "\f152"; }
+.ms[data-icon="console_ps4"] { --phosphor-glyph: "\f156"; }
+.ms[data-icon="remote_tv"] { --phosphor-glyph: "\f157"; }
 .ms[data-icon="playstation_mark"] { --phosphor-glyph: "\f153"; }

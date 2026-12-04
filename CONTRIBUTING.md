@@ -91,6 +91,14 @@ git config core.hooksPath tools/hooks
 - The app is called Delos in every language: the name is never translated or inflected.
 - Delos is GPL-3.0. By contributing you agree your work is released under the same license.
 
+## Platforms and ports
+
+DELOS for Android, DELOS for Apple and DELOS for Linux share one roadmap, the organisation Project [DELOS Roadmap](https://github.com/orgs/DELOS-STREAM/projects/1) (fields Platform and Kind).
+
+- Android first, then ports: a feature or fix is built and merged here first; each other platform then gets a port issue in its own repository (template "Port from Android"), linked to the Android issue and commit.
+- A port follows the merged Android code 1:1 and does not redesign. Linux ports are assigned to the Linux maintainer, [@waspsoton](https://github.com/waspsoton).
+- An improvement made first on another platform comes back to Android, and on to the rest, through port issues as well.
+
 ## Pull requests
 
 Welcome without prior discussion:

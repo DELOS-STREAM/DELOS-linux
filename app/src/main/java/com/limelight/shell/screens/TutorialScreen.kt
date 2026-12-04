@@ -386,6 +386,7 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
     val finger = remember { FocusRequester() }
     InitialFocus(if (touch) finger else pad)
     val padConnected = ControllerGlyphs.kind == InputKind.CONTROLLER
+    val controllerIcon = ControllerGlyphs.remote?.deviceIcon ?: Symbols.SPORTS_ESPORTS
     Column(Modifier.fillMaxSize().padding(top = 100.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         TutorialKicker(stringResource(R.string.tutorial_input_kicker), Modifier.graphicsLayer { stagger(entrance(), 0f) })
         BasicText(stringResource(R.string.tutorial_input), Modifier.padding(top = 18.px).graphicsLayer { stagger(entrance(), 80f, 40f) },
@@ -394,7 +395,7 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         val cards: @Composable () -> Unit = {
             Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
-                TutorialChoiceCard(stringResource(R.string.tutorial_controller), stringResource(R.string.tutorial_controller_note), Symbols.SPORTS_ESPORTS,
+                TutorialChoiceCard(stringResource(R.string.tutorial_controller), stringResource(R.string.tutorial_controller_note), controllerIcon,
                     if (padConnected) stringResource(R.string.tutorial_controller_connected) else null, Modifier, pad) { onPick(false) }
             }
             Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {

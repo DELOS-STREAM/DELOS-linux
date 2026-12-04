@@ -99,6 +99,7 @@ object Symbols {
     const val FORMAT_SIZE = "\uE6EE"
     const val FULLSCREEN = "\uE1D0"
     const val WINDOW_MINIMIZE = "\uE32A"
+    const val SPARKLE = "\uE6A2"
     const val GRAPHIC_EQ = "\uE802"
     const val HOME = "\uE2C2"
     const val JOYSTICK = "\uEA5E"
@@ -731,5 +732,7 @@ object Symbols {
     const val MAC_MAGIC_MOUSE_SWIPE_LEFT = "\uF150"
     const val MAC_MAGIC_MOUSE_SWIPE_RIGHT = "\uF151"
     const val CONSOLE_PS5 = "\uF152"
+    const val CONSOLE_PS4 = "\uF156"
+    const val REMOTE_TV = "\uF157"
     const val PLAYSTATION_MARK = "\uF153"
 }

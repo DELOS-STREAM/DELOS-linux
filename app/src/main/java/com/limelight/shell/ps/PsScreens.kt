@@ -140,7 +140,7 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
         Circles {
             consoles.forEachIndexed { i, c ->
                 CircleItem(
-                    Symbols.CONSOLE_PS5, c.name,
+                    if (c.console.target.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, c.name,
                     onClick = { startPsStream(context, c.id, c.name, feedback) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     meta = stringResource(R.string.ps_console_meta), big = true, selected = i == 0,
@@ -233,7 +233,7 @@ private fun FindStep(screen: Screen.PairPs) {
         Circles {
             hosts.orEmpty().forEachIndexed { i, h ->
                 CircleItem(
-                    Symbols.CONSOLE_PS5, h.name ?: h.address.hostAddress.orEmpty(),
+                    if (h.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, h.name ?: h.address.hostAddress.orEmpty(),
                     onClick = { shell.navigate(Screen.PairPs(PsPairStep.SignIn(h), back = screen)) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     meta = stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest),

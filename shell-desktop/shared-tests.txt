@@ -21,6 +21,7 @@ com/limelight/shell/data/SteamTagsClientTest.kt
 com/limelight/update/SemVerTest.kt
 com/limelight/update/UpdateScheduleTest.kt
 com/limelight/utils/ToastRoutingTest.kt
+com/limelight/utils/SpecialKeysTest.kt
 com/limelight/diag/CrashFileTest.kt
 com/limelight/diag/IssueUrlTest.kt
 com/limelight/diag/ProblemDetectorTest.kt

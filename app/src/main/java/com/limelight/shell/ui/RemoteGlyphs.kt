@@ -31,6 +31,9 @@ enum class RemoteKey { OK, BACK, RED, GREEN, YELLOW, BLUE, MENU, PLAY_PAUSE, CHA
  */
 @Immutable
 data class RemoteKeys(val keys: Set<RemoteKey>) {
+    /** The remote as a device, rather than one of its individual keys. */
+    val deviceIcon: String get() = Symbols.REMOTE_TV
+
     /**
      * The remote key for the pad button at [role], as the remote map turns the remote's keys into pad buttons; null: the remote has no
      * key for it and the hint is left out. X is the blue key, else Menu; the right menu button is the green key, else Play/Pause;
