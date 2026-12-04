@@ -645,7 +645,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     if (sample == nullptr) return nullptr;
     const jsize length = env->GetArrayLength(sample);
     if (length <= 0 || length > 32 * 1024 * 1024) return nullptr;
-    std::vector<uint8_t> compressed(static_cast<size_t>(length));
+    std::vector<uint8_t> compressed(static_cast<size_t>(length) + AV_INPUT_BUFFER_PADDING_SIZE);
     env->GetByteArrayRegion(sample, 0, length, reinterpret_cast<jbyte*>(compressed.data()));
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
@@ -708,17 +708,23 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     }
     int frameNumber = 0;
     size_t offset = 0;
-    while (offset < compressed.size()) {
+    std::vector<uint8_t> packet;
+    const auto submitParsed = [&](const uint8_t* data, int bytes) {
+        packet.resize(static_cast<size_t>(bytes) + AV_INPUT_BUFFER_PADDING_SIZE);
+        std::memcpy(packet.data(), data, bytes);
+        std::memset(packet.data() + bytes, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+        ++frameNumber;
+        return decoder.submit(packet.data(), static_cast<size_t>(bytes), frameNumber, static_cast<int>(FRAME_TYPE_IDR),
+                              static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709);
+    };
+    while (offset < static_cast<size_t>(length)) {
         uint8_t* parsed = nullptr;
         int parsedLength = 0;
         const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength,
-            compressed.data() + offset, static_cast<int>(compressed.size() - offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+            compressed.data() + offset, length - static_cast<int>(offset), AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
         if (consumed < 0) break;
         offset += static_cast<size_t>(consumed);
-        if (parsedLength > 0) {
-            if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
-                               static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
-        }
+        if (parsedLength > 0 && submitParsed(parsed, parsedLength) == DR_NEED_IDR) break;
         if (consumed == 0 && parsedLength == 0) break;
     }
     for (;;) {
@@ -727,8 +733,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
         const int consumed = av_parser_parse2(parser, parserContext, &parsed, &parsedLength, nullptr, 0,
                                                AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
         if (consumed < 0 || parsedLength == 0) break;
-        if (decoder.submit(parsed, static_cast<size_t>(parsedLength), ++frameNumber, FRAME_TYPE_IDR,
-                           static_cast<int64_t>(frameNumber) * 83333, false, COLORSPACE_REC_709) == DR_NEED_IDR) break;
+        if (submitParsed(parsed, parsedLength) == DR_NEED_IDR) break;
     }
     av_parser_close(parser);
     avcodec_free_context(&parserContext);

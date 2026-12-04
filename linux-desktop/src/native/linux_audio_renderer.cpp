@@ -5,11 +5,11 @@
 #include <opus/opus_multistream.h>
 #include <pulse/error.h>
 #include <pulse/pulseaudio.h>
+#include <pulse/rtclock.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -39,7 +39,7 @@ namespace {
 constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
 constexpr std::uint32_t kTargetBufferUsec = 30000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
-constexpr auto kConnectTimeout = std::chrono::seconds(5);
+constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
 
 pa_channel_map channelMap(int channels) {
     pa_channel_map map;
@@ -91,23 +91,39 @@ void streamMoved(pa_stream*, void* userdata) {
     ++state->deviceMoves;
 }
 
+struct PulseDeadline {
+    pa_threaded_mainloop* mainloop;
+    bool expired = false;
+};
+
+void pulseDeadlineReached(pa_mainloop_api*, pa_time_event*, const timeval*, void* userdata) {
+    auto& deadline = *static_cast<PulseDeadline*>(userdata);
+    deadline.expired = true;
+    pa_threaded_mainloop_signal(deadline.mainloop, 0);
+}
+
+template<typename Pending, typename Ready>
+bool waitForPulse(LinuxAudioRenderer::Impl* state, Pending pending, Ready ready) {
+    if (!pending()) return ready();
+    PulseDeadline deadline{state->mainloop};
+    auto* timer = pa_context_rttime_new(state->context, pa_rtclock_now() + kConnectTimeoutUsec, pulseDeadlineReached, &deadline);
+    if (timer == nullptr) return false;
+    while (!deadline.expired && pending()) pa_threaded_mainloop_wait(state->mainloop);
+    pa_threaded_mainloop_get_api(state->mainloop)->time_free(timer);
+    return !deadline.expired && ready();
+}
+
 bool waitForContext(LinuxAudioRenderer::Impl* state) {
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
-    while (pa_context_get_state(state->context) != PA_CONTEXT_READY &&
-           PA_CONTEXT_IS_GOOD(pa_context_get_state(state->context))) {
-        if (std::chrono::steady_clock::now() >= deadline) return false;
-        pa_threaded_mainloop_wait(state->mainloop);
-    }
-    return pa_context_get_state(state->context) == PA_CONTEXT_READY;
+    return waitForPulse(state, [&] {
+        const auto status = pa_context_get_state(state->context);
+        return status != PA_CONTEXT_READY && PA_CONTEXT_IS_GOOD(status);
+    }, [&] { return pa_context_get_state(state->context) == PA_CONTEXT_READY; });
 }
 
 bool waitForStream(LinuxAudioRenderer::Impl* state) {
-    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
-    while (!state->ready && !state->streamFailed && PA_STREAM_IS_GOOD(pa_stream_get_state(state->stream))) {
-        if (std::chrono::steady_clock::now() >= deadline) return false;
-        pa_threaded_mainloop_wait(state->mainloop);
-    }
-    return state->ready && !state->streamFailed;
+    return waitForPulse(state, [&] {
+        return !state->ready && !state->streamFailed && PA_STREAM_IS_GOOD(pa_stream_get_state(state->stream));
+    }, [&] { return state->ready && !state->streamFailed; });
 }
 
 bool decodeOpus(OpusMSDecoder* decoder, int channels, const unsigned char* packet, int length,
