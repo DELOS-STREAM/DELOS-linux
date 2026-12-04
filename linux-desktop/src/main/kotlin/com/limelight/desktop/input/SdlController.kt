@@ -97,9 +97,12 @@ object SdlController {
         else -> null
     }
 
-    /** Gameplay buttons belong to the remote game while streaming; only the explicit exit chord opens local UI. */
-    internal fun shouldHandleLocalActionWhileStreaming(action: ControllerAction, confirmationVisible: Boolean = false): Boolean =
-        confirmationVisible || action == ControllerAction.EXIT_STREAM
+    /**
+     * Gameplay buttons belong to the remote game while streaming; only the explicit exit chord is DELOS's, and only in
+     * an in-process stream. In a Moonlight worker stream every button, the chord too, belongs to the worker.
+     */
+    internal fun shouldHandleLocalActionWhileStreaming(action: ControllerAction, workerStreaming: Boolean): Boolean =
+        !workerStreaming && action == ControllerAction.EXIT_STREAM
 
     private fun loadNativeLibrary(bundledOnly: Boolean = false): Boolean {
         if (bundledOnly) {

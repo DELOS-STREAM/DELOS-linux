@@ -36,12 +36,12 @@ class MoonlightQtWorkerTest {
         val config = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs"))
             .createQSettingsProfile(request)
 
-        assertTrue(config.contains("uniqueid=${request.identity.uniqueId}"))
-        assertTrue(config.contains("1\\uuid=7B07F9D9-F6F6-FE2C-7310-325CCFC2A465"))
-        assertTrue(config.contains("1\\manualaddress=192.0.2.10"))
+        assertTrue(config.contains("uniqueid=\"${request.identity.uniqueId}\""))
+        assertTrue(config.contains("1\\uuid=\"7B07F9D9-F6F6-FE2C-7310-325CCFC2A465\""))
+        assertTrue(config.contains("1\\manualaddress=\"192.0.2.10\""))
         assertTrue(config.contains("1\\manualport=47989"))
         assertTrue(config.contains("1\\apps\\1\\id=1801956417"))
-        assertTrue(config.contains("1\\apps\\1\\name=GoldenEye 007"))
+        assertTrue(config.contains("1\\apps\\1\\name=\"GoldenEye 007\""))
         assertTrue(config.contains("certificate=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
         assertTrue(config.contains("key=@ByteArray(-----BEGIN PRIVATE KEY-----\\n"))
         assertTrue(config.contains("1\\srvcert=@ByteArray(-----BEGIN CERTIFICATE-----\\n"))
@@ -56,7 +56,6 @@ class MoonlightQtWorkerTest {
         val config = worker.createQSettingsProfile(request)
 
         assertTrue(command.containsAll(listOf("--display-mode", "windowed", "--video-codec", "HEVC", "--video-decoder", "software")))
-        assertTrue(config.contains("windowmode=0"))
     }
 
     @Test
@@ -69,6 +68,37 @@ class MoonlightQtWorkerTest {
         assertTrue(command.contains("--frame-pacing"))
         assertFalse(command.contains("--no-frame-pacing"))
         assertTrue(profile.contains("framepacing=true"))
+    }
+
+    @Test
+    fun namesWithCommasAndQuotesStayOneQuotedValue() {
+        val base = request()
+        val app = base.app.copy(name = "Half-Life 2, \"Episode\" One")
+        val config = MoonlightQtWorker(Path.of("/tmp/moonlight"), temp.resolve("logs")).createQSettingsProfile(base.copy(app = app))
+        assertTrue(config.contains("1\\apps\\1\\name=\"Half-Life 2, \\\"Episode\\\" One\""))
+    }
+
+    @Test
+    fun aTitleStartingWithADashIsRefusedBeforeAnythingStarts() {
+        val base = request()
+        val failure = runCatching {
+            MoonlightQtWorker(Path.of("/bin/sh"), temp.resolve("logs")).start(base.copy(app = base.app.copy(name = "-fullscreen")))
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException && failure.message!!.contains("starts with '-'"))
+    }
+
+    @Test
+    fun onlyTheNewestWorkerLogsAreKept() {
+        val logs = folder.newFolder("logs").toPath()
+        repeat(25) { i ->
+            val log = java.nio.file.Files.writeString(logs.resolve("worker-$i.log"), "x")
+            java.nio.file.Files.setLastModifiedTime(log, java.nio.file.attribute.FileTime.fromMillis(1_000L * i))
+        }
+        java.nio.file.Files.writeString(logs.resolve("notes.txt"), "keep")
+        MoonlightQtWorker.pruneLogs(logs)
+        val left = java.nio.file.Files.list(logs).use { it.map { p -> p.fileName.toString() }.toList() }
+        assertEquals(MoonlightQtWorker.KEEP_LOGS - 1, left.count { it.startsWith("worker-") })
+        assertTrue("worker-24.log" in left && "worker-5.log" !in left && "notes.txt" in left)
     }
 
     @Test

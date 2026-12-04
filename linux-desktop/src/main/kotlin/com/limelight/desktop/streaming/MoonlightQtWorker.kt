@@ -59,6 +59,8 @@ class MoonlightQtWorker(
         require(request.host.serverId?.isNotBlank() == true) { "Moonlight Qt worker requires the validated GameStream server ID" }
         require(request.host.addresses.isNotEmpty()) { "Moonlight Qt worker requires a validated host address" }
         require(request.app.id > 0 && request.app.name.isNotBlank()) { "Moonlight Qt worker requires a real host application" }
+        // The title is a positional argument: one starting with '-' would be read as a worker option.
+        require(!request.app.name.startsWith("-")) { "This game's name starts with '-', which the Moonlight worker cannot launch; rename it on the PC" }
 
         Files.createDirectories(logDirectory)
         restrict(logDirectory, DIRECTORY_PERMISSIONS)
@@ -72,6 +74,7 @@ class MoonlightQtWorker(
         Files.createFile(configPath, ownerOnly(FILE_PERMISSIONS))
         Files.writeString(configPath, createQSettingsProfile(request))
 
+        runCatching { pruneLogs(logDirectory) }
         val logFile = logDirectory.resolve("worker-${System.currentTimeMillis()}-${UUID.randomUUID()}.log")
         System.err.println("[DELOS selection] worker handoff profileAppId=${request.app.id} lookup=case-insensitive-title; HTTP appid is resolved by the unchanged worker")
         val command = command(resolvedExecutable, request)
@@ -128,7 +131,7 @@ class MoonlightQtWorker(
             appendLine("[General]")
             appendLine("certificate=${byteArray(pemCertificate)}")
             appendLine("key=${byteArray(privateKeyPem)}")
-            appendLine("uniqueid=${value(identity.uniqueId)}")
+            appendLine("uniqueid=${quoted(identity.uniqueId)}")
             appendLine("width=${request.settings.width}")
             appendLine("height=${request.settings.height}")
             appendLine("fps=${request.settings.framesPerSecond}")
@@ -137,13 +140,12 @@ class MoonlightQtWorker(
             appendLine("vsync=true")
             appendLine("framepacing=${request.settings.framePacing}")
             appendLine("quitAppAfter=false")
-            appendLine("windowmode=${if (request.settings.fullscreen) 2 else 0}")
             appendLine()
             appendLine("[hosts]")
             appendLine("size=1")
-            appendLine("1\\hostname=${value(host.name)}")
+            appendLine("1\\hostname=${quoted(host.name)}")
             appendLine("1\\customname=true")
-            appendLine("1\\uuid=${value(host.serverId.orEmpty())}")
+            appendLine("1\\uuid=${quoted(host.serverId.orEmpty())}")
             appendLine("1\\mac=${byteArray("")}")
             appendLine("1\\localaddress=")
             appendLine("1\\localport=${host.port}")
@@ -151,12 +153,12 @@ class MoonlightQtWorker(
             appendLine("1\\remoteport=${host.port}")
             appendLine("1\\ipv6address=")
             appendLine("1\\ipv6port=${host.port}")
-            appendLine("1\\manualaddress=${value(host.addresses.first())}")
+            appendLine("1\\manualaddress=${quoted(host.addresses.first())}")
             appendLine("1\\manualport=${host.port}")
             appendLine("1\\srvcert=${byteArray(pem("CERTIFICATE", request.hostCertificate.encoded))}")
             appendLine("1\\nvidiasw=false")
             appendLine("1\\apps\\size=1")
-            appendLine("1\\apps\\1\\name=${value(app.name)}")
+            appendLine("1\\apps\\1\\name=${quoted(app.name)}")
             appendLine("1\\apps\\1\\id=${app.id}")
             appendLine("1\\apps\\1\\hdr=${app.hdr}")
             appendLine("1\\apps\\1\\appcollector=false")
@@ -166,7 +168,9 @@ class MoonlightQtWorker(
     }
 
     private fun byteArray(value: String): String = "@ByteArray(${value.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n")})"
-    private fun value(value: String): String = value.replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n")
+    /** A Qt INI string value in double quotes, so a comma or a leading space stays part of the text (no list). */
+    private fun quoted(value: String): String =
+        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n") + "\""
     private fun pem(label: String, encoded: ByteArray): String = buildString {
         appendLine("-----BEGIN $label-----")
         appendLine(Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(encoded))
@@ -181,6 +185,7 @@ class MoonlightQtWorker(
         private const val PROFILE_PREFIX = "delos-moonlight-profile-"
         private const val STOP_GRACE_SECONDS = 2L
         private const val KILL_WAIT_SECONDS = 2L
+        internal const val KEEP_LOGS = 20
         private val LIVE: MutableSet<Session> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         private val swept = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -196,6 +201,13 @@ class MoonlightQtWorker(
             val root = runtime.resolve("delos")
             if (!Files.isDirectory(root)) Files.createDirectories(root, ownerOnly(DIRECTORY_PERMISSIONS))
             return root
+        }
+
+        /** Keeps the newest [KEEP_LOGS] - 1 worker logs, so with the new one there are at most [KEEP_LOGS]. */
+        internal fun pruneLogs(directory: Path) {
+            val logs = Files.newDirectoryStream(directory, "worker-*.log").use { it.toList() }
+                .sortedByDescending { Files.getLastModifiedTime(it) }
+            logs.drop(KEEP_LOGS - 1).forEach { runCatching { Files.deleteIfExists(it) } }
         }
 
         /** Profiles left by a DELOS that crashed or was killed: removed once per run, before the first stream. */

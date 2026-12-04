@@ -29,9 +29,14 @@ class SdlControllerTest {
 
     @Test fun gameplayActionsAreNotConsumedByLocalMenuWhileStreaming() {
         ControllerAction.entries.filter { it != ControllerAction.EXIT_STREAM }.forEach { action ->
-            assertFalse("$action must remain gameplay input during streaming", SdlController.shouldHandleLocalActionWhileStreaming(action))
-            assertTrue("The visible controller exit confirmation must accept navigation", SdlController.shouldHandleLocalActionWhileStreaming(action, confirmationVisible = true))
+            assertFalse("$action must remain gameplay input during streaming", SdlController.shouldHandleLocalActionWhileStreaming(action, workerStreaming = false))
         }
-        assertTrue(SdlController.shouldHandleLocalActionWhileStreaming(ControllerAction.EXIT_STREAM))
+        assertTrue(SdlController.shouldHandleLocalActionWhileStreaming(ControllerAction.EXIT_STREAM, workerStreaming = false))
+    }
+
+    @Test fun aWorkerStreamKeepsEveryButtonIncludingTheExitChord() {
+        ControllerAction.entries.forEach { action ->
+            assertFalse("$action belongs to the Moonlight worker", SdlController.shouldHandleLocalActionWhileStreaming(action, workerStreaming = true))
+        }
     }
 }

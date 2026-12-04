@@ -775,8 +775,12 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                 return@collect
             }
             if (screen == DesktopScreen.STREAM) {
-                // The exit chord ends the stream and returns to the library, as leaving a stream on Android does.
-                if (SdlController.shouldHandleLocalActionWhileStreaming(action)) disconnectStream("exit chord")
+                // The exit chord ends an in-process stream and returns to the library, as leaving a stream on Android
+                // does. A Moonlight worker stream owns the pad and its own exit chord: Select+Start belongs to the game
+                // there (RetroArch, Moonlight's own chord), so DELOS ignores it.
+                if (SdlController.shouldHandleLocalActionWhileStreaming(action, workerStreaming = moonlightWorkerSession.get() != null)) {
+                    disconnectStream("exit chord")
+                }
                 return@collect
             }
             if (showHome) HomePreviewController.actions.emit(action)
