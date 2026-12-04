@@ -14,40 +14,22 @@ version = "1.3.3-linux-dev"
 
 kotlin { jvmToolchain(17) }
 
-// Compile an explicit set of original sources. Copies are generated build outputs,
-// never a second maintained implementation and never an Android source set.
+// Compile the Android sources listed in ../shell-desktop/shared-sources.txt, the list the Android gate compiles for the
+// desktop too. Copies are generated build outputs, never a second maintained implementation.
+fun sharedList(name: String) = file("../shell-desktop/$name").readLines().map(String::trim)
+    .filter { it.isNotEmpty() && !it.startsWith("#") }
 val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
-    from("../app/src/main/java") {
-        include(
-            "com/limelight/shell/ui/Colors.kt",
-            "com/limelight/shell/ui/Motion.kt",
-            "com/limelight/shell/ui/TvLook.kt",
-            "com/limelight/shell/ui/StagePlanner.kt",
-            "com/limelight/shell/ui/Compact.kt",
-            "com/limelight/shell/ui/CircleRowFit.kt",
-            "com/limelight/shell/ui/FocusSpacing.kt",
-            "com/limelight/shell/ui/Symbols.kt",
-            "com/limelight/shell/ui/BackgroundShaderSources.kt",
-            "com/limelight/shell/ui/Art.kt",
-            "com/limelight/shell/screens/HomeCompactLayout.kt",
-            "com/limelight/shell/screens/StatLines.kt",
-            "com/limelight/shell/screens/HomeStandardInfo.kt",
-            "com/limelight/nvstream/http/PairingTransport.java",
-            "com/limelight/nvstream/http/PairingManager.java",
-            "com/limelight/nvstream/http/LimelightCryptoProvider.java",
-        )
-    }
+    from("../app/src/main/java") { include(sharedList("shared-sources.txt")) }
     into(layout.buildDirectory.dir("generated/delos"))
 }
+// Desktop twins of Android-only shell files, kept in the Android repository with the list.
+kotlin.sourceSets.main { kotlin.srcDir("../shell-desktop/src/main/kotlin") }
 kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
 sourceSets.main { java.srcDir(syncDelosSources.map { it.destinationDir }) }
 tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
 
 val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
-    from("../app/src/test/java") {
-        include("com/limelight/shell/ui/StagePlannerTest.kt", "com/limelight/shell/ui/MotionTest.kt")
-        include("com/limelight/shell/screens/HomeCompactLayoutTest.kt", "com/limelight/shell/screens/HomeStandardInfoTest.kt")
-    }
+    from("../app/src/test/java") { include(sharedList("shared-tests.txt")) }
     into(layout.buildDirectory.dir("generated/delosTests"))
 }
 kotlin.sourceSets.test { kotlin.srcDir(syncDelosTests.map { it.destinationDir }) }
