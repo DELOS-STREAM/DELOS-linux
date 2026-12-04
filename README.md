@@ -74,6 +74,10 @@ Download the APK for your device from the [releases page](https://github.com/DEL
 
 ## 🐧 Native Linux port
 
+> **Maintainers and contributors:** the current state of DELOS for Linux (the shared Android shell with the in-process
+> engine on `linux/real-shell`), build and test commands and the port workflow are in
+> [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md); agent rules in [AGENTS.md](AGENTS.md).
+
 A native Linux desktop port is under active development on the `linux-native`
 branch. It reuses DELOS Compose UI and GameStream code and links the original
 Moonlight common C engine; it is not Moonlight Qt, Android emulation, or a

@@ -1,111 +1,109 @@
-# DELOS native Linux port
+# DELOS for Linux – rules for agents
 
-Work in this repository on `linux-native`. The objective is a genuine native Linux
-port of DELOS Android 1.3.3, initially for CachyOS x86-64 / KDE Plasma Wayland.
-Preserve the Android application, GPL-3.0 license, attribution, and working native
-Moonlight common C and PyroWave implementations. Moonlight Qt in the sibling
-directory is reference material only: never replace DELOS with it or depend on it
-at runtime. Do not use Android emulation or Waydroid.
+DELOS for Linux is the Linux port of [DELOS for Android](https://github.com/DELOS-STREAM/DELOS-android): the Android
+shell runs on Compose for Desktop and streams with Android's own stream core in process. The maintainer is Lee
+([@waspsoton](https://github.com/waspsoton)). Start with [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md): current state,
+layout, build and test commands, A/B method, open work, port workflow.
 
-Reuse original Kotlin/Compose components, data and assets wherever practical.
-Preserve the console interface, game library, animated backgrounds, themes,
-glass/blur, Unbounded/Figtree fonts, Phosphor icons, focus animations, controller
-navigation, SteamGridDB art, game information, profiles, per-game settings,
-stream menus, launch/exit animations, keyboard, PyroWave and feasible SGSR modes.
-Do not redesign the interface unnecessarily. Keep upstream changes small.
+Rule documents (all arrive with merges of Android `main`; the copy on DELOS-android `main` wins when they differ):
 
-## Read only what the task needs
+| Topic | Document |
+|---|---|
+| Engineering rules (tests, security, history, binaries, claims, docs, code, commits, branches) | [docs/ENGINEERING_RULES.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/ENGINEERING_RULES.md) |
+| Design system (tokens, components, behaviour, effects) | [docs/DESIGN_SYSTEM.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/DESIGN_SYSTEM.md) |
+| Localization (ten languages, keys, glossary, brand names) | [docs/LOCALIZATION.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/LOCALIZATION.md) |
+| Security and privacy (listeners, endpoints, stored data) | [SECURITY.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md) |
+| Contributing and pull requests | [CONTRIBUTING.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/CONTRIBUTING.md) |
+| GUI architecture | [docs/GUI.md](docs/GUI.md) and `docs/gui/` |
 
-Start with [PROJECT_STATE.md](PROJECT_STATE.md) and [HANDOVER.md](HANDOVER.md).
-Then select relevant sections from this map; do not read every document or scan
-vendored sources, caches and build trees by default.
+## Language
 
-| Task | Read next |
-| --- | --- |
-| Locate components | [ARCHITECTURE.md](ARCHITECTURE.md), then named source files |
-| Fix a defect | Relevant [BUGS.md](BUGS.md) entry and failed approaches; [TESTING.md](TESTING.md) |
-| Change a boundary or policy | Relevant [DECISIONS.md](DECISIONS.md) entry |
-| Build/performance | [Build audit](docs/LINUX_BUILD_PERFORMANCE.md), desktop Gradle files |
-| Package/publish | [RELEASE_PROCESS.md](RELEASE_PROCESS.md), [release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md), newest [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) entry |
-| UI work | [GUI index](docs/GUI.md), then applicable `docs/gui/SHELL_ARCHITECTURE.md`, `START_AND_HOME.md`, `SCREEN_SHAPES.md`, `MOTION_AND_COLORS.md`, `CONTROLS_AND_TEXT.md` sections |
-| Settings/stream quality | [SETTINGS.md](docs/SETTINGS.md), [STREAM_QUALITY.md](docs/STREAM_QUALITY.md), relevant Linux adapter |
-| Historical evidence | Search [PORTING.md](PORTING.md) for the specific preview/bug; do not load the whole ledger |
+- Code, comments, commit messages, pull requests, issues and every repository document are in **English**.
+- The app name **"Delos"/"DELOS" is never translated or inflected** in any language (no case endings, no possessive
+  `'s`); rephrase instead ("the DELOS window", "aplikace Delos").
 
-These files are persistent project memory. Maintain them in the same session as
-the work; never rely on conversation history. Each fact has one owner; link to
-it elsewhere. Keep PORTING.md as dated milestone/build/test evidence with links
-to current architecture, decisions, bugs, commands and next tasks.
+## Android first, port 1:1
 
-## Mandatory workflow
+- Every feature and fix is designed, built and merged on DELOS-android first. Linux ports it from the merged Android
+  code: same logic, same names, same numbers. Cite the Android source as `File.kt:line` in the commit body and the issue.
+- **No prototypes and no redesign here.** The visual design is decided on Android; the Linux port follows it exactly.
+  Never remove or "simplify" a ported rule without an Android-side reason.
+- Only where a technical limit makes a port impossible is a Linux-specific solution designed; record the limit in the
+  issue and in the docs.
+- No trial-and-error on behaviour Android has already solved: read Android's implementation first.
+- Generic Linux: fix behaviour for every distribution and GPU, not one device. A workaround for one driver or compositor
+  stays small and isolated; a limit the app cannot reach is recorded as a known limitation.
 
-1. Read this file and only the documentation relevant to the assignment.
-2. Check branch, status, remotes, recent commits and active builds. Record existing
-   dirty paths and preserve them; no reset, wholesale staging or overwriting work.
-3. Establish scope and acceptance criteria; use available context before asking.
-4. Investigate the root cause before edits. For previews, review Android upstream
-   first as required by RELEASE_PROCESS.md; check for an applicable upstream fix.
-5. Review failed approaches in BUGS.md/PORTING.md; retry only with new evidence.
-6. Implement focused, reviewable changes; avoid unrelated refactoring/features.
-7. Run relevant automated/regression checks. Add coverage for fixed defects,
-   including fresh-load persistence, fullscreen handoff/error return and launcher
-   symlinks when affected. Test extracted artifacts for packaging changes.
-8. Update the owning documentation and dated evidence with actual results/limits.
-9. Update HANDOVER.md with changes, checks, unresolved work and the next action.
-10. Review the diff, stage intended paths, commit and push authorized work to
-    `linux`/`linux-native`. Never force-push or include another developer's work.
-11. Publish every successfully completed development preview under RELEASE_PROCESS.md.
-    Documentation-only work does not require a version bump or preview release.
-12. Identify pending physical acceptance explicitly. After preview publication,
-    stop development for maintainer tests until the next instruction.
+## Shared code
 
-For collaboration, agree file ownership or use an isolated worktree on an
-explicit assignment. Share no build outputs across simultaneous builds; recheck
-status/diff immediately before staging and before pushing. Use targeted `rg`,
-short output and named tests. Keep handovers concise and replace stale current
-status; preserve dated historical evidence with explicit supersession notes.
+- `app/` must equal DELOS-android `main`. Never edit it here. Shared changes (including `shell-desktop/` lists and
+  twins) go through a pull request to DELOS-android; Linux then merges Android `main`.
+- Grow the shared shell with `python3 shell-desktop/grow.py`, review the diff, run `./gradlew -p shell-desktop test`.
+- Linux-only code lives in `linux-desktop/`.
 
-## Build and application invariants
+## Interface
 
-- Keep the desktop build independent of Android SDK. Use one desktop wrapper
-  invocation at a time; its nonblocking lock must stay intact. Inspect/monitor
-  existing work before starting. Avoid clean builds; reuse matching artifacts.
-- Native compilation has **at most two jobs**. Release Gradle has **one worker**;
-  retain the existing heap/metaspace/test caps. See TESTING.md for the physical
-  8 GB Intel HD 630 machine and the Moonlight Flatpak performance reference.
-- DELOS streams only with the in-process engine (owner, 2026-12-04, DELOS-linux#6);
-  the Moonlight Qt worker is removed. Compare performance with the official
-  Moonlight Flatpak as the external reference.
-- Preserve native Moonlight common C and PyroWave libraries in `build-linux/core`
-  and `build-linux/pyrowave`. Preserve the PyroWave CMake fix removing unavailable
-  `pyrowave_c_test.cpp` and `pyrowave_c_interop_test.cpp` targets.
-- Fullscreen intent has one settings owner shared by F11, Settings and session
-  launch. Never persist compositor state, minimization or handoff as a preference.
-  Reapply the saved mode when the window is shown again. Maximization alone
-  is not fullscreen. Compositor assertions are not physical gameplay acceptance.
-- Keep original screen fixtures explicitly labeled previews; never imply they
-  perform real discovery, pairing or streaming. Preserve the streaming engine
-  and Android sources during shell/window/packaging-only work.
+- Follow the [design system](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/DESIGN_SYSTEM.md): build
+  from its tokens, components, behaviour and effects. A difference from Android that a technical limit forces is
+  recorded in its Gaps column through DELOS-android.
+- Controller first, touch and mouse work too; every screen is usable with the D-pad/stick and A/B/X/Y.
+- No confirmation dialogs ("are you sure?") in normal flows; choosing "Quit" or "Remove" is the confirmation.
+- User-facing text: follow the [localization rules](https://github.com/DELOS-STREAM/DELOS-android/blob/main/docs/LOCALIZATION.md).
+  A string is added in all ten languages in Android's resources (DELOS-android), never as a Linux-only literal.
+- Never reduce the size, resolution, frame rate, bitrate or quality of an asset or feature to save space or time
+  without the owner's approval.
 
-## Publication and safety boundaries
+## Tests
 
-Official remotes: `origin` is `https://github.com/DELOS-STREAM/DELOS-android.git`;
-`linux` is `https://github.com/DELOS-STREAM/DELOS-linux.git`. Before each preview
-or release, fetch Android with `git fetch origin --tags --prune`, review release
-notes/instructions and all changes since the last UPSTREAM_SYNC.md review, port
-applicable changes selectively and record integrations/exclusions/deferrals even
-when unchanged. Never blindly merge or rebase Android main.
+- No feature or fix without a behaviour test that fails without it (Engineering rules section 1); if a test is not
+  possible, write `No test: <reason>` in the commit body.
+- Run the tests of what you changed before every commit: `./gradlew -p shell-desktop test` for shared code,
+  `./linux-desktop/gradlew test` for Linux code, the Python tests in `linux-desktop/package/linux/benchmark/` for the
+  A/B tools.
+- Report only what you ran. Untested hardware stays "not verified", never a pass.
+- Stream performance claims need an A/B against Moonlight Qt with the method in
+  [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md#4-ab-method-and-results).
 
-Standing authorization requires every completed preview to be committed and
-published to `linux` as a uniquely named GitHub **pre-release**, with portable
-and Arch packages, corresponding DELOS sources, relative-name SHA256
-sidecars and release notes. Push only branch `linux-native` and the new preview
-tag on its exact commit. Verify remote SHA, pre-release status, assets and
-checksums. Preserve rollback packages; never force-push, move tags, overwrite
-previous assets, push Android origin or silently promote to stable. Pending
-physical tests do not block a completed development pre-release.
+## Commits and branches
 
-Do not commit binaries, screenshots, caches, credentials or local configuration.
-Do not modify unrelated projects, auto-install packages or change system
-configuration. Other remote writes need user authorization. Record compilation,
-headless rendering, compositor checks and real hardware streaming separately;
-never claim a test passed without evidence.
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): description`,
+  imperative, at most 72 characters; body says what changed and why, what was checked, what was not verified; footer
+  `Refs: DELOS-STREAM/DELOS-linux#N` (or `Closes:`); details in Engineering rules section 9.
+- The agent is the commit author (e.g. `Codex <noreply@openai.com>`), the maintainer is the committer.
+- `[skip ci]` is the last line of every commit unless CI is wanted for that commit.
+- Branch names follow [Conventional Branch](https://conventionalbranch.org): `feature/`, `bugfix/`, `chore/`, ...
+- **Never push to `main`, `linux-native` or `linux/real-shell` directly.** Work on a branch and open a pull request
+  into `linux/real-shell`. Never force-push a shared branch or rewrite published history.
+- A carried contribution keeps its author's credit: in the commit body and in the changelog line
+  `(by [@name](https://github.com/name), [#N](pull-request-url))`.
+
+## Issues
+
+- [GitHub Issues](https://github.com/DELOS-STREAM/DELOS-linux/issues) are the only task tracker. No Markdown TODO
+  lists, roadmaps or status checklists in the repository.
+- Read the latest issue body and comments before starting; record decisions, checks and the completion commit in
+  English; close an issue when its fix ships (version and commit in the comment).
+- Every new issue gets a milestone and labels: type (`feature`, `bug`, `idea`, `research`, `maintenance`, `testing`),
+  area (`ui`, `controls`, `quality`, `host`, `platform`, `upstream`) and state when relevant (`needs-decision`,
+  `blocked`, `deferred`, `conditional`, `recurring`).
+- Port issues: every Android change that matters to Linux gets a Linux port issue, assigned to the Linux maintainer,
+  linking the Android commit or pull request.
+- Issues and comments created by an agent end with `Created by <agent> via gh as <account>`.
+
+## Security, privacy and release-safe
+
+- Follow [SECURITY.md](https://github.com/DELOS-STREAM/DELOS-android/blob/main/SECURITY.md). A new listener, endpoint
+  or stored personal data needs its SECURITY.md row (through DELOS-android) in the same change.
+- Before every commit, push and public text, check that nothing private is included: no API keys, tokens, passwords,
+  certificates or pairing material; no IP addresses, host names, MAC addresses or serial numbers of real machines; no
+  local paths (`/home/<user>`, `/Users/...`); no e-mail addresses except GitHub noreply; no personal logs, screenshots
+  with private data or diagnostic dumps. Use placeholders such as `<host>`, `<PC address>`.
+- Secrets come from the environment at run time (e.g. `DELOS_STEAMGRIDDB_API_KEY`), never from source or packages.
+- Keep the GPL-3.0 licence, attribution and third-party notices; a new binary or vendored source needs its provenance
+  (Engineering rules section 4).
+
+## Documentation
+
+- Precise, direct, structured; no narrative of how work went and no agent work logs in tracked docs
+  (Engineering rules, Documentation style).
+- Update the living spec of what you change in the same commit. Changelog entries are short and plain, for players.
