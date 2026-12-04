@@ -10,7 +10,7 @@ contained the unfinished Preview 29 draft described in
 
 | Area | Finding from the desktop build |
 | --- | --- |
-| Isolation/toolchain | Separate wrapper/project and `.gradle-linux` dependency cache; Gradle 9.7.0, Kotlin 2.4.21, Compose 1.12.2, JDK 17. Android SDK is not involved. Versions are pinned in desktop build/wrapper files. |
+| Isolation/toolchain | Separate wrapper/project and `.gradle-linux` dependency cache; Gradle 9.7.0, Kotlin 2.4.21, Compose 1.13.0, JDK 17. Android SDK is not involved. Versions are pinned in desktop build/wrapper files. |
 | Resources | `org.gradle.jvmargs`: 1536 MiB heap, 512 MiB metaspace. Workers default to 2, parallel projects off; releases override to 1. Tests use 768 MiB, one fork. Keep these limits. |
 | Kotlin | `kotlin.incremental=true`, compiler in-process. Source/test `Sync` tasks have explicit allowlists. Incremental compilation and ordinary up-to-date avoidance already exist; build caching is a separate mechanism. |
 | Daemon | `org.gradle.daemon=false`; release commands also use `--no-daemon`. Logs confirm a fresh single-use daemon to honor JVM options, so this still pays JVM startup cost. |

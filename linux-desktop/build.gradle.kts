@@ -6,7 +6,7 @@ import java.security.MessageDigest
 plugins {
     kotlin("jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
+    id("org.jetbrains.compose") version "1.13.0"
 }
 
 group = "io.github.delosstream"
@@ -74,8 +74,8 @@ tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.compose.foundation:foundation:1.12.2")
-    implementation("org.jetbrains.compose.animation:animation:1.12.2")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.compose.animation:animation:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
     implementation("org.jmdns:jmdns:3.6.5")

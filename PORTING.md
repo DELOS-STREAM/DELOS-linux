@@ -1523,7 +1523,7 @@ timing and sustained gameplay remain to be physically verified.
 - Added persistent project instructions in `AGENTS.md` and ignored native outputs
   and workspace-local Gradle downloads/caches.
 - Bootstrapped a separate Gradle 9.7.0 project without loading the Android build.
-  Pinned Kotlin and Compose compiler 2.4.21, Compose Multiplatform 1.12.2, JDK 17.
+  Pinned Kotlin and Compose compiler 2.4.21, Compose Multiplatform 1.13.0, JDK 17.
 - Extracted the original boot composition and background shader strings into
   platform-independent source files. Android still uses these same components.
   Moved only the Android wallpaper-color lookup out of `Colors.kt`.

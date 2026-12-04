@@ -143,7 +143,7 @@ DELOS remains the reference for UI appearance and behavior.
 ## Build performance findings
 
 The desktop build is independent of the Android SDK and uses its own wrapper
-and `.gradle-linux` cache: Gradle 9.7.0, Kotlin 2.4.21, Compose 1.12.2 and JDK 17.
+and `.gradle-linux` cache: Gradle 9.7.0, Kotlin 2.4.21, Compose 1.13.0 and JDK 17.
 
 | Area | Finding |
 | --- | --- |
