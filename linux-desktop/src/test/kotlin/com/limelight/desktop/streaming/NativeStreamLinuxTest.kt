@@ -165,10 +165,11 @@ class NativeStreamLinuxTest {
         val counters = renderer.renderCounters()
         scene.close()
         val line = String.format(Locale.US,
-            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
+            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
             if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", WIDTH, HEIGHT, FPS,
             submitted, counters.delivered, counters.gpuDelivered, counters.composeDrawCallbacks,
             if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
+            if (video.decodedUnits > 0) video.handOffNanos / video.decodedUnits / 1e6 else -1.0,
             latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6,
             cpuPercent)
         return PipelineRun(submitted, counters.delivered, counters.composeDrawCallbacks, counters.gpuDelivered, latency?.p95Ms ?: Float.MAX_VALUE, line)

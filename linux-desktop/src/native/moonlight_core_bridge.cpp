@@ -95,6 +95,8 @@ std::atomic<bool> g_video_accepting{false};
 // The statistics panel's decode time (submit to converted frame) and the frames the network lost (gaps in frame numbers).
 std::atomic<uint64_t> g_decode_ns_total{0};
 std::atomic<uint64_t> g_decode_units_timed{0};
+// Decoded frame to the window's hand (GPU conversion or CPU plane copy and the renderer's callback), outside the decode time
+std::atomic<uint64_t> g_hand_off_ns_total{0};
 std::atomic<uint64_t> g_frames_lost{0};
 int g_last_frame_number = 0;
 std::chrono::steady_clock::time_point g_video_metrics_started;
@@ -378,6 +380,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_frames_dropped.store(0);
     g_decode_ns_total.store(0);
     g_decode_units_timed.store(0);
+    g_hand_off_ns_total.store(0);
     g_frames_lost.store(0);
     g_last_frame_number = 0;
     g_video_metrics_started = std::chrono::steady_clock::now();
@@ -472,11 +475,20 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         g_frames_lost.fetch_add(static_cast<uint64_t>(unit->frameNumber - g_last_frame_number - 1), std::memory_order_relaxed);
     }
     g_last_frame_number = unit->frameNumber;
+    // Decode time as Moonlight Qt counts it: from the decode unit's queueing (common-c) until FFmpeg returned the frame, so
+    // the wait in the decode-unit queue counts and the hand-off to the window does not
+    const uint64_t nowUs = LiGetMicroseconds();
+    const uint64_t queuedNs = unit->enqueueTimeUs != 0 && unit->enqueueTimeUs <= nowUs ? (nowUs - unit->enqueueTimeUs) * 1000 : 0;
+    const uint64_t handOffBefore = g_video_decoder->diagnostics().handOffNanos;
     const auto decodeStarted = std::chrono::steady_clock::now();
     const int result = g_video_decoder->submit(g_decode_buffer.data(), length, unit->frameNumber, unit->frameType,
         static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
-    g_decode_ns_total.fetch_add(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::steady_clock::now() - decodeStarted).count()), std::memory_order_relaxed);
+    const auto submitNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - decodeStarted).count());
+    const uint64_t handOffAfter = g_video_decoder->diagnostics().handOffNanos;
+    const uint64_t handOffNs = handOffAfter >= handOffBefore ? handOffAfter - handOffBefore : handOffAfter;
+    g_decode_ns_total.fetch_add(queuedNs + submitNs - std::min(handOffNs, submitNs), std::memory_order_relaxed);
+    g_hand_off_ns_total.fetch_add(handOffNs, std::memory_order_relaxed);
     g_decode_units_timed.fetch_add(1, std::memory_order_relaxed);
     reportDecoderStatusIfChanged();
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
@@ -858,6 +870,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNI
             unit.bufferList = &entry;
             unit.presentationTimeUs = static_cast<uint64_t>(submitted) * 1'000'000ULL / static_cast<uint64_t>(fps);
             unit.colorspace = COLORSPACE_REC_709;
+            unit.enqueueTimeUs = LiGetMicroseconds();
             cbVideoSubmit(&unit);
         };
         size_t offset = 0;
@@ -1225,13 +1238,14 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseHS
 // and frames the network lost.
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(JNIEnv* env, jobject) {
-    const jlong values[4] = {
+    const jlong values[5] = {
         static_cast<jlong>(g_decode_ns_total.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_decode_units_timed.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_video_decode_units_submitted.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_frames_lost.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_hand_off_ns_total.load(std::memory_order_relaxed)),
     };
-    jlongArray result = env->NewLongArray(4);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 4, values);
+    jlongArray result = env->NewLongArray(5);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 5, values);
     return result;
 }

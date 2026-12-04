@@ -32,6 +32,9 @@ int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation);
 /** Frees the slots (the decoder closes). */
 void reset();
 
+/** Drawing thread: waits until the video engine has finished writing [slot] of the ring [generation] (usually long done). */
+void waitSlot(uint64_t generation, int slot);
+
 /**
  * Drawing thread, with the window's GL context current: the GL texture of [slot] of the ring [generation], imported now. Before
  * the first import into a context, a known picture goes through the same path and is read back. Returns the texture name, 0 when

@@ -433,6 +433,8 @@ internal class NativeStream(
         values["drawnFps"] = window.renderingFps.toDouble()
         if (onePercentLow >= 0f) values["onePercentLowFps"] = onePercentLow.toDouble()
         values["decodeMs"] = window.decodeMs.toDouble()
+        // The engine's own step after decoding (GPU conversion or CPU plane copy), which Moonlight Qt's decoding time has no part of
+        values["handOffMs"] = window.handOffMs.toDouble()
         // The engine's frame wait: a decoded frame until the window drew it (avail->draw)
         if (latency != null) {
             values["frameWaitMs"] = latency.avgMs.toDouble()
@@ -499,7 +501,8 @@ internal class NativeStream(
 
 /** The per-second rates of the statistics panel, from the running counters. */
 internal class StatsWindow {
-    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float, val receivedFps: Float = 0f)
+    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float, val receivedFps: Float = 0f,
+                 val handOffMs: Float = 0f)
 
     private var atNanos = Long.MIN_VALUE
     private var delivered = 0L
@@ -516,6 +519,7 @@ internal class StatsWindow {
             receivedFps = if (seconds > 0f) (video.receivedUnits - this.video.receivedUnits) / seconds else 0f,
             renderingFps = if (seconds > 0f) (drawn - this.drawn) / seconds else 0f,
             decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else 0f,
+            handOffMs = if (decodedUnits > 0) (video.handOffNanos - this.video.handOffNanos) / decodedUnits / 1e6f else 0f,
             lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else 0f,
         )
         atNanos = nowNanos

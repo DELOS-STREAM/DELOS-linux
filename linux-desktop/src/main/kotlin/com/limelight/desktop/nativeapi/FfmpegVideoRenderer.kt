@@ -460,6 +460,8 @@ class FfmpegVideoRenderer(
                 Image.adoptTextureFrom(context, backend, SurfaceOrigin.TOP_LEFT, ColorType.RGBA_8888)
             }.also { gpuImages[picture.slot] = it }
         }
+        // The decoder thread did not wait for the video engine; the slot is complete before Skia records it
+        NativeVideoFrames.waitSlot(picture.generation, picture.slot)
         canvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), destination, LINEAR, null, true)
         return true
     }

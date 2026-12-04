@@ -12,6 +12,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <chrono>
 #include <cerrno>
 #include <climits>
 #include <cstdio>
@@ -403,8 +404,13 @@ int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfacePr
                   FfmpegVideoDecoder::Diagnostics& stats) {
     int result = 0;
     while ((result = avcodec_receive_frame(state->codecContext, state->decodedFrame)) >= 0) {
-        if (!convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented, directFrameSubmit,
-                                 frameNumber, ptsUs, hdr, colorSpace, frameSlot, stats)) {
+        // Decoding ends here (Moonlight Qt counts up to avcodec_receive_frame too); the hand-off to the window is timed apart
+        const auto handOff = std::chrono::steady_clock::now();
+        const bool handed = convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented, directFrameSubmit,
+                                                frameNumber, ptsUs, hdr, colorSpace, frameSlot, stats);
+        stats.handOffNanos += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - handOff).count());
+        if (!handed) {
             ++stats.errors;
             av_frame_unref(state->decodedFrame);
             return AVERROR(EIO);

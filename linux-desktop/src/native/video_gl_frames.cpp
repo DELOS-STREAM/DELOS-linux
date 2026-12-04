@@ -101,8 +101,8 @@ bool process(const Ring& ring, VASurfaceID source, VASurfaceID target, const Vid
     if (status == VA_STATUS_SUCCESS) status = vaRenderPicture(ring.display, ring.context, &buffer, 1);
     if (status == VA_STATUS_SUCCESS) status = vaEndPicture(ring.display, ring.context);
     vaDestroyBuffer(ring.display, buffer);
-    // The picture is complete before the window's GL reads it
-    return status == VA_STATUS_SUCCESS && vaSyncSurface(ring.display, target) == VA_STATUS_SUCCESS;
+    // The decoder thread does not wait for the GPU: the drawing thread waits for the slot just before it draws ([waitSlot])
+    return status == VA_STATUS_SUCCESS;
 }
 
 /**
@@ -133,7 +133,8 @@ bool writeProbe(const Ring& ring) {
         }
         vaDestroyImage(ring.display, image.image_id);
     }
-    written = written && process(ring, source, ring.surfaces[kProbe], VideoColour{COLORSPACE_REC_709, false});
+    written = written && process(ring, source, ring.surfaces[kProbe], VideoColour{COLORSPACE_REC_709, false}) &&
+        vaSyncSurface(ring.display, ring.surfaces[kProbe]) == VA_STATUS_SUCCESS;
     vaDestroySurfaces(ring.display, &source, 1);
     return written;
 }
@@ -362,6 +363,12 @@ void reset() {
     destroyRing(g_ring);
 }
 
+void waitSlot(uint64_t generation, int slot) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (generation != g_ring.generation || slot < 0 || slot >= kSlots) return;
+    vaSyncSurface(g_ring.display, g_ring.surfaces[slot]);
+}
+
 int importSlot(uint64_t generation, int slot) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (generation != g_ring.generation || slot < 0 || slot >= kSlots) return 0;
@@ -400,6 +407,11 @@ void releaseOffscreen() {
     g_offscreen_pbuffer = 0;
 }
 } // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeVideoFrames_nativeWaitSlot(JNIEnv*, jobject, jlong generation, jint slot) {
+    DelosGlFrames::waitSlot(static_cast<uint64_t>(generation), slot);
+}
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeVideoFrames_nativeImportSlot(JNIEnv*, jobject, jlong generation, jint slot) {

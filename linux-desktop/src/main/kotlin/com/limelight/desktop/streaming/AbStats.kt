@@ -14,7 +14,7 @@ import java.util.Locale
 internal object AbMetrics {
     /** The metric names, in the report's order. The fps metrics are better higher, all others lower. */
     val NAMES = listOf(
-        "receivedFps", "decodedFps", "drawnFps", "onePercentLowFps", "decodeMs", "frameWaitMs", "frameWaitP95Ms", "renderMs",
+        "receivedFps", "decodedFps", "drawnFps", "onePercentLowFps", "decodeMs", "handOffMs", "frameWaitMs", "frameWaitP95Ms", "renderMs",
         "lossPct", "jitterDropPct", "rttMs", "rttVarMs", "hostMs", "cpuPct",
     )
 

@@ -135,12 +135,16 @@ class NativeMoonlightConnection(
     /** Relative pointer motion (the pointer is captured), in client pixels. */
     fun sendMouseMove(dx: Int, dy: Int) = nativeSendMouseMove(dx, dy)
 
-    /** The decoder's numbers since the video started (for the statistics panel). */
-    data class VideoStats(val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long)
+    /**
+     * The decoder's numbers since the video started (for the statistics panel): [decodeNanos] as Moonlight Qt counts its decoding
+     * time (from the decode unit's queueing until FFmpeg returned the frame), [handOffNanos] what follows until the window has the
+     * frame (the GPU conversion or the CPU plane copy).
+     */
+    data class VideoStats(val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long, val handOffNanos: Long = 0)
 
     fun videoStats(): VideoStats {
         val values = nativeVideoStats() ?: return VideoStats(0, 0, 0, 0)
-        return VideoStats(values[0], values[1], values[2], values[3])
+        return VideoStats(values[0], values[1], values[2], values[3], values[4])
     }
 
     /** Releases every key and mouse button still held by the native stream input bridge. */

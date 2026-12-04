@@ -43,6 +43,8 @@ public:
         uint64_t droppedFrames = 0;
         uint64_t framesDelivered = 0;
         uint64_t directFramesSubmitted = 0;
+        /** Time from a decoded frame to the window's hand (GPU conversion or CPU plane copy, then the renderer's callback). */
+        uint64_t handOffNanos = 0;
     };
 
     FfmpegVideoDecoder(SurfaceProvider surfaceProvider, FramePresented framePresented,
