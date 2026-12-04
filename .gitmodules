@@ -1,6 +1,3 @@
 [submodule "app/src/main/jni/moonlight-core/moonlight-common-c"]
 	path = app/src/main/jni/moonlight-core/moonlight-common-c
 	url = https://github.com/DELOS-STREAM/Delos-common-c
-[submodule "linux-desktop/native/moonlight-qt"]
-	path = linux-desktop/native/moonlight-qt
-	url = https://github.com/moonlight-stream/moonlight-qt.git

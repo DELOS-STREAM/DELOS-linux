@@ -41,10 +41,12 @@ draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
 (the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
 time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 
-## Preview 24 streaming renderer ownership
+## Preview 24 streaming renderer ownership (history)
 
-The default gameplay route now delegates the complete session to the internally
-bundled Moonlight Qt 6.2.0 worker. It uses upstream FFmpeg decode, runtime
+Removed on 2026-12-04 (DELOS-linux#6): the in-process engine above is the only
+stream path, and no Moonlight Qt worker is bundled any more. From Preview 24 to
+Preview 32 the default gameplay route delegated the complete session to the internally
+bundled Moonlight Qt 6.2.0 worker. It used upstream FFmpeg decode, runtime
 hardware decoder selection, SDL presentation/window ownership, EGL/DMA-BUF and
 other available renderer implementations, frame pacing, audio and controller
 forwarding. This supersedes the DELOS Compose/Skia video path for default live

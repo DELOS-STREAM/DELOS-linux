@@ -3,8 +3,9 @@
 ## Active status — 2026-12-02
 
 Use this section for current triage. Older sections below preserve historical
-observations; their pending/OPEN labels do not override the current distinction
-between the default worker and legacy native rendering. Preview readiness is in
+observations; their pending/OPEN labels do not override current status. Since
+2026-12-04 the in-process engine is the only stream path (DELOS-linux#6); the
+Moonlight Qt worker entries below are history. Preview readiness is in
 [PROJECT_STATE.md](PROJECT_STATE.md); procedures/environment in [TESTING.md](TESTING.md).
 
 | Issue | Current evidence and next check |

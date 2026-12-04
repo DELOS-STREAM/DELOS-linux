@@ -70,16 +70,3 @@ grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child succe
 native_output=$(SDL_VIDEODRIVER=dummy "$launcher" --bundle-smoke 2>&1)
 printf '%s\n' "$native_output"
 grep -Fq 'PASS: packaged JNI bridge loaded its adjacent Moonlight core' <<<"$native_output"
-python3 - "$app_root" <<'PY'
-import hashlib, pathlib, sys, zipfile
-root = pathlib.Path(sys.argv[1])
-for jar in (root / 'lib/app').glob('*.jar'):
-    with zipfile.ZipFile(jar) as z:
-        name = 'native/linux-x86_64/delos-stream-worker'
-        if name in z.namelist():
-            assert hashlib.sha256(z.read(name)).hexdigest() == '620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27'
-            break
-else:
-    raise AssertionError('Missing packaged streaming worker')
-print('PASS: embedded pinned worker SHA256 and PATH launch')
-PY

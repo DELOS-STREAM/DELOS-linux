@@ -13,15 +13,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NativeStreamTest {
-    @Test fun theEngineIsTheDefaultAndTheWorkerOnlyOnRequest() {
-        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = null, environment = null))
-        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = null, environment = "native"))
-        assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = null, environment = " Worker "))
-        // The JVM property wins over the environment, both ways
-        assertEquals(StreamEngine.WORKER, StreamEngine.selected(property = "worker", environment = "native"))
-        assertEquals(StreamEngine.NATIVE, StreamEngine.selected(property = "native", environment = "worker"))
-    }
-
     @Test fun thePcGetsTheStreamsOwnSettings() {
         val prefs = PreferenceConfiguration().apply {
             width = 1280; height = 800; fps = 90f; bitrate = 35_000

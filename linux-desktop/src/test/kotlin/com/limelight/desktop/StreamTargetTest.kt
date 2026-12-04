@@ -3,17 +3,14 @@ package com.limelight.desktop
 
 import com.limelight.DelosStreamActivity
 import com.limelight.desktop.protocol.LinuxClientIdentity
-import com.limelight.desktop.storage.LinuxVideoCodec
-import com.limelight.desktop.streaming.LinuxStreamLauncher
-import com.limelight.nvstream.jni.MoonBridge
-import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.desktop.streaming.StreamTarget
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.ShellText
 import java.nio.file.Files
 import kotlin.test.*
 
-class LinuxStreamLauncherTest {
+class StreamTargetTest {
     private fun request(cert: ByteArray?): Intent {
         val root = Files.createTempDirectory("delos-intent").toFile()
         val intent = Intent().setClassName(Context(root, root, ShellText("en")), DelosStreamActivity::class.java.name)
@@ -33,7 +30,7 @@ class LinuxStreamLauncherTest {
         val dir = Files.createTempDirectory("delos-identity")
         try {
             val cert = LinuxClientIdentity(dir).clientCertificate
-            val target = LinuxStreamLauncher.Target.from(request(cert.encoded))
+            val target = StreamTarget.from(request(cert.encoded))
             assertEquals(listOf("192.168.0.20"), target.host.addresses)
             assertEquals(47989, target.host.port)
             assertEquals(48010, target.host.httpsPort)
@@ -45,25 +42,6 @@ class LinuxStreamLauncherTest {
     }
 
     @Test fun anUnpairedPcIsRefused() {
-        assertFailsWith<IllegalArgumentException> { LinuxStreamLauncher.Target.from(request(null)) }
-    }
-
-    @Test fun theWorkerStreamsWithTheProfilesSettings() {
-        val prefs = PreferenceConfiguration().apply {
-            width = 1280; height = 800; fps = 90f; bitrate = 35_000
-            videoFormat = PreferenceConfiguration.FormatOption.FORCE_HEVC
-            audioConfiguration = MoonBridge.AudioConfiguration(6, 0x3f)
-            framePacing = PreferenceConfiguration.FRAME_PACING_MIN_LATENCY
-        }
-        val settings = LinuxStreamLauncher.settings(prefs, fullscreen = false)
-        assertEquals(listOf(1280, 800, 90, 35_000, 6), listOf(settings.width, settings.height, settings.framesPerSecond, settings.bitrateKbps, settings.audioChannels))
-        assertEquals(LinuxVideoCodec.HEVC, settings.codec)
-        assertFalse(settings.framePacing)
-        assertFalse(settings.fullscreen)
-        prefs.videoFormat = PreferenceConfiguration.FormatOption.AUTO
-        prefs.framePacing = PreferenceConfiguration.FRAME_PACING_BALANCED
-        val auto = LinuxStreamLauncher.settings(prefs, fullscreen = true)
-        assertEquals(LinuxVideoCodec.H264, auto.codec)
-        assertTrue(auto.framePacing)
+        assertFailsWith<IllegalArgumentException> { StreamTarget.from(request(null)) }
     }
 }

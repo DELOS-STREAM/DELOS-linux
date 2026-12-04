@@ -72,17 +72,15 @@ status; preserve dated historical evidence with explicit supersession notes.
 - Native compilation has **at most two jobs**. Release Gradle has **one worker**;
   retain the existing heap/metaspace/test caps. See TESTING.md for the physical
   8 GB Intel HD 630 machine and the Moonlight Flatpak performance reference.
-- Reuse the verified Preview 26 worker, SHA256
-  `620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27`.
-  Never rebuild without explicit maintainer approval. Only after approval may
-  `-PapprovedWorkerRebuild=true` enable the task. If it needs changes, record
-  evidence/proposed fix and continue independent authorized work.
+- DELOS streams only with the in-process engine (owner, 2026-12-04, DELOS-linux#6);
+  the Moonlight Qt worker is removed. Compare performance with the official
+  Moonlight Flatpak as the external reference.
 - Preserve native Moonlight common C and PyroWave libraries in `build-linux/core`
   and `build-linux/pyrowave`. Preserve the PyroWave CMake fix removing unavailable
   `pyrowave_c_test.cpp` and `pyrowave_c_interop_test.cpp` targets.
 - Fullscreen intent has one settings owner shared by F11, Settings and session
   launch. Never persist compositor state, minimization or handoff as a preference.
-  Restore the saved mode after worker exit, including errors. Maximization alone
+  Reapply the saved mode when the window is shown again. Maximization alone
   is not fullscreen. Compositor assertions are not physical gameplay acceptance.
 - Keep original screen fixtures explicitly labeled previews; never imply they
   perform real discovery, pairing or streaming. Preserve the streaming engine
@@ -99,7 +97,7 @@ when unchanged. Never blindly merge or rebase Android main.
 
 Standing authorization requires every completed preview to be committed and
 published to `linux` as a uniquely named GitHub **pre-release**, with portable
-and Arch packages, corresponding DELOS/worker sources, relative-name SHA256
+and Arch packages, corresponding DELOS sources, relative-name SHA256
 sidecars and release notes. Push only branch `linux-native` and the new preview
 tag on its exact commit. Verify remote SHA, pre-release status, assets and
 checksums. Preserve rollback packages; never force-push, move tags, overwrite

@@ -34,7 +34,7 @@ internal object LinuxDataDirs {
 
 /**
  * The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen), and the engine
- * A/B's measured run: --ab-stream SECONDS [--engine native|worker] [--app Desktop].
+ * A/B's measured run: --ab-stream SECONDS [--app Desktop].
  */
 internal data class WindowOptions(
     val size: Pair<Int, Int>? = null,
@@ -44,10 +44,10 @@ internal data class WindowOptions(
 ) {
     /**
      * One measured stream for the engine A/B: the app named [app] ("Desktop" unless the owner names a game; he allowed Returnal, 2026-12-04) on the paired
-     * default PC, with the profile's settings, through [engine], for [seconds]; then Disconnect (the app keeps running on the PC),
+     * default PC, with the profile's settings, for [seconds]; then Disconnect (the app keeps running on the PC),
      * the A/B summary in the diagnostic log, and DELOS exits.
      */
-    data class AbStreamOptions(val seconds: Int, val engine: com.limelight.desktop.streaming.StreamEngine, val app: String = AB_APP)
+    data class AbStreamOptions(val seconds: Int, val app: String = AB_APP)
 
     companion object {
         /** The app an A/B run streams unless another is named. */
@@ -56,7 +56,6 @@ internal data class WindowOptions(
         fun parse(args: Array<String>): WindowOptions {
             var options = WindowOptions()
             var abSeconds: Int? = null
-            var abEngine = com.limelight.desktop.streaming.StreamEngine.NATIVE
             var abApp = AB_APP
             var i = 0
             while (i < args.size) {
@@ -78,11 +77,6 @@ internal data class WindowOptions(
                         require(seconds in 5..3600) { "--ab-stream runs between 5 and 3600 seconds" }
                         abSeconds = seconds
                     }
-                    "--engine" -> abEngine = when (args.getOrNull(++i)) {
-                        "native" -> com.limelight.desktop.streaming.StreamEngine.NATIVE
-                        "worker" -> com.limelight.desktop.streaming.StreamEngine.WORKER
-                        else -> error("--engine must be native or worker")
-                    }
                     "--app" -> abApp = args.getOrNull(++i) ?: error("Missing value after --app")
                     else -> error("Unknown option: $option")
                 }
@@ -90,12 +84,12 @@ internal data class WindowOptions(
             }
             val seconds = abSeconds
             if (seconds == null) {
-                require(args.none { it == "--engine" || it == "--app" }) { "--engine and --app belong to --ab-stream" }
+                require(args.none { it == "--app" }) { "--app belongs to --ab-stream" }
                 return options
             }
             // An A/B run streams the desktop and nothing else: it must never start (or quit) a game
             require(abApp.isNotBlank()) { "--app needs an app name" }
-            return options.copy(abStream = AbStreamOptions(seconds, abEngine, abApp))
+            return options.copy(abStream = AbStreamOptions(seconds, abApp))
         }
     }
 }
@@ -121,8 +115,6 @@ fun runLinuxShell(args: Array<String>) {
     if (!com.limelight.desktop.nativeapi.NativeMoonlightCore.load()) {
         com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
     }
-    // An A/B run streams with the engine it names, whatever the environment chooses
-    options.abStream?.let { System.setProperty("delos.stream.engine", it.engine.name.lowercase()) }
     application {
         val shell = remember { LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale) }
         // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen).
@@ -165,8 +157,6 @@ fun runLinuxShell(args: Array<String>) {
             // KWin owns fullscreen geometry through LinuxWindowMode: Compose's simulated fullscreen can leave the panel visible
             val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
             DisposableEffect(windowMode) {
-                shell.streams.window = { shown -> windowMode.onExternalStreamVisibility(!shown) }
-                shell.streams.fullscreen = { desktopSettings.settings.fullscreen }
                 shell.toFront = { window.toFront() }
                 onDispose { windowMode.close() }
             }

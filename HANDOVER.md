@@ -37,6 +37,6 @@ configure the app launch environment; missing values gracefully keep Sunshine.
 
 Remaining: manual/animated artwork picker, full metadata/details screen, ranked
 search/aliases/keyboard, full impact catalogue, row virtualization, complete
-launch/exit transition choreography. Preserve pinned worker/window restoration.
+launch/exit transition choreography. Preserve window restoration.
 Next action is maintainer physical/live-service tests, then explicit next task.
-Preserve unrelated untracked files listed in PROJECT_STATE.md; no worker rebuild.
+Preserve unrelated untracked files listed in PROJECT_STATE.md.

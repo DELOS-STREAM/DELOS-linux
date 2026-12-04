@@ -30,8 +30,8 @@ compatibility of custom release tasks. See
 
 Wall time was measured with Python `time.monotonic()` around the wrapper process.
 Every probe used `--offline --console=plain --no-daemon --max-workers=1`.
-The worker probe task is named `verifyPinnedPreview27Worker` but verifies the
-approved Preview 26 binary. Host build-process inspection and the wrapper lock
+The worker probe task (`verifyPinnedPreview27Worker`, removed with the worker on
+2026-12-04) verified the approved Preview 26 binary. Host build-process inspection and the wrapper lock
 showed no competing build. An initial `/usr/bin/time` attempt exited 127 before
 Gradle started because that optional utility is absent; no package was installed.
 
@@ -46,7 +46,7 @@ Release graph probe (same common flags):
 
 ```sh
 ./linux-desktop/gradlew test jar createDistributable writeLinuxTarChecksum packagedRuntimeSmoke \
-  --configuration-cache --dry-run -x buildNativeAdapters -x buildMoonlightQtWorker \
+  --configuration-cache --dry-run -x buildNativeAdapters \
   --offline --console=plain --no-daemon --max-workers=1
 ```
 
@@ -77,10 +77,10 @@ Those runs used native reuse and are not directly comparable to checksum probes.
 | 3 — controlled experiment | Test local `--build-cache` on changed Kotlin/test tasks, then confirm `FROM-CACHE` and output correctness in an isolated scratch build. Retain incremental compilation. | Potentially saves recompilation after branch/worktree changes; little extra benefit when already UP-TO-DATE. No hit rate or time saving measured. Avoid remote-cache setup in this session. |
 | 4 — after task fixes | Remove the three confirmed configuration-cache blockers; repeat strict dry run, then test execution and final packaging under a fresh artifact name. Validate store and reuse. | Small-task reuse observed at 6.71 s; complete-build benefit unknown. No global enablement yet. |
 | 5 — optional dev benchmark | Compare `--daemon` for repeated short development iterations with matched JVM arguments and measured memory pressure; retain serial builds and one release worker. | May remove repeated JVM startup/JIT cost; not measured here. An 8 GB KDE machine needs headroom. Keep release defaults until validated. [Daemon behavior](https://docs.gradle.org/current/userguide/gradle_daemon.html). |
-| 6 — later packaging work | Stream archive hashes, review declared image outputs, and reuse unchanged worker-source content only with exact provenance checks. | Lower transient allocations and redundant archive work; timing unmeasured. Keep full license/source/checksum and extracted-runtime checks. |
+| 6 — later packaging work | Stream archive hashes, review declared image outputs, and keep archive work proportional to its inputs. | Lower transient allocations and redundant archive work; timing unmeasured. Keep full license/source/checksum and extracted-runtime checks. |
 
 Do not increase native jobs above two, enable parallel release builds, upgrade
-dependencies, rebuild the worker, clean caches, or weaken tests to seek speed.
+dependencies, clean caches, or weaken tests to seek speed.
 Revisit performance with one bounded, explicit hypothesis per task. Preserve
 the first failure and its command; do not repeat expensive full builds merely
 to obtain a timing number.
