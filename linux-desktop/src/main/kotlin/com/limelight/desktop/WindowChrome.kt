@@ -92,8 +92,12 @@ object WindowChrome {
     ) {
         val colors = remember { delosColors(Appearance(), null) }
         val shape = if (fullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(CORNER)
+        // Android shows no pointer: over the window it shows only while the mouse or a trackpad is the input, over every element
+        val pointerShown = pointerShown(com.limelight.shell.ui.ControllerGlyphs.kind)
         Box(
-            Modifier.fillMaxSize().clip(shape).background(colors.bg)
+            Modifier.fillMaxSize()
+                .pointerHoverIcon(if (pointerShown) PointerIcon.Default else hiddenPointer, overrideDescendants = !pointerShown)
+                .clip(shape).background(colors.bg)
                 .then(if (fullscreen) Modifier else Modifier.border(1.dp, colors.line, shape)),
         ) {
             val actions = actions(fullscreen, canLeaveFullscreen, onToggleFullscreen, onClose)
@@ -115,6 +119,15 @@ object WindowChrome {
                 }
             }
         }
+    }
+
+    /** Whether the mouse pointer shows over the window for input kind [kind]: only the mouse's (a controller, a touch or the keyboard hide it). */
+    fun pointerShown(kind: com.limelight.shell.ui.InputKind): Boolean = kind == com.limelight.shell.ui.InputKind.POINTER
+
+    /** A blank pointer: the pointer hidden over the window. */
+    private val hiddenPointer by lazy {
+        PointerIcon(java.awt.Toolkit.getDefaultToolkit().createCustomCursor(
+            java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB), java.awt.Point(0, 0), "DELOS hidden pointer")) // l10n-ignore
     }
 
     /** How many status bars show the window's buttons now (the overlay in the corner shows when none does). */

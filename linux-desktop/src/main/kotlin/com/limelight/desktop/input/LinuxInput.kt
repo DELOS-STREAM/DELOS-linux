@@ -27,8 +27,9 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * pad button becomes a platform [KeyEvent] with Android's key code and goes through [LinuxShell.dispatchKey] (the global buttons, a
  * keyboard's keys as pad buttons) before the focused element gets it as a Compose key event that carries it ([ShellAwtKeyEvent]); a
  * B (or Escape) nothing took goes back ([LinuxShell.back]), as Android's fallback BACK key does. The controllers come from SDL
- * ([SdlController], [PadInput]) and fill the platform's [InputDevice] list. A touch screen's touches reach the window as the pointer;
- * X's own touch events ([X11TouchWatch]) tell them apart, so the input kind is touch as on Android.
+ * ([SdlController], [PadInput]) and fill the platform's [InputDevice] list. X makes pointer events of a touch screen's touches for AWT;
+ * DELOS takes its window's touches from X as touches instead ([X11TouchScreen]) and hands them to Compose as fingers ([ComposeTouch]),
+ * so a finger taps, swipes and flings and the input kind is touch, as on Android.
  */
 class LinuxInput(private val window: Window, private val shell: LinuxShell) : AutoCloseable {
     private val keyboard = KeyEventDispatcher(::onAwtKey)
@@ -36,7 +37,19 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val pads = PadInput()
     @Volatile private var running = true
     private var padThread: Thread? = null
-    private var touches: X11TouchWatch? = null
+    private var touches: X11TouchScreen? = null
+    private var composeTouch: ComposeTouch? = null
+    private val sequences = TouchSequences()
+    private val touchClock = TouchClock()
+    /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
+    private val windowChanged = object : java.awt.event.ComponentAdapter() {
+        override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
+        override fun componentResized(event: java.awt.event.ComponentEvent) = watchWindow()
+    }
+    private val windowOpened = object : java.awt.event.WindowAdapter() {
+        override fun windowOpened(event: java.awt.event.WindowEvent) = watchWindow()
+        override fun windowActivated(event: java.awt.event.WindowEvent) = watchWindow()
+    }
 
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
@@ -53,7 +66,15 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
         if (InputDevice.getDevice(TOUCHSCREEN_ID) != null && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
-            touches = X11TouchWatch.start { EventQueue.invokeLater(::onTouchDown) }
+            // The window's touches become DELOS's only where Compose can take them; else X keeps making pointer events of them
+            composeTouch = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
+            touches = if (composeTouch == null) null
+            else X11TouchScreen.start(owning = true) { touch -> EventQueue.invokeLater { onTouch(touch) } }
+            if (touches != null) {
+                window.addComponentListener(windowChanged)
+                window.addWindowListener(windowOpened)
+                watchWindow()
+            }
         }
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
     }
@@ -64,6 +85,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
         touches?.close()
+        window.removeComponentListener(windowChanged)
+        window.removeWindowListener(windowOpened)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
     }
@@ -135,16 +158,45 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             event.id == MouseEvent.MOUSE_DRAGGED -> MotionEvent.ACTION_MOVE
             else -> return
         }
-        // X made this pointer event of a finger on the touch screen: it is touch (a finger's moves tell the input kind nothing)
-        val finger = touches?.let { if (action == MotionEvent.ACTION_DOWN) it.pressIsTouch(PRESS_TOUCH_WAIT_MS) else it.touching() } == true
-        val motion = if (finger) fingerEvent(action)
-        else MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE))
-        shell.pointer(motion, touch = action == MotionEvent.ACTION_DOWN)
+        // A finger's touches never come here: DELOS's window takes them from X as touches (onTouch)
+        shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),
+            touch = action == MotionEvent.ACTION_DOWN)
     }
 
-    /** A finger touched the screen (X's touch event, which can reach DELOS before the press X makes of it): the input is touch. */
-    private fun onTouchDown() {
-        shell.pointer(fingerEvent(MotionEvent.ACTION_DOWN), touch = true)
+    /** Tells the touch watch which X window is DELOS's (AWT's, once the window exists on the display). */
+    private fun watchWindow() {
+        val watch = touches ?: return
+        if (!window.isDisplayable) return
+        runCatching { com.sun.jna.Native.getWindowID(window) }.getOrNull()?.takeIf { it != 0L }?.let(watch::watchWindow)
+    }
+
+    /**
+     * A finger on DELOS's window, as X gave it ([X11TouchScreen]): the input kind hears it first (Android's ShellActivity sees a touch
+     * before its views), then Compose gets it as a touch pointer. A touch Compose cannot take any more gives the window's touches back
+     * to X's pointer emulation.
+     */
+    private fun onTouch(touch: XTouch) {
+        val compose = composeTouch ?: return
+        val position = compose.position(touch.rootX, touch.rootY) ?: return
+        val id = TOUCH_POINTER_BASE + (touch.id.toLong() and 0xFFFF_FFFFL)
+        val event = when (touch.kind) {
+            XTouch.BEGIN -> sequences.began(id, position.x, position.y)
+            XTouch.UPDATE -> sequences.moved(id, position.x, position.y)
+            else -> sequences.ended(id, position.x, position.y)
+        } ?: return
+        val action = when (event.kind) {
+            TouchSequences.Kind.PRESS -> MotionEvent.ACTION_DOWN
+            TouchSequences.Kind.MOVE -> MotionEvent.ACTION_MOVE
+            TouchSequences.Kind.RELEASE -> MotionEvent.ACTION_UP
+        }
+        shell.pointer(fingerEvent(action), touch = action == MotionEvent.ACTION_DOWN)
+        try {
+            compose.send(event, touchClock.millis(touch.time, System.currentTimeMillis()))
+        } catch (failure: Exception) {
+            DiagLog.e("Input", "Compose refused a touch; touches go back to the pointer", failure) // l10n-ignore
+            composeTouch = null
+            touches?.owning = false
+        }
     }
 
     private fun fingerEvent(action: Int) =
@@ -226,8 +278,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L
 
-        /** How long a press waits for the touch X sent before it (read on the touch watch's thread) at most. */
-        private const val PRESS_TOUCH_WAIT_MS = 4L
+        /** Compose pointer ids of the fingers: X's touch id above every id Compose gives the mouse. */
+        private const val TOUCH_POINTER_BASE = 1L shl 32
 
         /** How many of the controllers' first presses go to the diagnostic log. */
         private const val PAD_LOG_LINES = 32

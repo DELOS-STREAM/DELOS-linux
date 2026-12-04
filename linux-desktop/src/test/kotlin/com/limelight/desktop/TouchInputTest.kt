@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
-import com.limelight.desktop.input.TouchPresses
+import com.limelight.desktop.input.TouchClock
+import com.limelight.desktop.input.TouchSequences
+import com.limelight.desktop.input.TouchSequences.Finger
+import com.limelight.desktop.input.TouchSequences.Kind
 import com.limelight.desktop.input.Touchscreens
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,24 +20,33 @@ class TouchInputTest {
         assertTrue(Touchscreens.parse(LAPTOP_TOUCHPAD).isEmpty())
     }
 
-    @Test fun pointerEventsAreTouchWhileAFingerIsDownAndShortlyAfter() {
-        val touches = TouchPresses(tailMs = 300, holdMs = 10_000)
-        assertFalse("A mouse with no touch yet", touches.touching(1_000))
-        assertTrue(touches.began(7, 1_000))
-        assertFalse("The same finger again (X sends it for the device and its master)", touches.began(7, 1_000))
-        assertTrue("The press X makes of the touch", touches.touching(1_004))
-        assertTrue("A finger held still", touches.touching(5_000))
-        touches.ended(7, 6_000)
-        assertTrue("X's release of a lifted finger", touches.touching(6_250))
-        assertFalse("The mouse after the touch", touches.touching(6_400))
+    @Test fun aSwipeIsAPressMovesAndAReleaseOfOneFinger() {
+        val touches = TouchSequences()
+        assertEquals(TouchSequences.Event(Kind.PRESS, listOf(Finger(5, 100f, 400f, true))), touches.began(5, 100f, 400f))
+        assertEquals(TouchSequences.Event(Kind.MOVE, listOf(Finger(5, 60f, 400f, true))), touches.moved(5, 60f, 400f))
+        assertNull("X repeats a finger that did not move", touches.moved(5, 60f, 400f))
+        assertEquals(TouchSequences.Event(Kind.RELEASE, listOf(Finger(5, 20f, 401f, false))), touches.ended(5, 20f, 401f))
+        assertNull("The finger is gone", touches.moved(5, 0f, 0f))
     }
 
-    @Test fun aLostTouchEndDoesNotMakeTheMouseTouchForGood() {
-        val touches = TouchPresses(tailMs = 300, holdMs = 10_000)
-        touches.began(1, 0)
-        touches.moved(4_000)
-        assertTrue(touches.touching(13_000))
-        assertFalse(touches.touching(14_100))
+    @Test fun everyEventListsAllFingersOnTheWindow() {
+        val touches = TouchSequences()
+        touches.began(1, 10f, 10f)
+        assertEquals(listOf(Finger(1, 10f, 10f, true), Finger(2, 50f, 50f, true)), touches.began(2, 50f, 50f).fingers)
+        // The first finger lifts: listed once more, no longer pressed, beside the one still down
+        assertEquals(listOf(Finger(1, 12f, 10f, false), Finger(2, 50f, 50f, true)), touches.ended(1, 12f, 10f)!!.fingers)
+        assertEquals(listOf(Finger(2, 55f, 50f, true)), touches.moved(2, 55f, 50f)!!.fingers)
+        assertNull("A touch that began elsewhere", touches.ended(9, 0f, 0f))
+    }
+
+    @Test fun xTimesFollowAwtsClockAndNeverGoBack() {
+        val clock = TouchClock()
+        // The X server counts from its start, AWT's events carry the wall clock
+        assertEquals(1_700_000_000_000L, clock.millis(5_000, 1_700_000_000_000L))
+        assertEquals("Intervals between X's events are kept (a fling's speed)", 1_700_000_000_016L, clock.millis(5_016, 1_700_000_000_030L))
+        assertEquals("Never backwards", 1_700_000_000_016L, clock.millis(5_010, 1_700_000_000_031L))
+        // X's clock wrapped at 2^32: the offset is set again
+        assertEquals(1_700_000_100_000L, clock.millis(3, 1_700_000_100_000L))
     }
 
     private companion object {
