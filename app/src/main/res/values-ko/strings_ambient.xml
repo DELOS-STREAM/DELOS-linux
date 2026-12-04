@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">효과</string>
+    <string name="title_ambient_mode">앰비언트 모드</string>
+    <string name="title_ambient_style">앰비언트 스타일</string>
+    <string name="ambient_style_blur">블러</string>
+    <string name="ambient_style_glow">글로우</string>
+    <string name="title_ambient_opacity">앰비언트 불투명도</string>
+    <string name="title_ambient_blur">앰비언트 블러</string>
+    <string name="help_checkbox_ambient_mode">게임 화면 주위의 검은 띠를 게임 자체로 만든 부드러운 앰비언트 배경으로 채워요. 띠만 바뀌고 화면의 크기와 선명도는 그대로예요.</string>
+    <string name="help_list_ambient_style">블러는 확대해 흐리게 만든 실시간 화면으로 띠를 채워요. 글로우는 밝고 화려한 부분이 화면 가장자리에 닿는 곳만 띠를 밝혀요. TV 뒤의 앰비언트 조명과 비슷해요.</string>
+    <string name="help_seekbar_ambient_opacity">앰비언트 배경이 얼마나 강하게 보이는지 정해요. 값이 낮을수록 띠가 더 어둡고 차분해져요.</string>
+    <string name="help_seekbar_ambient_blur">앰비언트 배경이 얼마나 부드러운지 정해요. 글로우에서는 빛줄기의 부드러움을 정해요.</string>
+    <string name="help_list_ambient_style_blur">확대해 흐리게 만든 실시간 화면으로 띠를 채워요.</string>
+    <string name="help_list_ambient_style_glow">밝고 화려한 부분이 화면 가장자리에 닿는 곳만 띠를 밝혀요. TV 뒤의 앰비언트 조명과 비슷해요.</string>
+    <string name="stream_help_ambient_mode">검은 띠를 게임으로 만든 부드러운 배경으로 채워요. 바로 적용되고 저장돼요.</string>
+    <string name="stream_help_ambient_style">블러는 흐린 화면으로 띠를 채워요. 글로우는 화면의 밝은 가장자리에서 띠를 밝혀요.</string>
+    <string name="stream_help_ambient_opacity">앰비언트 배경이 얼마나 강하게 보이는지 정해요. 바로 적용되고 저장돼요.</string>
+    <string name="stream_help_ambient_blur">앰비언트 배경의 부드러움이에요. 글로우에서는 빛의 부드러움이에요.</string>
+</resources>

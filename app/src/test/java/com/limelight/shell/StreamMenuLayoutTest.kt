@@ -303,6 +303,7 @@ class StreamMenuLayoutTest {
         val footerKeys = mapOf(
             MenuPage.MORE to listOf("More", "Zoom", MoreRow.RUMBLE, MoreRow.MOUSE, "Send clipboard", MoreRow.CREATE),
             MenuPage.DISPLAY to listOf("Zoom", "Screen brightness", MoreRow.VIDEO_SCALE_MODE),
+            MenuPage.VISUALS to MoreRow.AMBIENT_ROWS,
             MenuPage.CONTROLLER to listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
                 MoreRow.GYRO, MoreRow.GYRO_DISABLED, MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V),
             MenuPage.INPUT to listOf(MoreRow.MOUSE, "Touch sensitivity", "On-screen controls",

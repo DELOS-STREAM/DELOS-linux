@@ -6,7 +6,7 @@ import com.limelight.shell.platform.StreamActivity
 import com.limelight.shell.data.ProfileStore
 
 /** The stream menu's settings that are kept as the user sets them (their last value wins). */
-enum class MenuSavedSetting { UPSCALER, GYRO_SMOOTHING, FRAME_GEN }
+enum class MenuSavedSetting { UPSCALER, GYRO_SMOOTHING, FRAME_GEN, AMBIENT }
 
 /**
  * Where the stream menu keeps a change (owner, 2026-11-29, variant A): the stream menu tunes the running game, so every

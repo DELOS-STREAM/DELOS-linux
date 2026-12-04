@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Efectos</string>
+    <string name="title_ambient_mode">Modo ambiente</string>
+    <string name="title_ambient_style">Estilo de ambiente</string>
+    <string name="ambient_style_blur">Desenfoque</string>
+    <string name="ambient_style_glow">Resplandor</string>
+    <string name="title_ambient_opacity">Opacidad del ambiente</string>
+    <string name="title_ambient_blur">Desenfoque del ambiente</string>
+    <string name="help_checkbox_ambient_mode">Rellena las barras negras alrededor de la imagen del juego con un fondo ambiental suave creado a partir del propio juego. Solo cambian las barras; la imagen conserva su tamaño y nitidez.</string>
+    <string name="help_list_ambient_style">Desenfoque rellena las barras con la imagen en vivo, ampliada y desenfocada. Resplandor ilumina las barras solo donde partes brillantes y coloridas de la imagen tocan sus bordes, como la luz ambiental detrás de un televisor.</string>
+    <string name="help_seekbar_ambient_opacity">Cuánto se ve el fondo ambiental. Los valores bajos dejan las barras más oscuras y tranquilas.</string>
+    <string name="help_seekbar_ambient_blur">Lo suave que es el fondo ambiental. Con Resplandor, define lo suaves que son los haces de luz.</string>
+    <string name="help_list_ambient_style_blur">Rellena las barras con la imagen en vivo, ampliada y desenfocada.</string>
+    <string name="help_list_ambient_style_glow">Ilumina las barras solo donde partes brillantes y coloridas de la imagen tocan sus bordes, como la luz ambiental detrás de un televisor.</string>
+    <string name="stream_help_ambient_mode">Rellena las barras negras con un fondo suave creado a partir del juego. Se aplica al instante y se guarda.</string>
+    <string name="stream_help_ambient_style">Desenfoque rellena las barras con la imagen desenfocada. Resplandor las ilumina desde los bordes brillantes.</string>
+    <string name="stream_help_ambient_opacity">Cuánto se ve el fondo ambiental. Se aplica al instante y se guarda.</string>
+    <string name="stream_help_ambient_blur">Lo suave que es el fondo ambiental; con Resplandor, lo suave que es su luz.</string>
+</resources>

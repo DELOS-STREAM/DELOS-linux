@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Efeitos</string>
+    <string name="title_ambient_mode">Modo ambiente</string>
+    <string name="title_ambient_style">Estilo do ambiente</string>
+    <string name="ambient_style_blur">Desfoque</string>
+    <string name="ambient_style_glow">Brilho</string>
+    <string name="title_ambient_opacity">Opacidade do ambiente</string>
+    <string name="title_ambient_blur">Desfoque do ambiente</string>
+    <string name="help_checkbox_ambient_mode">Preenche as barras pretas ao redor da imagem do jogo com um fundo ambiente suave feito do próprio jogo. Só as barras mudam; a imagem mantém o tamanho e a nitidez.</string>
+    <string name="help_list_ambient_style">Desfoque preenche as barras com a imagem ao vivo, ampliada e desfocada. Brilho ilumina as barras só onde partes claras e coloridas da imagem tocam as bordas, como a luz ambiente atrás de uma TV.</string>
+    <string name="help_seekbar_ambient_opacity">Quanto o fundo ambiente aparece. Valores menores deixam as barras mais escuras e calmas.</string>
+    <string name="help_seekbar_ambient_blur">Quão suave é o fundo ambiente. Com Brilho, define a suavidade dos feixes de luz.</string>
+    <string name="help_list_ambient_style_blur">Preenche as barras com a imagem ao vivo, ampliada e desfocada.</string>
+    <string name="help_list_ambient_style_glow">Ilumina as barras só onde partes claras e coloridas da imagem tocam as bordas, como a luz ambiente atrás de uma TV.</string>
+    <string name="stream_help_ambient_mode">Preenche as barras pretas com um fundo suave feito do jogo. Aplica e salva na hora.</string>
+    <string name="stream_help_ambient_style">Desfoque preenche as barras com a imagem desfocada. Brilho as ilumina pelas bordas claras.</string>
+    <string name="stream_help_ambient_opacity">Quanto o fundo ambiente aparece. Aplica e salva na hora.</string>
+    <string name="stream_help_ambient_blur">Quão suave é o fundo ambiente; com Brilho, a suavidade da luz.</string>
+</resources>

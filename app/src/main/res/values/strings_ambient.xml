@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Visuals</string>
+    <string name="title_ambient_mode">Ambient mode</string>
+    <string name="title_ambient_style">Ambient style</string>
+    <string name="ambient_style_blur">Blur</string>
+    <string name="ambient_style_glow">Glow</string>
+    <string name="title_ambient_opacity">Ambient opacity</string>
+    <string name="title_ambient_blur">Ambient blur</string>
+    <string name="help_checkbox_ambient_mode">Fills the black bars around the game picture with a soft ambient background made from the game itself. Only the bars change; the picture keeps its size and sharpness.</string>
+    <string name="help_list_ambient_style">Blur fills the bars with the live picture, enlarged and blurred. Glow lights the bars only where bright, colorful parts of the picture touch its edges, like ambient lighting behind a TV.</string>
+    <string name="help_seekbar_ambient_opacity">How strongly the ambient background shows. Lower values keep the bars darker and calmer.</string>
+    <string name="help_seekbar_ambient_blur">How soft the ambient background is. With Glow it sets how soft the beams of light are.</string>
+    <string name="help_list_ambient_style_blur">Fills the bars with the live picture, enlarged and blurred.</string>
+    <string name="help_list_ambient_style_glow">Lights the bars only where bright, colorful parts of the picture touch its edges, like ambient lighting behind a TV.</string>
+    <string name="stream_help_ambient_mode">Fills the black bars with a soft background made from the game. Applies at once and is saved.</string>
+    <string name="stream_help_ambient_style">Blur fills the bars with the blurred picture. Glow lights them from the picture\'s bright edges.</string>
+    <string name="stream_help_ambient_opacity">How strongly the ambient background shows. Applies at once and is saved.</string>
+    <string name="stream_help_ambient_blur">How soft the ambient background is; with Glow, how soft its light is.</string>
+</resources>

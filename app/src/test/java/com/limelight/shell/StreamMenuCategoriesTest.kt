@@ -25,6 +25,7 @@ class StreamMenuCategoriesTest {
         smoothing: Boolean = true,
         touch: Boolean = true,
         brightness: Boolean = true,
+        ambient: Boolean = true,
     ): StreamMenuHost = Proxy.newProxyInstance(
         StreamMenuHost::class.java.classLoader, arrayOf(StreamMenuHost::class.java),
     ) { _, method, _ ->
@@ -38,12 +39,14 @@ class StreamMenuCategoriesTest {
             "getGyroSmoothingAvailable" -> smoothing
             "getTouchscreen" -> touch
             "getScreenBrightnessAvailable" -> brightness
+            "getAmbientAvailable" -> ambient
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
         }
     } as StreamMenuHost
 
     private val pc = listOf(
         MoreMenuSection(MoreSection.DISPLAY, listOf(MenuKey.ZOOM, MenuKey.SCREEN_BRIGHTNESS)),
+        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
         MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
             MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
@@ -52,6 +55,7 @@ class StreamMenuCategoriesTest {
     private val console = listOf(
         MoreMenuSection(MoreSection.CONSOLE, listOf(MoreRow.CREATE, MoreRow.MICROPHONE)),
         MoreMenuSection(MoreSection.DISPLAY, listOf(MoreRow.VIDEO_SCALE_MODE, MenuKey.ZOOM)),
+        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
             MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
         MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),
@@ -77,7 +81,7 @@ class StreamMenuCategoriesTest {
 
     @Test fun losingKeyboardCapabilityHidesItsRowsAndTheEmptyPcSection() {
         val sections = moreMenuSections(host(false, keyboard = false))
-        assertEquals(listOf(MoreSection.DISPLAY, MoreSection.CONTROLLER, MoreSection.INPUT), sections.map { it.section })
+        assertEquals(listOf(MoreSection.DISPLAY, MoreSection.VISUALS, MoreSection.CONTROLLER, MoreSection.INPUT), sections.map { it.section })
         assertEquals(listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY), sections.last().rows)
         assertEquals(sections.map { it.section.key }, pageFocusKeys(host(false, keyboard = false), MenuPage.MORE, false))
     }
@@ -86,7 +90,7 @@ class StreamMenuCategoriesTest {
         val pcRows = moreMenuSections(host(false, touch = false, brightness = false))
         val touchRows = setOf(MenuKey.ZOOM, MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)
         assertEquals(pc.mapNotNull { g -> g.copy(rows = g.rows - touchRows - MenuKey.SCREEN_BRIGHTNESS).takeIf { it.rows.isNotEmpty() } }, pcRows)
-        assertEquals(listOf(MoreSection.CONTROLLER, MoreSection.INPUT, MoreSection.PC), pcRows.map { it.section })
+        assertEquals(listOf(MoreSection.VISUALS, MoreSection.CONTROLLER, MoreSection.INPUT, MoreSection.PC), pcRows.map { it.section })
         val consoleRows = moreMenuSections(host(true, touch = false, brightness = false))
         assertEquals(console.mapNotNull { g -> g.copy(rows = g.rows - touchRows).takeIf { it.rows.isNotEmpty() } }, consoleRows)
     }
@@ -103,6 +107,21 @@ class StreamMenuCategoriesTest {
         assertTrue(MoreRow.GYRO_AIM in rows)
         assertFalse(MoreRow.GYRO_AIM_H in rows)
         assertFalse(MoreRow.GYRO_AIM_V in rows)
+    }
+
+    @Test fun visualsSitsNextToDisplayAndIsLeftOutWhereTheStreamCannotDrawIt() {
+        for (isConsole in listOf(false, true)) {
+            val sections = moreMenuSections(host(isConsole)).map { it.section }
+            assertEquals(sections.indexOf(MoreSection.DISPLAY) + 1, sections.indexOf(MoreSection.VISUALS))
+            assertFalse(MoreSection.VISUALS in moreMenuSections(host(isConsole, ambient = false)).map { it.section })
+        }
+        assertEquals(MenuPage.MORE, MenuPage.VISUALS.parent())
+        assertEquals(BarItem.MORE, MenuPage.VISUALS.barItem())
+        assertEquals(MoreRow.AMBIENT, pageHelpKey(MenuPage.VISUALS))
+    }
+
+    @Test fun theStreamShowsSharpOnlyWhileAPageChangesThePicture() {
+        assertEquals(setOf(MenuPage.UPSCALER, MenuPage.VISUALS), MenuPage.entries.filter { it.showsStreamSharp }.toSet())
     }
 
     @Test fun everyEmptyCategoryIsHiddenAndFilteringPreservesOrder() {

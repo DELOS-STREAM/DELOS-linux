@@ -403,6 +403,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.sgsrMode.index(), game.prefConfig.sgsrSharpness, upscaler.supersamplingLevel)
         MenuSavedSetting.GYRO_SMOOTHING -> gyroSmoothingSaveValues(game.prefConfig.gyroSmoothing)
         MenuSavedSetting.FRAME_GEN -> frameGenSaveValues(upscaler.frameGenMultiplier)
+        MenuSavedSetting.AMBIENT -> game.ambient.values()
     }
 
     /** Called only by a user's change of a menu row (never while the menu opens). */
@@ -610,6 +611,15 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun setGyroSmoothing(percent: Int) {
             prefs.gyroSmoothing = percent.coerceIn(0, 100)
             this@StreamMenu.menuSettingChanged(MenuSavedSetting.GYRO_SMOOTHING)
+        }
+
+        // Ambient mode: the stream's fill follows at once; kept like the upscaler (MenuAutoSave), so a slider drag writes once
+        override val ambientAvailable get() = true
+        override val ambient: com.limelight.binding.video.AmbientSettings get() = game.ambient
+        override fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {
+            if (settings == game.ambient) return
+            game.ambient = settings
+            this@StreamMenu.menuSettingChanged(MenuSavedSetting.AMBIENT)
         }
 
         override val allowChangeMouseMode get() = game.mouseModeController.isChangeAllowed

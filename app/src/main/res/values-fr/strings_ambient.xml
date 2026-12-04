@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Effets</string>
+    <string name="title_ambient_mode">Mode ambiance</string>
+    <string name="title_ambient_style">Style d’ambiance</string>
+    <string name="ambient_style_blur">Flou</string>
+    <string name="ambient_style_glow">Lueur</string>
+    <string name="title_ambient_opacity">Opacité de l’ambiance</string>
+    <string name="title_ambient_blur">Flou de l’ambiance</string>
+    <string name="help_checkbox_ambient_mode">Remplit les bandes noires autour de l’image du jeu avec un fond d’ambiance doux tiré du jeu lui-même. Seules les bandes changent ; l’image garde sa taille et sa netteté.</string>
+    <string name="help_list_ambient_style">Flou remplit les bandes avec l’image en direct, agrandie et floutée. Lueur éclaire les bandes seulement là où des parties vives et colorées de l’image touchent ses bords, comme un éclairage d’ambiance derrière une télé.</string>
+    <string name="help_seekbar_ambient_opacity">L’intensité du fond d’ambiance. Des valeurs basses gardent les bandes plus sombres et plus calmes.</string>
+    <string name="help_seekbar_ambient_blur">La douceur du fond d’ambiance. Avec Lueur, règle la douceur des faisceaux de lumière.</string>
+    <string name="help_list_ambient_style_blur">Remplit les bandes avec l’image en direct, agrandie et floutée.</string>
+    <string name="help_list_ambient_style_glow">Éclaire les bandes seulement là où des parties vives et colorées de l’image touchent ses bords, comme un éclairage d’ambiance derrière une télé.</string>
+    <string name="stream_help_ambient_mode">Remplit les bandes noires d’un fond doux tiré du jeu ; immédiat et gardé.</string>
+    <string name="stream_help_ambient_style">Flou remplit les bandes de l’image floutée. Lueur les éclaire depuis les bords vifs de l’image.</string>
+    <string name="stream_help_ambient_opacity">Intensité du fond d’ambiance ; immédiate et gardée.</string>
+    <string name="stream_help_ambient_blur">Douceur du fond d’ambiance ; avec Lueur, douceur de sa lumière.</string>
+</resources>

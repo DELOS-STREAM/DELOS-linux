@@ -327,7 +327,7 @@ internal fun StreamMenuRoot(
     LaunchedEffect(Unit) { while (true) { supersamplingLevel = host.supersamplingLevel; delay(250) } }
     @Suppress("UNUSED_EXPRESSION") changes // subscribes to it
     LaunchedEffect(page, closing) {
-        sharp.animateTo(if (page == MenuPage.UPSCALER && !closing) 0f else 1f, tween(Motion.GRADIENT, easing = Motion.Ease))
+        sharp.animateTo(if (page.showsStreamSharp && !closing) 0f else 1f, tween(Motion.GRADIENT, easing = Motion.Ease))
     }
     // Composed already visible-bound, so the dock's first tile exists when the focus is requested
     if (start.page == MenuPage.MAIN) InitialFocus(circleFocus.getValue(startFocus))
@@ -562,7 +562,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
     when (page) {
         MenuPage.MAIN, MenuPage.KEYS, MenuPage.COMMANDS -> null
         MenuPage.MORE -> moreMenuSections(host).map { it.section.key }
-        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE ->
+        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE ->
             moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
         MenuPage.BRIGHTNESS -> listOf(MenuKey.SCREEN_BRIGHTNESS)
         MenuPage.BITRATE -> listOfNotNull(MenuKey.BITRATE, RECOMMENDED_ROW.takeIf { host.linkGuidance != null }, MenuKey.APPLY)
@@ -624,7 +624,7 @@ private fun PageRows(
                 }
             }
         }
-        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE -> {
+        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE -> {
             val rows = moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
             val initialRow = entryRow ?: rows.firstOrNull()
             fun entry(row: String) = if (row == initialRow) Modifier.focusRequester(first) else Modifier
@@ -674,6 +674,36 @@ private fun PageRows(
                                         host.setGyroSmoothing(it)
                                         changesTick()
                                     }, entry(row), enabled = host.gyroSmoothingEnabled, help = gyroSmoothingHelpKey(host.gyroSmoothingEnabled))
+                                // Ambient mode (More → Visuals): live, the bars change behind the menu while the stream shows sharp
+                                MoreRow.AMBIENT -> KeyedRow(Symbols.SCREEN_SHARE, R.string.title_ambient_mode, row,
+                                    RowValue.Toggle(host.ambient.enabled) {
+                                        host.setAmbient(host.ambient.copy(enabled = it))
+                                        changesTick()
+                                    }, entry(row))
+                                MoreRow.AMBIENT_STYLE -> {
+                                    val styles = com.limelight.binding.video.AmbientSettings.Style.entries
+                                    val labels = listOf(R.string.ambient_style_blur, R.string.ambient_style_glow).map { res.getString(it) }
+                                    val at = styles.indexOf(host.ambient.style)
+                                    fun pick(i: Int) {
+                                        host.setAmbient(host.ambient.copy(style = styles[Math.floorMod(i, styles.size)]))
+                                        changesTick()
+                                    }
+                                    KeyedRow(Symbols.MAGIC_WAND, R.string.title_ambient_style, row,
+                                        RowValue.Choice(labels[at], { direction -> pick(at + direction) }, options = labels, selected = at, onPick = ::pick),
+                                        entry(row), enabled = host.ambient.enabled)
+                                }
+                                MoreRow.AMBIENT_OPACITY -> KeyedRow(Symbols.OPACITY, R.string.title_ambient_opacity, row,
+                                    RowValue.Slider(host.ambient.opacity, com.limelight.binding.video.AmbientSettings.OPACITY_MIN,
+                                        com.limelight.binding.video.AmbientSettings.OPACITY_MAX, com.limelight.binding.video.AmbientSettings.STEP, " %") {
+                                        host.setAmbient(host.ambient.copy(opacity = it))
+                                        changesTick()
+                                    }, entry(row), enabled = host.ambient.enabled)
+                                MoreRow.AMBIENT_BLUR -> KeyedRow(Symbols.BLUR_ON, R.string.title_ambient_blur, row,
+                                    RowValue.Slider(host.ambient.blur, com.limelight.binding.video.AmbientSettings.BLUR_MIN,
+                                        com.limelight.binding.video.AmbientSettings.BLUR_MAX, com.limelight.binding.video.AmbientSettings.STEP, " px") { // l10n-ignore
+                                        host.setAmbient(host.ambient.copy(blur = it))
+                                        changesTick()
+                                    }, entry(row), enabled = host.ambient.enabled)
                                 MenuKey.ZOOM -> KeyedRow(Symbols.ZOOM_IN, R.string.stream_menu_row_zoom, row, RowValue.Toggle(host.zoomOn) { toggle { host.toggleZoom() } }, entry(row))
                                 MenuKey.SCREEN_BRIGHTNESS -> KeyedRow(Symbols.BRIGHTNESS_MEDIUM, R.string.stream_menu_row_screen_brightness, row,
                                     RowValue.Slider(host.brightnessPercent, 5, 100, 5, " %") { toggle { host.setBrightness(it) } }, entry(row))

@@ -49,6 +49,8 @@ carry no controller index; multiple-controller support is outside this specifica
    Defaults on first use: 1080p, 60 fps, HEVC and the recommended bitrate from `PreferenceConfiguration.getDefaultBitrate`.
    `PsSettingsScreen.PS_CHOICES` offers 360p, 720p and 1080p at 30 or 60 fps, with H.264 or HEVC.
    The PlayStation-only keys and defaults are listed in Settings below.
+   The last tab, Appearance, holds only Ambient mode (the same four rows as Settings → Appearance, with their preview); the
+   console keeps its own values, which its stream's More → Visuals reads and changes.
 10. Bitrate: automatic by default (the console adapts to the reported loss, up to `PsPrefs.autoCeilingKbps`). A fixed
     bitrate is 2–50 Mbit/s, or 2–200 Mbit/s with `ps_unlock_bitrate`; turning the unlock off brings a higher value back to
     50. The slider's track is colored by resolution: green up to `PsPrefs.idealBitrateKbps` (30 Mbit/s at 1080p), orange up

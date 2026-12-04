@@ -180,6 +180,13 @@ internal interface StreamMenuHost {
     val gyroSmoothing: Int get() = 0
     fun setGyroSmoothing(percent: Int) {}
 
+    // Ambient mode (More → Visuals, #174): applies at once and is kept like the upscaler (MenuAutoSave): in the profile on a PC,
+    // in the PlayStation settings on a console
+    /** False where the stream cannot draw it (DELOS for Linux has no fill yet). */
+    val ambientAvailable: Boolean get() = false
+    val ambient: com.limelight.binding.video.AmbientSettings get() = com.limelight.binding.video.AmbientSettings()
+    fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {}
+
     // Mouse mode
     val allowChangeMouseMode: Boolean
     val mouseMode: Int

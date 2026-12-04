@@ -134,6 +134,7 @@ data class SettingsCapabilities(
             val main10 = device.main10
             if (!hdr10 || !main10) hidden += "checkbox_enable_hdr"
             hidden += vrrHiddenKeys(device.sdk)
+            hidden += ambientHiddenKeys(device.sdk)
             val largest = modes.maxByOrNull { it.width.toLong() * it.height }
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
                 modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,
@@ -144,6 +145,10 @@ data class SettingsCapabilities(
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */
         internal fun vrrHiddenKeys(sdk: Int): Set<String> = if (sdk < VrrMode.MIN_SDK) setOf("list_vrr") else emptySet()
+
+        /** Ambient mode copies the stream's picture (AmbientSettings.MIN_SDK); DELOS for Linux (API level 0) has no fill yet. */
+        internal fun ambientHiddenKeys(sdk: Int): Set<String> =
+            if (sdk < com.limelight.binding.video.AmbientSettings.MIN_SDK) com.limelight.binding.video.AmbientSettings.KEYS.toSet() else emptySet()
 
         /**
          * The motion rows that do not apply: an external gamepad's sensors need Android 12, the built-in sensors need

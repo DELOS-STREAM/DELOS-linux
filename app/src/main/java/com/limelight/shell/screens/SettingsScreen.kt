@@ -101,6 +101,7 @@ import com.limelight.shell.settings.pyroWaveRecommendedBitrateKbps
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.StreamSettingsStore
+import com.limelight.binding.video.AmbientSettings
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.AutoScrollingHelp
 import com.limelight.shell.ui.Figtree
@@ -361,7 +362,7 @@ fun SettingsScreen(
                 if (!hideDescription) {
                     // Three whole rows under the first section's heading stay in view above the dock where the stage has the room
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, SettingsLayout.COMPACT_LIST_TOP + 14f + SettingsLayout.SECTION_HEADING, SettingsLayout.bottom(appearance), SettingsLayout.tallRow(stage))
-                    DescriptionPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), appearance, backgroundPreview)
+                    DescriptionPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), appearance, backgroundPreview, AmbientSettings.read(values))
                 }
             }
         } else {
@@ -373,7 +374,7 @@ fun SettingsScreen(
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.LIST_TOP.px, bottom = SettingsLayout.bottom(appearance).px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(520.px), appearance, backgroundPreview)
+                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(520.px), appearance, backgroundPreview, AmbientSettings.read(values))
             }
         }
     }
@@ -543,7 +544,9 @@ internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: M
 }
 
 @Composable
-private fun DescriptionPanel(tab: SettingsTab, focused: SettingsItem?, modifier: Modifier, appearance: Appearance, backgroundPreview: ImageBitmap?) {
+private fun DescriptionPanel(
+    tab: SettingsTab, focused: SettingsItem?, modifier: Modifier, appearance: Appearance, backgroundPreview: ImageBitmap?, ambient: AmbientSettings,
+) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
@@ -565,6 +568,8 @@ private fun DescriptionPanel(tab: SettingsTab, focused: SettingsItem?, modifier:
                 }
             }
         }
+        // The game on this screen's shape with the ambient look, for the Ambient mode rows
+        if (focused?.key in AmbientSettings.KEYS) AmbientPreview(ambient, appearance.reducedMotion)
         // A preview of the game background, only for the rows that change it
         if (focused?.key in GAME_BACKGROUND_ROWS) {
             val hero = LocalShell.current.hero

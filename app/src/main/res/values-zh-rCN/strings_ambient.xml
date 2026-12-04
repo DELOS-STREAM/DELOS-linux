@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">视觉效果</string>
+    <string name="title_ambient_mode">氛围模式</string>
+    <string name="title_ambient_style">氛围样式</string>
+    <string name="ambient_style_blur">模糊</string>
+    <string name="ambient_style_glow">光晕</string>
+    <string name="title_ambient_opacity">氛围不透明度</string>
+    <string name="title_ambient_blur">氛围模糊</string>
+    <string name="help_checkbox_ambient_mode">用游戏画面本身生成的柔和氛围背景填充画面周围的黑边。只改变黑边，画面的大小和清晰度保持不变。</string>
+    <string name="help_list_ambient_style">模糊：用放大并模糊的实时画面填充黑边。光晕：只在画面明亮、多彩的部分接触边缘处点亮黑边，就像电视背后的氛围灯。</string>
+    <string name="help_seekbar_ambient_opacity">氛围背景显示的强度。数值越低，黑边越暗、越安静。</string>
+    <string name="help_seekbar_ambient_blur">氛围背景的柔和程度。在光晕样式下，它决定光束的柔和程度。</string>
+    <string name="help_list_ambient_style_blur">用放大并模糊的实时画面填充黑边。</string>
+    <string name="help_list_ambient_style_glow">只在画面明亮、多彩的部分接触边缘处点亮黑边，就像电视背后的氛围灯。</string>
+    <string name="stream_help_ambient_mode">用游戏画面生成的柔和背景填充黑边。立即生效并保存。</string>
+    <string name="stream_help_ambient_style">模糊：用模糊的画面填充黑边。光晕：从画面明亮的边缘点亮黑边。</string>
+    <string name="stream_help_ambient_opacity">氛围背景显示的强度。立即生效并保存。</string>
+    <string name="stream_help_ambient_blur">氛围背景的柔和程度；光晕样式下为光线的柔和程度。</string>
+</resources>

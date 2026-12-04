@@ -400,3 +400,7 @@ com/limelight/shell/ui/TvLoader.kt
 com/limelight/shell/ui/UpdateOfferCard.kt
 com/limelight/shell/ui/VolumeDial.kt
 com/limelight/shell/ui/WindowControls.kt
+com/limelight/binding/video/AmbientSettings.kt
+com/limelight/binding/video/AmbientGlow.kt
+com/limelight/binding/video/AmbientGeometry.kt
+com/limelight/shell/screens/AmbientPreview.kt

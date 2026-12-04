@@ -4,7 +4,7 @@
 
 What Delos does to the quality, smoothness and latency of a stream on the device: bitrate changes during a stream,
 Phase lock, Fast V-Sync and decoding, encryption, the link test and bitrate recommendation, the SGSR upscalers,
-DELOS Tide frame generation, variable refresh rate, gyro smoothing and the latency work. Each section specifies the current behavior.
+DELOS Tide frame generation, Ambient mode, variable refresh rate, gyro smoothing and the latency work. Each section specifies the current behavior.
 
 ## Scope
 
@@ -547,6 +547,30 @@ The device observation behind the choice of the reference rules is in
 No measurement run of the link test is recorded; see
 [Evidence (2026-11-07): link test on the Odin](#evidence-2026-11-07-link-test-on-the-odin) and
 [Not verified](#not-verified).
+
+## Ambient mode (#174)
+
+Fills the bars around a fitted picture with a soft background made from the same picture. Settings: `checkbox_ambient_mode`
+(off), `list_ambient_style` (`blur`, `glow`), `seekbar_ambient_opacity` (5–100 %, 60) and `seekbar_ambient_blur` (20–100 px of
+a 1920-pixel-wide screen, 40), in Settings → Appearance, the PlayStation settings' Appearance tab and the stream menu's
+More → Visuals ([Stream menu](gui/STREAM_MENU.md)). Only Fit has bars; Fill, Stretch, a matching aspect ratio or a zoom that
+covers the screen draw nothing.
+
+The picture goes from the decoder straight to the stream's SurfaceView, so the fill does not touch the stream's path:
+`AmbientLayer` shows a TextureView behind the stream container only while the mode is on and the picture leaves bars (the
+SurfaceView's hole is punched through it, so nothing lies over the picture), and `AmbientRenderer` copies the picture with
+`PixelCopy` from the stream's surface, at most every 33 ms and one copy at a time, on its own thread with GLES 3.0:
+
+| Style | What is drawn |
+|---|---|
+| Blur | The whole picture copied at the size where its part that covers the screen and the margin (twice the blur plus 40 px) is 1/12 of the screen; a two-pass Gaussian (standard deviation = the blur value); drawn into the bars with `saturate(1.15)` and the opacity |
+| Glow | The picture at four pixels per slice along the two edges that face bars; each 2.5 % band averaged into 64 slices (top and bottom) or 36 (left and right); `AmbientGlow` smooths them (samples 300 ms, attack 150 ms, decay 700 ms, flare 120 / 600 ms, colour 250 ms; threshold `0.10 + 0.35 ×` the edge's mean luminance, contrast `min(1, 1.3 c^1.2)`, saturation `min(1, 2.4 S + 0.2)`); a light field at 1/4 of the screen's size, one lobe per slice (reach `(bar + margin)(0.5 + 1.35 p^0.6)`, half-width `slice (1.8 + 1.4 p)`, intensity `min(1, 2.8 slice / half-width × p^0.6)`, flare and slow noise), each edge lighting only its own half, an exposure curve `1 − e^(−1.6 m)` on the brightest channel; blurred by 0.35 × the blur value, then the opacity |
+
+A copy equal to the last one is no new frame: nothing moves while the game is paused. The rows are hidden where the picture
+cannot be copied (`SettingsCapabilities.ambientHiddenKeys`: below Android 7.0, and DELOS for Linux). Limits: the fill follows
+the picture about 30 times a second; an HDR picture's fill uses its 8-bit encoded values; where the picture is presented
+through its own SurfaceControl layer (10-bit output of the upscaler and the arrival, PyroWave's HDR layer) the copy has no
+picture and the bars stay black. Tests: `AmbientGlowTest`, `AmbientGeometryTest`, `AmbientSettingTest`, `AmbientLayerTest`.
 
 ## Frame generation
 

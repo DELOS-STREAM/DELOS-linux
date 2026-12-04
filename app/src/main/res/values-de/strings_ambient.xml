@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Effekte</string>
+    <string name="title_ambient_mode">Ambient-Modus</string>
+    <string name="title_ambient_style">Ambient-Stil</string>
+    <string name="ambient_style_blur">Unschärfe</string>
+    <string name="ambient_style_glow">Leuchten</string>
+    <string name="title_ambient_opacity">Ambient-Deckkraft</string>
+    <string name="title_ambient_blur">Ambient-Unschärfe</string>
+    <string name="help_checkbox_ambient_mode">Füllt die schwarzen Balken um das Spielbild mit einem sanften Ambient-Hintergrund aus dem Spiel selbst. Nur die Balken ändern sich; das Bild behält Größe und Schärfe.</string>
+    <string name="help_list_ambient_style">Unschärfe füllt die Balken mit dem Live-Bild, vergrößert und weichgezeichnet. Leuchten erhellt die Balken nur dort, wo helle, farbige Bildteile die Ränder berühren, wie eine Hintergrundbeleuchtung hinter dem Fernseher.</string>
+    <string name="help_seekbar_ambient_opacity">Wie stark der Ambient-Hintergrund zu sehen ist. Niedrigere Werte halten die Balken dunkler und ruhiger.</string>
+    <string name="help_seekbar_ambient_blur">Wie weich der Ambient-Hintergrund ist. Bei Leuchten bestimmt es, wie weich die Lichtstrahlen sind.</string>
+    <string name="help_list_ambient_style_blur">Füllt die Balken mit dem Live-Bild, vergrößert und weichgezeichnet.</string>
+    <string name="help_list_ambient_style_glow">Erhellt die Balken nur dort, wo helle, farbige Bildteile die Ränder berühren, wie eine Hintergrundbeleuchtung hinter dem Fernseher.</string>
+    <string name="stream_help_ambient_mode">Füllt die schwarzen Balken mit einem sanften Hintergrund aus dem Spiel. Gilt sofort und wird gespeichert.</string>
+    <string name="stream_help_ambient_style">Unschärfe füllt die Balken mit dem weichen Bild. Leuchten erhellt sie von hellen Bildrändern aus.</string>
+    <string name="stream_help_ambient_opacity">Wie stark der Ambient-Hintergrund zu sehen ist. Gilt sofort und wird gespeichert.</string>
+    <string name="stream_help_ambient_blur">Wie weich der Ambient-Hintergrund ist; bei Leuchten, wie weich sein Licht ist.</string>
+</resources>

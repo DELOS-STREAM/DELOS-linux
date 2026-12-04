@@ -171,6 +171,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
     private StreamContainer streamContainer;
+    // Ambient mode: the fill of the bars around a fitted picture (#174)
+    private com.limelight.ui.AmbientLayer ambientLayer;
 
     private boolean quitOnStop = false;
     private TextView notificationOverlayView;
@@ -443,6 +445,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         streamContainer.setOnKeyListener(this);
         streamContainer.setInputCallbacks(this);
         streamContainer.setCommitTextEnabled(prefConfig.enableCommitText);
+        ambientLayer = new com.limelight.ui.AmbientLayer(findViewById(R.id.ambientView), streamContainer.getSurfaceView(), prefConfig.ambient);
 
         rootView = streamContainer.getParent();
 
@@ -1188,6 +1191,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return surfaceController;
     }
 
+    /** Ambient mode as it is now (More → Visuals reads it). */
+    public com.limelight.binding.video.AmbientSettings getAmbient() {
+        return prefConfig.ambient;
+    }
+
+    /** Ambient mode as More → Visuals changes it: drawn from the next copy of the picture on (the caller keeps it). */
+    public void setAmbient(com.limelight.binding.video.AmbientSettings settings) {
+        prefConfig.ambient = settings;
+        ambientLayer.setSettings(settings);
+    }
+
     /** Changes only the local picture geometry, without restarting the console stream or its decoder. */
     public void setPlayStationVideoScaleMode(PreferenceConfiguration.ScaleMode mode) {
         if (psConsoleId == null) return;
@@ -1411,6 +1425,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     protected void onDestroy() {
         if (playtime != null) playtime.end();
+        if (ambientLayer != null) ambientLayer.release();
         // No stop thread ran (the connection had already ended): nothing is left to wait for after Quit game
         if (!stopStarted) com.limelight.shell.StreamExit.INSTANCE.quitEnded(this);
         if (companionHost != null) companionHost.stop();
@@ -2025,6 +2040,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         surfaceController.onSurfaceChanged(width, height);
+        if (ambientLayer != null) ambientLayer.setSource(holder.getSurface());
 
         pointerHandler.onSurfaceChanged();
 
@@ -2042,6 +2058,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        if (ambientLayer != null) ambientLayer.setSource(null);
         surfaceController.onSurfaceDestroyed();
     }
 

@@ -25,7 +25,7 @@ internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UP
  * What the popover above the dock shows; [MAIN] is no popover (the dock alone).
  * Categories open from More; their nested controls reuse the same page navigation.
  */
-internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, PC, CONSOLE, KEYS, COMMANDS, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
+internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
 
 /** B returns to the immediate parent: dock, More category list, or category controls. */
 internal fun MenuPage.parent(): MenuPage? = when (this) {
@@ -33,9 +33,15 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
     MenuPage.KEYS, MenuPage.MOUSE -> MenuPage.INPUT
     MenuPage.COMMANDS -> MenuPage.PC
     MenuPage.RUMBLE -> MenuPage.CONTROLLER
-    MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE -> MenuPage.MORE
+    MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE -> MenuPage.MORE
     else -> MenuPage.MAIN
 }
+
+/**
+ * The pages whose rows change the picture itself, so the menu's blur over the stream lifts while they show: the Upscaler, and
+ * Visuals with Ambient mode's bars (#174; DELOS for Apple `MenuPage.showsVideoSharp`).
+ */
+internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS
 
 /**
  * The tile that opens this page, directly or through More. The Bitrate slot holds the Upscaler and the Upscaler slot Frame
@@ -44,7 +50,7 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
  */
 internal fun MenuPage.barItem(): BarItem? = when (this) {
     MenuPage.MAIN -> null
-    MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE,
+    MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
     MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
     MenuPage.FRAME_GEN -> BarItem.UPSCALER
     MenuPage.BRIGHTNESS -> BarItem.BRIGHTNESS
@@ -90,6 +96,16 @@ internal object MoreRow {
 
     /** The More slider row for the on-screen controls' opacity (live; the same profile value as the Settings row). */
     const val OSC_OPACITY = "On-screen controls opacity"
+
+    /**
+     * Ambient mode's rows on More → Visuals (#174): its switch, then, greyed while it is off, its style, opacity and blur. They
+     * apply at once and are kept like the upscaler (the profile on a PC, the PlayStation settings on a console).
+     */
+    const val AMBIENT = "Ambient mode"
+    const val AMBIENT_STYLE = "Ambient style"
+    const val AMBIENT_OPACITY = "Ambient opacity"
+    const val AMBIENT_BLUR = "Ambient blur"
+    val AMBIENT_ROWS = listOf(AMBIENT, AMBIENT_STYLE, AMBIENT_OPACITY, AMBIENT_BLUR)
 }
 
 /** More's category rows and their existing popover sub-pages. Keys are stable, never localized. */
@@ -101,6 +117,7 @@ internal enum class MoreSection(
     INPUT(R.string.stream_menu_section_input, MenuPage.INPUT, com.limelight.shell.ui.Symbols.KEYBOARD_COMMAND_KEY),
     CONTROLLER(R.string.stream_menu_section_controller, MenuPage.CONTROLLER, com.limelight.shell.ui.Symbols.JOYSTICK),
     DISPLAY(R.string.settings_tab_display, MenuPage.DISPLAY, com.limelight.shell.ui.Symbols.ZOOM_IN),
+    VISUALS(R.string.stream_menu_section_visuals, MenuPage.VISUALS, com.limelight.shell.ui.Symbols.SPARKLE),
     PC(R.string.stream_menu_section_pc, MenuPage.PC, com.limelight.shell.ui.Symbols.TERMINAL),
     CONSOLE(R.string.stream_menu_section_console, MenuPage.CONSOLE, com.limelight.shell.ui.Symbols.CONSOLE_CREATE);
 
@@ -111,6 +128,7 @@ internal data class MoreMenuSection(val section: MoreSection, val rows: List<Str
 
 private val PcMoreSections = listOf(
     MoreMenuSection(MoreSection.DISPLAY, listOf(MenuKey.ZOOM, MenuKey.SCREEN_BRIGHTNESS)),
+    MoreMenuSection(MoreSection.VISUALS, MoreRow.AMBIENT_ROWS),
     MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
     MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
         MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
@@ -120,6 +138,7 @@ private val PcMoreSections = listOf(
 private val ConsoleMoreSections = listOf(
     MoreMenuSection(MoreSection.CONSOLE, listOf(MoreRow.CREATE, MoreRow.MICROPHONE)),
     MoreMenuSection(MoreSection.DISPLAY, listOf(MoreRow.VIDEO_SCALE_MODE, MenuKey.ZOOM)),
+    MoreMenuSection(MoreSection.VISUALS, MoreRow.AMBIENT_ROWS),
     MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
         MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
     MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),
@@ -160,6 +179,7 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
         if (host.gyroAimMode != null) add(MoreRow.GYRO_AIM)
         if (host.gyroAimAvailable) { add(MoreRow.GYRO_AIM_H); add(MoreRow.GYRO_AIM_V) }
         if (host.gyroSmoothingAvailable) add(MoreRow.GYRO)
+        if (host.ambientAvailable) addAll(MoreRow.AMBIENT_ROWS)
     })
 
 /**
@@ -210,6 +230,7 @@ internal fun MenuPage.openedByRow(): String? = when (this) {
     MenuPage.INPUT -> MoreSection.INPUT.key
     MenuPage.CONTROLLER -> MoreSection.CONTROLLER.key
     MenuPage.DISPLAY -> MoreSection.DISPLAY.key
+    MenuPage.VISUALS -> MoreSection.VISUALS.key
     MenuPage.PC -> MoreSection.PC.key
     MenuPage.CONSOLE -> MoreSection.CONSOLE.key
     MenuPage.KEYS -> MoreRow.KEYS
@@ -569,7 +590,7 @@ internal fun popoverWidth(page: MenuPage, g: DockGeometry = DockGeometry.Standar
         MenuPage.BRIGHTNESS -> 780f
         MenuPage.BITRATE -> 860f
         MenuPage.UPSCALER -> 980f
-        MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE,
+        MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
         MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> 920f
         MenuPage.FRAME_GEN -> 860f
     }
@@ -689,6 +710,7 @@ internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): 
     MenuPage.INPUT -> res.getString(MoreSection.INPUT.title)
     MenuPage.CONTROLLER -> res.getString(MoreSection.CONTROLLER.title)
     MenuPage.DISPLAY -> res.getString(MoreSection.DISPLAY.title)
+    MenuPage.VISUALS -> res.getString(MoreSection.VISUALS.title)
     MenuPage.PC -> res.getString(MoreSection.PC.title)
     MenuPage.CONSOLE -> res.getString(MoreSection.CONSOLE.title)
     MenuPage.KEYS -> res.getString(R.string.stream_menu_title_keys)
@@ -708,6 +730,7 @@ internal fun pageHelpKey(page: MenuPage): String = when (page) {
     MenuPage.INPUT -> MoreRow.KEYS
     MenuPage.CONTROLLER -> MoreRow.RUMBLE
     MenuPage.DISPLAY -> MenuKey.ZOOM
+    MenuPage.VISUALS -> MoreRow.AMBIENT
     MenuPage.PC -> MenuKey.SEND_CLIPBOARD
     MenuPage.CONSOLE -> MoreRow.CREATE
     MenuPage.KEYS -> MoreRow.KEYS

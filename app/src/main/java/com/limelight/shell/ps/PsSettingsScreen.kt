@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
+import com.limelight.binding.video.AmbientSettings
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.LocalShell
 import com.limelight.shell.companion.CompanionHelp
@@ -89,7 +90,9 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val tab = PsSettingsTab.entries[tabIndex]
+    // A device that hides every row of a tab (Ambient mode on DELOS for Linux) does not show the tab
+    val shownTabs = remember(caps) { PsSettingsTab.visible(caps?.hidden.orEmpty()) }
+    val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
     val rows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs)
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
     val focused = rows.firstOrNull { it.key == focusedKey }
@@ -106,9 +109,9 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
         transfer.request()
         tabIndex = next
     }
-    DisposableEffect(shell, tabIndex) {
+    DisposableEffect(shell, tabIndex, shownTabs) {
         val handler: (Int) -> Unit = { dir ->
-            changeTab(Math.floorMod(tabIndex + dir, PsSettingsTab.entries.size))
+            changeTab(Math.floorMod(tabIndex + dir, shownTabs.size))
             feedback.play(Cue.TAB)
         }
         shell.onShoulder = handler
@@ -143,9 +146,9 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
     val bottom = SettingsLayout.bottom(appearance)
     val tabs: @Composable () -> Unit = {
         ShoulderLabel("L1")
-        PsSettingsTab.entries.forEach { next ->
+        shownTabs.forEachIndexed { index, next ->
             TabPill(next.icon, res.getString(next.label), next == tab, Modifier.padding(horizontal = (if (compact) 3 else 5).px), collapse = compact) {
-                changeTab(next.ordinal)
+                changeTab(index)
             }
         }
         ShoulderLabel("R1")
@@ -186,7 +189,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, SettingsLayout.COMPACT_LIST_TOP + 14f, bottom, SettingsLayout.tallRow(stage))
-                    PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px))
+                    PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), AmbientSettings.read(values), appearance.reducedMotion)
                 }
             }
         } else {
@@ -196,7 +199,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.LIST_TOP.px, bottom = bottom.px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(520.px).fillMaxHeight())
+                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(520.px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion)
             }
         }
     }
@@ -350,7 +353,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
  * nothing is focused; the impact legend while the row has chips, and the autosave note.
  */
 @Composable
-private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modifier) {
+private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modifier, ambient: AmbientSettings, reducedMotion: Boolean) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
@@ -361,6 +364,8 @@ private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modif
         BasicText(detail, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+        // The game on this screen's shape with the console's ambient look, for the Ambient mode rows
+        if (focused?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(ambient, reducedMotion)
     }
     val savedNote: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {

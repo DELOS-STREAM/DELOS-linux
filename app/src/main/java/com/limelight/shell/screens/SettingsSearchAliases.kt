@@ -20,6 +20,11 @@ internal object SearchAliases {
         "list_vrr" to "vrr arr adaptive refresh rate freesync g-sync variable",
         // Titled by its product name (DELOS Tide): what it is stays searchable
         "list_frame_generation" to "frame generation fg interpolation extrapolation",
+        // Ambient mode: the words TV lighting goes by (DELOS for Apple SettingsSearch.swift)
+        "checkbox_ambient_mode" to AMBIENT_TERMS,
+        "list_ambient_style" to AMBIENT_TERMS,
+        "seekbar_ambient_opacity" to AMBIENT_TERMS,
+        "seekbar_ambient_blur" to AMBIENT_TERMS,
         // Rows renamed from "game" to "app": the old word stays searchable.
         "ui_match_game_colors" to "game",
         "ui_hero_background" to "game",
@@ -129,4 +134,6 @@ internal object SearchAliases {
     /** The English and the localized alias words of the row [key], empty when it has none. */
     fun terms(res: ShellText, key: String): String =
         listOfNotNull(ENGLISH[key], LOCALIZED[key]?.let { res.getString(it) }).joinToString(" ")
+
+    private const val AMBIENT_TERMS = "ambilight bias lighting letterbox black bars background glow blur"
 }

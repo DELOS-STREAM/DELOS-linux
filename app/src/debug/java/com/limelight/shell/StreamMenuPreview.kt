@@ -209,6 +209,12 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
     override val controllerRumbleIntensity get() = rumbleIntensity
     override fun setControllerRumbleIntensity(percent: Int) { rumbleIntensity = percent }
 
+    // Ambient mode on More → Visuals (the preview has no stream: only the rows change)
+    override val ambientAvailable = true
+    private var ambientSettings by mutableStateOf(com.limelight.binding.video.AmbientSettings())
+    override val ambient get() = ambientSettings
+    override fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) { ambientSettings = settings }
+
     override val allowChangeMouseMode = true
     private var mode = 0
     override val mouseMode get() = mode

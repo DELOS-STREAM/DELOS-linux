@@ -365,6 +365,8 @@ public class PreferenceConfiguration {
     public boolean forceMotionSensorsFallbackToDevice;
     /** Gyro smoothing strength 0..100; 0 = off (the gyro values are sent untouched). Volatile: the stream menu changes it live, the sensor threads read it. */
     public volatile int gyroSmoothing;
+    /** Ambient mode (Settings → Appearance); the stream menu's More → Visuals replaces it live. */
+    public volatile com.limelight.binding.video.AmbientSettings ambient;
     public boolean enableRumble;
     // Volatile because the stream menu switches the rumble preset while ControllerHandler
     // reads these on the native rumble thread. Remove with the live preset page once a preset is chosen.
@@ -994,6 +996,11 @@ public class PreferenceConfiguration {
         config.gamepadMotionSensorsFallbackToDevice = prefs.getBoolean(GAMEPAD_MOTION_FALLBACK_PREF_STRING, DEFAULT_GAMEPAD_MOTION_FALLBACK);
         config.forceMotionSensorsFallbackToDevice = prefs.getBoolean(FORCE_MOTION_SENSORS_FALLBACK_PREF_STRING, DEFAULT_FORCE_MOTION_SENSORS_FALLBACK);
         config.gyroSmoothing = Math.max(0, Math.min(100, prefs.getInt(GYRO_SMOOTHING_PREF_STRING, DEFAULT_GYRO_SMOOTHING)));
+        config.ambient = new com.limelight.binding.video.AmbientSettings(
+                prefs.getBoolean(com.limelight.binding.video.AmbientSettings.KEY_ENABLED, false),
+                com.limelight.binding.video.AmbientSettings.Style.of(prefs.getString(com.limelight.binding.video.AmbientSettings.KEY_STYLE, null)),
+                prefs.getInt(com.limelight.binding.video.AmbientSettings.KEY_OPACITY, com.limelight.binding.video.AmbientSettings.DEFAULT_OPACITY),
+                prefs.getInt(com.limelight.binding.video.AmbientSettings.KEY_BLUR, com.limelight.binding.video.AmbientSettings.DEFAULT_BLUR));
         config.enableRumble = prefs.getBoolean(ENABLE_RUMBLE_PREF_STRING, DEFAULT_ENABLE_RUMBLE);
         config.rumbleTranslatorEnabled = RumblePreferences.isEnabled(prefs);
         config.rumbleProfile = RumblePreferences.readProfile(prefs);

@@ -80,6 +80,11 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "ps_swap_channels",
             "ps_microphone",
         )),
+    )),
+    // The last tab, named and drawn as the PC settings' Appearance tab, holds only Ambient mode (#174, as DELOS for Apple); the
+    // console keeps its own values, which its stream's More → Visuals reads and writes
+    APPEARANCE(R.string.settings_tab_appearance, Symbols.APPEARANCE, listOf(
+        PsSettingsSection(R.string.title_ambient_mode, com.limelight.binding.video.AmbientSettings.KEYS),
     ));
 
     private val keys = sections.flatMap { it.keys }
@@ -89,4 +94,9 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
 
     fun section(key: String): Int = byKey.getValue(key)
     fun order(key: String): Int = positions.getValue(key)
+
+    companion object {
+        /** The tabs with a row the device shows: a tab whose rows it hides all (Appearance on DELOS for Linux, no fill yet) is left out. */
+        fun visible(hidden: Set<String>): List<PsSettingsTab> = entries.filter { tab -> tab.keys.any { it.startsWith("ps_") || it !in hidden } }
+    }
 }

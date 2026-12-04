@@ -628,6 +628,44 @@
             android:summary="@string/summary_checkbox_disable_warnings"
             android:title="@string/title_checkbox_disable_warnings"
             app:iconSpaceReserved="false" />
+        <!-- Ambient mode (#174): also the stream menu's More → Visuals (AmbientSettings) -->
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_ambient_mode"
+            android:summary="@string/help_checkbox_ambient_mode"
+            android:title="@string/title_ambient_mode"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="blur"
+            android:dependency="checkbox_ambient_mode"
+            android:entries="@array/ambient_style_names"
+            android:entryValues="@array/ambient_style_values"
+            android:key="list_ambient_style"
+            android:summary="@string/help_list_ambient_style"
+            android:title="@string/title_ambient_style"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="60"
+            android:dependency="checkbox_ambient_mode"
+            android:key="seekbar_ambient_opacity"
+            android:max="100"
+            android:summary="@string/help_seekbar_ambient_opacity"
+            android:text="%"
+            android:title="@string/title_ambient_opacity"
+            app:iconSpaceReserved="false"
+            seekbar:min="5"
+            seekbar:step="5" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="40"
+            android:dependency="checkbox_ambient_mode"
+            android:key="seekbar_ambient_blur"
+            android:max="100"
+            android:summary="@string/help_seekbar_ambient_blur"
+            android:text="px"
+            android:title="@string/title_ambient_blur"
+            app:iconSpaceReserved="false"
+            seekbar:min="20"
+            seekbar:step="5" />
 			
         <CheckBoxPreference
             android:defaultValue="false"

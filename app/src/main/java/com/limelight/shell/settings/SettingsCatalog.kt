@@ -172,6 +172,11 @@ fun settingIcon(key: String): String? = when (key) {
     "list_onscreen_keyboard_align_mode" -> Symbols.ALIGNMENT
     "checkbox_enable_sticky_modifier_key_virtual_keyboard" -> Symbols.STICKY_KEYS
     "checkbox_disable_warnings" -> Symbols.WARNING
+    // Ambient mode: the same glyphs as DELOS for Apple's rows and the stream menu's More → Visuals
+    "checkbox_ambient_mode" -> Symbols.SCREEN_SHARE
+    "list_ambient_style" -> Symbols.MAGIC_WAND
+    "seekbar_ambient_opacity" -> Symbols.OPACITY
+    "seekbar_ambient_blur" -> Symbols.BLUR_ON
     "checkbox_enable_pip" -> Symbols.PICTURE_IN_PICTURE
     "checkbox_show_onscreen_controls" -> Symbols.JOYSTICK
     "checkbox_hide_osc_when_has_gamepad" -> Symbols.VISIBILITY_OFF

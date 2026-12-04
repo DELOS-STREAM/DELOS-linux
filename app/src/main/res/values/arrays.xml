@@ -103,6 +103,16 @@
         <item>stretch</item>
     </string-array>
 
+    <!-- Ambient mode's style (AmbientSettings.Style) -->
+    <string-array name="ambient_style_names">
+        <item>@string/ambient_style_blur</item>
+        <item>@string/ambient_style_glow</item>
+    </string-array>
+    <string-array name="ambient_style_values" translatable="false">
+        <item>blur</item>
+        <item>glow</item>
+    </string-array>
+
     <string-array name="vrr_names">
         <item>@string/vrr_auto</item>
         <item>@string/vrr_on</item>

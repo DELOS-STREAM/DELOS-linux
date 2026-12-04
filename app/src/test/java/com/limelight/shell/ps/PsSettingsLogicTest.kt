@@ -61,6 +61,7 @@ class PsSettingsLogicTest {
             PsSettingsTab.NETWORK to listOf(R.string.settings_section_network),
             PsSettingsTab.CONTROLLER to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble, R.string.settings_section_motion),
             PsSettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio),
+            PsSettingsTab.APPEARANCE to listOf(R.string.title_ambient_mode),
         )
         assertEquals(PsSettingsTab.entries.toSet(), expected.keys)
         expected.forEach { (tab, titles) -> assertEquals(tab.name, titles, tab.sections.map { it.title }) }
@@ -76,6 +77,7 @@ class PsSettingsLogicTest {
             "ps_auto_bitrate", "ps_unlock_bitrate", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
+            "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
         ), keys.toSet())
         PsSettingsTab.entries.forEach { tab ->
             assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") }, tab.classic)

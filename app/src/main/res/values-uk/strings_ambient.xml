@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Ефекти</string>
+    <string name="title_ambient_mode">Режим підсвітки</string>
+    <string name="title_ambient_style">Стиль підсвітки</string>
+    <string name="ambient_style_blur">Розмиття</string>
+    <string name="ambient_style_glow">Сяйво</string>
+    <string name="title_ambient_opacity">Непрозорість підсвітки</string>
+    <string name="title_ambient_blur">Розмиття підсвітки</string>
+    <string name="help_checkbox_ambient_mode">Заповнює чорні смуги навколо зображення гри м’яким фоновим підсвічуванням, створеним із самої гри. Змінюються лише смуги; зображення зберігає розмір і чіткість.</string>
+    <string name="help_list_ambient_style">Розмиття заповнює смуги живим зображенням, збільшеним і розмитим. Сяйво освітлює смуги лише там, де яскраві, кольорові частини зображення торкаються його країв, як підсвічування за телевізором.</string>
+    <string name="help_seekbar_ambient_opacity">Наскільки помітне фонове підсвічування. Менші значення залишають смуги темнішими й спокійнішими.</string>
+    <string name="help_seekbar_ambient_blur">Наскільки м’яке фонове підсвічування. Для Сяйва визначає, наскільки м’які промені світла.</string>
+    <string name="help_list_ambient_style_blur">Заповнює смуги живим зображенням, збільшеним і розмитим.</string>
+    <string name="help_list_ambient_style_glow">Освітлює смуги лише там, де яскраві, кольорові частини зображення торкаються його країв, як підсвічування за телевізором.</string>
+    <string name="stream_help_ambient_mode">Заповнює чорні смуги м’яким фоном із самої гри. Діє одразу й зберігається.</string>
+    <string name="stream_help_ambient_style">Розмиття заповнює смуги розмитим зображенням. Сяйво освітлює їх від яскравих країв.</string>
+    <string name="stream_help_ambient_opacity">Наскільки помітне фонове підсвічування. Діє одразу й зберігається.</string>
+    <string name="stream_help_ambient_blur">Наскільки м’яке фонове підсвічування; для Сяйва — наскільки м’яке світло.</string>
+</resources>

@@ -10,6 +10,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ## [Unreleased]
 
+### Added
+- **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
+
 ### Changed
 - **Android TV banner**: The DELOS tile on Android TV and NVIDIA Shield home screens shows the new artwork: the island at sunset with the lyre in the sea.
 - **Game trailers**: Games show only their Steam trailers; YouTube videos are gone, so a game without Steam trailers shows just its screenshots.

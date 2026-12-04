@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">エフェクト</string>
+    <string name="title_ambient_mode">アンビエントモード</string>
+    <string name="title_ambient_style">アンビエントのスタイル</string>
+    <string name="ambient_style_blur">ぼかし</string>
+    <string name="ambient_style_glow">グロー</string>
+    <string name="title_ambient_opacity">アンビエントの不透明度</string>
+    <string name="title_ambient_blur">アンビエントのぼかし</string>
+    <string name="help_checkbox_ambient_mode">ゲーム画面の周りの黒い帯を、ゲーム自体から作ったやわらかなアンビエント背景で埋めます。変わるのは帯だけで、画面のサイズとシャープさはそのままです。</string>
+    <string name="help_list_ambient_style">ぼかしは、拡大してぼかしたライブ映像で帯を埋めます。グローは、明るくカラフルな部分が画面の端に触れている所だけ帯を照らします。テレビの背面ライトのような効果です。</string>
+    <string name="help_seekbar_ambient_opacity">アンビエント背景の見え方の強さです。値を下げると、帯は暗く落ち着いた印象になります。</string>
+    <string name="help_seekbar_ambient_blur">アンビエント背景のやわらかさです。グローでは光の筋のやわらかさを決めます。</string>
+    <string name="help_list_ambient_style_blur">拡大してぼかしたライブ映像で帯を埋めます。</string>
+    <string name="help_list_ambient_style_glow">明るくカラフルな部分が画面の端に触れている所だけ帯を照らします。テレビの背面ライトのような効果です。</string>
+    <string name="stream_help_ambient_mode">黒い帯をゲームから作ったやわらかな背景で埋めます。すぐに反映され、保存されます。</string>
+    <string name="stream_help_ambient_style">ぼかしはぼかした映像で帯を埋めます。グローは映像の明るい端から帯を照らします。</string>
+    <string name="stream_help_ambient_opacity">アンビエント背景の見え方の強さです。すぐに反映され、保存されます。</string>
+    <string name="stream_help_ambient_blur">アンビエント背景のやわらかさです。グローでは光のやわらかさです。</string>
+</resources>

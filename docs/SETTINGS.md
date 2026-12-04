@@ -48,7 +48,7 @@ shows by its exact size with "(unavailable)". Global and per-app settings; not P
 | Display | Picture; Image enhancement; Refresh rate; Displays; Statistics |
 | Audio | Stream audio; Interface |
 | Controls | Controllers; Rumble; Motion sensors; Mouse and touch; Physical keyboard; On-screen keyboard; Send keys; Clipboard; Stream menu; Interface |
-| Appearance | Theme and colors; Backgrounds; Interface |
+| Appearance | Theme and colors; Backgrounds; Ambient mode; Interface |
 | Covers | SteamGridDB |
 | Devices | Paired PCs; Startup |
 | About | Delos; Updates; Diagnostics; Game data |

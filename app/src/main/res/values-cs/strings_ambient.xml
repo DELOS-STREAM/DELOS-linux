@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ambient mode (#174): Settings → Appearance, the console's Appearance tab and the stream menu's More → Visuals.
+     The texts are DELOS for Apple's (tools/l10n/apple_only.json there); the per-style and stream menu texts are Android's. -->
+<resources>
+    <string name="stream_menu_section_visuals">Efekty</string>
+    <string name="title_ambient_mode">Ambientní režim</string>
+    <string name="title_ambient_style">Ambientní styl</string>
+    <string name="ambient_style_blur">Rozostření</string>
+    <string name="ambient_style_glow">Záře</string>
+    <string name="title_ambient_opacity">Neprůhlednost ambientu</string>
+    <string name="title_ambient_blur">Rozostření ambientu</string>
+    <string name="help_checkbox_ambient_mode">Vyplní černé pruhy kolem obrazu hry jemným ambientním pozadím vytvořeným ze samotné hry. Mění se jen pruhy; obraz si zachová velikost i ostrost.</string>
+    <string name="help_list_ambient_style">Rozostření vyplní pruhy živým obrazem, zvětšeným a rozmazaným. Záře rozsvítí pruhy jen tam, kde se okrajů obrazu dotýkají jasné, barevné části, jako ambientní podsvícení za televizí.</string>
+    <string name="help_seekbar_ambient_opacity">Jak výrazně je ambientní pozadí vidět. Nižší hodnoty nechají pruhy tmavší a klidnější.</string>
+    <string name="help_seekbar_ambient_blur">Jak jemné je ambientní pozadí. U stylu Záře určuje, jak měkké jsou paprsky světla.</string>
+    <string name="help_list_ambient_style_blur">Vyplní pruhy živým obrazem, zvětšeným a rozmazaným.</string>
+    <string name="help_list_ambient_style_glow">Rozsvítí pruhy jen tam, kde se okrajů obrazu dotýkají jasné, barevné části, jako ambientní podsvícení za televizí.</string>
+    <string name="stream_help_ambient_mode">Vyplní černé pruhy jemným pozadím ze samotné hry. Platí hned a uloží se.</string>
+    <string name="stream_help_ambient_style">Rozostření vyplní pruhy rozmazaným obrazem. Záře je rozsvítí od jasných okrajů obrazu.</string>
+    <string name="stream_help_ambient_opacity">Jak výrazně je ambientní pozadí vidět. Platí hned a uloží se.</string>
+    <string name="stream_help_ambient_blur">Jak jemné je ambientní pozadí; u stylu Záře, jak měkké je jeho světlo.</string>
+</resources>

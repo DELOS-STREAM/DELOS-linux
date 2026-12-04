@@ -34,3 +34,4 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Select + Start and the tutorial on a TV with a gamepad | No gamepad paired to the TV | Unit tests |
 | The Android TV launcher banner | The TCL TV runs Google TV, which shows round app icons | Not tested |
 | The Ethernet icon in the status bar | The test devices are on Wi-Fi | Unit tests |
+| Ambient mode (Blur and Glow) during a stream | Not yet run on a device | Unit tests of the Glow math, the edge sampling and the settings |
