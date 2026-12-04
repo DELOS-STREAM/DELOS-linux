@@ -61,6 +61,7 @@ import com.limelight.utils.DelosToast
 import com.limelight.utils.ToastKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -104,6 +105,12 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     /** Brings the window to the front (the shell's own request, a stream's result). */
     var toFront: () -> Unit = {}
+
+    /** Closes the app (the window's exit): Back that nothing in the shell takes, as Android finishes the activity then. */
+    var exitApp: () -> Unit = {}
+
+    /** For the work an art://launch link waits for (the PC's games), on the window's thread. */
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
     /** The Language row's preference (the current profile's); the app language is the truth, the row mirrors it ([AppLanguage]). */
     private var languageSettings: SharedPreferences? = null
@@ -177,6 +184,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         when (intent.className) {
             STREAM_ACTIVITY -> streams.start(intent)
             SHELL_ACTIVITY -> onNewIntent(intent)
+            com.limelight.shell.LaunchLink.CLASS_NAME -> startLaunchLink(intent)
             else -> DiagLog.w("Shell", "DELOS for Linux has no ${intent.className ?: intent.action}") // l10n-ignore
         }
     }
@@ -186,6 +194,56 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         ShellLink.from(app, intent)?.let { links.value = it }
         StreamResult.take(intent)?.let { results.value = it }
         toFront()
+    }
+
+    /**
+     * What a start of DELOS gave the running window ([SingleInstance]): an art:// link opens as Android's ShellActivity opens a VIEW
+     * intent (the shell asks first); an empty one only brings the window to the front.
+     */
+    fun openLink(text: String) {
+        if (text.isEmpty()) toFront()
+        else onNewIntent(Intent(Intent.ACTION_VIEW, com.limelight.shell.platform.Uri.parse(text)))
+    }
+
+    /** The system's Back (a pad's B, Escape, the mouse's back button) that no element took: the shell's, else the app closes. */
+    fun systemBack() = backOrExit(back, exitApp)
+
+    /**
+     * An art://launch link the user agreed to start (Android: ShortcutTrampoline): the paired PC it names, then its game once the
+     * PC's games are known; a link without a game, or a PC that cannot be reached, opens the PC (which wakes it, as a shortcut does).
+     */
+    private fun startLaunchLink(intent: Intent) {
+        val pc = launchLinkPc(repo.pcs.value, intent.getStringExtra(com.limelight.shell.LaunchLink.UUID_EXTRA),
+            intent.getStringExtra(com.limelight.shell.LaunchLink.NAME_EXTRA))
+        if (pc == null) {
+            DelosToast.show(app, com.limelight.R.string.scut_pc_not_found, DelosToast.LONG, ToastKind.ERROR)
+            return
+        }
+        val appUuid = intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_UUID)?.takeIf { it.isNotEmpty() }
+        val appId = intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_ID)?.takeIf { it.isNotEmpty() }
+        val appName = intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME)?.takeIf { it.isNotEmpty() }
+        if (appUuid == null && appId == null && appName == null) {
+            links.value = ShellLink.OpenPc(pc.uuid)
+            return
+        }
+        if (appId != null && appId.toIntOrNull() == null) {
+            DelosToast.show(app, com.limelight.R.string.scut_invalid_app_id, DelosToast.LONG, ToastKind.ERROR)
+            return
+        }
+        scope.launch {
+            repo.selectPc(pc.uuid)
+            val ready = kotlinx.coroutines.withTimeoutOrNull(LINK_WAIT_MS) {
+                repo.library.first { it is com.limelight.shell.data.Library.Ready && it.pc.uuid == pc.uuid }
+            } as? com.limelight.shell.data.Library.Ready
+            if (ready == null) {
+                links.value = ShellLink.OpenPc(pc.uuid)
+                return@launch
+            }
+            val target = launchLinkApp(ready.apps, appUuid, appId?.toInt(), appName)
+            val start = target?.let { launcher.prepare(ready.pc, it) }
+            if (start == null) DelosToast.show(app, com.limelight.R.string.scut_invalid_app_id, DelosToast.LONG, ToastKind.ERROR)
+            else app.startActivity(start.intent)
+        }
     }
 
     /** The texts of the app language ([AppLanguage.selected]), or of the system's language when it follows the system. */
@@ -289,6 +347,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         repo.unbind()
         feedback.release()
         DelosToast.unregister(app)
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
     /**
@@ -396,6 +455,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     companion object {
         const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
         private const val AB_WAIT_MS = 60_000L
+        /** How long an art://launch link waits for its PC's games before it opens the PC instead. */
+        private const val LINK_WAIT_MS = 15_000L
         private const val AB_QUIT_MS = 30_000L
         const val AB_LOG_MS = 1_000L
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
@@ -414,6 +475,26 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         )
     }
 }
+
+/** Android's system Back: the innermost enabled back handler, else the app closes ([exit]), as Android finishes the activity. */
+internal fun backOrExit(back: com.limelight.shell.platform.BackDispatcher, exit: () -> Unit) {
+    if (!back.back()) exit()
+}
+
+/** The paired PC an art://launch link names: by its unique id, else (without one) by its name, as ShortcutTrampoline looks it up. */
+internal fun launchLinkPc(pcs: List<com.limelight.shell.data.Pc>, uuid: String?, name: String?): com.limelight.shell.data.Pc? {
+    val id = uuid?.takeIf { it.isNotEmpty() }
+    val byName = name?.takeIf { it.isNotEmpty() }
+    return pcs.filter { it.paired }.firstOrNull {
+        if (id != null) it.uuid.equals(id, ignoreCase = true) else byName != null && (it.name.equals(byName, true) || it.serverName.equals(byName, true))
+    }
+}
+
+/** The game an art://launch link names: by the app's UUID, else its id, else its name (ShortcutTrampoline's order). */
+internal fun launchLinkApp(apps: List<com.limelight.shell.data.App>, uuid: String?, id: Int?, name: String?): com.limelight.shell.data.App? =
+    uuid?.let { u -> apps.firstOrNull { it.nvApp.appUUID.equals(u, ignoreCase = true) } }
+        ?: id?.let { i -> apps.firstOrNull { it.id == i } }
+        ?: name?.let { n -> apps.firstOrNull { it.name.equals(n, ignoreCase = true) } }
 
 /**
  * A lifecycle that follows another (the window's) up to a cap: CREATED while a stream is in front (stopped, as an activity behind

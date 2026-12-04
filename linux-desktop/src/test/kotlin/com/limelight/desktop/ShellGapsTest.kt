@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop
+
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.NvApp
+import com.limelight.shell.data.App
+import com.limelight.shell.data.Pc
+import com.limelight.shell.platform.BackDispatcher
+import java.nio.file.Files
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.test.*
+
+class ShellGapsTest {
+    @Test fun anArtLinkArgumentIsTheLinkToOpen() {
+        assertEquals("art://192.168.0.20?pin=1234&passphrase=x", WindowOptions.parse(arrayOf("art://192.168.0.20?pin=1234&passphrase=x")).link)
+        assertEquals("art://launch?host_uuid=a", WindowOptions.parse(arrayOf("--fullscreen", "art://launch?host_uuid=a")).link)
+        assertNull(WindowOptions.parse(emptyArray()).link)
+        assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--nonsense")) }
+    }
+
+    @Test fun aSecondStartHandsItsLinkToTheRunningDelos() {
+        val dir = Files.createTempDirectory("delos-sock")
+        val socket = dir.resolve("delos.sock")
+        try {
+            // Nobody runs yet: the start runs DELOS itself
+            assertFalse(SingleInstance.forward(socket, "art://pc"))
+            val received = LinkedBlockingQueue<String>()
+            val running = assertNotNull(SingleInstance.listen(socket) { received.put(it) })
+            running.use {
+                assertTrue(SingleInstance.forward(socket, "art://192.168.0.20?pin=1234"))
+                assertEquals("art://192.168.0.20?pin=1234", received.poll(5, TimeUnit.SECONDS))
+                // A plain second start only brings the window to the front
+                assertTrue(SingleInstance.forward(socket, null))
+                assertEquals("", received.poll(5, TimeUnit.SECONDS))
+            }
+            assertFalse(SingleInstance.forward(socket, "art://pc"))
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun aStaleSocketOfACrashedDelosIsReplaced() {
+        val dir = Files.createTempDirectory("delos-sock")
+        val socket = dir.resolve("delos.sock")
+        try {
+            Files.writeString(socket, "left behind")
+            assertNotNull(SingleInstance.listen(socket) {}).close()
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun backThatNothingTakesClosesTheApp() {
+        val back = BackDispatcher()
+        var exits = 0
+        backOrExit(back) { exits++ }
+        assertEquals(1, exits)
+        var handled = 0
+        back.add(BackDispatcher.Entry(true) { handled++ })
+        backOrExit(back) { exits++ }
+        assertEquals(1, handled)
+        assertEquals(1, exits)
+    }
+
+    private fun pc(uuid: String, name: String, paired: Boolean = true) = Pc(uuid, name, name, true, paired, 0, false, ComputerDetails())
+
+    @Test fun aLaunchLinkFindsItsPairedPcByIdElseByName() {
+        val pcs = listOf(pc("11", "Lees-Pc"), pc("22", "Office", paired = false), pc("33", "Living room"))
+        assertEquals("33", launchLinkPc(pcs, "33", "Lees-Pc")?.uuid)
+        assertEquals("11", launchLinkPc(pcs, null, "lees-pc")?.uuid)
+        assertNull(launchLinkPc(pcs, "22", null))
+        assertNull(launchLinkPc(pcs, "99", "Lees-Pc"))
+    }
+
+    @Test fun aLaunchLinkFindsItsGameByUuidThenIdThenName() {
+        val apps = listOf(App(1, "Desktop", false, false, NvApp("Desktop", "uuid-1", 1, false)),
+            App(2, "Returnal", true, false, NvApp("Returnal", "uuid-2", 2, true)))
+        assertEquals(2, launchLinkApp(apps, "UUID-2", 1, "Desktop")?.id)
+        assertEquals(1, launchLinkApp(apps, null, 1, "Returnal")?.id)
+        assertEquals(2, launchLinkApp(apps, null, null, "returnal")?.id)
+        assertNull(launchLinkApp(apps, null, 7, null))
+    }
+}

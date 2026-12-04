@@ -13,8 +13,15 @@ if [[ ! -x "$java" || ! -d "$app_dir" ]]; then
     exit 127
 fi
 
+# gamescope (the Steam Deck's Game Mode) is no reparenting window manager, and Java's X11 toolkit then places its windows and
+# input focus wrongly unless told so; the pad and keys only reach a focused DELOS window.
+if [[ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" || "${XDG_CURRENT_DESKTOP:-}" == gamescope ]]; then
+    export _JAVA_AWT_WM_NONREPARENTING=1
+fi
+
+# @APP_VERSION@ is DELOS's version, written in when the package is built (linux-desktop/build.gradle.kts)
 exec "$java" \
-    -Djpackage.app-version=1.3.3 \
+    -Djpackage.app-version=@APP_VERSION@ \
     -Dcompose.application.resources.dir="$app_dir/resources" \
     -Dcompose.application.configure.swing.globals=true \
     -Dskiko.library.path="$app_dir" \

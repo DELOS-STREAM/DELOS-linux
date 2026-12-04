@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 pkgname=delos-linux-preview
-pkgver=1.3.3.preview
-pkgrel=32
+# The version is DELOS's one version (linux-desktop/build.gradle.kts): Android's versionName, the preview as the release
+pkgver="${DELOS_APP_VERSION:?Run package-arch.sh, which reads the version}.preview"
+pkgrel="${DELOS_PREVIEW:?Run package-arch.sh, which reads the preview number}"
 pkgdesc='Native DELOS GameStream client development preview'
 arch=('x86_64')
 url='https://github.com/DELOS-STREAM/DELOS-android'
@@ -13,7 +14,7 @@ sha256sums=("${DELOS_ARCHIVE_SHA256:?Run package-arch.sh to calculate and verify
 
 package() {
     local repo_root=${DELOS_REPO_ROOT:?Run package-arch.sh from the repository root}
-    local app_root="$srcdir/delos-linux-1.3.3-preview-32-x86_64"
+    local app_root="$srcdir/delos-linux-$DELOS_APP_VERSION-preview-$DELOS_PREVIEW-x86_64"
     install -dm755 "$pkgdir/opt/delos-linux-preview"
     cp -a --no-preserve=ownership "$app_root/." "$pkgdir/opt/delos-linux-preview/"
     chmod 0755 \

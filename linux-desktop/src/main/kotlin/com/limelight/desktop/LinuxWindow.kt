@@ -33,14 +33,15 @@ internal object LinuxDataDirs {
 }
 
 /**
- * The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen), and the engine
- * A/B's measured run: --ab-stream SECONDS [--app Desktop].
+ * The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen), the engine
+ * A/B's measured run: --ab-stream SECONDS [--app Desktop], and an art:// [link] (the desktop entry's %u when a browser opens one).
  */
 internal data class WindowOptions(
     val size: Pair<Int, Int>? = null,
     val fullscreen: Boolean = false,
     val smokeWindow: Boolean = false,
     val abStream: AbStreamOptions? = null,
+    val link: String? = null,
 ) {
     /**
      * One measured stream for the engine A/B: the app named [app] ("Desktop" unless the owner names a game; he allowed Returnal, 2026-12-04) on the paired
@@ -52,6 +53,9 @@ internal data class WindowOptions(
     companion object {
         /** The app an A/B run streams unless another is named. */
         const val AB_APP = "Desktop"
+
+        /** An argument that starts with this is a link to open (Android's art:// intent filter). */
+        const val LINK_SCHEME = "art:"
 
         fun parse(args: Array<String>): WindowOptions {
             var options = WindowOptions()
@@ -78,7 +82,10 @@ internal data class WindowOptions(
                         abSeconds = seconds
                     }
                     "--app" -> abApp = args.getOrNull(++i) ?: error("Missing value after --app")
-                    else -> error("Unknown option: $option")
+                    else -> {
+                        if (!option.startsWith(LINK_SCHEME, ignoreCase = true)) error("Unknown option: $option")
+                        options = options.copy(link = option)
+                    }
                 }
                 i++
             }
@@ -100,6 +107,10 @@ internal data class WindowOptions(
  */
 fun runLinuxShell(args: Array<String>) {
     val options = WindowOptions.parse(args)
+    // One DELOS per user: a second start hands its link (or "come to the front") to the running one and ends. Test runs stay apart.
+    val socket = SingleInstance.socketPath()
+    val single = options.abStream == null && !options.smokeWindow
+    if (single && SingleInstance.forward(socket, options.link)) return
     check(!java.awt.GraphicsEnvironment.isHeadless()) { "No graphical session is available. Run DELOS from a desktop session." }
     // Read before anything sets the app language as the JVM's default
     val systemLocale = Locale.getDefault()
@@ -121,10 +132,25 @@ fun runLinuxShell(args: Array<String>) {
     } else {
         com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
     }
+    // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen); the Display tab then
+    // has no "Open in full screen" row
+    val forcedFullscreen = WindowChrome.forcedFullscreen()
+    com.limelight.shell.settings.DesktopWindow.fullscreenChoice = !forcedFullscreen
+    // Lines from later starts, kept until the shell exists (on the window's thread)
+    var linkTarget: LinuxShell? = null
+    val waitingLinks = ArrayList<String>()
+    val instance = if (!single) null else SingleInstance.listen(socket) { line ->
+        java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
+    }
     application {
-        val shell = remember { LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale) }
-        // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen).
-        val forcedFullscreen = remember { WindowChrome.forcedFullscreen() }
+        val shell = remember {
+            LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale).also { created ->
+                linkTarget = created
+                options.link?.let(created::openLink)
+                waitingLinks.forEach(created::openLink)
+                waitingLinks.clear()
+            }
+        }
         val fullscreenRow = remember {
             FullscreenSetting(shell.profiles, desktopSettings).apply {
                 bind()
@@ -135,10 +161,12 @@ fun runLinuxShell(args: Array<String>) {
         val (width, height) = remember { options.size ?: WindowChrome.initialSize() }
         val state = rememberWindowState(width = width.dp, height = height.dp)
         fun exit() {
+            instance?.close()
             fullscreenRow.close()
             shell.close()
             exitApplication()
         }
+        shell.exitApp = ::exit
         // An exception in the window is logged, never shown as a dialog (owner: no crash dialogs)
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
         androidx.compose.runtime.CompositionLocalProvider(
@@ -163,7 +191,12 @@ fun runLinuxShell(args: Array<String>) {
             // KWin owns fullscreen geometry through LinuxWindowMode: Compose's simulated fullscreen can leave the panel visible
             val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
             DisposableEffect(windowMode) {
-                shell.toFront = { window.toFront() }
+                shell.toFront = {
+                    // A minimised window comes back first: toFront alone leaves it minimised
+                    if (window.extendedState and java.awt.Frame.ICONIFIED != 0) window.extendedState = window.extendedState and java.awt.Frame.ICONIFIED.inv()
+                    window.toFront()
+                    window.requestFocus()
+                }
                 onDispose { windowMode.close() }
             }
             LaunchedEffect(desktopSettings.settings.fullscreen) {

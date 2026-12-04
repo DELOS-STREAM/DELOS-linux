@@ -40,6 +40,22 @@ class LauncherTest {
         assertContains(output, "DELOS bundled runtime is incomplete under ${root.resolve("opt/DELOS image")}")
     }
 
+    @Test fun gameModeGetsTheNonReparentingFocusWorkaroundAndTheDesktopDoesNot() = withImage { root, launcher ->
+        Files.writeString(root.resolve("opt/DELOS image/lib/runtime/bin/java"), "#!/usr/bin/env bash\nprintf 'WM=%s\\n' \"\${_JAVA_AWT_WM_NONREPARENTING:-}\"\n")
+        fun wm(vararg env: Pair<String, String>): String {
+            val process = ProcessBuilder(launcher.toString()).redirectErrorStream(true).apply {
+                environment().remove("_JAVA_AWT_WM_NONREPARENTING")
+                environment().remove("GAMESCOPE_WAYLAND_DISPLAY")
+                environment().remove("XDG_CURRENT_DESKTOP")
+                env.forEach { (k, v) -> environment()[k] = v }
+            }.start()
+            return process.inputStream.bufferedReader().readText().trim().also { assertEquals(0, process.waitFor()) }
+        }
+        assertEquals("WM=1", wm("XDG_CURRENT_DESKTOP" to "gamescope"))
+        assertEquals("WM=1", wm("GAMESCOPE_WAYLAND_DISPLAY" to "gamescope-0"))
+        assertEquals("WM=", wm("XDG_CURRENT_DESKTOP" to "KDE"))
+    }
+
     private fun checkLaunch(root: Path, vararg command: String) {
         val args = listOf("--render", "a path with spaces.png", "literal-\$argument")
         val process = ProcessBuilder(command.toList() + args).directory(root.toFile()).redirectErrorStream(true).apply {
