@@ -1,0 +1,16 @@
+<!doctype html><!-- SPDX-License-Identifier: GPL-3.0-or-later. The moving-source player of Lee (@waspsoton), lee/backend-fixes 574643501. --><html lang="en"><meta charset="utf-8"><title>DELOS moving-source fixture</title>
+<style>body{margin:0;background:#111;color:white;font:18px sans-serif}button{padding:16px;margin:16px}#scene{position:relative;width:100vw;height:100vh;background:black}video{width:100%;height:100%;object-fit:contain}#hud{position:absolute;left:12px;bottom:12px;background:#000b;padding:8px;font:18px monospace}</style>
+<button id="start">Start fullscreen 1080p60 loop</button><span>Keep this player foreground on the Windows Sunshine host. Silent test footage.</span>
+<div id="scene"><video id="v" src="/delos-moving-1080p60.mp4" muted loop playsinline preload="auto"></video><div id="hud">Waiting for playback</div></div>
+<script>
+const v=document.querySelector('#v'), scene=document.querySelector('#scene'), hud=document.querySelector('#hud');
+const runId=crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+let frames=0,lastFrames=0,lastTime=performance.now(),lastDropped=0,callbacks=typeof v.requestVideoFrameCallback==='function';
+function frame(){frames++;v.requestVideoFrameCallback(frame)} if(callbacks)v.requestVideoFrameCallback(frame);
+document.querySelector('#start').onclick=async()=>{try{await scene.requestFullscreen();await v.play()}catch(e){hud.textContent='Playback/fullscreen failed: '+e.name}};
+setInterval(()=>{const now=performance.now(),dt=(now-lastTime)/1000,q=v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+const sample={runId,frameRate:callbacks?(frames-lastFrames)/dt:null,frameCallbacks:frames,totalFrames:q?q.totalVideoFrames:null,droppedFrames:q?q.droppedVideoFrames:null,droppedDelta:q?q.droppedVideoFrames-lastDropped:null,width:v.videoWidth,height:v.videoHeight,fullscreen:document.fullscreenElement===scene,visible:!document.hidden,paused:v.paused,readyState:v.readyState,mediaTime:v.currentTime};
+hud.textContent=`Source callback rate: ${sample.frameRate===null?'unavailable':sample.frameRate.toFixed(1)} FPS | player drops: ${sample.droppedFrames??'unavailable'} | fullscreen: ${sample.fullscreen}`;
+fetch('/player-stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sample)}).catch(()=>{});
+lastFrames=frames;lastTime=now;if(q)lastDropped=q.droppedVideoFrames;},1000);
+</script></html>

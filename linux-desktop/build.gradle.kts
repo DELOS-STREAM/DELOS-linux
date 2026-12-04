@@ -312,6 +312,8 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
         // The app-image already receives the executable diagnostic launcher in
         // prepareLinuxLauncher; do not add a second copy at the same archive path.
         exclude("delos-linux-diagnostics.sh")
+        // The engine A/B's moving-source tools are for developers, not players
+        exclude("benchmark/**")
     }
     into(previewDirectoryName)
     archiveFileName.set("$previewDirectoryName.tar.gz")
