@@ -43,8 +43,10 @@ import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.ConnectionPool
 import okhttp3.EventListener
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import javax.net.ssl.HostnameVerifier
@@ -351,6 +353,30 @@ class LinuxGameStreamTransport(
         return applied
     }
 
+    /** The PC's clipboard as plain text (NvHTTP.getClipboard: Apollo's paired HTTPS `actions/clipboard`, the type set for the future). */
+    fun getClipboard(): String {
+        check(serverCertificate != null) { "Pair with this host before reading its clipboard" }
+        return request("https", requireHttpsPort(), "actions/clipboard", "type=text", FOLLOW_UP_PAIRING_TIMEOUT_MS, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+    }
+
+    /**
+     * Puts [content] on the PC's clipboard as plain text (NvHTTP.sendClipboard). Returns false for a host that answers with a body:
+     * Sunshine's "200ed 404", it has no clipboard command.
+     */
+    fun sendClipboard(content: String): Boolean {
+        check(serverCertificate != null) { "Pair with this host before writing its clipboard" }
+        val body = content.toRequestBody("text/plain".toMediaType())
+        return request("https", requireHttpsPort(), "actions/clipboard", "type=text", FOLLOW_UP_PAIRING_TIMEOUT_MS,
+            ANDROID_LONG_CONNECT_TIMEOUT_MS, body).isEmpty()
+    }
+
+    /** The PC's commands (Apollo's ServerCommand entries, NvHTTP.getServerCmds) in [serverInfo], in its order. */
+    fun serverCommands(serverInfo: String): List<String> {
+        val nodes = parseResponseXml(serverInfo).getElementsByTagName("ServerCommand")
+        // As NvHTTP's pull parser, which collects the text of each entry: an empty entry has none
+        return (0 until nodes.length).mapNotNull { nodes.item(it).textContent.takeIf(String::isNotEmpty) }
+    }
+
     /**
      * Starts or resumes this host app through the same paired `/launch` protocol used by DELOS.
      * This only prepares a real RTSP session; it does not start native media callbacks or claim a stream.
@@ -558,8 +584,8 @@ class LinuxGameStreamTransport(
     private fun requireHttpsPort(): Int = httpsPort.also { check(it in 1..65535) { "Read serverinfo before beginning pairing" } }
 
     private fun request(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
-                        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS): String =
-        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES, connectTimeoutMs), StandardCharsets.UTF_8) }
+                        connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS, body: okhttp3.RequestBody? = null): String =
+        requestLock.withLock { String(performRequestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES, connectTimeoutMs, body), StandardCharsets.UTF_8) }
 
     private fun requestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int): ByteArray =
         requestBytes(scheme, port, path, arguments, readTimeoutMs, MAX_XML_RESPONSE_BYTES)
@@ -568,7 +594,7 @@ class LinuxGameStreamTransport(
         requestLock.withLock { performRequestBytes(scheme, port, path, arguments, readTimeoutMs, maxResponseBytes, DEFAULT_CONNECT_TIMEOUT_MS) }
 
     private fun performRequestBytes(scheme: String, port: Int, path: String, arguments: String?, readTimeoutMs: Int,
-                                    maxResponseBytes: Int, connectTimeoutMs: Int): ByteArray {
+                                    maxResponseBytes: Int, connectTimeoutMs: Int, body: okhttp3.RequestBody? = null): ByteArray {
         val url = okhttp3.HttpUrl.Builder()
             .scheme(scheme)
             .host(address)
@@ -581,7 +607,7 @@ class LinuxGameStreamTransport(
                 addQueryParameter("uuid", UUID.randomUUID().toString())
             }
             .build()
-        val request = Request.Builder().url(url).get().build()
+        val request = Request.Builder().url(url).apply { if (body != null) post(body) else get() }.build()
         val clientBuilder = httpClient.newBuilder()
             .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)

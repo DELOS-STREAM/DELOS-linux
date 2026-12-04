@@ -609,6 +609,60 @@ class LinuxGameStreamTransportTest {
         }
     }
 
+    @Test fun theClipboardGoesBothWaysOverPinnedHttpsAndTheServerCommandsAreRead() {
+        val identityDir = Files.createTempDirectory("delos-linux-clipboard-test")
+        val identity = LinuxClientIdentity(identityDir)
+        val password = "test-only".toCharArray()
+        val keyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setKeyEntry("host", identity.clientPrivateKey, password, arrayOf(identity.clientCertificate))
+        }
+        val keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keyStore, password) }
+        val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("client", identity.clientCertificate)
+        }
+        val trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
+        val tls = SSLContext.getInstance("TLS").apply { init(keyManagers.keyManagers, trustManagers.trustManagers, null) }
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = object : HttpsConfigurator(tls) {
+            override fun configure(parameters: HttpsParameters) {
+                parameters.setSSLParameters(tls.defaultSSLParameters.apply { needClientAuth = true })
+            }
+        }
+        val received = mutableListOf<String>()
+        var sunshine = false
+        https.createContext("/actions/clipboard") { exchange ->
+            assertTrue(exchange.requestURI.rawQuery.contains("type=text"))
+            val body = if (exchange.requestMethod == "POST") {
+                received += String(exchange.requestBody.readAllBytes())
+                // Sunshine answers a command it does not have with a 200 and a body
+                if (sunshine) "<root status_code=\"404\"/>".toByteArray() else ByteArray(0)
+            } else "Ahoj z PC ✓".toByteArray()
+            exchange.sendResponseHeaders(200, if (body.isEmpty()) -1 else body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        https.start()
+        try {
+            val transport = LinuxGameStreamTransport("127.0.0.1", 1, identity,
+                pinnedServerCertificate = identity.clientCertificate, initialHttpsPort = https.address.port)
+            assertEquals("Ahoj z PC ✓", transport.getClipboard())
+            assertTrue(transport.sendClipboard("z Linuxu ✓"))
+            assertEquals(listOf("z Linuxu ✓"), received)
+            sunshine = true
+            assertFalse(transport.sendClipboard("again"))
+
+            val info = "<root status_code=\"200\"><PairStatus>1</PairStatus><ServerCommand>Turn off the screen</ServerCommand>" +
+                "<ServerCommand></ServerCommand><ServerCommand>Restart Steam</ServerCommand></root>"
+            assertEquals(listOf("Turn off the screen", "Restart Steam"), transport.serverCommands(info))
+            assertEquals(emptyList<String>(), transport.serverCommands("<root status_code=\"200\"><PairStatus>1</PairStatus></root>"))
+            transport.close()
+        } finally {
+            https.stop(0)
+            identityDir.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun staleHostPinFallsBackToUntrustedServerInfoOnlyForRepair() {
         val clientDir = Files.createTempDirectory("delos-linux-client-pin-test")
         val hostDir = Files.createTempDirectory("delos-linux-rotated-host-test")

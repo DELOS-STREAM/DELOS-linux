@@ -35,6 +35,7 @@ import com.limelight.shell.platform.StreamBitmap
 import com.limelight.shell.platform.StreamRect
 import com.limelight.utils.DelosToast
 import com.limelight.utils.ToastKind
+import com.limelight.utils.SpecialKeys
 import kotlin.math.roundToInt
 
 /**
@@ -74,6 +75,8 @@ internal class NativeStream(
     @Volatile private var connecting = false
     @Volatile private var connectedFlag = false
     @Volatile private var quitOnStop = false
+    /** Disconnect with smart clipboard sync: the PC's clipboard is taken before the connection stops. */
+    @Volatile private var clipboardOnStop = false
     /** A result (or a cancel) has been decided: later failures of the same stream show nothing (Android's endedWithResult). UI thread. */
     private var endedWithResult = false
     @Volatile private var loader: StreamLoader? = null
@@ -122,6 +125,7 @@ internal class NativeStream(
             check(transport.extractXmlString(serverInfo, "PairStatus", true) == "1") {
                 "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
             }
+            serverCommands = transport.serverCommands(serverInfo)
             val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
             val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
             // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
@@ -184,6 +188,8 @@ internal class NativeStream(
             if (finishing) return@runOnUiThread
             loader?.dismiss()
             input.connectionStarted(connection?.sessionId.orEmpty())
+            // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
+            clipboardSync.handleFocusChange(true)
         }
         watchFirstFrame()
     }
@@ -261,6 +267,7 @@ internal class NativeStream(
         logAbSummary()
         input.stop()
         val quit = quitOnStop
+        val fetchClipboard = clipboardOnStop
         val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
         val session = this
         // Stop does network I/O for a few hundred ms (NvConnection.stop on Android's stop thread): off the UI thread. A new stream
@@ -268,6 +275,7 @@ internal class NativeStream(
         val stop = StreamStops.begin()
         Thread({
             try {
+                if (fetchClipboard && openTransport != null) clipboardSync.getClipboardNow(clipboardHttp(openTransport))
                 if (stopping != null) slowStopWarning(STOP_WARN_MS, { DiagLog.w("Stream", it) }) { stopping.close("the stream ended") }
                 if (quit && openTransport != null) quitGame(openTransport, appName)
             } finally {
@@ -310,8 +318,20 @@ internal class NativeStream(
         java.awt.EventQueue.invokeLater { DelosToast.show(app, message, DelosToast.LONG, if (quit) ToastKind.SUCCESS else ToastKind.ERROR) }
     }
 
-    /** The menu's Disconnect, after its exit portal has brought the shell back: the game keeps running on the PC. */
-    override fun disconnect() = finish()
+    /**
+     * The menu's Disconnect, after its exit portal has brought the shell back: the game keeps running on the PC. With smart clipboard
+     * sync the PC's clipboard comes over first (DelosStreamActivity.disconnect), before the connection closes.
+     */
+    override fun disconnect() {
+        if (prefConfig.smartClipboardSync) clipboardOnStop = true
+        finish()
+    }
+
+    /** The stream's window lost or gained the focus (DelosStreamActivity.handleFocusChange). UI thread. */
+    fun handleFocusChange(hasFocus: Boolean): Boolean {
+        if (!hasFocus) input.focusLost()
+        return clipboardSync.handleFocusChange(hasFocus)
+    }
 
     /** The menu's Quit game, after its exit portal: the game is quit once the stream has stopped. */
     override fun quitWithoutAsking() {
@@ -395,19 +415,62 @@ internal class NativeStream(
     override fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit) =
         StreamScreenshot.capture(renderer, onPicture, onResult)
 
-    override fun sendClipboard(force: Boolean): Boolean = false
-    override fun getClipboard(delay: Int): Boolean = false
+    override fun sendClipboard(force: Boolean): Boolean = clipboardSync.sendClipboard(force)
+    override fun getClipboard(delay: Int): Boolean = clipboardSync.getClipboard(delay)
 
-    override fun sendKeys(keys: ShortArray) {
-        val live = liveConnection ?: return
-        for (key in keys) live.sendKey(key.toInt() and 0xFFFF, true, 0)
-        for (key in keys.reversedArray()) live.sendKey(key.toInt() and 0xFFFF, false, 0)
+    private val clipboardSync by lazy {
+        StreamClipboardSync(prefConfig, object : StreamClipboardSync.Host {
+            override fun httpConn(): StreamClipboardSync.ClipboardHttp? =
+                synchronized(lock) { transport?.takeIf { !finishing } }?.let(::clipboardHttp)
+            override fun isConnected() = connectedFlag && !finishing
+            override fun getString(id: Int) = this@NativeStream.getString(id)
+            // After the stream's end its toast host is gone: the app's shows it
+            override fun showToast(text: String, kind: ToastKind) =
+                runOnUiThread { DelosToast.show(if (finishing) app else this@NativeStream, text, DelosToast.SHORT, kind) }
+        })
     }
 
-    override val specialKeys: List<String> get() = emptyList()
-    override fun sendSpecialKey(index: Int) = Unit
-    override val serverCmds: List<String>? get() = null
-    override fun sendExecServerCmd(cmdId: Int) = Unit
+    private fun clipboardHttp(transport: LinuxGameStreamTransport) = object : StreamClipboardSync.ClipboardHttp {
+        override fun getClipboard() = transport.getClipboard()
+        override fun sendClipboard(content: String) = transport.sendClipboard(content)
+    }
+
+    /**
+     * Presses [keys] together on the PC, each after the ones before it with their modifiers held, and lets them go in reverse order
+     * [KEY_UP_DELAY_MS] later (StreamKeyHandler.sendKeys).
+     */
+    override fun sendKeys(keys: ShortArray) {
+        val live = liveConnection ?: return
+        var modifiers = 0
+        for (key in keys) {
+            live.sendKey(key.toInt() and 0xFFFF, true, modifiers)
+            modifiers = modifiers or keyModifier(key)
+        }
+        keyRelease.schedule({
+            val open = liveConnection ?: return@schedule
+            var held = modifiers
+            for (key in keys.reversedArray()) {
+                held = held and keyModifier(key).inv()
+                open.sendKey(key.toInt() and 0xFFFF, false, held)
+            }
+        }, KEY_UP_DELAY_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    /** The menu's key combinations (GameMenu.specialKeyOptions), read once for this stream. */
+    private val specialKeyCombinations by lazy { SpecialKeys.combinations(this) }
+    override val specialKeys: List<String> get() = specialKeyCombinations.map { it.label }
+    override fun sendSpecialKey(index: Int) {
+        specialKeyCombinations.getOrNull(index)?.let { sendKeys(it.keys) }
+    }
+
+    /** The PC's commands from its serverinfo at the launch (Apollo's ServerCommand; the launch's serverCommands on Android). */
+    @Volatile private var serverCommands: List<String>? = null
+    override val serverCmds: List<String>? get() = serverCommands
+
+    /** Runs the PC's command [cmdId] over the running connection (NvConnection.sendExecServerCmd). */
+    override fun sendExecServerCmd(cmdId: Int) {
+        if (liveConnection != null) MoonBridge.sendExecServerCmd(cmdId)
+    }
 
     override val isLocalMouseCursorVisible: Boolean get() = input.localCursorVisible
     override fun toggleMouseLocalCursor() = input.toggleLocalCursor()
@@ -500,6 +563,23 @@ internal class NativeStream(
         const val RUMBLE_MS = 30_000
 
         const val QUIT_ATTEMPTS = 12
+
+        /** How long a combination's keys stay down (StreamKeyHandler's KEY_UP_DELAY). */
+        const val KEY_UP_DELAY_MS = 25L
+
+        /** Releases the menu's key combinations after [KEY_UP_DELAY_MS] (Android posts them to its main looper). */
+        private val keyRelease = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "DELOS key release").apply { isDaemon = true }
+        }
+
+        /** The modifier flag that [key] (a Windows virtual-key code) holds for the keys after it (KeyboardTranslator.getModifier). */
+        fun keyModifier(key: Short): Int = when (key.toInt()) {
+            0xA0 -> 0x01 // VK_LSHIFT: MODIFIER_SHIFT
+            0xA2 -> 0x02 // VK_LCONTROL: MODIFIER_CTRL
+            0xA4 -> 0x04 // VK_LMENU: MODIFIER_ALT
+            0x5B -> 0x08 // VK_LWIN: MODIFIER_META
+            else -> 0
+        }
 
         /** Stopping the connection takes a few hundred ms; longer than this is logged (Lee's (@waspsoton) 2 s stop deadline). */
         const val STOP_WARN_MS = 2_000L

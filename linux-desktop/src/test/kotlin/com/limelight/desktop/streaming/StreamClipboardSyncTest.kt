@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import com.limelight.R
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.utils.ToastKind
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class StreamClipboardSyncTest {
+    private class Fixture(smartSync: Boolean = true, connected: Boolean = true, val accepts: Boolean = true) {
+        val prefs = PreferenceConfiguration().apply { smartClipboardSync = smartSync; smartClipboardSyncToast = true }
+        var local: String? = null
+        var remote = "from the PC"
+        val sent = LinkedBlockingQueue<String>()
+        val toasts = LinkedBlockingQueue<Pair<String, ToastKind>>()
+        val http = object : StreamClipboardSync.ClipboardHttp {
+            override fun getClipboard() = remote
+            override fun sendClipboard(content: String): Boolean {
+                sent += content
+                return accepts
+            }
+        }
+        val sync = StreamClipboardSync(prefs, object : StreamClipboardSync.Host {
+            override fun httpConn() = http
+            override fun isConnected() = connected
+            override fun getString(id: Int) = "#$id"
+            override fun showToast(text: String, kind: ToastKind) { toasts += text to kind }
+        }, object : StreamClipboardSync.TextClipboard {
+            override fun text() = local
+            override fun setText(text: String) { local = text }
+        })
+
+        fun toast() = toasts.poll(5, TimeUnit.SECONDS)
+    }
+
+    @Test fun focusSendsThisComputersClipboardOnceAndForcedAgain() {
+        val f = Fixture()
+        f.local = "copied here"
+        assertTrue(f.sync.handleFocusChange(true))
+        assertEquals("copied here", f.sent.poll(5, TimeUnit.SECONDS))
+        assertEquals("#${R.string.send_clipboard_success}" to ToastKind.SUCCESS, f.toast())
+        // The same text again: already sent, nothing goes (Android's visited mark)
+        assertFalse(f.sync.handleFocusChange(true))
+        // The menu's Send forces it
+        assertTrue(f.sync.sendClipboard(true))
+        assertEquals("copied here", f.sent.poll(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun losingTheFocusTakesThePcsClipboardWhichIsNotSentBack() {
+        val f = Fixture()
+        assertTrue(f.sync.handleFocusChange(false))
+        assertEquals("#${R.string.get_clipboard_success}" to ToastKind.SUCCESS, f.toast())
+        assertEquals("from the PC", f.local)
+        assertFalse(f.sync.handleFocusChange(true), "the PC's own text does not go back to it")
+        assertTrue(f.sent.isEmpty())
+    }
+
+    @Test fun aPcWithoutAClipboardCommandIsReportedAsUnsupported() {
+        val f = Fixture(accepts = false)
+        f.local = "text"
+        assertTrue(f.sync.sendClipboard(true))
+        assertEquals("#${R.string.clipboard_sync_unsupported}" to ToastKind.WARNING, f.toast())
+    }
+
+    @Test fun withoutSmartSyncOrAConnectionFocusDoesNothing() {
+        for (f in listOf(Fixture(smartSync = false), Fixture(connected = false))) {
+            f.local = "text"
+            assertFalse(f.sync.handleFocusChange(true))
+            assertFalse(f.sync.handleFocusChange(false))
+            assertNull(f.toasts.poll(200, TimeUnit.MILLISECONDS))
+            assertEquals("text", f.local)
+        }
+    }
+}

@@ -54,10 +54,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         override fun windowOpened(event: java.awt.event.WindowEvent) = watchWindow()
         override fun windowActivated(event: java.awt.event.WindowEvent) = watchWindow()
     }
-    /** The window lost the focus: an in-process stream lets go of every key and button the PC holds. */
+    /**
+     * The window lost or gained the focus: an in-process stream lets go of every key and button the PC holds when it loses it, and
+     * smart clipboard sync takes the PC's clipboard then and sends this computer's when it comes back (handleFocusChange).
+     */
     private val focus = object : java.awt.event.WindowAdapter() {
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
-            shell.streams.active?.input?.focusLost()
+            shell.streams.active?.handleFocusChange(false)
+        }
+
+        override fun windowGainedFocus(event: java.awt.event.WindowEvent) {
+            shell.streams.active?.handleFocusChange(true)
         }
     }
 
