@@ -45,8 +45,9 @@ val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 
 /**
  * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors, vibrator or
- * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); HDR and the decoders unknown until the Linux
- * video path reports them; API level 0, so the rows of Android-only features stay hidden.
+ * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
+ * decodes 4K in software where the GPU cannot), so the resolutions run from HD to 4K as on a 4K Android device; HDR unknown until
+ * the Linux video path reports it; API level 0, so the rows of Android-only features stay hidden.
  */
 @Suppress("UNUSED_PARAMETER")
 fun deviceFacts(activity: Activity): DeviceFacts {
@@ -67,7 +68,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         amplitudeControl = false,
         hdr10 = false,
         sdk = 0,
-        decoderWidths = emptyList(),
+        decoderWidths = listOf(DECODER_WIDTHS.toSet()),
         hevc = false,
         av1 = false,
         main10 = false,
