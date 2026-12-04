@@ -41,3 +41,7 @@ com/limelight/shell/ui/HeroGeometry.kt
 com/limelight/shell/ui/HyperspaceConfig.kt
 com/limelight/shell/ui/LaunchStageQueue.kt
 com/limelight/shell/ui/RowFirst.kt
+com/limelight/shell/keyboard/FullKeyboardKeys.kt
+com/limelight/shell/keyboard/KeyboardPalette.kt
+com/limelight/shell/screens/OverviewNav.kt
+com/limelight/shell/platform/PluralRules.kt

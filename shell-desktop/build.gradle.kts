@@ -22,7 +22,17 @@ val syncSharedTests = tasks.register<Sync>("syncSharedTests") {
     from("../app/src/test/java") { include(listed("shared-tests.txt")) }
     into(layout.buildDirectory.dir("generated/shared-tests"))
 }
+// R and the text tables of all ten languages, generated from the Android string resources (gen_strings.py).
+val generatedStrings = layout.buildDirectory.dir("generated/strings")
+val generateStrings = tasks.register<Exec>("generateStrings") {
+    inputs.dir("../app/src/main/res")
+    inputs.file("gen_strings.py")
+    outputs.dir(generatedStrings)
+    commandLine("python3", "gen_strings.py", "--res", "../app/src/main/res", "--out", generatedStrings.get().asFile.path)
+}
 sourceSets.main {
+    kotlin.srcDir(generateStrings.map { generatedStrings.get().dir("kotlin") })
+    resources.srcDir(generateStrings.map { generatedStrings.get().dir("resources") })
     kotlin.srcDir(syncSharedSources.map { it.destinationDir })
     java.srcDir(syncSharedSources.map { it.destinationDir })
 }
@@ -36,6 +46,7 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("xmlpull:xmlpull:1.1.3.1")
+    implementation("org.json:json:20250517")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
