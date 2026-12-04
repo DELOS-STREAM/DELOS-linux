@@ -9,6 +9,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * back button and the brand, as KDE or GNOME set to the left and macOS; else after the clock). Null on Android, where the
  * system owns the window: nothing changes there.
  */
-class WindowControls(val atStart: Boolean, val content: @Composable () -> Unit)
+class WindowControls(val atStart: Boolean, val content: @Composable () -> Unit) {
+    companion object {
+        /** A window button's size: a little smaller than the back button. */
+        const val BUTTON = StatusBarLayout.BACK_SIZE * .82f
+
+        /** The status bar's edge on the buttons' side: as far from the window's edge as from its top (the bar is 104 high). */
+        const val EDGE = (104f - BUTTON) / 2f
+    }
+}
 
 val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }

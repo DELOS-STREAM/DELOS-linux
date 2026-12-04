@@ -135,7 +135,11 @@ fun StatusBar(
     val colors = LocalDelosColors.current
     // The display cutout pads the bar (zero on a screen without one, so nothing moves there)
     val safe = stage.safe
-    Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px).padding(start = 72.px + safe.left.px, end = 72.px + safe.right.px)) {
+    // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
+    val controls = LocalWindowControls.current
+    val start = if (controls?.atStart == true) WindowControls.EDGE else 72f
+    val end = if (controls != null && !controls.atStart) WindowControls.EDGE else 72f
+    Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px).padding(start = start.px + safe.left.px, end = end.px + safe.right.px)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             WindowControlsAtStart()
             StatusBarBack(onBack)
@@ -228,8 +232,9 @@ private fun CompactStatusBar(
     val wordmark = stage.stageWidth >= Compact.NARROW_STAGE
     val edges = LocalStatusBarEdges.current
     val c = StatusBarLayout
-    val sideLeft = (c.SIDE + safe.left).px
-    val sideRight = (c.SIDE + safe.right).px
+    val controls = LocalWindowControls.current
+    val sideLeft = ((if (controls?.atStart == true) WindowControls.EDGE else c.SIDE) + safe.left).px
+    val sideRight = ((if (controls != null && !controls.atStart) WindowControls.EDGE else c.SIDE) + safe.right).px
     val minGap = c.MIN_GAP.px
     val buttons = nav?.size ?: 0
     val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_COMPACT.gap).px
