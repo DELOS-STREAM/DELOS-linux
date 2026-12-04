@@ -105,6 +105,7 @@
 .ms[data-icon="fit_screen"] { --phosphor-glyph: "\e1ce"; }
 .ms[data-icon="format_size"] { --phosphor-glyph: "\e6ee"; }
 .ms[data-icon="fullscreen"] { --phosphor-glyph: "\e1d0"; }
+.ms[data-icon="window_minimize"] { --phosphor-glyph: "\e32a"; }
 .ms[data-icon="graphic_eq"] { --phosphor-glyph: "\e802"; }
 .ms[data-icon="home"] { --phosphor-glyph: "\e2c2"; }
 .ms[data-icon="joystick"] { --phosphor-glyph: "\ea5e"; }

@@ -98,6 +98,7 @@ object Symbols {
     const val FIT_SCREEN = "\uE1CE"
     const val FORMAT_SIZE = "\uE6EE"
     const val FULLSCREEN = "\uE1D0"
+    const val WINDOW_MINIMIZE = "\uE32A"
     const val GRAPHIC_EQ = "\uE802"
     const val HOME = "\uE2C2"
     const val JOYSTICK = "\uEA5E"

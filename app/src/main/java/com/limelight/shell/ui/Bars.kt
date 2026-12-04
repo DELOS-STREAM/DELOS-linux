@@ -137,6 +137,7 @@ fun StatusBar(
     val safe = stage.safe
     Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px).padding(start = 72.px + safe.left.px, end = 72.px + safe.right.px)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+            WindowControlsAtStart()
             StatusBarBack(onBack)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                 LogoMark()
@@ -147,6 +148,14 @@ fun StatusBar(
         if (nav != null) TopNav(nav, Modifier.align(Alignment.Center))
         StatusCluster(wifi, battery, clock, Modifier.align(Alignment.CenterEnd), cell = cell)
     }
+}
+
+/** The desktop window's buttons before the back button and the brand, when the system puts window buttons on the left. */
+@Composable
+private fun WindowControlsAtStart() {
+    val controls = LocalWindowControls.current?.takeIf { it.atStart } ?: return
+    controls.content()
+    Spacer(Modifier.width(StatusBarLayout.BACK_GAP.px))
 }
 
 /**
@@ -196,6 +205,8 @@ private fun StatusCluster(
             }
         }
         BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
+        // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
+        LocalWindowControls.current?.takeUnless { it.atStart }?.content?.invoke()
     }
 }
 
@@ -228,6 +239,7 @@ private fun CompactStatusBar(
         // The back button and the brand: the whole left cluster, measured as it is (the navigation's place follows it as the button comes and goes)
         val left = subcompose("left") {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                WindowControlsAtStart()
                 StatusBarBack(onBack)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                     LogoMark()

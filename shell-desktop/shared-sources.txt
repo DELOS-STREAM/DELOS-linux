@@ -397,3 +397,4 @@ com/limelight/shell/ui/ToastStage.kt
 com/limelight/shell/ui/TvLoader.kt
 com/limelight/shell/ui/UpdateOfferCard.kt
 com/limelight/shell/ui/VolumeDial.kt
+com/limelight/shell/ui/WindowControls.kt

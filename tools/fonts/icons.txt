@@ -105,6 +105,7 @@ dark_mode = moon
 fit_screen = corners-in
 format_size = text-aa
 fullscreen = corners-out
+window_minimize = minus
 graphic_eq = waveform
 home = house
 joystick = joystick

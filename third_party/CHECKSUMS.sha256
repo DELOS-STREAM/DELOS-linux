@@ -10,8 +10,8 @@ d6c39b9135017ab76a42e364569f18622e6e3df691ac2d1d9d36ee4a02eb2e13  app/src/main/j
 ed39b86eee0868d911516c4034e8395af31aaa7bfb8ac7e4415846b59ee28d1f  app/src/main/jni/moonlight-core/opus/x86/libopus.a
 7d8214860fdab5a8bf0d15125a2ae7baf80169dc4e6ee1ffa2633bb2e7de7a8b  app/src/main/jni/moonlight-core/opus/x86_64/libopus.a
 723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962  app/src/main/res/font/figtree.ttf
-ff8df55255647b81508218eb57de2f2a66fa49295e90e6298a99bbe229a5a393  app/src/main/res/font/phosphor_fill.ttf
-68afa67bbc12c6664beb9f4829c65649357768482c5dc26de8542cbbfe34b0b3  app/src/main/res/font/phosphor_regular.ttf
+b6d733968cdede7de354ddba752c51bb5077c1aebf9c43dce1e11e9acf555201  app/src/main/res/font/phosphor_fill.ttf
+dbdca3908eae7623a9167dcfc53ccd1ca4e1a0941e7bb9a76b125dff7333e259  app/src/main/res/font/phosphor_regular.ttf
 af82d541d5007a370b0fd6e05d573ae7214fb0b5c1ece3327c17ebd971bf19d1  app/src/main/res/font/unbounded.ttf
 b1ba78bd7b0de44cc100fdb7159856c7185951c56ccebe9487e89d9c8fc6371d  app/src/main/res/raw/intro_fx.wav
 7037a95d1a985104d27760ccf135853164597c181a6017d33d20a88156b9a6ce  app/src/main/res/raw/ui_back.wav
