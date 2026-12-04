@@ -8,7 +8,9 @@ client result. Do not equate native counters with physical presentation acceptan
 Fixed backend failure supervision/late readiness and exit/disconnect race only;
 worker unchanged, no rebuild, GUI untouched, API/IPC unchanged. New regression cases
 exercise prompt stop/reap, admission reuse, late readiness, NO_VIDEO and exit race.
-Current verification/package evidence belongs in newest PORTING entry. Next action:
+All 88 backend/tool/native checks and 173 desktop tests pass in final runs;
+4cb54cbd7 portable/Arch/source archives and extracted verification pass. Two earlier
+concurrent native timing failures remain recorded. Evidence belongs in newest PORTING entry. Next action:
 physical retest with saved client JSON and private native diagnostics, specifying
 whether Desktop appears and whether a game is selected inside it. No push/install.
 Earlier handovers below remain dated evidence.

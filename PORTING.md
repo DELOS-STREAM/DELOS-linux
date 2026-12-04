@@ -1,5 +1,66 @@
 # DELOS native Linux port
 
+## Phase 2.1 failed-game follow-up — 2026-12-04
+
+Source/package commit 4cb54cbd7, local backend/phase1-interface. Backend-only fixes;
+no native rebuild/change, GUI change, push, publication or install. See
+[implementation](docs/backend/PHASE2_IMPLEMENTATION.md) and
+[physical commands with captured client result](docs/backend/PHASE21_PHYSICAL_TEST.md).
+
+Latest available private physical log experimental-16095527689959596210.log
+(December 3) confirms authenticated IPC, Desktop app ID 881448767 selection,
+accepted Sunshine gamesession, first audio/video packets, Intel iHD VAAPI/Wayland
+and native rendering counters around 39.54 FPS. Control connection failure 4 is
+logged at 59s during shutdown. No retained client JSON result or observed-screen
+evidence identifies the trigger. This supersedes the earlier IPC-handshake-only
+failure. Native counters do not prove physical presentation/game launch acceptance.
+The specific reported physical failure remains unresolved pending screen symptom
+and a captured client result; no fabricated physical root cause is claimed.
+
+Confirmed service defects fixed: recorded native failure did not promptly stop
+supervision; late ready after failure/cancel was accepted; disconnect could suppress
+an already observed nonzero exit. Failure-aware stop/reap and late-ready guard,
+pre-stop exit preservation fix those paths. No change to API 2/IPC 1 or admission,
+mutual-TLS/app identity/readiness requirements. Zero exit without video stays NO_VIDEO.
+
+Checks:
+
+- backend test: 18 API1 + 28 service + 13 wire + six profile = 65 pass; four
+  Python tool tests pass. Four new cases: pre-ready native failure/late-ready
+  rejection, post-ready failure/reaping/admission reuse, zero-exit NO_VIDEO,
+  deterministic nonzero-exit/disconnect race. Existing cancellation and cleanup
+  regressions pass.
+- Unchanged compiled worker: eight lifecycle + eleven protocol/startup tests pass
+  in final isolated run; repeat against stripped packaged worker also passes.
+  Two earlier concurrent runs failed telemetry deadline and control assertion;
+  retained separately as phase21-followup-native.log/native-retry.log. Contention
+  is a hypothesis, not an established cause. No timeout was increased.
+- Full desktop suite: 173 tests/36 suites, zero failures/errors/skips; BUILD
+  SUCCESSFUL in 3m35s using same offline one-worker command/exclusions as previous
+  entry. Automated native media fixtures are not physical validation.
+- All 21 original dirty paths match saved baseline. Protected copies remain
+  620fec44fbd6494318ac10f6365e539d057a019386e3167bfdb8e3226f796f27; experimental
+  worker remains 8ea0640941379a72b2a9bb365ea65e4c8bf2897dc975d64a1c3d8a71582e6732.
+
+Fresh artifacts in linux-backend/build/distributions, each with relative SHA256:
+
+- delos-backend-experimental-api2-4cb54cbd7-x86_64.tar.gz
+- delos-backend-experimental-0.2.r1796380930.4cb54cbd7-1-x86_64.pkg.tar.zst
+- delos-backend-experimental-api2-4cb54cbd7-x86_64-backend-source.tar.gz
+- delos-backend-experimental-api2-4cb54cbd7-x86_64-worker-source.tar.gz
+
+Portable SHA256 55ab9fedf4c9cd46a2fb000b611d013c2dcee4e423903b3fc45f89e694d3d3b8;
+Arch SHA256 023fb47eb7162a763765e38bda1aa21c4ca5a93acd62b113c7f8024e243236d2.
+All sidecars, extracted launchers/help/capabilities/probes, symlink paths, identical
+worker, native regressions, recursive corresponding source bytes and doc links
+verify. /tmp/verify-delos-phase21-followup.py; extraction retained at
+/tmp/delos-package-check-xxus0f5t. Logs: ignored build/phase21-followup-*.log.
+
+Next: physical KDE retest with private client JSON and native logs. Clarify missing
+window versus Desktop-without-game versus disconnection. No further feature work
+until physical failure is understood. Older packages remain rollback artifacts.
+
+
 ## Phase 2.1 local startup reliability — 2026-12-03
 
 Source/package commit: de2579fdf, backend/phase1-interface. No push, tag,
