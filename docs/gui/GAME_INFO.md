@@ -701,8 +701,8 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
 **Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`). Videos are Steam trailers only and play only inside the app;
 nothing opens a browser or Steam. A game without Steam trailers has no videos (owner, 2026-12-04).
 
-**Steam trailers** (`OverviewNativeVideo.kt`): Media3 ExoPlayer plays the trailer's HLS stream (adaptive H.264), else
-its progressive MP4 or WebM file; there are no ads.
+**Steam trailers** (`OverviewNativeVideo.kt`): Media3 ExoPlayer plays the trailer's HLS stream (H.264 in several
+variants), else its progressive MP4 or WebM file; there are no ads.
 
 1. Once the viewer has settled on the trailer, the player starts with the sound on at the app's media volume (the dock's
    slider scales it); its picture is a `TextureView` inside the viewer's own Compose tree, fitted to the stage
@@ -725,6 +725,17 @@ its progressive MP4 or WebM file; there are no ads.
    TextureView costs nothing visible there; it is not checked on the Odin yet. Memory: playing adds about 65 MB PSS
    (Java heap 19 → 68 MB, the player's buffers); after close the player is released (`ExoPlayerImpl: Release` in
    logcat, its 15 threads gone) and once collected the Java heap is back at 26 MB.
+5. **Quality** (owner, 2026-12-04, every platform; `TrailerQuality.kt`): the trailer always starts at the best variant
+   of Steam's HLS master playlist, whatever the screen's size: the variants are ordered by pixels, then by bandwidth
+   (Steam lists 1920 × 1080 at 5.8 Mbit/s, 1280 × 720, 854 × 480 and 640 × 360), and the player plays the first that
+   the device can decode. It never picks a variant by the screen's size and never ramps up from a bandwidth estimate.
+   Only a stall steps down, exactly one variant, at the position the trailer is at: running dry while playing (not
+   after a seek or a step), or the part loaded ahead falling below 5 s (Media3's buffer for playback after a rebuffer)
+   after it once held that much, unless the rest of the trailer is loaded. A further stall steps one more; the lowest
+   variant stays, and it never steps back up. The diagnostic log notes each step (tag `OverviewNativePlayer`). A
+   progressive file is Steam's largest one (the metadata Worker keeps `max` over `480`) and has nothing to step down
+   to. Android pins the variant with a `TrackSelectionOverride` (until the tracks are known: no viewport limit and the
+   highest bitrate); DELOS for Linux reads the master playlist itself and reopens the next variant there.
 
 ### 9.5 Data and caching
 

@@ -28,6 +28,7 @@ com/limelight/shell/link/ProbeScore.kt
 com/limelight/shell/link/WireBudget.kt
 com/limelight/shell/screens/OverviewViewerDecisions.kt
 com/limelight/shell/screens/SettingsSearchReadings.kt
+com/limelight/shell/screens/TrailerQuality.kt
 com/limelight/shell/settings/AspectRatios.kt
 com/limelight/shell/settings/PhoneOnlySettings.kt
 com/limelight/shell/ui/FocusedListPolicy.kt

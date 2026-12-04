@@ -13,6 +13,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ### Changed
 - **Android TV banner**: The DELOS tile on Android TV and NVIDIA Shield home screens shows the new artwork: the island at sunset with the lyre in the sea.
 - **Game trailers**: Games show only their Steam trailers; YouTube videos are gone, so a game without Steam trailers shows just its screenshots.
+- **Trailer quality**: Steam trailers always start in the best quality, whatever the screen. Only if your connection cannot keep up does the picture drop one step at a time.
 
 ### Fixed
 - **Video resolution on 16:10 screens**: On a Steam Deck or a 16:10 tablet the resolution no longer shows "360p (unavailable)" at first; it starts at the screen's own HD size (1280 × 800).

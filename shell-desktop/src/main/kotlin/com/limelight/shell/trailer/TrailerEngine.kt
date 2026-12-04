@@ -17,15 +17,14 @@ import org.jetbrains.skia.ImageInfo
  * screen, the sound thread writes the sound to [TrailerAudioSink]. The UI thread asks [render] for the picture of the moment on
  * every frame; that also moves the state on (buffering, ready, ended) and starts and stops the clock, which follows the sound.
  *
- * [listener] hears from the worker threads.
+ * [inputs] names what to open (one quality of the trailer, [TrailerVariants.inputs]); the demuxer thread asks it, so it may read
+ * the network. [listener] hears from the worker threads.
  */
 internal class TrailerEngine(
-    private val stream: String,
+    private val inputs: () -> List<String>,
     private val open: (List<String>) -> TrailerSource,
     private val listener: Listener,
-    private val viewport: () -> Pair<Int, Int>,
     private val sinks: (Int, Int) -> TrailerAudioSink? = JavaSoundSink::open,
-    private val fetch: (String) -> String = ::fetchPlaylist,
     private val nanos: () -> Long = System::nanoTime,
 ) {
     interface Listener {
@@ -213,7 +212,7 @@ internal class TrailerEngine(
         var video: Thread? = null
         var audio: Thread? = null
         try {
-            val opened = open(trailerInputs(stream, viewport(), fetch))
+            val opened = open(inputs())
             val audioSink = if (opened.info.audioRate > 0 && opened.info.audioChannels > 0) {
                 sinks(opened.info.audioRate, opened.info.audioChannels)
             } else null

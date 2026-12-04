@@ -1,13 +1,13 @@
 package com.limelight.shell.trailer
 
+import com.limelight.shell.screens.TrailerQuality
 import java.net.HttpURLConnection
 import java.net.URI
-import kotlin.math.ceil
 
 /**
- * The choice Media3 makes in a Steam trailer's HLS master playlist on Android, made before the host's demuxer opens anything (it
- * would otherwise fetch the first segment of every variant to learn its streams): the video variant that suits the screen and the
- * sound rendition that goes with it.
+ * A Steam trailer's HLS master playlist read before the host's demuxer opens anything (it would otherwise fetch the first segment
+ * of every variant to learn its streams): its video variants as [TrailerQuality]'s ladder, best first, each with the sound
+ * rendition that goes with it.
  */
 internal object HlsVariants {
     /** One `EXT-X-STREAM-INF` entry; 0: the playlist does not say. */
@@ -19,16 +19,13 @@ internal object HlsVariants {
     /** What the player opens: the video variant's playlist and, when the sound is a rendition of its own, the sound's playlist. */
     data class Choice(val video: String, val audio: String?)
 
-    /** Media3's DefaultTrackSelector.FRACTION_TO_CONSIDER_FULLSCREEN: a variant this close to the screen's size fills it. */
-    private const val FRACTION_TO_CONSIDER_FULLSCREEN = 0.98f
-
     fun isMaster(playlist: String): Boolean = playlist.startsWith("#EXTM3U") && playlist.contains("#EXT-X-STREAM-INF")
 
     /**
-     * The inputs of the master [playlist] at [base] for a [viewportWidth] by [viewportHeight] screen; null when it lists no variant.
-     * URIs are resolved against [base], as the demuxer would.
+     * The inputs of every variant of the master [playlist] at [base], best first ([TrailerQuality.ladder]); empty when it lists
+     * none. URIs are resolved against [base], as the demuxer would.
      */
-    fun choose(playlist: String, base: String, viewportWidth: Int, viewportHeight: Int): Choice? {
+    fun ladder(playlist: String, base: String): List<Choice> {
         val variants = mutableListOf<Variant>()
         val renditions = mutableListOf<Rendition>()
         var pending: Map<String, String>? = null
@@ -48,50 +45,14 @@ internal object HlsVariants {
                 }
             }
         }
-        val variant = pick(variants, viewportWidth, viewportHeight) ?: return null
-        val audio = variant.audioGroup?.let { group ->
-            val inGroup = renditions.filter { it.group == group && it.uri != null }
-            (inGroup.firstOrNull { it.default } ?: inGroup.firstOrNull { it.autoselect } ?: inGroup.firstOrNull())?.uri
-        }
         val root = URI(base)
-        return Choice(root.resolve(variant.uri).toString(), audio?.let { root.resolve(it).toString() })
-    }
-
-    /**
-     * Media3's DefaultTrackSelector with its default parameters (viewport: the physical screen, orientation may change): variants
-     * larger than the smallest one that fills the screen are left out, and of the rest the adaptive selection plays the one with
-     * the most bandwidth on a good connection. If none fits, the smallest plays.
-     */
-    fun pick(variants: List<Variant>, viewportWidth: Int, viewportHeight: Int): Variant? {
-        if (variants.isEmpty()) return null
-        val retain = maxPixelsToRetain(variants, viewportWidth, viewportHeight)
-        val within = variants.filter { retain == Int.MAX_VALUE || it.width > 0 && it.height > 0 && it.width * it.height <= retain }
-        return within.maxWithOrNull(compareBy<Variant> { it.bandwidth }.thenBy { it.width * it.height })
-            ?: variants.filter { it.width > 0 && it.height > 0 }.minByOrNull { it.width * it.height }
-            ?: variants.minBy { it.bandwidth }
-    }
-
-    /** DefaultTrackSelector.getMaxVideoPixelsToRetainForViewport. */
-    private fun maxPixelsToRetain(variants: List<Variant>, viewportWidth: Int, viewportHeight: Int): Int {
-        if (viewportWidth <= 0 || viewportHeight <= 0) return Int.MAX_VALUE
-        var retain = Int.MAX_VALUE
-        for (v in variants) {
-            if (v.width <= 0 || v.height <= 0) continue
-            val (maxWidth, maxHeight) = maxVideoSizeInViewport(viewportWidth, viewportHeight, v.width, v.height)
-            val pixels = v.width * v.height
-            if (v.width >= (maxWidth * FRACTION_TO_CONSIDER_FULLSCREEN).toInt() &&
-                v.height >= (maxHeight * FRACTION_TO_CONSIDER_FULLSCREEN).toInt() && pixels < retain) retain = pixels
+        return TrailerQuality.ladder(variants, { it.width.toLong() * it.height }, { it.bandwidth }).map { variant ->
+            val audio = variant.audioGroup?.let { group ->
+                val inGroup = renditions.filter { it.group == group && it.uri != null }
+                (inGroup.firstOrNull { it.default } ?: inGroup.firstOrNull { it.autoselect } ?: inGroup.firstOrNull())?.uri
+            }
+            Choice(root.resolve(variant.uri).toString(), audio?.let { root.resolve(it).toString() })
         }
-        return retain
-    }
-
-    /** DefaultTrackSelector.getMaxVideoSizeInViewport with orientationMayChange. */
-    private fun maxVideoSizeInViewport(viewportWidth: Int, viewportHeight: Int, videoWidth: Int, videoHeight: Int): Pair<Int, Int> {
-        var w = viewportWidth
-        var h = viewportHeight
-        if ((videoWidth > videoHeight) != (w > h)) w = h.also { h = w }
-        return if (videoWidth.toLong() * h >= videoHeight.toLong() * w) w to ceil(w.toDouble() * videoHeight / videoWidth).toInt()
-        else ceil(h.toDouble() * videoWidth / videoHeight).toInt() to h
     }
 
     /** An HLS attribute list: `KEY=value` pairs split at commas outside quotes, quotes removed. */
@@ -123,15 +84,30 @@ private const val FETCH_TIMEOUT_MS = 15_000
 private const val MAX_PLAYLIST_BYTES = 1 shl 20
 
 /**
- * The inputs Media3 would play for [stream]: the variant and sound rendition of an HLS master playlist for a screen of [viewport]
- * pixels ([HlsVariants.choose]), else [stream] itself (an HLS media playlist, a progressive MP4 or WebM file).
+ * The inputs of each quality of [stream], best first ([TrailerQuality]'s ladder): the variants and sound renditions of an HLS
+ * master playlist, else [stream] itself alone (an HLS media playlist, a progressive MP4 or WebM file). The playlist is read on the
+ * first [inputs], on the engine's demuxer thread, and kept for the steps down.
  */
-internal fun trailerInputs(stream: String, viewport: Pair<Int, Int>, fetch: (String) -> String = ::fetchPlaylist): List<String> {
-    if (!URI(stream).path.orEmpty().endsWith(".m3u8")) return listOf(stream)
-    val playlist = fetch(stream)
-    if (!HlsVariants.isMaster(playlist)) return listOf(stream)
-    val choice = HlsVariants.choose(playlist, stream, viewport.first, viewport.second) ?: return listOf(stream)
-    return listOfNotNull(choice.video, choice.audio)
+internal class TrailerVariants(private val stream: String, private val fetch: (String) -> String = ::fetchPlaylist) {
+    @Volatile
+    private var known: List<List<String>>? = null
+
+    /** How many qualities there are; 1 until the playlist is read. */
+    val size: Int get() = known?.size ?: 1
+
+    /** The inputs of quality [rung] (0: the best; past the lowest, the lowest); reads the playlist the first time. */
+    fun inputs(rung: Int): List<String> {
+        val all = known ?: load().also { known = it }
+        return all[rung.coerceIn(0, all.lastIndex)]
+    }
+
+    private fun load(): List<List<String>> {
+        val alone = listOf(listOf(stream))
+        if (!URI(stream).path.orEmpty().endsWith(".m3u8")) return alone
+        val playlist = fetch(stream)
+        if (!HlsVariants.isMaster(playlist)) return alone
+        return HlsVariants.ladder(playlist, stream).map { listOfNotNull(it.video, it.audio) }.ifEmpty { alone }
+    }
 }
 
 internal fun fetchPlaylist(url: String): String {

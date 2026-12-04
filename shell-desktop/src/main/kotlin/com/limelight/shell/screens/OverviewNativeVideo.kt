@@ -26,8 +26,8 @@ import com.limelight.shell.platform.Log
 import com.limelight.shell.trailer.TrailerDecoders
 import com.limelight.shell.trailer.TrailerEngine
 import com.limelight.shell.trailer.TrailerInfo
+import com.limelight.shell.trailer.TrailerVariants
 import java.awt.EventQueue
-import java.awt.GraphicsEnvironment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.jetbrains.skia.Image
@@ -48,7 +48,8 @@ private const val IDLE_FRAME_MS = 50L
  * host's decoder ([TrailerDecoders]; DELOS for Linux registers its FFmpeg one) behind a [TrailerEngine] instead of Media3 ExoPlayer.
  * Its picture is a Skia image drawn in the viewer's own Compose tree ([NativeVideoSurface]), so the thumbnail, the dock and its glass
  * draw over the moving picture as on Android. Without a host decoder (the shell on macOS) it never starts: the viewer keeps the
- * trailer's thumbnail.
+ * trailer's thumbnail. The quality is [TrailerQuality]'s, as on Android: the best variant from the start; a stall reopens the
+ * next lower one where the trailer is.
  */
 @Stable
 internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
@@ -64,10 +65,14 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
     private var wantsPlayback = true
     private var released = false
     private var lastState = TrailerEngine.State.IDLE
+    private val variants = TrailerVariants(stream)
+    private val quality = TrailerQuality()
 
     private val listener = object : TrailerEngine.Listener {
         override fun onInfo(info: TrailerInfo) = EventQueue.invokeLater {
-            if (!released && info.width > 0 && info.height > 0) aspect = info.width * info.pixelAspect / info.height
+            if (released) return@invokeLater
+            quality.rungs = variants.size
+            if (info.width > 0 && info.height > 0) aspect = info.width * info.pixelAspect / info.height
         }
 
         override fun onError(cause: Throwable) = EventQueue.invokeLater { fail(cause) }
@@ -76,14 +81,20 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
     /** Builds the player on first use (OverviewNativeVideo.android.kt `attach`); it starts as soon as it can unless paused. */
     fun attach() {
         if (released) return
-        val open = TrailerDecoders.open ?: return
-        if (engine == null) {
-            engine = TrailerEngine(stream, open, listener, ::screenSize).also { player ->
-                player.volume = if (muted) 0f else volume / 100f
-                player.prepare()
-            }
-        }
+        if (engine == null) open(0L)
         applyPlayback()
+    }
+
+    /** Opens [quality]'s variant at [atUs] (0: from the start); nothing without a host decoder. */
+    private fun open(atUs: Long) {
+        val decoder = TrailerDecoders.open ?: return
+        val rung = quality.rung
+        engine = TrailerEngine({ variants.inputs(rung) }, decoder, listener).also { player ->
+            player.volume = if (muted) 0f else volume / 100f
+            player.prepare()
+            if (atUs > 0) player.seekTo(atUs)
+        }
+        lastState = TrailerEngine.State.IDLE
     }
 
     /** The UI thread's frame: takes the picture of the moment; a change of state reads the dock's values as Android's onEvents does. */
@@ -104,19 +115,38 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
     /** Whether the next frame may change the picture or the state; a paused trailer is looked at less often. */
     fun wantsFrames(): Boolean = engine?.wantsFrames() == true
 
-    /** Reads the position, the length, the buffered part and the state into the dock's values. */
+    /** Reads the position, the length, the buffered part and the state into the dock's values; a stall steps the video down. */
     fun sync() {
         val player = engine ?: return
         val state = player.state
         ended = state == TrailerEngine.State.ENDED
-        playing = active && wantsPlayback && player.playWhenReady &&
-            (state == TrailerEngine.State.READY || state == TrailerEngine.State.BUFFERING)
+        val wants = active && wantsPlayback && player.playWhenReady
+        playing = wants && (state == TrailerEngine.State.READY || state == TrailerEngine.State.BUFFERING)
         val length = player.durationUs
+        val buffered = player.bufferedUs
         if (length > 0) {
             duration = length / 1_000_000f
-            loaded = (player.bufferedUs.toFloat() / length).coerceIn(0f, 1f)
+            loaded = (buffered.toFloat() / length).coerceIn(0f, 1f)
         }
-        time = player.positionUs().coerceAtLeast(0L) / 1_000_000f
+        val position = player.positionUs().coerceAtLeast(0L)
+        time = position / 1_000_000f
+        val stalled = quality.update(
+            playing = wants && state == TrailerEngine.State.READY,
+            buffering = wants && state == TrailerEngine.State.BUFFERING,
+            aheadMs = (buffered - position) / 1000,
+            loadedToEnd = length > 0 && buffered >= length,
+        )
+        if (stalled) stepDown(position)
+    }
+
+    /** The trailer stalled: the next lower variant opens where it is; the picture on screen stays until the new one draws. */
+    private fun stepDown(atUs: Long) {
+        val message = "Steam trailer stalled; stepping down to variant ${quality.rung + 1} of ${quality.rungs}" // l10n-ignore
+        Log.i(TAG, message)
+        DiagLog.i(TAG, message)
+        engine?.release()
+        open(atUs)
+        applyPlayback()
     }
 
     override fun setActive(value: Boolean) {
@@ -144,7 +174,10 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
     override fun togglePlay() {
         if (!active || released || error != null) return
         wantsPlayback = !playing
-        if (wantsPlayback && ended) engine?.seekTo(0L)
+        if (wantsPlayback && ended) {
+            engine?.seekTo(0L)
+            quality.restart()
+        }
         playing = wantsPlayback
         applyPlayback()
     }
@@ -160,6 +193,7 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
         val length = player.durationUs.takeIf { it > 0 } ?: Long.MAX_VALUE
         val target = (player.positionUs() + seconds * 1_000_000L).coerceIn(0L, length)
         player.seekTo(target)
+        quality.restart()
         time = target / 1_000_000f
     }
 
@@ -168,6 +202,7 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
         if (duration <= 0f) return
         val target = (fraction.coerceIn(0f, 1f) * duration * 1_000_000.0).toLong()
         player.seekTo(target)
+        quality.restart()
         time = target / 1_000_000f
     }
 
@@ -195,12 +230,6 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
         error = -1
     }
 }
-
-/** The screen's size in pixels, Media3's default viewport for the choice of an HLS variant; 0 by 0 when there is no screen. */
-private fun screenSize(): Pair<Int, Int> = runCatching {
-    if (GraphicsEnvironment.isHeadless()) 0 to 0
-    else GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.let { it.width to it.height }
-}.getOrDefault(0 to 0)
 
 /**
  * The trailer's picture, fitted to the viewer and drawn in the viewer's tree (Android: a TextureView, for the same reason: the

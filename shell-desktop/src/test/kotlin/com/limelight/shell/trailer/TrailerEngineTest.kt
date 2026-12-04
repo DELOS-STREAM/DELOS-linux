@@ -25,6 +25,7 @@ class TrailerEngineTest {
         private var audioDrained = false
         private val byHandle = HashMap<Long, Packet>()
         val freed = HashSet<Long>()
+        private val given = HashSet<Long>()
         val sent = HashSet<Long>()
         @Volatile var closed = false
 
@@ -54,6 +55,7 @@ class TrailerEngineTest {
             if (next >= packets.size) return false
             val p = packets[next++]
             packet.handle = p.handle
+            given += p.handle
             packet.video = p.video
             packet.ptsUs = p.ptsUs
             return true
@@ -112,7 +114,7 @@ class TrailerEngineTest {
         }
 
         @Synchronized
-        fun unaccounted(): Int = packets.take(next).count { it.handle !in sent && it.handle !in freed }
+        fun unaccounted(): Int = given.count { it !in sent && it !in freed }
     }
 
     /** A sink whose speakers play everything at once. */
@@ -145,7 +147,7 @@ class TrailerEngineTest {
     }
 
     private fun engine(source: () -> TrailerSource, sink: TrailerAudioSink?, events: Events = Events()) =
-        TrailerEngine("https://example.invalid/movie.mp4", { source() }, events, { 1280 to 800 }, { _, _ -> sink }, { fail("no playlist") })
+        TrailerEngine({ listOf("https://example.invalid/movie.mp4") }, { source() }, events, { _, _ -> sink })
             .also { engine = it }
 
     /** Renders like the UI thread until [done], recording the time of every picture shown; fails after five seconds. */
@@ -196,6 +198,20 @@ class TrailerEngineTest {
         player.renderUntil { state == TrailerEngine.State.READY && shown.size == 2 }
         assertEquals(700_000L, player.positionUs())
         player.playWhenReady = true
+        player.renderUntil { state == TrailerEngine.State.ENDED }
+        player.release()
+        assertEquals(0, source.unaccounted())
+    }
+
+    @Test
+    fun `a trailer reopened at a position for a step down shows its first picture there and plays on from it`() {
+        val source = FakeSource(1.0)
+        val player = engine({ source }, InstantSink())
+        player.prepare()
+        player.seekTo(700_000L)
+        player.playWhenReady = true
+        player.renderUntil { shown.isNotEmpty() }
+        assertTrue(shown.first() >= 700_000L, "first picture at ${shown.first()}")
         player.renderUntil { state == TrailerEngine.State.ENDED }
         player.release()
         assertEquals(0, source.unaccounted())

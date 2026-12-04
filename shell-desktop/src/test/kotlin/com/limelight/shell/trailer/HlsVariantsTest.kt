@@ -3,8 +3,8 @@ package com.limelight.shell.trailer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class HlsVariantsTest {
     /** A Steam trailer's master playlist as Steam serves it (2026-12): four H.264 variants, the sound as a rendition of its own. */
@@ -26,41 +26,27 @@ class HlsVariantsTest {
     private val dir = "https://video.akamai.steamstatic.com/store_trailers/1/2/abc/3/"
 
     @Test
-    fun `a Steam Deck screen plays the 720p variant, the smallest that fills it, with the sound rendition`() {
-        val choice = HlsVariants.choose(steam, base, 1280, 800)
-        assertEquals(HlsVariants.Choice("${dir}hls_264_1_video.m3u8", "${dir}hls_264_4_audio.m3u8"), choice)
+    fun `a Steam trailer's ladder runs from 1080p down to 360p, each variant with the sound rendition`() {
+        val audio = "${dir}hls_264_4_audio.m3u8"
+        assertEquals(
+            listOf(0, 1, 2, 3).map { HlsVariants.Choice("${dir}hls_264_${it}_video.m3u8", audio) },
+            HlsVariants.ladder(steam, base),
+        )
     }
 
     @Test
-    fun `a 1080p screen plays the 1080p variant`() {
-        assertEquals("${dir}hls_264_0_video.m3u8", HlsVariants.choose(steam, base, 1920, 1080)?.video)
-    }
-
-    @Test
-    fun `a screen held upright chooses as if turned, since Media3 lets the orientation change`() {
-        assertEquals("${dir}hls_264_1_video.m3u8", HlsVariants.choose(steam, base, 800, 1280)?.video)
-    }
-
-    @Test
-    fun `a screen larger than every variant plays the one with the most bandwidth`() {
-        assertEquals("${dir}hls_264_0_video.m3u8", HlsVariants.choose(steam, base, 3840, 2160)?.video)
-    }
-
-    @Test
-    fun `no known screen plays the one with the most bandwidth`() {
-        assertEquals("${dir}hls_264_0_video.m3u8", HlsVariants.choose(steam, base, 0, 0)?.video)
-    }
-
-    @Test
-    fun `a variant with its sound inside opens alone`() {
-        val muxed = """
+    fun `the best variant leads even when the playlist lists it last`() {
+        val lowFirst = """
             #EXTM3U
             #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360
             low/index.m3u8
             #EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
             https://cdn.example/high/index.m3u8
         """.trimIndent()
-        assertEquals(HlsVariants.Choice("https://cdn.example/high/index.m3u8", null), HlsVariants.choose(muxed, base, 1280, 800))
+        assertEquals(
+            listOf(HlsVariants.Choice("https://cdn.example/high/index.m3u8", null), HlsVariants.Choice("${dir}low/index.m3u8", null)),
+            HlsVariants.ladder(lowFirst, base),
+        )
     }
 
     @Test
@@ -73,7 +59,7 @@ class HlsVariantsTest {
             #EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720,CODECS="avc1.640029,mp4a.40.2",AUDIO="a"
             v.m3u8
         """.trimIndent()
-        assertEquals("${dir}main.m3u8", HlsVariants.choose(renditions, base, 1280, 800)?.audio)
+        assertEquals("${dir}main.m3u8", HlsVariants.ladder(renditions, base).single().audio)
     }
 
     @Test
@@ -81,6 +67,26 @@ class HlsVariantsTest {
         val media = "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3\nchunk-1.m4s\n#EXT-X-ENDLIST"
         assertFalse(HlsVariants.isMaster(media))
         assertTrue(HlsVariants.isMaster(steam))
-        assertNull(HlsVariants.choose(media, base, 1280, 800))
+        assertTrue(HlsVariants.ladder(media, base).isEmpty())
+    }
+
+    @Test
+    fun `a trailer's qualities are read once and a step past the lowest stays at the lowest`() {
+        var fetches = 0
+        val variants = TrailerVariants(base) { fetches++; steam }
+        assertEquals(1, variants.size)
+        assertEquals(listOf("${dir}hls_264_0_video.m3u8", "${dir}hls_264_4_audio.m3u8"), variants.inputs(0))
+        assertEquals(4, variants.size)
+        assertEquals("${dir}hls_264_1_video.m3u8", variants.inputs(1).first())
+        assertEquals("${dir}hls_264_3_video.m3u8", variants.inputs(9).first())
+        assertEquals(1, fetches)
+    }
+
+    @Test
+    fun `a progressive file is its only quality and needs no playlist`() {
+        val file = "https://video.akamai.steamstatic.com/store_trailers/1/movie_max.mp4?t=4"
+        val variants = TrailerVariants(file) { fail("no playlist") }
+        assertEquals(listOf(file), variants.inputs(1))
+        assertEquals(1, variants.size)
     }
 }
