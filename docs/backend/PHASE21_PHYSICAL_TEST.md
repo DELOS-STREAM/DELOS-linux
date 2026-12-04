@@ -6,7 +6,7 @@ packages. From the repository root, this finds the exact local source revision's
 portable without installing anything:
 
 ```sh
-revision=$(git log -1 --format=%h -- linux-backend/src/main/java/org/delos/backend/v2/BackendService.java)
+revision=$(git log -1 --format=%h -- linux-backend/src/main)
 archive=$(find "$PWD/linux-backend/build/distributions" -maxdepth 1 -name "delos-backend-experimental-api2-${revision}*-x86_64.tar.gz" -print -quit)
 (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
 retest=$(mktemp -d /tmp/delos-phase21-physical.XXXXXX)
@@ -36,3 +36,34 @@ the Desktop stream appears, then test input/game launch inside it separately. To
 test a different Sunshine application, prepare a separate private profile bound to
 its authenticated numeric app ID; do not relabel Desktop or silently change its ID.
 `start()` returning a handle means admission only. Inspect terminal result/failures.
+
+## Invisible-window investigation (2026-12-04)
+
+Run the commands above from a terminal opened on the physical KDE desktop. Before
+starting, record only this display whitelist (never dump `env`):
+
+```sh
+printf 'WAYLAND_DISPLAY=%s DISPLAY=%s XDG_RUNTIME_DIR=%s SDL_VIDEODRIVER=%s QT_QPA_PLATFORM=%s\n' "${WAYLAND_DISPLAY-}" "${DISPLAY-}" "${XDG_RUNTIME_DIR-}" "${SDL_VIDEODRIVER-}" "${QT_QPA_PLATFORM-}"
+flatpak info com.moonlight_stream.Moonlight
+```
+
+First add `--windowed true` to the saved stream command. Observe all KDE desktops,
+Activities and task switcher; record whether a DELOS window is listed, mapped or
+on another output. Then repeat with `--windowed false` using a fresh evidence
+folder. Use the same physical terminal/environment for both. Do not force Qt/SDL
+backends or change pairing during this comparison. Launch the working Moonlight
+installation manually for the matched Desktop test; note windowed/fullscreen,
+monitor and selected resolution/FPS. Its GUI uses saved settings, whereas this
+standalone command explicitly requests all options and an isolated private profile.
+
+New private evidence: `DELOS environment` records only set/unset display keys,
+endpoint existence and a display identity hash; it never dumps credentials or
+paths. `DELOS window` records SDL driver, window ID/flags, shown/hidden/minimized,
+focus/fullscreen, display index and geometry (at most 64 changes). First decoded
+frame and render-call return have separate fixed startup labels. These prove
+native state only; SDL SHOWN/render-call return is not compositor/panel acceptance.
+Do not share entire native logs. Report the whitelisted diagnostics, client exit
+and terminal result, whether the window was visible, and how it ended. If no window
+appears, leave it running briefly to inspect the task switcher, then type
+`disconnect` and state that the termination was intentional. This distinguishes
+shutdown control error 4 from an earlier remote failure.

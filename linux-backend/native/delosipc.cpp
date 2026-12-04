@@ -509,11 +509,13 @@ void audioState(bool ready, int channels, int rate) {
   }
 }
 void decoded() {
-  if (active) decodeCount.fetch_add(1, std::memory_order_relaxed);
+  if (active && decodeCount.fetch_add(1, std::memory_order_relaxed) == 0)
+    startupStage("first-decoded-frame");
 }
 void presented(uint64_t us) {
   if (active) {
-    presentCount.fetch_add(1, std::memory_order_relaxed);
+    if (presentCount.fetch_add(1, std::memory_order_relaxed) == 0)
+      startupStage("first-render-call-returned");
     renderUs.fetch_add(us, std::memory_order_relaxed);
   }
 }
@@ -531,7 +533,22 @@ void failed(int code) {
 }
 void tick(SDL_Window* window, SdlInputHandler* input) {
   if (!active) return;
-  focused = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+  const Uint32 flags = SDL_GetWindowFlags(window);
+  static Uint32 previousFlags = ~Uint32(0);
+  static int reports = 0;
+  if (flags != previousFlags && reports++ < 64) {
+    int x, y, w, h;
+    SDL_GetWindowPosition(window, &x, &y);
+    SDL_GetWindowSize(window, &w, &h);
+    ::dprintf(STDERR_FILENO,
+      "DELOS window: id=%u driver=%s shown=%d hidden=%d minimized=%d focus=%d fullscreen=%d display=%d geometry=%d,%d,%d,%d flags=%u\n",
+      SDL_GetWindowID(window), SDL_GetCurrentVideoDriver(),
+      !!(flags & SDL_WINDOW_SHOWN), !!(flags & SDL_WINDOW_HIDDEN),
+      !!(flags & SDL_WINDOW_MINIMIZED), !!(flags & SDL_WINDOW_INPUT_FOCUS),
+      !!(flags & SDL_WINDOW_FULLSCREEN), SDL_GetWindowDisplayIndex(window), x, y, w, h, flags);
+    previousFlags = flags;
+  }
+  focused = (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
   windowId = SDL_GetWindowID(window);
   captured = input->isCaptureActive();
   static bool backendReported = false;

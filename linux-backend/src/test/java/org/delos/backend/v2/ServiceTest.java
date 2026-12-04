@@ -153,6 +153,18 @@ public final class ServiceTest {
         check(get(h.completion()).failures().stream().anyMatch(e -> e.code().equals("NO_VIDEO")));
       }
     });
+    test("display diagnostics whitelist and distinguish compositor identities", () -> {
+      var env = new HashMap<String, String>();
+      env.put("SECRET_TOKEN", "private-value");
+      env.put("WAYLAND_DISPLAY", "wayland-fixture-a");
+      var first = IpcWorkerDriver.environmentEvidence(env);
+      check(!first.toString().contains("private-value"));
+      check(!first.toString().contains("wayland-fixture-a"));
+      check(first.get("WAYLAND_DISPLAY").equals("set"));
+      check(first.get("XDG_RUNTIME_DIR").equals("unset"));
+      env.put("WAYLAND_DISPLAY", "wayland-fixture-b");
+      check(!first.get("displayIdentity").equals(IpcWorkerDriver.environmentEvidence(env).get("displayIdentity")));
+    });
     test("normal readiness and cleanup", () -> {
       Fake f = new Fake();
       try (var b = new BackendService(f)) {

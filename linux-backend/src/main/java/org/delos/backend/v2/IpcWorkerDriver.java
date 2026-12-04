@@ -113,6 +113,8 @@ public final class IpcWorkerDriver implements BackendService.Driver {
             "XDG_" + dir + "_HOME", root.resolve(dir.toLowerCase()).toString());
       if (context.cancelled())
         throw new InterruptedException("Launch cancelled");
+      Files.writeString(log, "DELOS environment: " + environmentEvidence(builder.environment()) + "\n",
+          StandardOpenOption.APPEND);
       run.process = builder.start();
       SessionDirectories.lease(root, run.process);
       context.onAbort(() -> run.terminate(true));
@@ -178,6 +180,26 @@ public final class IpcWorkerDriver implements BackendService.Driver {
         throw e;
       throw (Error) failure;
     }
+  }
+  static Map<String, String> environmentEvidence(Map<String, String> env) {
+    var result = new TreeMap<String, String>();
+    // Never dump the process environment: it may contain credentials.
+    for (String key : List.of("WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR",
+        "SDL_VIDEODRIVER", "QT_QPA_PLATFORM", "WAYLAND_SOCKET", "SDL_VIDEO_DRIVER"))
+      result.put(key, env.getOrDefault(key, "").isEmpty() ? "unset" : "set");
+    String runtime = env.getOrDefault("XDG_RUNTIME_DIR", "");
+    String display = env.getOrDefault("WAYLAND_DISPLAY", "");
+    try {
+      String identity = runtime + "\n" + display + "\n" + env.getOrDefault("DISPLAY", "");
+      result.put("displayIdentity", HexFormat.of().formatHex(
+          java.security.MessageDigest.getInstance("SHA-256").digest(
+              identity.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+      Path socket = Path.of(display);
+      if (!socket.isAbsolute()) socket = Path.of(runtime).resolve(socket);
+      result.put("waylandSocketExists", "" + (!display.isEmpty() && Files.exists(socket)));
+      result.put("runtimeDirectoryExists", "" + (!runtime.isEmpty() && Files.isDirectory(Path.of(runtime))));
+    } catch (Exception ignored) { result.put("displayCheck", "unavailable"); }
+    return result;
   }
   static void validateProfile(Path profile, StartRequest request) throws Exception {
     if (!Files.isRegularFile(profile, LinkOption.NOFOLLOW_LINKS)

@@ -177,3 +177,31 @@ retains CANCELLED semantics. Zero exit without required video remains NO_VIDEO.
 No API signature, IPC wire, Compose or native worker change. Admission, app identity,
 mutual TLS and readiness requirements remain unchanged. start() returns an admitted
 handle, not proof of a successful stream; completion and its failures are authoritative.
+
+## Invisible physical window: diagnostics (2026-12-04)
+
+Confirmed maintainer symptom: no streaming window appeared. Prior log nevertheless
+shows SDL matching display 0 at 0,0, SHOWN event (1), renderer recreation, Intel iHD
+VAAPI, EGL/GLES shader setup and native decoded/rendered rates around 39.6/39.54 FPS.
+The FFmpeg hook counts successful decoded AVFrames; pacer hook counts returned
+render calls. Neither proves wl_surface mapping, compositor visibility or panel
+presentation. Control failure 4 is logged after stopping input/audio begins; it
+cannot explain the preceding 59 seconds of invisibility. Initial shutdown trigger
+is unknown without client output. Do not call it the confirmed cause.
+
+Standalone and retained desktop launches inherit DISPLAY/WAYLAND_DISPLAY/runtime;
+both isolate config/cache/data and use --delos-worker, vsync and display mode.
+Qt connection-window hiding predates IPC and is shared with the protected worker;
+SDL creates its own window without HIDDEN. No evidence justifies changing visibility,
+forcing XWayland or altering EGL/decoder paths. Standard Moonlight Qt GUI uses saved
+settings/environment and is a physical comparison baseline, not a dependency.
+
+Java now logs whitelisted display environment presence, endpoint existence and a
+hash identifying runtime/display selection before launch. Experimental native
+instrumentation adds bounded SDL window-state reports and first decode/render-return
+markers. This minimal worker diagnostics change is necessary because existing
+telemetry lacked shown/hidden/minimized/display geometry evidence. Protected worker,
+SDL/EGL behavior, media, GUI and API 2/IPC 1 wire contract remain unchanged. No
+visibility fix or physical success is claimed; next test compares windowed and
+fullscreen in the same physical terminal. Current tool environment is wayland-1,
+DISPLAY :0 and /run/user/1000 with a matching socket; this is not historical proof.

@@ -1,3 +1,13 @@
+## BACKEND-R5 — invisible physical native window (2026-12-04)
+
+Maintainer confirms no window, despite accepted Desktop and native media counters.
+Existing physical log shows SDL SHOWN event, display 0, EGL/VAAPI rendering. Control
+failure occurs during teardown, after stopping begins. Visibility/compositor and
+shutdown trigger remain unconfirmed. Add whitelisted Java environment and bounded
+experimental SDL state/first-frame diagnostics; no speculative renderer/window fix.
+[Trace and limits](docs/backend/PHASE2_IMPLEMENTATION.md),
+[physical procedure](docs/backend/PHASE21_PHYSICAL_TEST.md). Physical acceptance pending.
+
 ## BACKEND-R4 — failure supervision follow-up (2026-12-04)
 
 Recorded native failures previously left supervision running until exit/readiness

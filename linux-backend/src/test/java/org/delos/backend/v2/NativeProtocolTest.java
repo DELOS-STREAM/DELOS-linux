@@ -108,6 +108,8 @@ public final class NativeProtocolTest {
       peer.wire.write(peer.request("disconnect", "cancel-before-start", Wire.object()));
       if (!peer.process.waitFor(4, TimeUnit.SECONDS)) throw new AssertionError("Cancellation stuck");
       String log = Files.readString(peer.root.resolve("worker.log"));
+      if (log.contains("DELOS window:") || log.contains("first-decoded-frame") || log.contains("first-render-call-returned"))
+        throw new AssertionError("Cancelled startup fabricated window/media evidence");
       if (!log.contains("stdin-bootstrap") || !log.contains("ipc-connected") || log.contains("qt-initialization"))
         throw new AssertionError("Early startup ordering/diagnostics");
       passed++;

@@ -1,3 +1,19 @@
+# Invisible-window investigation — 2026-12-04
+
+Maintainer confirms no streaming window appeared. Latest native log shows SDL
+SHOWN event/display 0, Intel iHD VAAPI/EGL and actual decode/render-call counters.
+This does not prove compositor visibility. Control error 4 occurs after teardown
+begins; trigger unknown. No speculative window/renderer fix. Same inherited display
+variables and hidden Qt connection screen as retained desktop worker.
+
+Added safe Java environment evidence and minimal experimental worker diagnostics:
+bounded SDL window flags/geometry/output changes, first decode/render markers.
+Necessary because previous telemetry lacked visibility evidence. Protected worker
+and GUI untouched; no API/IPC changes. Next: physical-terminal windowed/fullscreen
+comparison with captured client JSON and private native logs using
+[runbook](docs/backend/PHASE21_PHYSICAL_TEST.md). Actual verification/artifacts belong
+in newest PORTING entry. Physical cause remains unresolved; no success claim.
+
 # Phase 2.1 follow-up — 2026-12-04
 
 Latest private physical log shows accepted Desktop launch, VAAPI/Wayland packet
