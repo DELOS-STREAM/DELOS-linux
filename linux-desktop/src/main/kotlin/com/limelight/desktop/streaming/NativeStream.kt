@@ -273,7 +273,7 @@ internal class NativeStream(
         val stop = StreamStops.begin()
         Thread({
             try {
-                stopping?.close("the stream ended")
+                if (stopping != null) slowStopWarning(STOP_WARN_MS, { DiagLog.w("Stream", it) }) { stopping.close("the stream ended") }
                 if (quit && openTransport != null) quitGame(openTransport, appName)
             } finally {
                 StreamExit.quitEnded(session)
@@ -500,6 +500,9 @@ internal class NativeStream(
 
         const val QUIT_ATTEMPTS = 12
 
+        /** Stopping the connection takes a few hundred ms; longer than this is logged (Lee's (@waspsoton) 2 s stop deadline). */
+        const val STOP_WARN_MS = 2_000L
+
         /**
          * How long after the connection started the first decoded frame may take: the connection's own first-frame budget
          * (common-c's FIRST_FRAME_TIMEOUT_SEC), which already covers the network part.
@@ -574,5 +577,24 @@ internal class StatsWindow {
         this.drawn = drawn
         this.video = video
         return window
+    }
+}
+
+/**
+ * Runs [stop] and tells [warn] when it is slow: once when it has run [limitMs] and still runs (a stop that hangs is seen while it
+ * hangs), and its whole time when it ends after that. Nothing can be forced in-process, so this is a diagnostic only.
+ */
+internal fun slowStopWarning(limitMs: Long, warn: (String) -> Unit, stop: () -> Unit) {
+    val started = System.nanoTime()
+    val watch = java.util.Timer("DELOS stream stop watch", true)
+    watch.schedule(object : java.util.TimerTask() {
+        override fun run() = warn("Stopping the connection takes longer than $limitMs ms") // l10n-ignore
+    }, limitMs)
+    try {
+        stop()
+    } finally {
+        watch.cancel()
+        val ms = (System.nanoTime() - started) / 1_000_000
+        if (ms >= limitMs) warn("Stopping the connection took $ms ms") // l10n-ignore
     }
 }

@@ -66,6 +66,18 @@ class NativeStreamTest {
         assertNull(idle.lossPercent)
     }
 
+    @Test fun aSlowStopIsReportedWhileItRunsAndWithItsTime() {
+        val warnings = java.util.concurrent.CopyOnWriteArrayList<String>()
+        slowStopWarning(100, { warnings += it }) { Thread.sleep(400) }
+        assertEquals(2, warnings.size, warnings.toString())
+        assertTrue(warnings[0].contains("takes longer than 100 ms"))
+        assertTrue(warnings[1].startsWith("Stopping the connection took "))
+        warnings.clear()
+        slowStopWarning(1_000, { warnings += it }) {}
+        Thread.sleep(50)
+        assertTrue(warnings.isEmpty(), "a quick stop says nothing")
+    }
+
     @Test fun ctrlAltShiftQLeavesOnceTheModifiersAreUpAndThePcNeverSeesQ() {
         val actions = mutableListOf<Int>()
         val combos = StreamKeyCombos { actions += it }
