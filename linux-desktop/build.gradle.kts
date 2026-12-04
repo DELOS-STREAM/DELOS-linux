@@ -171,6 +171,7 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },
         nativeLibraryDirectory.map { it.file("libdelos-trailer.so") },
+        nativeLibraryDirectory.map { it.file("libdelos-hdr.so") },
     )
 }
 tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
@@ -182,11 +183,25 @@ val sdlVideoSmoke = tasks.register<Exec>("sdlVideoSmoke") {
 }
 tasks.named("test") { dependsOn(sdlVideoSmoke) }
 
+// The HDR presenter's check (DELOS-STREAM/DELOS-linux#7): a P010 HDR10 test picture through its mapping and renderer without a window,
+// skipped where there is no Vulkan device. `-PhdrSmokeWindow` also shows it in the stream window's HDR10 swapchain for two seconds
+// (in a desktop or gamescope session); without it the tests never open a window.
+val hdrSmoke = tasks.register<Exec>("hdrSmoke") {
+    dependsOn(buildNativeAdapters)
+    val window = providers.gradleProperty("hdrSmokeWindow").isPresent
+    val program = nativeBuildDirectory.get().file("delos-hdr-smoke").asFile
+    // A test run without the native build (macOS, `-x buildNativeAdapters`) has no program to run
+    onlyIf { program.isFile }
+    commandLine(listOfNotNull(program.absolutePath, "--window".takeIf { window }))
+    if (!window) doFirst { environment.remove("DISPLAY"); environment.remove("WAYLAND_DISPLAY") }
+}
+tasks.named("test") { dependsOn(hdrSmoke) }
+
 val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") {
     dependsOn(buildNativeAdapters)
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
-        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so")
+        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so", "libdelos-hdr.so")
     }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
 }
@@ -203,6 +218,7 @@ tasks.withType<JavaExec>().configureEach {
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
     systemProperty("delos.trailer.library", nativeLibraryDirectory.get().file("libdelos-trailer.so").asFile.absolutePath)
+    systemProperty("delos.hdr.library", nativeLibraryDirectory.get().file("libdelos-hdr.so").asFile.absolutePath)
 }
 tasks.withType<Test>().configureEach {
     dependsOn(buildNativeAdapters)

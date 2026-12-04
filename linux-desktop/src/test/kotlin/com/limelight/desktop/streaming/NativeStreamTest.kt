@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import com.limelight.desktop.nativeapi.HdrSupport
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
@@ -52,11 +53,63 @@ class NativeStreamTest {
         // AV1 is not offered unless forced (Android's findAv1Decoder)
         prefs.videoFormat = PreferenceConfiguration.FormatOption.AUTO
         assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, av1Decodable = true))
-        // HDR: the window cannot show it, so no 10-bit format is offered and the player is told
+        // HDR without an HDR display (no HDR stream window here): no 10-bit format is offered and the player is told
         prefs.enableHdr = true
         assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, av1Decodable = true))
         assertEquals(listOf(com.limelight.R.string.stream_warn_display_no_hdr10), NativeStream.startWarnings(prefs, av1Decodable = false))
         assertEquals("AV1", NativeStream.codecName(MoonBridge.VIDEO_FORMAT_AV1_MAIN8))
+    }
+
+    @Test fun anHdrDisplayAndAMain10DecoderGetTheTenBitFormatsAsOnAndroid() {
+        val prefs = PreferenceConfiguration().apply {
+            enableHdr = true; videoFormat = PreferenceConfiguration.FormatOption.AUTO
+            width = 1920; height = 1080; fps = 60f; bitrate = 40_000
+        }
+        val hdr = HdrSupport(hdr10 = true, main10Hevc = true, main10Av1 = true, report = "")
+        val h264AndHevc = MoonBridge.VIDEO_FORMAT_H264 or MoonBridge.VIDEO_FORMAT_H265
+        assertEquals(h264AndHevc or MoonBridge.VIDEO_FORMAT_H265_MAIN10, NativeStream.supportedVideoFormats(prefs, av1Decodable = true, hdr = hdr))
+        assertEquals(emptyList<Int>(), NativeStream.startWarnings(prefs, av1Decodable = true, hdr = hdr))
+        // AV1 Main10 only with AV1 forced, as AV1 itself
+        prefs.videoFormat = PreferenceConfiguration.FormatOption.FORCE_AV1
+        assertEquals(h264AndHevc or MoonBridge.VIDEO_FORMAT_H265_MAIN10 or MoonBridge.VIDEO_FORMAT_AV1_MAIN8 or MoonBridge.VIDEO_FORMAT_AV1_MAIN10,
+            NativeStream.supportedVideoFormats(prefs, av1Decodable = true, hdr = hdr))
+        // H.264 forced: no 10-bit format, so no HDR stream window either
+        prefs.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264
+        assertEquals(MoonBridge.VIDEO_FORMAT_H264, NativeStream.supportedVideoFormats(prefs, hdr = hdr))
+        assertFalse(NativeStream.hdrCodecOffered(prefs, hdr))
+        // HDR switched off: the PC gets 8-bit formats whatever the display shows
+        prefs.videoFormat = PreferenceConfiguration.FormatOption.AUTO
+        assertTrue(NativeStream.hdrCodecOffered(prefs, hdr))
+        prefs.enableHdr = false
+        assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, hdr = hdr))
+        assertEquals(emptyList<Int>(), NativeStream.startWarnings(prefs, av1Decodable = true, hdr = hdr))
+        assertFalse(NativeStream.streamRequest(prefs, attachedPads = 0).hdr)
+        assertTrue(NativeStream.streamRequest(prefs, attachedPads = 0, hdr = true).hdr)
+    }
+
+    @Test fun anHdrDisplayWithoutAMain10DecoderStreamsSdrWithTheDecoderWarning() {
+        val prefs = PreferenceConfiguration().apply { enableHdr = true }
+        val noMain10 = HdrSupport(hdr10 = true, main10Hevc = false, main10Av1 = false, report = "")
+        assertEquals(listOf(com.limelight.R.string.stream_warn_decoder_no_hdr10), NativeStream.startWarnings(prefs, av1Decodable = false, hdr = noMain10))
+        assertEquals(MoonBridge.VIDEO_FORMAT_H264 or MoonBridge.VIDEO_FORMAT_H265, NativeStream.supportedVideoFormats(prefs, hdr = noMain10))
+        assertFalse(NativeStream.hdrCodecOffered(prefs, noMain10))
+    }
+
+    @Test fun thePresentersProbeLineDecidesHdr10AndDelosHdrOverridesIt() {
+        val line = "2|driver=wayland device=AMD hdr10=yes dmabuf=yes"
+        val found = HdrSupport.parse(line, main10Hevc = true, main10Av1 = false, override = null)
+        assertTrue(found.hdr10)
+        assertTrue(found.streamable)
+        assertEquals("driver=wayland device=AMD hdr10=yes dmabuf=yes", found.report)
+        // An SDR surface (an X11 session, HDR off in the display settings)
+        assertFalse(HdrSupport.parse("1|driver=x11 hdr10=no", true, false, null).hdr10)
+        // No presenter at all, a broken line
+        assertFalse(HdrSupport.parse(null, true, true, null).streamable)
+        assertFalse(HdrSupport.parse("garbage", true, true, null).hdr10)
+        // DELOS_HDR=force takes a working presenter's surface as HDR10; =off never offers HDR
+        assertTrue(HdrSupport.parse("1|driver=x11", true, false, "force").hdr10)
+        assertFalse(HdrSupport.parse("0|no Vulkan", true, false, "force").hdr10)
+        assertEquals(HdrSupport.NONE, HdrSupport.parse(line, true, true, "off"))
     }
 
     @Test fun theStatisticsAreRatesOfTheLastWindow() {

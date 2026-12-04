@@ -55,6 +55,8 @@ public:
 
     /** Whether this machine decodes Moonlight's [moonlightVideoFormat] at all: in software, or AV1 on a GPU that has it. */
     static bool canDecode(int moonlightVideoFormat);
+    /** Whether a GPU's VA-API video engine decodes Moonlight's [moonlightVideoFormat] in 10 bits (HEVC Main10, AV1 Main), for HDR. */
+    static bool canDecodeMain10InHardware(int moonlightVideoFormat);
 
     bool open(int moonlightVideoFormat, int width, int height, bool preferHardware = true,
               const std::string& preferredHardwareApi = {});

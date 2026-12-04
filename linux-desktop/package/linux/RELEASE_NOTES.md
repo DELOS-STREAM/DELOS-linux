@@ -34,6 +34,9 @@
   layout; characters without a key are sent as text. A held key no longer sends extra repeats to the PC.
 - **System keys**: While the mouse is captured or DELOS is full screen, keys like Super and Alt+Tab go to the PC.
 - **Closing during a stream**: Closing DELOS while you play ends the stream cleanly, so no key or button stays pressed on the PC.
+- **HDR streaming**: on an HDR screen (a KDE or GNOME desktop on Wayland, or the Steam Deck in Game Mode) the HDR switch
+  now appears in the settings, and games stream in HDR. The stream menu, statistics and screenshots work as in any other
+  stream, and the stream opens on the screen DELOS is on.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

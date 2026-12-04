@@ -85,6 +85,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     fun start() {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
+        shell.streams.windowKey = ::hdrWindowKey
+        shell.streams.window = window
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
         window.addWindowFocusListener(focus)
@@ -117,6 +119,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
+        shell.streams.windowKey = null
+        shell.streams.window = null
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
         window.removeWindowFocusListener(focus)
     }
@@ -125,6 +129,19 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // Our own events, typed characters (text input) and other windows' keys pass as they are
         if (event is ShellAwtKeyEvent || event.id == AwtKeyEvent.KEY_TYPED) return false
         if (KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow !== window) return false
+        return dispatchKey(event)
+    }
+
+    /**
+     * A key of the HDR stream window ([com.limelight.desktop.streaming.HdrStreamWindow]), which has the focus while it shows: it takes
+     * this window's way (the stream's menu, its combos, the PC). UI thread.
+     */
+    private fun hdrWindowKey(code: Int, location: Int, down: Boolean, modifiersEx: Int) {
+        dispatchKey(AwtKeyEvent(window, if (down) AwtKeyEvent.KEY_PRESSED else AwtKeyEvent.KEY_RELEASED, System.currentTimeMillis(),
+            modifiersEx, code, AwtKeyEvent.CHAR_UNDEFINED, location))
+    }
+
+    private fun dispatchKey(event: AwtKeyEvent): Boolean {
         val keyCode = ShellKeyMap.fromAwt(event.keyCode, event.keyLocation)
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()
@@ -268,28 +285,35 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         fun remove() = pop()
     }
 
-    /** SDL's controllers, polled on their own thread (SDL wants one thread); what they mean goes to the window's thread. */
+    /**
+     * The controllers' loop, which is also SDL's one thread ([SdlThread]): it pumps SDL's events (the controllers' and the HDR stream
+     * window's) and runs the SDL work other threads hand it. It pumps for an HDR stream window with or without SDL's controllers.
+     */
     private fun pollPads() {
-        if (!SdlController.initialize()) {
-            DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
-            return
-        }
-        DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
+        SdlThread.claim()
+        val controllers = SdlController.initialize()
+        if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
+        else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
         try {
             while (running) {
-                val now = SystemClock.uptimeMillis()
-                val events = SdlController.poll()
-                events.forEach(::logPad)
-                events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
-                // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
-                motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
-                val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
-                if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
+                SdlThread.drain()
+                if (controllers) {
+                    val now = SystemClock.uptimeMillis()
+                    val events = SdlController.poll()
+                    events.forEach(::logPad)
+                    events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                    // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
+                    motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
+                    val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
+                    if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
+                }
+                com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
                 Thread.sleep(PAD_POLL_MS)
             }
         } catch (_: InterruptedException) {
         } finally {
-            SdlController.close()
+            SdlThread.release()
+            if (controllers) SdlController.close()
         }
     }
 
@@ -326,10 +350,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         when (output) {
             is PadInput.Output.Added -> InputDevice.add(output.device)
             is PadInput.Output.Removed -> InputDevice.remove(output.id)
-            is PadInput.Output.Motion -> if (window.isFocused) shell.padMotion(output.event)
-            // Like Android, keys go to the focused window only; a stream's menu and Guide get them first, the pad's state reaches
-            // the PC through SDL
-            is PadInput.Output.Key -> if (window.isFocused) {
+            is PadInput.Output.Motion -> if (focused()) shell.padMotion(output.event)
+            // Like Android, keys go to the focused window only (the DELOS window, or an HDR stream's window); a stream's menu and Guide
+            // get them first, the pad's state reaches the PC through SDL
+            is PadInput.Output.Key -> if (focused()) {
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
             }
@@ -339,6 +363,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             }
         }
     }
+
+    private fun focused() = window.isFocused || shell.streams.active?.hdrStreamWindow?.focused == true
 
     private fun metaState(modifiers: Int): Int =
         (if (modifiers and InputEvent.SHIFT_DOWN_MASK != 0) KeyEvent.META_SHIFT_ON else 0) or

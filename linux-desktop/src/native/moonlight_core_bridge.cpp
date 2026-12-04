@@ -4,6 +4,7 @@
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
 #include "egl_dma_buf_renderer.h"
+#include "hdr_presenter_bridge.h"
 #include "sdl_video_renderer.h"
 #include "video_gl_frames.h"
 #include <SDL.h>
@@ -192,16 +193,21 @@ void finishCallback(JNIEnv* env) {
 }
 
 /**
- * A VA-API frame as it is: to Lee's EGL window when that presentation runs, else into a GPU slot the DELOS window's GL reads
- * (video_gl_frames.h). False sends it through the CPU instead.
+ * A VA-API frame as it is: to the HDR presenter's window during an HDR stream (hdr_presenter_bridge.h), to Lee's EGL window when
+ * that presentation runs, else into a GPU slot the DELOS window's GL reads (video_gl_frames.h). False sends it through the CPU instead.
  */
 bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) {
+    // A frame the HDR presenter does not take (it failed or stopped) goes to the DELOS window as an SDR stream's would
+    if (g_video_presentation == "hdr" && DelosHdr::submit(frame)) {
+        g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
     if (g_video_presentation == "egl") {
         if (!g_egl_direct_active.load(std::memory_order_acquire) || !DelosEglVideo::submit(frame)) return false;
         g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
-    if (g_video_presentation != "compose" || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
+    if ((g_video_presentation != "compose" && g_video_presentation != "hdr") || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
     uint64_t generation = 0;
     const int slot = DelosGlFrames::convert(frame, colorSpace, generation);
     if (slot < 0) return false;
@@ -277,6 +283,9 @@ void cbLogMessage(const char* format, ...) {
     }
 }
 void cbStatusUpdate(int status) { listenerVoid(g_status_update, status); }
+void cbSetHdrMode(bool enabled) {
+    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] host HDR mode %s\n", logTimestampMs(), g_session_id.c_str(), enabled ? "on" : "off");
+}
 void cbRumble(unsigned short controller, unsigned short low, unsigned short high) {
     if (g_listener == nullptr || g_rumble == nullptr) return;
     JNIEnv* env = callbackEnv();
@@ -588,7 +597,7 @@ CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .stageStarting = cbStageStarting, .stageComplete = cbStageComplete, .stageFailed = cbStageFailed,
     .connectionStarted = cbConnectionStarted, .connectionTerminated = cbConnectionTerminated,
     .logMessage = cbLogMessage,
-    .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .rumbleTriggers = cbRumbleTriggers,
+    .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .setHdrMode = cbSetHdrMode, .rumbleTriggers = cbRumbleTriggers,
     .setMotionEventState = cbSetMotionEventState, .setControllerLED = cbSetControllerLED, .setAdaptiveTriggers = cbSetAdaptiveTriggers,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
@@ -1014,7 +1023,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     g_video_presentation = presentation != nullptr ? presentation : (rendererChoice ? rendererChoice : "compose");
     g_egl_direct_active.store(false, std::memory_order_release);
     DelosGlFrames::enable();
-    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl") {
+    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl" &&
+        g_video_presentation != "hdr") {
         std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
         g_video_presentation = "compose";
     }

@@ -1,8 +1,12 @@
 Moonlight Qt (https://github.com/moonlight-stream/moonlight-qt)
 License: GPL-3.0-or-later. Copyright (C) the Moonlight Qt contributors.
-Use in DELOS Linux: no Moonlight Qt code or binary is bundled. The in-process
+Use in DELOS Linux: no Moonlight Qt binary is bundled. The in-process
 stream engine's VA-API surface export and EGL/DMA-BUF presentation
 (src/native/va_surface_export.cpp, src/native/egl_dma_buf_renderer.cpp) and its
 frame pacing (WindowFramePacer.kt) follow Moonlight Qt's public renderer and
-pacer architecture. DELOS is itself distributed under GPL-3.0-or-later; the
-license text is in licenses/delos.
+pacer architecture. The HDR presenter (src/native/hdr_presenter.cpp, built as
+libdelos-hdr.so) is a port of Moonlight Qt's Vulkan renderer
+(app/streaming/video/ffmpeg-renderers/plvk.cpp and plvk_c.c, GPL-3.0-or-later):
+its Vulkan device choice, swapchain, libplacebo frame mapping, HDR metadata and
+pacing. DELOS is itself distributed under GPL-3.0-or-later; the license text is
+in licenses/delos.

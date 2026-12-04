@@ -33,7 +33,7 @@ set_target_properties(delos-sdl-controller PROPERTIES
 
 set(MOONBRIDGE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core")
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
-    video_gl_frames.cpp va_surface_export.cpp
+    video_gl_frames.cpp va_surface_export.cpp hdr_presenter_bridge.cpp
     "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
 # Android's NDK headers bring NULL in through jni.h; glibc's do not, and controller_list.h (minisdl.c) uses it.
@@ -44,7 +44,8 @@ target_include_directories(delos-core-bridge PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/src"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/enet/include")
-target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL PkgConfig::GLX)
+target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL PkgConfig::GLX
+    ${CMAKE_DL_LIBS})
 target_link_options(delos-core-bridge PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-core-bridge PROPERTIES
     CXX_VISIBILITY_PRESET hidden
@@ -75,3 +76,27 @@ target_link_libraries(delos-trailer-smoke PRIVATE PkgConfig::FFMPEG_TRAILER)
 add_executable(delos-sdl-video-smoke sdl_video_renderer_smoke.cpp sdl_video_renderer.cpp)
 target_compile_features(delos-sdl-video-smoke PRIVATE cxx_std_17)
 target_link_libraries(delos-sdl-video-smoke PRIVATE PkgConfig::SDL2)
+
+# The HDR presenter (DELOS-STREAM/DELOS-linux#7): a Vulkan stream window drawn by libplacebo, after Moonlight Qt's plvk.cpp. A library
+# of its own that the stream bridge opens at run time: a computer without libplacebo or a Vulkan loader loses HDR and nothing else.
+option(DELOS_HDR "Build the HDR presenter (libdelos-hdr: Vulkan and libplacebo)" ON)
+if(DELOS_HDR)
+    pkg_check_modules(PLACEBO REQUIRED IMPORTED_TARGET libplacebo vulkan)
+    pkg_check_modules(FFMPEG_HDR REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libdrm)
+    add_library(delos-hdr SHARED hdr_presenter.cpp hdr_presenter_libav.c)
+    target_compile_features(delos-hdr PRIVATE c_std_11 cxx_std_17)
+    target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 ${CMAKE_DL_LIBS})
+    target_link_options(delos-hdr PRIVATE -Wl,--no-undefined)
+    set_target_properties(delos-hdr PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        BUILD_RPATH "$ORIGIN"
+        INSTALL_RPATH "$ORIGIN"
+        BUILD_WITH_INSTALL_RPATH TRUE)
+
+    # The presenter's smoke program: delos-hdr-smoke [--window]. Not part of the user package.
+    add_executable(delos-hdr-smoke hdr_presenter_smoke.cpp)
+    target_compile_features(delos-hdr-smoke PRIVATE cxx_std_17)
+    target_link_libraries(delos-hdr-smoke PRIVATE delos-hdr PkgConfig::FFMPEG_HDR)
+    set_target_properties(delos-hdr-smoke PROPERTIES BUILD_RPATH "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+endif()

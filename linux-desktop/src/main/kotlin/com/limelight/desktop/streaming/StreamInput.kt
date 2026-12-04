@@ -173,7 +173,8 @@ internal class StreamInput(
         syncPad()
     }
 
-    private fun focusLost() {
+    /** Every key and button the PC holds is let go (the window lost the focus, or the HDR stream window took it). */
+    fun focusLost() {
         releaseAll()
         combos.reset()
     }
