@@ -97,29 +97,50 @@ object SdlController {
         initialized = false
     }
 
-    /** Low and high motor strengths use SDL's 0–65535 range. */
-    fun rumble(low: Int, high: Int, milliseconds: Int): Boolean =
-        initialized && runCatching { nativeRumble(low, high, milliseconds) }.getOrDefault(false)
-    fun rumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean =
-        initialized && runCatching { nativeRumbleTriggers(left, right, milliseconds) }.getOrDefault(false)
+    /**
+     * The PC's rumble for its controller [number] goes to the pads it knows by that number (before a stream numbers the pads: the
+     * first one). Low and high motor strengths use SDL's 0–65535 range.
+     */
+    fun rumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean =
+        initialized && runCatching { nativeRumble(number, low, high, milliseconds) }.getOrDefault(false)
+    fun rumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean =
+        initialized && runCatching { nativeRumbleTriggers(number, left, right, milliseconds) }.getOrDefault(false)
 
-    /** Enables forwarding the primary mapped pad's full state to Moonlight during an active stream. */
-    fun setStreamingForwarding(enabled: Boolean, sessionId: String = "") {
-        if (initialized) runCatching { nativeSetStreamingForwarding(enabled, sessionId) }
+    /**
+     * Forwards the pads' full state to Moonlight during an active stream, each under its own controller number as Android's
+     * ControllerHandler numbers them: with [multiController] each pad takes the lowest free number on its first input and the pads
+     * attached at the start count as present; without it every pad is player 1.
+     */
+    fun setStreamingForwarding(enabled: Boolean, sessionId: String = "", multiController: Boolean = true) {
+        if (initialized) runCatching { nativeSetStreamingForwarding(enabled, sessionId, multiController) }
     }
 
     /**
-     * The pad's part of a forwarded stream: [held] while DELOS's stream menu owns the pad (the PC sees it at rest), [guide] while a
-     * held Guide button is Guide on the PC (GuideTapHold: a tap opens the menu and never reaches the PC).
+     * The pads' part of a forwarded stream: [held] while DELOS's stream menu owns them (the PC sees them at rest), [guide] while a
+     * held Guide button of the pad [guideInstance] (SDL's instance id) is Guide on the PC (GuideTapHold: a tap opens the menu and
+     * never reaches the PC).
      */
-    fun setStreamInput(held: Boolean, guide: Boolean) {
-        if (initialized) runCatching { nativeSetStreamInput(held, guide) }
+    fun setStreamInput(held: Boolean, guide: Boolean, guideInstance: Int) {
+        if (initialized) runCatching { nativeSetStreamInput(held, guide, guideInstance) }
     }
+
+    /** The launch's gamepad mask (DelosStreamActivity): a bit for each of [attached] pads, only player 1 without multi-controller. */
+    fun attachedGamepadMask(attached: Int, multiController: Boolean): Int =
+        if (!multiController) 1 else (0 until minOf(attached, MAX_GAMEPADS)).fold(0) { mask, i -> mask or (1 shl i) }
+
+    /** Moonlight's controller numbers, limited by the bits of its active gamepad mask. */
+    const val MAX_GAMEPADS = 16
 
     internal fun mappingSmoke(): IntArray {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         check(libraryLoaded) { "The bundled/native SDL controller bridge could not be loaded" }
         return nativeMappingSmoke()
+    }
+
+    /** The native controller numbering run through a scripted stream (see sdl_controller.cpp); null without the native bridge. */
+    internal fun numberingSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeNumberingSmoke() else null
     }
 
     /**
@@ -161,12 +182,13 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeControllerName(instance: Int): String
-    private external fun nativeRumble(low: Int, high: Int, milliseconds: Int): Boolean
-    private external fun nativeRumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean
+    private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
+    private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
-    private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String)
-    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean)
+    private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
+    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeMappingSmoke(): IntArray
+    private external fun nativeNumberingSmoke(): IntArray
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

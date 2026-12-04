@@ -399,18 +399,18 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
             return presentVideoFrame(slot, frameWidth, frameHeight, frameNumber, pts, hdr, colorSpace, fullRange);
         },
         [](const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) { return submitHardwareFrame(frame, frameNumber, pts, colorSpace); });
+    const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC"
+        : ((format & VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : "unknown"));
     if (!g_video_decoder->open(format, width, height, g_prefer_hardware_decoder, g_preferred_hardware_api)) {
-        const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : ((format & VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "unknown");
-        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s size=%dx%d hardware-requested=%s\n",
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialization failed: codec=%s format=0x%x size=%dx%d hardware-requested=%s\n",
                      logTimestampMs(), g_session_id.c_str(),
-                     codec, width, height, g_prefer_hardware_decoder ? "yes" : "no");
+                     codec, format, width, height, g_prefer_hardware_decoder ? "yes" : "no");
         g_video_decoder.reset();
         return -1;
     }
-    const char* codec = (format & VIDEO_FORMAT_MASK_H264) != 0 ? "H.264" : "HEVC";
-    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialized: codec=%s size=%dx%d fps=%d %s\n",
+    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] FFmpeg decoder initialized: codec=%s format=0x%x size=%dx%d fps=%d %s\n",
                  logTimestampMs(), g_session_id.c_str(),
-                 codec, width, height, rate, g_video_decoder->backendName().c_str());
+                 codec, format, width, height, rate, g_video_decoder->backendName().c_str());
     reportDecoderStatusIfChanged();
     return 0;
 }
@@ -672,6 +672,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeStageName(JNIEnv*
 }
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeClockMillis(JNIEnv*, jobject) { return static_cast<jlong>(LiGetMillis()); }
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCanDecode(JNIEnv*, jobject, jint format) {
+    return FfmpegVideoDecoder::canDecode(format) ? JNI_TRUE : JNI_FALSE;
+}
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeLaunchQueryParameters(JNIEnv* env, jobject) {
     const char* query = LiGetLaunchUrlQueryParameters();

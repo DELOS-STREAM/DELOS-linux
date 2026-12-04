@@ -28,12 +28,15 @@ class NativeStreamTest {
             audioConfiguration = MoonBridge.AudioConfiguration(6, 0x3f)
             playHostAudio = true
             useVirtualDisplay = true
+            multiController = true
         }
-        val request = NativeStream.streamRequest(prefs)
+        val request = NativeStream.streamRequest(prefs, attachedPads = 2)
         assertEquals(listOf(1280, 800, 90, 35_000, 6, 0x3f), listOf(request.width, request.height, request.framesPerSecond,
             request.bitrateKbps, request.audioChannels, request.audioChannelMask))
         assertTrue(request.localAudio)
         assertTrue(request.virtualDisplay)
+        // Both attached pads are present for the PC from the launch, with multi-controller (Android's default)
+        assertEquals(0b11, request.controllerMask)
     }
 
     @Test fun hevcIsOfferedUnlessH264IsForced() {
@@ -46,6 +49,23 @@ class NativeStreamTest {
         assertEquals(NativeMoonlightConnection.VIDEO_FORMAT_H264, NativeStream.supportedVideoFormats(prefs))
         assertEquals("HEVC", NativeStream.codecName(NativeMoonlightConnection.VIDEO_FORMAT_H265))
         assertEquals("H.264", NativeStream.codecName(NativeMoonlightConnection.VIDEO_FORMAT_H264))
+    }
+
+    @Test fun av1IsOfferedOnlyWhenForcedAndDecodableAndHdrFallsBackToSdrWithAWarning() {
+        val prefs = PreferenceConfiguration().apply { videoFormat = PreferenceConfiguration.FormatOption.FORCE_AV1 }
+        val h264AndHevc = MoonBridge.VIDEO_FORMAT_H264 or MoonBridge.VIDEO_FORMAT_H265
+        assertEquals(h264AndHevc or MoonBridge.VIDEO_FORMAT_AV1_MAIN8, NativeStream.supportedVideoFormats(prefs, av1Decodable = true))
+        assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, av1Decodable = false))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_no_av1_decoder), NativeStream.startWarnings(prefs, av1Decodable = false))
+        assertEquals(emptyList<Int>(), NativeStream.startWarnings(prefs, av1Decodable = true))
+        // AV1 is not offered unless forced (Android's findAv1Decoder)
+        prefs.videoFormat = PreferenceConfiguration.FormatOption.AUTO
+        assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, av1Decodable = true))
+        // HDR: the window cannot show it, so no 10-bit format is offered and the player is told
+        prefs.enableHdr = true
+        assertEquals(h264AndHevc, NativeStream.supportedVideoFormats(prefs, av1Decodable = true))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_display_no_hdr10), NativeStream.startWarnings(prefs, av1Decodable = false))
+        assertEquals("AV1", NativeStream.codecName(MoonBridge.VIDEO_FORMAT_AV1_MAIN8))
     }
 
     @Test fun theStatisticsAreRatesOfTheLastWindow() {

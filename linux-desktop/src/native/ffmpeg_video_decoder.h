@@ -21,7 +21,7 @@ struct FfmpegVideoSurface {
     int chromaRowBytes = 0;
 };
 
-/** H.264/HEVC decode with runtime-discovered VA-API and an automatic software fallback. */
+/** H.264/HEVC/AV1 decode with runtime-discovered VA-API and an automatic software fallback. */
 class FfmpegVideoDecoder {
 public:
     struct Impl;
@@ -52,6 +52,9 @@ public:
     ~FfmpegVideoDecoder();
     FfmpegVideoDecoder(const FfmpegVideoDecoder&) = delete;
     FfmpegVideoDecoder& operator=(const FfmpegVideoDecoder&) = delete;
+
+    /** Whether this machine decodes Moonlight's [moonlightVideoFormat] at all: in software, or AV1 on a GPU that has it. */
+    static bool canDecode(int moonlightVideoFormat);
 
     bool open(int moonlightVideoFormat, int width, int height, bool preferHardware = true,
               const std::string& preferredHardwareApi = {});

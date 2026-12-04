@@ -2,6 +2,7 @@
 package com.limelight.desktop.nativeapi
 
 import com.limelight.binding.video.FrameTimes
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.binding.video.LatencyStages
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
@@ -143,8 +144,9 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
         check(!cleanupRequested) { "Video renderer has already been cleaned up" }
-        require(format == NativeMoonlightConnection.VIDEO_FORMAT_H264 ||
-            format and 0x0f00 != 0) { "Linux FFmpeg renderer supports H.264 and HEVC" }
+        require(format and (MoonBridge.VIDEO_FORMAT_MASK_H264 or MoonBridge.VIDEO_FORMAT_MASK_H265 or MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0) {
+            "Linux FFmpeg renderer supports H.264, HEVC and AV1"
+        }
         require(width > 0 && height > 0 && frameRate > 0)
         streamWidth = width
         streamHeight = height

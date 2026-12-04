@@ -13,7 +13,6 @@
 #include <vector>
 
 namespace {
-std::vector<SDL_GameController*> controllers;
 // What nativePoll hands to Kotlin: records of four ints (kind, SDL instance id, two values), in event order.
 std::vector<jint> pendingEvents;
 constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
@@ -27,16 +26,16 @@ constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
 constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
 // How many joystick button and hat changes go to Kotlin's diagnostic log after SDL starts.
 constexpr int JOYSTICK_RECORDS = 64;
+// Moonlight's controller numbers: limited by the bits of the active gamepad mask (ControllerHandler.MAX_GAMEPADS).
+constexpr short MAX_GAMEPADS = 16;
 int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
-// DELOS's stream menu owns the pad: the PC sees it at rest until the menu closes.
+// DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
-// Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: GuideTapHold on the Kotlin side).
+// Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: GuideTapHold on the Kotlin side), on the pad it came from.
 bool guideDown = false;
+SDL_JoystickID guideInstance = -1;
 std::mutex sdlMutex;
-bool previousControllerStateValid = false;
-SDL_JoystickID registeredControllerInstance = -1;
-SDL_JoystickID lastArrivalAttemptInstance = -1;
 std::string streamSessionId = "unassigned";
 uint64_t capturedControllerEvents = 0;
 uint64_t capturedButtonChanges = 0;
@@ -49,7 +48,6 @@ uint64_t controllerArrivalAttempts = 0;
 uint64_t controllerArrivalAccepted = 0;
 int lastInputReturnCode = 0;
 int lastArrivalReturnCode = 0;
-std::chrono::steady_clock::time_point lastArrivalAttemptAt{};
 auto controllerDiagnosticsAt = std::chrono::steady_clock::now();
 
 struct ControllerState {
@@ -67,26 +65,109 @@ struct ControllerState {
     }
     bool operator!=(const ControllerState& other) const { return !(*this == other); }
 };
-ControllerState previousControllerState{};
+
+// One SDL game controller and what the PC knows of it (Android's ControllerHandler context of an input device).
+struct Pad {
+    SDL_GameController* controller = nullptr;
+    SDL_JoystickID instance = -1;
+    // The pad has its controller number (it sent input during the stream), and whether it holds that number in currentControllers
+    bool assigned = false;
+    bool reserved = false;
+    short number = 0;
+    // The PC was told of it (its arrival was queued), and when that was last tried
+    bool announced = false;
+    int lastArrivalResult = 0;
+    std::chrono::steady_clock::time_point lastArrivalAttemptAt{};
+    ControllerState previous{};
+    bool previousValid = false;
+};
+std::vector<Pad> pads;
+
+// ControllerHandler's numbering: each pad takes the lowest free number on its first input while multi-controller is on, else
+// every pad is controller 0; the pads attached when the stream started count as present until one of them takes their number.
+bool multiController = true;
+uint16_t currentControllers = 0;
+uint16_t initialControllers = 0;
 
 void pushEvent(jint kind, SDL_JoystickID instance, jint first, jint second) {
     pendingEvents.insert(pendingEvents.end(), {kind, static_cast<jint>(instance), first, second});
+}
+
+/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off. */
+uint16_t activeControllerMask() {
+    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers) : 1;
+}
+
+/** ControllerHandler.getAttachedControllerMask: a bit for each of [count] pads, from player 1. */
+uint16_t attachedControllerMask(int count) {
+    uint16_t mask = 0;
+    for (int i = 0; i < std::min<int>(count, MAX_GAMEPADS); ++i) mask |= static_cast<uint16_t>(1 << i);
+    return mask;
+}
+
+/** ControllerHandler.assignControllerNumberIfNeeded: the lowest free number (all 16 taken: 0 without a reservation). */
+void assignControllerNumber(Pad& pad) {
+    if (pad.assigned) return;
+    pad.number = 0;
+    if (multiController) {
+        for (short i = 0; i < MAX_GAMEPADS; ++i) {
+            if ((currentControllers & (1 << i)) == 0) {
+                currentControllers |= static_cast<uint16_t>(1 << i);
+                initialControllers &= static_cast<uint16_t>(~(1 << i));
+                pad.number = i;
+                pad.reserved = true;
+                break;
+            }
+        }
+    }
+    pad.assigned = true;
+}
+
+/** ControllerHandler.releaseControllerNumber's reservation part: the number is free again (the caller sends the pad's rest). */
+void releaseControllerNumber(Pad& pad) {
+    if (pad.reserved) currentControllers &= static_cast<uint16_t>(~(1 << pad.number));
+    pad.reserved = false;
+}
+
+/** A stream starts or ends: no pad has a number yet, and those attached now are present for the PC from the start. */
+void resetNumbering(bool multi, int attached) {
+    multiController = multi;
+    currentControllers = 0;
+    initialControllers = attachedControllerMask(attached);
+    for (Pad& pad : pads) {
+        pad.assigned = pad.reserved = pad.announced = pad.previousValid = false;
+        pad.number = 0;
+        pad.lastArrivalResult = 0;
+    }
+}
+
+SDL_JoystickID instanceOf(SDL_GameController* controller) {
+    return SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
 }
 
 void openControllers() {
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
         if (!SDL_IsGameController(i)) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
-        const bool alreadyOpen = std::any_of(controllers.begin(), controllers.end(), [instance](SDL_GameController* c) {
-            return SDL_GameControllerGetAttached(c) && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)) == instance;
+        const bool alreadyOpen = std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
+            return SDL_GameControllerGetAttached(pad.controller) && pad.instance == instance;
         });
         if (!alreadyOpen) {
             if (SDL_GameController* controller = SDL_GameControllerOpen(i)) {
-                controllers.push_back(controller);
+                Pad pad;
+                pad.controller = controller;
+                pad.instance = instance;
+                pads.push_back(pad);
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
             }
         }
     }
+}
+
+int attachedCount() {
+    return static_cast<int>(std::count_if(pads.begin(), pads.end(), [](const Pad& pad) {
+        return SDL_GameControllerGetAttached(pad.controller) == SDL_TRUE;
+    }));
 }
 
 uint32_t buttonFlag(Uint8 button) {
@@ -168,55 +249,51 @@ Uint8 triggerAxis(SDL_GameController* controller, SDL_GameControllerAxis axis) {
     return normalizeTrigger(SDL_GameControllerGetAxis(controller, axis));
 }
 
-ControllerState readPrimaryController() {
+ControllerState readController(SDL_GameController* controller) {
     ControllerState state{};
-    for (SDL_GameController* controller : controllers) {
-        if (!SDL_GameControllerGetAttached(controller)) continue;
-        for (Uint8 button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button) {
-            state.buttons |= mapButtonState(button, pressed(controller, static_cast<SDL_GameControllerButton>(button)));
-        }
-        state.leftTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-        state.rightTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
-        state.leftX = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
-        state.leftY = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTY, true);
-        state.rightX = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX);
-        state.rightY = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY, true);
-        break; // Moonlight's primary-controller API maps the first SDL pad to controller zero.
+    for (Uint8 button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button) {
+        state.buttons |= mapButtonState(button, pressed(controller, static_cast<SDL_GameControllerButton>(button)));
     }
+    state.leftTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    state.rightTrigger = triggerAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    state.leftX = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
+    state.leftY = stickAxis(controller, SDL_CONTROLLER_AXIS_LEFTY, true);
+    state.rightX = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX);
+    state.rightY = stickAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY, true);
     return state;
 }
 
-/** What the PC is sent of the primary pad: at rest while the stream menu holds it, Guide only as DELOS decided it. */
-ControllerState forwardedState() {
+/** What the PC is sent of [state] (a pad's own): at rest while the stream menu holds the pads, Guide only as DELOS decided it. */
+ControllerState forwardedState(ControllerState state, SDL_JoystickID instance) {
     if (streamHeld) return ControllerState{};
-    ControllerState state = readPrimaryController();
     state.buttons &= ~static_cast<int>(SPECIAL_FLAG);
-    if (guideDown) state.buttons |= SPECIAL_FLAG;
+    if (guideDown && instance == guideInstance) state.buttons |= SPECIAL_FLAG;
     return state;
 }
 
-int sendControllerState(const ControllerState& state, uint16_t activeMask = 0x0001) {
+int sendControllerState(short number, const ControllerState& state) {
+    const uint16_t activeMask = activeControllerMask();
     ++forwardedControllerEvents;
-    lastInputReturnCode = LiSendMultiControllerEvent(0, activeMask, state.buttons,
+    lastInputReturnCode = LiSendMultiControllerEvent(number, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     if (lastInputReturnCode == 0) ++acceptedControllerEvents;
     else {
         ++failedControllerEvents;
-        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=0 activeMask=0x%04x result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
+        std::fprintf(stderr, "[DELOS input ts=%lld session=%s] LiSendMultiControllerEvent failed: controller=%d activeMask=0x%04x result=%d buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d\n",
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
-            streamSessionId.c_str(), static_cast<unsigned>(activeMask), lastInputReturnCode, state.buttons, state.leftTrigger, state.rightTrigger,
-            state.leftX, state.leftY, state.rightX, state.rightY);
+            streamSessionId.c_str(), number, static_cast<unsigned>(activeMask), lastInputReturnCode, state.buttons, state.leftTrigger,
+            state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     }
     return lastInputReturnCode;
 }
 
-void recordCapturedState(const ControllerState& state) {
+void recordCapturedState(const Pad& pad, const ControllerState& state) {
     ++capturedControllerEvents;
-    if (!previousControllerStateValid || state.buttons != previousControllerState.buttons) ++capturedButtonChanges;
-    if (!previousControllerStateValid || state.leftX != previousControllerState.leftX || state.leftY != previousControllerState.leftY ||
-        state.rightX != previousControllerState.rightX || state.rightY != previousControllerState.rightY) ++capturedAxisChanges;
-    if (!previousControllerStateValid || state.leftTrigger != previousControllerState.leftTrigger ||
-        state.rightTrigger != previousControllerState.rightTrigger) ++capturedTriggerChanges;
+    const ControllerState& previous = pad.previous;
+    if (!pad.previousValid || state.buttons != previous.buttons) ++capturedButtonChanges;
+    if (!pad.previousValid || state.leftX != previous.leftX || state.leftY != previous.leftY ||
+        state.rightX != previous.rightX || state.rightY != previous.rightY) ++capturedAxisChanges;
+    if (!pad.previousValid || state.leftTrigger != previous.leftTrigger || state.rightTrigger != previous.rightTrigger) ++capturedTriggerChanges;
 }
 
 uint32_t supportedButtons(SDL_GameController* controller) {
@@ -226,70 +303,112 @@ uint32_t supportedButtons(SDL_GameController* controller) {
     return flags;
 }
 
-void announcePrimaryControllerIfNeeded() {
-    if (!streamForwarding || controllers.empty()) return;
-    SDL_GameController* controller = controllers.front();
-    if (!SDL_GameControllerGetAttached(controller)) return;
-    const SDL_JoystickID instance = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
-    if (instance == registeredControllerInstance) return;
+/** Tells the PC of [pad] under its number (InputDeviceContext.sendControllerArrival); a refused arrival is tried again after 1 s. */
+void announce(Pad& pad) {
+    if (pad.announced) return;
     const auto now = std::chrono::steady_clock::now();
-    if (lastArrivalReturnCode != 0 && instance == lastArrivalAttemptInstance && now - lastArrivalAttemptAt < std::chrono::seconds(1)) return;
-    lastArrivalAttemptInstance = instance;
-    lastArrivalAttemptAt = now;
-
+    if (pad.lastArrivalResult != 0 && now - pad.lastArrivalAttemptAt < std::chrono::seconds(1)) return;
+    pad.lastArrivalAttemptAt = now;
+    SDL_GameController* controller = pad.controller;
     uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS;
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
 #endif
     const uint32_t flags = supportedButtons(controller);
+    const uint16_t activeMask = activeControllerMask();
     ++controllerArrivalAttempts;
     const uint8_t type = moonlightControllerType(SDL_GameControllerGetType(controller));
-    lastArrivalReturnCode = LiSendControllerArrivalEvent(0, 0x0001, type, flags, capabilities);
-    if (lastArrivalReturnCode == 0) {
+    pad.lastArrivalResult = lastArrivalReturnCode = LiSendControllerArrivalEvent(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
+    if (pad.lastArrivalResult == 0) {
         ++controllerArrivalAccepted;
-        registeredControllerInstance = instance;
-        previousControllerStateValid = false;
+        pad.announced = true;
+        pad.previousValid = false;
     }
     const char* name = SDL_GameControllerName(controller);
-    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=0 type=%s activeMask=0x0001 supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
+    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=%d type=%s activeMask=0x%04x supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
         streamSessionId.c_str(), name != nullptr ? name : "unknown", SDL_GameControllerGetVendor(controller),
-        SDL_GameControllerGetProduct(controller), static_cast<int>(instance), moonlightControllerTypeName(type), flags, capabilities, lastArrivalReturnCode);
+        SDL_GameControllerGetProduct(controller), static_cast<int>(pad.instance), pad.number, moonlightControllerTypeName(type),
+        static_cast<unsigned>(activeMask), flags, capabilities, pad.lastArrivalResult);
+}
+
+/**
+ * Forwards every attached pad: a pad gets its number on its first input (a button, a stick out of its dead zone or a trigger),
+ * is announced, and from then on each change of its state goes to the PC under its number.
+ */
+void forwardPads() {
+    for (Pad& pad : pads) {
+        if (!SDL_GameControllerGetAttached(pad.controller)) continue;
+        const ControllerState own = readController(pad.controller);
+        if (!pad.assigned) {
+            if (own == ControllerState{}) continue;
+            assignControllerNumber(pad);
+            std::fprintf(stderr, "[DELOS input session=%s] SDL instance %d assigned as controller %d, active mask 0x%04x\n",
+                streamSessionId.c_str(), static_cast<int>(pad.instance), pad.number, static_cast<unsigned>(activeControllerMask()));
+        }
+        announce(pad);
+        if (!pad.announced) continue;
+        const ControllerState current = forwardedState(own, pad.instance);
+        if (pad.previousValid && current == pad.previous) continue;
+        recordCapturedState(pad, current);
+        sendControllerState(pad.number, current);
+        pad.previous = current;
+        pad.previousValid = true;
+    }
+}
+
+/** Every pad the PC knows goes to rest (the stream ends). */
+void releaseForwardedPads() {
+    for (Pad& pad : pads) {
+        if (pad.announced && pad.previousValid) sendControllerState(pad.number, ControllerState{});
+        pad.previousValid = false;
+    }
+}
+
+void stopRumble() {
+    for (const Pad& pad : pads) {
+        SDL_GameControllerRumble(pad.controller, 0, 0, 0);
+        SDL_GameControllerRumbleTriggers(pad.controller, 0, 0, 0);
+    }
 }
 
 void logControllerDiagnosticsIfDue() {
     const auto now = std::chrono::steady_clock::now();
     if (!streamForwarding || now - controllerDiagnosticsAt < std::chrono::seconds(5)) return;
     controllerDiagnosticsAt = now;
-    const ControllerState state = readPrimaryController();
+    std::string numbers;
+    for (const Pad& pad : pads) {
+        if (!pad.assigned) continue;
+        if (!numbers.empty()) numbers += ",";
+        numbers += std::to_string(pad.instance) + ":" + std::to_string(pad.number);
+    }
     const auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller counters capturedStateChanges=%llu buttonChanges=%llu axisChanges=%llu triggerChanges=%llu forwardedPackets=%llu apiAccepted=%llu apiFailures=%llu arrivalAttempts=%llu arrivalApiAccepted=%llu lastInputResult=%d lastArrivalResult=%d controllerIndex=0 activeMask=0x0001 buttons=0x%x triggers=%u/%u sticks=%d,%d/%d,%d attached=%zu\n",
+    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller counters capturedStateChanges=%llu buttonChanges=%llu axisChanges=%llu triggerChanges=%llu forwardedPackets=%llu apiAccepted=%llu apiFailures=%llu arrivalAttempts=%llu arrivalApiAccepted=%llu lastInputResult=%d lastArrivalResult=%d activeMask=0x%04x controllers(instance:number)=%s attached=%d\n",
         static_cast<long long>(timestamp), streamSessionId.c_str(), static_cast<unsigned long long>(capturedControllerEvents),
         static_cast<unsigned long long>(capturedButtonChanges), static_cast<unsigned long long>(capturedAxisChanges),
         static_cast<unsigned long long>(capturedTriggerChanges),
         static_cast<unsigned long long>(forwardedControllerEvents), static_cast<unsigned long long>(acceptedControllerEvents),
         static_cast<unsigned long long>(failedControllerEvents), static_cast<unsigned long long>(controllerArrivalAttempts),
         static_cast<unsigned long long>(controllerArrivalAccepted), lastInputReturnCode, lastArrivalReturnCode,
-        state.buttons, state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY,
-        static_cast<size_t>(std::count_if(controllers.begin(), controllers.end(), [](SDL_GameController* c) { return SDL_GameControllerGetAttached(c); })));
+        static_cast<unsigned>(activeControllerMask()), numbers.empty() ? "none" : numbers.c_str(), attachedCount());
 }
 
 void closeController(SDL_JoystickID which) {
-    for (auto it = controllers.begin(); it != controllers.end();) {
-        SDL_GameController* controller = *it;
-        if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == which) {
-            // The host must see the pad's last state as released and the pad gone (mask 0).
-            if (streamForwarding && which == registeredControllerInstance) {
+    for (auto it = pads.begin(); it != pads.end();) {
+        if (it->instance == which) {
+            // ControllerHandler.releaseControllerNumber: the number is freed first, then the pad's rest goes with the new mask,
+            // so the PC removes the pad
+            releaseControllerNumber(*it);
+            if (streamForwarding && it->announced) {
                 const ControllerState released{};
-                recordCapturedState(released);
-                sendControllerState(released, 0);
-                previousControllerStateValid = false;
-                registeredControllerInstance = -1;
+                recordCapturedState(*it, released);
+                sendControllerState(it->number, released);
             }
-            SDL_GameControllerClose(controller);
+            if (guideInstance == which) guideInstance = -1;
+            SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
-            it = controllers.erase(it);
+            it = pads.erase(it);
         } else ++it;
     }
 }
@@ -345,24 +464,16 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     // SDL emits axis-motion events only when the value changes. Sample the
     // controller state every poll so a held stick keeps repeating (the
     // repeat itself is timed on the Kotlin side).
-    for (SDL_GameController* controller : controllers) {
-        if (!SDL_GameControllerGetAttached(controller)) continue;
-        const SDL_JoystickID instance = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
-        pushEvent(EVENT_STICK, instance, SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX),
-            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY));
-        pushEvent(EVENT_TRIGGERS, instance, SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
-            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+    for (const Pad& pad : pads) {
+        if (!SDL_GameControllerGetAttached(pad.controller)) continue;
+        pushEvent(EVENT_STICK, pad.instance, SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_LEFTX),
+            SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_LEFTY));
+        pushEvent(EVENT_TRIGGERS, pad.instance, SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
+            SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
     }
 
     if (streamForwarding) {
-        announcePrimaryControllerIfNeeded();
-        const ControllerState current = forwardedState();
-        if (registeredControllerInstance != -1 && !controllers.empty() && (!previousControllerStateValid || current != previousControllerState)) {
-            recordCapturedState(current);
-            sendControllerState(current);
-            previousControllerState = current;
-            previousControllerStateValid = true;
-        }
+        forwardPads();
         logControllerDiagnosticsIfDue();
     }
     jintArray result = env->NewIntArray(static_cast<jsize>(pendingEvents.size()));
@@ -374,43 +485,50 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeControllerName(JNIEnv* env, jobject, jint instance) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    for (SDL_GameController* controller : controllers) {
-        if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) != instance) continue;
-        const char* name = SDL_GameControllerName(controller);
+    for (const Pad& pad : pads) {
+        if (pad.instance != instance) continue;
+        const char* name = SDL_GameControllerName(pad.controller);
         return env->NewStringUTF(name != nullptr ? name : "");
     }
     return env->NewStringUTF("");
 }
 
+// The PC's rumble for controller [number] goes to the pads it knows by that number (ControllerHandler.handleRumble); before a
+// stream numbers them, to the first pad.
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeRumble(JNIEnv*, jobject, jint low, jint high, jint milliseconds) {
+Java_com_limelight_desktop_input_SdlController_nativeRumble(JNIEnv*, jobject, jint number, jint low, jint high, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    if (controllers.empty()) return JNI_FALSE;
-    return SDL_GameControllerRumble(controllers.front(), static_cast<Uint16>(std::clamp(low, 0, 65535)),
-                                    static_cast<Uint16>(std::clamp(high, 0, 65535)),
-                                    static_cast<Uint32>(std::max(milliseconds, 0))) == 0 ? JNI_TRUE : JNI_FALSE;
+    bool rumbled = false;
+    for (const Pad& pad : pads) {
+        if (!(pad.assigned ? pad.number == number : (!streamForwarding && &pad == &pads.front()))) continue;
+        rumbled |= SDL_GameControllerRumble(pad.controller, static_cast<Uint16>(std::clamp(low, 0, 65535)),
+            static_cast<Uint16>(std::clamp(high, 0, 65535)), static_cast<Uint32>(std::max(milliseconds, 0))) == 0;
+    }
+    return rumbled ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeRumbleTriggers(JNIEnv*, jobject, jint left, jint right, jint milliseconds) {
+Java_com_limelight_desktop_input_SdlController_nativeRumbleTriggers(JNIEnv*, jobject, jint number, jint left, jint right, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    if (controllers.empty()) return JNI_FALSE;
-    return SDL_GameControllerRumbleTriggers(controllers.front(), static_cast<Uint16>(std::clamp(left, 0, 65535)),
-        static_cast<Uint16>(std::clamp(right, 0, 65535)), static_cast<Uint32>(std::max(milliseconds, 0))) == 0
-        ? JNI_TRUE : JNI_FALSE;
+    bool rumbled = false;
+    for (const Pad& pad : pads) {
+        if (!(pad.assigned ? pad.number == number : (!streamForwarding && &pad == &pads.front()))) continue;
+        rumbled |= SDL_GameControllerRumbleTriggers(pad.controller, static_cast<Uint16>(std::clamp(left, 0, 65535)),
+            static_cast<Uint16>(std::clamp(right, 0, 65535)), static_cast<Uint32>(std::max(milliseconds, 0))) == 0;
+    }
+    return rumbled ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeControllerCount(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     openControllers();
-    return static_cast<jint>(std::count_if(controllers.begin(), controllers.end(), [](SDL_GameController* c) {
-        return SDL_GameControllerGetAttached(c) == SDL_TRUE;
-    }));
+    return static_cast<jint>(attachedCount());
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIEnv* env, jobject, jboolean enabled, jstring sessionId) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIEnv* env, jobject, jboolean enabled, jstring sessionId,
+                                                                             jboolean multi) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     const bool shouldForward = enabled == JNI_TRUE;
     if (shouldForward && sessionId != nullptr) {
@@ -420,36 +538,22 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
             env->ReleaseStringUTFChars(sessionId, utf);
         }
     }
-    if (streamForwarding && !shouldForward && previousControllerStateValid) {
-        sendControllerState(ControllerState{}); // Release held remote buttons and axes before teardown.
-    }
-    if (!shouldForward && !controllers.empty()) {
-        SDL_GameControllerRumble(controllers.front(), 0, 0, 0);
-        SDL_GameControllerRumbleTriggers(controllers.front(), 0, 0, 0);
-    }
+    if (streamForwarding && !shouldForward) releaseForwardedPads(); // Release held remote buttons and axes before teardown.
+    if (!shouldForward) stopRumble();
     streamForwarding = shouldForward;
-    previousControllerStateValid = false;
     streamHeld = false;
     guideDown = false;
+    guideInstance = -1;
+    resetNumbering(multi == JNI_TRUE, attachedCount());
     if (shouldForward) {
         capturedControllerEvents = capturedButtonChanges = capturedAxisChanges = capturedTriggerChanges = 0;
         forwardedControllerEvents = acceptedControllerEvents = failedControllerEvents = 0;
         controllerArrivalAttempts = controllerArrivalAccepted = 0;
         lastInputReturnCode = lastArrivalReturnCode = 0;
-        registeredControllerInstance = -1;
-        lastArrivalAttemptInstance = -1;
         controllerDiagnosticsAt = std::chrono::steady_clock::now();
-        std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding enabled; SDL primary controller maps to Moonlight index 0, active mask 0x0001\n", streamSessionId.c_str());
-        announcePrimaryControllerIfNeeded();
-        if (registeredControllerInstance != -1) {
-            const ControllerState initial = forwardedState();
-            recordCapturedState(initial);
-            sendControllerState(initial);
-            previousControllerState = initial;
-            previousControllerStateValid = true;
-        }
+        std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding enabled; multi-controller %s, %d attached, active mask 0x%04x; each pad takes the lowest free controller number on its first input\n",
+            streamSessionId.c_str(), multiController ? "on" : "off", attachedCount(), static_cast<unsigned>(activeControllerMask()));
     } else {
-        registeredControllerInstance = -1;
         std::fprintf(stderr, "[DELOS input session=%s] remote controller forwarding disabled; captured=%llu forwarded=%llu accepted=%llu failures=%llu arrivalAccepted=%llu\n",
             streamSessionId.c_str(), static_cast<unsigned long long>(capturedControllerEvents),
             static_cast<unsigned long long>(forwardedControllerEvents), static_cast<unsigned long long>(acceptedControllerEvents),
@@ -457,27 +561,24 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
 }
 
-// The pad's part of a DELOS stream: [held] while the stream menu owns the pad (the PC sees it at rest), [guide] while a held
-// Guide button is Guide on the PC. Takes effect at the next poll.
+// The pads' part of a DELOS stream: [held] while the stream menu owns them (the PC sees them at rest), [guide] while a held Guide
+// button of the pad [instance] is Guide on the PC. Takes effect at the next poll.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     streamHeld = held == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
+    guideInstance = static_cast<SDL_JoystickID>(instance);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeClose(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    if (streamForwarding && previousControllerStateValid) sendControllerState(ControllerState{});
-    if (!controllers.empty()) {
-        SDL_GameControllerRumble(controllers.front(), 0, 0, 0);
-        SDL_GameControllerRumbleTriggers(controllers.front(), 0, 0, 0);
-    }
+    if (streamForwarding) releaseForwardedPads();
+    stopRumble();
     streamForwarding = false;
-    previousControllerStateValid = false;
-    for (SDL_GameController* controller : controllers) SDL_GameControllerClose(controller);
-    controllers.clear();
+    for (const Pad& pad : pads) SDL_GameControllerClose(pad.controller);
+    pads.clear();
     pendingEvents.clear();
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
 }
@@ -496,6 +597,47 @@ Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, j
     };
     jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);
+    return result;
+}
+
+// ControllerHandler's numbering without SDL devices: three pads attached at the start of a multi-controller stream; the third, then
+// the first send input (numbers 0 and 1, the mask keeps the untouched second); the first goes (its number frees, the mask drops
+// it); a fourth pad comes and takes the freed number 1; then with multi-controller off every pad is 0 and the mask is player 1.
+// Returns, in order: the mask at the start, the third's number, the first's number, the mask then, the mask after the first went,
+// the fourth's number, the mask then, then with multi-controller off a pad's number and the mask. The live pads are kept aside.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeNumberingSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    std::vector<Pad> live;
+    live.swap(pads);
+    const bool savedMulti = multiController;
+    const uint16_t savedCurrent = currentControllers;
+    const uint16_t savedInitial = initialControllers;
+    std::vector<jint> values;
+    Pad first, second, third, fourth;
+    resetNumbering(true, 3);
+    values.push_back(activeControllerMask());
+    assignControllerNumber(third);
+    assignControllerNumber(first);
+    assignControllerNumber(first); // a pad keeps its number
+    values.push_back(third.number);
+    values.push_back(first.number);
+    values.push_back(activeControllerMask());
+    releaseControllerNumber(first);
+    values.push_back(activeControllerMask());
+    assignControllerNumber(fourth);
+    values.push_back(fourth.number);
+    values.push_back(activeControllerMask());
+    resetNumbering(false, 2);
+    assignControllerNumber(second);
+    values.push_back(second.number);
+    values.push_back(activeControllerMask());
+    multiController = savedMulti;
+    currentControllers = savedCurrent;
+    initialControllers = savedInitial;
+    pads.swap(live);
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
 }
 

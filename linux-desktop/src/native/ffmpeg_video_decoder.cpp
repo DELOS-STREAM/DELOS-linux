@@ -7,8 +7,10 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/hwcontext_vaapi.h>
 #include <libavutil/log.h>
 #include <libswscale/swscale.h>
+#include <va/va.h>
 }
 
 #include <algorithm>
@@ -90,6 +92,47 @@ AVPixelFormat chooseHardwareFormat(AVCodecContext* context, const AVPixelFormat*
     return formats[0];
 }
 
+/** Moonlight's VIDEO_FORMAT_* as FFmpeg's codec; NONE for a format this decoder does not take. */
+AVCodecID codecOf(int moonlightVideoFormat) {
+    if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H264) != 0) return AV_CODEC_ID_H264;
+    if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H265) != 0) return AV_CODEC_ID_HEVC;
+    if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_AV1) != 0) return AV_CODEC_ID_AV1;
+    return AV_CODEC_ID_NONE;
+}
+
+/**
+ * The decoder of [codecId] for [hardwareType] (NONE: in software). FFmpeg has several AV1 decoders: the hardware one is the one
+ * with a configuration for the API (FFmpeg's own "av1", which decodes only through hardware), the software one is dav1d (as in
+ * Moonlight Qt); null when the build has none.
+ */
+const AVCodec* decoderFor(AVCodecID codecId, AVHWDeviceType hardwareType) {
+    if (hardwareType == AV_HWDEVICE_TYPE_NONE) {
+        return codecId == AV_CODEC_ID_AV1 ? avcodec_find_decoder_by_name("libdav1d") : avcodec_find_decoder(codecId);
+    }
+    void* iterator = nullptr;
+    while (const AVCodec* codec = av_codec_iterate(&iterator)) {
+        if (codec->id != codecId || !av_codec_is_decoder(codec)) continue;
+        for (int index = 0;; ++index) {
+            const AVCodecHWConfig* config = avcodec_get_hw_config(codec, index);
+            if (config == nullptr) break;
+            if (config->device_type == hardwareType && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)) return codec;
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Whether the VA-API [device]'s video engine decodes AV1 (its profile list). FFmpeg's hardware AV1 decoder opens without it and
+ * fails only at the first frame, so a GPU without AV1 is passed over at the start and the next decoder takes the stream.
+ */
+bool vaapiDecodesAv1(AVBufferRef* device) {
+    auto* va = static_cast<AVVAAPIDeviceContext*>(reinterpret_cast<AVHWDeviceContext*>(device->data)->hwctx);
+    std::vector<VAProfile> profiles(static_cast<size_t>(std::max(vaMaxNumProfiles(va->display), 1)));
+    int count = 0;
+    if (vaQueryConfigProfiles(va->display, profiles.data(), &count) != VA_STATUS_SUCCESS) return false;
+    return std::find(profiles.begin(), profiles.begin() + count, VAProfileAV1Profile0) != profiles.begin() + count;
+}
+
 std::string ffmpegError(int error) {
     char text[AV_ERROR_MAX_STRING_SIZE]{};
     av_strerror(error, text, sizeof(text));
@@ -126,7 +169,7 @@ void closeCodec(FfmpegVideoDecoder::Impl* state) {
 
 bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
     const bool preferHardware = hardwareType != AV_HWDEVICE_TYPE_NONE;
-    const AVCodec* codec = avcodec_find_decoder(state->codecId);
+    const AVCodec* codec = decoderFor(state->codecId, hardwareType);
     if (codec == nullptr) return false;
     state->codecContext = avcodec_alloc_context3(codec);
     if (state->codecContext == nullptr) return false;
@@ -152,6 +195,12 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
                 AVBufferRef* hardware = nullptr;
                 const char* deviceName = device.empty() ? nullptr : device.c_str();
                 const int deviceResult = av_hwdevice_ctx_create(&hardware, hardwareType, deviceName, nullptr, 0);
+                if (deviceResult == 0 && hardwareType == AV_HWDEVICE_TYPE_VAAPI && state->codecId == AV_CODEC_ID_AV1 && !vaapiDecodesAv1(hardware)) {
+                    std::fprintf(stderr, "[DELOS graphics] decoder unavailable: api=vaapi codec=av1 device=%s operation=query-profiles (no AV1 profile)\n",
+                        device.empty() ? "default" : device.c_str());
+                    av_buffer_unref(&hardware);
+                    continue;
+                }
                 if (deviceResult == 0) {
                     state->hardwareDevice = hardware;
                     state->hardwareDevicePath = device;
@@ -196,13 +245,29 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
 }
 } // namespace
 
+bool FfmpegVideoDecoder::canDecode(int moonlightVideoFormat) {
+    const AVCodecID codecId = codecOf(moonlightVideoFormat);
+    if (codecId == AV_CODEC_ID_NONE) return false;
+    if (decoderFor(codecId, AV_HWDEVICE_TYPE_NONE) != nullptr) return true;
+    // Without a software decoder (AV1 without dav1d) only a GPU whose video engine has the codec decodes it
+    if (codecId != AV_CODEC_ID_AV1 || decoderFor(codecId, AV_HWDEVICE_TYPE_VAAPI) == nullptr) return false;
+    av_log_set_level(AV_LOG_ERROR);
+    for (const auto& device : vaapiDeviceCandidates()) {
+        AVBufferRef* hardware = nullptr;
+        if (av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) != 0) continue;
+        const bool decodes = vaapiDecodesAv1(hardware);
+        av_buffer_unref(&hardware);
+        if (decodes) return true;
+    }
+    return false;
+}
+
 bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferHardware,
                               const std::string& preferredHardwareApi) {
     close();
     if (width < 1 || height < 1 || width > 8192 || height > 8192) return false;
-    if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H264) != 0) impl->codecId = AV_CODEC_ID_H264;
-    else if ((moonlightVideoFormat & VIDEO_FORMAT_MASK_H265) != 0) impl->codecId = AV_CODEC_ID_HEVC;
-    else return false;
+    impl->codecId = codecOf(moonlightVideoFormat);
+    if (impl->codecId == AV_CODEC_ID_NONE) return false;
     impl->width = width;
     impl->height = height;
 
@@ -238,14 +303,7 @@ bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, b
             else std::fprintf(stderr, "[DELOS graphics] selected decoder backend '%s' is unavailable in this FFmpeg build; continuing AUTO fallbacks\n", preferredHardwareApi.c_str());
         }
         for (const AVHWDeviceType type : preferredTypes) {
-            bool codecSupportsType = false;
-            const AVCodec* codec = avcodec_find_decoder(impl->codecId);
-            for (int index = 0; codec != nullptr; ++index) {
-                const AVCodecHWConfig* config = avcodec_get_hw_config(codec, index);
-                if (config == nullptr) break;
-                codecSupportsType |= config->device_type == type && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX);
-            }
-            if (!codecSupportsType) continue;
+            if (decoderFor(impl->codecId, type) == nullptr) continue;
             if (openCodec(impl, type)) { openedHardware = true; break; }
         }
     }

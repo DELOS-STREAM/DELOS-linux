@@ -133,8 +133,13 @@ internal class NativeStream(
                 LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
+            val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
+                NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
+            startWarnings(prefConfig, av1Decodable).forEach { warning ->
+                runOnUiThread { DelosToast.show(this, getString(warning), DelosToast.LONG, ToastKind.WARNING) }
+            }
             val started = NativeMoonlightConnection(
-                session, request, supportedVideoFormats(prefConfig), preferHardwareDecoder = true,
+                session, request, supportedVideoFormats(prefConfig, av1Decodable), preferHardwareDecoder = true,
                 selectedPresentation = PRESENTATION, listener = this, renderer = renderer,
             )
             synchronized(lock) {
@@ -237,13 +242,13 @@ internal class NativeStream(
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return
         val percent = prefConfig.controllerRumbleIntensity
-        SdlController.rumble(lowFrequency * percent / 100, highFrequency * percent / 100, RUMBLE_MS)
+        SdlController.rumble(controllerNumber, lowFrequency * percent / 100, highFrequency * percent / 100, RUMBLE_MS)
     }
 
     override fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int) {
         if (!prefConfig.enableRumble) return
         val percent = prefConfig.controllerRumbleIntensity
-        SdlController.rumbleTriggers(left * percent / 100, right * percent / 100, RUMBLE_MS)
+        SdlController.rumbleTriggers(controllerNumber, left * percent / 100, right * percent / 100, RUMBLE_MS)
     }
 
     // The end of the stream
@@ -596,8 +601,11 @@ internal class NativeStream(
         /** This engine's name in the A/B log lines. */
         const val AB_ENGINE = "native"
 
-        /** The request the PC gets (the worker's settings, plus the audio channels and the virtual display Android sends). */
-        fun streamRequest(prefs: PreferenceConfiguration): LinuxStreamRequest {
+        /**
+         * The request the PC gets (the worker's settings, plus the audio channels, the virtual display and the gamepad mask Android
+         * sends): [attachedPads] are the controllers attached now.
+         */
+        fun streamRequest(prefs: PreferenceConfiguration, attachedPads: Int = SdlController.connectedControllers()): LinuxStreamRequest {
             val channels = prefs.audioConfiguration?.channelCount ?: 2
             return LinuxStreamRequest(
                 width = prefs.width,
@@ -607,16 +615,35 @@ internal class NativeStream(
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
                 audioChannelMask = prefs.audioConfiguration?.channelMask ?: 0x3,
+                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController),
                 virtualDisplay = prefs.useVirtualDisplay,
             )
         }
 
-        /** H.264 always, HEVC unless H.264 is forced: the engine's FFmpeg decoder takes both (no AV1 or 10-bit yet). */
-        fun supportedVideoFormats(prefs: PreferenceConfiguration): Int =
-            if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_H264) NativeMoonlightConnection.VIDEO_FORMAT_H264
-            else NativeMoonlightConnection.VIDEO_FORMAT_H264 or NativeMoonlightConnection.VIDEO_FORMAT_H265
+        /**
+         * The formats offered to the PC (DelosStreamActivity): H.264 always, HEVC unless H.264 is forced, AV1 only when it is forced
+         * and this machine decodes it ([av1Decodable]). The 10-bit formats (HEVC Main10, AV1 Main10) go with HDR only, and the window
+         * cannot show HDR ([startWarnings]), so the PC streams 8-bit SDR.
+         */
+        fun supportedVideoFormats(prefs: PreferenceConfiguration, av1Decodable: Boolean = false): Int {
+            var formats = MoonBridge.VIDEO_FORMAT_H264
+            if (prefs.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264) formats = formats or MoonBridge.VIDEO_FORMAT_H265
+            if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 && av1Decodable) formats = formats or MoonBridge.VIDEO_FORMAT_AV1_MAIN8
+            return formats
+        }
+
+        /**
+         * The warnings at a stream's start, as DelosStreamActivity shows them: HDR is on but the display cannot show HDR10 (the DELOS
+         * window draws 8-bit SDR through Skiko's GL under X11/XWayland; no compositor gives it an HDR surface), and AV1 is forced
+         * without a decoder for it.
+         */
+        fun startWarnings(prefs: PreferenceConfiguration, av1Decodable: Boolean): List<Int> = buildList {
+            if (prefs.enableHdr) add(R.string.stream_warn_display_no_hdr10)
+            if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 && !av1Decodable) add(R.string.stream_warn_no_av1_decoder)
+        }
 
         fun codecName(format: Int): String = when {
+            format and MoonBridge.VIDEO_FORMAT_MASK_AV1 != 0 -> "AV1"
             format and MoonBridge.VIDEO_FORMAT_MASK_H265 != 0 -> "HEVC"
             format and MoonBridge.VIDEO_FORMAT_MASK_H264 != 0 -> "H.264"
             else -> "—"

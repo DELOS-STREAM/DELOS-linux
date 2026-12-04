@@ -46,6 +46,8 @@ internal class StreamInput(
     }
 
     private val guide = GuideTapHold()
+    /** SDL's instance of the pad whose Guide GuideTapHold follows: only that pad's Guide reaches the PC. */
+    private var guidePad = -1
     private var guideTimer: Timer? = null
 
     /** The mouse is captured: relative motion, no cursor (Android's pointer capture; Ctrl+Alt+Shift+Z switches). */
@@ -64,7 +66,7 @@ internal class StreamInput(
         localCursorVisible = prefs.enableMouseLocalCursor
         captured = !prefs.absoluteMouseMode
         forwarding = true
-        SdlController.setStreamingForwarding(true, sessionId)
+        SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         syncPad()
     }
 
@@ -111,7 +113,7 @@ internal class StreamInput(
     /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide as GuideTapHold decided. */
     fun syncPad() {
         if (!forwarding) return
-        SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = guide.isGuideDown)
+        SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = guide.isGuideDown, guideInstance = guidePad)
     }
 
     /** Whether the PC gets the mouse now (not while the loader, the menu or an exit is on screen). */
@@ -152,6 +154,7 @@ internal class StreamInput(
         val now = SystemClock.uptimeMillis()
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.repeatCount == 0 && guide.onDown(now)) {
+                guidePad = event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE
                 guideTimer?.stop()
                 guideTimer = Timer(guide.holdMs()) {
                     guideTimer = null

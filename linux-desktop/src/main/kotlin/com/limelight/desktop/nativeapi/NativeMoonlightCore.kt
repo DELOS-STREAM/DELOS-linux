@@ -105,6 +105,12 @@ object NativeMoonlightCore {
     }
 
     /**
+     * Whether this machine decodes Moonlight's video [format] (VIDEO_FORMAT_*): in software, or AV1 on a GPU whose video engine has
+     * it (VA-API's profiles). False without the native bridge.
+     */
+    fun canDecode(format: Int): Boolean = load() && runCatching { nativeCanDecode(format) }.getOrDefault(false)
+
+    /**
      * Runs a local Annex-B [annexB] clip of [width]x[height] through the stream's own video path into [renderer] at [fps] frames per
      * second, as a connection delivers it (no host), with the hardware decoder when [preferHardware] and the machine has one.
      * Blocks until the clip ends; returns the decode units submitted.
@@ -119,6 +125,7 @@ object NativeMoonlightCore {
 
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
+    private external fun nativeCanDecode(format: Int): Boolean
     private external fun nativeLaunchQueryParameters(): String?
     private external fun nativeConnectionSmoke(): String?
     private external fun nativeCallbackSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer): Boolean

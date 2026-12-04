@@ -35,6 +35,24 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
     }
 
+    @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {
+        // The native bridge exists on Linux only; elsewhere there is nothing to check
+        val result = SdlController.numberingSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // Three pads at the start: mask 0b111. The third pad's input first takes 0, the first then 1; the untouched second stays
+        // present. The first goes: 1 is free and leaves the mask; a new pad takes 1. Without multi-controller: 0 and player 1 only.
+        assertArrayEquals(intArrayOf(0b111, 0, 1, 0b111, 0b101, 1, 0b111, 0, 1), result)
+    }
+
+    @Test fun theLaunchAnnouncesEveryAttachedPadOnlyWithMultiController() {
+        assertEquals(0, SdlController.attachedGamepadMask(0, multiController = true))
+        assertEquals(0b111, SdlController.attachedGamepadMask(3, multiController = true))
+        assertEquals(0xFFFF, SdlController.attachedGamepadMask(20, multiController = true))
+        // Player 1 only, even with no pad (DelosStreamActivity: games that miss a pad plugged in later)
+        assertEquals(1, SdlController.attachedGamepadMask(0, multiController = false))
+        assertEquals(1, SdlController.attachedGamepadMask(3, multiController = false))
+    }
+
     @Test fun aDpadPressStillArrivesAfterTheStickFilledSdlsQueue() {
         // The native bridge and SDL exist on Linux only; elsewhere there is nothing to check
         val result = SdlController.queueSmoke()
