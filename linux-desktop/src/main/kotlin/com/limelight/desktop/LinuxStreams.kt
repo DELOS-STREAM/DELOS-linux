@@ -21,6 +21,12 @@ class LinuxStreams(private val app: Context) {
     internal var active by mutableStateOf<NativeStream?>(null)
         private set
 
+    /**
+     * Where a key of an HDR stream's own window goes (LinuxInput takes it as the DELOS window's): its AWT key code and location, down
+     * or up, AWT's extended modifiers. UI thread.
+     */
+    @Volatile var windowKey: ((code: Int, location: Int, down: Boolean, modifiersEx: Int) -> Unit)? = null
+
     /** Starts the stream [intent] asks for; a request while one runs is ignored (Android's stream activity is single-top). */
     fun start(intent: Intent) {
         if (StreamSession.instance != null) {
@@ -28,7 +34,7 @@ class LinuxStreams(private val app: Context) {
             return
         }
         // The core bridge loads at startup (runLinuxShell); a bridge that did not load fails the stream's start on the result screen
-        val stream = NativeStream(app, intent) { ended ->
+        val stream = NativeStream(app, intent, windowKey = { code, location, down, modifiers -> windowKey?.invoke(code, location, down, modifiers) }) { ended ->
             if (StreamSession.instance === ended) StreamSession.instance = null
             if (active === ended) active = null
         }

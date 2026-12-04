@@ -4,6 +4,9 @@
 
 - **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
   Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
+- **HDR streaming (first version)**: on an HDR screen (a KDE or GNOME desktop on Wayland, or the Steam Deck in Game Mode)
+  the HDR switch now appears in the settings, and games stream in HDR. While the stream menu is open, the game picture is
+  hidden behind it for now.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

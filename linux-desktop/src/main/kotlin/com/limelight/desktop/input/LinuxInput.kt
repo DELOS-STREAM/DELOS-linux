@@ -80,6 +80,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     fun start() {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
+        shell.streams.windowKey = ::hdrWindowKey
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
         window.addWindowFocusListener(focus)
@@ -112,6 +113,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyboard)
+        shell.streams.windowKey = null
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
         window.removeWindowFocusListener(focus)
     }
@@ -120,6 +122,19 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // Our own events, typed characters (text input) and other windows' keys pass as they are
         if (event is ShellAwtKeyEvent || event.id == AwtKeyEvent.KEY_TYPED) return false
         if (KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow !== window) return false
+        return dispatchKey(event)
+    }
+
+    /**
+     * A key of the HDR stream window ([com.limelight.desktop.streaming.HdrStreamWindow]), which has the focus while it shows: it takes
+     * this window's way (the stream's menu, its combos, the PC). UI thread.
+     */
+    private fun hdrWindowKey(code: Int, location: Int, down: Boolean, modifiersEx: Int) {
+        dispatchKey(AwtKeyEvent(window, if (down) AwtKeyEvent.KEY_PRESSED else AwtKeyEvent.KEY_RELEASED, System.currentTimeMillis(),
+            modifiersEx, code, AwtKeyEvent.CHAR_UNDEFINED, location))
+    }
+
+    private fun dispatchKey(event: AwtKeyEvent): Boolean {
         val keyCode = ShellKeyMap.fromAwt(event.keyCode, event.keyLocation)
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()

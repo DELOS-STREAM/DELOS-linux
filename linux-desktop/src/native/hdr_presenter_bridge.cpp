@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The stream bridge's side of the HDR presenter (hdr_presenter_api.h): it opens libdelos-hdr.so at run time, so a computer without
+// libplacebo or a Vulkan loader keeps every other part of the stream, and hands it the stream's frames with the host's HDR metadata.
+#include "hdr_presenter_bridge.h"
+
+#include "ffmpeg_video_decoder.h"
+#include "Limelight.h"
+
+#include <jni.h>
+#include <dlfcn.h>
+
+#include <atomic>
+#include <cstdio>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace {
+std::atomic<const DelosHdrApi*> g_api{nullptr};
+std::mutex g_attach_mutex;
+
+DelosHdrMetadata metadataOf(const SS_HDR_METADATA& host) {
+    DelosHdrMetadata metadata{};
+    for (int i = 0; i < 3; ++i) {
+        metadata.primaries[i][0] = host.displayPrimaries[i].x;
+        metadata.primaries[i][1] = host.displayPrimaries[i].y;
+    }
+    metadata.whitePoint[0] = host.whitePoint.x;
+    metadata.whitePoint[1] = host.whitePoint.y;
+    metadata.maxDisplayLuminance = host.maxDisplayLuminance;
+    metadata.minDisplayLuminance = host.minDisplayLuminance;
+    metadata.maxContentLightLevel = host.maxContentLightLevel;
+    metadata.maxFrameAverageLightLevel = host.maxFrameAverageLightLevel;
+    return metadata;
+}
+
+const DelosHdrApi* attached() { return g_api.load(std::memory_order_acquire); }
+} // namespace
+
+namespace DelosHdr {
+bool submit(const AVFrame* frame) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr) return false;
+    // The host's metadata while it streams HDR (Moonlight Qt attaches it to every frame the same way)
+    SS_HDR_METADATA host{};
+    if (LiGetHdrMetadata(&host)) {
+        const DelosHdrMetadata metadata = metadataOf(host);
+        return api->submit(frame, &metadata);
+    }
+    return api->submit(frame, nullptr);
+}
+} // namespace DelosHdr
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAttach(JNIEnv* env, jobject, jstring path) {
+    std::lock_guard<std::mutex> guard(g_attach_mutex);
+    if (attached() != nullptr) return JNI_TRUE;
+    if (path == nullptr) return JNI_FALSE;
+    const char* file = env->GetStringUTFChars(path, nullptr);
+    if (file == nullptr) return JNI_FALSE;
+    void* library = dlopen(file, RTLD_NOW | RTLD_LOCAL);
+    env->ReleaseStringUTFChars(path, file);
+    if (library == nullptr) {
+        const char* error = dlerror();
+        std::fprintf(stderr, "[DELOS HDR] presenter library unavailable: %s\n", error != nullptr ? error : "unknown");
+        return JNI_FALSE;
+    }
+    const auto entry = reinterpret_cast<DelosHdrApiEntry>(dlsym(library, "delos_hdr_api"));
+    const DelosHdrApi* api = entry != nullptr ? entry() : nullptr;
+    if (api == nullptr || api->version != DELOS_HDR_API_VERSION) {
+        std::fprintf(stderr, "[DELOS HDR] presenter library has no matching entry (version %u)\n", api != nullptr ? api->version : 0);
+        dlclose(library);
+        return JNI_FALSE;
+    }
+    // The library stays loaded for the process: the presenter's thread may still run its last frame when a stream ends
+    g_api.store(api, std::memory_order_release);
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeProbe(JNIEnv* env, jobject) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr) return nullptr;
+    char report[768]{};
+    const int result = api->probe(report, sizeof(report));
+    const std::string line = std::to_string(result) + "|" + report;
+    return env->NewStringUTF(line.c_str());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeDecodesMain10(JNIEnv*, jobject, jint format) {
+    return FfmpegVideoDecoder::canDecodeMain10InHardware(format) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, jobject, jint width, jint height, jint fps, jint scaleMode) {
+    const DelosHdrApi* api = attached();
+    return api != nullptr && api->start(width, height, fps, scaleMode) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetVisible(JNIEnv*, jobject, jboolean visible) {
+    if (const DelosHdrApi* api = attached()) api->setVisible(visible == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetPointer(JNIEnv*, jobject, jboolean relative, jboolean cursorVisible) {
+    if (const DelosHdrApi* api = attached()) api->setPointer(relative == JNI_TRUE, cursorVisible == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeWaitInput(JNIEnv* env, jobject, jintArray events, jint timeoutMs) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr || events == nullptr) return -1;
+    const jsize capacity = env->GetArrayLength(events);
+    std::vector<int32_t> buffer(static_cast<size_t>(capacity));
+    const int count = api->waitInput(buffer.data(), capacity, timeoutMs);
+    if (count > 0) env->SetIntArrayRegion(events, 0, count * DELOS_HDR_INPUT_FIELDS, reinterpret_cast<const jint*>(buffer.data()));
+    return count;
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStats(JNIEnv* env, jobject) {
+    uint64_t values[DELOS_HDR_STAT_COUNT]{};
+    if (const DelosHdrApi* api = attached()) api->stats(values, DELOS_HDR_STAT_COUNT);
+    jlong copy[DELOS_HDR_STAT_COUNT];
+    for (int i = 0; i < DELOS_HDR_STAT_COUNT; ++i) copy[i] = static_cast<jlong>(values[i]);
+    jlongArray result = env->NewLongArray(DELOS_HDR_STAT_COUNT);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, DELOS_HDR_STAT_COUNT, copy);
+    return result;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStop(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->stop();
+}

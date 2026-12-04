@@ -59,7 +59,9 @@ a pull request into `linux-native`.
 ### On Linux (full build)
 
 JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
-`libswscale`, `libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers.
+`libswscale`, `libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers; for the HDR
+presenter libplacebo and the Vulkan headers and loader (Ubuntu/Debian `libplacebo-dev libvulkan-dev`, Arch `libplacebo
+vulkan-headers`; the `delos-steamos` container has them since 2026-12-04).
 
 ```sh
 ./linux-desktop/gradlew test createDistributable --console=plain --no-daemon --max-workers=2

@@ -41,6 +41,50 @@ draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
 (the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
 time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 
+## HDR streams: the HDR stream window (DELOS-linux#7)
+
+An X11 window is never HDR on a Wayland desktop, and the DELOS window is one
+(AWT on XWayland). An HDR stream therefore shows its video in a native window of
+its own, over the DELOS window, drawn by the HDR presenter (`libdelos-hdr.so`,
+`hdr_presenter.cpp`; Moonlight Qt's Vulkan renderer `plvk.cpp`, ported):
+
+- **Window and surface.** SDL creates the window: a native Wayland window on a
+  Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
+  colour-management support), an X11 window in gamescope (Steam Deck Game Mode,
+  through gamescope's Vulkan layer; its Wayland path has no HDR yet).
+  `DELOS_HDR_VIDEO_DRIVER` overrides the choice.
+- **Detection.** HDR is offered only where the window's Vulkan surface lists
+  `VK_COLOR_SPACE_HDR10_ST2084_EXT`, the GPU imports dma-bufs and VA-API decodes
+  HEVC Main10 or AV1 10-bit. The settings show the HDR switch from the same
+  probe (a hidden window at start); each HDR stream probes again before it
+  starts. `DELOS_HDR=off` never offers HDR, `DELOS_HDR=force` takes a working
+  presenter's surface as HDR10 (for tests where a hidden window lists less).
+- **Frames.** An HDR stream asks the PC for HEVC Main10 (or AV1 Main10 with AV1
+  forced). The VA-API P010 frame goes to libplacebo as it is
+  (`pl_map_avframe_ex`, its dma-buf), with the host's mastering and light-level
+  metadata (`LiGetHdrMetadata`) attached unless the bitstream brought its own.
+  libplacebo converts BT.2020 PQ into the swapchain's colour space, which
+  follows the stream's (the host switching HDR on or off mid-stream). A frame
+  the presenter does not take goes to the DELOS window as an SDR stream's.
+- **Pacing.** FIFO swapchain, one queued image: the presenter waits for the
+  queued present, then takes the newest frame (plvk.cpp's order). Every 5 s it
+  logs `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…`.
+- **The stream's interface.** The window shows only while the stream has
+  nothing of its own on screen. The loader, the stream menu and a result show
+  in the DELOS window with the HDR window hidden (no picture behind them yet).
+  The window's keys take the DELOS window's way (the menu, the client's combos,
+  the PC), its mouse the video's; the controllers need no window. Drawing the
+  interface into the HDR window itself as libplacebo overlays is the next stage.
+- **SDR streams** are unchanged: the window is not opened, no frame takes it.
+
+Check: `./linux-desktop/gradlew hdrSmoke` (part of `test`) renders a P010 BT.2020
+PQ test picture through the presenter's mapping and renderer without a window,
+as uploaded planes and through a VA-API surface's dma-buf, and reads the PQ
+values back from an HDR10 target; `-PhdrSmokeWindow` also shows it in the HDR10
+swapchain for two seconds. `delos-hdr-smoke --probe` prints what this session
+offers. Build dependencies: libplacebo and the Vulkan headers and loader
+(Ubuntu/Debian `libplacebo-dev libvulkan-dev`, Arch `libplacebo vulkan-headers`).
+
 ## Preview 24 streaming renderer ownership (history)
 
 Removed on 2026-12-04 (DELOS-linux#6): the in-process engine above is the only

@@ -262,6 +262,31 @@ bool FfmpegVideoDecoder::canDecode(int moonlightVideoFormat) {
     return false;
 }
 
+bool FfmpegVideoDecoder::canDecodeMain10InHardware(int moonlightVideoFormat) {
+    const AVCodecID codecId = codecOf(moonlightVideoFormat);
+    const VAProfile wanted = codecId == AV_CODEC_ID_HEVC ? VAProfileHEVCMain10 : (codecId == AV_CODEC_ID_AV1 ? VAProfileAV1Profile0 : VAProfileNone);
+    if (wanted == VAProfileNone || decoderFor(codecId, AV_HWDEVICE_TYPE_VAAPI) == nullptr) return false;
+    av_log_set_level(AV_LOG_ERROR);
+    for (const auto& device : vaapiDeviceCandidates()) {
+        AVBufferRef* hardware = nullptr;
+        if (av_hwdevice_ctx_create(&hardware, AV_HWDEVICE_TYPE_VAAPI, device.c_str(), nullptr, 0) != 0) continue;
+        auto* va = static_cast<AVVAAPIDeviceContext*>(reinterpret_cast<AVHWDeviceContext*>(hardware->data)->hwctx);
+        std::vector<VAProfile> profiles(static_cast<size_t>(std::max(vaMaxNumProfiles(va->display), 1)));
+        int count = 0;
+        bool decodes = false;
+        if (vaQueryConfigProfiles(va->display, profiles.data(), &count) == VA_STATUS_SUCCESS &&
+            std::find(profiles.begin(), profiles.begin() + count, wanted) != profiles.begin() + count) {
+            std::vector<VAEntrypoint> entrypoints(static_cast<size_t>(std::max(vaMaxNumEntrypoints(va->display), 1)));
+            int entrypointCount = 0;
+            decodes = vaQueryConfigEntrypoints(va->display, wanted, entrypoints.data(), &entrypointCount) == VA_STATUS_SUCCESS &&
+                std::find(entrypoints.begin(), entrypoints.begin() + entrypointCount, VAEntrypointVLD) != entrypoints.begin() + entrypointCount;
+        }
+        av_buffer_unref(&hardware);
+        if (decodes) return true;
+    }
+    return false;
+}
+
 bool FfmpegVideoDecoder::open(int moonlightVideoFormat, int width, int height, bool preferHardware,
                               const std::string& preferredHardwareApi) {
     close();

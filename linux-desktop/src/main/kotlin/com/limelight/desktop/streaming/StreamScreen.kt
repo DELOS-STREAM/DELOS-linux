@@ -57,6 +57,13 @@ internal fun StreamScreen(stream: NativeStream) {
             stream.updateStats()
         }
     }
+    // The HDR stream window (an HDR stream) shows exactly while nothing of the stream's interface is on screen here
+    LaunchedEffect(stream) {
+        while (true) {
+            stream.syncHdrWindow()
+            delay(HDR_SYNC_MS)
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         StreamVideo(stream, Modifier.fillMaxSize().graphicsLayer {
             val scale = stream.videoScale.value
@@ -221,3 +228,6 @@ private fun blankCursor(): java.awt.Cursor = java.awt.Toolkit.getDefaultToolkit(
 )
 
 private const val STATS_INTERVAL_MS = 1000L
+
+/** How often the HDR stream window follows the stream's state (two frames at 60 Hz: the menu covers its own opening). */
+private const val HDR_SYNC_MS = 33L

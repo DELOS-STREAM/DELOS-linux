@@ -14,6 +14,7 @@ object NativeLibraryBundle {
         "libdelos-core-bridge.so",
         "libdelos-sdl-controller.so",
         "libdelos-trailer.so",
+        "libdelos-hdr.so",
     )
 
     @Synchronized

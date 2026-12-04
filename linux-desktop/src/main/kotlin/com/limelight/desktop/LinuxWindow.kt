@@ -118,6 +118,13 @@ fun runLinuxShell(args: Array<String>) {
             com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_H265)
         com.limelight.shell.settings.DesktopDecoders.av1 =
             com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
+        // The HDR setting shows where the HDR stream window shows HDR10 and the GPU decodes Main10 (Android: the display and the
+        // decoder). The probe opens a hidden window and a Vulkan device, so it runs beside the start
+        Thread({
+            val hdr = com.limelight.desktop.nativeapi.NativeHdrPresentation.probe()
+            com.limelight.shell.settings.DesktopDecoders.hdr10 = hdr.hdr10
+            com.limelight.shell.settings.DesktopDecoders.main10 = hdr.main10Hevc || hdr.main10Av1
+        }, "DELOS HDR probe").apply { isDaemon = true }.start()
     } else {
         com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
     }
