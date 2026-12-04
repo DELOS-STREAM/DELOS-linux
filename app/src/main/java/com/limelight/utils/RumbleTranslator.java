@@ -94,8 +94,8 @@ public final class RumbleTranslator {
             previousInput = 0;
         }
 
-        // Playback calls again only while a kick or unfinished slew requires it.
-        long nextUpdateDelay(long nowMs) {
+        // Playback calls again only while a kick or unfinished slew requires it (public for DELOS for Linux's pad rumble).
+        public long nextUpdateDelay(long nowMs) {
             if (!active) {
                 return Long.MAX_VALUE;
             }
