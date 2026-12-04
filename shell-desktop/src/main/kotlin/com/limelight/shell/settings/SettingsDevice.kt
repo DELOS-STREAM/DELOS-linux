@@ -35,6 +35,8 @@ data class DeviceFacts(
     val pyroWave: Boolean,
     val sgsr: Boolean,
     val brokenHdr: Boolean,
+    /** Whether the app has a window the user can open full screen or not ("Open in full screen"). */
+    val windowFullscreen: Boolean,
 )
 
 /**
@@ -45,6 +47,14 @@ data class DeviceFacts(
 object DesktopDecoders {
     @Volatile var hevc: Boolean = false
     @Volatile var av1: Boolean = false
+}
+
+/**
+ * The desktop window: [fullscreenChoice] is whether the player may choose between a window and full screen ("Open in full screen"),
+ * false where the host forces full screen (Steam's Big Picture and Game Mode). The host sets it once at start.
+ */
+object DesktopWindow {
+    @Volatile var fullscreenChoice: Boolean = false
 }
 
 /** The platform's API level: 0 on DELOS for Linux, so the rows of Android-only features (by API level) stay hidden. */
@@ -68,7 +78,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         modes = sizes.map { (width, height) -> DisplayModeFacts(width, height, refreshRate) }.distinct(),
         cutoutSafe = null,
         refreshRate = refreshRate,
-        television = false,
+        television = com.limelight.shell.ui.isTvDevice(activity),
         shield = false,
         deviceSensors = false,
         usbHost = false,
@@ -85,6 +95,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         pyroWave = false,
         sgsr = false,
         brokenHdr = false,
+        windowFullscreen = DesktopWindow.fullscreenChoice,
     )
 }
 

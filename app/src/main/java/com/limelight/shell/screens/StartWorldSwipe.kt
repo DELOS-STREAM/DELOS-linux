@@ -80,7 +80,7 @@ internal fun StartWorldPager(
             // keeps it; only a drag no child took slides between PC and PlayStation.
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                if (down.type != PointerType.Touch) return@awaitEachGesture
+                if (down.type != PointerType.Touch || !com.limelight.shell.ps.PLAYSTATION_SUPPORTED) return@awaitEachGesture
                 val tracker = VelocityTracker()
                 tracker.addPosition(down.uptimeMillis, down.position)
                 var start = PsMode.swipePosition

@@ -3,7 +3,8 @@
 
 The version comes from app/build.gradle (versionMajor/Minor/Patch, versionCode = MAJOR*10000 + MINOR*100 + PATCH), the
 metadata settings as on Android: the environment first, then local.properties. Desktop builds are release builds.
-`python3 shell-desktop/gen_buildconfig.py --app app --local local.properties --out <dir>`
+`python3 shell-desktop/gen_buildconfig.py --app app --local local.properties --out <dir> [--linux-preview N]`
+DELOS for Linux passes its preview number (LINUX_PREVIEW, shown next to the version; 0 elsewhere).
 """
 import argparse
 import os
@@ -14,6 +15,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--app", required=True)
 ap.add_argument("--local", required=True)
 ap.add_argument("--out", required=True)
+ap.add_argument("--linux-preview", type=int, default=0)
 a = ap.parse_args()
 gradle = (pathlib.Path(a.app) / "build.gradle").read_text()
 major, minor, patch = (int(re.search(rf"def {n} = (\d+)", gradle).group(1)) for n in ("versionMajor", "versionMinor", "versionPatch"))
@@ -41,6 +43,7 @@ object BuildConfig {{
     const val BUILD_TYPE = "release"
     const val VERSION_CODE = {major * 10000 + minor * 100 + patch}
     const val VERSION_NAME = "{major}.{minor}.{patch}"
+    const val LINUX_PREVIEW = {a.linux_preview}
     const val DELOS_METADATA_URL = "{setting("DELOS_METADATA_URL")}"
     const val DELOS_REPORTS_URL = "{setting("DELOS_REPORTS_URL")}"
 }}

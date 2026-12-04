@@ -180,4 +180,5 @@
     <string name="debug_display_built_in_description">Ein zweites Panel, das Teil dieses Geräts ist. Delos streamt nie darauf wie auf ein externes Display. Falsch? Ändere „Zweites Display“ in den Anzeige-Einstellungen.</string>
     <string name="debug_display_external_description">Ein an dieses Gerät angeschlossener Monitor oder TV. Der Modus für externe Displays darf darauf streamen. Falsch? Ändere „Zweites Display“ in den Anzeige-Einstellungen.</string>
     <string name="debug_display_virtual_description">Ein Overlay-, virtuelles oder privates Display. Delos legt den Stream nie darauf.</string>
+    <string name="debug_share_saved_toast">In Downloads gespeichert als %1$s</string>
 </resources>

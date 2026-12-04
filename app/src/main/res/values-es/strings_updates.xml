@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">No en compilaciones de depuración</string>
     <string name="help_about_update_check">Una vez al día, al iniciarse, Delos pregunta a api.github.com por la última versión. GitHub ve la dirección IP de este dispositivo; no se envía nada más. Si hay una versión más nueva, la pantalla de inicio la ofrece con sus notas. Solo cuando pulsas Actualizar, Delos la descarga de GitHub y comprueba su SHA-256 con la lista publicada junto a la versión; después Android te pregunta antes de instalar y rechaza una actualización firmada con otra clave. Desactivado: ninguna solicitud. Aún no probado en un dispositivo.</string>
     <string name="help_about_update_now">Pregunta a GitHub ahora, aunque lo haya hecho hace menos de un día. Una versión más nueva se ofrece en la pantalla de inicio. Requiere que Buscar actualizaciones esté activado.</string>
+    <string name="update_card_question_page">Abre su página de versión para descargarla.</string>
+    <string name="update_card_open_page">Abrir página de versión</string>
+    <string name="update_linux_preview_label">vista previa para Linux %1$d</string>
 </resources>

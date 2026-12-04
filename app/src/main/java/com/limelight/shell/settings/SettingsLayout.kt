@@ -63,6 +63,7 @@ internal object SettingsLayout {
             "checkbox_use_virtual_display",
             "checkbox_enable_fullexdisplay",
             "checkbox_enable_pip",
+            "checkbox_window_fullscreen",
             "display_second_role",
             "display_main_screen",
             "display_companion_dim",

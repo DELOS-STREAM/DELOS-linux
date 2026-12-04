@@ -33,6 +33,8 @@ class UpdateOfferCardTest {
         assertEquals(UpdateCardPrimary.NONE, updateCardPrimary(UpdateState.Failed(c, UpdateFailure.SIGNATURE)))
         assertEquals(UpdateCardPrimary.NONE, updateCardPrimary(UpdateState.Installing(c)))
         assertEquals(UpdateCardPrimary.NONE, updateCardPrimary(UpdateState.Verified(c, File("x"))))
+        // A release with only a page (DELOS for Linux) offers to open it, never to download an APK
+        assertEquals(UpdateCardPrimary.OPEN_PAGE, updateCardPrimary(UpdateState.Offer(c.copy(pageUrl = "https://github.com/x/releases/tag/preview-33"))))
     }
 
     @Test fun theProgressIsAWholePercent() {

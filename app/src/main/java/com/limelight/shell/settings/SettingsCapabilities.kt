@@ -135,6 +135,7 @@ data class SettingsCapabilities(
             if (!hdr10 || !main10) hidden += "checkbox_enable_hdr"
             hidden += vrrHiddenKeys(device.sdk)
             hidden += ambientHiddenKeys(device.sdk)
+            hidden += windowHiddenKeys(device.windowFullscreen)
             val largest = modes.maxByOrNull { it.width.toLong() * it.height }
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
                 modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,
@@ -145,6 +146,13 @@ data class SettingsCapabilities(
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */
         internal fun vrrHiddenKeys(sdk: Int): Set<String> = if (sdk < VrrMode.MIN_SDK) setOf("list_vrr") else emptySet()
+
+        /** "Open in full screen" exists only where the app has a window the player can leave full screen with (DELOS for Linux). */
+        internal fun windowHiddenKeys(windowFullscreen: Boolean): Set<String> =
+            if (windowFullscreen) emptySet() else setOf(WINDOW_FULLSCREEN_KEY)
+
+        /** The "Open in full screen" row's key (preferences.xml). */
+        const val WINDOW_FULLSCREEN_KEY = "checkbox_window_fullscreen"
 
         /** Ambient mode copies the stream's picture (AmbientSettings.MIN_SDK); DELOS for Linux (API level 0) has no fill yet. */
         internal fun ambientHiddenKeys(sdk: Int): Set<String> =

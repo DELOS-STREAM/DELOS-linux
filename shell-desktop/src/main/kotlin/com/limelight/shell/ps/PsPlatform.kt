@@ -9,6 +9,13 @@ import com.limelight.shell.screens.openUrl
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Feedback
 
+/**
+ * Whether the platform has PlayStation Remote Play. DELOS for Linux has no PlayStation stream host and no sign-in that returns the
+ * account (Android: PsSignInActivity), so its start screen shows no PlayStation side, no PC | PlayStation switch and no PlayStation
+ * lessons, until a desktop port exists (DELOS-STREAM/DELOS-linux#8).
+ */
+internal const val PLAYSTATION_SUPPORTED = false
+
 @Composable
 internal fun rememberPsSignIn(result: (PsSignInOutcome?) -> Unit): () -> Unit {
     val context = LocalContext.current

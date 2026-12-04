@@ -154,4 +154,5 @@
     <string name="debug_display_built_in_description">Un segundo panel que forma parte de este dispositivo. Delos nunca hace stream a él como a una pantalla externa. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla.</string>
     <string name="debug_display_external_description">Un monitor o TV conectado a este dispositivo. El modo de pantalla externa puede hacer stream a él. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla.</string>
     <string name="debug_display_virtual_description">Una pantalla superpuesta, virtual o privada. Delos nunca pone el stream en ella.</string>
+    <string name="debug_share_saved_toast">Guardado en Descargas como %1$s</string>
 </resources>

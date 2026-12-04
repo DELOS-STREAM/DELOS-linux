@@ -181,4 +181,5 @@
     <string name="debug_display_built_in_description">A second panel that is part of this device. Delos never streams to it as to an external display. Wrong? Change Second display in the display settings.</string>
     <string name="debug_display_external_description">A monitor or TV attached to this device. The external display mode may stream to it. Wrong? Change Second display in the display settings.</string>
     <string name="debug_display_virtual_description">An overlay, virtual or private display. Delos never puts the stream on it.</string>
+    <string name="debug_share_saved_toast">Saved to Downloads as %1$s</string>
 </resources>

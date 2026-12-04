@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">调试版本中不可用</string>
     <string name="help_about_update_check">Delos 每天启动时向 api.github.com 询问一次最新版本。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。如有更新版本，开始屏幕会连同发布说明一起提示。只有当你点按“更新”后， Delos 才会从 GitHub 下载，并按随版本公布的列表校验其 SHA-256；之后 Android 会在安装前征求你的同意，并拒绝用其他密钥签名的更新。关闭：完全不发出请求。尚未在设备上测试。</string>
     <string name="help_about_update_now">即使不到一天前刚询问过，也立即询问 GitHub。更新的版本会在开始屏幕上提示。需要先开启“检查更新”。</string>
+    <string name="update_card_question_page">打开发布页面下载。</string>
+    <string name="update_card_open_page">打开发布页面</string>
+    <string name="update_linux_preview_label">Linux 预览版 %1$d</string>
 </resources>

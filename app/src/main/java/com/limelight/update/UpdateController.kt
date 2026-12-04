@@ -78,7 +78,7 @@ interface ApkInstaller {
  */
 class UpdateController(
     private val store: UpdateStore,
-    private val checker: () -> UpdateChecker,
+    private val checker: () -> UpdateCheck,
     private val http: () -> UpdateHttp,
     private val installer: ApkInstaller,
     private val cacheDir: File,

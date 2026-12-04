@@ -420,4 +420,6 @@
     <string name="summary_checkbox_dualsense_usb">Un DualSense USB utilise les gâchettes adaptatives et la barre lumineuse du jeu. Android demande une fois l’accès USB. Désactivé : Android gère les vibrations simples. Pas d’haptique audio sur PC.</string>
     <string name="title_checkbox_sound_on_device">Son sur cet appareil</string>
     <string name="summary_checkbox_sound_on_device">Avec un DualSense USB, le son du stream sort du haut-parleur ou du casque de l’appareil, pas de la manette. Les touches de volume règlent alors le volume du stream.</string>
+    <string name="title_checkbox_window_fullscreen">Ouvrir en plein écran</string>
+    <string name="summary_checkbox_window_fullscreen">Delos occupe tout l’écran au lieu de s’ouvrir dans une fenêtre. F11 bascule à tout moment.</string>
 </resources>

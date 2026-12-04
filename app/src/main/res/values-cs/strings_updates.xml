@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">Ne v ladicích sestaveních</string>
     <string name="help_about_update_check">Jednou denně při spuštění se Delos zeptá api.github.com na nejnovější vydání. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Pokud existuje novější verze, úvodní obrazovka ji nabídne s poznámkami k vydání. Teprve když stiskneš Aktualizovat, Delos ji stáhne z GitHubu a zkontroluje její SHA-256 podle seznamu zveřejněného u vydání; Android se pak před instalací zeptá a odmítne aktualizaci podepsanou jiným klíčem. Vypnuto: žádný požadavek. Na zařízení zatím netestováno.</string>
     <string name="help_about_update_now">Zeptá se GitHubu hned, i když se ptal před méně než dnem. Novější verze se nabídne na úvodní obrazovce. Vyžaduje zapnuté Kontrolovat aktualizace.</string>
+    <string name="update_card_question_page">Stáhnete ji ze stránky vydání.</string>
+    <string name="update_card_open_page">Otevřít stránku vydání</string>
+    <string name="update_linux_preview_label">Linux preview %1$d</string>
 </resources>

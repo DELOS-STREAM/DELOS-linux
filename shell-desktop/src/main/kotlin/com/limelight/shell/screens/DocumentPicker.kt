@@ -36,9 +36,18 @@ internal fun rememberCreateDocument(@Suppress("UNUSED_PARAMETER") mimeType: Stri
     return { name -> current(pick(FileDialog.SAVE, name)) }
 }
 
+/**
+ * The dialog belongs to DELOS's window ([owner]): the window manager keeps it above DELOS and gives it the focus (gamescope shows
+ * only the focused app's windows), and it goes away with the window. Without a parent it could open behind a full-screen DELOS.
+ */
 private fun pick(mode: Int, name: String?): PickedDocument? {
-    val dialog = FileDialog(null as Frame?, null, mode)
+    val dialog = FileDialog(owner(), null, mode)
+    dialog.setLocationRelativeTo(dialog.owner)
     if (name != null) dialog.file = name
     dialog.isVisible = true
     return dialog.files.firstOrNull()?.let(::PickedDocument)
 }
+
+/** DELOS's window: the active one, else the first that shows; null when none does (the dialog then has no parent). */
+internal fun owner(): Frame? =
+    java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame ?: Frame.getFrames().firstOrNull { it.isShowing }

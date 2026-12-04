@@ -103,7 +103,8 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
         // Even selecting the current tab cancels an unfinished swipe.
         com.limelight.shell.ps.PsMode.set(on)
     }
-    androidx.compose.runtime.DisposableEffect(shell) {
+    // Without PlayStation support on this platform (DELOS for Linux) there is no PlayStation side to switch to
+    if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) androidx.compose.runtime.DisposableEffect(shell) {
         val handler: (Int) -> Unit = { dir -> directSwitch(dir > 0) }
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
@@ -117,7 +118,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                 ProfileChip(profiles, store, Modifier.align(Alignment.BottomStart)
                     .padding(start = ((if (compact) Compact.SIDE else 72f) + stage.safe.left).px, bottom = ((if (compact) 12f else 22f) + stage.safe.bottom).px), shrink = compact)
             }
-            com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
+            if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
                 y = stage.safe.top + if (compact) Compact.STATUS_BAR + 12f else (104f - SettingsLayout.TABS_HEIGHT) / 2f)
         }
     }) { ps ->

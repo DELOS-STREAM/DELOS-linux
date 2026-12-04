@@ -1,7 +1,11 @@
 package com.limelight.diag
 
 import com.limelight.shell.platform.Context
+import com.limelight.R
 import com.limelight.shell.platform.Log
+import com.limelight.shell.platform.SteamClient
+import com.limelight.utils.DelosToast
+import com.limelight.utils.ToastKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -28,16 +32,30 @@ internal suspend fun saveReportToDownloads(@Suppress("UNUSED_PARAMETER") context
         }.onFailure { Log.w(TAG, "cannot save the report: ${it.javaClass.simpleName}") }.isSuccess
     }
 
-/** The browser opening [url] (the desktop's browser through AWT, else `xdg-open`); false when neither could start it. */
+/**
+ * The browser opening [url]: under Steam its overlay browser (Game Mode has no desktop browser), else the desktop's browser through
+ * AWT, else `xdg-open`; false when none could start it.
+ */
 internal fun openInBrowser(@Suppress("UNUSED_PARAMETER") context: Context, url: String): Boolean =
-    openWithDesktop(url, Desktop.Action.BROWSE) { browse(URI(url)) }
+    (SteamClient.running() && SteamClient.open(SteamClient.openUrlAddress(url))) || openWithDesktop(url, Desktop.Action.BROWSE) { browse(URI(url)) }
 
 /**
  * Linux has no share sheet: the shared file ([file], in the app's cache) opens in the desktop's app for text files, from
- * where the user sends or copies it. [title] is the Android chooser's title and has no place here. False when no app opens it.
+ * where the user sends or copies it. Under Steam there is no such app to see (Game Mode), so the file is saved to Downloads and a
+ * toast names it. [title] is the Android chooser's title and has no place here. False when neither worked.
  */
-internal fun shareReportFile(@Suppress("UNUSED_PARAMETER") context: Context, file: File, @Suppress("UNUSED_PARAMETER") title: String): Boolean =
-    openWithDesktop(file.path, Desktop.Action.OPEN) { open(file) }
+internal fun shareReportFile(context: Context, file: File, @Suppress("UNUSED_PARAMETER") title: String): Boolean {
+    if (!SteamClient.running()) return openWithDesktop(file.path, Desktop.Action.OPEN) { open(file) }
+    val saved = copyToDownloads(file, downloadsDir()) ?: return false
+    DelosToast.show(context, context.getString(R.string.debug_share_saved_toast, saved.name), DelosToast.LONG, ToastKind.SUCCESS)
+    return true
+}
+
+/** [file] copied into [dir] under its own name (made when missing); null when that failed. */
+internal fun copyToDownloads(file: File, dir: File): File? = runCatching {
+    dir.mkdirs()
+    file.copyTo(File(dir, file.name), overwrite = true)
+}.onFailure { Log.w(TAG, "cannot save the shared report: ${it.javaClass.simpleName}") }.getOrNull()
 
 /** The text on the system clipboard. */
 internal fun copyReportToClipboard(@Suppress("UNUSED_PARAMETER") context: Context, report: DiagnosticReport) {

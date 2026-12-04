@@ -3,7 +3,11 @@ package com.limelight.update
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
-/** A newer release that the updater can install: the [apkName] at [apkUrl] ([apkSize] bytes) whose SHA-256 is [sha256] (lower-case hex). */
+/**
+ * A newer release that the updater can install: the [apkName] at [apkUrl] ([apkSize] bytes) whose SHA-256 is [sha256] (lower-case hex).
+ * A release that has no install of its own (DELOS for Linux) has a [pageUrl] instead: the card opens that page. [label] is the version
+ * as the card and Settings name it.
+ */
 data class UpdateCandidate(
     val tag: String,
     val version: SemVer,
@@ -12,6 +16,8 @@ data class UpdateCandidate(
     val apkUrl: String,
     val apkSize: Long,
     val sha256: String,
+    val pageUrl: String? = null,
+    val label: String = version.toString(),
 )
 
 /**

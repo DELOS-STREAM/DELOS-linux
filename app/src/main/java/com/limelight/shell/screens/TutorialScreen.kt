@@ -75,20 +75,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons. */
-private enum class Chapter(val title: Int, val note: Int) {
+internal enum class Chapter(val title: Int, val note: Int) {
     NAVIGATE(R.string.tutorial_chapter_navigate, R.string.tutorial_chapter_navigate_note),
     PLAY(R.string.tutorial_chapter_play, R.string.tutorial_chapter_play_note),
     PLAYSTATION(R.string.tutorial_chapter_ps, R.string.tutorial_chapter_ps_note),
 }
 
 /** What a lesson puts on its stage. */
-private enum class Scene { ROW, COVER, SIDE, SWITCH, NAV, STREAM, HOLD, WINDOWS_BACK, LEAVE, TRACKPAD, OSC, PS_BUTTONS, PS_TOUCH }
+internal enum class Scene { ROW, COVER, SIDE, SWITCH, NAV, STREAM, HOLD, WINDOWS_BACK, LEAVE, TRACKPAD, OSC, PS_BUTTONS, PS_TOUCH }
 
 /**
  * One thing to learn: its chapter, texts, the button(s) or gesture it asks for, and the scene. Controller lessons name pad glyphs,
  * touch lessons a ghost finger path.
  */
-private enum class Lesson(
+internal enum class Lesson(
     val chapter: Chapter, val title: Int, val body: Int, val action: Int, val scene: Scene,
     val glyphs: List<Glyph> = listOf(Glyph.TAP), val ghost: GhostPath? = null,
 ) {
@@ -127,7 +127,7 @@ private val PAD_LESSONS = listOf(Lesson.MOVE, Lesson.CHOOSE, Lesson.BACK, Lesson
 private val TOUCH_LESSONS = listOf(Lesson.SWIPE, Lesson.TAP, Lesson.PULL, Lesson.HOLD, Lesson.EDGE, Lesson.NAV,
     Lesson.STREAM_TOUCH, Lesson.TRACKPAD, Lesson.OSC, Lesson.LEAVE_TOUCH, Lesson.PS_TOUCH)
 
-private sealed interface Page {
+internal sealed interface Page {
     data object Intro : Page
     data object Input : Page
     data class Opening(val chapter: Chapter) : Page
@@ -135,12 +135,16 @@ private sealed interface Page {
     data object End : Page
 }
 
-private fun pages(touch: Boolean, replay: Boolean, tv: Boolean, menuButtons: Set<Int>): List<Page> = buildList {
+/** The PlayStation's lessons: the PC | PlayStation switch and the PlayStation chapter, left out where the platform has no PlayStation. */
+private val PS_LESSONS = setOf(Lesson.SWITCH, Lesson.PS_BUTTONS, Lesson.PS_TOUCH)
+
+internal fun pages(touch: Boolean, replay: Boolean, tv: Boolean, menuButtons: Set<Int>, playStation: Boolean): List<Page> = buildList {
     if (replay) add(Page.Intro)
     add(Page.Input)
     var chapter: Chapter? = null
     (if (touch) TOUCH_LESSONS else PAD_LESSONS).forEach { lesson ->
         if (tv && (lesson == Lesson.HOLD_GUIDE || (lesson == Lesson.STREAM && menuButtons.isEmpty()))) return@forEach
+        if (!playStation && lesson in PS_LESSONS) return@forEach
         if (lesson.chapter != chapter) { chapter = lesson.chapter; add(Page.Opening(lesson.chapter)) }
         add(Page.Learn(lesson))
     }
@@ -170,7 +174,9 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
     var touch by rememberSaveable { mutableStateOf(ControllerGlyphs.kind == InputKind.TOUCH || ControllerGlyphs.kind == InputKind.POINTER) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     var forward by remember { mutableStateOf(true) }
-    val list = remember(touch, screen.replay, tv, menuButtons) { pages(touch, screen.replay, tv, menuButtons) }
+    val list = remember(touch, screen.replay, tv, menuButtons) {
+        pages(touch, screen.replay, tv, menuButtons, com.limelight.shell.ps.PLAYSTATION_SUPPORTED)
+    }
     val page = list[index.coerceIn(list.indices)]
     LaunchedEffect(page) { if (page is Page.End) tutorialStore.markSeen() }
     val go: (Int) -> Unit = { to -> forward = to > index; index = to.coerceIn(list.indices) }

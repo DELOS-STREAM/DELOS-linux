@@ -431,4 +431,6 @@
     <string name="summary_checkbox_dualsense_usb">DualSense přes USB používá adaptivní spouště a světelnou lištu podle hry. Android jednou požádá o přístup k USB. Vypnuto: Android zajistí běžné vibrace. PC nepodporuje zvukovou haptiku.</string>
     <string name="title_checkbox_sound_on_device">Zvuk na tomto zařízení</string>
     <string name="summary_checkbox_sound_on_device">S DualSense připojeným přes USB hraje zvuk streamu z reproduktoru nebo sluchátek zařízení, ne z gamepadu. Tlačítka hlasitosti pak nastavují hlasitost streamu.</string>
+    <string name="title_checkbox_window_fullscreen">Otevírat na celou obrazovku</string>
+    <string name="summary_checkbox_window_fullscreen">Aplikace Delos vyplní celou obrazovku místo otevření v okně. F11 to kdykoli přepne.</string>
 </resources>

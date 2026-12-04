@@ -34,4 +34,7 @@
     <string name="settings_native_update_result_debug">Nicht in Debug-Builds</string>
     <string name="help_about_update_check">Einmal am Tag fragt Delos beim Start bei api.github.com nach der neuesten Version. GitHub sieht die IP-Adresse dieses Geräts, sonst wird nichts gesendet. Gibt es eine neuere Version, bietet sie der Startbildschirm mit den Versionshinweisen an. Erst wenn du Aktualisieren drückst, lädt Delos sie von GitHub herunter und prüft ihre SHA-256-Summe anhand der mit der Version veröffentlichten Liste; Android fragt dich vor der Installation und lehnt ein mit einem anderen Schlüssel signiertes Update ab. Aus: keine Anfrage. Auf einem Gerät noch nicht getestet.</string>
     <string name="help_about_update_now">Fragt GitHub jetzt, auch wenn es vor weniger als einem Tag gefragt hat. Eine neuere Version wird auf dem Startbildschirm angeboten. Setzt voraus, dass Nach Updates suchen an ist.</string>
+    <string name="update_card_question_page">Öffne die Release-Seite, um sie herunterzuladen.</string>
+    <string name="update_card_open_page">Release-Seite öffnen</string>
+    <string name="update_linux_preview_label">Linux-Vorschau %1$d</string>
 </resources>

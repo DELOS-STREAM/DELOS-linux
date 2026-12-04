@@ -15,12 +15,23 @@ import java.nio.file.StandardCopyOption
 class Uri private constructor(private val text: String) {
     val scheme: String? = text.indexOf(':').takeIf { it > 0 && text.substring(0, it).none { c -> c in "/?#" } }?.let { text.substring(0, it) }
 
-    private val authority: String? = run {
+    /** The part after `//` up to the path, query or fragment (`host:port`), undecoded as Android's getEncodedAuthority; null without `//`. */
+    val authority: String? = run {
         val start = (scheme?.length?.plus(1) ?: 0)
         if (!text.startsWith("//", start)) return@run null
         val from = start + 2
         val end = (from until text.length).firstOrNull { text[it] in "/\\?#" } ?: text.length
         text.substring(from, end)
+    }
+
+    /** The first value of query parameter [key], decoded; null when the URI has no such parameter (Android's getQueryParameter). */
+    fun getQueryParameter(key: String): String? {
+        val query = text.substringAfter('?', "").substringBefore('#').takeIf { it.isNotEmpty() } ?: return null
+        for (pair in query.split('&')) {
+            val name = pair.substringBefore('=')
+            if (decode(name) == key) return decode(pair.substringAfter('=', ""))
+        }
+        return null
     }
 
     val host: String? get() {

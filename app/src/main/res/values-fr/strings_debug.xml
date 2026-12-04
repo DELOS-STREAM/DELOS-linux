@@ -142,4 +142,5 @@
     <string name="debug_display_built_in_description">Un second panneau qui fait partie de cet appareil. Delos n’y diffuse jamais le stream comme sur un écran externe. Faux ? Change « Second écran » dans les réglages d’affichage.</string>
     <string name="debug_display_external_description">Un moniteur ou une TV branchés à cet appareil. Le mode écran externe peut y diffuser le stream. Faux ? Change « Second écran » dans les réglages d’affichage.</string>
     <string name="debug_display_virtual_description">Un écran superposé, virtuel ou privé. Delos n’y place jamais le stream.</string>
+    <string name="debug_share_saved_toast">Enregistré dans Téléchargements sous %1$s</string>
 </resources>

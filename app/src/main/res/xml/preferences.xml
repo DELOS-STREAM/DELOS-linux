@@ -570,6 +570,13 @@
             android:summary="@string/summary_checkbox_enable_pip"
             android:title="@string/title_checkbox_enable_pip"
             app:iconSpaceReserved="false" />
+        <!-- DELOS for Linux only (the window's full screen at start); hidden on Android and under Steam's forced full screen -->
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_window_fullscreen"
+            android:summary="@string/summary_checkbox_window_fullscreen"
+            android:title="@string/title_checkbox_window_fullscreen"
+            app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
             android:key="onscreen_keyboard_autofit"
