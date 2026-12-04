@@ -80,7 +80,11 @@ internal interface StreamMenuHost {
     val overlayOn: Boolean
     val overlayCompact: Boolean
     fun toggleOverlay()
+    /** Opens or closes the platform's own keyboard ([systemKeyboard]): Android's system keyboard. */
     fun toggleSystemKeyboard()
+
+    /** Which keyboard [toggleSystemKeyboard] opens: it names the More row and its help. */
+    val systemKeyboard: SystemKeyboard get() = SystemKeyboard.ANDROID
     /**
      * Saves the stream picture. [onPicture]: the copied picture and where the video sits in the window (pixels), for the capture
      * effect; [onSaved]: whether it was written. Both on the main thread.

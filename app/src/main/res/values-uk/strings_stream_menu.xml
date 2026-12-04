@@ -38,6 +38,9 @@
     <string name="stream_menu_row_mouse_mode">Режим миші</string>
     <string name="stream_menu_row_onscreen_controls">Екранні елементи керування</string>
     <string name="stream_menu_row_android_keyboard">Відкрити клавіатуру Android</string>
+    <string name="stream_menu_row_steam_keyboard">Відкрити клавіатуру Steam</string>
+    <string name="stream_menu_row_onscreen_keyboard">Відкрити екранну клавіатуру</string>
+    <string name="stream_menu_keyboard_shortcut">На клавіатурі меню стріму відкриває %1$s.</string>
     <string name="stream_menu_row_touch_sensitivity">Чутливість сенсора</string>
     <string name="stream_menu_row_rumble_feel">Відчуття вібрації</string>
     <string name="stream_menu_row_gyro_smoothing">Згладжування гіроскопа</string>

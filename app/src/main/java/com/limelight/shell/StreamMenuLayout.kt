@@ -64,7 +64,7 @@ internal object MoreRow {
     const val COMMANDS = "Commands"
     const val MOUSE = "Mouse mode"
 
-    /** The More row that opens Android's system keyboard (the Keyboard tile is the Delos keyboard). */
+    /** The More row that opens the platform's own keyboard ([SystemKeyboard]; the Keyboard tile is the Delos keyboard). */
     const val ANDROID_KEYBOARD = "Open Android keyboard"
 
     /** The More row that opens the live rumble feel page. */
@@ -106,6 +106,17 @@ internal object MoreRow {
     const val AMBIENT_OPACITY = "Ambient opacity"
     const val AMBIENT_BLUR = "Ambient blur"
     val AMBIENT_ROWS = listOf(AMBIENT, AMBIENT_STYLE, AMBIENT_OPACITY, AMBIENT_BLUR)
+}
+
+/**
+ * The keyboard the More row [MoreRow.ANDROID_KEYBOARD] opens ([StreamMenuHost.systemKeyboard]), with that row's [label] and [help]:
+ * Android's system keyboard; on DELOS for Linux Steam's on-screen keyboard when Steam started DELOS, else the Delos keyboard (the
+ * Keyboard tile's), as a desktop has no system on-screen keyboard (DELOS-STREAM/DELOS-linux#8).
+ */
+enum class SystemKeyboard(@androidx.annotation.StringRes val label: Int, @androidx.annotation.StringRes val help: Int) {
+    ANDROID(R.string.stream_menu_row_android_keyboard, R.string.stream_help_open_android_keyboard),
+    STEAM(R.string.stream_menu_row_steam_keyboard, R.string.stream_help_open_steam_keyboard),
+    DELOS(R.string.stream_menu_row_onscreen_keyboard, R.string.stream_help_open_onscreen_keyboard),
 }
 
 /** More's category rows and their existing popover sub-pages. Keys are stable, never localized. */

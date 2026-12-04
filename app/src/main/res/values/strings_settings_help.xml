@@ -229,6 +229,8 @@
     <string name="stream_help_local_mouse_cursor">Shows or hides Android\'s pointer for a physical mouse; kept for later streams. Not the PC cursor in the video.</string>
     <string name="stream_help_on_screen_controls">Shows or hides the virtual gamepad; kept for later streams. Opacity and layout are set under Controls.</string>
     <string name="stream_help_open_android_keyboard">Opens or closes Android\'s system keyboard, after closing this menu. Not the Delos keyboard (the Keyboard tile).</string>
+    <string name="stream_help_open_steam_keyboard">Opens Steam\'s on-screen keyboard after closing this menu. What you type there goes to the PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Opens or closes the Delos on-screen keyboard after closing this menu, the same as the Keyboard tile.</string>
     <string name="stream_help_touch_sensitivity">Turns Custom touch sensitivity on or off; kept. Set it up in Settings.</string>
     <string name="stream_help_gyro_smoothing">Steadies gyro aiming at once and is kept. 0 is off. More smoothing adds a little delay to slow movement.</string>
     <string name="stream_help_gyro_smoothing_disabled">Needs External gamepad gyroscope or Built-in device gyroscope turned on in Settings; applies from the next stream.</string>

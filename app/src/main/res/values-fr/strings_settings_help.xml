@@ -210,6 +210,8 @@
     <string name="stream_help_local_mouse_cursor">Pointeur Android de souris physique ; gardé. Pas le curseur PC dans la vidéo.</string>
     <string name="stream_help_on_screen_controls">Bascule la manette virtuelle ; gardé. Taille et opacité dans Commandes.</string>
     <string name="stream_help_open_android_keyboard">Ferme ce menu puis bascule le clavier Android. Pas le clavier Delos.</string>
+    <string name="stream_help_open_steam_keyboard">Ouvre le clavier à l’écran de Steam après la fermeture de ce menu. Ce que tu y tapes va au PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Ouvre ou ferme le clavier à l’écran de Delos après la fermeture de ce menu, comme la tuile Clavier.</string>
     <string name="stream_help_touch_sensitivity">Bascule la sensibilité tactile personnalisée ; gardé. Voir Réglages.</string>
     <string name="stream_help_gyro_smoothing">Lisse la visée gyro ; immédiat, gardé. 0 = arrêt. Plus haut : léger retard lent.</string>
     <string name="stream_help_gyro_smoothing_disabled">Active un gyroscope externe ou intégré dans les Réglages. Effet au prochain stream.</string>

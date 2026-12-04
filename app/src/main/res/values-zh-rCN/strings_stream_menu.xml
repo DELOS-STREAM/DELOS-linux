@@ -38,6 +38,9 @@
     <string name="stream_menu_row_mouse_mode">鼠标模式</string>
     <string name="stream_menu_row_onscreen_controls">屏幕按键</string>
     <string name="stream_menu_row_android_keyboard">打开 Android 键盘</string>
+    <string name="stream_menu_row_steam_keyboard">打开 Steam 键盘</string>
+    <string name="stream_menu_row_onscreen_keyboard">打开屏幕键盘</string>
+    <string name="stream_menu_keyboard_shortcut">使用键盘时，按 %1$s 打开串流菜单。</string>
     <string name="stream_menu_row_touch_sensitivity">触控灵敏度</string>
     <string name="stream_menu_row_rumble_feel">震动手感</string>
     <string name="stream_menu_row_gyro_smoothing">陀螺仪平滑</string>

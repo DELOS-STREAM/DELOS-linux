@@ -213,6 +213,8 @@
     <string name="stream_help_local_mouse_cursor">Показує або ховає вказівник Android для фізичної миші; зберігається. Не курсор ПК у відео.</string>
     <string name="stream_help_on_screen_controls">Показує або ховає віртуальний контролер; зберігається. Прозорість і розкладка задаються в розділі «Керування».</string>
     <string name="stream_help_open_android_keyboard">Відкриває або закриває системну клавіатуру Android після закриття цього меню. Не клавіатура Delos (плитка «Клавіатура»).</string>
+    <string name="stream_help_open_steam_keyboard">Після закриття цього меню відкриває екранну клавіатуру Steam. Те, що ти на ній набереш, отримає ПК.</string>
+    <string name="stream_help_open_onscreen_keyboard">Після закриття цього меню відкриває або закриває екранну клавіатуру Delos, як і плитка «Клавіатура».</string>
     <string name="stream_help_touch_sensitivity">Вмикає/вимикає власну чутливість дотику; зберігається. Див. Налаштування.</string>
     <string name="stream_help_gyro_smoothing">Одразу стабілізує прицілювання гіроскопом, зберігається. 0 — вимкнено. Більше згладжування додає трохи затримки повільним рухам.</string>
     <string name="stream_help_gyro_smoothing_disabled">Потрібно ввімкнути «Гіроскоп зовнішнього контролера» або «Вбудований гіроскоп пристрою» в налаштуваннях; діє з наступного стріму.</string>

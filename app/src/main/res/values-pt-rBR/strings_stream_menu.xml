@@ -38,6 +38,9 @@
     <string name="stream_menu_row_mouse_mode">Modo do mouse</string>
     <string name="stream_menu_row_onscreen_controls">Controles na tela</string>
     <string name="stream_menu_row_android_keyboard">Abrir teclado do Android</string>
+    <string name="stream_menu_row_steam_keyboard">Abrir teclado do Steam</string>
+    <string name="stream_menu_row_onscreen_keyboard">Abrir teclado na tela</string>
+    <string name="stream_menu_keyboard_shortcut">Em um teclado, %1$s abre o menu do stream.</string>
     <string name="stream_menu_row_touch_sensitivity">Sensibilidade ao toque</string>
     <string name="stream_menu_row_rumble_feel">Sensação da vibração</string>
     <string name="stream_menu_row_gyro_smoothing">Suavização do giroscópio</string>
