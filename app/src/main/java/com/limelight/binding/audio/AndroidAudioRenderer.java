@@ -3,27 +3,104 @@ package com.limelight.binding.audio;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.audiofx.AudioEffect;
 import android.os.Build;
+import android.media.AudioDeviceCallback;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.limelight.LimeLog;
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 
+import java.util.function.IntSupplier;
+
 public class AndroidAudioRenderer implements AudioRenderer {
 
     private final Context context;
     private final boolean enableAudioFx;
+    /** Audio the connection still holds ahead of this renderer, in ms (moonlight-common-c's queue, or a PlayStation jitter queue). */
+    private final IntSupplier pendingAudioMs;
+
+    /** Delos: the sound stays on the device, not on a DualSense plugged in by USB (whose audio interface Android routes to). */
+    private final boolean soundOnDevice;
 
     private AudioTrack track;
+    private final VolumeController volume;
+    private volatile float lastGain = Float.NaN;
 
-    public AndroidAudioRenderer(Context context, boolean enableAudioFx) {
+    private final boolean lowLatencyAudio;
+    private long aaudio;
+    private MoonBridge.AudioConfiguration aaudioConfiguration;
+    private int aaudioRate, aaudioSamplesPerFrame;
+    private AudioDeviceCallback deviceCallback;
+    private volatile boolean forceAudioTrack;
+
+    private static native long openAAudio(int rate);
+    private static native boolean writeAAudio(long handle, short[] samples, float gain);
+    private static native void closeAAudio(long handle);
+
+    public AndroidAudioRenderer(Context context, boolean enableAudioFx, IntSupplier pendingAudioMs,
+                                boolean soundOnDevice, boolean lowLatencyAudio) {
+        this.lowLatencyAudio = lowLatencyAudio;
         this.context = context;
         this.enableAudioFx = enableAudioFx;
+        this.pendingAudioMs = pendingAudioMs;
+        this.soundOnDevice = soundOnDevice;
+        this.volume = VolumeController.get(context);
     }
+
+    /**
+     * Delos: while a DualSense is plugged in, the track plays on the device's own output ({@link DeviceOutput}). Runs again on every
+     * routing change, so plugging the controller or headphones in or out mid-stream is followed.
+     */
+    private void keepSoundOffController(AudioTrack t) {
+        AudioDeviceInfo wanted = DeviceOutput.INSTANCE.offDualSense(context);
+        AudioDeviceInfo current = t.getPreferredDevice();
+        if ((wanted == null ? current != null : current == null || current.getId() != wanted.getId())) {
+            t.setPreferredDevice(wanted);
+            lastGain = Float.NaN;
+            LimeLog.info("Stream sound " + (wanted == null ? "follows the system routing" : "kept on " + wanted.getProductName() + " (DualSense plugged in)"));
+        }
+        // A track the system restored after a device change keeps its old route and ignores the preferred device (the controller
+        // plugged in again mid-stream): the writing thread builds a new one
+        AudioDeviceInfo routed = t.getRoutedDevice();
+        if (wanted != null && routed != null && routed.getId() != wanted.getId()) rebuildWanted = true;
+    }
+
+    /** Delos: the playing track is on the wrong output; playDecodedAudio replaces it (on the thread that writes to it). */
+    private volatile boolean rebuildWanted;
+    private long lastRebuildMs;
+    private int trackChannelConfig, trackSampleRate, trackBufferSize;
+    private boolean trackLowLatency;
+
+    /** Delos: the same track anew, on the device's own output, replacing [track]; at most once a second. */
+    private void rebuildTrack() {
+        rebuildWanted = false;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastRebuildMs < 1000) return;
+        lastRebuildMs = now;
+        try {
+            AudioTrack fresh = createAudioTrack(trackChannelConfig, trackSampleRate, trackBufferSize, trackLowLatency);
+            AudioTrack old = track;
+            fresh.setPreferredDevice(DeviceOutput.INSTANCE.offDualSense(context));
+            fresh.addOnRoutingChangedListener((android.media.AudioRouting.OnRoutingChangedListener) router -> keepSoundOffController(fresh), null);
+            fresh.play();
+            track = fresh;
+            lastGain = Float.NaN;
+            old.pause();
+            old.flush();
+            old.release();
+            LimeLog.info("Stream sound track rebuilt on " + (fresh.getPreferredDevice() == null ? "the system routing" : fresh.getPreferredDevice().getProductName()));
+        } catch (Exception e) {
+            LimeLog.warning("Stream sound track rebuild failed: " + e);
+        }
+    }
+
 
     private AudioTrack createAudioTrack(int channelConfig, int sampleRate, int bufferSize, boolean lowLatency) {
         AudioAttributes.Builder attributesBuilder = new AudioAttributes.Builder()
@@ -66,6 +143,48 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public int setup(MoonBridge.AudioConfiguration audioConfiguration, int sampleRate, int samplesPerFrame) {
+        if (AudioBackendChoice.useAAudio(lowLatencyAudio, audioConfiguration.channelCount, enableAudioFx,
+                Build.VERSION.SDK_INT, () -> startAAudio(sampleRate))) {
+            aaudioConfiguration = audioConfiguration;
+            aaudioRate = sampleRate;
+            aaudioSamplesPerFrame = samplesPerFrame;
+            return 0;
+        }
+        return setupAudioTrack(audioConfiguration, sampleRate, samplesPerFrame);
+    }
+
+    private boolean startAAudio(int sampleRate) {
+        // AudioTrack can reroute away from USB DualSense when that option is enabled.
+        if (soundOnDevice && DeviceOutput.INSTANCE.offDualSense(context) != null) return false;
+        System.loadLibrary("moonlight-core");
+        aaudio = openAAudio(sampleRate);
+        if (aaudio == 0) {
+            LimeLog.info("AAudio setup unavailable; using AudioTrack");
+            return false;
+        }
+        LimeLog.info("Stream audio: AAudio low latency, stereo " + sampleRate + " Hz");
+        if (soundOnDevice) {
+            deviceCallback = new AudioDeviceCallback() {
+                @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) {
+                    if (DeviceOutput.INSTANCE.offDualSense(context) != null) forceAudioTrack = true;
+                }
+            };
+            context.getSystemService(AudioManager.class).registerAudioDeviceCallback(
+                    deviceCallback, new Handler(Looper.getMainLooper()));
+        }
+        return true;
+    }
+
+    private void releaseAAudio() {
+        if (deviceCallback != null) {
+            context.getSystemService(AudioManager.class).unregisterAudioDeviceCallback(deviceCallback);
+            deviceCallback = null;
+        }
+        closeAAudio(aaudio);
+        aaudio = 0;
+    }
+
+    private int setupAudioTrack(MoonBridge.AudioConfiguration audioConfiguration, int sampleRate, int samplesPerFrame) {
         int channelConfig;
         int bytesPerFrame;
 
@@ -160,10 +279,21 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
             try {
                 track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency);
+                if (soundOnDevice) {
+                    final AudioTrack created = track;
+                    keepSoundOffController(created);
+                    created.addOnRoutingChangedListener((android.media.AudioRouting.OnRoutingChangedListener) router -> keepSoundOffController(created), null);
+                }
                 track.play();
+                trackChannelConfig = channelConfig;
+                trackSampleRate = sampleRate;
+                trackBufferSize = bufferSize;
+                trackLowLatency = lowLatency;
 
                 // Successfully created working AudioTrack. We're done here.
-                LimeLog.info("Audio track configuration: "+bufferSize+" "+lowLatency);
+                // Public AudioTrack APIs expose the granted performance mode, not AudioFlinger's raw output flags.
+                LimeLog.info("Stream audio: AudioTrack performance=" + track.getPerformanceMode()
+                        + " requestedLowLatency=" + lowLatency + " bufferFrames=" + track.getBufferSizeInFrames());
                 break;
             } catch (Exception e) {
                 // Try to release the AudioTrack if we got far enough
@@ -187,15 +317,36 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void playDecodedAudio(short[] audioData) {
+        if (aaudio != 0) {
+            AudioBackendChoice.Step step = AudioBackendChoice.aaudioWrite(forceAudioTrack, pendingAudioMs.getAsInt(),
+                    () -> writeAAudio(aaudio, audioData, volume.getGain()));
+            if (step != AudioBackendChoice.Step.FALL_BACK) return;
+            releaseAAudio();
+            LimeLog.info("AAudio route changed or stopped; using AudioTrack");
+            setupAudioTrack(aaudioConfiguration, aaudioRate, aaudioSamplesPerFrame);
+        }
+        if (track == null) return;
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
-        if (MoonBridge.getPendingAudioDuration() < 40) {
+        int pending = pendingAudioMs.getAsInt();
+        if (pending < 40) {
+            if (rebuildWanted) rebuildTrack();
+            float gain = volume.getGain();
+            if (gain != lastGain) {
+                track.setVolume(Math.min(1f, gain));
+                lastGain = gain;
+            }
+            if (gain > 1f) {
+                for (int i = 0; i < audioData.length; i++) {
+                    audioData[i] = VolumeLevels.amplified(audioData[i], gain);
+                }
+            }
             // This will block until the write is completed. That can cause a backlog
             // of pending audio data, so we do the above check to be able to bound
             // latency at 40 ms in that situation.
             track.write(audioData, 0, audioData.length);
         }
         else {
-            LimeLog.info("Too much pending audio data: " + MoonBridge.getPendingAudioDuration() +" ms");
+            LimeLog.info("Too much pending audio data: " + pending + " ms");
         }
     }
 
@@ -224,6 +375,8 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void cleanup() {
+        if (aaudio != 0) releaseAAudio();
+        if (track == null) return;
         // Immediately drop all pending data
         track.pause();
         track.flush();

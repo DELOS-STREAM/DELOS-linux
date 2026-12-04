@@ -66,10 +66,9 @@ class GyroSmoothingSettingTest {
         assertEquals(100, PreferenceConfiguration.readPreferences(context).gyroSmoothing)
     }
 
-    @Test fun itAndTheMotionRowsArePerGameSettingsOnTheStreamTabWithoutImpactChips() {
+    @Test fun itAndTheMotionRowsArePerGameSettingsOnTheControlsTabWithoutImpactChips() {
         assertTrue(motionKeys.all { it in GameSettingsStore.KEYS })
-        assertEquals(motionKeys, GameSettingsStore.GYRO_KEYS)
-        assertTrue(motionKeys.all { it in GameSettingsStore.STREAM_KEYS })
+        assertTrue(motionKeys.all { it in GameSettingsStore.CONTROLS_KEYS })
         assertNull(impact(key, mapOf(key to 50)))
     }
 
@@ -100,7 +99,7 @@ class GyroSmoothingSettingTest {
     @Test fun theMotionRowsHaveTheirUnderstandableNamesAndTheOldNamesStillFindThem() {
         assertEquals("External gamepad gyroscope", spec("checkbox_gamepad_motion_sensors").label)
         assertEquals("Built-in device gyroscope", spec("checkbox_gamepad_motion_fallback").label)
-        assertEquals("Always use built-in device gyroscope", spec("checkbox_force_device_motion").label)
+        assertEquals("Prefer built-in gyroscope", spec("checkbox_force_device_motion").label)
         assertTrue("checkbox_gamepad_motion_sensors" in search("allow use of gamepad motion sensors"))
         assertTrue("checkbox_gamepad_motion_fallback" in search("emulate gamepad motion"))
         assertTrue("checkbox_force_device_motion" in search("always use device's motion sensors"))

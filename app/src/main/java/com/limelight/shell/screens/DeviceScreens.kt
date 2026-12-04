@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.res.Resources
 import androidx.compose.ui.res.stringResource
 import com.limelight.R
@@ -82,44 +83,76 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     val paired = pcs.filter { it.paired }.sortedBy { it.name.lowercase() }
     val focusPc = paired.firstOrNull { it.uuid == startup.defaultPc } ?: paired.firstOrNull { it.online } ?: paired.firstOrNull()
     val first = remember { FocusRequester() }
-    InitialFocus(first, focusPc?.uuid)
+    val playStation by com.limelight.shell.ps.PsMode.active.collectAsStateWithLifecycle()
+    // Coming back from the PlayStation tab the PC circles are new: the focus goes to the first PC again, not the profile chip
+    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) InitialFocus(first, focusPc?.uuid)
     // The PC the focus is on, for the companion screen's card of it (null on the "Pair a new PC" circle: the welcome or fallback card shows)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
     PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid }, PcContext.START, startup.defaultPc)
-    Box(Modifier.fillMaxSize()) {
-        // A compact stage has no room for the chip on the middle next to the status icons: it keeps clear of them (CompactProfileChip)
-        profiles.current?.let {
-            if (LocalStage.current.compact) CompactProfileChip(profiles, store)
-            else ProfileChip(profiles, store, Modifier.align(Alignment.TopCenter).padding(top = 44.px))
+    // PC | PlayStation: L1 / R1 (through the shell's shoulder hook, prototype F) or a tap on a tab; a change sounds like a Settings tab
+    val feedback = LocalFeedback.current
+    val switchMode: (Boolean) -> Unit = { on ->
+        if (on != com.limelight.shell.ps.PsMode.active.value) {
+            feedback.play(Cue.TAB)
+            com.limelight.shell.ps.PsMode.set(on)
         }
-        CenterColumn(gap = 48f) {
-            val name = profiles.current?.name
-            Heading(
-                if (name != null) stringResource(R.string.devices_start_greeting, name) else stringResource(R.string.devices_start_welcome),
-                stringResource(if (paired.isEmpty()) R.string.devices_start_pair_note else R.string.devices_start_choose_note),
-            )
-            Circles {
-                // Every paired PC: the row scrolls when they do not fit (it used to stop at five)
-                paired.forEach { pc ->
-                    val default = pc.uuid == startup.defaultPc
+    }
+    val directSwitch: (Boolean) -> Unit = { on ->
+        com.limelight.shell.ps.PsMode.endSwipe()
+        switchMode(on)
+        // Even selecting the current tab cancels an unfinished swipe.
+        com.limelight.shell.ps.PsMode.set(on)
+    }
+    androidx.compose.runtime.DisposableEffect(shell) {
+        val handler: (Int) -> Unit = { dir -> directSwitch(dir > 0) }
+        shell.onShoulder = handler
+        onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
+    }
+    val stage = LocalStage.current
+    StartWorldPager(switchMode, overlay = {
+        Box(Modifier.fillMaxSize()) {
+            val compact = stage.compact
+            // The profile stays on the hint bar's line; the mode switch stays on the status bar's line (below it on compact stages).
+            profiles.current?.let {
+                ProfileChip(profiles, store, Modifier.align(Alignment.BottomStart)
+                    .padding(start = ((if (compact) Compact.SIDE else 72f) + stage.safe.left).px, bottom = ((if (compact) 12f else 22f) + stage.safe.bottom).px), shrink = compact)
+            }
+            com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
+                y = stage.safe.top + if (compact) Compact.STATUS_BAR + 12f else (104f - SettingsLayout.TABS_HEIGHT) / 2f)
+        }
+    }) { ps ->
+        if (ps) {
+            com.limelight.shell.ps.PsStartContent(profiles.current?.name, requestFocus = !com.limelight.shell.ps.PsMode.swiping)
+        } else {
+            CenterColumn(gap = 48f) {
+                val name = profiles.current?.name
+                Heading(
+                    if (name != null) stringResource(R.string.devices_start_greeting, name) else stringResource(R.string.devices_start_welcome),
+                    stringResource(if (paired.isEmpty()) R.string.devices_start_pair_note else R.string.devices_start_choose_note),
+                )
+                Circles {
+                    // Every paired PC: the row scrolls when they do not fit.
+                    paired.forEach { pc ->
+                        val default = pc.uuid == startup.defaultPc
+                        CircleItem(
+                            Symbols.DESKTOP_WINDOWS, pc.name,
+                            onClick = { actions.connect(pc) },
+                            modifier = if (pc == focusPc) Modifier.focusRequester(first) else Modifier,
+                            meta = pcStatus(pc, default),
+                            metaDot = if (pc.online) OnlineGreen else null,
+                            big = true,
+                            selected = default,
+                            contextMenu = startMenu(res, pc, default, actions),
+                            onFocused = { focusedUuid = pc.uuid },
+                        )
+                    }
                     CircleItem(
-                        Symbols.DESKTOP_WINDOWS, pc.name,
-                        onClick = { actions.connect(pc) },
-                        modifier = if (pc == focusPc) Modifier.focusRequester(first) else Modifier,
-                        meta = pcStatus(pc, default),
-                        metaDot = if (pc.online) OnlineGreen else null,
-                        big = true,
-                        selected = default,
-                        contextMenu = startMenu(res, pc, default, actions),
-                        onFocused = { focusedUuid = pc.uuid },
+                        Symbols.ADD_DEVICE, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Start)) },
+                        modifier = if (focusPc == null) Modifier.focusRequester(first) else Modifier,
+                        meta = stringResource(R.string.devices_pair_new_meta), big = true,
+                        onFocused = { focusedUuid = null },
                     )
                 }
-                CircleItem(
-                    Symbols.ADD_LINK, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Start)) },
-                    modifier = if (focusPc == null) Modifier.focusRequester(first) else Modifier,
-                    meta = stringResource(R.string.devices_pair_new_meta), big = true,
-                    onFocused = { focusedUuid = null },
-                )
             }
         }
     }
@@ -143,31 +176,7 @@ private fun startMenu(res: Resources, pc: Pc, default: Boolean, actions: DeviceA
     ),
 )
 
-/**
- * The profile chip on a compact stage: on the status bar's line, on the middle of the stage while that leaves 24 px to the status icons
- * (Wi-Fi, battery, clock: [LocalStatusBarEdges] says where they start), else in the middle of the free space left of them; a name too
- * long for that room is cut with an ellipsis. The same rule as the top navigation's ([placeBetween]).
- */
-@Composable
-private fun CompactProfileChip(profiles: Profiles, store: ProfileStore) {
-    val stage = LocalStage.current
-    val edges = LocalStatusBarEdges.current
-    val start = (Compact.SIDE + stage.safe.left).px
-    val fallbackEnd = (stage.stageWidth - Compact.SIDE - stage.safe.right - 360f).px
-    val gap = StatusBarLayout.MIN_GAP.px
-    val top = stage.safe.top.px
-    // The bar is zoomed by the interface scale
-    val bar = (Compact.STATUS_BAR * stage.textScale).px
-    Layout({ ProfileChip(profiles, store, Modifier, shrink = true) }, Modifier.fillMaxSize()) { measurables, constraints ->
-        val from = start.toPx()
-        val to = (edges?.rightStartPx?.takeIf { it >= 0 }?.toFloat() ?: fallbackEnd.toPx()) - gap.toPx()
-        val chip = measurables.first().measure(Constraints(maxWidth = (to - from).roundToInt().coerceAtLeast(0)))
-        val x = placeBetween(from, to, chip.width.toFloat(), constraints.maxWidth / 2f) ?: from
-        layout(constraints.maxWidth, constraints.maxHeight) { chip.place(x.roundToInt(), top.roundToPx() + (bar.roundToPx() - chip.height) / 2) }
-    }
-}
-
-/** The current profile at the top of the start screen; A opens the profiles. [shrink]: a long name is cut to the width the chip gets. */
+/** The current profile in the start screen's bottom-left corner; A opens the profiles. [shrink]: a long name is cut to the width the chip gets. */
 @Composable
 private fun ProfileChip(profiles: Profiles, store: ProfileStore, modifier: Modifier, shrink: Boolean = false) {
     val res = com.limelight.shell.ui.textResources()
@@ -227,7 +236,7 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
                 CircleItem(
                     Symbols.DESKTOP_WINDOWS, pc.name,
                     onClick = {
-                        feedback.play(Cue.OPEN)
+                        feedback.play(Cue.MENU_OPEN)
                         shell.openLayer(Layer.Context(menu, tracker.bounds()), tracker)
                     },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
@@ -244,7 +253,7 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
                 )
             }
             CircleItem(
-                Symbols.ADD_LINK, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Devices)) },
+                Symbols.ADD_DEVICE, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Devices)) },
                 modifier = if (paired.isEmpty()) Modifier.focusRequester(first) else Modifier,
                 meta = stringResource(R.string.devices_pair_new_meta), big = true,
                 onFocused = { focusedUuid = null },

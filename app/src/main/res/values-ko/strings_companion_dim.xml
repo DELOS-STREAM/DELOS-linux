@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">대기 중 보조 화면 어둡게</string>
-    <string name="settings_native_companion_dim_description">터치하면 버튼이 눌리지 않고 켜집니다.</string>
-    <string name="settings_native_help_companion_dim_on">아래 시간이 지나면 어두워집니다.</string>
-    <string name="settings_native_help_companion_dim_off">계속 밝게 두면 화면 잔상이 생길 수 있습니다.</string>
+    <string name="settings_native_companion_dim_description">일정 시간 동안 조작이 없으면 보조 화면의 밝기를 낮춰요. 화면을 터치하면 아래에 있는 버튼을 실행하지 않고 밝기가 돌아와요. 정지 이미지가 오래 표시되는 것을 줄일 때 사용하세요.</string>
+    <string name="settings_native_help_companion_dim_on">아래에서 설정한 대기 시간이 지나면 보조 화면을 어둡게 해서 정지 이미지 노출을 줄여요. 처음 터치하면 컨트롤을 실행하지 않고 밝기가 돌아와요. 노출은 줄어들지만 번인을 완전히 막을 수는 없어요.</string>
+    <string name="settings_native_help_companion_dim_off">사용하지 않을 때도 보조 화면을 일반 밝기로 유지해요. 정보가 계속 보여야 할 때 선택하세요. 정지 화면을 오래 켜 두면 번인에 취약한 화면에서는 번인이 생길 수 있어요.</string>
     <string name="settings_native_companion_dim_minutes_title">어두워지기까지</string>
-    <string name="settings_native_companion_dim_minutes_description">어두워지기 전까지 기다리는 시간입니다.</string>
+    <string name="settings_native_companion_dim_minutes_description">조작 없이 몇 분이 지나면 보조 화면을 어둡게 할지 설정해요. 시간이 짧을수록 정지 이미지 노출이 더 빨리 줄어들어요. 대기 시 어둡게 하기가 꺼져 있으면 이 설정은 적용되지 않아요.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="other">%1$d분</item>
     </plurals>

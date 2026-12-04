@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,6 +127,7 @@ import com.limelight.utils.RumbleProblem
 import com.limelight.utils.RumbleTranslator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
@@ -211,14 +213,20 @@ fun DebugInfoScreen() {
     var amplitude by remember { mutableIntStateOf(0) }
     val capabilities = remember { RumbleCapabilities.get(context) }
     var problem by remember { mutableStateOf<RumbleProblem?>(null) }
-    // The diagnostic report exactly as it would be shared now (built off the main thread); null while it is being built
+    // The diagnostic report exactly as it would be shared now, built once off the main thread per run; Share waits for that same
+    // build instead of starting a second one
     var report by remember { mutableStateOf<DiagnosticReport?>(null) }
     var reportRun by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reportRun) { report = DiagExport.report(context) }
+    var reportProgress by remember { mutableFloatStateOf(0f) }
+    val reportTask = remember(reportRun) {
+        reportProgress = 0f
+        scope.async { DiagExport.report(context, onProgress = { reportProgress = it }) }
+    }
+    LaunchedEffect(reportTask) { report = reportTask.await() }
 
     fun shareLog() {
         scope.launch {
-            val ready = report ?: DiagExport.report(context)
+            val ready = reportTask.await()
             val uri = DiagExport.writeForSharing(context, ready)
             runCatching { context.startActivity(DiagExport.shareIntent(uri, res.getString(R.string.debug_share_label))) }
                 .onFailure { shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR) }
@@ -400,7 +408,8 @@ fun DebugInfoScreen() {
             !DiagLog.enabled && report?.logLines == 0 -> res.getString(R.string.debug_log_off)
             else -> report!!.sizeLabel(res)
         }
-        add(DebugRow("diag_log", DebugSection.DIAGNOSTICS, Symbols.DIAGNOSTIC_LOGS, res.getString(R.string.debug_log_label), RowValue.Info(logValue),
+        add(DebugRow("diag_log", DebugSection.DIAGNOSTICS, Symbols.DIAGNOSTIC_LOGS, res.getString(R.string.debug_log_label),
+            RowValue.Info(logValue, progress = if (report == null) reportProgress else null),
             res.getString(R.string.debug_log_description),
             report?.preview(res) ?: res.getString(R.string.debug_log_preview_reading)))
         // Only in a build with the report service: without it the log leaves the device through Share alone

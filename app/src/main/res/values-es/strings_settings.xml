@@ -44,12 +44,15 @@
     <string name="settings_option_clock_24">24 horas</string>
 
     <string name="settings_resolution_native">Nativa (%1$s)</string>
+    <string name="settings_aspect_native">Nativa del dispositivo (%1$s)</string>
+    <string name="settings_aspect_native_plain">Nativa del dispositivo</string>
     <string name="settings_resolution_native_portrait">Nativa vertical (%1$s)</string>
     <string name="settings_resolution_native_fullscreen">Nativa a pantalla completa (%1$s)</string>
     <string name="settings_resolution_native_fullscreen_portrait">Nativa vertical a pantalla completa (%1$s)</string>
     <string name="settings_resolution_custom">Personalizada (%1$s)</string>
     <string name="settings_fps_native">Nativa (%1$d FPS)</string>
     <string name="settings_fps_custom">Personalizada (%1$s FPS)</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Personalizado</string>
     <string name="settings_layout_number">Distribución %1$d</string>
     <string name="settings_choice_unavailable">%1$s (no disponible)</string>

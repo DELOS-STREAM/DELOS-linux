@@ -35,8 +35,8 @@ import kotlinx.coroutines.flow.StateFlow
  * where `<state>` is `shell` (a game focused, nothing runs; the default), `shell_running` (it runs), `shell_other` (another game runs),
  * `worst_genres` (ten genres), the settings help `help`, `help_long`, `help_short`, `help_game`, `help_unavailable` (with a value), `help_debug` (eight
  * lines of details), `help_palette`, `help_background` and `worst_help` (the six-sentence help), `idle` (no game focused), `stream` (statistics and
- * the tiles; its fake menu has 30 special keys and 12 commands, so the sheets page), `typing` (the keyboard); add
- * `--es preview_sheet <brightness|bitrate|upscaler|more|keys|commands|mouse>` to open a page over the tiles. Combine with
+ * the tiles; its fake menu has 30 special keys and 12 commands, so the sheets page), `stream_ps` (a PlayStation stream's tiles), `typing` (the keyboard); add
+ * `--es preview_sheet <brightness|bitrate|upscaler|frame_gen|more|keys|commands|mouse>` to open a page over the tiles. Combine with
  * `--es preview_shape <W>x<H>@<dpi>` for the panel's own shape (the companion plans its stage from its own display; docs/DUAL_SCREEN.md).
  * Nothing reaches a PC, a game or a stream: the keys go to a list in the log (`adb logcat -s CompanionPreview`).
  */
@@ -161,11 +161,11 @@ internal object CompanionPreview {
         "worst_genres" -> shell(GamePage(game(false, null, WORST_GENRES)))
         "idle", "fallback" -> shell()
         "welcome" -> shell(welcome = true)
-        "stream", "typing" -> CompanionState.Stream(
+        "stream", "stream_ps", "typing" -> CompanionState.Stream(
             "GAMING-PC", "Asterfall",
             StreamStats(1920, 1080, 119.9f, 120f, 119.9f, "HEVC", true, "c2.qti.hevc.decoder", null, 0f, 5, 1, 2.1f, 0f, -1f, -1f, -1f, 4400f),
             // Long lists on purpose (30 special keys, 12 commands): the sheets page them with Previous / Next instead of scrolling
-            StreamCommands(FakeStreamMenuHost(longLists = true)) { code, down ->
+            StreamCommands(FakeStreamMenuHost(longLists = true).also { it.console = name == "stream_ps" }) { code, down ->
                 android.util.Log.i("CompanionPreview", (if (down) "down " else "up   ") + KeyEvent.keyCodeToString(code))
             },
         )

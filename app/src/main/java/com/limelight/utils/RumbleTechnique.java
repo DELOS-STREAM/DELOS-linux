@@ -4,6 +4,8 @@ package com.limelight.utils;
 public enum RumbleTechnique {
     /** The original path: a one-shot at the translated amplitude. */
     AMPLITUDE,
+    /** Perceptual detail and a short transient boost, played through the amplitude path. */
+    HAPTIC,
     /** A repeating on/off amplitude waveform; the profile carries the on and off durations. */
     PULSE;
 
@@ -17,6 +19,9 @@ public enum RumbleTechnique {
      */
     public static RumbleTechnique fromName(String name) {
         if (name != null) {
+            if (name.equals(HAPTIC.name())) {
+                return HAPTIC;
+            }
             if (name.equals(PULSE.name()) || RumbleHaptics.legacyPulse(name) != null) {
                 return PULSE;
             }

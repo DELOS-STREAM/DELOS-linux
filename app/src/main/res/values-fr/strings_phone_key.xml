@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Utiliser votre téléphone (code QR)</string>
+    <string name="phone_key_title">Clé SteamGridDB depuis le téléphone</string>
+    <string name="phone_key_note">Scannez le code et collez la clé sur le téléphone. Utilisez le même réseau de confiance sur les deux appareils.</string>
+    <string name="phone_key_step_open">Scannez avec la caméra du téléphone ou ouvrez cette adresse :</string>
+    <string name="phone_key_step_paste">Collez la clé API SteamGridDB et touchez Envoyer.</string>
+    <string name="phone_key_step_save">Delos vérifie et enregistre la clé ici.</string>
+    <string name="phone_key_waiting">En attente de la clé du téléphone…</string>
+    <string name="phone_key_checking">Clé reçue. Vérification auprès de SteamGridDB…</string>
+    <string name="phone_key_saved">Clé enregistrée. Les jaquettes SteamGridDB sont activées.</string>
+    <string name="phone_key_rejected">SteamGridDB a refusé la clé. Vérifiez-la et renvoyez-la.</string>
+    <string name="phone_key_expired">La page a été fermée après cinq minutes.</string>
+    <string name="phone_key_no_network">Pas de réseau local. Connectez-vous en Wi-Fi ou en Ethernet.</string>
+    <string name="phone_key_countdown">Fermeture de la page dans %1$d:%2$02d</string>
+    <string name="phone_key_renew">Afficher un nouveau code</string>
+    <string name="phone_key_page_title">Collez votre clé SteamGridDB</string>
+    <string name="phone_key_page_saved">Clé enregistrée</string>
+    <string name="phone_key_field">Clé API</string>
+    <string name="phone_key_send">Envoyer</string>
+    <string name="phone_key_page_note">Envoi vers %1$s</string>
+    <string name="phone_key_privacy">La clé est transmise en HTTP non chiffré. Utilisez un réseau de confiance.</string>
+    <string name="phone_key_page_saved_action">Terminé</string>
+    <string name="phone_key_get">Pas encore de clé ? Obtenez-la sur</string>
+    <string name="phone_key_sending">Envoi en cours…</string>
+    <string name="phone_key_closed">Ce lien est fermé</string>
+    <string name="phone_key_reopen">Rouvrez Saisir depuis le téléphone sur votre TV et scannez le nouveau code.</string>
+    <string name="phone_key_scan">Scanner le code QR</string>
+</resources>

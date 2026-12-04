@@ -39,12 +39,15 @@
     <string name="settings_option_clock_12">12 heures</string>
     <string name="settings_option_clock_24">24 heures</string>
     <string name="settings_resolution_native">Native (%1$s)</string>
+    <string name="settings_aspect_native">Natif de l’appareil (%1$s)</string>
+    <string name="settings_aspect_native_plain">Natif de l’appareil</string>
     <string name="settings_resolution_native_portrait">Native portrait (%1$s)</string>
     <string name="settings_resolution_native_fullscreen">Native plein écran (%1$s)</string>
     <string name="settings_resolution_native_fullscreen_portrait">Native plein écran portrait (%1$s)</string>
     <string name="settings_resolution_custom">Personnalisée (%1$s)</string>
     <string name="settings_fps_native">Native (%1$d FPS)</string>
     <string name="settings_fps_custom">Personnalisée (%1$s FPS)</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Personnalisé</string>
     <string name="settings_layout_number">Disposition %1$d</string>
     <string name="settings_choice_unavailable">%1$s (indisponible)</string>

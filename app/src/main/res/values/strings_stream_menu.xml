@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Read-only category headings on More; not searchable settings titles -->
+    <string name="stream_menu_section_input">Input</string>
+    <string name="stream_menu_section_controller">Controller</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Console</string>
     <!-- The in-stream menu: dock tiles, popover pages and rows, bitrate messages -->
     <string name="stream_menu_hint_select">Select</string>
     <string name="stream_menu_hint_back">Back</string>
@@ -80,7 +85,6 @@
 
     <!-- Help line of the Touchscreen mode row, after the description of the selected mode -->
     <string name="stream_menu_mouse_applies_saved">Applies now and is saved.</string>
-    <string name="stream_menu_mouse_applies_stream">Applies now; this stream only.</string>
 
     <!-- Bitrate page -->
     <!-- Button on the right of the recommended bitrate row: copy the recommendation into the slider -->
@@ -191,7 +195,7 @@
     <string name="stream_result_start_title">Couldn\'t start the stream</string>
     <string name="stream_result_lost_title">Connection lost</string>
     <string name="stream_result_closed_title">The PC closed the stream</string>
-    <string name="stream_result_host_closed">The PC ended the stream</string>
+    <string name="stream_result_host_closed">%1$s ended the stream</string>
     <string name="stream_result_blocked_hint">Your device\'s current network connection is blocking Delos. Streaming over the Internet may not work while connected to this network.</string>
     <string name="stream_result_ports_hint">Check your firewall and port forwarding rules for port(s):</string>
     <!-- %1$s: the connection stage that failed (a technical name such as "RTSP handshake"), %2$d: error code -->
@@ -223,4 +227,6 @@
     <!-- %1$s: PC name -->
     <string name="stream_result_unpaired">%1$s isn\'t paired with this device.</string>
     <string name="stream_result_unpaired_details">PC not paired</string>
+    <string name="stream_menu_screenshot">Screenshot</string>
+    <string name="stream_menu_screenshot_saved">Saved</string>
 </resources>

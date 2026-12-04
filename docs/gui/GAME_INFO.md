@@ -650,8 +650,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
 
 ### 9.4 Screenshot and video viewer
 
-Variant A · Dock of the media viewer prototypes (`build/player-proto/a.html`, its `NOTES.md`); `OverviewViewer.kt`,
-`OverviewDock.kt`.
+`OverviewViewer.kt` and `OverviewDock.kt` implement the media viewer and its dock.
 
 1. It zooms out of the thumbnail (560 ms) and back into it (440 ms), or fades when the thumbnail is scrolled away. The
    picture fills the stage (a screenshot keeps its aspect ratio, letterboxed); the thumbnail stays until the full picture

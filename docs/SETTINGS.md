@@ -12,35 +12,66 @@ XML, the impact chips, the help texts, the hidden settings and how settings belo
 |---|---|
 | Tabs, rows, search, help texts, impact chips | The look and motion of the screen: [GUI.md](GUI.md) |
 | The settings catalog and the stores that write preferences | Overrides of one app: [PER_APP_SETTINGS.md](PER_APP_SETTINGS.md) |
-| Hidden phone-oriented settings | What the stream settings do: [STREAM_QUALITY.md](STREAM_QUALITY.md) |
+| Hidden key-layout settings | What the stream settings do: [STREAM_QUALITY.md](STREAM_QUALITY.md) |
 | User profiles and their storage | Languages and translated texts: [LOCALIZATION.md](LOCALIZATION.md) |
 
 ## Tabs
 
-Categories that cover several subjects are split by setting.
+The eight tabs stay fixed. `SettingsLayout.kt` defines the following section order for both XML-backed and native
+rows; Android is the reference for the subsequent Apple port. Empty sections disappear with their last visible row.
+Only Picture-in-Picture changes the global tab (Appearance → Display, in Displays); no preference key, label, default, value, dependency or
+visibility rule changes.
 
 | Tab | Contents |
 | --- | --- |
-| Stream | Resolution, frame rate, bitrate, frame pacing, latency, codec, Wi-Fi keep-alive |
-| Display | Scaling, orientation, display modes, variable refresh rate, virtual display, HDR, color range and performance overlay |
+| Stream | Aspect ratio (first; filters the resolutions), resolution, frame rate, bitrate, codec, HDR (under the codec), frame pacing, latency, Wi-Fi keep-alive |
+| Display | Scaling, orientation, display modes, variable refresh rate, virtual display, color range, DELOS Tide frame generation, Picture-in-Picture and performance overlay |
 | Audio | Channels, audio effects, playback on the PC and interface sounds |
 | Controls | Gamepad, mouse, touch, keyboard, clipboard, virtual controls, editable layouts and interface haptics |
 | Appearance | Theme, wallpaper colors, backgrounds, interface scale, animation and the remaining interface options |
-| Covers | PC and SteamGridDB artwork, API key, automatic and bulk downloads, per-app artwork selection |
+| Covers | PC and SteamGridDB artwork, API key (with **Scan QR code** attached under it, and **Use your phone (QR code)** in the key dialog: the key is entered on a phone over the local network), automatic and bulk downloads, per-app artwork selection |
 | Devices | Default PC, skipping the start screen, device management and pairing |
 | About | Version, project information, welcome screen, language, diagnostics and project links |
+
+**Aspect ratio** (`list_aspect_ratio`, `AspectRatios.kt`, owner 2026-12-01): Device native (default; the screen's largest
+mode, labelled with its ratio, e.g. "Device native (16:9)"), 16:9, 16:10, 21:9, 32:9, 4:3, 3:2. It only filters the Video
+resolution list (presets of that ratio, or the screen's shape at 360p–2160p plus the screen itself; within the decoder's
+limit of a quarter more pixels than its 16:9 class) and, when changed, keeps the resolution if it fits else takes the one
+of nearest height. The stream still sends `list_resolution`. Device rules (`normalize`) check a saved resolution against
+every ratio, so loading never changes it. Global and per-app settings; not PlayStation (fixed 16:9 sizes).
+
+| Tab | Sections, in order |
+|---|---|
+| Stream | Video quality; Timing and decoding; Network |
+| Display | Picture; Image enhancement; Refresh rate; Displays; Statistics |
+| Audio | Stream audio; Interface |
+| Controls | Controllers; Rumble; Motion sensors; Mouse and touch; Physical keyboard; On-screen keyboard; Send keys; Clipboard; Stream menu; Interface |
+| Appearance | Theme and colors; Backgrounds; Interface |
+| Covers | SteamGridDB |
+| Devices | Paired PCs; Startup |
+| About | Delos; Updates; Diagnostics; Game data |
+
+Video quality starts with resolution, frame rate, bitrate and codec; PyroWave's color detail follows the codec only while
+PyroWave is selected, then HDR, **Test link** and **Use recommended bitrate**, then the custom resolution, frame rate and
+bitrate editors in the same order, the metered bitrate and **Show all frame rates** (`checkbox_unlock_fps`, formerly
+*Higher frame rates*). That switch adds the rates above the screen's own to Video frame rate, including 144, 165 and
+240 FPS, so it adds choices on 120 Hz screens too; a 144, 165 or 240 Hz screen's own rate keeps its Native entry in place
+of the preset with the same rate. Display joins statistics position to visibility and compact mode. Controls keeps USB compatibility,
+rumble, gyro, mouse, physical keyboard, on-screen keyboard, Send keys and clipboard in distinct groups, with dependencies after their parent.
+Appearance separates colors, backgrounds and interface options. Devices places management/pairing before startup;
+About places Debug Info and debug-only tools beside diagnostic logs rather than update controls.
 
 L1/R1 switch tabs. Left/right adjust a choice or slider; A toggles, cycles or opens an editor/action.
 Sliders also support tapping and dragging, and commit a drag when the finger is released.
 Focus is handed to a stable, zero-size target before a tab's lazy list is replaced, then silently to
-the new row. Simply clearing focus allows a scrolled list's focus search to re-enter through Stream.
+the new row. Clearing focus alone allows a scrolled list's focus search to re-enter through Stream.
 The handoff gives the switch one sound/haptic response without an intermediate tab focus. The list
 reserves space above the focused row for its section heading, including when returning to the top.
 Unavailable dependencies remain visible, dimmed and searchable. Hardware-inapplicable controls are
 hidden, following the classic screen. The description panel stays outside controller focus. Long
-help automatically scrolls down and back up, with pauses and fading text edges; manual scrolling is
-disabled. With Animations set to Reduced the help stays still and can be scrolled by touch. A new
-selection resets it to the top.
+help automatically scrolls down and back up, with pauses and fading text edges. A finger can scroll at any time;
+after release, automatic scrolling resumes after a pause. With Animations set to Reduced, only touch scrolls it.
+A new selection resets it to the top.
 
 Y opens search from settings; the hint bar also shows this shortcut. Search accepts typed text or
 letters selected with the controller. Results span all tabs and selecting
@@ -54,17 +85,65 @@ The Debug info screen has the matching Diagnostics section (preview, Share, Copy
 The **About → Debug info** screen also contains an opt-in [rumble laboratory](RUMBLE.md)
 with profile-scoped translation parameters, fixed test patterns and a live amplitude readout.
 Translation is off by default. The four presets chosen there are offered in the normal Controls tab as the
-**Rumble feel** row (Original, Soft, Kick-start, Pulsing; Controls → Gamepad, below *Enable Rumble*, hidden
+**Rumble feel** row (Original, Soft, Kick-start, Pulsing; Controls → Rumble, below *Enable Rumble*, hidden
 without a vibration motor, no per-app override). The row is not stored: it shows and applies the rumble
 preset keys through `RumblePreferences` (see [RUMBLE.md](RUMBLE.md)) and reads Custom after Advanced edits.
+
+- `checkbox_dualsense_usb` (Controls → Gamepad, default on, depends on `checkbox_usb_driver`, hidden without USB host): wired DualSense adaptive triggers and light bar; Android requests USB permission once, and off leaves Android in charge with simple rumble (no PC audio haptics).
+- `checkbox_sound_on_device` (Audio, default on, hidden without USB host): with a wired DualSense, keep stream audio on the device speaker/headphones rather than the controller; volume keys adjust the stream volume.
+- `checkbox_low_latency_audio` (Audio, default off): tries Android's low-latency output when stereo sound trails the picture on an HDMI TV box. Turn off **System equalizer** to use it. Surround audio, unavailable fast output and wired DualSense routing that keeps sound on the device use standard playback.
+- `ui_haptics` (Controls → Interface, default on, app-wide in `AppearanceStore`): interface haptics. Each cue buzzes the device (system haptics, or short pulses on a plain rumble motor) and, on Android 12+, every connected external game controller with a vibrator through `InputDevice.getVibratorManager()` (the same 50/70 ms pulses, an error as a double pulse; `shell/ui/CueHaptics.kt`). Toasts, undo, a controller coming or going and the end of a stream never buzz. Limit: a USB controller run by DELOS's own driver (`binding/input/driver`, e.g. a wired DualSense or Xbox pad with **Claim all USB devices**) is not an Android input device and belongs to the stream's `UsbDriverService`, which the shell does not bind, so it gets no interface haptics; built-in handheld controls are left to the device vibration.
+
+## PlayStation settings
+
+`shell/ps/PsSettingsScreen.kt` uses separate Stream, Picture, Network, Controls and Audio tabs.
+The screen reuses `TabPill`, the row focus plate and help panel; L1/R1 switch tabs.
+Values are stored in `PsPrefs`, separately from PC profiles. See [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md).
+
+The same localized heading component groups every console row without adding focus targets:
+
+| PlayStation tab | Sections, in order |
+|---|---|
+| Stream | Video quality |
+| Picture | Picture; Image enhancement; Displays; Statistics |
+| Network | Network |
+| Controls | Controllers; Rumble; Motion sensors |
+| Audio | Stream audio |
+
+`PsSettingsLayout.kt` is the console row/section reference. Automatic bitrate precedes fixed bitrate and its unlock;
+rumble and gyro dependents follow their parents. HDR sits in Stream → Video right under the codec, as on PC, and observer
+PiP moves from Network to Picture → Displays; keys, values, permissions and capability gates remain unchanged.
+
+The complete, unfiltered layout has only these intentional single-row sections: global Network (Wi-Fi keep-alive),
+global Audio → Interface (shell sounds), global Controls → Interface (shell haptics), and console Picture → Displays
+(observer PiP, its only window-mode setting). Conditional hardware filtering can leave a section with one row;
+that never removes or hides the surviving setting. Native OSC opacity shares Mouse and touch, not a standalone section.
+Covers keeps one complete SteamGridDB group; Devices keeps Paired PCs then Startup; About keeps app information,
+updates, diagnostic tools and provider credits separate. Every declared row occurs in exactly one section.
+
+## Frame generation and Windows Back
+
+- Display → **DELOS Tide** (`list_frame_generation`) carries a **BETA** badge and the Frame generation subtitle
+  (`isBetaSetting`, `settingSubtitle`). The default is `"1"` (off); `"2"`, `"3"` and `"4"` select multipliers.
+  It also supports per-app overrides. Behavior and limitations: [FRAME_GENERATION.md](FRAME_GENERATION.md).
+  `SettingsImpact.impact` has no case for this key, so it shows no impact chips; this is not a measured zero cost.
+- Controls → **Back for Game Bar and Task View** (`checkbox_back_game_bar`, default false) writes the current
+  profile through `rememberBackGameBarValue`, shared with the tutorial. On PC streams, Back tap sends Guide and
+  Back hold sends Win+Tab. PlayStation streams ignore this option. See
+  [Controls](gui/CONTROLS_AND_TEXT.md).
 
 ## Catalog and stores
 
 - `shell/settings/SettingsCatalog.kt` reads titles, summaries, defaults, dependencies, choices, types,
   ranges, units and action URLs directly from the existing XML, in the language of the resources it is
-  given (it is rebuilt when the app language changes). The `list_languages` row (Misc) switches the
+  given (it is rebuilt when the app language changes). The `list_languages` row (About → Delos) switches the
   language of the whole app, see `shell/settings/AppLanguage.kt`. How the catalog and the help texts are
   locale-aware: [LOCALIZATION.md](LOCALIZATION.md).
+- `SettingsLayout.kt` is presentation metadata only: ordered tab/section/key lists shared by the catalog, native
+  rows and injected link rows. The original XML category identities remain intact because capability filtering
+  also uses them; XML controls are reordered within those identities without changing their attributes.
+  `SettingsCatalog.all` keeps XML order, while `visible` uses presentation order. The screen merges native and
+  catalog rows in the same presentation order before search and section grouping.
 - `SettingsCapabilities.kt` contains the display, codec, HDR, sensors, USB, vibration, PiP and
   touchscreen rules ported from `StreamSettings`. Native and custom resolutions/frame rates are
   added to the original choices. Explicitly unavailable codec choices are omitted.
@@ -94,8 +173,8 @@ preset keys through `RumblePreferences` (see [RUMBLE.md](RUMBLE.md)) and reads C
   the PC cannot test) and **Use recommended bitrate** (fills the bitrate on the user's press; nothing else ever
   changes it). The PC is the one whose library is open, else the first paired one. The per-app bitrate row carries
   the same hint but no Test link. Method, thresholds and storage: [STREAM_QUALITY.md](STREAM_QUALITY.md#pyrowave-link-guidance-18).
-- `list_pyrowave_chroma` (4:2:0 default / 4:4:4, Stream tab, also a per-app override) is only enabled with the
-  PyroWave codec and no HDR. 4:4:4 adds `VIDEO_FORMAT_PYROWAVE_444` to the offer next to the 4:2:0 flag
+- `list_pyrowave_chroma` (4:2:0 default / 4:4:4, Stream tab, also a per-app override) is shown only while the codec is
+  PyroWave (hidden otherwise, in Settings and App settings); with HDR on its help notes that 4:2:0 is used. 4:4:4 adds `VIDEO_FORMAT_PYROWAVE_444` to the offer next to the 4:2:0 flag
   (`PyroWaveFormats`); the host picks, and the renderer follows the negotiated format. With HDR on, 4:4:4 is
   never offered (the P010 output is 4:2:0 only) and the stream uses 4:2:0.
 - `list_sgsr_quality` (Display tab, also a per-app override, depends on `checkbox_sgsr`) has five modes; the stored
@@ -141,7 +220,7 @@ its on/off, mode, sharpness and supersampling rows return all-`NONE` (dimmed chi
 
 ## Motion rows and Gyro smoothing (#77)
 
-The motion rows of Controls → Gamepad keep their preference keys (stored values, profiles) and have these names:
+The motion rows of Controls → Motion sensors keep their preference keys (stored values, profiles) and have these names:
 
 | Key | Row |
 |---|---|
@@ -156,24 +235,27 @@ enabling rules evaluated on the app's effective values. Gyro smoothing is hidden
 accelerometer or gyroscope feature; `SettingsCapabilities.motionHiddenKeys`) and disabled while both the external and the
 built-in source are off (`gyroSourceEnabled`). The Settings screen is not open during a stream, so a change made there applies to the next stream. The stream menu's
 More page has the same slider and applies at once (`PreferenceConfiguration.gyroSmoothing` is volatile and read by the
-sensor threads) for this stream and keeps it as this app's `seekbar_gyro_smoothing` override automatically (`MenuAutoSave`, like the upscaler: about 500 ms after the last change, or when the menu closes or the stream ends). The menu never writes the profile; the Settings slider is the way to change the profile default. How it works and what it costs: [STREAM_QUALITY.md](STREAM_QUALITY.md#gyro-smoothing-77).
+sensor threads) for this stream and keeps it automatically (`MenuAutoSave`, like the upscaler: about 500 ms after the last change, or when the menu closes or the stream ends) as this app's `seekbar_gyro_smoothing` override (`MenuSaveRule`, [PER_APP_SETTINGS.md](PER_APP_SETTINGS.md#the-stream-menu-saves-to-the-running-app)). How it works and what it costs: [STREAM_QUALITY.md](STREAM_QUALITY.md#gyro-smoothing-77).
 
-## Hidden phone-oriented and key-layout settings
+## Hidden key-layout settings
 
-Delos is handheld-first, so the touch-mouse and on-screen gamepad settings are hidden from the settings
-list and search (issue #65): the mouse mode list, trackpad/touch sensitivity, drag-and-drop options,
-absolute mouse mode, remembered mouse mode/zoom and pan, and the on-screen controls (show, opacity, free
-stick, L3/R3 only, Guide button, hide with a gamepad, vibration, reset). The settings that exist only for
-the key-layout overlay (`KeyBoardController`, no longer offered in the stream menu) are hidden too: show
-at start (`checkbox_enable_keyboard`), the layout list, square buttons, reset, import and export of that
-layout. Only the UI is affected: the XML
-entries, defaults and stored values stay, so hidden settings keep applying and the stream menu still
-works. `shell/settings/PhoneOnlySettings.kt` is the single switch: set `HIDDEN` to `false` (or remove
-single keys from `KEYS`) to show them again. `SettingsCatalog.all` still lists every key; the screens
-use `SettingsCatalog.visible`, and section headings disappear with their last item. The full-keyboard
-settings (size, alignment, opacity, vibration, sticky modifiers), the custom keys import and the
-built-in key combinations switch (they feed Send keys), multi-touch gestures, clipboard, PiP and device
-rumble stay visible.
+The touch-mouse and on-screen gamepad settings that issue #65 hid are visible again (handhelds have touchscreens):
+Controls → Mouse and touch lists the touchscreen mode, absolute mouse mode, trackpad and touch sensitivity, drag and drop,
+axis swap and remembered zoom and pan; Controls → On-screen controls lists show, opacity, hide with a gamepad, vibration,
+L3/R3 only, Guide button, free stick and reset. A touchscreen mode chosen in the stream menu applies at once and becomes the
+saved touchscreen mode (there is no separate "Remember mouse mode" switch any more).
+
+On a device without a touchscreen (Android TV; `PackageManager.FEATURE_TOUCHSCREEN`) the touch-only rows are hidden in
+Settings, its search and App settings: the touchscreen mode, trackpad and touch sensitivity, axis swap, drag and drop,
+multi-touch gestures, remembered zoom and pan, and every on-screen controls row (`shell/settings/TouchOnlySettings.kt`, one
+key set for both screens). Absolute mouse mode also steers a physical mouse and stays.
+
+Still hidden: the settings that exist only for the key-layout overlay (`KeyBoardController`, no longer offered in the
+stream menu): show at start (`checkbox_enable_keyboard`), the layout list, square buttons, reset, import and export of that
+layout, and the catalog copy of the on-screen controls opacity, which Controls shows as its own row (`OscOpacity`). Only
+the UI is affected: the XML entries, defaults and stored values stay. `shell/settings/PhoneOnlySettings.kt` is the single
+switch. `SettingsCatalog.all` still lists every key; the screens use `SettingsCatalog.visible`, and section headings
+disappear with their last item.
 
 The full-keyboard settings keep their keys, defaults and texts; how the redesigned keyboard applies them (automatic fit, width and
 height of the bar, alignment, opacity) is described in [gui/FULL_KEYBOARD.md](gui/FULL_KEYBOARD.md).
@@ -200,11 +282,12 @@ Classic Artemis profiles that are not linked to shell users keep their original 
 Every
 catalog setting and choice has authored help. The right panel explains the currently selected
 choice, interactions, applicability and when changes take effect. Long text scrolls automatically
-between both ends with edge fades; the title stays fixed. The panel does not accept focus or manual
-touch/controller scrolling. The same help is used in the per-app settings.
-Help texts are kept factual and short (typically 3-5 lines of the settings box). The box holds about
-7 lines of 31 characters at the largest interface scale (125%, where the text grows but the box does
-not), so nothing scrolls there; `SettingsHelpFitTest` checks that every setting and value fits.
+between both ends with edge fades; the title stays fixed. The panel does not accept focus or controller scrolling.
+A finger can scroll it at any time (`AutoScrollingHelp`). The same help is used in the per-app settings.
+Help texts are factual. A selected choice shows its own complete text (what the setting does, what the choice does, when to
+pick it and the limits that apply), never followed by the setting's shared description; a setting without choices shows its
+description (owner, 2026-12-01). There is no length budget: a longer text scrolls in the box. `SettingsHelpChoiceTest` checks
+that every selectable value, native choices included, has its own text and that the shared description is not appended.
 Settings apply on the next stream unless their text says otherwise.
 Stream-menu actions and live controls have a right-hand panel too, including the native mouse-mode
 page. Search includes choice descriptions. Preference keys and stored values are unchanged.
@@ -214,18 +297,21 @@ page. Search includes choice descriptions. Preference keys and stored values are
 | Path (under `app/src/main/java/com/limelight/shell/`) | Role |
 |---|---|
 | `settings/SettingsCatalog.kt` | Reads rows, defaults, dependencies and choices from `preferences.xml` |
+| `settings/SettingsLayout.kt` | Android reference for tab, section and row presentation order (including native and link rows) |
 | `settings/SettingsCapabilities.kt` | Which rows and choices the device offers |
 | `settings/StreamSettingsStore.kt` | Writes typed preferences; codec bitrate slots |
 | `settings/SettingsImpact.kt`, `ui/ImpactChips.kt` | The impact levels and their chips |
 | `settings/SettingsHelp.kt` | Help texts and their notes |
 | `settings/PhoneOnlySettings.kt` | The switch that hides phone-oriented settings |
+| `settings/TouchOnlySettings.kt` | The rows hidden on a device without a touchscreen |
 | `data/Profiles.kt` (`ProfileStore`), `settings/StreamProfileStore.kt`, `settings/ProfileLayouts.kt` | Profiles, their projection into a stream profile, their private control layouts |
 | `screens/SettingsScreen.kt`, `screens/NativeSettings.kt`, `screens/SettingsActions.kt` | The screen, the native rows, actions |
 | `screens/SettingsSearchAliases.kt` | Search synonyms |
 
 ## Verification
 
-`ShellSettingsTest` checks XML coverage, category assignment, numeric validation, nested dependencies,
+`ShellSettingsTest` pins section order in all eight tabs, visible-row layout coverage, parent-before-child order,
+XML coverage, category assignment, numeric validation, nested dependencies,
 device choices, copying/isolation/persistence of users, layout copying/reset and the actual
 `PreferenceConfiguration` reader. Run the unit tests, the debug build and lint as described in
 [BUILDING.md](BUILDING.md):

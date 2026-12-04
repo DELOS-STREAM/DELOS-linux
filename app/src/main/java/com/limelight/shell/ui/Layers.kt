@@ -94,10 +94,15 @@ fun rememberBackdropMirror(): BackdropMirror {
     return remember(layer) { BackdropMirror(layer) }
 }
 
-/** Records the background drawn by this element into [mirror] (and draws it as before). */
+/**
+ * Records the background drawn by this element into [mirror] (and draws it as before). On a TV the layer is an offscreen texture
+ * (`TvLook`): game info draws this background a second time over the first, and the texture makes both copies one blit each instead of
+ * the game background and its overlay twice; it is rendered again only when the background changes (docs/gui/PERFORMANCE.md).
+ */
 fun Modifier.backdropMirrorSource(mirror: BackdropMirror): Modifier = this
     .onGloballyPositioned { mirror.coordinates = it }
     .drawWithContent {
+        if (TvLook.on) mirror.layer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
         mirror.layer.record { this@drawWithContent.drawContent() }
         drawLayer(mirror.layer)
     }
@@ -114,9 +119,16 @@ fun Modifier.drawBackdropMirror(mirror: BackdropMirror?, anchor: () -> LayoutCoo
         translate(at.x, at.y) { drawLayer(mirror.layer) }
     }
 
-/** Blur of the content behind an overlay, with a tint; the tint alone below Android 12. */
+/**
+ * Blur of the content behind an overlay, with a tint; the tint alone below Android 12. On a TV the stronger tint alone too (owner,
+ * 2026-11-30): what lies behind a menu or a loader stays put under the tint instead of being blurred on every frame
+ * (docs/gui/PERFORMANCE.md).
+ */
 @Composable
 fun Modifier.backdropBlur(haze: HazeState, radius: Float, tint: Color): Modifier {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A dark plate under the overlay: at least 60 %, the tint 35 points denser, at most 92 % (a transparent tint becomes black)
+    if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tvPlate(tint))
     val r = radius.px
     return hazeBlur(
         HazeInput.Sources(haze),
@@ -131,11 +143,25 @@ fun Modifier.backdropBlur(haze: HazeState, radius: Float, tint: Color): Modifier
 
 /**
  * Frosted glass over the animated background with [tint], like the top bar and the focused settings row;
- * just [tint] inside overlays, which turn the background source off ([LocalBackdropHaze] is null there).
+ * just [tint] inside overlays, which turn the background source off ([LocalBackdropHaze] is null there). A TV has no source at
+ * all: its glass is the dense plate of [backdropBlur]'s TV path.
  */
 @Composable
-fun Modifier.glass(tint: Color): Modifier =
-    LocalBackdropHaze.current?.let { backdropBlur(it, 8f, tint) } ?: background(tint)
+fun Modifier.glass(tint: Color): Modifier {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tvPlate(tint))
+    return LocalBackdropHaze.current?.let { backdropBlur(it, 8f, tint) } ?: background(tint)
+}
+
+/**
+ * The plate a TV draws in place of glass: [tint] laid over the theme's background color, at 60–92 % (the tint 35 points denser).
+ * A light, thin tint (a white glass chip) thus stays a dark plate with a lighter cast instead of turning white.
+ */
+@Composable
+internal fun tvPlate(tint: Color): Color {
+    val bg = LocalDelosColors.current.bg
+    return androidx.compose.ui.graphics.lerp(bg, tint.copy(alpha = 1f), tint.alpha).copy(alpha = (tint.alpha + .35f).coerceIn(.6f, .92f))
+}
 
 /**
  * Dims and slightly blurs the screen under a menu (`#scrim`); a tap outside closes the menu. The [light] scrim of the

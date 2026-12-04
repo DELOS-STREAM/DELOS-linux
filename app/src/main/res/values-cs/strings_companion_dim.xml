@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Ztlumit druhou obrazovku v klidu</string>
-    <string name="settings_native_companion_dim_description">Dotyk ji probudí a nic nestiskne.</string>
-    <string name="settings_native_help_companion_dim_on">Ztlumí se po prodlevě níže.</string>
-    <string name="settings_native_help_companion_dim_off">Trvalý jas může způsobit vypálení.</string>
+    <string name="settings_native_companion_dim_description">Po určité době bez interakce sníží jas doprovodné obrazovky. Dotykem se jas obnoví, aniž by se aktivovalo tlačítko pod prstem. Použij to, abys omezil dlouhodobé zobrazení statického obrazu.</string>
+    <string name="settings_native_help_companion_dim_on">Po níže nastavené době nečinnosti ztlumí doprovodnou obrazovku, aby se omezilo vystavení statickému obrazu. První dotyk obnoví jas, aniž by aktivoval ovládací prvek. Snižuje to zátěž obrazovky, ale nemůže zaručit ochranu před vypálením.</string>
+    <string name="settings_native_help_companion_dim_off">Ponechá doprovodnou obrazovku na běžném jasu, i když se nepoužívá. Zvol tuto možnost, pokud musí informace zůstat viditelné; statický obraz zobrazený dlouhou dobu může na citlivých obrazovkách způsobit vypálení.</string>
     <string name="settings_native_companion_dim_minutes_title">Ztlumit po</string>
-    <string name="settings_native_companion_dim_minutes_description">Jak dlouho čeká, než se ztlumí.</string>
+    <string name="settings_native_companion_dim_minutes_description">Nastavuje, po kolika minutách bez interakce se doprovodná obrazovka ztlumí. Kratší prodleva omezí vystavení statickému obrazu dříve. Když je ztlumení při nečinnosti vypnuté, nemá tato prodleva žádný vliv.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d minuta</item>
         <item quantity="few">%1$d minuty</item>

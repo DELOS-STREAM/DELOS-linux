@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">Haptic</string>
+    <string name="help_list_rumble_feel_haptic">Lifts faint rumble and keeps short taps crisp, like a DualSense.</string>
+    <string name="title_controller_rumble_intensity">Controller rumble strength</string>
+    <string name="help_controller_rumble_intensity">Scales controller and trigger rumble after Rumble feel. 100%% is the original strength; 0%% turns it off. Does not change device vibration.</string>
+    <string name="stream_help_controller_rumble_intensity">Scales controller rumble; applies at once and is saved. 100%% is the original strength.</string>
+</resources>

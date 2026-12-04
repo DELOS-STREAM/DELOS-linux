@@ -1688,5 +1688,25 @@
     "codepoint": "F151",
     "regular": "mac/outline/magic-mouse-swipe-right.svg",
     "fill": "mac/solid/magic-mouse-swipe-right.svg"
+  },
+  "delos-console-ps5": {
+    "codepoint": "F152",
+    "regular": "console/b-swept-wing-regular.svg",
+    "fill": "console/b-swept-wing-fill.svg"
+  },
+  "delos-playstation-mark": {
+    "codepoint": "F153",
+    "regular": "console/playstation-mark.svg",
+    "fill": "console/playstation-mark-fill.svg"
+  },
+  "delos-frame-generation": {
+    "codepoint": "F154",
+    "regular": "tide/frame-gen-regular.svg",
+    "fill": "tide/frame-gen-fill.svg"
+  },
+  "delos-tide": {
+    "codepoint": "F155",
+    "regular": "tide/tide-regular.svg",
+    "fill": "tide/tide-fill.svg"
   }
 }

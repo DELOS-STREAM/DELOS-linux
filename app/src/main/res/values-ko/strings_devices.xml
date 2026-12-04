@@ -14,7 +14,7 @@
     <string name="devices_pair_new">새 PC 페어링</string>
     <string name="devices_pair_new_meta">Vibepollo, Apollo 또는 Sunshine</string>
     <string name="devices_title">기기</string>
-    <string name="devices_note">Delos와 페어링된 PC예요. 여기서 정한 이름은 이 기기에만 적용돼요.</string>
+    <string name="devices_note">Delos 와 페어링된 PC예요. 여기서 정한 이름은 이 기기에만 적용돼요.</string>
 
     <string name="devices_menu_default_off">이 PC로 시작하지 않기</string>
     <string name="devices_menu_default_on">이 PC로 Delos 시작</string>
@@ -23,7 +23,7 @@
     <string name="devices_menu_open_games">앱 열기</string>
     <string name="devices_menu_connect">연결</string>
     <string name="devices_menu_unpair">페어링 해제</string>
-    <string name="devices_menu_remove">Delos에서 제거</string>
+    <string name="devices_menu_remove">Delos 에서 제거</string>
 
     <string name="devices_portal_waking_title">%1$s 깨우는 중</string>
     <string name="devices_portal_waiting_title">%1$s 대기 중</string>
@@ -51,7 +51,7 @@
     <string name="devices_add_no_answer">%1$s에서 응답하는 PC가 없어요</string>
 
     <string name="devices_rename_title">PC 이름 변경</string>
-    <string name="devices_rename_note">새 이름은 이 기기의 Delos에서만 사용돼요. 비워 두면 PC 원래 이름(%1$s)을 사용해요.</string>
+    <string name="devices_rename_note">새 이름은 이 기기의 Delos 에서만 사용돼요. 비워 두면 PC 원래 이름(%1$s)을 사용해요.</string>
     <string name="devices_rename_action">저장</string>
     <string name="devices_rename_reset_toast">%1$s(으)로 되돌렸어요</string>
     <string name="devices_rename_done_toast">%1$s(으)로 이름을 바꿨어요</string>
@@ -60,12 +60,12 @@
     <string name="devices_wake_unsupported">여기서는 %1$s을(를) 깨울 수 없어요</string>
     <string name="devices_wake_failed">깨우기 신호를 보내지 못했어요</string>
     <string name="devices_removed_toast">%1$s 제거됨</string>
-    <string name="devices_default_set_toast">Delos가 %1$s로 시작해요</string>
+    <string name="devices_default_set_toast">Delos 가 %1$s로 시작해요</string>
     <string name="devices_default_cleared_toast">기본 기기 없음</string>
     <string name="devices_unpaired">%1$s 페어링을 해제했어요</string>
     <string name="devices_unpair_offline">페어링을 해제하려면 %1$s이(가) 온라인이어야 해요</string>
     <string name="devices_unpair_not_paired">%1$s은(는) 페어링되어 있지 않아요</string>
     <string name="devices_unpair_failed">%1$s 페어링을 해제하지 못했어요</string>
     <string name="devices_unreachable">%1$s에 연결할 수 없어요</string>
-    <string name="devices_starting">Delos가 아직 시작 중이에요. 다시 시도해 주세요</string>
+    <string name="devices_starting">Delos 가 아직 시작 중이에요. 다시 시도해 주세요</string>
 </resources>

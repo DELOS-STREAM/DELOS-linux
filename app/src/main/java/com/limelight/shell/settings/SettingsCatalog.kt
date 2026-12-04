@@ -64,11 +64,19 @@ data class SettingSpec(
     val icon: String get() = settingIcon(key) ?: tab.icon
 }
 
+/** Settings whose rows carry the Beta badge under their name: DELOS Tide and the upscaler (owner, 2026-11-28). */
+fun isBetaSetting(key: String): Boolean = key == "list_frame_generation" || key == "checkbox_sgsr"
+
+/** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation. */
+fun settingSubtitle(res: Resources, key: String): String? =
+    if (key == "list_frame_generation") res.getString(R.string.subtitle_frame_generation) else null
+
 /**
  * The icon of a settings row. Every row of the XML catalogue has its own entry here (the rule is tested by
  * `SettingIconsTest`); a glyph is shared only by rows with the same meaning. See docs/ICON_AUDIT.md.
  */
 fun settingIcon(key: String): String? = when (key) {
+    AspectRatios.KEY -> Symbols.ASPECT_RATIO
     "list_resolution" -> Symbols.RESOLUTION
     "edit_diy_w_h" -> Symbols.CUSTOM_RESOLUTION
     "list_fps" -> Symbols.FRAME_RATE
@@ -83,6 +91,7 @@ fun settingIcon(key: String): String? = when (key) {
     "list_sgsr_quality" -> Symbols.UPSCALER_MODE
     "seekbar_sgsr_sharpness" -> Symbols.SHARPNESS
     "list_sgsr_supersampling_level" -> Symbols.HIGH_QUALITY
+    "list_frame_generation" -> Symbols.DELOS_TIDE
     "video_format" -> Symbols.CODEC
     "list_pyrowave_chroma" -> Symbols.CHROMA
     "checkbox_enable_hdr" -> Symbols.HDR_ON
@@ -102,11 +111,14 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_prevent_packet_loss" -> Symbols.WIFI_KEEPALIVE
     "list_audio_config" -> Symbols.SURROUND_SOUND
     "checkbox_enable_audiofx" -> Symbols.EQUALIZER
+    "checkbox_low_latency_audio" -> Symbols.TIMER
     "checkbox_host_audio" -> Symbols.SPEAKER
+    "checkbox_sound_on_device" -> Symbols.PLAYER_VOLUME_LOW
     "seekbar_deadzone" -> Symbols.STICK_DEADZONE
     "checkbox_multi_controller" -> Symbols.GAMEPAD_DETECT
     "checkbox_usb_driver" -> Symbols.USB
     "checkbox_usb_bind_all" -> Symbols.USB_OVERRIDE
+    "checkbox_dualsense_usb" -> Symbols.PAD_DUALSENSE_R2
     "checkbox_mouse_emulation" -> Symbols.MOUSE
     "analog_scrolling" -> Symbols.ANALOG_SCROLL
     "checkbox_flip_face_buttons" -> Symbols.GAMEPAD_BUTTONS
@@ -119,6 +131,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_gamepad_enable_battery_report" -> Symbols.BATTERY_FULL
     "checkbox_enable_rumble" -> Symbols.VIBRATION
     "list_rumble_feel" -> Symbols.PRESET
+    "controller_rumble_intensity" -> Symbols.EQUALIZER
     "checkbox_vibrate_fallback" -> Symbols.DEVICE_VIBRATION
     "checkbox_vibrate_osc" -> Symbols.OSC_HAPTICS
     "checkbox_vibrate_keyboard" -> Symbols.KEYBOARD_HAPTICS
@@ -126,7 +139,7 @@ fun settingIcon(key: String): String? = when (key) {
     "seekbar_vibrate_fallback_strength" -> Symbols.STRENGTH
     "mouse_mode_list" -> Symbols.TOUCH_APP
     "checkbox_enable_touch_sensitivity" -> Symbols.TOUCH_SENSITIVITY
-    "checkbox_remember_mouse_mode", "checkbox_remember_zoom_pan" -> Symbols.REMEMBER
+    "checkbox_remember_zoom_pan" -> Symbols.REMEMBER
     "checkbox_mouse_local_cursor" -> Symbols.CURSOR
     "checkbox_absolute_mouse_mode" -> Symbols.ABSOLUTE_MOUSE
     "checkbox_multi_touch_gestures" -> Symbols.TOUCH_GESTURES
@@ -170,6 +183,8 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_enable_touch_sensitivity_rotation_auto" -> Symbols.AUTO_SENSITIVITY
     "checkbox_enable_perf_overlay" -> Symbols.OVERLAY
     "checkbox_enable_perf_overlay_lite" -> Symbols.OVERLAY_COMPACT
+    // The native statistics corner, also a per-game row (GameSettingsScreen builds its spec)
+    "ui_stats_position" -> Symbols.STATS_POSITION
     "list_languages" -> Symbols.LANGUAGE
     "option_help_custom_keys" -> Symbols.HELP
     "pref_debug_info" -> Symbols.DEBUG
@@ -192,7 +207,7 @@ class SettingsCatalog(context: Context) {
     /** Every row of the XML catalogue, in the language of the last build. */
     val all: List<SettingSpec> get() = rows.all
 
-    /** What the settings list and search show: [all] without the [PhoneOnlySettings] items. */
+    /** Presentation-ordered rows for settings and search, without the [PhoneOnlySettings] items. */
     val visible: List<SettingSpec> get() = rows.visible
 
     /** Rebuilds the rows for the language of [resources] when it differs from the one they were built for. */
@@ -202,7 +217,8 @@ class SettingsCatalog(context: Context) {
 
     private fun build(resources: Resources): Rows {
         val all = read(resources)
-        return Rows(resources.configuration.locales, all, all.filterNot { PhoneOnlySettings.isHidden(it.key) })
+        return Rows(resources.configuration.locales, all,
+            all.filterNot { PhoneOnlySettings.isHidden(it.key) }.sortedBy { SettingsLayout.order(it.key) })
     }
 
     private fun read(resources: Resources): List<SettingSpec> {
@@ -250,7 +266,7 @@ class SettingsCatalog(context: Context) {
                 val tab = tabFor(category, key)
                 specs += SettingSpec(
                     key, text(attrs, "title"), SettingsHelp.description(resources, key, text(attrs, "summary").ifEmpty { text(attrs, "dialogMessage") }),
-                    category, section, tab, kind, default,
+                    category, SettingsLayout.section(key)?.let { resources.getString(it.title) } ?: section, tab, kind, default,
                     values.mapIndexed { i, value -> SettingChoice(labels.getOrElse(i) { value }, value) },
                     attrs.getAttributeIntValue(SEEKBAR, "min", 1), attrs.getAttributeIntValue(ANDROID, "max", 100),
                     attrs.getAttributeIntValue(SEEKBAR, "step", 1),
@@ -270,11 +286,11 @@ class SettingsCatalog(context: Context) {
         private const val ANDROID = "http://schemas.android.com/apk/res/android"
         private const val SEEKBAR = "http://schemas.moonlight-stream.com/apk/res/seekbar"
 
-        fun tabFor(category: String, key: String): SettingsTab = when {
+        fun tabFor(category: String, key: String): SettingsTab = SettingsLayout.section(key)?.tab ?: when {
             key == "checkbox_host_audio" || category == "category_audio_settings" -> SettingsTab.AUDIO
-            key == "checkbox_enable_hdr" || key == "checkbox_use_virtual_display" -> SettingsTab.DISPLAY
+            key == "checkbox_use_virtual_display" -> SettingsTab.DISPLAY
             category == "category_video_settings" -> if (key in setOf(
-                    "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center",
+                    "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center",
                     "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr", "checkbox_enforce_display_mode", "checkbox_enable_fullexdisplay",
                 )) SettingsTab.DISPLAY else SettingsTab.STREAM
             category == "category_advanced_settings" -> if (key in setOf("checkbox_full_range", "checkbox_reduce_refresh_rate")) SettingsTab.DISPLAY else SettingsTab.STREAM

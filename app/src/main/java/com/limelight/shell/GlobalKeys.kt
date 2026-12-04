@@ -23,8 +23,14 @@ class GlobalKeys {
     var canFilter: () -> Boolean = { false }
     var onFilter: (() -> Unit)? = null
 
-    /** While set, every key goes here first (recording the stream menu buttons); true consumes it. */
+    /** While set, every key goes here first (recording the stream menu buttons, the tutorial); true consumes it. */
     var capture: ((KeyEvent) -> Boolean)? = null
+
+    /**
+     * The [capture] gets keys after the activity's maps (a keyboard's and a TV remote's keys as pad buttons, holding a remote's OK as
+     * X), as the tutorial needs; false (recording a button) gets the raw key.
+     */
+    var captureMapped = false
 
     /** Returns whether the event was consumed: both edges are, so no fallback key is synthesized. */
     fun dispatch(event: KeyEvent): Boolean {
@@ -73,13 +79,16 @@ class GlobalKeys {
 
         /**
          * The shell's TV remote map (docs/gui/CONTROLS_AND_TEXT.md, "TV remote control"): the pad button a remote's [keyCode] stands
-         * for, or null for a key the shell leaves alone. Menu, Info and the blue key are X (the context menu, a screen's X action),
-         * as the menu key of a keyboard is; Play/Pause is the right menu button; Channel and Page Up / Down are R1 / L1 (the tabs);
-         * the yellow key is Y. The activity applies it only to a TV remote on an Android TV.
+         * for, or null for a key the shell leaves alone. Menu and the blue key are X (the context menu, a screen's X action), as the
+         * menu key of a keyboard is; the red key is Select (the left menu button, the side menu); the green key and Play/Pause are
+         * Start (the right menu button); Channel and Page Up / Down are R1 / L1 (the tabs); the yellow key is Y. Info stays the TV's
+         * (its picture and signal info, owner 2026-11-30). The activity applies it only to a TV remote on an Android TV. TCL's ≡ key
+         * (vendor code 4514) never reaches apps: the TV opens its own menu.
          */
         fun remoteButton(keyCode: Int): Int? = when (keyCode) {
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> KeyEvent.KEYCODE_BUTTON_X
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> KeyEvent.KEYCODE_BUTTON_START
+            KeyEvent.KEYCODE_MENU -> KeyEvent.KEYCODE_BUTTON_X
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_PROG_GREEN -> KeyEvent.KEYCODE_BUTTON_START
+            KeyEvent.KEYCODE_PROG_RED -> KeyEvent.KEYCODE_BUTTON_SELECT
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> KeyEvent.KEYCODE_BUTTON_R1
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> KeyEvent.KEYCODE_BUTTON_L1
             KeyEvent.KEYCODE_PROG_YELLOW -> KeyEvent.KEYCODE_BUTTON_Y

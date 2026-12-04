@@ -47,8 +47,8 @@ data class ArtQuery(val animated: Boolean, val params: Map<String, String>)
 
 /** What can be filtered per kind, and how filters become SteamGridDB requests (everything here is pure). */
 object ArtFilterRules {
-    /** Logos have no animated variant. */
-    fun hasType(kind: ArtKind) = kind != ArtKind.LOGO
+    /** Whether [kind] can be asked for as animated. Not on a TV, which shows still artwork only (owner, 2026-11-30; docs/gui/PERFORMANCE.md). */
+    fun hasType(kind: ArtKind) = kind != ArtKind.LOGO && !com.limelight.shell.ui.TvLook.on
 
     fun styles(kind: ArtKind): List<String> = when (kind) {
         ArtKind.COVER, ArtKind.WIDE -> listOf("alternate", "blurred", "white_logo", "material", "no_logo")

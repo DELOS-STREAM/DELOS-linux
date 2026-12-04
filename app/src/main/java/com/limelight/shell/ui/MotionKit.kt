@@ -30,12 +30,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -56,6 +56,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.modifier.modifierLocalConsumer
+import androidx.compose.ui.modifier.modifierLocalOf
+import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -129,9 +132,7 @@ fun Modifier.staggerEntrance(
     rise: Float = Motion.RISE,
     duration: Int = Motion.ROW_IN,
 ): Modifier {
-    val reduced = LocalReducedMotion.current
     val appear = remember { Animatable(if (index < 0) 1f else 0f) }
-    val distance = rise * stageUnit()
     LaunchedEffect(Unit) {
         if (index >= 0) {
             delay(Motion.staggerDelay(index, baseDelay, step).toLong())
@@ -139,12 +140,28 @@ fun Modifier.staggerEntrance(
         }
     }
     if (index < 0) return this
-    return graphicsLayer {
-        alpha = appear.value
-        translationY = Motion.rise(distance, appear.value, reduced)
-        // Each draw call fades by itself: an offscreen layer would cut off what lies outside the element (the glow and the ring of a focused circle)
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }
+    // Enclose the entire existing chain, even when a caller put focusEffects before the entrance.
+    return Modifier.entranceLayer(progress = { appear.value }, rise = rise).then(this)
+}
+
+/** Entrance opacity travels down the modifier tree, including through non-focusable containers. */
+internal val ModifierLocalEntrance = modifierLocalOf<EntranceVisibility?> { null }
+
+/** Uses an existing entrance clock, so custom entrances (the keyboard) share the same ring rule. */
+@Composable
+internal fun Modifier.entranceLayer(progress: () -> Float, rise: Float = Motion.RISE): Modifier {
+    val reduced = LocalReducedMotion.current
+    val distance = rise * stageUnit()
+    val currentProgress by rememberUpdatedState(progress)
+    val entrance = remember { EntranceVisibility { currentProgress() } }
+    return modifierLocalConsumer { entrance.parent = ModifierLocalEntrance.current }
+        .modifierLocalProvider(ModifierLocalEntrance) { entrance }
+        .graphicsLayer {
+            alpha = currentProgress()
+            translationY = Motion.rise(distance, currentProgress(), reduced)
+            // Keep focus glow and rings outside the element's bounds, without an offscreen clip.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
 }
 
 // ---- Press and focus ----
@@ -397,6 +414,15 @@ class GlideRing internal constructor(private val scope: CoroutineScope) {
     private var carry by mutableStateOf(Rect.Zero)
     private var progress by mutableFloatStateOf(1f)
 
+    internal var entrance by mutableStateOf<EntranceVisibility?>(null)
+        private set
+    internal var entranceBoundary by mutableStateOf<EntranceVisibility?>(null)
+    internal val entranceAlpha: Float get() = entrance?.alphaSince(entranceBoundary) ?: 1f
+
+    internal fun entering(key: Any, visibility: EntranceVisibility?) {
+        if (holder == key) entrance = visibility
+    }
+
     /** Where the ring is drawn now (before growing by the focus scale), null before it has ever been placed. */
     internal fun shown(): Rect? {
         val base = target ?: last ?: return null
@@ -417,12 +443,13 @@ class GlideRing internal constructor(private val scope: CoroutineScope) {
         update()
     }
 
-    internal fun focus(key: Any, coordinates: LayoutCoordinates) {
+    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?) {
         // Where the ring is drawn right now: the old element's bounds as they are on screen this moment, plus what is left of the carry
         val from = (holderCoordinates?.let { bounds(it) } ?: last)?.let { trail(it) }
         val glide = from != null && canGlide()
         holder = key
         holderCoordinates = coordinates
+        entrance = visibility
         job?.cancel()
         val now = bounds(coordinates) ?: return
         last = now
@@ -446,6 +473,15 @@ class GlideRing internal constructor(private val scope: CoroutineScope) {
         target = null
     }
 
+    /** A disposed target must not leave its ring behind during a page or world replacement. */
+    internal fun release(key: Any) {
+        if (holder != key) return
+        blur(key)
+        last = null
+        entrance = null
+        job?.cancel()
+    }
+
     internal fun moved(key: Any, coordinates: LayoutCoordinates) {
         if (holder == key) {
             holderCoordinates = coordinates
@@ -459,15 +495,17 @@ class GlideRing internal constructor(private val scope: CoroutineScope) {
         return h.localBoundingBoxOf(c, clipBounds = false)
     }
 
-    private fun update() {
-        val now = holderCoordinates?.let { bounds(it) } ?: return
-        if (now == target) return
-        // The focused element is somewhere else than it was (scrolled, laid out again): the ring is on it, with nothing left to catch up
+    /**
+     * Puts the ring on the focused element where it is now; returns whether that moved it. A glide under way keeps going: its carry
+     * is relative to the element, so the ring glides to where the element is in every frame (it scrolls, rises with its entrance or
+     * moves with the screen's transition), not to where it was measured when the focus came.
+     */
+    private fun update(): Boolean {
+        val now = holderCoordinates?.let { bounds(it) } ?: return false
+        if (now == target) return false
         target = now
         last = now
-        job?.cancel()
-        carry = Rect.Zero
-        progress = 1f
+        return true
     }
 }
 
@@ -502,29 +540,40 @@ fun GlideRingHost(
     val alpha = remember { Animatable(0f) }
     // Read in a derived state: the bounds move with every scrolled frame, whether there is a target is all the composition needs
     val placed by remember(state) { derivedStateOf { state.target != null } }
-    // While the screen is still entering (its elements rise and fade in) the ring follows the element exactly instead of
-    // gliding to where it was measured: the first frames after the ring appears
-    var followUntil by remember { mutableLongStateOf(0L) }
-    SideEffect { state.canGlide = { alpha.value > 0f && !reduced && System.nanoTime() >= followUntil } }
+    // A new focus glides whenever the ring is visible (owner, 2026-11-30: it jumped after a tab switch, when the circles were still
+    // entering, and on quick moves); the glide follows the element as it moves ([GlideRing.update])
+    SideEffect { state.canGlide = { alpha.value > 0f && !reduced } }
+    // An element moved by its layer (the screen's transition, an entrance rising) reports no new layout: while the ring appears,
+    // and while the focused element enters, its bounds are read every frame. The first stops once the element has stood still for
+    // FOLLOW_STILL_FRAMES frames, at the latest after RING_FOLLOW_MS
     LaunchedEffect(placed) {
         if (!placed) return@LaunchedEffect
         val until = System.nanoTime() + Motion.RING_FOLLOW_MS * 1_000_000L
-        followUntil = until
-        while (System.nanoTime() < until) {
+        var still = 0
+        while (System.nanoTime() < until && still < FOLLOW_STILL_FRAMES) {
+            withFrameNanos { }
+            still = if (state.refresh()) 0 else still + 1
+        }
+    }
+    LaunchedEffect(placed, state.entrance) {
+        if (!placed) return@LaunchedEffect
+        while (state.entranceAlpha < 1f) {
             withFrameNanos { }
             state.refresh()
         }
     }
-    LaunchedEffect(placed) {
-        if (placed) alpha.animateTo(1f, tween(120, easing = Motion.Ease))
-        else {
+    LaunchedEffect(placed, state.entrance) {
+        if (placed) {
+            if (reduced || state.entranceAlpha < 1f) alpha.snapTo(1f)
+            else alpha.animateTo(1f, tween(120, easing = Motion.Ease))
+        } else {
             // A moment of grace: focus moving from one element to the next passes through "nothing focused" for a frame
             delay(70)
             alpha.animateTo(0f, tween(Motion.FADE, easing = Motion.Ease))
         }
     }
     val drawRing: DrawScope.() -> Unit = {
-        val a = alpha.value
+        val a = alpha.value * state.entranceAlpha
         val r = state.shown()?.grownBy(focusScale)
         if (a > 0f && r != null && r.width > 0f) {
             val o = offset()
@@ -542,12 +591,16 @@ fun GlideRingHost(
     CompositionLocalProvider(LocalGlideRing provides state) {
         Box(
             modifier
+                .modifierLocalConsumer { state.entranceBoundary = ModifierLocalEntrance.current }
                 .onGloballyPositioned { state.attach(it) }
                 .then(if (inFront) Modifier.drawWithContent { drawContent(); drawRing() } else Modifier.drawBehind(drawRing)),
             content = { content() },
         )
     }
 }
+
+/** Frames the element the ring appeared on stands still before its bounds are no longer read every frame (the screen's transition is over). */
+private const val FOLLOW_STILL_FRAMES = 4
 
 private fun Rect.grownBy(scale: Float): Rect {
     val halfWidth = width / 2f * scale
@@ -564,11 +617,15 @@ fun Modifier.glideTarget(focused: Boolean): Modifier {
     val ring = LocalGlideRing.current ?: return this
     val key = remember { Any() }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val entrance = remember { arrayOfNulls<EntranceVisibility>(1) }
     LaunchedEffect(focused) {
-        if (focused) coordinates[0]?.let { ring.focus(key, it) } else ring.blur(key)
+        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0]) } else ring.blur(key)
     }
-    DisposableEffect(ring) { onDispose { ring.blur(key) } }
-    return onGloballyPositioned {
+    DisposableEffect(ring) { onDispose { ring.release(key) } }
+    return modifierLocalConsumer {
+        entrance[0] = ModifierLocalEntrance.current
+        ring.entering(key, entrance[0])
+    }.onGloballyPositioned {
         coordinates[0] = it
         if (focused) ring.moved(key, it)
     }
@@ -613,9 +670,11 @@ fun sideExit(reduced: Boolean): ExitTransition =
 
 /**
  * One screen replaced by another (`.screen`): the new one fades in while it settles from a slight zoom, the old one
- * leaves quickly. Reduced motion: only the fades.
+ * leaves quickly. Reduced motion: only the fades. A TV switches at once (owner, 2026-11-30): two full-screen screens fading through
+ * offscreen layers while the new one is built ran its Mali GPU at 30 fps (docs/gui/PERFORMANCE.md).
  */
 fun screenTransition(reduced: Boolean): ContentTransform {
+    if (TvLook.on) return androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
     val enter = if (reduced) fadeIn(tween(Motion.FADE, easing = Motion.Ease))
     else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) + scaleIn(tween(Motion.SCREEN_IN, easing = EaseOut), Motion.SCREEN_FROM_SCALE)
     val exit = if (reduced) fadeOut(tween(Motion.EXIT, easing = Motion.Ease))

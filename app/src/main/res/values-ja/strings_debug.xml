@@ -41,7 +41,7 @@
     </plurals>
     <string name="debug_log_reading">読み込み中…</string>
     <string name="debug_log_off">オフ</string>
-    <string name="debug_log_description">Delosがこの端末に保存したイベントとエラーです。アドレスと名前は削除されています。「共有」で送信されるのはこの内容です。</string>
+    <string name="debug_log_description">Delos がこの端末に保存したイベントとエラーです。アドレスと名前は削除されています。「共有」で送信されるのはこの内容です。</string>
     <string name="debug_log_preview_reading">ログを読み込み中…</string>
     <string name="debug_share_label">診断ログを共有</string>
     <string name="debug_share_description">プレビューに表示されているテキストで、Androidの共有シートを開きます。アプリを選ぶまで何も送信されません。</string>
@@ -148,8 +148,8 @@
     <string name="debug_display_role_built_in">内蔵</string>
     <string name="debug_display_role_external">外部</string>
     <string name="debug_display_role_virtual">仮想</string>
-    <string name="debug_display_main_description">標準のディスプレイです。Delosの画面と、外部ディスプレイモードで移されていなければストリームもここを使います。</string>
-    <string name="debug_display_built_in_description">この本体の一部である2つ目のパネルです。Delosが外部ディスプレイのようにストリームを送ることはありません。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。</string>
+    <string name="debug_display_main_description">標準のディスプレイです。 Delos の画面と、外部ディスプレイモードで移されていなければストリームもここを使います。</string>
+    <string name="debug_display_built_in_description">この本体の一部である2つ目のパネルです。 Delos が外部ディスプレイのようにストリームを送ることはありません。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。</string>
     <string name="debug_display_external_description">この本体に接続されたモニターまたはテレビです。外部ディスプレイモードでストリームを表示できます。違っている場合は、「表示」設定の「セカンドディスプレイ」を変更してください。</string>
-    <string name="debug_display_virtual_description">オーバーレイ、仮想、またはプライベートなディスプレイです。Delosがストリームを表示することはありません。</string>
+    <string name="debug_display_virtual_description">オーバーレイ、仮想、またはプライベートなディスプレイです。 Delos がストリームを表示することはありません。</string>
 </resources>

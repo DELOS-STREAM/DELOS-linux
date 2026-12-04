@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">スマートフォンで入力 (QR コード)</string>
+    <string name="phone_key_title">スマートフォンから SteamGridDB キーを入力</string>
+    <string name="phone_key_note">コードを読み取り、スマートフォンでキーを貼り付けます。両方の端末を同じ信頼できるネットワークに接続してください。</string>
+    <string name="phone_key_step_open">スマートフォンのカメラで読み取るか、次のアドレスを開きます。</string>
+    <string name="phone_key_step_paste">SteamGridDB API キーを貼り付けて「送信」をタップします。</string>
+    <string name="phone_key_step_save">Delos がキーを確認し、この端末に保存します。</string>
+    <string name="phone_key_waiting">スマートフォンからのキーを待機中…</string>
+    <string name="phone_key_checking">キーを受信しました。SteamGridDB で確認中…</string>
+    <string name="phone_key_saved">キーを保存しました。SteamGridDB のカバー画像が有効です。</string>
+    <string name="phone_key_rejected">SteamGridDB がキーを受け付けませんでした。確認して再送信してください。</string>
+    <string name="phone_key_expired">5 分が経過したためページを閉じました。</string>
+    <string name="phone_key_no_network">ローカルネットワークがありません。Wi-Fi または Ethernet に接続してください。</string>
+    <string name="phone_key_countdown">ページを閉じるまで %1$d:%2$02d</string>
+    <string name="phone_key_renew">新しいコードを表示</string>
+    <string name="phone_key_page_title">SteamGridDB キーを貼り付け</string>
+    <string name="phone_key_page_saved">キーを保存しました</string>
+    <string name="phone_key_field">API キー</string>
+    <string name="phone_key_send">送信</string>
+    <string name="phone_key_page_note">送信先：%1$s</string>
+    <string name="phone_key_privacy">キーは暗号化されていない HTTP で送信されます。信頼できるネットワークを使用してください。</string>
+    <string name="phone_key_page_saved_action">完了</string>
+    <string name="phone_key_get">キーがない場合の取得先：</string>
+    <string name="phone_key_sending">送信中…</string>
+    <string name="phone_key_closed">このリンクは閉じられました</string>
+    <string name="phone_key_reopen">テレビでもう一度「スマートフォンから入力」を開いて新しいコードを読み取ってください。</string>
+    <string name="phone_key_scan">QR コードをスキャン</string>
+</resources>

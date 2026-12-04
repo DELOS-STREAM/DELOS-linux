@@ -101,7 +101,7 @@ These are complete caps, not letters to place inside an additional disc.
 For 38-unit cap ink on the 192/256 drawing area, use a font em size of 38 / 0.75
 (50.6667), without shrinking the source artwork.
 
-`custom.json` explicitly assigns U+F001–U+F151 in approved inventory order; U+F000 remains
+`custom.json` explicitly assigns U+F001–U+F155 in approved inventory order; U+F000 remains
 the Logo. Allocation checked every Unicode cmap in both complete, SHA-256-pinned
 Phosphor 2.1.2 source fonts, not just the bundled subsets. Keep these assignments stable.
 Local names are `delos-pad-<family>-<name>` and `delos-mac-<name>`.
@@ -138,15 +138,16 @@ is detailed in [THIRD_PARTY.md](THIRD_PARTY.md).
 5. Review generated fonts, symbols and CSS together, render Regular/Fill at actual use sizes and
    verify the Android crossfade and the look on a device.
 
-## Console glyph candidates
+## Console and Tide glyphs
 
-`tools/fonts/console/` contains two original standing-console candidates,
-**A: Open seam** and **B: Swept wing**, each in Regular and Fill. They use the Phosphor
-256-unit design grid; Regular's 16-unit round strokes are already expanded into closed paths.
-Fill keeps the rear-wing separation and disc slot as transparent negative space. Neither design
-contains a logo or wordmark. **They are not part of the bundled fonts or the app.** They are kept
-for a possible console glyph: both would then be imported through the custom-glyph mechanism above, each
-with its own unused code point, compared in the app, and the one not chosen removed.
+`tools/fonts/console/` contains the original standing-console candidates A (Open seam) and B (Swept wing).
+B is bundled as `CONSOLE_PS5` at U+F152; A remains source artwork, not a bundled glyph. Neither
+console drawing contains a logo or wordmark. U+F153 is `PLAYSTATION_MARK`, U+F154 is
+`FRAME_GENERATION`, and U+F155 is `DELOS_TIDE`, as assigned by `custom.json`.
+
+`console/playstation-mark.svg` and its Fill variant derive from Simple Icons 11.0.0, CC0-1.0
+(recorded in their SVG metadata and [THIRD_PARTY.md](THIRD_PARTY.md)); Sony trademark rights remain.
+The source and license of the SVGs in `tools/fonts/tide/` are not recorded.
 
 `tools/fonts/console/review.py` (standard library only) writes a self-contained, offline comparison sheet:
 
@@ -175,7 +176,7 @@ measures glyph centering on a device. The generator verifies the SHA-256 of ever
 ### Not verified
 
 - The Logo glyph has no recorded device check of its rasterization and focus crossfade.
-- The console glyph candidates are not part of the app and were only reviewed in a browser.
+- The bundled console and Tide glyphs have no recorded device rasterization check here.
 
 ## Related
 

@@ -5,7 +5,6 @@ import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.R
 import com.limelight.shell.companion.CompanionDim
-import com.limelight.shell.settings.SettingsHelp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,30 +68,12 @@ class CompanionDimSettingTest {
         }
     }
 
-    @Test fun everyChoiceHasHelpThatFits() {
-        listOf("on", "off").forEach {
-            val help = NativeSettingsHelp.choice(res, CompanionDim.KEY_ENABLED, it)
-            assertTrue(it, help.isNotBlank())
-            val text = "${res.getString(R.string.common_on)}\n$help\n\n${res.getString(R.string.settings_native_companion_dim_description)}"
-            assertTrue(text, lines(text) <= SettingsHelp.MAX_LINES)
-        }
-        val delay = "1 minute\n\n${res.getString(R.string.settings_native_companion_dim_minutes_description)}"
-        assertTrue(delay, lines(delay) <= SettingsHelp.MAX_LINES)
+    @Test fun everyChoiceHasItsOwnHelp() {
+        listOf("on", "off").forEach { assertTrue(it, NativeSettingsHelp.choice(res, CompanionDim.KEY_ENABLED, it).isNotBlank()) }
     }
 
     @Test fun debugLineShowsTheState() {
         assertEquals("\ncompanion dimming: On, after 5 min", companionDimLine(CompanionDim.Policy(true, 5)))
         assertEquals("\ncompanion dimming: Off", companionDimLine(CompanionDim.Policy(false, 5)))
-    }
-
-    private fun lines(text: String): Int = text.split('\n').sumOf { paragraph ->
-        var lines = 1
-        var used = 0
-        paragraph.split(' ').filter { it.isNotEmpty() }.forEach { word ->
-            if (used == 0) used = word.length
-            else if (used + 1 + word.length <= SettingsHelp.LINE_CHARS) used += 1 + word.length
-            else { lines++; used = word.length }
-        }
-        lines
     }
 }

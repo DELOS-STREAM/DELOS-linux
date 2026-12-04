@@ -19,7 +19,7 @@
     <string name="update_card_failed_install">Android n’a pas pu installer la mise à jour.</string>
     <string name="settings_native_section_updates">Mises à jour</string>
     <string name="settings_native_update_check_title">Rechercher les mises à jour</string>
-    <string name="settings_native_update_check_description">Interroge api.github.com une fois par jour pour connaître la dernière version de Delos et la propose ici. GitHub voit l’adresse IP de cet appareil ; rien d’autre n’est envoyé. Désactivé : aucune requête.</string>
+    <string name="settings_native_update_check_description">Interroge api.github.com à chaque démarrage et toutes les 15 minutes tant que Delos est ouvert (jamais pendant un stream) pour connaître la dernière version de Delos et la propose ici. GitHub voit l’adresse IP de cet appareil ; rien d’autre n’est envoyé. Désactivé : aucune requête.</string>
     <string name="settings_native_update_now_title">Vérifier maintenant</string>
     <string name="settings_native_update_now_description">Interroge GitHub maintenant. Une nouvelle version est proposée sur l’écran d’accueil.</string>
     <string name="settings_native_update_now_value">Vérifier</string>

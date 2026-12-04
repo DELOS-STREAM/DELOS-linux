@@ -6,13 +6,143 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 The 0.x versions are development versions, not published releases; 0.1.0 to 0.15.0 are reconstructed or tagged milestones of the history. 1.0.0 is the first public release.
 
-Not verified on real hardware yet: variable refresh rate (no VRR display was available), dual-screen handhelds such as the AYN Thor (tested only on emulators and the shape simulator), and the effect of Phase lock frame pacing (not measured yet). Delos is developed and tested with one handheld (AYN Odin 2 Portal Max, Android 13) and Vibepollo on Windows; there is no recorded test with Apollo, Sunshine or a Linux host.
+What is not tested on real hardware, and the devices Delos is tested with: [docs/NOT_VERIFIED.md](docs/NOT_VERIFIED.md).
 
 ## [Unreleased]
 
+### Changed
+- **Android TV banner**: The DELOS tile on Android TV and NVIDIA Shield home screens shows the new artwork: the island at sunset with the lyre in the sea.
+
+## [1.6.3] - 2026-12-02
+_Low-latency audio for TV boxes, the SteamGridDB key from your phone, update checks every time you open DELOS and a fast diagnostic log._
+
 ### Added
+- **SteamGridDB key on a TV**: Scan a QR code with your phone and paste the key there instead of typing it on the TV (requested on Discord, [#157](https://github.com/DELOS-STREAM/DELOS-android/issues/157)).
+- **Low-latency audio**: Turn it on in Audio settings if stereo sound lags behind the picture on a TV box connected over HDMI. Turn off System equalizer to use it; surround sound keeps normal playback. (based on [@olibols](https://github.com/olibols)'s Artemis pull request [#567](https://github.com/ClassicOldSong/moonlight-android/pull/567), [#161](https://github.com/DELOS-STREAM/DELOS-android/issues/161))
+
+### Changed
+- **Updates**: DELOS looks for a new version every time you open it and every 15 minutes while you are in its menus, not only once a day, so a new release shows up right away. It never checks during a stream.
+
+### Fixed
+- **Diagnostic log**: Preparing the log in Debug info could take minutes and look stuck on "Reading…", and Share did nothing in the meantime. It is now ready in a few seconds, a progress bar shows how far it is, and Share waits for it. (reported on Reddit by stratzilla)
+- **Korean, Japanese and Chinese**: The streaming time under a game was cut off at the bottom. Its lines are now taller in these languages, so the whole text shows. (reported on Discord by LAMBO, [#164](https://github.com/DELOS-STREAM/DELOS-android/issues/164))
+
+## [1.6.2] - 2026-12-02
+_Starts again on Android 10 to 12._
+
+### Fixed
+- **Android 10 to 12**: DELOS closed right after its start screen on Android 10, 11 and 12. It opens again; the intro's wave effect needs Android 13, older devices show the intro without it. (reported on GitHub by [@KiriByte](https://github.com/KiriByte), [#160](https://github.com/DELOS-STREAM/DELOS-android/issues/160))
+
+## [1.6.1] - 2026-12-01
+_Your reports, fixed and polished._
+
+### Added
+- **Aspect ratio**: Pick the shape of your stream (16:9, 16:10, 21:9 and more). The resolution list then only shows sizes that fit it.
+
+### Changed
+- **Clearer settings help**: Every option now explains what it does and when to pick it, in all ten languages. ([#158](https://github.com/DELOS-STREAM/DELOS-android/issues/158))
+- **TV remote buttons**: On a TV, the button hints show your remote's keys until you connect a controller. ([#151](https://github.com/DELOS-STREAM/DELOS-android/issues/151))
+- **Small touches**: A Back hint in the library, units next to typed values (FPS, Mbps) and more room between tabs on TVs.
+
+### Fixed
+- **Stream menu on TVs**: Press Select + Start to open it, since the TV keeps the Guide button for itself. ([#154](https://github.com/DELOS-STREAM/DELOS-android/issues/154))
+- **Touch at the bottom of the stream**: Taps near the bottom edge now reach your game. ([#159](https://github.com/DELOS-STREAM/DELOS-android/issues/159))
+- **Ethernet**: TV boxes on a cable no longer show a crossed-out Wi-Fi icon. ([#156](https://github.com/DELOS-STREAM/DELOS-android/issues/156))
+- **Android TV home screen**: The DELOS tile shows the DELOS banner instead of the old one. ([#155](https://github.com/DELOS-STREAM/DELOS-android/issues/155))
+- **Library messages**: Clearer instructions when no PC is paired or the PC is offline. ([#106](https://github.com/DELOS-STREAM/DELOS-android/issues/106))
+
+## [1.6.0] - 2026-11-30
+_Android TV and Google TV: a smooth interface at 60 fps most of the time, a calmer TV look, a stream menu fitted to TVs, smoother 4K streams on MediaTek TVs and TV remote fixes._
+
+### Changed
+- **Smooth interface on TVs and TV boxes**: on a TV the library ran at a few frames per second. The library, game info, the menus, settings and loading a PC's library now run at 60 fps on the test TV. On Android TV and Google TV devices, menus and panels use dark plates instead of a live blur, soft glows, shadows and the focus sweep are left out, full-screen gradients and the background are drawn once and reused, and the game background changes without a cross-fade, with the neighbouring games' backgrounds prepared ahead. Everywhere, a screen where nothing moves no longer redraws, a focus move redraws only the covers that change, a key press asks the system for full speed, and artwork decodes at background priority.
+- **TV look**: on a TV the background is a still Contour picture and only the palette can be changed; the background kind, the game background's blur and its opacity are fixed. Loading a PC's library and launching a game show one calm loader: a circle with an orbiting arc, the title and the connection status, on a dark shade of the palette.
+- **TV remote Info key**: the Info key is left to the TV again (its picture and signal info) instead of opening the context menu.
+- **Stream menu on TVs**: on a TV the stream menu leaves out what cannot work there: in More the touch rows (zoom, touch sensitivity, on-screen controls) and screen brightness; the More help no longer mentions them. The tiles and the More page are nearly solid, since a TV has no blur behind them, and soft shadows and glows are left out, so the menu and its More page move smoothly over a 4K stream. On every device the Upscaler and Frame generation tiles are left out where they cannot run (on a TV, and Frame generation in a PyroWave stream), and a device without a touchscreen hides the touch rows too.
+- **PlayStation background on TVs**: on a TV the PlayStation background is still, like the PC one: its gradient, glows and two light lines without the dust. Switching between the PC and PlayStation tabs changes it at once instead of fading, so the switch stays smooth.
+
+### Fixed
+- **4K streams on MediaTek TVs**: the app asked a MediaTek decoder for its highest possible speed, which a TV's 4K decoder refused, so the stream ran without its low-latency settings and dropped about ten frames a second. The decoder is now asked for the stream's own frame rate. A decoder that refused every setting made the app retry forever and block the next stream; the attempts now end.
+- **Focus ring on the start screen**: the gold ring between the PC and console circles jumped instead of gliding when you moved quickly, right after switching between the PC and PlayStation tabs, or while the circles were still rising. It now glides on every move and follows the circle while it moves.
+- **No battery on TVs**: devices without a battery (TVs, TV boxes) showed an empty battery at 0 %. The indicator is now hidden there.
+- **Joy-Con rumble on Switchroot**: on a Nintendo Switch running Switchroot (LineageOS), the system merges both Joy-Cons into one controller, which the 1.5.0 pair rule did not recognise, so a game that used mostly one motor still shook only one half. The merged controller now gets the stronger motor value on both halves too. Found, fixed and checked in games by [u/Ok_Sheepherder6658](https://www.reddit.com/user/Ok_Sheepherder6658/).
+- **TV remotes that look like a joystick**: some Bluetooth TV remotes (for example TCL's) report a joystick for a single extra axis, so DELOS took them for a controller and ignored the TV remote keys: the remote could not open menus or finish the tutorial. A remote is now recognised by the missing stick. The red key now opens the side menu and the green key the right menu; on remotes whose menu key opens the TV's own menu (TCL), the blue key or holding OK opens the context menu.
+- **TV remote in the tutorial**: the tutorial read a remote's keys before they became pad buttons, so the colour keys and holding OK did nothing in its lessons. It now gets them like the rest of the app.
+
+## [1.5.0] - 2026-11-29
+_Per-app settings for every stream setting, clearer and regrouped Settings, a tidier stream menu, interface haptics on controllers, and many fixes from community feedback._
+
+### Added
+- **Per-app settings for everything**: App settings now offer every setting of the Stream, Display, Audio and Controls tabs, with the same sections, order and rows as Settings; interface sounds and haptics, how the stream menu opens, the second-screen rows, "Use external display" and "Claim all USB devices" (they describe the device, not a game) stay app-wide. A stream-menu change (touch mode, on-screen controls, touch sensitivity, local cursor, statistics overlay, upscaler, frame generation, gyro smoothing, rumble feel and intensity) is now kept for the app that is running and shows as custom in its settings; main Settings stay as they were. On a PlayStation stream the statistics overlay is kept in the PlayStation settings. The Joy-Con fix switch now reaches the stream.
+- **Stream menu categories**: More now opens category sub-pages ordered like Settings: Display, Controller, Input and PC on PC streams; Console, Display, Controller and Input on PlayStation. Empty categories stay hidden, and Back restores focus to the category or nested control that opened the page.
+- **USB DualSense rumble as haptics**: on PC streams without native haptic waveforms, the Haptic rumble feel turns classic low/high motor rumble into left/right voice-coil waveforms on a wired DualSense, respecting rumble intensity and the USB haptics switch. Native PC haptics take over for the rest of the stream as soon as they arrive; PlayStation haptics, Bluetooth and other controllers keep their existing paths. With two wired DualSense controllers the first one owns the voice coils and the second keeps motor rumble, so each player feels their own rumble; a DualSense unplugged and plugged back in gets Haptic rumble again; and motors still running when Haptic takes over are stopped first, so they cannot keep going.
+- **Interface haptics on controllers**: with interface haptics on, each interface cue (moving, selecting, going back, an error) now also gives a short pulse on every connected game controller that can vibrate (Android 12 or newer), besides the device's own vibration. Toasts and announcements stay silent as before. A USB controller that DELOS drives itself (Claim all USB devices, wired DualSense) is not reached.
+- **Rumble on both Joy-Con halves**: when a left and a right Joy-Con play as one controller, each half now gets the stronger of the game's two motor values, so both hands feel the rumble; before, a game that used mostly one motor shook only one half. A single Joy-Con and other controllers are unchanged.
+- **Swipe between PC and PlayStation**: on the start screen a finger can drag the PC and PlayStation pages sideways like the game info gallery. The pages follow the finger, the PlayStation background fades in with the drag and the colors and tab switch halfway; letting go settles on the nearer page, or on the one a quick flick points to. A row that scrolls sideways (more PCs than fit) keeps its own drag. L1, R1 and a tap on a tab work as before.
+- **Picture scale on PlayStation streams**: the PlayStation stream menu's More page has a Video scale mode row (Fit, Fill, Stretch), under Display before Zoom. A change rescales the running picture at once and is saved for the next console stream.
+- **Touch settings in Settings**: on a device with a touchscreen, Settings → Controls shows the touchscreen settings again: Mouse and touch has the touchscreen mode, trackpad and touch sensitivity, drag and drop and zoom memory, and a new On-screen controls section has the virtual gamepad options. Without a touchscreen (Android TV) these rows stay hidden, in Settings, search and App settings. A touchscreen mode picked in the stream menu now stays for the next streams; the separate "Remember mouse mode" switch is gone.
+- **144, 165 and 240 FPS**: Video frame rate can offer 144, 165 and 240 FPS. Like 90 and 120, they appear above the screen's own refresh rate only with **Show all frame rates** on, so the switch now adds choices on 120 Hz screens too. A 144, 165 or 240 Hz screen keeps its own rate marked Native.
+
+### Changed
+- **Settings grouping**: all eight tabs now keep related settings together under localized sections, with rumble, motion, mouse, physical keyboard, on-screen keyboard, Send keys and clipboard separated in Controls and colors, backgrounds and interface options separated in Appearance. HDR sits in Stream → Video right under the codec (and PyroWave's color detail), Picture-in-Picture moves to Display → Displays, statistics controls share one section, and diagnostic tools sit together in About; PlayStation settings use the same headings with HDR under the codec on the Stream tab and observer PiP under Picture → Displays. Apart from the Video quality changes below, every setting keeps its name, key, default, stored value, dependency and visibility rules; Android is the grouping reference for the subsequent Apple port.
+- **Video quality order**: Stream → Video quality starts with resolution, frame rate, bitrate and codec, then PyroWave's color detail, HDR (moved here from Display → Picture, also in App settings), Test link and Use recommended bitrate; the custom resolution, frame rate and bitrate follow in the same order, then the metered bitrate and the frame-rate switch. PyroWave's color row now shows only while PyroWave is the codec, in Settings and App settings. "Higher frame rates" is renamed **Show all frame rates**, and its description no longer speaks of 90 or 120 FPS only.
+
+### Fixed
+- **Focus rings enter with their controls**: the shared ring on PC and PlayStation start pages, settings lists, menus, profile choices and the full keyboard now follows the focused item's own entrance delay, fade and rise instead of appearing early. Settings rows bring in the whole control, including its focus plate; reduced motion adds no separate ring animation.
+- **Circle labels**: the label under a focused circle on the start screen (PC and PlayStation), Devices and pairing sits further down, so the enlarged circle's ring no longer almost touches the text.
+- **Console in use**: when the console refuses a stream because another device (PS Portal, the PS app or another DELOS) is using Remote Play, the error now says so and how to fix it. A crashed Remote Play and a Remote Play version DELOS does not support yet get their own explanation too (update the console's system software or DELOS).
+- **Rumble intensity range**: rumble intensity now goes from 0 to 100 %; stronger settings could clip the motors and made the scale misleading.
+
+## [1.4.1] - 2026-11-28
+_Problem reports now include PlayStation streams, with the console's and the PSN account's details removed; broken pairing answers are refused; the second-screen stream page matches the stream menu._
+
+### Fixed
+- **PlayStation streams in problem reports**: the PlayStation stream wrote its messages (connection, reconnects, lost pictures, audio gaps, network test, background sessions) only to the system log, so a problem report from a console stream had nothing about it. They now go to the diagnostic log as well. Before anything is shared, the console's name, network address and MAC, its registration key and the PSN account ID are removed, the same way PC names and addresses are; the cleaning step did not know them before.
+- **Broken registration answers refused**: when a console's answer during pairing carried a registration key, session key or MAC that was not valid hexadecimal text, DELOS read it as garbage bytes and stored the console anyway, so the console was in the list but its streams could not start. Pairing now stops with an error in that case, so it can be tried again.
+- **Stream page on a second screen**: on dual-screen devices such as the AYN Thor, the stream page on the second screen still had the tiles of 1.3: no DELOS Tide tile, and on a PlayStation stream a Keyboard tile and Quit game. It now has the same tiles as the stream menu (on a PlayStation Brightness, Rest mode and the Create and microphone buttons under More) and a DELOS Tide page with the switch and 2×, 3× or 4×. Checked in the screen previews; not tested on a real dual-screen device.
+
+## [1.4.0] - 2026-11-28
+_PlayStation 5 streaming through Remote Play, DELOS Tide frame generation (beta), wired DualSense haptics and adaptive triggers, a new intro and tutorial, and a sound set made for DELOS._
+
+### Added
+- **PlayStation Remote Play** ([#25](https://github.com/DELOS-STREAM/DELOS-android/issues/25)): DELOS streams a PlayStation 5 on the home network. A new PC | PlayStation switch on the start screen opens the PlayStation side with its own blue look; pairing finds the console, signs in to PlayStation Network for the account and takes the 8-digit PIN the console shows. Tested on the AYN Odin with a PS5; a PS4 and play over the internet are not tested.
+- **PlayStation streams**: a console stream runs in the same stream screen as a PC game, with HEVC up to 1080p at 60 fps, HDR where the display supports it, the upscaler, the statistics overlay and the stream menu (Brightness instead of Bitrate, Rest mode instead of Quit, Create on the More page). DELOS wakes a console from rest mode, finds it again when its address changed, and opens a new session by itself after ten seconds of silence.
+- **Back into the stream** ([#121](https://github.com/DELOS-STREAM/DELOS-android/issues/121)): leaving a PlayStation stream for the home screen or another app keeps the session for five minutes. Opening DELOS again returns straight into the stream, without waking the console or the launch tunnel.
+- **PlayStation settings**: PlayStation streams have settings of their own, so PC settings stay as they are: resolution, frame rate, codec, upscaler, audio buffer and more. The bitrate is automatic by default; a fixed bitrate goes from 2 to 50 Mbit/s, or to 200 Mbit/s once unlocked, on a slider coloured green, orange and red for the chosen resolution. Upscaler, supersampling and frame generation changed in the stream menu are kept for the next console stream.
+- **PlayStation controls on a handheld**: with a controller that is not a PlayStation one, Select is the touchpad click and holding Back on the AYN Odin is Create; fingers on the screen act as the touchpad, which a setting turns off. Gyro aiming adds the device's turn to the right stick, always or while L2 is held, with a sensitivity for each axis; the stream menu's More page switches it and sets the sensitivities. The on-screen controls show a DualSense layout on a console stream.
+- **Microphone on PlayStation** ([#124](https://github.com/DELOS-STREAM/DELOS-android/issues/124)): a PlayStation setting sends the device's microphone to the console for voice chat, after Android's microphone permission. The stream menu's More page mutes it.
+- **Wired DualSense** ([#125](https://github.com/DELOS-STREAM/DELOS-android/issues/125)): a DualSense on USB plays haptics and adaptive trigger effects in PC and PlayStation streams. Android asks for the USB permission once and keeps it when "Always" is chosen; a switch in the PC and PlayStation settings turns this off, and another keeps the stream's sound on the device instead of the controller. DualSense speaker sound is not available over Remote Play.
+- **Native DualSense haptics from Vibepollo** ([#139](https://github.com/DELOS-STREAM/DELOS-android/issues/139)): with a wired DualSense and a Vibepollo host that has the "DualSense USB audio and haptics" component installed, the game's own haptic waveform reaches the controller, as on a PlayStation, instead of plain rumble. Other hosts and controllers keep rumble. Tested in Returnal on the AYN Odin.
+- **DualSense volume**: a wired DualSense's media volume is set to its maximum when DELOS starts, so its haptics and speaker are not left too weak by a low controller volume; DELOS's own level matching then sets the loudness.
+- **Volume dial and DualSense level matching** ([#125](https://github.com/DELOS-STREAM/DELOS-android/issues/125)): hardware volume keys show a glass dial below the centre of the screen, with a spring-animated gold ring, output icon and 0–100% readout, instead of Android’s panel. With a USB DualSense, stream audio, interface sounds and the intro use automatic software level matching without changing the controller’s haptics. Overview trailers remain outside this audio path.
+- **DELOS Tide frame generation (beta)**: between two pictures of the game DELOS shows generated ones, 2×, 3× or 4×, in PC and PlayStation streams, SDR and HDR. It is set in Settings, per game and on its own tile in the stream menu, and the statistics show the game's and the generated frame rate. It needs a graphics driver with frame extrapolation (Snapdragon) and can show warping on fast camera turns.
+- **Beta label**: DELOS Tide and the upscaler carry a BETA badge in Settings and on their stream menu pages, in place of the earlier Experimental badge on DELOS Tide. Both work, but their picture and performance still depend on the device and the game.
+- **Intro and controls tutorial**: the first launch opens with a short intro with its own sound: glowing dust gathers into the DELOS logo on black, bursts in a shockwave that opens the animated background, then "Your island. Your gateway to the world of gaming." Then you pick controller or touch and learn the controls in three short chapters (getting around, playing, PlayStation), each lesson on the real menus and waiting for the real button or gesture. It ends with "Let's start" to pair your first device; Settings › About › Replay the welcome plays it all again. Existing users see it once after updating.
+- **Interface sounds**: DELOS has its own sound set of water drops and bubbles, made for it with the Csound synthesis system. Every action has its sound: moving, choosing, going back, opening, errors, switches, slider steps, tabs, tutorial lessons, undo and stream screenshots. New sounds also play when the context menu opens and closes, for info, warning and success messages, when a controller connects or disconnects, and when a stream starts or ends. Each sound has four slightly different versions picked at random, so repeated moves do not sound mechanical, and all sounds are matched to the same loudness.
+- **Windows Back shortcuts**: an optional Controls setting makes a Back tap send Guide for Game Bar and a short hold (0.3 s) open Task View with Win+Tab. Guide still opens the stream menu on a tap and stays pressed on the PC while held; PlayStation streams keep their existing controls. The controller tutorial includes the same saved switch and adapts its Guide lessons when it is enabled.
+- **Art for host utilities**: Desktop, Virtual Display, Remote Input, Remote Monitor, Steam Big Picture, Terminate, Resume, Disconnect, Playnite and Xbox entries of Sunshine, Apollo, Vibepollo, Vibeshine and their forks get DELOS's own bundled art. They are recognised by the host's fixed identifier or exact name and are never looked up online, so a utility no longer gets a random game's cover.
+- **Network signal warning**: on a phone or tablet with a SIM, the status bar shows the cellular signal in four bars with the network's name (5G, LTE) left of Wi-Fi. When a stream would run over a weak signal (two bars or fewer) or there is no signal, or when the Wi-Fi link is unstable, a short line under the status bar says so and what to do; it goes away by itself when the connection is fine again. Devices without a modem, such as the AYN Odin, show no cellular bars. Not verified on real hardware yet: the cellular part needs a device with a SIM. (original idea and code by [@xoniq](https://github.com/xoniq), finished by [@Meitoncz](https://github.com/Meitoncz), [#134](https://github.com/DELOS-STREAM/DELOS-android/pull/134))
+- **Stream screenshots**: the stream menu has a camera button at its top right; it saves a PNG of the game picture in Pictures/DELOS, without the menu or statistics. Pressing it sends a gentle wave from the button over the picture with a short flash and a few sparks, and the button turns into a check reading "Saved" once the picture is written. An HDR picture is converted to an ordinary image with its highlights softened, so it does not look washed out. Android's own screenshots still capture everything as before. (original idea and code by [@xoniq](https://github.com/xoniq), finished by [@Meitoncz](https://github.com/Meitoncz), [#136](https://github.com/DELOS-STREAM/DELOS-android/pull/136))
 - **Android TV remotes**: on an Android TV or Google TV, a TV remote now operates DELOS without a controller or touch. Menu and Info open the context menu, Play/Pause is the right menu button, Channel or Page Up/Down step through the tabs, and the yellow and blue keys act as Y and X. On a remote without a Menu key, holding OK opens the context menu, and the tabs of the settings screens can be reached with the D-pad. The contributor reported remote navigation working on a RayNeo Pocket TV Pro (Android TV 14). Other devices are not affected. (by [@xoniq](https://github.com/xoniq), [#130](https://github.com/DELOS-STREAM/DELOS-android/pull/130))
 - **Lighter look on Android TV**: the first profile created on an Android TV starts with the still background, no hero blur and reduced motion, because TV hardware is usually slower than a handheld. Every option can be turned back on in Settings → Appearance, and profiles that already exist keep their look. (by [@xoniq](https://github.com/xoniq), [#130](https://github.com/DELOS-STREAM/DELOS-android/pull/130))
+
+### Changed
+- **Stream menu**: the PC stream menu has a Frame generation tile; Brightness moved to the More page. Help texts in settings and in the stream menu can be scrolled with a finger and travel on after a pause.
+- **Focus plate in settings**: the plate behind the focused settings row is frosted glass that blurs the background, like the top bar.
+- **Stream end message**: the message after a stream that ended by itself names the PC or console.
+- **Statistics colors**: high network delay, packet loss and low frame rates now color their numbers, in the compact statistics line and in the full statistics panel. The compact line stays at the top center, both keep their border. (original idea and code by [@xoniq](https://github.com/xoniq), finished by [@Meitoncz](https://github.com/Meitoncz), [#135](https://github.com/DELOS-STREAM/DELOS-android/pull/135))
+
+### Fixed
+- **Controller input on an external TV**: the handheld keeps input focus while the TV shows the stream and its menu. The same input route sends controller buttons and sticks to the host when the menu is closed and handles them locally when it is open. Not verified on real hardware yet.
+- **Back on the PC dashboard**: Back on a PC's dashboard returns to the start screen.
+- **Covers on wide, low screens**: home covers keep their 2:3 shape on wide stages lower than 1080.
+- **Metadata pill**: the metadata pill no longer flashes when DELOS starts.
+- **Double interface sounds**: in the stream menu, the keyboard over the stream and the trailer player, Android's own click played together with the DELOS sound. Only the DELOS sound plays now, and a sound in the stream menu is no longer cut short after the menu was opened again.
+- **Smoother stream menu**: the focus ring's glow and the tiles' shadows were blurred again for every frame, and each focus move waited for its sound to start. Both are fixed: on the AYN Odin over a PlayStation stream the menu skips about a third as many screen refreshes while the focus moves. The menu still draws 60 frames a second over a stream.
+- **One player per DualSense**: a DualSense that DELOS drives over USB no longer also appears as a second controller through Android, so Steam and games see a single DualSense.
+- **PlayStation controllers in firmware copies**: controllers whose name says DualSense or DualShock but that report another maker, such as the built-in pad of some handhelds, get the PlayStation layout and glyphs.
+- **Back from a TV stream**: leaving a stream shown on an external TV returns to DELOS on the handheld at once, without the window sliding in from the side.
+- **Back from Settings on the PlayStation side**: Settings opened from the start screen's side menu return to the start screen, PC or PlayStation side, instead of a PC dashboard.
 
 ## [1.3.3] - 2026-11-24
 _Virtual displays set up on the host work again with Vibepollo and Vibeshine._
@@ -405,7 +535,14 @@ _Fork baseline: Moonlight 12.2 merge, Android 10 minimum, dead-code removal, Del
 ### Removed
 - **Dead-code removal**: SBS 3D, performance logging and other dead code.
 
-[Unreleased]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.6.2...v1.6.3
+[1.6.2]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.6.1...v1.6.2
+[1.6.1]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.4.1...v1.5.0
+[1.4.1]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.3.0...v1.3.2
 [1.3.0]: https://github.com/DELOS-STREAM/DELOS-android/compare/v1.2.0...v1.3.0

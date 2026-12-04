@@ -39,6 +39,8 @@ data class StreamResult(
     val pcName: String,
     val appId: Int,
     val appName: String,
+    /** The PlayStation console of a PlayStation stream ([com.limelight.ps.PsConnection.EXTRA_CONSOLE]); empty for a PC. */
+    val consoleId: String = "",
     /** Tells one result from the next (the shell shows each once). */
     val id: Long = System.nanoTime(),
 ) {
@@ -46,7 +48,7 @@ data class StreamResult(
     fun putInto(intent: Intent): Intent = intent
         .putExtra(KIND, kind.name).putExtra(TITLE, title).putExtra(SENTENCE, sentence).putExtra(DETAILS, details)
         .putExtra(PC_UUID, pcUuid).putExtra(PC_NAME, pcName).putExtra(APP_ID, appId).putExtra(APP_NAME, appName)
-        .putExtra(ORIGIN, origin)
+        .putExtra(CONSOLE_ID, consoleId).putExtra(ORIGIN, origin)
 
     companion object {
         private const val KIND = "DelosResultKind"
@@ -57,6 +59,7 @@ data class StreamResult(
         private const val PC_NAME = "DelosResultPcName"
         private const val APP_ID = "DelosResultAppId"
         private const val APP_NAME = "DelosResultAppName"
+        private const val CONSOLE_ID = "DelosResultConsoleId"
         private const val ORIGIN = "DelosResultOrigin"
 
         /**
@@ -83,6 +86,7 @@ data class StreamResult(
                 intent.getStringExtra(PC_NAME) ?: "",
                 intent.getIntExtra(APP_ID, -1),
                 intent.getStringExtra(APP_NAME) ?: "",
+                intent.getStringExtra(CONSOLE_ID) ?: "",
             )
             intent.removeExtra(KIND)
             intent.removeExtra(TITLE)
@@ -92,6 +96,7 @@ data class StreamResult(
             intent.removeExtra(PC_NAME)
             intent.removeExtra(APP_ID)
             intent.removeExtra(APP_NAME)
+            intent.removeExtra(CONSOLE_ID)
             intent.removeExtra(ORIGIN)
             return result
         }
@@ -175,6 +180,28 @@ fun describeStreamFailure(res: Resources, stage: String?, errorCode: Int, ports:
     return ResultText(title, sentence, details)
 }
 
+/** Console refusal reasons are protocol codes, not MoonBridge errors; keep them in Details, not in the instructions. */
+fun describePlayStationStreamFailure(res: Resources, stage: String, errorCode: Int, consoleName: String, decoderFailed: Boolean = false): ResultText {
+    val reason = com.limelight.ps.PsRegistError.of(errorCode.toLong() and 0xffffffffL)
+    val sentenceId = when (reason) {
+        com.limelight.ps.PsRegistError.IN_USE -> R.string.ps_error_in_use
+        com.limelight.ps.PsRegistError.CRASHED -> R.string.ps_error_crashed
+        com.limelight.ps.PsRegistError.RP_VERSION -> R.string.ps_error_rp_version
+        else -> {
+            val generic = describeStreamFailure(res, stage, errorCode, null, false, decoderFailed)
+            return if (errorCode == -1) generic else generic.copy(
+                details = generic.details + "\n" + res.getString(R.string.stream_result_rp_reason, Integer.toHexString(errorCode)),
+            )
+        }
+    }
+    val title = if (reason == com.limelight.ps.PsRegistError.IN_USE)
+        res.getString(R.string.ps_error_in_use_title, consoleName)
+    else res.getString(R.string.stream_result_start_title)
+    val details = res.getString(R.string.stream_result_failed_stage, stage, errorCode) +
+        "\n" + res.getString(R.string.stream_result_rp_reason, Integer.toHexString(errorCode))
+    return ResultText(title, res.getString(sentenceId), details)
+}
+
 /** A device that cannot decode H.264 in hardware cannot stream at all. */
 fun describeNoH264Decoder(res: Resources): ResultText = ResultText(
     res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_no_h264),
@@ -189,8 +216,8 @@ fun describeShortcutFailure(res: Resources, pcName: String, failure: ShortcutFai
     ShortcutFailure.NOT_PAIRED -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_unpaired, pcName), res.getString(R.string.stream_result_unpaired_details))
 }
 
-/** The shown text of the PC ending the stream normally. */
-fun hostClosedToast(res: Resources): String = res.getString(R.string.stream_result_host_closed)
+/** The shown text of the PC or console named [hostName] (the name the user gave it in DELOS) ending the stream normally. */
+fun hostClosedToast(res: Resources, hostName: String): String = res.getString(R.string.stream_result_host_closed, hostName)
 
 /**
  * Where a stream that ended on its own goes: the shell (Home of the PC) with the [StreamResult], where a
@@ -199,31 +226,35 @@ fun hostClosedToast(res: Resources): String = res.getString(R.string.stream_resu
 object StreamOutcome {
     /** The stream (or the shortcut that wanted to start one) failed: Delos shows [kind] with [text]. */
     @JvmStatic
-    fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?) {
-        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(R.string.stream_result_default_pc), appId, appName ?: ""))
+    @JvmOverloads
+    fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?, consoleId: String? = null) {
+        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(R.string.stream_result_default_pc), appId, appName ?: "", consoleId ?: ""))
     }
 
-    /** The PC ended the session normally. */
+    /** The PC or console ended the session normally. */
     @JvmStatic
     fun hostClosed(game: DelosStreamActivity) {
         val intent = game.intent
+        val hostName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: game.getString(R.string.stream_result_default_pc)
         show(
             game,
             StreamResult(
-                StreamResultKind.HOST_CLOSED, hostClosedToast(game.resources), "", null,
-                intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID) ?: "", intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: game.getString(R.string.stream_result_default_pc),
+                StreamResultKind.HOST_CLOSED, hostClosedToast(game.resources, hostName), "", null,
+                intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID) ?: "", hostName,
                 intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "",
+                intent.getStringExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE) ?: "",
             ),
         )
     }
 
-    /** The stream failed or was terminated; its own intent says which game on which PC. */
+    /** The stream failed or was terminated; its own intent says which game on which PC, or which PlayStation console. */
     @JvmStatic
     fun failed(game: DelosStreamActivity, kind: StreamResultKind, text: ResultText) {
         val intent = game.intent
         failed(
             game, kind, text, intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID), intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
             intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME),
+            intent.getStringExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE),
         )
     }
 
@@ -235,14 +266,22 @@ object StreamOutcome {
         activity.finish()
     }
 
-    private fun homeIntent(activity: Activity): Intent = Intent().setClassName(activity, "com.limelight.shell.ShellActivity")
+    /**
+     * The shell, brought to the front. After a stream on an external display it starts in another task on another display,
+     * where Android ignores custom animations and side-slides it in; the shell's own arrival scene is the transition instead
+     * (as for the nested stream task, see ExternalDisplayControlActivity).
+     */
+    internal fun homeIntent(activity: Activity): Intent = Intent().setClassName(activity, "com.limelight.shell.ShellActivity")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .apply { if (activity is DelosStreamActivity && activity.isOnExternalDisplay) addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION) }
 
     /**
-     * From the whole screen a scale-up only fades the shell in over the stream (like the portal exit); a stream on
-     * an external display ends there and the shell opens on the device's own screen.
+     * From the whole screen a scale-up only fades the shell in over the stream (like the portal exit); after a stream on
+     * an external display the shell opens on the main display, where it was. In the Odin's TV mode that display is the one the
+     * TV shows at 1920 × 1080; the stream's own display is the TV's native 4K output (owner, 2026-11-27: the shell opened
+     * there came back at 4K, slow, laid out differently and too contrasty after an HDR stream).
      */
-    private fun homeOptions(activity: Activity): ActivityOptions =
+    internal fun homeOptions(activity: Activity): ActivityOptions =
         if (activity is DelosStreamActivity && activity.isOnExternalDisplay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ActivityOptions.makeBasic().setLaunchDisplayId(DualScreen.mainDisplayId(activity))
         } else {

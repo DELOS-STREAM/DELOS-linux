@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Low-latency audio</string>
+    <string name="help_checkbox_low_latency_audio">Turn this on if stereo sound lags behind the picture on an HDMI TV box. Turn off System equalizer to use it. Leave it off for standard playback; 5.1 and 7.1 always use standard playback.</string>
+</resources>

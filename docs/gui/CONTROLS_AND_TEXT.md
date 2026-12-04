@@ -34,9 +34,14 @@ During a stream ([STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points))
 
 | Input | Action |
 |---|---|
-| **Tap of Guide/Home or Back** | Opens the **stream menu**; nothing is sent to the PC. |
-| **Hold of Guide/Home or Back** (500 ms) | Sends **Guide** to the PC while held (Steam overlay, Game Bar). |
-| **Own stream menu buttons** (Settings → Controls → Stream menu, none by default) | Pressed together, open or close the stream menu. L3 + R3 is no longer the default. |
+| **Tap of Guide/Home or Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. On Android TV, Guide/Home belongs to the system and may open its launcher instead. |
+| **Hold of Guide/Home or Back** (500 ms, where delivered to DELOS) | Sends **Guide** to the PC while held (Steam overlay, Game Bar). |
+| **Back for Game Bar and Task View** (Settings → Controls, off by default) | On PC streams, Back tap sends an 80 ms Guide pulse; Back hold sends Win+Tab after 300 ms, while still held. Guide/Home keeps its default mapping. PlayStation streams ignore this switch. |
+| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on Android TV**, no default chord elsewhere. Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it, including on TV. L3 + R3 is no longer the default. |
+
+### Wired DualSense rumble
+
+On a PC stream, a USB DualSense with USB haptics enabled and the **Haptic** rumble feel (`haptic`) synthesizes classic rumble into its voice coils when no native waveform has arrived. The existing Haptic envelope (including its 40 ms transient boost) and controller rumble intensity shape the amplitude: the strong/low motor drives the left actuator with an 80 Hz sine carrier, the weak/high motor drives the right at 160 Hz. A dedicated thread writes non-blocking 5 ms chunks of four-channel 48 kHz PCM, with silent speaker channels 1–2, phase-continuous actuator channels 3–4 and 1 ms amplitude ramps; zero motors leave it silent and idle. Native PC waveform haptics (`0x5601`) stop synthesis and take priority for the rest of that stream; PlayStation PCM, Bluetooth, other controllers and other feels keep their existing paths. Diagnostics log synthesis start/stop and the peak every 10 seconds.
 
 ### Context menu button
 
@@ -172,15 +177,17 @@ Apple.
 
 On an Android TV or Google TV device (`isTvDevice`: the leanback feature) a TV remote operates the shell without a controller or
 touch. A TV remote is a physical device with D-pad or keyboard keys that is neither a pad nor a keyboard with letters
-(`InputKinds.isTvRemote`). On every other device, and for keys of a virtual device (injected keys, a remote-control app), nothing
-below applies: those keys pass through untouched.
+(`InputKinds.isTvRemote`). A pad has gamepad buttons, or a joystick with a stick or a hat: a Bluetooth remote that reports the
+joystick source for a consumer-control axis alone (TCL RC833: only `GENERIC_1`) is a remote. On every other device, and for keys
+of a virtual device (injected keys, a remote-control app), nothing below applies: those keys pass through untouched.
 
 - **Key map** (`GlobalKeys.remoteButton`, applied in `ShellActivity.dispatchKeyEvent`):
 
   | Remote key | Acts as |
   |---|---|
-  | Menu, Info, Blue | X (the context menu, a screen's own X action); the same as a keyboard's menu key |
-  | Play/Pause | Start (the right menu button) |
+  | Menu, Blue | X (the context menu, a screen's own X action); the same as a keyboard's menu key. TCL's ≡ key never reaches apps (the TV opens its own menu): on such a remote use Blue or hold OK. Info is left to the TV (its picture and signal info) |
+  | Red | Select (the left menu button: the side menu) |
+  | Play/Pause, Green | Start (the right menu button) |
   | Channel Up, Page Up | R1 (next tab) |
   | Channel Down, Page Down | L1 (previous tab) |
   | Yellow | Y (filter, search, Undo) |
@@ -189,16 +196,36 @@ below applies: those keys pass through untouched.
 - **Holding OK** (`RemoteHold`): on a remote without a Menu key, holding OK (D-pad Center) is X. The hold is the key's first
   repeat; X fires once and the release is consumed, so the focused element is not activated as well. A short press activates the
   focused element on its release as before. Not active while a button is being recorded.
+- **Hints for the remote** (`ControllerGlyphs.remote`, `ui/RemoteGlyphs.kt`, issue #151): a press of a remote's key makes the remote
+  the controller used last; the input kind stays the controller (focus ring, no Back arrow), only the glyphs change until a pad's
+  button or stick is used again. Each glyph is a white disc like the other cues: A is **OK**, the centre key inside the ring of
+  arrows (a dark ring with the four arrow tips); B is **Back** (an arrow pointing left); a colour key is a smaller disc of its
+  colour (red, green, yellow, blue); Channel up / down are the letters **CH** with their arrow above or below (the tab hints);
+  Menu and Play/Pause show their symbols. The pad button each hint names maps
+  as in the key map above, preferring the colour key: X is Blue, else Menu; the right menu button is Green, else Play/Pause; the left
+  one Red; Y Yellow; L1 / R1 Channel down / up (or Page Down / Up). The keys a remote has are read once per remote
+  (`InputDevice.hasKeys`); a hint whose button the remote lacks is left out (a Google TV remote, with OK, Back and the D-pad only,
+  keeps A, B and the D-pad cues). The context menu stays reachable on such a remote by holding OK.
 - **Tabs**: the tabs of settings, per-game settings and artwork take the focus on an Android TV
   ([MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md), 9.1 rule 8).
 - **Look of a new profile** (`AppearanceStore.applyTvDefaults`, called by `ProfileStore.create`): the first profile made on an
-  Android TV starts with the still background, hero blur 0 and reduced motion on. The values are stored in the profile, so
-  later profiles copy them and the user can change each in Settings → Appearance. Profiles that already exist keep their look.
+  Android TV starts with the still background and reduced motion on. The values are stored in the profile, so later profiles
+  copy them and the user can change each in Settings → Appearance. Profiles that already exist keep their look. The game
+  background's blur is fixed on a TV (`TV_HERO_BLUR`, 10 px; no Blur row there): the TV optimisations are in
+  [PERFORMANCE.md](PERFORMANCE.md).
 
 ### Navigation
 
 Navigation must be **intuitive and direct**. Pressing a direction takes the focus where the user wants to go, ideally
 in **one press**. A sequence such as left, down, down to reach something is never required.
+
+### Interface sound cues
+
+The usual move, select, back, open and error sounds remain. Dedicated cues cover Settings switches, discrete slider changes, Settings and PC/PlayStation tab changes, completed tutorial lessons, successful profile undo and stream screenshots. A slider at its limit or a tab already selected does not emit its change cue. Continuous slider dragging does not play step sounds.
+
+Popups have their own pair: two clicks rising when one opens and falling when it closes. Popups are the context menu (Start, a long press, A on a PC circle or on a game while another one runs, the profile menu, the artwork matches), a row's popup (a choice or slider list opened by a tap or the right menu button, in Settings and in the stream menu) and the stream menu's popover (a dock tile that opens a page). Closing is B, the same tile or Start again, or a tap beside it; from a submenu or a deeper popover page B plays the usual back cue, and leaving a slider's number field is Back too. The stream menu itself opens with Open and closes with Back (B on the dock, a tap beside it). Toasts sound by kind (info, warning, success; an error toast plays the error cue), stream toasts stay silent over the game. A game controller (its gamepad part) connecting or disconnecting while the shell is in front plays its cue; controllers that came or went during a stream are taken silently on return. The stream start cue plays as the launch tunnel dives into the stream (PC) or as a console's stream is opened (PlayStation; not when a parked session returns), the stream end cue when the shell comes back from it.
+
+Each cue has four takes (`ui_<cue>.wav`, `ui_<cue>_v2..v4.wav`); a random one plays each time, never the same take twice in a row. All use the same device routing, volume gain and interface-sounds switch. Undo, toasts, controllers and the stream end add no vibration: the app announces them, the user did not press anything.
 
 ## 2. Text input
 

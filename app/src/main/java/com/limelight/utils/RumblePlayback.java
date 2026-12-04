@@ -36,6 +36,7 @@ public final class RumblePlayback {
     private static final String REASON_DISCARDED = "output discarded (device context destroyed)";
 
     private final RumbleTranslator.Profile profile;
+    private int intensity = RumblePreferences.INTENSITY_DEFAULT;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ArrayList<Output> outputs = new ArrayList<>();
     private final AudioAttributes audioAttributes;
@@ -65,6 +66,63 @@ public final class RumblePlayback {
         attributesLabel = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? "VibrationAttributes usage MEDIA"
                 : Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? "VibrationAttributes usage UNKNOWN"
                 : "AudioAttributes USAGE_GAME";
+    }
+
+    public RumblePlayback(RumbleTranslator.Profile profile, int intensity) {
+        this(profile);
+        this.intensity = intensity;
+    }
+
+    /** Reissues held values immediately, without resetting the feel's channel history. */
+    public synchronized void setIntensity(int percent) {
+        if (stopped || intensity == percent) return;
+        intensity = percent;
+        long nowMs = SystemClock.uptimeMillis();
+        for (int i = 0; i < outputs.size(); i++) {
+            outputs.get(i).update(nowMs, true);
+        }
+        schedule(nowMs);
+    }
+
+    /** A controller transport whose motors use unsigned 16-bit strengths (USB or Shield). */
+    public interface Motors {
+        boolean rumble(short low, short high, short leftTrigger, short rightTrigger);
+    }
+
+    public synchronized boolean motors(Motors motors, short low, short high,
+                                        short leftTrigger, short rightTrigger) {
+        if (stopped) return false;
+        MotorOutput output = null;
+        for (int i = 0; i < outputs.size(); i++) {
+            Output candidate = outputs.get(i);
+            if (candidate instanceof MotorOutput && ((MotorOutput) candidate).motors == motors) {
+                output = (MotorOutput) candidate;
+                break;
+            }
+        }
+        if (output == null) {
+            output = new MotorOutput(motors);
+            outputs.add(output);
+        }
+        output.raw[0] = low & 0xFFFF;
+        output.raw[1] = high & 0xFFFF;
+        output.raw[2] = leftTrigger & 0xFFFF;
+        output.raw[3] = rightTrigger & 0xFFFF;
+        long nowMs = SystemClock.uptimeMillis();
+        output.update(nowMs, true);
+        schedule(nowMs);
+        return output.accepted;
+    }
+
+    public synchronized void cancel(Motors motors) {
+        for (int i = outputs.size() - 1; i >= 0; i--) {
+            Output output = outputs.get(i);
+            if (output instanceof MotorOutput && ((MotorOutput) output).motors == motors) {
+                output.cancel(REASON_DISCARDED);
+                outputs.remove(i);
+            }
+        }
+        refreshAfterRemoval();
     }
 
     /** Maximum translated amplitude of the most recently updated hardware output. */
@@ -267,6 +325,75 @@ public final class RumblePlayback {
         abstract void cancel(String reason);
     }
 
+    private final class MotorOutput extends Output {
+        final Motors motors;
+        final int[] raw = new int[4];
+        final int[] amplitudes = new int[4];
+        final RumbleTranslator.State[] states = {
+                new RumbleTranslator.State(), new RumbleTranslator.State(),
+                new RumbleTranslator.State(), new RumbleTranslator.State()
+        };
+        boolean accepted;
+        boolean active;
+        long pulseEpoch;
+
+        MotorOutput(Motors motors) {
+            this.motors = motors;
+        }
+
+        @Override
+        void update(long nowMs, boolean hostEvent) {
+            boolean nonzero = raw[0] != 0 || raw[1] != 0 || raw[2] != 0 || raw[3] != 0;
+            if (nonzero && !active) pulseEpoch = nowMs;
+            active = nonzero;
+            boolean pulseOff = profile.technique.isPulse() && active &&
+                    (nowMs - pulseEpoch) % pulsePeriod() >= Math.max(1, profile.pulseOnMs);
+            maximum = 0;
+            boolean changed = hostEvent;
+            for (int i = 0; i < raw.length; i++) {
+                int level = RumbleTranslator.motor(raw[i], profile, states[i], nowMs);
+                int amplitude = pulseOff ? 0 : RumbleTranslator.intensity(level, intensity);
+                changed |= amplitudes[i] != amplitude;
+                amplitudes[i] = amplitude;
+                maximum = Math.max(maximum, amplitude);
+            }
+            if (changed) {
+                accepted = motors.rumble(toRaw(amplitudes[0]), toRaw(amplitudes[1]),
+                        toRaw(amplitudes[2]), toRaw(amplitudes[3]));
+            }
+        }
+
+        private short toRaw(int amplitude) {
+            return (short) (amplitude * 257);
+        }
+
+        private int pulsePeriod() {
+            return Math.max(1, profile.pulseOnMs) + Math.max(1, profile.pulseOffMs);
+        }
+
+        @Override
+        long delay(long nowMs) {
+            long delay = Long.MAX_VALUE;
+            for (RumbleTranslator.State state : states) {
+                delay = Math.min(delay, state.nextUpdateDelay(nowMs));
+            }
+            if (active && profile.technique.isPulse()) {
+                long phase = (nowMs - pulseEpoch) % pulsePeriod();
+                delay = Math.min(delay, phase < Math.max(1, profile.pulseOnMs)
+                        ? Math.max(1, profile.pulseOnMs) - phase : pulsePeriod() - phase);
+            }
+            return delay;
+        }
+
+        @Override
+        void cancel(String reason) {
+            for (RumbleTranslator.State state : states) state.reset();
+            active = false;
+            maximum = 0;
+            motors.rumble((short) 0, (short) 0, (short) 0, (short) 0);
+        }
+    }
+
     private final class SingleOutput extends Output {
         final Vibrator vibrator;
         final RumbleTranslator.State state = new RumbleTranslator.State();
@@ -287,7 +414,7 @@ public final class RumblePlayback {
             amplitudeControl = vibrator.hasAmplitudeControl();
             label = "single#" + identity(vibrator) + " id=" + vibratorId(vibrator);
             technique = profile.technique;
-            if (technique != RumbleTechnique.AMPLITUDE) {
+            if (technique.isPulse()) {
                 if (RumbleCapabilities.unavailableReason(technique, amplitudeControl) != null) {
                     fallBack(RumbleProblem.noAmplitudeControl(technique));
                 }
@@ -305,8 +432,9 @@ public final class RumblePlayback {
 
         @Override
         void update(long nowMs, boolean hostEvent) {
-            int amplitude = RumbleTranslator.single(low, high, profile, state, nowMs);
-            if (technique != RumbleTechnique.AMPLITUDE) {
+            int amplitude = RumbleTranslator.intensity(
+                    RumbleTranslator.single(low, high, profile, state, nowMs), intensity);
+            if (technique.isPulse()) {
                 try {
                     technique(amplitude, hostEvent);
                     return;
@@ -383,7 +511,7 @@ public final class RumblePlayback {
                 return;
             }
             play(VibrationEffect.createWaveform(RumbleHaptics.pulseTimings(profile.pulseOnMs, profile.pulseOffMs),
-                    RumbleHaptics.pulseAmplitudes(amplitude, profile.minAmplitude), 0));
+                    RumbleHaptics.pulseAmplitudes(amplitude, RumbleTranslator.intensity(profile.minAmplitude, intensity)), 0));
             issuedAmplitude = amplitude;
             logDecision(hostEvent, amplitude, "vibrate pulse waveform on/off " + Math.max(1, profile.pulseOnMs) + "/"
                     + Math.max(1, profile.pulseOffMs) + " ms amp " + Math.max(profile.minAmplitude, amplitude)
@@ -440,7 +568,7 @@ public final class RumblePlayback {
                 name.append(i == 0 ? "" : ",").append(ids[i]);
             }
             label = name.append(']').toString();
-            if (profile.technique != RumbleTechnique.AMPLITUDE) {
+            if (profile.technique.isPulse()) {
                 problem = RumbleProblem.singleVibratorOnly(profile.technique);
             }
             LimeLog.info("RumblePlayback output " + label + " created: requested=" + profile.technique
@@ -452,7 +580,8 @@ public final class RumblePlayback {
             boolean changed = hostEvent;
             maximum = 0;
             for (int i = 0; i < Math.min(ids.length, states.length); i++) {
-                int amplitude = RumbleTranslator.motor(raw[i], profile, states[i], nowMs);
+                int amplitude = RumbleTranslator.intensity(
+                        RumbleTranslator.motor(raw[i], profile, states[i], nowMs), intensity);
                 changed |= amplitude != amplitudes[i];
                 amplitudes[i] = amplitude;
                 maximum = Math.max(maximum, amplitude);

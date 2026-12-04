@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Problem report with the log uploaded to the Delos report service (docs/DIAGNOSTICS.md, "The report service") -->
-    <string name="shell_problem_note_upload">「報告」を押すと、整理済みのログが、Delosの報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、確認用のGitHubの下書きがブラウザで開きます。あなたが選ぶまで何も送信されません。</string>
+    <string name="shell_problem_note_upload">「報告」を押すと、整理済みのログが、 Delos の報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、確認用のGitHubの下書きがブラウザで開きます。あなたが選ぶまで何も送信されません。</string>
     <string name="companion_flow_report_short_upload">「報告」を押すと、整理済みのログがアップロードされ（30日間保存）、確認用のGitHubの下書きが開きます。</string>
     <string name="report_save_downloads">代わりにログをダウンロードフォルダに保存</string>
     <string name="report_uploading">整理済みのログをアップロードしています…</string>

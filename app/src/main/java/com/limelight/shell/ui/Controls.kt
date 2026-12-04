@@ -320,13 +320,17 @@ fun CircleItem(
         else -> 220f
     }
     val iconSize = (if (big) 96f else 76f) * cs
-    val pulseTransition = rememberInfiniteTransition(label = "pulse")
-    val wave by pulseTransition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "pulseWave")
+    // The pulse ring runs only on a circle that shows it, and only with ambient motion: before, every circle ran the infinite
+    // transition (pulse or not), which kept a screen redrawing for as long as a circle was composed (docs/gui/PERFORMANCE.md)
+    val pulsing = pulse && LocalAmbientMotion.current
+    val wave = if (pulsing) rememberInfiniteTransition(label = "pulse")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "pulseWave") else null
     Column(
         Modifier.staggerEntrance().then(if (fixed != null) Modifier.width(fixed.px) else Modifier.widthIn(min = side.px)),
         horizontalAlignment = Alignment.CenterHorizontally,
-        // A compact stage keeps the focused circle's ring off its own label (the growth, the ring and the label's own air above its letters)
-        verticalArrangement = Arrangement.spacedBy((if (compact) CircleRowLayout.labelGap(side) else (if (side < 176f) 14f else 22f) * cs).px),
+        // The focused circle's ring stays off its own label on every stage (the growth, the ring and the label's own air above
+        // its letters; owner, 2026-11-29: the fixed 22 px let the ring almost touch the label); small circles keep 14 px
+        verticalArrangement = Arrangement.spacedBy((if (compact || side >= CircleRowLayout.CIRCLE) CircleRowLayout.labelGap(side) else 14f * cs).px),
     ) {
         Box {
             Box(
@@ -340,12 +344,13 @@ fun CircleItem(
                     )
                     .size(side.px)
                     .then(
-                        if (!pulse) Modifier
+                        if (wave == null) Modifier
                         else Modifier.drawBehind {
                             // inset -16 px, 2 px accent-2 border, scale .92 → 1.25 while fading out
                             val k = stage.dpPerPx * density
-                            val radius = (size.minDimension / 2f + 16f * k) * (.92f + .33f * wave)
-                            drawCircle(colors.accent2.copy(alpha = .7f * (1f - wave)), radius = radius, style = Stroke(2f * k))
+                            val w = wave.value
+                            val radius = (size.minDimension / 2f + 16f * k) * (.92f + .33f * w)
+                            drawCircle(colors.accent2.copy(alpha = .7f * (1f - w)), radius = radius, style = Stroke(2f * k))
                         }
                     ),
             ) {
@@ -740,6 +745,7 @@ private val PasswordMask = OutputTransformation { replace(0, length, "\u2022".re
  * (so it scales with the element) and before any clip.
  */
 fun Modifier.focusPulse(corner: Float, reach: Float = 26f): Modifier = composed {
+    if (!LocalAmbientMotion.current) return@composed Modifier
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val wave by rememberInfiniteTransition(label = "focusPulse").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "focusPulseWave")

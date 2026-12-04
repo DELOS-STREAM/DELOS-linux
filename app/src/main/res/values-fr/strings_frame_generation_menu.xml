@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_menu_tile_frame_gen">Gén. d’images</string>
+    <string name="stream_menu_row_multiplier">Multiplicateur</string>
+    <string name="stream_help_frame_generation">DELOS Tide, génération d’images (bêta). Idéal avec un jeu à 60 fps ; à 30 fps, des artefacts apparaissent. S’applique aussitôt et est gardé.</string>
+    <string name="stream_help_frame_generation_on">Active ou désactive DELOS Tide et le garde ; l’activer avec l’upscaler éteint redémarre le décodeur une fois.</string>
+    <string name="stream_help_multiplier">Combien d’images sont affichées par image du jeu : 2× fait passer 30 fps à 60, 4× à 120.</string>
+    <string name="stream_help_create">Appuie sur la touche Créer de la console : captures et clips.</string>
+    <string name="stream_menu_row_microphone">Micro</string>
+    <string name="stream_help_microphone">Envoie le micro de cet appareil à la console pour le chat vocal ; désactivé, il est coupé.</string>
+</resources>

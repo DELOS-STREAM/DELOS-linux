@@ -170,6 +170,10 @@ fun sgdbErrorText(res: Resources, error: Throwable, @StringRes fallback: Int): S
 
 /** The SteamGridDB API (v2) with the user's own key. Blocking calls, run them off the main thread. */
 class SteamGridDbClient(private val key: String, private val http: OkHttpClient, private val base: String = BASE) {
+    /** Check authentication on the same HTTPS autocomplete endpoint used by artwork searches. */
+    internal fun acceptsKey(): Boolean =
+        get("search/autocomplete", segment = "Steam").get("success") == com.google.gson.JsonPrimitive(true) // l10n-ignore
+
     fun search(term: String): List<SgdbGame> {
         // The name comes from the PC: one path segment, whatever it contains ("Fate/Grand Order", "..")
         val name = term.trim()
@@ -347,7 +351,8 @@ open class ArtworkStore(context: Context) {
      * back in does not read the header again.
      */
     suspend fun animatedFile(pc: Pc, app: App, kind: ArtKind): File? = withContext(Dispatchers.IO) {
-        if (!eligible(app)) return@withContext null
+        // A TV plays no animated artwork: an animated image already chosen shows its first frame (owner, 2026-11-30; docs/gui/PERFORMANCE.md)
+        if (!eligible(app) || com.limelight.shell.ui.TvLook.on) return@withContext null
         val file = file(pc, app, kind)
         val length = file.length()
         val modified = file.lastModified()
@@ -362,7 +367,7 @@ open class ArtworkStore(context: Context) {
 
     /** What [animatedFile] answered last for [kind], null when unknown, so a tile can start with it instead of waiting for the lookup. */
     fun cachedAnimatedFile(pc: Pc, app: App, kind: ArtKind): File? =
-        if (!eligible(app)) null else animatedMemory[memoryKey(pc, app, kind)]?.file
+        if (!eligible(app) || com.limelight.shell.ui.TvLook.on) null else animatedMemory[memoryKey(pc, app, kind)]?.file
 
     private class AnimatedEntry(val length: Long, val modified: Long, val file: File?)
 
@@ -371,7 +376,7 @@ open class ArtworkStore(context: Context) {
     /** Built-ins ignore old local choices; ordinary apps retain their existing local-image precedence. */
     suspend fun load(pc: Pc, app: App, kind: ArtKind): ImageBitmap? = loadResult(pc, app, kind).image
 
-    internal suspend fun loadResult(pc: Pc, app: App, kind: ArtKind): ArtworkResult = withContext(Dispatchers.IO) {
+    internal suspend fun loadResult(pc: Pc, app: App, kind: ArtKind): ArtworkResult = withContext(if (kind == ArtKind.HERO) ArtDecode.hero else ArtDecode.dispatcher) {
         val builtin = BundledArtwork.kind(app)
         if (builtin != null) {
             val asset = builtin.assetPath(kind) ?: return@withContext ArtworkResult(null, true)

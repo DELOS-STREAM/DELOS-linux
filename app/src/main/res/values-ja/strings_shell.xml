@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">%1$sとペアリングしますか？</string>
-    <string name="shell_link_pair_message">リンクにより、DelosがPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_pair_message">リンクにより、 Delos がPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。</string>
     <string name="shell_link_pair_action">ペアリング</string>
     <string name="shell_link_start_title">%1$sを開始しますか？</string>
     <string name="shell_link_start_title_unnamed">アプリを開始しますか？</string>
-    <string name="shell_link_start_message">リンクにより、Delosが%2$sで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_game">リンクにより、DelosがPCで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_host">リンクにより、Delosが%1$sでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_unnamed">リンクにより、DelosがPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message">リンクにより、 Delos が%2$sで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_game">リンクにより、 Delos がPCで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_host">リンクにより、 Delos が%1$sでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_unnamed">リンクにより、 Delos がPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
     <string name="shell_link_start_action">開始</string>
 
     <string name="shell_nav_settings">設定</string>
@@ -70,7 +70,7 @@
     <string name="shell_hint_reset_to_profile">プロフィールの値に戻す</string>
 
     <string name="shell_problem_title_stream">ストリームを実行できませんでした</string>
-    <string name="shell_problem_title_generic">Delosで問題が発生しました</string>
+    <string name="shell_problem_title_generic">Delos で問題が発生しました</string>
     <string name="shell_problem_note">自動で送信されるものはありません。「報告」を押すと、ブラウザでGitHubが開いて確認用の下書きが表示され、添付用に整理済みのログファイルがダウンロードフォルダに保存されます。</string>
     <string name="shell_problem_report">この問題を報告</string>
     <string name="shell_problem_dismiss">閉じる</string>
@@ -95,4 +95,10 @@
     <string name="impact_axis_level">%1$s %2$s</string>
     <string name="impact_legend">現在の値の負荷：1本＝低、2本＝中、3本＝高</string>
     <string name="impact_axes_joined">%1$s、%2$s、%3$s</string>
+    <!-- The cellular indicator of the status bar and the network problem pill under it -->
+    <string name="signal_mobile">モバイル通信</string>
+    <string name="signal_cell_description">モバイル通信 %1$s、4 本中 %2$d 本</string>
+    <string name="signal_pill_weak">電波が弱い：ビットレートを下げてください</string>
+    <string name="signal_pill_none">圏外：Wi-Fi に接続してください</string>
+    <string name="signal_pill_unstable">接続が不安定：ビットレートを下げてください</string>
 </resources>

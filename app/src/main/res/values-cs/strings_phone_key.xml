@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Zadat z telefonu (QR kód)</string>
+    <string name="phone_key_title">Klíč SteamGridDB z telefonu</string>
+    <string name="phone_key_note">Naskenuj kód a vlož klíč v telefonu. Obě zařízení připoj ke stejné důvěryhodné síti.</string>
+    <string name="phone_key_step_open">Naskenuj kód fotoaparátem nebo otevři tuto adresu:</string>
+    <string name="phone_key_step_paste">Vlož klíč API SteamGridDB a klepni na Odeslat.</string>
+    <string name="phone_key_step_save">Aplikace Delos klíč ověří a uloží tady.</string>
+    <string name="phone_key_waiting">Čeká se na klíč z telefonu…</string>
+    <string name="phone_key_checking">Klíč dorazil. Ověřuje se u SteamGridDB…</string>
+    <string name="phone_key_saved">Klíč je uložený. Obaly ze SteamGridDB jsou zapnuté.</string>
+    <string name="phone_key_rejected">SteamGridDB klíč nepřijala. Zkontroluj ho a pošli znovu.</string>
+    <string name="phone_key_expired">Stránka se po pěti minutách zavřela.</string>
+    <string name="phone_key_no_network">Chybí místní síť. Připoj zařízení k Wi-Fi nebo Ethernetu.</string>
+    <string name="phone_key_countdown">Stránka se zavře za %1$d:%2$02d</string>
+    <string name="phone_key_renew">Zobrazit nový kód</string>
+    <string name="phone_key_page_title">Vlož klíč SteamGridDB</string>
+    <string name="phone_key_page_saved">Klíč je uložený</string>
+    <string name="phone_key_field">Klíč API</string>
+    <string name="phone_key_send">Odeslat</string>
+    <string name="phone_key_page_note">Odesílání do zařízení %1$s</string>
+    <string name="phone_key_privacy">Klíč se přenáší přes nešifrované HTTP. Použij důvěryhodnou síť.</string>
+    <string name="phone_key_page_saved_action">Hotovo</string>
+    <string name="phone_key_get">Nemáš klíč? Získáš ho na</string>
+    <string name="phone_key_sending">Odesílá se…</string>
+    <string name="phone_key_closed">Tento odkaz už nefunguje</string>
+    <string name="phone_key_reopen">Na TV znovu otevři Zadat z telefonu a naskenuj nový kód.</string>
+    <string name="phone_key_scan">Naskenovat QR kód</string>
+</resources>

@@ -100,13 +100,13 @@ class UpdateController(
 
     /** The check on app start: silent unless there is something to offer, and hidden for 3 days after "Later". */
     fun checkInBackground(): Job = scope.launch {
-        val result = withContext(io) { checker().check(force = false) }
+        val result = withContext(io) { checker().check() }
         if (result is CheckResult.Available && !hiddenByLater(result.candidate)) offer(result.candidate, requested = false)
     }
 
-    /** Settings > About > Check now: asks GitHub whatever the last check was; an offer shows even after "Later", at once. */
+    /** Settings > About > Check now: an offer shows even after "Later", at once. */
     suspend fun checkNow(): CheckResult {
-        val result = withContext(io) { checker().check(force = true) }
+        val result = withContext(io) { checker().check() }
         if (result is CheckResult.Available) offer(result.candidate, requested = true)
         return result
     }

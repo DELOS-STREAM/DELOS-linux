@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">Тактильний</string>
+    <string name="help_list_rumble_feel_haptic">Підсилює слабку вібрацію й лишає короткі поштовхи чіткими, як у DualSense.</string>
+    <string name="title_controller_rumble_intensity">Сила вібрації контролера</string>
+    <string name="help_controller_rumble_intensity">Масштабує вібрацію контролера й тригерів після налаштування «Відчуття вібрації». 100%% — початкова сила, 0%% вимикає вібрацію. Не змінює вібрацію пристрою.</string>
+    <string name="stream_help_controller_rumble_intensity">Одразу змінює та зберігає силу вібрації контролера; 100%% — початкова сила.</string>
+</resources>

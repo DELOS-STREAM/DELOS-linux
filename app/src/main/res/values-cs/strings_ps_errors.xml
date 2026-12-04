@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_error_in_use_title">Jiné zařízení používá Remote Play na %1$s</string>
+    <string name="ps_error_in_use">Ukonči Remote Play na druhém zařízení (PS Portal, aplikace PS nebo jiná aplikace DELOS) nebo minutu počkej a zkus to znovu.</string>
+    <string name="ps_error_crashed">Remote Play na konzoli přestalo fungovat; restartuj konzoli.</string>
+    <string name="ps_error_rp_version">Konzole používá verzi Remote Play, kterou aplikace DELOS zatím nepodporuje. Aktualizuj systémový software konzole nebo aplikaci DELOS.</string>
+</resources>

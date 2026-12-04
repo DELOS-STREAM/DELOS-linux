@@ -3,10 +3,10 @@
     <!-- Home screen: messages, game tiles, the game menu and the info chips -->
     <string name="home_loading">Suche nach deinen PCs…</string>
     <string name="home_no_pc_title">Noch kein PC gekoppelt</string>
-    <string name="home_no_pc_note">Koppel einen PC vorerst in der klassischen Delos-App.\nKoppeln in der neuen Oberfläche kommt in Schritt 6.6.</string>
+    <string name="home_no_pc_note">Koppel einen PC auf dem Bildschirm Geräte.</string>
     <!-- %1$s: PC name -->
     <string name="home_offline_title">%1$s ist offline</string>
-    <string name="home_offline_note">Starte den PC oder weck ihn in der klassischen Delos-App auf.\nAufwecken von hier kommt in Schritt 6.6.</string>
+    <string name="home_offline_note">Starte den PC oder weck ihn über sein Menü auf dem Bildschirm Geräte auf.</string>
     <!-- %1$s: PC name -->
     <string name="home_empty_title">Keine Apps auf %1$s</string>
     <string name="home_empty_note">Füge Apps in der Vibepollo-Weboberfläche hinzu, sie erscheinen dann automatisch hier.</string>

@@ -39,4 +39,15 @@ class RemoteHoldTest {
         assertEquals(Step.PASS, down())
         assertEquals(Step.PASS, up())
     }
+
+    @Test
+    fun `two consecutive holds fire once each without leaking an activation release`() {
+        repeat(2) {
+            assertEquals(Step.PASS, down())
+            assertEquals(Step.FIRE, down(1))
+            for (repeat in 2..20) assertEquals(Step.CONSUME, down(repeat))
+            assertEquals(Step.CONSUME, up())
+            assertEquals(Step.PASS, up())
+        }
+    }
 }

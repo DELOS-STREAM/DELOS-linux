@@ -9,6 +9,7 @@ import com.limelight.utils.RumbleProblem
 import com.limelight.utils.RumbleTechnique
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,12 +25,10 @@ class RumbleTextTest {
     private fun resourcesIn(locale: Locale) =
         context.createConfigurationContext(Configuration(res.configuration).apply { setLocale(locale) }).resources
 
-    @Test fun theFeelsAreNamedAsTheyAlwaysWere() {
-        assertEquals(listOf("Original", "Soft", "Kick-start", "Pulsing"), RumblePresets.values().map { it.label(res) })
-        assertEquals("The game's rumble exactly as it sends it.", RumblePresets.ORIGINAL.description(res))
-        assertEquals("A weaker, rounded rumble.", RumblePresets.GENTLE.description(res))
-        assertEquals("A strong short kick at the start of each rumble, then the normal level.", RumblePresets.KICK_ONLY.description(res))
-        assertEquals("A slow pulsed rumble that feels deeper.", RumblePresets.PULSE_25.description(res))
+    @Test fun theFeelsAreNamedAsTheyAlwaysWereAndEachExplainsItself() {
+        assertEquals(listOf("Original", "Soft", "Kick-start", "Pulsing", "Haptic"), RumblePresets.values().map { it.label(res) })
+        val descriptions = RumblePresets.values().map { it.description(res) }
+        assertTrue(descriptions.toString(), descriptions.all { it.isNotBlank() } && descriptions.toSet().size == descriptions.size)
     }
 
     @Test fun everyFeelHasItsOwnNameAndATranslatedDescriptionInEveryLanguage() {

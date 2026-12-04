@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Mit dem Handy eingeben (QR-Code)</string>
+    <string name="phone_key_title">SteamGridDB-Schlüssel vom Handy</string>
+    <string name="phone_key_note">Scanne den Code und füge den Schlüssel am Handy ein. Nutze auf beiden Geräten dasselbe vertrauenswürdige Netzwerk.</string>
+    <string name="phone_key_step_open">Scanne den Code mit der Kamera oder öffne diese Adresse:</string>
+    <string name="phone_key_step_paste">Füge den SteamGridDB-API-Schlüssel ein und tippe auf Senden.</string>
+    <string name="phone_key_step_save">Delos prüft und speichert den Schlüssel hier.</string>
+    <string name="phone_key_waiting">Warte auf den Schlüssel vom Handy…</string>
+    <string name="phone_key_checking">Schlüssel erhalten. SteamGridDB prüft ihn…</string>
+    <string name="phone_key_saved">Schlüssel gespeichert. SteamGridDB-Cover sind aktiviert.</string>
+    <string name="phone_key_rejected">SteamGridDB hat den Schlüssel nicht akzeptiert. Prüfe ihn und sende ihn erneut.</string>
+    <string name="phone_key_expired">Die Seite wurde nach fünf Minuten geschlossen.</string>
+    <string name="phone_key_no_network">Kein lokales Netzwerk. Verbinde das Gerät per WLAN oder Ethernet.</string>
+    <string name="phone_key_countdown">Die Seite schließt in %1$d:%2$02d</string>
+    <string name="phone_key_renew">Neuen Code anzeigen</string>
+    <string name="phone_key_page_title">SteamGridDB-Schlüssel einfügen</string>
+    <string name="phone_key_page_saved">Schlüssel gespeichert</string>
+    <string name="phone_key_field">API-Schlüssel</string>
+    <string name="phone_key_send">Senden</string>
+    <string name="phone_key_page_note">Senden an %1$s</string>
+    <string name="phone_key_privacy">Der Schlüssel wird unverschlüsselt per HTTP übertragen. Nutze ein vertrauenswürdiges Netzwerk.</string>
+    <string name="phone_key_page_saved_action">Fertig</string>
+    <string name="phone_key_get">Noch kein Schlüssel? Du findest ihn unter</string>
+    <string name="phone_key_sending">Wird gesendet…</string>
+    <string name="phone_key_closed">Dieser Link ist nicht mehr aktiv</string>
+    <string name="phone_key_reopen">Öffne am TV erneut Vom Handy eingeben und scanne den neuen Code.</string>
+    <string name="phone_key_scan">QR-Code scannen</string>
+</resources>

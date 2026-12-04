@@ -52,6 +52,8 @@
 
     <!-- Resolutions of this display, offered next to the fixed ones; %1$s: width and height such as 2400x1080 -->
     <string name="settings_resolution_native">Nativ (%1$s)</string>
+    <string name="settings_aspect_native">Gerät nativ (%1$s)</string>
+    <string name="settings_aspect_native_plain">Gerät nativ</string>
     <string name="settings_resolution_native_portrait">Nativ, Hochformat (%1$s)</string>
     <!-- The display has a cutout: the size without it -->
     <string name="settings_resolution_native_fullscreen">Nativ, Vollbild (%1$s)</string>
@@ -62,6 +64,7 @@
     <string name="settings_fps_native">Nativ (%1$d FPS)</string>
     <!-- The frame rate the user typed; %1$s: frames per second, may have decimals -->
     <string name="settings_fps_custom">Eigene (%1$s FPS)</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <!-- A rumble feel that matches no preset (edited in the Debug lab) -->
     <string name="settings_choice_custom">Eigene</string>
     <!-- One of the five special-key layouts; %1$d: 1 to 5 -->

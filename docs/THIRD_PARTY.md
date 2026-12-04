@@ -1,7 +1,7 @@
 # Third-party code and binaries
 
 Every binary and every vendored or generated component in this repository has a row here: where it comes
-from, which version it is, how it was made, and under which licence it ships. A reader should be able to
+from, which version it is, how it was made, and under which license it ships. A reader should be able to
 check each claim; where a claim cannot be checked, this document says so.
 
 Rules (see also `docs/ENGINEERING_RULES.md`):
@@ -11,9 +11,12 @@ Rules (see also `docs/ENGINEERING_RULES.md`):
 - `sh tools/verify-binaries.sh` verifies the checksum file and fails on a tracked binary that is not
   listed. `sh third_party/verify-binaries-test.sh` tests that script.
 - Gradle dependencies are pinned to exact versions and verified against `gradle/verification-metadata.xml`.
-- Licence texts of everything shipped in the app are in `app/src/main/assets/licenses/` (`INDEX.txt` lists them).
+- License texts of everything shipped in the app are in `app/src/main/assets/licenses/` (`INDEX.txt` lists them).
 
 Last full review: 2026-11-15.
+
+Targeted review: 2026-11-28, PlayStation Opus decode/encode usage, Bouncy Castle ECDH usage and native-artifact
+retention evidence. This does not replace the last full dependency and binary review.
 
 ## 1. Prebuilt native libraries: OpenSSL and opus
 
@@ -34,8 +37,8 @@ Eight static libraries under `app/src/main/jni/moonlight-core/`, 48.5 MB togethe
 | | OpenSSL (libcrypto only) | opus |
 |---|---|---|
 | Version | 4.0.2, tag `openssl-4.0.2` = `f089acdf4bc7ba94a79f4bf6eb7362c3e7d14aa9` | 1.6.1, tag `v1.6.1` = `22244de5a79bd1d6d623c32e72bf1954b56235be` |
-| Licence | Apache-2.0 (`OpenSSL-Apache-2.0.txt`) | BSD-3-Clause (`opus-BSD-3-Clause.txt`) |
-| Used for | AES-128-GCM, AES-128-CBC and `RAND_bytes` in `moonlight-common-c/src/PlatformCrypto.c` | multistream decoder in `moonlight-core/callbacks.c` |
+| License | Apache-2.0 (`OpenSSL-Apache-2.0.txt`) | BSD-3-Clause (`opus-BSD-3-Clause.txt`) |
+| Used for | AES-128-GCM, AES-128-CBC and `RAND_bytes` in `moonlight-common-c/src/PlatformCrypto.c` | Multistream decoder in `moonlight-core/callbacks.c`; PlayStation audio decoder and microphone encoder in `moonlight-core/ps_opus.c` |
 
 ### Where they come from
 
@@ -46,7 +49,7 @@ Eight static libraries under `app/src/main/jni/moonlight-core/`, 48.5 MB togethe
   two tags above.
 - Built by GitHub Actions: [run 33597171234](https://github.com/cgutman/moonlight-mobile-deps/actions/runs/33597171234)
   (push, success, 2026-09-02T06:02:57Z), job "Build Android Dependencies" on `ubuntu-24.04`. It uploaded
-  artefact `9833932661`, `moonlight-android-deps.zip`, 15,962,604 bytes,
+  artifact `9833932661`, `moonlight-android-deps.zip`, 15,962,604 bytes,
   SHA-256 `354ad373cd160cb18a863e04222a16d13cfa49647c6c1fe3f3d5665ba03efbd8`.
 
 ### The recipe that produced them
@@ -67,7 +70,7 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 
 ### What is proven
 
-- **The eight libraries are byte-identical to upstream's CI artefact.** The artefact was downloaded on
+- **The eight libraries are byte-identical to upstream's CI artifact.** The artifact was downloaded on
   2026-11-15, its SHA-256 equals the digest GitHub reports, and each `.a` file in it equals the tracked
   file (`cmp`). The opus headers and all 146 tracked OpenSSL headers are identical too.
 - **They are byte-identical to Moonlight Android.** The git blob ids equal those of
@@ -79,13 +82,13 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 
 - **Nobody rebuilt the libraries from source here.** The proof stops at "identical to what upstream's
   public CI produced from a recipe that pins these tags". OpenSSL embeds a build timestamp, so a rebuild
-  would not be bit-identical without `SOURCE_DATE_EPOCH`. The artefact carries no build attestation; trust
+  would not be bit-identical without `SOURCE_DATE_EPOCH`. The artifact carries no build attestation; trust
   rests on GitHub Actions and on the upstream maintainer's account.
 - **`libopus.a` reports its version as `libopus unknown`** (the submodule checkout has no tag for the
   build to read). That it is 1.6.1 follows from the recipe, not from the binary.
-- **The upstream artefact expires on 2026-12-01.** After that date nobody can repeat the comparison from
-  GitHub. The project owner keeps a local copy of `moonlight-android-deps.zip` with the SHA-256 above.
-  The 16 MB zip is deliberately not committed.
+- **The upstream artifact expires on 2026-12-01.** After that date the comparison cannot use GitHub's copy.
+  The owner retains copies outside the repository; the 16 MB zip is deliberately not committed.
+  See [Evidence (2026-11-28)](#evidence-2026-11-28).
 - Delos has no build recipe of its own for these libraries yet. A security update depends on upstream
   publishing new binaries, or on writing that recipe.
 
@@ -156,15 +159,22 @@ hold precompiled SPIR-V of the PyroWave codec as C++ arrays. They run on the dev
 |---|---|---|---|---|
 | `app/src/main/res/font/unbounded.ttf` | [google/fonts](https://github.com/google/fonts) `ofl/unbounded` | commit `e7db6ca603fd4862010383ff17ffd6cc4ffac1c0` | OFL-1.1 | `Unbounded-OFL.txt` |
 | `app/src/main/res/font/figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `Figtree-OFL.txt` |
+| `app/src/main/assets/phone-key/unbounded.woff2`, `figtree.woff2` | the two fonts above, subset with fontTools (Latin, Latin Extended, Cyrillic; Unbounded instanced at weight 600) for the phone key page | same commit | OFL-1.1 | `Unbounded-OFL.txt`, `Figtree-OFL.txt` |
 | `app/src/main/res/font/phosphor_regular.ttf`, `phosphor_fill.ttf` | [phosphor-icons/web](https://github.com/phosphor-icons/web) plus approved input artwork below | `v2.1.2` plus local SVGs | MIT base; OFL-1.1 lettering; CC0-1.0 brand paths | `Phosphor-LICENSE.txt`, `Figtree-OFL.txt`, `Simple-Icons-CC0.txt` |
-| `app/src/main/res/raw/ui_{back,error,move,open,select}.wav` | generated by `tools/sounds/make_ui_sounds.py` | n/a | original to Delos, project licence | n/a |
+| `app/src/main/res/raw/ui_<cue>.wav`, `ui_<cue>_v2..v4.wav` (20 cues, 4 takes each) | synthesized for Delos by `tools/sounds/make_ui_sounds.py` and `csound_family.py` (Csound 7 physical models; no recordings or third-party audio), chosen by the owner | 2026-11-27 | original to Delos, project licence | n/a |
+| `app/src/main/res/raw/intro_fx.wav` | made for Delos by the owner (Meitoncz) | 2026-11-24 | original to Delos, project licence | n/a |
+
+All `ui_*.wav` files come out of the generator loudness-matched: the loudest 400 ms (a short-term loudness window, silence after the end counted) at −30 dBFS RMS with peaks at or below −3 dBFS; a few short percussive cues are peak-limited below that. Running `python3 tools/sounds/make_ui_sounds.py` (needs `csound`) reproduces them and the comparison gallery in `build/sound-gallery/`.
+
+The volume dial adds the upstream `headphones` and `bluetooth` glyphs as `VOLUME_HEADPHONES` and `VOLUME_BLUETOOTH`.
+They use the same pinned Phosphor sources and MIT notice; both generated font digests are in `third_party/CHECKSUMS.sha256`.
 
 - Fonts: `tools/fonts/subset_fonts.py` downloads the eight source files, checks each against a SHA-256
   digest in the script, and writes the four subset TTFs, the licence files, `Symbols.kt` and
   `docs/prototype/phosphor-icons.css`. See `docs/ICONS.md`. The fontTools version is not pinned, so the
   inputs are verified but the byte identity of a fresh subset is not.
-- Sounds: `make_ui_sounds.py` uses the Python standard library only and is deterministic. Regenerating
-  the five files on 2026-11-15 produced the bytes recorded in `third_party/CHECKSUMS.sha256`.
+- Sounds: the files are used as delivered (WAV, 48 kHz, 24-bit, stereo); their bytes are recorded in
+  `third_party/CHECKSUMS.sha256`.
 - Avatars (`app/src/main/assets/avatars/`) and the demo artwork (`app/src/main/assets/artwork/`) are
   images made for Delos; see `docs/GUI.md` and `docs/CREDITS.md`.
 
@@ -179,7 +189,7 @@ commercial controller icon pack is included.
 | Component | Source | Licence | Notice |
 |---|---|---|---|
 | Figtree Medium lettering converted to contours | [google/fonts, pinned Figtree source](https://github.com/google/fonts/tree/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/figtree) | OFL-1.1, retained for the derived lettering | `Figtree-OFL.txt`, also beside both SVG sets |
-| Xbox and PlayStation Guide marks | [Simple Icons 11.0.0](https://github.com/simple-icons/simple-icons/tree/11.0.0) | CC0-1.0; trademark rights are not waived | `Simple-Icons-CC0.txt`, also beside controller sources |
+| Xbox and PlayStation Guide marks; the PlayStation logo of the start screen's PlayStation tab (`tools/fonts/console/playstation-mark*.svg`, the same path scaled into the 256 grid) | [Simple Icons 11.0.0](https://github.com/simple-icons/simple-icons/tree/11.0.0) | CC0-1.0; trademark rights are not waived | `Simple-Icons-CC0.txt`, also beside controller sources |
 
 Figtree's pinned variable source SHA-256 is
 `26ad3db9b31ff7dde67a91ff515d022d2f495cd506590699cf264f0bfe6fb714`;
@@ -295,6 +305,7 @@ All versions are exact; there are no dynamic versions. Direct dependencies in `a
 | `org.jmdns:jmdns` (brings SLF4J API 2.0.7, MIT) | 3.6.5 | Maven Central | Apache-2.0 | `JmDNS-Apache-2.0.txt`, `SLF4J-MIT.txt` |
 | `com.github.cgutman:ShieldControllerExtensions` | 1.0.1 | JitPack | MIT | `ShieldControllerExtensions-MIT.txt` |
 | `com.google.code.gson:gson` (brings Error Prone annotations 2.50.0) | 2.15.0 | Maven Central | Apache-2.0 | `Gson-Apache-2.0.txt`, `ErrorProne-Annotations-Apache-2.0.txt` |
+| `com.google.zxing:core` | 3.5.4 | Maven Central | Apache-2.0 | `ZXing-Apache-2.0.txt` |
 | `androidx.annotation:annotation` | 1.11.0 | Google | Apache-2.0 | `AndroidX-Apache-2.0.txt` |
 | `androidx.appcompat:appcompat` | 1.8.0 | Google | Apache-2.0 | `AndroidX-Apache-2.0.txt` |
 | `androidx.preference:preference` | 1.2.1 | Google | Apache-2.0 | `AndroidX-Apache-2.0.txt` |
@@ -306,6 +317,9 @@ All versions are exact; there are no dynamic versions. Direct dependencies in `a
 | `dev.chrisbanes.haze:haze-blur` (brings JetBrains Compose Multiplatform 1.12.2) | 2.1.0 | Maven Central | Apache-2.0 | `Haze-Apache-2.0.txt`, `JetBrains-Compose-Apache-2.0.txt` |
 | `androidx.media3:media3-exoplayer`, `media3-exoplayer-hls` (bring the other Media3 modules 1.11.1, Guava 33.3.1-android and Guava failureaccess 1.0.2) | 1.11.1 | Google | Apache-2.0 | `AndroidX-Apache-2.0.txt`, `Guava-ListenableFuture-Apache-2.0.txt` |
 | `com.android.tools:desugar_jdk_libs` (core library desugaring) | 2.1.5 | Google | GPL-2.0 with Classpath exception | `desugar_jdk_libs-GPL-2.0-with-Classpath-exception.txt` |
+
+Bouncy Castle also implements PlayStation secp256k1 ECDH through its lightweight API in `ps/PsSession.kt`;
+Android's built-in providers do not supply that curve.
 
 Transitive runtime libraries with their own licence file: Kotlin standard library 2.4.21, kotlinx.serialization
 1.7.3, JetBrains annotations 23.0.0, JSpecify 1.0.0, Guava ListenableFuture 1.0, Guava 33.3.1-android and failureaccess 1.0.2 (all Apache-2.0; Guava's licence file covers them). The
@@ -335,8 +349,8 @@ Stated plainly, so nobody has to find them:
    looks reachable**. That assessment comes from a search of the source for OpenSSL calls, not from a
    linker map of the shipped library. OpenSSL 4.1.0 also exists. Upstream `moonlight-mobile-deps` has not
    published newer binaries (checked 2026-11-15).
-2. **The prebuilt libraries were never rebuilt from source by this project**, and the upstream artefact
-   that proves their origin expires on 2026-12-01 (section 1).
+2. **The prebuilt libraries are not rebuilt from source by this project.** The upstream artifact expires on
+   2026-12-01; the owner retains external copies checked again on 2026-11-28 (see the evidence below).
 3. **The delos-common-c update was tested on one device and one host only.** On 2026-11-15 delos-common-c
    (pin `8c208139`) was updated with the changes of `moonlight-stream/moonlight-common-c` `master` (`94c65fd3`,
    65 commits: fixes to the RTSP parser, STUN validation, replay detection, video frame reassembly bounds and a
@@ -355,3 +369,31 @@ Stated plainly, so nobody has to find them:
    `package-lock.json`, not part of the app).
 8. **History:** the git history still contains about 350 MB of `.tflite` depth-model files that an
    upstream fork added in 2025 and Delos removed. They are not in the current tree and are not shipped.
+
+## 7. PlayStation Remote Play: trademarks and origin
+
+**No affiliation.** The PlayStation Remote Play support is an unofficial, community-made feature. Delos and its authors are
+not affiliated with, endorsed, sponsored or approved by Sony Interactive Entertainment Inc. or any of its affiliates. Sony
+does not support this feature and may change its consoles or services so that it stops working.
+
+**Trademarks.** "PlayStation", the "PS" family logo, "PS5", "PS4", "DualSense", "DUALSHOCK" and "Remote Play" are registered
+trademarks or trademarks of Sony Interactive Entertainment Inc. Delos uses these names only to describe compatibility
+(nominative use). The origin of the controller and console symbols in the icon fonts is described in section 3.
+
+**Origin of the implementation.**
+
+| Item | State |
+|---|---|
+| Protocol code (`app/src/main/java/com/limelight/ps/`) | Written for Delos from the description in `docs/research/ps-remote-play-protocol.md`. It contains no Sony source code and no source code of another Remote Play client |
+| Sony SDKs, libraries or binaries | None used, none shipped |
+| Protocol constants (`PsConstants.kt`, generated by `tools/ps/gen_constants.py`) | Shipped. These are key tables and client identifiers that the protocol requires for interoperability. They originate from Sony's Remote Play client and were published by third parties; `docs/research/ps-remote-play-constants.md` lists each one |
+| PlayStation Network sign-in | Done on Sony's own web page inside the app. Delos keeps the account ID that links a console; it never sees the password |
+| Use | Needs the user's own console and PlayStation Network account. Whether this use fits Sony's terms of service is for the user to judge; this document is not legal advice |
+
+## Evidence (2026-11-28)
+
+Upstream artifact `9833932661` (`moonlight-android-deps.zip`) is downloaded again on 2026-11-28, before its
+2026-12-01 expiry. Its SHA-256 matches
+`354ad373cd160cb18a863e04222a16d13cfa49647c6c1fe3f3d5665ba03efbd8`.
+Comparison with `cmp` finds all eight `.a` files byte-identical to the tracked libraries. The owner keeps copies
+outside the repository. This preserves the upstream artifact comparison, not a source rebuild or build attestation.

@@ -31,3 +31,40 @@ internal object StreamMenuSwipe {
         return up >= height * DISTANCE && up > abs(x - startX)
     }
 }
+
+/** Pending swipes pass through; only a recognized single-finger swipe takes the gesture. */
+internal class StreamMenuSwipeGesture {
+    enum class Decision { Pass, Capture, Consume }
+
+    private var candidate = false
+    private var captured = false
+    private var startX = 0f
+    private var startY = 0f
+
+    fun down(zone: SwipeZone, x: Float, y: Float): Decision {
+        candidate = StreamMenuSwipe.starts(zone, y)
+        captured = false
+        startX = x
+        startY = y
+        return Decision.Pass
+    }
+
+    fun move(x: Float, y: Float, height: Int): Decision {
+        if (captured) return Decision.Consume
+        if (!candidate || !StreamMenuSwipe.opens(startX, startY, x, y, height)) return Decision.Pass
+        captured = true
+        return Decision.Capture
+    }
+
+    fun additionalPointer(): Decision {
+        candidate = false
+        return if (captured) Decision.Consume else Decision.Pass
+    }
+
+    fun end(): Decision {
+        val decision = if (captured) Decision.Consume else Decision.Pass
+        candidate = false
+        captured = false
+        return decision
+    }
+}

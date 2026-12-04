@@ -1,0 +1,106 @@
+package com.limelight.shell.ps
+
+import com.limelight.R
+import org.junit.Assert.*
+import org.junit.Test
+
+class PsSettingsLogicTest {
+    @Test fun `PS4 and PS5 share console stream choices and exclude PC-only formats`() {
+        assertEquals(setOf("640x360", "1280x720", "1920x1080"), PsSettingsLogic.allowed["list_resolution"])
+        assertEquals(setOf("30", "60"), PsSettingsLogic.allowed["list_fps"])
+        assertEquals(setOf("neverh265", "forceh265"), PsSettingsLogic.allowed["video_format"])
+        assertNull(PsSettingsLogic.allowed["frame_pacing"])
+    }
+
+    @Test fun `console specific help replaces every PC description that needs it`() {
+        assertEquals(mapOf(
+            "list_resolution" to R.string.ps_help_list_resolution,
+            "list_fps" to R.string.ps_help_list_fps,
+            "video_format" to R.string.ps_help_video_format,
+            "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
+        ), PsSettingsLogic.help)
+    }
+
+    @Test fun `bitrate defaults and bounds follow the unlock switch`() {
+        assertEquals(2000, PsSettingsLogic.bitrate(null, false))
+        assertEquals(2000, PsSettingsLogic.bitrate("bad", true))
+        assertEquals(2000, PsSettingsLogic.bitrate(-1, false))
+        assertEquals(50000, PsSettingsLogic.bitrate(200000, false))
+        assertEquals(200000, PsSettingsLogic.bitrate(Int.MAX_VALUE, true))
+        assertEquals(30000, PsSettingsLogic.bitrate(30000L, false))
+        assertEquals(50000, PsSettingsLogic.maxBitrate(false))
+        assertEquals(200000, PsSettingsLogic.maxBitrate(true))
+        assertEquals(50000, PsSettingsLogic.relockedBitrate(200000, false))
+        assertEquals(200000, PsSettingsLogic.relockedBitrate(200000, true))
+        assertEquals(30000, PsSettingsLogic.relockedBitrate(30000, false))
+        assertEquals(0, PsSettingsLogic.relockedBitrate(0, false))
+    }
+
+    @Test fun `gyro rows clamp corrupt values but retain axis specific defaults`() {
+        assertEquals(100, PsSettingsLogic.gyro(null, 100))
+        assertEquals(180, PsSettingsLogic.gyro("bad", 180))
+        assertEquals(25, PsSettingsLogic.gyro(Int.MIN_VALUE, 100))
+        assertEquals(300, PsSettingsLogic.gyro(Int.MAX_VALUE, 180))
+        assertEquals(150, PsSettingsLogic.gyro(150, 100))
+    }
+
+    @Test fun `unknown choice selects first and both navigation directions wrap`() {
+        val options = listOf("few", "normal", "many")
+        assertEquals(0, PsSettingsLogic.choiceIndex(options, "unknown"))
+        assertEquals(1, PsSettingsLogic.choiceIndex(options, "normal"))
+        assertEquals(2, PsSettingsLogic.nextChoice(0, -1, 3))
+        assertEquals(0, PsSettingsLogic.nextChoice(2, 1, 3))
+        assertEquals(1, PsSettingsLogic.nextChoice(0, 1, 3))
+    }
+
+    @Test fun `console tabs pin localized section order and every visible key occurs once`() {
+        val expected = mapOf(
+            PsSettingsTab.STREAM to listOf(R.string.settings_section_video, R.string.settings_section_timing),
+            PsSettingsTab.PICTURE to listOf(R.string.settings_section_picture, R.string.settings_section_enhancement,
+                R.string.settings_native_section_displays, R.string.settings_native_section_statistics),
+            PsSettingsTab.NETWORK to listOf(R.string.settings_section_network),
+            PsSettingsTab.CONTROLLER to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble, R.string.settings_section_motion),
+            PsSettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio),
+        )
+        assertEquals(PsSettingsTab.entries.toSet(), expected.keys)
+        expected.forEach { (tab, titles) -> assertEquals(tab.name, titles, tab.sections.map { it.title }) }
+        val keys = PsSettingsTab.entries.flatMap { it.sections }.flatMap { it.keys }
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(setOf(
+            "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "checkbox_enable_hdr", "frame_pacing",
+            "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
+            "list_frame_generation", "list_video_scale_mode", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite",
+            "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
+            "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
+            "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",
+            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
+            "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
+            "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
+        ), keys.toSet())
+        PsSettingsTab.entries.forEach { tab ->
+            assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") }, tab.classic)
+            tab.sections.forEach { section ->
+                section.keys.forEach { assertEquals(section.title, tab.section(it)) }
+            }
+        }
+        val singleton = PsSettingsTab.entries.flatMap { tab -> tab.sections.filter { it.keys.size == 1 }.map { tab to it.title } }
+        assertEquals(listOf(PsSettingsTab.STREAM to R.string.settings_section_timing, PsSettingsTab.PICTURE to R.string.settings_section_picture,
+            PsSettingsTab.PICTURE to R.string.settings_native_section_displays), singleton)
+    }
+
+    @Test fun `console dependent rows follow their parent and window modes share Displays`() {
+        val stream = PsSettingsTab.STREAM
+        // Owner's order: the automatic bitrate switch sits right under the bitrate slider it controls
+        assertEquals(stream.order("seekbar_bitrate_kbps") + 1, stream.order("ps_auto_bitrate"))
+        assertTrue(stream.order("seekbar_bitrate_kbps") < stream.order("ps_unlock_bitrate"))
+        val picture = PsSettingsTab.PICTURE
+        assertEquals(R.string.settings_native_section_displays, picture.section("checkbox_enable_pip"))
+        assertTrue(picture.order("checkbox_sgsr") < picture.order("list_sgsr_quality"))
+        assertTrue(picture.order("checkbox_enable_perf_overlay") < picture.order("checkbox_enable_perf_overlay_lite"))
+        val controls = PsSettingsTab.CONTROLLER
+        assertTrue(controls.order("checkbox_enable_rumble") < controls.order("checkbox_vibrate_fallback"))
+        assertTrue(controls.order("checkbox_gamepad_motion_fallback") < controls.order("checkbox_force_device_motion"))
+        assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_h"))
+        assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_v"))
+    }
+}

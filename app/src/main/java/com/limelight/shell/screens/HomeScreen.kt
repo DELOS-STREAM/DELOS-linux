@@ -198,6 +198,11 @@ fun appArt(pc: Pc, app: App, image: androidx.compose.ui.graphics.ImageBitmap? = 
         BundledArtwork.Kind.REMOTE_INPUT -> Symbols.REMOTE_INPUT
         BundledArtwork.Kind.REMOTE_MONITOR -> Symbols.REMOTE_MONITOR
         BundledArtwork.Kind.STEAM_BIG_PICTURE -> Symbols.STEAM
+        BundledArtwork.Kind.VIRTUAL_DISPLAY -> Symbols.VIRTUAL_DISPLAY_APP
+        BundledArtwork.Kind.TERMINATE -> Symbols.TERMINATE_APP
+        BundledArtwork.Kind.RESUME -> Symbols.RESUME_APP
+        BundledArtwork.Kind.DISCONNECT -> Symbols.DISCONNECT_APP
+        BundledArtwork.Kind.PLAYNITE, BundledArtwork.Kind.XBOX -> Symbols.LAUNCHER_APP
         null -> Symbols.SPORTS_ESPORTS
     }
     return GameArt("${pc.uuid}/${app.id}", hue, (hue + 35f) % 360f, icon, image, animated)
@@ -249,6 +254,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val boxArt = LocalBoxArt.current
     val pc = library.pc
     val uiScale = appearance.uiScale / 100f
+    val tv = androidx.compose.ui.platform.LocalContext.current.let { context -> remember(context) { com.limelight.shell.ui.isTvDevice(context) } }
 
     val focusedIndex = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }.takeIf { it >= 0 } ?: 0
     val focused = apps[focusedIndex]
@@ -265,10 +271,26 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val boxSource = tileArtSource(artwork.lookupExpected(focused), focusedResolved, coverImage != null) == TileArtSource.BOX_ART
     val boxImage by rememberBoxArt(boxArt, pc, focused, load = boxSource)
     val image = heroImage ?: coverImage ?: boxImage.takeIf { boxSource }
-    // The game background follows the focus with a short delay, so it does not flicker while scrolling fast
+    // The game background follows the focus with a short delay, so it does not flicker while scrolling fast (a TV switches it without
+    // a cross-fade, Backdrop). While the new game's picture is still decoding the previous background stays, so the bare theme color
+    // does not flash in between; a game with no picture gets its placeholder once none has come
     LaunchedEffect(homeKey(pc, focused), image, heroAnimation) {
-        delay(140)
-        shell.hero = appArt(pc, focused, image, heroAnimation.takeIf { heroImage != null })
+        val started = android.os.SystemClock.uptimeMillis()
+        val art = appArt(pc, focused, image, heroAnimation.takeIf { heroImage != null })
+        // A TV switches without a cross-fade: its blurred picture is made before the switch (during the delay, not after it), so the
+        // bare theme color never shows between two games while it is being blurred
+        val area = com.limelight.shell.ui.HeroArea.of(stage)
+        if (tv) art.image?.let { tvHeroBlur(art.id, it, area) }
+        val wait = if (image == null) 140L + HERO_PICTURE_WAIT_MS else 140L
+        delay((wait - (android.os.SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
+        shell.hero = art
+        // The neighbours' backgrounds are decoded (and on a TV blurred) ahead, so the next move in either direction shows its
+        // background at once instead of after its decode
+        for (neighbour in listOf(focusedIndex + 1, focusedIndex - 1)) {
+            val next = apps.getOrNull(neighbour) ?: continue
+            val picture = artwork.loadResult(pc, next, ArtKind.HERO).image ?: artwork.loadResult(pc, next, ArtKind.COVER).image ?: continue
+            if (tv) tvHeroBlur(appArt(pc, next).id, picture, area)
+        }
     }
 
     val requesters = remember(pc.uuid) { HashMap<Int, FocusRequester>() }
@@ -346,10 +368,26 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val home = remember(stage.stageWidth, stage.stageHeight, stage.shape, stage.safe, uiScale) {
         if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, uiScale, stage.safe.top, stage.safe.bottom) else null
     }
-    val covers = remember(home) { if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale)) else StandardCovers }
+    // A wide stage lower than 1080 (2205 x 1015 for a 2608 x 1200 phone) has less room under the standard row than a 450 px cover: the
+    // row squeezed the covers' height and left their width, so they turned square (Reddit, 2026-11-24). They shrink whole instead
+    val covers = remember(home, stage.stageHeight, uiScale) {
+        if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale))
+        else {
+            val fit = (stage.stageHeight - HomeStandard.rowTop(uiScale) - HomeStandard.ROW_PAD - STANDARD_ROW_BOTTOM) / HomeCompact.COVER_HEIGHT
+            if (fit >= 1f) StandardCovers else CoverGeometry(fit.coerceAtLeast(HomeCompact.HARD_FLOOR), 150f)
+        }
+    }
     // The focused game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     val resumes = rememberResumes()
-    val playtime = rememberPlaytime(profileStore, pc.uuid, focused.id, resumes)
+    // The info block (title, pills, streaming time) follows the focus one frame later: a move's first frame then recomposes only the
+    // two covers and starts the row's glide, and the block's text and pills are laid out in the next (docs/gui/PERFORMANCE.md)
+    var infoGame by remember(pc.uuid) { mutableStateOf(focused) }
+    LaunchedEffect(focused) {
+        if (infoGame == focused) return@LaunchedEffect
+        withFrameNanos { }
+        infoGame = focused
+    }
+    val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
     val standard = remember(uiScale, stage.safe.top) { HomeStandard.layout(uiScale, stage.safe.top) }
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
@@ -485,11 +523,14 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         }
     }
 
-    val tile: @Composable (Int, App) -> Unit = { index, app ->
+    // The row reads the focused index through this state, per tile (derivedStateOf below): a move then recomposes the two covers whose
+    // focus changed, not every cover on screen (docs/gui/PERFORMANCE.md)
+    val focusedIndexState = rememberUpdatedState(focusedIndex)
+    val tile: @Composable (Int, App, Boolean) -> Unit = { index, app, isFocused ->
         GameTile(
             pc, app, index = index,
-            flight = cardLayer.takeIf { index == focusedIndex },
-            lift = artLift.takeIf { index == focusedIndex },
+            flight = cardLayer.takeIf { isFocused },
+            lift = artLift.takeIf { isFocused },
             custom = app.id in customGames,
             badge = when {
                 app.running -> TileBadge.RUNNING
@@ -514,7 +555,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         // A compact stage lays the block out between the status bar and the covers (HomeCompact)
         val infoStart = if (compact) Compact.SIDE else 150f
         val infoTop = home?.titleTop ?: standard.titleTop
-        GameInfo(pc, focused, home, standard, playtime, resumes,
+        GameInfo(pc, infoGame, home, standard, playtime, resumes,
             // The block (logo, GAME INFO label and pill row) sits high enough that the pills clear the focused cover
             modifier = Modifier.graphicsLayer { alpha = infoDim }.padding(start = infoStart.px, top = infoTop.px), reducedMotion = appearance.reducedMotion,
             // The same condition as the animated background's: the genre takes the game's colors only while it does
@@ -601,12 +642,12 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                 // from the left one
                 contentPadding = PaddingValues(
                     start = covers.start.px, end = covers.endPadding.px, top = (if (compact) COMPACT_ROW_PAD else HomeStandard.ROW_PAD).px,
-                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else 110f).px,
+                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else STANDARD_ROW_BOTTOM).px,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(covers.gap.px),
             ) {
                 itemsIndexed(apps, key = { _, app -> app.id }) { i, app ->
-                    val isFocused = i == focusedIndex
+                    val isFocused by remember(i) { derivedStateOf { focusedIndexState.value == i } }
                     DisposableEffect(app.id) {
                         onDispose { tileCoordinates.remove(app.id) }
                     }
@@ -616,7 +657,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             .graphicsLayer {
                                 // The other covers lift away one after another as the overview opens; the focused one is the cover that flies
                                 if (overview.app != null && !isFocused) {
-                                    val distance = abs(i - focusedIndex)
+                                    val distance = abs(i - focusedIndexState.value)
                                     val (dy, scale, a) = OverviewMotion.homeCover(overview.homeAway(distance), distance, reducedMotion)
                                     translationY = dy * k
                                     scaleX = scale
@@ -689,9 +730,10 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                                 } else Modifier
                             ),
                     ) {
-                        // The cover's picture is the blur source of the glass on it: its badges and the "Game info" chip
-                        CompositionLocalProvider(LocalCoverArt provides remember { HazeState() }) {
-                            tile(i, app)
+                        // The cover's picture is the blur source of the glass on it: its badges and the "Game info" chip. None on a TV:
+                        // the glass is its tint there (a blur per cover cost the TV's GPU every frame of a move, docs/gui/PERFORMANCE.md)
+                        CompositionLocalProvider(LocalCoverArt provides (if (tv) null else remember { HazeState() })) {
+                            tile(i, app, isFocused)
                             // "Game info" on the focused cover's lower edge: it never covers the hint bar's library note below the row
                             if (isFocused) GameInfoHint(
                                 visible = hasOverview(app) && overview.app == null,
@@ -710,11 +752,11 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             GameOverview(
                 overview, pc, shown, library.apps, cover, appArt(pc, shown), cardLayer,
                 playtime = rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes = resumes, reducedMotion = appearance.reducedMotion,
-                dashboardBlur = appearance.heroBlur,
+                dashboardBlur = com.limelight.shell.ui.heroBlur(appearance.heroBlur),
                 onPlay = {
                     // As A on the card: another game running on the PC offers the choices (quit it, go back to it) first
                     if (running != null && running.id != shown.id) {
-                        feedback.play(Cue.OPEN)
+                        feedback.play(Cue.MENU_OPEN)
                         val key = homeKey(pc, shown)
                         val art = appArt(pc, shown)
                         val matching = appearance.matchGameColors && !appearance.materialYou
@@ -742,6 +784,15 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 @Composable
 private fun OverviewLayer(overview: OverviewController, content: @Composable (App) -> Unit) {
     overview.app?.let { content(it) }
+}
+
+/** How long the previous game background stays while the focused game's picture is still decoding (HeroBitmaps, ArtDecode.hero). */
+private const val HERO_PICTURE_WAIT_MS = 600L
+
+/** A TV's blurred game background for [id], made on the hero thread unless it is cached already (HeroBitmaps, TV_HERO_BLUR). */
+private suspend fun tvHeroBlur(id: String, picture: androidx.compose.ui.graphics.ImageBitmap, area: com.limelight.shell.ui.HeroArea) {
+    if (com.limelight.shell.ui.HeroBitmaps.cached(id, picture, com.limelight.shell.ui.TV_HERO_BLUR, area) != null) return
+    kotlinx.coroutines.withContext(com.limelight.shell.data.ArtDecode.hero) { com.limelight.shell.ui.HeroBitmaps.render(id, picture, com.limelight.shell.ui.TV_HERO_BLUR, area) }
 }
 
 /** A compact stage: the room above the row's covers for the focus scale, the ring, the pulse and the glow (the scroll area would cut them). */
@@ -777,6 +828,9 @@ private class CoverGeometry(val scale: Float, val start: Float) {
 
 /** The prototype's covers: a compact stage has its own ([HomeCompact]). */
 private val StandardCovers = CoverGeometry(1f, 150f)
+
+/** The room under the standard row's covers: the focused cover's glow (about 110 px under a 450 px cover) is never cut. */
+private const val STANDARD_ROW_BOTTOM = 110f
 
 /** A wrap round the row glides over the last this many covers (the rest is a quick jump). */
 private const val WRAP_GLIDE_ITEMS = 12
@@ -1050,7 +1104,7 @@ internal fun CardArt(pc: Pc, app: App, modifier: Modifier) {
  * letting go opens the overview).
  */
 @Composable
-private fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () -> Unit, modifier: Modifier) {
+internal fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () -> Unit, modifier: Modifier) {
     val kind = ControllerGlyphs.kind
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "gameInfoHint")
@@ -1105,7 +1159,7 @@ private fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () -> 
  */
 @Composable
 private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
-    val reduced = com.limelight.shell.ui.LocalReducedMotion.current
+    val reduced = !com.limelight.shell.ui.LocalAmbientMotion.current
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val accent = LocalDelosColors.current.accent
     val clock = remember { Animatable(0f) }
@@ -1249,7 +1303,7 @@ private fun GameTile(
     // game has no artwork. The animated background and the info block read the same colors
     val key = homeKey(pc, app)
     LaunchedEffect(key, image) {
-        image?.let { withContext(Dispatchers.Default) { HeroBitmaps.analyzeCover(key, it) } }
+        image?.let { withContext(com.limelight.shell.data.ArtDecode.dispatcher) { HeroBitmaps.analyzeCover(key, it) } }
     }
     val menu = remember(pc, app, hidden, running, image, pending, onMetadata, badge, custom, matchGameColors, locales) {
         gameMenu(
@@ -1269,7 +1323,7 @@ private fun GameTile(
     // A starts (or resumes) the game; while another game runs on the PC it offers the choices instead
     val activate = {
         if (running != null && running.id != app.id) {
-            feedback.play(Cue.OPEN)
+            feedback.play(Cue.MENU_OPEN)
             shell.openLayer(Layer.Context(menu, tracker.bounds()), tracker)
         } else {
             actions.start(pc, app, image)

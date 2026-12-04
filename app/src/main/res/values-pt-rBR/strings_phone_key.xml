@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Usar seu celular (código QR)</string>
+    <string name="phone_key_title">Chave do SteamGridDB pelo celular</string>
+    <string name="phone_key_note">Escaneie o código e cole a chave no celular. Use a mesma rede confiável nos dois dispositivos.</string>
+    <string name="phone_key_step_open">Escaneie com a câmera do celular ou abra este endereço:</string>
+    <string name="phone_key_step_paste">Cole a chave de API do SteamGridDB e toque em Enviar.</string>
+    <string name="phone_key_step_save">Delos verifica e salva a chave aqui.</string>
+    <string name="phone_key_waiting">Aguardando a chave do celular…</string>
+    <string name="phone_key_checking">Chave recebida. Verificando no SteamGridDB…</string>
+    <string name="phone_key_saved">Chave salva. As capas do SteamGridDB estão ativadas.</string>
+    <string name="phone_key_rejected">O SteamGridDB não aceitou a chave. Confira e envie novamente.</string>
+    <string name="phone_key_expired">A página fechou após cinco minutos.</string>
+    <string name="phone_key_no_network">Sem rede local. Conecte-se por Wi-Fi ou Ethernet.</string>
+    <string name="phone_key_countdown">A página fecha em %1$d:%2$02d</string>
+    <string name="phone_key_renew">Mostrar um novo código</string>
+    <string name="phone_key_page_title">Cole sua chave do SteamGridDB</string>
+    <string name="phone_key_page_saved">Chave salva</string>
+    <string name="phone_key_field">Chave de API</string>
+    <string name="phone_key_send">Enviar</string>
+    <string name="phone_key_page_note">Enviando para %1$s</string>
+    <string name="phone_key_privacy">A chave passa por HTTP sem criptografia. Use uma rede confiável.</string>
+    <string name="phone_key_page_saved_action">Concluído</string>
+    <string name="phone_key_get">Ainda não tem chave? Obtenha em</string>
+    <string name="phone_key_sending">Enviando…</string>
+    <string name="phone_key_closed">Este link foi encerrado</string>
+    <string name="phone_key_reopen">Abra Inserir pelo celular novamente na TV e escaneie o novo código.</string>
+    <string name="phone_key_scan">Escanear código QR</string>
+</resources>

@@ -9,18 +9,20 @@ import com.limelight.shell.ui.RowValue
 
 /** Choice-specific help for native shell rows; the row remains the source of its current value. */
 internal object NativeSettingsHelp {
-    /** The row's panel text: the selected choice with its [choiceHelp] (a [choice] text, may be blank), then the row's own [description]. */
+    /**
+     * The row's panel text: the selected choice's label with its own [choiceHelp] (a [choice] text) alone, never followed by the
+     * row's shared [description] (owner, 2026-12-01: every choice has its own complete text); the description where there is
+     * no choice or no text for it.
+     */
     fun details(description: String, value: RowValue, choiceHelp: String): String {
         val selected = value as? RowValue.Choice ?: return description
-        // A choice without its own help (the palettes: the row description already says what they are) must not leave an empty line behind
-        val head = if (choiceHelp.isBlank()) selected.label else "${selected.label}\n$choiceHelp"
-        return listOf(head, description).filter { it.isNotBlank() }.joinToString("\n\n")
+        return if (choiceHelp.isBlank()) description else "${selected.label}\n$choiceHelp"
     }
 
     /**
      * What the choice [id] of the native row [key] does. The ids are the enum names of the choice (`ClockFormat`,
-     * `BackgroundKind`, `StatsPosition`) or, for the two-way rows, `dark` / `light`, `reduced` / `full` and `none` / `pc`
-     * (a default device or no default device). Blank for a choice that needs none (the palettes).
+     * `BackgroundKind`, `StatsPosition`, `Palette`) or, for the two-way rows, `dark` / `light`, `reduced` / `full` and `none` / `pc`
+     * (a default device or no default device).
      */
     fun choice(res: Resources, key: String, id: String): String {
         val text = when (key) {
@@ -32,6 +34,7 @@ internal object NativeSettingsHelp {
             }
             "ui_reduced_motion" -> if (id == "reduced") R.string.settings_native_help_motion_reduced else R.string.settings_native_help_motion_full
             "ui_background" -> backgrounds[id]
+            "ui_palette" -> palettes[id]
             "ui_stats_position" -> statsPositions[id]
             SecondDisplayOverride.KEY -> secondDisplays[id]
             MainScreenChoice.KEY -> mainScreens[id]
@@ -61,6 +64,17 @@ internal object NativeSettingsHelp {
         "TOP_RIGHT" to R.string.settings_native_help_stats_top_right,
         "BOTTOM_LEFT" to R.string.settings_native_help_stats_bottom_left,
         "BOTTOM_RIGHT" to R.string.settings_native_help_stats_bottom_right,
+    )
+
+    private val palettes = mapOf(
+        "DELOS" to R.string.settings_native_help_palette_delos,
+        "EMBER" to R.string.settings_native_help_palette_ember,
+        "ROSE" to R.string.settings_native_help_palette_rose,
+        "ORCHID" to R.string.settings_native_help_palette_orchid,
+        "DUSK" to R.string.settings_native_help_palette_dusk,
+        "IRIS" to R.string.settings_native_help_palette_iris,
+        "GRAPHITE" to R.string.settings_native_help_palette_graphite,
+        "MINT" to R.string.settings_native_help_palette_mint,
     )
 
     private val secondDisplays = mapOf(

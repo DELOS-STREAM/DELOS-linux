@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">PC</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">选择要游玩的 PlayStation。</string>
+    <string name="ps_start_pair_note">配对你的 PlayStation，即可在这里游玩。</string>
+    <string name="ps_pair_new">添加主机</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">已配对 · PS5</string>
+    <string name="ps_rename_title">重命名主机</string>
+    <string name="ps_rename_note">新名称只在此设备的 DELOS 中使用。留空则使用主机自己的名称（%1$s）。</string>
+    <string name="ps_console_remove">移除此主机</string>
+    <string name="ps_console_removed">已移除 %1$s</string>
+    <string name="ps_step_find">查找主机</string>
+    <string name="ps_step_sign_in">登录</string>
+    <string name="ps_step_pin">输入 PIN</string>
+    <string name="ps_find_title">正在查找你的 PS5</string>
+    <string name="ps_find_searching">DELOS 正在家庭网络中查找 PlayStation 主机。</string>
+    <string name="ps_find_found">选择要配对的主机。你的 PC 保持独立。</string>
+    <string name="ps_find_none">没有主机响应。请在 PS5 上开启遥控游玩：设置 › 系统 › 遥控游玩。</string>
+    <string name="ps_find_on">已开机 · 可以配对</string>
+    <string name="ps_find_rest">待机模式 · 开机后配对</string>
+    <string name="ps_search_again">重新查找</string>
+    <string name="ps_search_meta">本地网络</string>
+    <string name="ps_sign_in_title">登录一次</string>
+    <string name="ps_sign_in_note">Sony 的页面会在 DELOS 内打开。密码只发送给 Sony； DELOS 只保存你的账号 ID 用于连接主机。</string>
+    <string name="ps_sign_in_button">登录 PlayStation Network</string>
+    <string name="ps_sign_in_failed">登录失败：%1$s</string>
+    <string name="ps_sign_in_keep">使用此账号继续</string>
+    <string name="ps_pin_title">输入 PS5 上的 PIN</string>
+    <string name="ps_pin_note">在 PS5 上：设置 › 系统 › 遥控游玩 › 配对设备。输入电视上显示的 8 位数字。</string>
+    <string name="ps_pin_eyebrow">%1$s · 账号已关联</string>
+    <string name="ps_pin_hint">用方向键和 A 选择，或直接输入数字。输入第 8 位即开始配对。</string>
+    <string name="ps_pin_pairing">正在配对…</string>
+    <string name="ps_pin_failed">配对失败：%1$s</string>
+    <string name="ps_paired_title">%1$s 已配对</string>
+    <string name="ps_paired_note">它会显示在 PlayStation 模式的开始画面上。</string>
+    <string name="ps_play_now">立即游玩</string>
+    <string name="ps_back_to_start">返回开始</string>
+    <string name="ps_clear">清除</string>
+    <string name="ps_settings_title">PlayStation 设置</string>
+    <string name="ps_settings_purpose">每次 PlayStation 串流的画面、声音和连接方式。</string>
+    <string name="ps_settings_note">这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。</string>
+    <string name="ps_settings_tab_picture">画面</string>
+    <string name="ps_settings_tab_network">网络</string>
+    <string name="ps_settings_keyframe_title">丢包后请求完整帧</string>
+    <string name="ps_settings_keyframe_description">每当丢失一帧时，向主机请求一个完整的新帧。画面恢复更快，但会短暂增加数据量。</string>
+    <string name="ps_menu_create">创建</string>
+    <string name="ps_menu_rest">待机模式</string>
+    <string name="ps_menu_help_create">按下主机的创建按钮：截图和片段。</string>
+    <string name="ps_menu_help_disconnect">停止串流并返回 DELOS。游戏在主机上继续运行。</string>
+    <string name="ps_menu_help_rest">让主机进入待机模式并停止串流。游戏会暂停，之后主机可以继续。</string>
+    <string name="ps_settings_auto_bitrate_title">自动码率</string>
+    <string name="ps_settings_auto_bitrate_description">由主机自行选择码率：网络丢包时降低，之后再提高。关闭时使用下方的固定码率。</string>
+    <string name="ps_settings_unlock_bitrate_title">解锁码率至 200 Mbit/s</string>
+    <string name="ps_settings_unlock_bitrate_description">固定码率最高可设为 200 Mbit/s。据报告 PS5 最多发送约 50 Mbit/s，因此更高可能不会改善画面。关闭时固定码率保持在 50 Mbit/s 或以下。</string>
+    <string name="ps_settings_bitrate_zones">绿色：此分辨率肯定能获得的码率。橙色：直到据报告主机在此分辨率下发送的最高值。红色：超出此值，主机可能无法提供。</string>
+    <string name="ps_settings_video_queue_title">帧队列</string>
+    <string name="ps_settings_video_queue_description">可以等待解码器的帧数。越少延迟越低；越多在不稳定的网络中越流畅。</string>
+    <string name="ps_settings_video_queue_few">少（最低延迟）</string>
+    <string name="ps_settings_video_queue_normal">普通</string>
+    <string name="ps_settings_video_queue_many">多（最流畅）</string>
+    <string name="ps_settings_audio_buffer_title">音频缓冲</string>
+    <string name="ps_settings_audio_buffer_description">DELOS 在播放前保留的声音量。低延迟最小；高可在弱网络中减少断音。</string>
+    <string name="ps_settings_audio_buffer_low">低（最低延迟）</string>
+    <string name="ps_settings_audio_buffer_normal">普通</string>
+    <string name="ps_settings_audio_buffer_high">高（最少断音）</string>
+    <string name="ps_settings_swap_channels_title">交换左右声道</string>
+    <string name="ps_settings_swap_channels_description">左声道从右侧播放，右声道从左侧播放。</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>正在从待机模式唤醒 %1$s</item>
+        <item>正在敲 %1$s 的门</item>
+        <item>正在远程按下 %1$s 的 PS 按钮</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>正在打开遥控游玩会话</item>
+        <item>正在和 %1$s 握手</item>
+        <item>正在向 %1$s 要画面</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">麦克风</string>
+    <string name="ps_settings_microphone_description">将设备麦克风发送到主机用于语音聊天。首次会请求麦克风权限；可在串流菜单中静音。</string>
+    <string name="ps_settings_visible_loss_title">忽略已修复的丢包</string>
+    <string name="ps_settings_visible_loss_description">自动码率只在纠错无法修复的丢包时降低，因此 Wi-Fi 上少量丢包不会降低画质。</string>
+    <string name="stream_stats_console_bitrate">主机码率</string>
+    <string name="stream_stats_console_frames">修复 / 丢失帧</string>
+    <string name="stream_stats_console_keyframes">等待关键帧</string>
+    <string name="ps_settings_gyro_aim_title">陀螺仪瞄准</string>
+    <string name="ps_settings_gyro_aim_description">转动设备会移动右摇杆，可在任何游戏中瞄准。按住 L2：仅在按住 L2 时。</string>
+    <string name="ps_settings_gyro_aim_off">关闭</string>
+    <string name="ps_settings_gyro_aim_l2">按住 L2</string>
+    <string name="ps_settings_gyro_aim_always">始终</string>
+    <string name="ps_settings_gyro_aim_h_title">陀螺仪瞄准：左右</string>
+    <string name="ps_settings_gyro_aim_h_description">向左或向右转动设备时右摇杆移动的幅度。串流菜单更改的是同一个数值。</string>
+    <string name="ps_settings_gyro_aim_v_title">陀螺仪瞄准：上下</string>
+    <string name="ps_settings_gyro_aim_v_description">向上或向下倾斜设备时右摇杆移动的幅度。串流菜单更改的是同一个数值。</string>
+    <string name="stream_help_gyro_aiming">转动设备会移动右摇杆进行瞄准。立即生效并保存。</string>
+    <string name="stream_help_gyro_aiming_left_and_right">陀螺仪瞄准的左右灵敏度。立即生效并保存。</string>
+    <string name="stream_help_gyro_aiming_up_and_down">陀螺仪瞄准的上下灵敏度。立即生效并保存。</string>
+    <string name="ps_notice">非官方社区应用。与 Sony Interactive Entertainment 无关联，也未获其认可。“PlayStation”是 Sony Interactive Entertainment Inc. 的注册商标或商标。</string>
+    <string name="ps_settings_touchscreen_touchpad_title">触摸屏用作触摸板</string>
+    <string name="ps_settings_touchscreen_touchpad_description">屏幕上的手指作为 DualSense 触摸板使用，可滑动和触摸。关闭：屏幕忽略触摸。</string>
+    <string name="ps_settings_dualsense_usb_title">USB DualSense触觉反馈与扳机</string>
+    <string name="ps_settings_dualsense_usb_description">通过USB连接的DualSense使用执行器和自适应扳机还原主机的触觉反馈。Android会请求一次USB使用权限。关闭：由Android控制手柄，使用普通震动。</string>
+    <string name="ps_help_list_resolution">设置主机发送画面的分辨率：360p、720p或1080p。分辨率越高，细节越丰富，但对网络速度和解码性能的要求也越高。</string>
+    <string name="ps_help_list_fps">设置主机每秒发送的帧数：30或60。</string>
+    <string name="ps_help_video_format">设置主机编码画面所用的编解码器：HEVC或H.264。</string>
+    <string name="ps_help_checkbox_enable_hdr">向主机请求HDR画面。需要使用HEVC编解码器、游戏支持HDR且屏幕能显示HDR；否则画面仍为SDR。</string>
+    <string name="ps_help_list_resolution_640x360">主机发送的最低分辨率。适合信号弱或拥挤的Wi-Fi网络：细节较少，但串流保持稳定。</string>
+    <string name="ps_help_list_resolution_1280x720">均衡的分辨率：在掌机屏幕上足够清晰，对网络的负担也小。适合大多数Wi-Fi连接。</string>
+    <string name="ps_help_list_resolution_1920x1080">主机能发送的最清晰画面。适合高速家庭网络或大屏幕；需要的带宽最多。</string>
+    <string name="ps_help_list_fps_30">帧数减半：在弱网络下更稳定，本设备负担更轻，但动作不够流畅，操作响应也更慢。</string>
+    <string name="ps_help_list_fps_60">动作流畅，延迟更低。只要网络跟得上就选它；大多数游戏都是按60帧设计的。</string>
+    <string name="ps_help_video_format_neverh265">H.264兼容所有解码器。如果HEVC在本设备上卡顿或出错，可以选它；它需要更多带宽，且不支持HDR。</string>
+    <string name="ps_help_video_format_forceh265">HEVC在相同带宽下画质更好，HDR也必须使用它。本设备能流畅解码HEVC时的最佳选择。</string>
+</resources>

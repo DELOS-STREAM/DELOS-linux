@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import com.limelight.shell.ui.smallBaked
 import com.limelight.shell.ui.MarqueeText
 import com.limelight.shell.ui.fadeMask
 import com.limelight.shell.ui.rememberMarginBringIntoView
@@ -111,7 +112,19 @@ internal class BarCircleSpec(
     val showState: Boolean = true,
     val opensPage: Boolean = false,
     val onClick: () -> Unit,
-)
+) {
+    /**
+     * Two specs that show the same tile are equal, whatever their [onClick]: the menu builds new specs whenever it recomposes
+     * (every focus move), and a tile that looks the same must not be composed again for it. The dock calls the newest [onClick].
+     */
+    override fun equals(other: Any?): Boolean = other is BarCircleSpec && item == other.item && icon == other.icon && label == other.label &&
+        on == other.on && state == other.state && showState == other.showState && opensPage == other.opensPage
+
+    override fun hashCode(): Int = item.hashCode() * 31 + label.hashCode()
+}
+
+/** The shadow of a tile at rest and of the focused tile (its deeper shadow and its glow), each blurred once and shared by all tiles. */
+internal class TileShadows(val rest: androidx.compose.ui.graphics.ImageBitmap, val focused: androidx.compose.ui.graphics.ImageBitmap)
 
 /** A dimmed tile that opens no page does nothing while a popover is open (and cannot take the focus out of it). */
 private fun tileFocusable(spec: BarCircleSpec, popOpen: Boolean): Boolean = !(popOpen && !spec.opensPage)
@@ -137,13 +150,20 @@ internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Fl
             1f to Color(4, 6, 14).copy(alpha = .90f),
         )
     }
+    // A TV draws the gradient once into a quarter-size bitmap and then only scales it (as the shell's backdrop does): the
+    // gradient shader per pixel over the whole screen cost its Mali GPU most of a frame on top of the 4K decode (docs/gui/PERFORMANCE.md)
+    val tv = com.limelight.shell.ui.TvLook.on
     Box(
-        modifier.fillMaxSize().drawBehind {
-            val g = gradientAlpha()
-            if (g > 0f) drawRect(gradient, alpha = g)
-            val s = scrimAlpha()
-            if (s > 0f) drawRect(Color(4, 6, 14).copy(alpha = L.SCRIM_POPOVER_ALPHA), alpha = s)
-        }
+        modifier.fillMaxSize()
+            .then(if (tv) Modifier.smallBaked(gradientAlpha) { drawRect(gradient) } else Modifier)
+            .drawBehind {
+                if (!tv) {
+                    val g = gradientAlpha()
+                    if (g > 0f) drawRect(gradient, alpha = g)
+                }
+                val s = scrimAlpha()
+                if (s > 0f) drawRect(Color(4, 6, 14).copy(alpha = L.SCRIM_POPOVER_ALPHA), alpha = s)
+            }
     )
 }
 
@@ -152,7 +172,7 @@ internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Fl
  * gold ring that glides between them, and under them the caption with the complete help of the focused tile. All of it
  * is placed on the 1920-pixel-wide dock box (anchored to the stage's bottom edge) with the tiles' top at [StreamMenuLayout.DOCK_TOP]; the popover sinks it by
  * [dockShift] stage pixels. [enter] and [exit] are the clocks (milliseconds) of the entrance and the exit, read while
- * drawing; [firstItem] is the tile the focus starts on (the ring arrives after it).
+ * drawing; [firstItem] is the tile the focus starts on (its ring enters with it).
  *
  * On a compact stage the nine tiles do not fit: they keep their size and the row scrolls sideways ([scroll], [DockScroller]), the ring,
  * the pills and the labels with it. [headHidden] fades the name and the hints out (an open card covers them there); [onHeadWidth]
@@ -190,19 +210,44 @@ internal fun StreamMenuDock(
             hidden = headHidden, onWidth = onHeadWidth,
         )
         val tiles: @Composable () -> Unit = {
-            TileRing(focusItem ?: firstItem, firstItem, enter, exit)
+            TileRing(focusItem ?: firstItem, enter, exit)
             // The bar wraps: Right on the last tile that can take the focus goes to the first one and Left on the first goes
             // to the last. Both ends come from the list (a hidden tile or the dimmed ones of an open popover are skipped).
             val reachable = circles.filter { tileFocusable(it, popOpen) }
             val firstReachable = reachable.firstOrNull()
             val lastReachable = reachable.lastOrNull()
+            // The tiles' shadows, blurred once for all of them: drawn blurred anew they cost the render thread most of a frame
+            // whenever a tile near the focus was redrawn (every frame of a focus move, and of the ring's breath). A TV has none
+            // (no soft shadows there): two empty full-tile pictures per tile were still blended in every frame
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val accent = LocalDelosColors.current.accent
+            val shadows = if (com.limelight.shell.ui.TvLook.on) null else remember(k, g, accent, density) {
+                val side = ((g.tile + 2 * SHADOW_ROOM) * k).roundToInt().coerceAtLeast(1)
+                val m = SHADOW_ROOM * k
+                val box = Rect(m, m, m + g.tile * k, m + g.tile * k)
+                val corner = g.tileRadius * k
+                TileShadows(
+                    // 0 18px 40px -14px .55 at rest
+                    rest = renderOnce(side, density) { drawBoxShadow(box, corner, 18f * k, 40f * k, -14f * k, Color.Black.copy(alpha = .55f)) },
+                    // focused: 0 26px 56px -14px .6 and 0 0 60px -8px glow-soft
+                    focused = renderOnce(side, density) {
+                        drawBoxShadow(box, corner, 26f * k, 56f * k, -14f * k, Color.Black.copy(alpha = .60f))
+                        drawBoxShadow(box, corner, 0f, 60f * k, -8f * k, accent.copy(alpha = .22f))
+                    },
+                )
+            }
+            // A tile whose spec is unchanged is skipped when the menu recomposes, so its click goes through the newest list
+            val newest = androidx.compose.runtime.rememberUpdatedState(circles)
             circles.forEach { spec ->
                 val wrapLeft = if (spec === firstReachable && lastReachable !== spec) requesters.getValue(lastReachable!!.item) else null
                 val wrapRight = if (spec === lastReachable && firstReachable !== spec) requesters.getValue(firstReachable!!.item) else null
-                TileCell(
-                    spec, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
-                    Modifier.offset(tileLeft(spec.item, g).px, 0.px),
-                )
+                androidx.compose.runtime.key(spec.item) {
+                    val click = remember(spec.item) { { newest.value.firstOrNull { it.item == spec.item }?.onClick?.invoke(); Unit } }
+                    TileCell(
+                        spec, click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
+                        Modifier.offset(tileLeft(spec.item, g).px, 0.px),
+                    )
+                }
             }
         }
         if (g.scrolls) DockScroller(scroll, onOutsideTap, tiles) else tiles()
@@ -328,7 +373,8 @@ private fun DockCaption(text: String, popOpen: Boolean, enter: () -> Float, exit
                 val c = change.value
                 alpha = p.coerceIn(0f, 1f) * (1f - Motion.linear(exit(), 0, Motion.EXIT)) * popAlpha * c.coerceIn(0f, 1f)
                 translationY = if (rm) 0f else (20f * (1f - p) + 18f * (1f - c)) * k
-                renderEffect = if (rm || c >= 1f) null else BlurEffect(6f * (1f - c) * k, 6f * (1f - c) * k)
+                // A TV slides the new caption in without the blur: a render effect is an offscreen pass and a blur in every frame
+                renderEffect = if (rm || c >= 1f || com.limelight.shell.ui.TvLook.on) null else BlurEffect(6f * (1f - c) * k, 6f * (1f - c) * k)
             },
     ) {
         BasicText(
@@ -346,11 +392,11 @@ private fun DockCaption(text: String, popOpen: Boolean, enter: () -> Float, exit
 /**
  * The dock's one focus ring: a gold 186 box (radius 56, 4 px) with an outer glow and a soft glow inside that breathes
  * (2.6 s) and glides to whichever tile is [target] with the prototype's `--ease-glide` (560 ms, overshoots). While the
- * focus is in a popover it rests on the tile that opened it. It arrives after the first tile
- * ([firstItem]): from a 0.7 scale, 260 ms after that tile. Behind the tiles, so only what reaches outside them shows.
+ * focus is in a popover it rests on the tile that opened it. It shares the focused tile's entrance
+ * clock, fade, scale and rise. Behind the tiles, so only what reaches outside them shows.
  */
 @Composable
-private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, exit: () -> Float) {
+private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
     val k = stageScale()
@@ -358,9 +404,10 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
     val x = remember { Animatable(ringLeft(target, g)) }
     LaunchedEffect(target) {
         val goal = ringLeft(target, g)
-        if (rm) x.snapTo(goal) else x.animateTo(goal, tween(Motion.RING, easing = Motion.Glide))
+        if (rm || enter() < M.tileDelay(target.ordinal) + Motion.ENTER) x.snapTo(goal)
+        else x.animateTo(goal, tween(Motion.RING, easing = Motion.Glide))
     }
-    val breathe = if (rm) null else rememberInfiniteTransition(label = "breathe").animateFloat(
+    val breathe = if (!com.limelight.shell.ui.LocalAmbientMotion.current) null else rememberInfiniteTransition(label = "breathe").animateFloat(
         0f, 1f,
         infiniteRepeatable(
             keyframes {
@@ -374,6 +421,27 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
         label = "breatheValue",
     )
     val room = SHADOW_ROOM
+    // The glow at rest and at the peak of its breath, each blurred once: breathing cross-fades the two. Blurring the glow again
+    // for every frame of the breath (its radius changes) kept the menu from reaching the display's rate.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val glowColor = colors.glow
+    val accent = colors.accent
+    // A TV has no glow (no soft shadows there): its empty picture was still blended around the ring in every frame
+    val glows = if (com.limelight.shell.ui.TvLook.on) null else remember(k, g, glowColor, accent, rm, density) {
+        val side = ((g.ring + 2 * room) * k).roundToInt().coerceAtLeast(1)
+        fun glow(b: Float) = renderOnce(side, density) {
+            val m = room * k
+            val box = Rect(m, m, m + g.ring * k, m + g.ring * k)
+            val corner = g.ringRadius * k
+            val stroke = L.RING_WIDTH * k
+            // 0 0 44px 4px glow, breathing to 0 0 62px 8px (the spread is folded into the strength: a positive one would show the shape itself)
+            drawBoxShadow(box, corner, 0f, Motion.lerp(44f, 62f, b) * k, 0f, glowColor.copy(alpha = (glowColor.alpha * Motion.lerp(1.15f, 1.3f, b)).coerceAtMost(1f)))
+            // inset 0 0 30px -4px glow-soft, breathing to 36px -2px
+            val inner = Rect(box.left + stroke, box.top + stroke, box.right - stroke, box.bottom - stroke)
+            drawInsetShadow(inner, corner - stroke, Motion.lerp(30f, 36f, b) * k, Motion.lerp(-4f, -2f, b) * k, accent.copy(alpha = .22f))
+        }
+        glow(0f) to if (rm) null else glow(1f)
+    }
     Box(
         Modifier
             .offset { IntOffset((x.value * k).roundToInt(), (g.ringTop * k).roundToInt()) }
@@ -384,9 +452,10 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
             Modifier
                 .requiredSize((g.ring + 2 * room).px)
                 .graphicsLayer {
-                    val p = Motion.progress(enter(), M.ringDelay(firstItem.ordinal), Motion.ENTER, EaseSpring)
+                    val p = M.tileProgress(enter(), target.ordinal)
                     alpha = p.coerceIn(0f, 1f) * (1f - Motion.linear(exit(), 0, Motion.EXIT))
-                    val s = if (rm) 1f else Motion.lerp(.7f, 1f, p)
+                    val s = if (rm) 1f else Motion.lerp(.8f, 1f, p)
+                    translationY = if (rm) 0f else 90f * (1f - p) * k
                     scaleX = s
                     scaleY = s
                 }
@@ -395,8 +464,10 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
                     val m = room * k
                     val box = Rect(m, m, m + g.ring * k, m + g.ring * k)
                     val corner = g.ringRadius * k
-                    // 0 0 44px 4px glow, breathing to 0 0 62px 8px (the spread is folded into the strength: a positive one would show the shape itself)
-                    drawBoxShadow(box, corner, 0f, Motion.lerp(44f, 62f, b) * k, 0f, colors.glow.copy(alpha = colors.glow.alpha * Motion.lerp(1.15f, 1.3f, b)))
+                    glows?.let { (rest, peak) ->
+                        drawImage(rest, alpha = if (peak == null) 1f else 1f - b)
+                        if (peak != null && b > 0f) drawImage(peak, alpha = b)
+                    }
                     val stroke = L.RING_WIDTH * k
                     drawRoundRect(
                         colors.accent,
@@ -405,9 +476,6 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
                         cornerRadius = CornerRadius(corner - stroke / 2f),
                         style = Stroke(stroke),
                     )
-                    // inset 0 0 30px -4px glow-soft, breathing to 36px -2px
-                    val inner = Rect(box.left + stroke, box.top + stroke, box.right - stroke, box.bottom - stroke)
-                    drawInsetShadow(inner, corner - stroke, Motion.lerp(30f, 36f, b) * k, Motion.lerp(-4f, -2f, b) * k, colors.accent.copy(alpha = .22f))
                 },
         )
     }
@@ -424,6 +492,8 @@ private fun TileRing(target: BarItem, firstItem: BarItem, enter: () -> Float, ex
 @Composable
 private fun TileCell(
     spec: BarCircleSpec,
+    onClick: () -> Unit,
+    shadows: TileShadows?,
     focused: Boolean,
     popOpen: Boolean,
     requester: FocusRequester,
@@ -467,8 +537,10 @@ private fun TileCell(
             }
             .focusRequester(requester)
             .focusEffects(
-                { if (!popOpen || spec.opensPage) spec.onClick() },
+                { if (!popOpen || spec.opensPage) onClick() },
                 corner = g.tileRadius, focusScale = 1f, ring = null, glow = null, pressPulse = press,
+                // A tile that opens a page: the popover's own cue plays (StreamMenuRoot.openPage)
+                clickCue = if (spec.opensPage) null else com.limelight.shell.ui.Cue.SELECT,
                 onFocusChange = { onFocused(spec.item, it) },
             ),
         contentAlignment = Alignment.Center,
@@ -477,7 +549,7 @@ private fun TileCell(
             Modifier
                 .requiredSize((g.tile + 2 * SHADOW_ROOM).px)
                 .graphicsLayer {
-                    val p = Motion.progress(enter(), M.tileDelay(index), Motion.ENTER, EaseSpring)
+                    val p = M.tileProgress(enter(), index)
                     val q = Motion.progress(exit(), M.exitDelay(index), Motion.EXIT, Motion.In)
                     var s = scale
                     var dy = 0f
@@ -494,14 +566,14 @@ private fun TileCell(
                 }
                 .drawBehind {
                     val m = SHADOW_ROOM * k
-                    val box = Rect(m, m, m + g.tile * k, m + g.tile * k)
                     val corner = g.tileRadius * k
-                    // 0 18px 40px -14px .55 at rest; focused: 0 26px 56px -14px .6 and 0 0 60px -8px glow-soft
-                    drawBoxShadow(box, corner, 18f * k, 40f * k, -14f * k, Color.Black.copy(alpha = .55f * (1f - lift)))
-                    drawBoxShadow(box, corner, 26f * k, 56f * k, -14f * k, Color.Black.copy(alpha = .60f * lift))
-                    drawBoxShadow(box, corner, 0f, 60f * k, -8f * k, colors.accent.copy(alpha = .22f * lift))
+                    // The shadow at rest fades into the focused tile's shadow and glow ([TileShadows])
+                    if (shadows != null) {
+                        if (lift < 1f) drawImage(shadows.rest, alpha = 1f - lift)
+                        if (lift > 0f) drawImage(shadows.focused, alpha = lift)
+                    }
                     inset(m) {
-                        drawRoundRect(Backing.copy(alpha = L.TILE_BACKING_ALPHA), cornerRadius = CornerRadius(corner))
+                        drawRoundRect(Backing.copy(alpha = L.tileBackingAlpha()), cornerRadius = CornerRadius(corner))
                         drawTileFill(corner)
                         drawTileFocusFill(corner, focusFill)
                         drawTileOnFill(corner, colors.accent, onFill)

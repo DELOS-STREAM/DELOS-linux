@@ -82,59 +82,60 @@
     <string name="settings_native_theme_title">Theme</string>
     <string name="settings_native_theme_dark">Dark</string>
     <string name="settings_native_theme_light">Light</string>
-    <string name="settings_native_theme_description">Dark or light interface.</string>
+    <string name="settings_native_theme_description">Chooses dark or light surfaces for Delos menus. This changes interface contrast, not the colors or brightness of the streamed game.</string>
     <string name="settings_native_material_you_title">Material You colors</string>
-    <string name="settings_native_material_you_description">Uses only your wallpaper colors. Turn off to choose a palette.</string>
+    <string name="settings_native_material_you_description">Uses Android\'s wallpaper-derived colors for the interface instead of a Delos palette. Turn it off to choose colors manually.</string>
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
-    <string name="settings_native_material_you_fallback_description">No wallpaper palette on this device, so %1$s\'s colors are used. Turn off to choose a palette.</string>
+    <string name="settings_native_material_you_fallback_description">Android does not provide wallpaper colors on this device, so the interface uses the %1$s palette instead. Turn Material You colors off to choose another palette.</string>
     <string name="settings_native_palette_title">Color palette</string>
-    <string name="settings_native_palette_description">Colors of the interface and animated backgrounds.</string>
+    <string name="settings_native_palette_description">Chooses the colors used by interface elements and animated backgrounds. Turn Material You colors off to select a palette; the streamed picture is unchanged.</string>
     <string name="settings_native_needs_material_you_off">Needs Material You colors off.</string>
     <string name="settings_native_match_colors_title">Match the app\'s colors</string>
-    <string name="settings_native_match_colors_description">The animated background takes the main color of the selected app\'s background image.</string>
+    <string name="settings_native_match_colors_description">Adapts the animated background to colors sampled from the selected app\'s artwork. Requires Material You colors off; the streamed game itself is unchanged.</string>
     <string name="settings_native_clock_title">Clock</string>
-    <string name="settings_native_clock_description">Time format in the status bar.</string>
+    <string name="settings_native_clock_description">Chooses whether the status-bar clock follows Android or always uses 12-hour or 24-hour time. It does not change the device time.</string>
     <string name="settings_native_background_title">Animated background</string>
-    <string name="settings_native_background_description">Animated shader background (Android 13 or later), or a still one.</string>
+    <string name="settings_native_background_description">Chooses the moving pattern behind the interface, or a still background without motion. Animated shader patterns require Android 13 or later; older devices use a fallback.</string>
     <string name="settings_native_hero_background_title">App background</string>
-    <string name="settings_native_hero_background_description">Shows the selected app\'s background on the home screen.</string>
+    <string name="settings_native_hero_background_description">Shows artwork for the selected app behind the home-screen library. Turn it off if you prefer the interface background without app artwork.</string>
     <string name="settings_native_hero_blur_title">App background blur</string>
-    <string name="settings_native_hero_blur_description">Blurs the app background behind the library. Needs App background.</string>
+    <string name="settings_native_hero_blur_description">Softens the app artwork behind the library so its details are less distracting. Higher blur makes the image less recognizable. Requires App background.</string>
     <string name="settings_native_hero_opacity_title">App background opacity</string>
-    <string name="settings_native_hero_opacity_description">How strongly the app artwork shows through the animated background. Needs App background.</string>
+    <string name="settings_native_hero_opacity_description">Controls how strongly the selected app\'s artwork shows behind the library. Lower values make it subtler; higher values show it more clearly. Requires App background.</string>
     <string name="settings_native_scale_title">Interface scale</string>
-    <string name="settings_native_scale_description">Size of text, status bar and button hints.</string>
+    <string name="settings_native_scale_description">Changes the size of interface text, the status bar and button hints. Increase it for easier reading or reduce it to fit more comfortably on your screen. Stream resolution is unchanged.</string>
     <string name="settings_native_animations_title">Animations</string>
     <string name="settings_native_animations_reduced">Reduced</string>
     <string name="settings_native_animations_full">Full</string>
-    <string name="settings_native_animations_description">Interface movement only.</string>
+    <string name="settings_native_animations_description">Chooses how much movement appears in interface transitions and focus effects. Reduced uses less motion; this does not change the frame rate of the streamed game.</string>
     <string name="settings_native_haptics_title">Interface haptics</string>
-    <string name="settings_native_haptics_description">Vibration when moving and selecting.</string>
+    <string name="settings_native_haptics_description">Adds vibration feedback when navigating and selecting in Delos. Requires a usable vibration motor. This is separate from controller rumble sent by games.</string>
     <string name="settings_native_sounds_title">Interface sounds</string>
-    <string name="settings_native_sounds_description">Soft clicks when moving through menus.</string>
+    <string name="settings_native_sounds_description">Plays quiet feedback clicks while navigating Delos menus. Turn it off for silent navigation; streamed game audio is unaffected.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Stream menu buttons</string>
-    <string name="settings_native_menu_buttons_description">A tap of Guide or Back opens the stream menu; holding it sends Guide to the PC. Here you can add your own buttons pressed together, e.g. a rear button. None by default.</string>
+    <string name="settings_native_menu_buttons_description">A short press of Guide or Back opens the stream menu; holding it sends Guide to the PC. Record an additional combination of buttons pressed together if those buttons are hard to reach. No custom combination is set by default.</string>
+    <string name="settings_tv_menu_buttons_description">On TV, Select + Start opens the stream menu by default; Guide/Home belongs to Android. Record your own combination or choose Not set to disable it.</string>
     <string name="settings_native_menu_buttons_record">Record buttons</string>
     <string name="settings_native_menu_swipe_title">Swipe up to open the menu</string>
-    <string name="settings_native_menu_swipe_description">A swipe up from the bottom edge also opens the stream menu. Touches starting there do not reach the app.</string>
+    <string name="settings_native_menu_swipe_description">Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls.</string>
     <string name="settings_native_osc_opacity_title">On-screen controls opacity</string>
     <string name="settings_native_stats_position_title">Statistics position</string>
-    <string name="settings_native_stats_position_description">Corner of the full statistics panel while streaming. Compact mode is always top center.</string>
+    <string name="settings_native_stats_position_description">Chooses the corner used by the full statistics panel during streaming. Move it away from important game information. The compact statistics line always stays at the top center.</string>
     <string name="settings_native_stats_top_left">Top left</string>
     <string name="settings_native_stats_top_right">Top right</string>
     <string name="settings_native_stats_bottom_left">Bottom left</string>
     <string name="settings_native_stats_bottom_right">Bottom right</string>
     <string name="settings_native_default_pc_title">Default device</string>
     <string name="settings_native_default_pc_none">None</string>
-    <string name="settings_native_default_pc_description">Preferred PC, marked on the start screen.</string>
+    <string name="settings_native_default_pc_description">Marks the paired PC you use most as the preferred device on the start screen. It is also the target used by Skip the start screen; choosing it does not make an offline PC reachable.</string>
     <string name="settings_native_skip_start_title">Skip the start screen</string>
-    <string name="settings_native_skip_start_description">Connects straight to the default device at startup.</string>
+    <string name="settings_native_skip_start_description">Tries to connect to your default device when Delos starts instead of waiting on the start screen. Set a default device first; it must be reachable for the connection to succeed.</string>
     <string name="settings_native_manage_devices_title">Manage devices</string>
-    <string name="settings_native_manage_devices_description">Connect, rename, wake, unpair or remove a PC.</string>
+    <string name="settings_native_manage_devices_description">Opens your PC list so you can connect, rename a device, send a wake request, unpair it or remove it from Delos. Removing a PC does not delete apps on that PC.</string>
     <string name="settings_native_pair_title">Pair a new PC</string>
-    <string name="settings_native_pair_description">Finds a PC running Vibepollo, Apollo or Sunshine.</string>
+    <string name="settings_native_pair_description">Starts adding a PC that runs Vibepollo, Apollo or Sunshine. The PC must be reachable, and you must approve pairing on the host before streaming.</string>
 
     <!-- Native settings: Covers (SteamGridDB) -->
     <string name="settings_native_sgdb_key_title">SteamGridDB API key</string>
@@ -145,9 +146,9 @@
     <string name="settings_native_sgdb_key_save">Save</string>
     <string name="settings_native_sgdb_key_saved_toast">API key saved</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB is off</string>
-    <string name="settings_native_sgdb_key_description">Your own key lets Delos download covers, wide covers, backgrounds and logos from SteamGridDB. Kept on this device for every profile.</string>
+    <string name="settings_native_sgdb_key_description">Stores your personal SteamGridDB API key so Delos can download covers, wide covers, backgrounds and logos. The key stays on this device and is shared by its profiles. Leave it empty to stop using SteamGridDB.</string>
     <string name="settings_native_sgdb_auto_title">Download automatically</string>
-    <string name="settings_native_sgdb_auto_description">Fetches SteamGridDB\'s best-rated cover, wide cover, background and logo for new apps when the library loads.</string>
+    <string name="settings_native_sgdb_auto_description">Downloads the best-rated SteamGridDB artwork for newly loaded apps when the library opens. Requires your SteamGridDB API key and a network connection. Use manual artwork selection if the automatic match is wrong.</string>
     <string name="settings_native_connect_first_toast">Connect to a PC first</string>
     <!-- %1$s: PC name -->
     <string name="settings_native_downloading_toast">Downloading the artwork of %1$s\'s apps…</string>
@@ -158,58 +159,66 @@
     </plurals>
     <string name="settings_native_missing_artwork_title">Download missing artwork</string>
     <!-- %1$s: PC name -->
-    <string name="settings_native_missing_artwork_description">Fetches artwork for the apps of %1$s that have none.</string>
+    <string name="settings_native_missing_artwork_description">Downloads missing artwork for apps on %1$s without replacing artwork already present. Requires a SteamGridDB API key and a network connection.</string>
     <!-- Used while no PC library is open -->
-    <string name="settings_native_missing_artwork_description_current">Fetches artwork for the apps of the current PC that have none.</string>
+    <string name="settings_native_missing_artwork_description_current">Downloads missing artwork for apps on the currently connected PC without replacing artwork already present. Connect to a PC first; a SteamGridDB API key and network connection are required.</string>
     <string name="settings_native_refresh_artwork_title">Download all artwork again</string>
-    <string name="settings_native_refresh_artwork_description">Looks up every app again and takes the best-rated images; ones you picked stay.</string>
+    <string name="settings_native_refresh_artwork_description">Looks up every app again and downloads its best-rated artwork. Images you selected manually are kept. Use this to refresh automatic matches; it requires a SteamGridDB API key and network connection.</string>
     <string name="settings_native_choose_artwork_title">Choose artwork for one app</string>
     <string name="settings_native_choose_artwork_value">App options</string>
-    <string name="settings_native_choose_artwork_description">Home screen: right menu button on an app → Artwork. Pick any cover, wide cover, background or logo.</string>
+    <string name="settings_native_choose_artwork_description">On the home screen, select an app, press the right menu button and open Artwork. Choose its cover, wide cover, background or logo individually instead of using the automatic selection.</string>
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Version</string>
-    <string name="settings_native_version_description">Delos for Android.</string>
+    <string name="settings_native_version_description">Shows the installed version of Delos for Android. Include this version when reporting a problem so the affected build can be identified.</string>
     <string name="settings_native_based_title">Based on</string>
-    <string name="settings_native_based_description">Open source game streaming, licensed under the GPLv3.</string>
+    <string name="settings_native_based_description">Identifies the open-source game-streaming projects Delos is based on. Their code is distributed under the GNU General Public License version 3.</string>
     <string name="settings_native_welcome_title">Replay the welcome</string>
-    <string name="settings_native_welcome_description">Opens the welcome screen again. Profiles and paired PCs are kept.</string>
+    <string name="settings_native_welcome_description">Replays the introduction and controller tutorial. Use it to revisit navigation instructions; your profiles, settings and paired PCs are not reset.</string>
     <string name="settings_native_diag_logs_title">Keep diagnostic logs</string>
-    <string name="settings_native_diag_logs_description">Keeps a small log of what Delos did, for a problem report. Stays on this device unless you share it.</string>
+    <string name="settings_native_diag_logs_description">Records recent events and errors in a small local log for troubleshooting. Nothing is uploaded automatically. Turning this off stops new entries; share a log yourself from Debug info when needed.</string>
     <string name="settings_native_igdb_title">Game metadata · IGDB</string>
-    <string name="settings_native_igdb_description">Game information and genres provided by IGDB.</string>
+    <string name="settings_native_igdb_description">Identifies IGDB as a source of game information and genres shown in Delos. These details describe the game, not the capabilities of your current stream.</string>
     <string name="settings_native_pcgw_title">Technical data · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">Native HDR evidence from PCGamingWiki (CC BY-NC-SA 3.0); the derived status is Delos\'s interpretation.</string>
+    <string name="settings_native_pcgw_description">Uses PCGamingWiki information as evidence of native HDR support in a game. The displayed status is the interpretation by Delos, not a test of your PC or display. Source license: CC BY-NC-SA 3.0.</string>
     <string name="settings_native_steam_title">Genre and theme tags · Steam store</string>
-    <string name="settings_native_steam_description">Card genres and themes come from Steam\'s public user tags where a game has a Steam page, read from the store page through the Delos metadata service. Unofficial and may change; IGDB is used otherwise.</string>
+    <string name="settings_native_steam_description">Uses public Steam user tags for card genres and themes when a Steam page is available, through the Delos metadata service. This is unofficial data and tags can change. IGDB is used when Steam tags are unavailable.</string>
     <string name="settings_native_hltb_title">Completion times · HowLongToBeat</string>
-    <string name="settings_native_hltb_description">HowLongToBeat\'s headline time. Unofficial client adapted from howlongtobeatpy (MIT, © 2018 Michele).</string>
+    <string name="settings_native_hltb_description">Shows the headline completion-time estimate from HowLongToBeat. Treat it as a guide, not a promise for your playthrough. Uses an unofficial client adapted from howlongtobeatpy (MIT, © 2018 Michele).</string>
 
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
-    <string name="settings_native_help_theme_dark">Dark surfaces with light text.</string>
-    <string name="settings_native_help_theme_light">Light surfaces with dark text.</string>
-    <string name="settings_native_help_clock_system">Follows Android\'s 12/24-hour setting.</string>
-    <string name="settings_native_help_clock_12">12-hour clock with AM or PM.</string>
-    <string name="settings_native_help_clock_24">24-hour clock.</string>
-    <string name="settings_native_help_motion_reduced">Less interface motion. App FPS is unchanged.</string>
-    <string name="settings_native_help_motion_full">Full transitions and focus animations.</string>
-    <string name="settings_native_help_default_pc_none">No preferred PC; Skip the start screen is unavailable.</string>
-    <string name="settings_native_help_default_pc_set">Used by Skip the start screen. Must be paired and reachable.</string>
-    <string name="settings_native_help_stats_top_left">Full statistics panel in the top left corner.</string>
-    <string name="settings_native_help_stats_top_right">Full statistics panel in the top right corner.</string>
-    <string name="settings_native_help_stats_bottom_left">Full statistics panel in the bottom left corner.</string>
-    <string name="settings_native_help_stats_bottom_right">Full statistics panel in the bottom right corner.</string>
-    <string name="settings_native_help_background_aurora">Soft moving bands of color, like an aurora.</string>
-    <string name="settings_native_help_background_tide">A broad tide of color across the lower screen.</string>
-    <string name="settings_native_help_background_silk">Slow flowing folds of color, like fabric.</string>
-    <string name="settings_native_help_background_contour">Smooth moving contour lines in the selected colors.</string>
-    <string name="settings_native_help_background_nebula">Cloud-like fields of color, like space.</string>
-    <string name="settings_native_help_background_plasma">Flowing waves of color, like plasma.</string>
-    <string name="settings_native_help_background_lava">Slowly moving, merging shapes of color.</string>
-    <string name="settings_native_help_background_caustics">Shifting light patterns, like reflections under water.</string>
-    <string name="settings_native_help_background_bokeh">Soft out-of-focus circles of light.</string>
-    <string name="settings_native_help_background_orbit">Moving colored forms in an orbital pattern.</string>
-    <string name="settings_native_help_background_still">A static background without animation.</string>
+    <string name="settings_native_help_theme_dark">Uses dark interface surfaces with light text. Choose it for a darker room or a less bright interface; stream colors are unchanged.</string>
+    <string name="settings_native_help_theme_light">Uses light interface surfaces with dark text. Choose it for a bright room or easier reading on light surfaces; stream colors are unchanged.</string>
+    <string name="settings_native_help_clock_system">The status-bar clock follows Android\'s 12/24-hour setting. Choose it to keep the same time format as the system.</string>
+    <string name="settings_native_help_clock_12">Shows the status-bar clock in 12-hour format with AM or PM. Choose it regardless of Android\'s time format.</string>
+    <string name="settings_native_help_clock_24">Shows the status-bar clock in 24-hour format. Choose it to avoid AM/PM, regardless of Android\'s time format.</string>
+    <string name="settings_native_help_motion_reduced">Reduces interface transitions and focus motion. Choose it for less movement; streamed app FPS is unchanged.</string>
+    <string name="settings_native_help_motion_full">Uses full interface transitions and focus animations. Choose it for animated navigation; streamed app FPS is unchanged.</string>
+    <string name="settings_native_help_default_pc_none">No PC is preferred or marked as default on the start screen. Choose it to select a device manually; Skip the start screen is unavailable.</string>
+    <string name="settings_native_help_default_pc_set">Marks this paired PC as preferred on the start screen. Choose it for the device you use most. Skip the start screen connects to it at startup; it must be reachable to connect.</string>
+    <string name="settings_native_help_stats_top_left">Places the full streaming statistics panel in the top left. Choose it to keep the other corners clear. Compact statistics stay top center.</string>
+    <string name="settings_native_help_stats_top_right">Places the full streaming statistics panel in the top right. Choose it to keep the other corners clear. Compact statistics stay top center.</string>
+    <string name="settings_native_help_stats_bottom_left">Places the full streaming statistics panel in the bottom left. Choose it to keep the upper corners clear. Compact statistics stay top center.</string>
+    <string name="settings_native_help_stats_bottom_right">Places the full streaming statistics panel in the bottom right. Choose it to keep the upper corners clear. Compact statistics stay top center.</string>
+    <string name="settings_native_help_background_aurora">An interface background with soft moving bands of color, like an aurora. Choose it for broad, gentle motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_tide">An interface background with a broad tide of color across the lower screen. Choose it to keep most movement low down. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_silk">An interface background with slow flowing folds of color, like fabric. Choose it for soft, continuous motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_contour">An interface background with smooth moving contour lines in the selected colors. Choose it for a line pattern rather than color clouds. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_nebula">An interface background with cloud-like fields of color, like space. Choose it for diffuse color rather than sharp shapes. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_plasma">An interface background with flowing waves of color, like plasma. Choose it for fluid color patterns. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_lava">An interface background with slowly moving, merging colored shapes. Choose it for rounded, lava-like motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_caustics">An interface background with shifting light patterns, like reflections under water. Choose it for rippling light. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_bokeh">An interface background with soft, out-of-focus circles of light. Choose it for blurred light shapes. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_orbit">An interface background with moving colored forms in an orbital pattern. Choose it for circling motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_still">Uses a static interface background without animation. Choose it when you do not want background motion; it does not require animated shader support.</string>
+    <string name="settings_native_help_palette_delos">Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and animated backgrounds. Turn Material You colors off to use it. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_ember">Uses dark teal with warm red-orange and amber accents for menus and animated backgrounds. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_rose">Uses plum with pink, coral and blue accents for menus and animated backgrounds. Choose it for pink-toned accents; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_orchid">Uses deep violet with magenta, purple and gold accents for menus and animated backgrounds. Choose it for a purple-toned interface; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_dusk">Uses subdued blue-grey with soft lavender accents for menus and animated backgrounds. Choose it for muted colors; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_iris">Uses warm dark brown with cobalt blue and cyan accents for menus and animated backgrounds. Choose it for blue accents on a warm base; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_graphite">Uses neutral graphite grey with soft icy-blue accents for menus and animated backgrounds. Choose it for the least colorful palette; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_mint">Uses dark teal with soft green and cyan accents for menus and animated backgrounds. Choose it for sea-foam colors; Material You colors must be off. Streamed game colors are unchanged.</string>
 
     <!-- Per-game settings -->
     <string name="settings_game_follows_profile">Follows your profile</string>
@@ -218,8 +227,8 @@
         <item quantity="other">%d custom settings</item>
     </plurals>
     <string name="settings_game_summary_none">Change a row and it becomes custom for this app.</string>
-    <!-- %1$d and %2$d: how many custom settings are on the Stream and on the Display tab -->
-    <string name="settings_game_summary">%1$d on Stream · %2$d on Display</string>
+    <!-- %1$d to %4$d: how many custom settings are on the Stream, Display, Audio and Controls tabs -->
+    <string name="settings_game_summary">%1$d on Stream · %2$d on Display · %3$d on Audio · %4$d on Controls</string>
     <string name="settings_game_value_on">On</string>
     <string name="settings_game_value_off">Off</string>
     <string name="settings_game_undo">Undo</string>
@@ -248,18 +257,38 @@
     <string name="settings_native_section_displays">Displays</string>
     <!-- Settings > Display > Second display: manual override of how a second screen is classified (docs/DUAL_SCREEN.md) -->
     <string name="settings_native_second_display_title">Second display</string>
-    <string name="settings_native_second_display_description">The kind of a second screen. Change it when Debug info lists it wrongly.</string>
+    <string name="settings_native_second_display_description">Controls whether a second screen is treated as an external monitor or a built-in companion panel. Leave detection automatic unless Debug info classifies the screen incorrectly.</string>
     <string name="settings_native_second_display_automatic">Automatic</string>
     <string name="settings_native_second_display_external">External display</string>
     <string name="settings_native_second_display_built_in">Part of the device</string>
-    <string name="settings_native_help_second_display_automatic">Delos tells a monitor or TV from a panel built into the device.</string>
-    <string name="settings_native_help_second_display_external">Treated as a monitor or TV: the external display mode may stream to it.</string>
-    <string name="settings_native_help_second_display_built_in">Treated as part of the device: never a stream target.</string>
+    <string name="settings_native_help_second_display_automatic">Automatically distinguishes a monitor or TV from a panel built into the device. Leave it selected when Debug info reports the second screen correctly.</string>
+    <string name="settings_native_help_second_display_external">Classifies the second screen as a monitor or TV, so external display mode may stream to it. Choose it if Debug info wrongly calls your monitor a built-in panel.</string>
+    <string name="settings_native_help_second_display_built_in">Classifies the second screen as part of this device, never as an external stream target. Choose it if Debug info wrongly calls a built-in panel a monitor or TV.</string>
     <!-- Settings > Display > Main screen: which panel of a dual-screen device shows the shell and the stream; shown only when the device has a second built-in panel (docs/DUAL_SCREEN.md) -->
     <string name="settings_native_main_screen_title">Main screen</string>
-    <string name="settings_native_main_screen_description">The panel that shows the apps and the stream. The other is the companion screen.</string>
+    <string name="settings_native_main_screen_description">Chooses which built-in panel shows the library and streamed game on a dual-screen device. The other panel provides companion controls and information; this is not the external-monitor setting.</string>
     <string name="settings_native_main_screen_automatic">Automatic</string>
     <string name="settings_native_main_screen_swapped">Swapped</string>
-    <string name="settings_native_help_main_screen_automatic">The larger panel is main.</string>
-    <string name="settings_native_help_main_screen_swapped">The smaller panel is main.</string>
+    <string name="settings_native_help_main_screen_automatic">Uses the larger built-in panel for the app library and stream. The other panel is the companion screen. Choose it for the normal dual-screen arrangement.</string>
+    <string name="settings_native_help_main_screen_swapped">Uses the smaller built-in panel for the app library and stream. The larger panel becomes the companion screen. Choose it to reverse the normal dual-screen arrangement.</string>
+    <string name="settings_back_game_bar_title">Back for Game Bar and Task View</string>
+    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. Guide still opens the stream menu.</string>
+    <string name="settings_menu_buttons_guide_only_description">Tap Guide for the stream menu. You can also record a button combination. Back uses the Windows mapping.</string>
+    <string name="settings_section_video">Video quality</string>
+    <string name="settings_section_timing">Timing and decoding</string>
+    <string name="settings_section_network">Network</string>
+    <string name="settings_section_picture">Picture</string>
+    <string name="settings_section_enhancement">Image enhancement</string>
+    <string name="settings_section_refresh">Refresh rate</string>
+    <string name="settings_section_rumble">Rumble</string>
+    <string name="settings_section_motion">Motion sensors</string>
+    <string name="settings_section_mouse">Mouse and touch</string>
+    <string name="settings_section_physical_keyboard">Physical keyboard</string>
+    <string name="settings_section_onscreen_keyboard">On-screen keyboard</string>
+    <string name="settings_section_send_keys">Send keys</string>
+    <string name="settings_section_controllers">Controllers</string>
+    <string name="settings_section_stream_audio">Stream audio</string>
+    <string name="settings_section_clipboard">Clipboard</string>
+    <string name="settings_section_colors">Theme and colors</string>
+    <string name="settings_section_backgrounds">Backgrounds</string>
 </resources>

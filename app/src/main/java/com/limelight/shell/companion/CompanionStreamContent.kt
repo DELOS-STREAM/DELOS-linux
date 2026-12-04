@@ -55,7 +55,7 @@ import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.delay
 
 /** The pages that open over the tiles (what the stream menu opens in popovers). */
-private enum class Sheet { BRIGHTNESS, BITRATE, UPSCALER, MORE, KEYS, COMMANDS, MOUSE }
+private enum class Sheet { BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MORE, KEYS, COMMANDS, MOUSE }
 
 /**
  * The stream's companion: the statistics and the stream menu as touch tiles, or the keyboard ([startTyping], the Keyboard tile).
@@ -143,7 +143,24 @@ private fun StatsBar(state: CompanionState.Stream) {
     }
 }
 
-/** The nine tiles of the stream menu, in the menu's order, three to a row. The last row (More, Disconnect, Quit game) is set apart. */
+/** A tile of the companion's stream page: one of the stream menu bar's circles. */
+internal enum class CompanionTile { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MORE, DISCONNECT, QUIT }
+
+/**
+ * The stream menu's bar (StreamMenuRoot), in its order, three to a row; the last row (Disconnect and Quit game or Rest mode) is set apart.
+ * A PC: Resume, Keyboard, Overlay / Bitrate, Upscaler, Frame generation / More, Disconnect, Quit game. A console takes no keyboard and keeps
+ * its bitrate: Resume, Overlay, Brightness / Upscaler, Frame generation, More / Disconnect, Rest mode ([CompanionTile.QUIT]).
+ */
+internal fun companionTileRows(playStation: Boolean): List<List<CompanionTile>> = if (playStation) listOf(
+    listOf(CompanionTile.RESUME, CompanionTile.OVERLAY, CompanionTile.BRIGHTNESS),
+    listOf(CompanionTile.UPSCALER, CompanionTile.FRAME_GEN, CompanionTile.MORE),
+    listOf(CompanionTile.DISCONNECT, CompanionTile.QUIT),
+) else listOf(
+    listOf(CompanionTile.RESUME, CompanionTile.KEYBOARD, CompanionTile.OVERLAY),
+    listOf(CompanionTile.BITRATE, CompanionTile.UPSCALER, CompanionTile.FRAME_GEN),
+    listOf(CompanionTile.MORE, CompanionTile.DISCONNECT, CompanionTile.QUIT),
+)
+
 @Composable
 private fun Tiles(
     menu: StreamMenuHost,
@@ -154,26 +171,35 @@ private fun Tiles(
     onSheet: (Sheet) -> Unit,
 ) {
     val res = textResources()
-    val status = menu.upscalerStatus
+    val ps = menu.playStation
     val overlay = if (!menu.overlayOn) stringResource(R.string.common_off) else if (menu.overlayCompact) stringResource(R.string.stream_menu_overlay_compact) else stringResource(R.string.common_on)
+    val frameGen = menu.frameGenMultiplier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.px)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Tile(stringResource(R.string.stream_menu_tile_resume), Symbols.RESUME, onResume, Modifier.weight(1f), TileStyle.PRIMARY)
-            Tile(stringResource(R.string.stream_menu_tile_keyboard), Symbols.KEYBOARD, onKeyboard, Modifier.weight(1f))
-            Tile(stringResource(R.string.stream_menu_tile_overlay), Symbols.OVERLAY, { run { menu.toggleOverlay() } }, Modifier.weight(1f), pill = overlay, on = menu.overlayOn)
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Tile(stringResource(R.string.stream_menu_tile_brightness), Symbols.BRIGHTNESS_MEDIUM, { onSheet(Sheet.BRIGHTNESS) }, Modifier.weight(1f))
-            Tile(stringResource(R.string.stream_menu_tile_bitrate), Symbols.NETWORK_CHECK, { onSheet(Sheet.BITRATE) }, Modifier.weight(1f))
-            Tile(
-                stringResource(if (menu.supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
-                Symbols.UPSCALER, { onSheet(Sheet.UPSCALER) }, Modifier.weight(1f), pill = status.pillText(res), on = menu.upscalerRequested,
-            )
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Tile(stringResource(R.string.stream_menu_tile_more), Symbols.MORE_HORIZ, { onSheet(Sheet.MORE) }, Modifier.weight(1f))
-            Tile(stringResource(R.string.stream_menu_tile_disconnect), Symbols.LOGOUT, { run { menu.leave(quit = false) } }, Modifier.weight(1f), TileStyle.DANGER)
-            Tile(stringResource(R.string.stream_menu_tile_quit), Symbols.POWER_SETTINGS_NEW, { run { menu.leave(quit = true) } }, Modifier.weight(1f), TileStyle.DANGER)
+        companionTileRows(ps).forEach { row ->
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                row.forEach { tile ->
+                    val m = Modifier.weight(1f)
+                    when (tile) {
+                        CompanionTile.RESUME -> Tile(stringResource(R.string.stream_menu_tile_resume), Symbols.RESUME, onResume, m, TileStyle.PRIMARY)
+                        CompanionTile.KEYBOARD -> Tile(stringResource(R.string.stream_menu_tile_keyboard), Symbols.KEYBOARD, onKeyboard, m)
+                        CompanionTile.OVERLAY -> Tile(stringResource(R.string.stream_menu_tile_overlay), Symbols.OVERLAY, { run { menu.toggleOverlay() } }, m, pill = overlay, on = menu.overlayOn)
+                        CompanionTile.BRIGHTNESS -> Tile(stringResource(R.string.stream_menu_tile_brightness), Symbols.BRIGHTNESS_MEDIUM, { onSheet(Sheet.BRIGHTNESS) }, m)
+                        CompanionTile.BITRATE -> Tile(stringResource(R.string.stream_menu_tile_bitrate), Symbols.NETWORK_CHECK, { onSheet(Sheet.BITRATE) }, m)
+                        CompanionTile.UPSCALER -> Tile(
+                            stringResource(if (menu.supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
+                            Symbols.UPSCALER, { onSheet(Sheet.UPSCALER) }, m, pill = menu.upscalerStatus.pillText(res), on = menu.upscalerRequested,
+                        )
+                        CompanionTile.FRAME_GEN -> Tile(stringResource(R.string.stream_menu_tile_frame_gen), Symbols.FRAME_GENERATION, { onSheet(Sheet.FRAME_GEN) }, m,
+                            pill = if (frameGen > 1) "$frameGen\u00d7" else stringResource(R.string.common_off), on = frameGen > 1) // l10n-ignore
+                        CompanionTile.MORE -> Tile(stringResource(R.string.stream_menu_tile_more), Symbols.MORE_HORIZ, { onSheet(Sheet.MORE) }, m)
+                        CompanionTile.DISCONNECT -> Tile(stringResource(R.string.stream_menu_tile_disconnect), Symbols.LOGOUT, { run { menu.leave(quit = false) } }, m, TileStyle.DANGER)
+                        CompanionTile.QUIT -> Tile(
+                            stringResource(if (ps) R.string.ps_menu_rest else R.string.stream_menu_tile_quit), if (ps) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW,
+                            { run { menu.leave(quit = true) } }, m, TileStyle.DANGER,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -269,6 +295,7 @@ private fun SheetHost(sheet: Sheet, menu: StreamMenuHost, run: (() -> Unit) -> U
         Sheet.BRIGHTNESS -> SheetFrame(stringResource(R.string.stream_menu_title_brightness), Symbols.BRIGHTNESS_MEDIUM, onClose) { BrightnessPage(menu, run) }
         Sheet.BITRATE -> SheetFrame(stringResource(R.string.stream_menu_title_bitrate), Symbols.NETWORK_CHECK, onClose) { BitratePage(menu, run) }
         Sheet.UPSCALER -> UpscalerSheet(menu, run, onClose)
+        Sheet.FRAME_GEN -> FrameGenSheet(menu, run, onClose)
         Sheet.MORE -> SheetFrame(stringResource(R.string.stream_menu_title_more), Symbols.MORE_HORIZ, onClose) { MorePage(menu, run, onNavigate, onClose) }
         Sheet.KEYS -> SheetFrame(stringResource(R.string.stream_menu_title_keys), Symbols.KEYBOARD_COMMAND_KEY, back) {
             PagedGrid(menu.specialKeys.mapIndexed { i, label -> GridItem(label) { run { menu.sendSpecialKey(i) } } }, Modifier.fills(minHeight = GRID_MIN.px))
@@ -390,19 +417,57 @@ private fun UpscalerSheet(menu: StreamMenuHost, run: (() -> Unit) -> Unit, onClo
     }
 }
 
+/** Frame generation (the stream menu's page): the switch in the header beside Close, the multiplier one row of three. */
+@Composable
+private fun FrameGenSheet(menu: StreamMenuHost, run: (() -> Unit) -> Unit, onClose: () -> Unit) {
+    val available = menu.frameGenAvailable
+    val multiplier = menu.frameGenMultiplier
+    SheetFrame(
+        stringResource(R.string.title_frame_generation), Symbols.DELOS_TIDE, onClose,
+        extra = {
+            CompanionButton(
+                stringResource(R.string.stream_menu_row_enabled) + ": " + stringResource(if (multiplier > 1) R.string.common_on else R.string.common_off),
+                { run { menu.setFrameGenMultiplier(if (multiplier > 1) 1 else menu.frameGenChoice) } }, Modifier.height(MIN_TARGET.px),
+                if (multiplier > 1) ButtonStyle.PRIMARY else ButtonStyle.NORMAL, icon = Symbols.FRAME_GENERATION, enabled = available, textSize = MIN_TEXT,
+            )
+        },
+    ) {
+        Eyebrow(stringResource(R.string.stream_menu_row_multiplier), Modifier.optional(10))
+        val choice = (if (multiplier > 1) multiplier else menu.frameGenChoice).coerceIn(2, 4)
+        Row(Modifier.fillMaxWidth().height(MIN_TARGET.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
+            listOf(R.string.frame_generation_2x, R.string.frame_generation_3x, R.string.frame_generation_4x).forEachIndexed { i, label ->
+                val m = i + 2
+                // While frame generation is off the multiplier only picks what the switch turns on, as on the menu's page
+                CompanionButton(stringResource(label), { run { if (multiplier > 1) menu.setFrameGenMultiplier(m) else menu.setFrameGenChoice(m) } },
+                    Modifier.weight(1f).fillMaxHeight(), selected = m == choice, enabled = available, textSize = MIN_TEXT)
+            }
+        }
+        Filler()
+    }
+}
+
+/** The stream menu's More rows that work by touch: keyboard and mouse tools only for a PC; Brightness on a PC (a console has it as a tile), Create and the microphone on a console. */
 @Composable
 private fun FitScope.MorePage(menu: StreamMenuHost, run: (() -> Unit) -> Unit, onNavigate: (Sheet?) -> Unit, onClose: () -> Unit) {
+    val km = menu.keyboardAndMouse
     val items = buildList {
-        add(GridItem(stringResource(R.string.stream_menu_row_send_keys), Symbols.KEYBOARD_COMMAND_KEY) { onNavigate(Sheet.KEYS) })
-        add(GridItem(stringResource(R.string.stream_menu_row_commands), Symbols.TERMINAL) { onNavigate(Sheet.COMMANDS) })
-        add(GridItem(stringResource(R.string.stream_menu_row_send_clipboard), Symbols.SEND) { run { menu.sendClipboard() }; onClose() })
-        add(GridItem(stringResource(R.string.stream_menu_row_get_clipboard), Symbols.RECEIVE) { run { menu.getClipboard() }; onClose() })
-        add(GridItem(stringResource(R.string.stream_menu_row_task_manager), Symbols.TASK_MANAGER) { run { menu.sendTaskManager() }; onClose() })
+        if (km) {
+            add(GridItem(stringResource(R.string.stream_menu_row_send_keys), Symbols.KEYBOARD_COMMAND_KEY) { onNavigate(Sheet.KEYS) })
+            add(GridItem(stringResource(R.string.stream_menu_row_commands), Symbols.TERMINAL) { onNavigate(Sheet.COMMANDS) })
+            add(GridItem(stringResource(R.string.stream_menu_row_send_clipboard), Symbols.SEND) { run { menu.sendClipboard() }; onClose() })
+            add(GridItem(stringResource(R.string.stream_menu_row_get_clipboard), Symbols.RECEIVE) { run { menu.getClipboard() }; onClose() })
+            add(GridItem(stringResource(R.string.stream_menu_row_task_manager), Symbols.TASK_MANAGER) { run { menu.sendTaskManager() }; onClose() })
+        }
         add(GridItem(stringResource(R.string.stream_menu_row_zoom), Symbols.ZOOM_IN, menu.zoomOn) { run { menu.toggleZoom() } })
-        if (menu.allowChangeMouseMode) add(GridItem(stringResource(R.string.stream_menu_row_mouse_mode), Symbols.MOUSE) { onNavigate(Sheet.MOUSE) })
+        if (menu.allowChangeMouseMode && km) add(GridItem(stringResource(R.string.stream_menu_row_mouse_mode), Symbols.MOUSE) { onNavigate(Sheet.MOUSE) })
         add(GridItem(stringResource(R.string.stream_menu_row_onscreen_controls), Symbols.JOYSTICK, menu.onscreenControlsOn) { run { menu.toggleOnscreenControls() } })
-        add(GridItem(stringResource(R.string.stream_menu_row_android_keyboard), Symbols.ANDROID_KEYBOARD) { run { menu.toggleSystemKeyboard() }; onClose() })
+        if (km) add(GridItem(stringResource(R.string.stream_menu_row_android_keyboard), Symbols.ANDROID_KEYBOARD) { run { menu.toggleSystemKeyboard() }; onClose() })
         add(GridItem(stringResource(R.string.stream_menu_row_touch_sensitivity), Symbols.TOUCH_SENSITIVITY, menu.touchSensitivityOn) { run { menu.toggleTouchSensitivity() } })
+        if (menu.playStation) add(GridItem(stringResource(R.string.ps_menu_create), Symbols.CONSOLE_CREATE) { run { menu.pressCreateButton() }; onClose() })
+        else add(GridItem(stringResource(R.string.stream_menu_row_screen_brightness), Symbols.BRIGHTNESS_MEDIUM) { onNavigate(Sheet.BRIGHTNESS) })
+        if (menu.microphoneAvailable) add(GridItem(stringResource(R.string.stream_menu_row_microphone), Symbols.MICROPHONE, !menu.microphoneMuted) {
+            run { menu.setMicrophoneMuted(!menu.microphoneMuted) }
+        })
     }
     PagedGrid(items, Modifier.fills(minHeight = GRID_MIN.px), maxColumns = 2)
 }

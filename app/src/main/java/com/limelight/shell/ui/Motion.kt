@@ -74,7 +74,7 @@ object Motion {
      */
     const val ROW_FOCUS = 520
 
-    /** For this long after a gliding ring first appears it follows its element exactly (the screen is still entering). */
+    /** At most this long after a gliding ring appears it reads its element's bounds every frame (the screen may still be moving it). */
     const val RING_FOLLOW_MS = 900
 
     /** A popover or menu growing out of its anchor, and shrinking back into it. */
@@ -206,10 +206,31 @@ class EntranceStagger(
     private val created = now()
     private var next = 0
 
-    /** The next place in the entrance, or -1 when this element does not take part in it. */
+    /**
+     * The next place in the entrance, or -1 when this element does not take part in it. A TV has no staggered entrance: rows and
+     * covers stepping in one after another re-recorded the whole screen in every frame of the first second (docs/gui/PERFORMANCE.md)
+     */
     fun take(): Int {
-        if (!enabled || now() - created > lateAfterMs) return -1
+        if (!enabled || TvLook.on || now() - created > lateAfterMs) return -1
         return minOf(next++, cap)
+    }
+}
+
+/**
+ * The live entrance layers around a focus target. A shared ring reads only the layers below its
+ * host: layers above the host already fade both its content and its ring. No second clock or fade.
+ */
+internal class EntranceVisibility(private val progress: () -> Float) {
+    var parent: EntranceVisibility? = null
+
+    fun alphaSince(host: EntranceVisibility?): Float {
+        var alpha = 1f
+        var layer: EntranceVisibility? = this
+        while (layer != null && layer !== host) {
+            alpha *= layer.progress().coerceIn(0f, 1f)
+            layer = layer.parent
+        }
+        return alpha
     }
 }
 

@@ -42,9 +42,9 @@
     <string name="link_test_detail">このネットワークで%1$sから転送できる速度を測定します。1ステップにつき約2秒、最大数百Mbpsのテストトラフィックを流します。%2$sのまま、ほかの通信は止めてください。</string>
     <string name="link_use_action">推奨ビットレートを使用</string>
     <string name="link_use_done_toast">ビットレートを%1$sに設定しました</string>
-    <string name="link_use_detail">ビットレートを%1$sに設定します（%2$s）。Delosがビットレートを自動で変更することはありません。</string>
+    <string name="link_use_detail">ビットレートを%1$sに設定します（%2$s）。 Delos がビットレートを自動で変更することはありません。</string>
 
-    <string name="link_unavailable_newer_delos">このPCで回線テストを行うには、より新しい Delosが必要です。</string>
+    <string name="link_unavailable_newer_delos">このPCで回線テストを行うには、より新しい Delos が必要です。</string>
     <string name="link_unavailable_host_outdated">このPCのVibepolloはまだ回線テストに対応していません。アップデートしてください。</string>
 
     <string name="link_stream_help_dropping">この回線では%1$sでフレームが欠落します。%2$sでスライダーに入力し、適用で送信します。</string>
@@ -61,11 +61,11 @@
     <string name="link_failure_stream_active">PCがストリーミング中です。ストリームを停止してから、もう一度テストしてください。</string>
     <string name="link_failure_denied">PCがテストを許可しませんでした。この端末をもう一度ペアリングしてください。</string>
     <string name="link_failure_udp_blocked">テストデータが届きませんでした。このネットワークでUDPがブロックされている可能性があります。</string>
-    <string name="link_failure_network">DelosがPCに接続できませんでした。</string>
+    <string name="link_failure_network">Delos がPCに接続できませんでした。</string>
     <string name="link_failure_timeout">PCが時間内にテストを完了しませんでした。</string>
     <string name="link_failure_host_error">PCがテストを実行できませんでした。</string>
     <string name="link_failure_invalid_response">PCから使用できないテスト結果が送られてきました。</string>
-    <string name="link_failure_not_connected">Delosはまだ%1$sに接続中です。</string>
+    <string name="link_failure_not_connected">Delos はまだ%1$sに接続中です。</string>
 
     <string name="link_verdict_receiver_suspect">この端末は%1$sの速度では受信できませんでした</string>
     <string name="link_verdict_loss">%2$sでテストパケットの%1$.1f%%が失われました</string>

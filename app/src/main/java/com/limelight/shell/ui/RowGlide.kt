@@ -18,6 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -34,6 +38,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.modifier.modifierLocalConsumer
+import androidx.compose.runtime.mutableStateOf
 import com.limelight.shell.shadowRadius
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -78,6 +84,17 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     private var glideJob: Job? = null
     private var fadeJob: Job? = null
 
+    internal var entrance by mutableStateOf<EntranceVisibility?>(null)
+        private set
+    internal var entranceBoundary by mutableStateOf<EntranceVisibility?>(null)
+    internal val entranceAlpha: Float get() = entrance?.alphaSince(entranceBoundary) ?: 1f
+
+    internal fun entering(key: Any, visibility: EntranceVisibility?) {
+        if (holder == key) entrance = visibility
+    }
+
+    internal fun refresh() { update() }
+
     private var glowClip: Path? = null
     private var glowPaint: android.graphics.Paint? = null
     private var shadowBlur = Float.NaN
@@ -92,9 +109,10 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     }
 
     /** The row [key], now at [coordinates], has the focus: the ring glides to it from where it is, or appears on it. */
-    internal fun focus(key: Any, coordinates: LayoutCoordinates) {
+    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?) {
         // Where the ring is drawn right now, before anything changes
-        val glide = placed && RowGlideMotion.glides(alpha.value, reduced)
+        val glide = placed && RowGlideMotion.glides(alpha.value, reduced) && entranceAlpha == 1f &&
+            (visibility?.alphaSince(entranceBoundary) ?: 1f) == 1f
         val eased = Motion.Glide.transform(progress)
         val l = RowGlideMotion.edge(bounds[0], carry[0], eased)
         val t = RowGlideMotion.edge(bounds[1], carry[1], eased)
@@ -102,6 +120,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         val b = RowGlideMotion.edge(bounds[3], carry[3], eased)
         holder = key
         holderCoordinates = coordinates
+        entrance = visibility
         fadeJob?.cancel()
         glideJob?.cancel()
         val found = update()
@@ -123,7 +142,10 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
             progress = 1f
         }
         tick++
-        fadeJob = scope.launch { alpha.animateTo(1f, tween(120, easing = Motion.Ease)) }
+        fadeJob = scope.launch {
+            if (reduced || entranceAlpha < 1f) alpha.snapTo(1f)
+            else alpha.animateTo(1f, tween(120, easing = Motion.Ease))
+        }
     }
 
     /** The focused row moved (scrolled, resized) or was laid out again: the ring follows. */
@@ -150,6 +172,9 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         if (holder != key) return
         holder = null
         holderCoordinates = null
+        entrance = null
+        placed = false
+        tick++
         glideJob?.cancel()
         fadeJob?.cancel()
         fadeJob = scope.launch { alpha.snapTo(0f) }
@@ -176,15 +201,19 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         return true
     }
 
-    /** Draws the sole tint, glow and ring at the same moving bounds, [focusScale] times the focused row's size. */
+    /**
+     * Draws the plate at the same moving bounds, [focusScale] times the focused row's size: under the rows the glow and the
+     * [fill] (null when a frosted-glass plate carries it, see [RowGlideHost]), over that the [decoration] and the ring ([over]).
+     */
     internal fun draw(
         drawScope: DrawScope, ring: FocusRing?, corner: Float, focusScale: Float,
         colors: DelosColors, stage: StageMetrics, fill: Color?, glow: FocusGlow?,
-        decoration: (DrawScope.(Float) -> Unit)?,
+        decoration: (DrawScope.(Float) -> Unit)?, over: Boolean,
     ) {
         // Reading the tick is what redraws the ring when the row's bounds or the carry change
         if (tick == Int.MIN_VALUE) return
-        val a = alpha.value
+        if (!placed) return
+        val a = alpha.value * entranceAlpha
         if (a <= 0f) return
         val eased = Motion.Glide.transform(progress)
         val l = RowGlideMotion.edge(bounds[0], carry[0], eased)
@@ -198,9 +227,11 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
                 size.width - RowGlideMotion.grownFar(l, r, focusScale), size.height - RowGlideMotion.grownFar(t, b, focusScale),
             ) {
                 val radius = min(stagePx(corner, stage), this.size.minDimension / 2f)
-                if (glow != null) drawGlow(glow, radius, a, colors, stage, focusScale)
-                // Draw-only tint: no row-local blur layer can linger after focus moves.
-                if (fill != null) drawRoundRect(fill.copy(alpha = fill.alpha * a), cornerRadius = CornerRadius(radius))
+                if (!over) {
+                    if (glow != null) drawGlow(glow, radius, a, colors, stage, focusScale)
+                    if (fill != null) drawRoundRect(fill.copy(alpha = fill.alpha * a), cornerRadius = CornerRadius(radius))
+                    return@inset
+                }
                 decoration?.invoke(this, a)
                 if (ring != null) {
                     val width = stagePx(ring.width, stage)
@@ -215,8 +246,28 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         }
     }
 
+    /** The plate's current rectangle in the host and its visibility, for the frosted-glass plate; null while hidden. */
+    internal fun plate(focusScale: Float): Pair<androidx.compose.ui.geometry.Rect, Float>? {
+        if (tick == Int.MIN_VALUE) return null
+        if (!placed) return null
+        val a = alpha.value * entranceAlpha
+        if (a <= 0f) return null
+        val eased = Motion.Glide.transform(progress)
+        val l = RowGlideMotion.edge(bounds[0], carry[0], eased)
+        val t = RowGlideMotion.edge(bounds[1], carry[1], eased)
+        val r = RowGlideMotion.edge(bounds[2], carry[2], eased)
+        val b = RowGlideMotion.edge(bounds[3], carry[3], eased)
+        if (r - l <= 0f || b - t <= 0f) return null
+        val rect = androidx.compose.ui.geometry.Rect(
+            RowGlideMotion.grownNear(l, r, focusScale), RowGlideMotion.grownNear(t, b, focusScale),
+            RowGlideMotion.grownFar(l, r, focusScale), RowGlideMotion.grownFar(t, b, focusScale),
+        )
+        return rect to a
+    }
+
     /** The existing CSS-style shadow, clipped outside the plate so its translucent tint is not darkened. */
     private fun DrawScope.drawGlow(glow: FocusGlow, radius: Float, alpha: Float, colors: DelosColors, stage: StageMetrics, focusScale: Float) {
+        if (TvLook.on) return
         val paint = glowPaint ?: android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.BLACK
             glowPaint = this
@@ -277,13 +328,46 @@ fun RowGlideHost(
     val scope = rememberCoroutineScope()
     val state = remember { RowGlide(scope) }
     SideEffect { state.reduced = reduced }
+    LaunchedEffect(state.entrance) {
+        // Entrance translation changes a graphics layer, not layout. Follow the row on every frame.
+        while (state.entranceAlpha < 1f) {
+            withFrameNanos { }
+            state.refresh()
+        }
+    }
+    // Frosted glass under the focused row (owner, 2026-11-23): the plate's tint blurs the background behind it, like the top
+    // bar, wherever the shell's background is there to blur; inside an overlay (no backdrop source) the tint is drawn as before.
+    // The glass is a child placed at the plate's moving rectangle; the glow under it and the ring over it stay drawn.
+    val glassy = fill != null && LocalBackdropHaze.current != null
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { corner.px.toPx() }
     CompositionLocalProvider(LocalRowGlide provides state) {
         Box(
             modifier
+                .modifierLocalConsumer { state.entranceBoundary = ModifierLocalEntrance.current }
                 .onGloballyPositioned { state.attach(it) }
-                .drawBehind { state.draw(this, ring, corner, focusScale, colors, stage, fill, glow, decoration) },
-            content = { content() },
-        )
+                .drawBehind { state.draw(this, ring, corner, focusScale, colors, stage, if (glassy) null else fill, glow, decoration, over = false) },
+        ) {
+            if (glassy && fill != null) Box(
+                Modifier.matchParentSize().layout { measurable, constraints ->
+                    val plate = state.plate(focusScale)
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        if (plate != null) {
+                            val (rect, alpha) = plate
+                            val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(
+                                rect.width.roundToInt().coerceAtLeast(1), rect.height.roundToInt().coerceAtLeast(1)))
+                            placeable.placeWithLayer(rect.left.roundToInt(), rect.top.roundToInt()) { this.alpha = alpha }
+                        }
+                    }
+                },
+            ) {
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.foundation.shape.CornerSize(radius))
+                Box(Modifier.fillMaxSize().clip(shape).glass(fill))
+            }
+            Box(Modifier.matchParentSize().drawBehind {
+                state.draw(this, ring, corner, focusScale, colors, stage, null, null, decoration, over = true)
+            })
+            content()
+        }
     }
 }
 
@@ -296,11 +380,15 @@ fun Modifier.rowGlideTarget(focused: Boolean): Modifier {
     val ring = LocalRowGlide.current ?: return this
     val key = remember { Any() }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val entrance = remember { arrayOfNulls<EntranceVisibility>(1) }
     LaunchedEffect(focused) {
-        if (focused) coordinates[0]?.let { ring.focus(key, it) } else ring.blur(key)
+        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0]) } else ring.blur(key)
     }
     DisposableEffect(ring) { onDispose { ring.release(key) } }
-    return onGloballyPositioned {
+    return modifierLocalConsumer {
+        entrance[0] = ModifierLocalEntrance.current
+        ring.entering(key, entrance[0])
+    }.onGloballyPositioned {
         coordinates[0] = it
         if (focused) ring.moved(key, it)
     }

@@ -81,7 +81,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The per-game settings (docs/PER_APP_SETTINGS.md): a slim hero banner with the game's name, the number of its custom settings
- * and Reset all; the Stream / Display tabs centred under it like the global settings; the shared rows and gliding plate; and the
+ * and Reset all; the Stream / Display / Audio / Controls tabs centred under it like the global settings, with their sections and
+ * rows in the same order ([GameSettingsStore.rowKeys]); the shared rows and gliding plate; and the
  * description panel of the global settings. A setting this game overrides is marked on its row ([RowOverride]) and resets with X
  * (or its touch button).
  */
@@ -111,12 +112,19 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
     var caps by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
     LaunchedEffect(activity) {
-        if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
+        if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val keys = if (tab == 0) GameSettingsStore.STREAM_KEYS else GameSettingsStore.DISPLAY_KEYS
-    val rows = keys.mapNotNull { key -> profiles.catalog.all.firstOrNull { it.key == key } }
-        .filter { it.key !in (caps?.hidden ?: emptySet()) }
+    // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
+    val touchscreen = remember(activity) { activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN) != false }
+    val pyroWave = values["video_format"] == "pyrowave"
+    val rows = remember(tab, caps, res, touchscreen, pyroWave) {
+        // PyroWave color detail shows only with the PyroWave codec, as in Settings
+        gameSettingRows(res, profiles.catalog, GameSettingsStore.TABS[tab], caps?.hidden ?: emptySet(), touchscreen)
+            .filter { it.key != "list_pyrowave_chroma" || pyroWave }
+    }
+    // Text rows (custom resolution, refresh rate, bitrate) open the global settings' dialog, writing this game's values
+    val act = settingsActions(profiles, stream)
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
     // Focus on the Reset all pill (above the list): the panel then shows the game, not the row last focused
     var onBanner by remember { mutableStateOf(false) }
@@ -130,9 +138,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         base.registerOnSharedPreferenceChangeListener(listener)
         onDispose { base.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val custom = remember(game, overrideVersion) { game.overrides().keys }
-    val streamCustom = customCount(custom, GameSettingsStore.STREAM_KEYS)
-    val displayCustom = customCount(custom, GameSettingsStore.DISPLAY_KEYS)
+    val custom = remember(game, overrideVersion) { game.customRows() }
+    val tabCustom = customCounts(custom)
     val transfer = rememberFocusTransfer()
     val window = LocalWindowInfo.current
     val scroll = remember(tab) { ScrollState(0) }
@@ -148,7 +155,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     }
     DisposableEffect(shell, tab) {
         val handler: (Int) -> Unit = { dir ->
-            changeTab(Math.floorMod(tab + dir, 2))
+            changeTab(Math.floorMod(tab + dir, GameSettingsStore.TABS.size))
             feedback.play(Cue.MOVE)
         }
         shell.onShoulder = handler
@@ -198,7 +205,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val art = appArt(screen.pc, screen.app)
     val linkNote = guidance?.help(res, System.currentTimeMillis(), currentTransport(LocalContext.current))?.let { res.getString(R.string.settings_game_link_note, it) }
     val detail = focused?.let {
-        SettingsHelp.details(res, it, values, caps?.choices(res, it, values) ?: it.choices) +
+        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices) +
             if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
     }
     val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()
@@ -214,7 +221,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         body = helpBody,
         short = helpShort(focused?.description, helpBody, helpTitle),
         section = res.getString(R.string.companion_screen_game_settings),
-        source = gameSettingsSource(res, focused, focused?.key in custom, touch, currentLabel, profileLabel, streamCustom, displayCustom),
+        source = gameSettingsSource(res, focused, focused?.key in custom, touch, currentLabel, profileLabel, tabCustom),
         impact = focused?.let { impact(it.key, values) },
         savedNote = true,
     )
@@ -247,13 +254,14 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         }
     val tabs: @Composable () -> Unit = {
         ShoulderLabel("L1")
-        TabPill(Symbols.CAST, SettingsTab.STREAM.label(res), tab == 0, Modifier.padding(horizontal = 5.px), streamCustom, collapse = compact) { changeTab(0) }
-        TabPill(Symbols.MONITOR, SettingsTab.DISPLAY.label(res), tab == 1, Modifier.padding(horizontal = 5.px), displayCustom, collapse = compact) { changeTab(1) }
+        GameSettingsStore.TABS.forEachIndexed { i, next ->
+            TabPill(next.icon, next.label(res), tab == i, Modifier.padding(horizontal = 5.px), tabCustom[i], collapse = compact) { changeTab(i) }
+        }
         ShoulderLabel("R1")
     }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer)
-        GameBanner(art, heroImage ?: coverImage ?: boxImage, appearance.heroBlur)
+        GameBanner(art, heroImage ?: coverImage ?: boxImage, com.limelight.shell.ui.heroBlur(appearance.heroBlur))
         if (compact) {
             // The eyebrow and the game's name, the tabs (centred on the stage while the name leaves them the room, else flush against the
             // circle) and Reset all, which is flush with the content's right edge like the global settings' search
@@ -292,7 +300,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                         modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(scroll)
                             .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
+                        // The global settings' section headings, over the first row of each section
+                        var previous = ""
                         rows.forEach { spec ->
+                            if (spec.section != previous) {
+                                key("section-${spec.section}") { SectionHeading(spec.section) }
+                                previous = spec.section
+                            }
                             key(spec.key) {
                                 val current = values[spec.key] ?: spec.default
                                 val choices = if (spec.kind == SettingKind.CHOICE) caps?.choices(res, spec, values) ?: spec.choices else spec.choices
@@ -303,7 +317,9 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                     }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },
                                         onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
                                     SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min,
-                                        spec.min, spec.max, spec.step, spec.unit, spec.divisor) { stream.write(spec, it) }
+                                        spec.min, spec.max, spec.step, spec.unit, spec.divisor,
+                                        minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null) { stream.write(spec, it) }
+                                    SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
                                     else -> RowValue.Info(current?.toString().orEmpty())
                                 }
                                 val isCustom = spec.key in custom
@@ -320,7 +336,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                     description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom },
                                     override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
                                     enabled = enabled, contextMenu = menu,
-                                    impact = impact(spec.key, values),
+                                    impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
+                                    subtitle = settingSubtitle(res, spec.key),
                                     onFocused = { focusedKey = spec.key },
                                     popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
                             }
@@ -335,7 +352,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 .width(520.px).fillMaxHeight(),
             game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
             currentLabel = currentLabel, profileLabel = profileLabel,
-            detail = detail, streamCustom = streamCustom, displayCustom = displayCustom,
+            detail = detail, tabCustom = tabCustom,
             showImpactLegend = focused != null && impact(focused.key, values) != null,
         )
     }
@@ -496,14 +513,14 @@ private fun CompactGameHeader(pc: String, game: String, y: Float, height: Float,
 @Composable
 internal fun GameSettingsPanel(
     modifier: Modifier, game: String, focused: SettingSpec?, isCustom: Boolean, touch: Boolean,
-    currentLabel: String?, profileLabel: String?, detail: String?, streamCustom: Int, displayCustom: Int,
+    currentLabel: String?, profileLabel: String?, detail: String?, tabCustom: List<Int>,
     showImpactLegend: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
     val source: @Composable () -> Unit = {
-        SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, streamCustom, displayCustom))
+        SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, tabCustom))
     }
     val help: @Composable () -> Unit = {
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
@@ -540,14 +557,14 @@ internal fun GameSettingsPanel(
 
 /**
  * What the source box says (the panel's and the companion screen's): where the focused value comes from (custom for this game, with the
- * profile's value and how to reset it, or the profile's), or with nothing focused how many settings this game customises. The value is the
- * [HelpSource.strong] part, set in bold.
+ * profile's value and how to reset it, or the profile's), or with nothing focused how many settings this game customises ([tabCustom]:
+ * per tab, [customCounts]). The value is the [HelpSource.strong] part, set in bold.
  */
 internal fun gameSettingsSource(
     res: android.content.res.Resources, focused: SettingSpec?, isCustom: Boolean, touch: Boolean,
-    currentLabel: String?, profileLabel: String?, streamCustom: Int, displayCustom: Int,
+    currentLabel: String?, profileLabel: String?, tabCustom: List<Int>,
 ): HelpSource {
-    val total = streamCustom + displayCustom
+    val total = tabCustom.sum()
     // The string is formatted around a marker that the value then replaces; %2$s is the name of the X button (the touch sentence has no second argument)
     val marker = "\u0001"
     val xButton = StreamMenuSettings.buttonName(res, android.view.KeyEvent.KEYCODE_BUTTON_X)
@@ -555,7 +572,7 @@ internal fun gameSettingsSource(
         helpSource(custom, icon, title, res.getString(id, marker, xButton), marker, value)
     return when {
         focused == null -> helpSource(total > 0, if (total > 0) Symbols.TUNE else Symbols.CHECK_CIRCLE, customSettingsLabel(res, total),
-            customSummary(res, streamCustom, displayCustom), "", "")
+            customSummary(res, tabCustom), "", "")
         isCustom -> sentence(if (touch) R.string.settings_game_profile_value_touch else R.string.settings_game_profile_value_button,
             profileLabel.orEmpty(), true, Symbols.TUNE, res.getString(R.string.settings_game_custom_title))
         else -> sentence(R.string.settings_game_currently, currentLabel.orEmpty(), false, Symbols.ACCOUNT_CIRCLE, res.getString(R.string.settings_game_from_profile))

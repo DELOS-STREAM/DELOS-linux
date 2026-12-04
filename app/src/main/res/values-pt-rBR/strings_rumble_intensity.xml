@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">Háptico</string>
+    <string name="help_list_rumble_feel_haptic">Realça a vibração fraca e mantém nítidos os toques curtos, como um DualSense.</string>
+    <string name="title_controller_rumble_intensity">Força da vibração do controle</string>
+    <string name="help_controller_rumble_intensity">Ajusta a vibração do controle e dos gatilhos depois de “Sensação da vibração”. 100%% é a força original; 0%% desativa. Não altera a vibração do dispositivo.</string>
+    <string name="stream_help_controller_rumble_intensity">Ajusta a vibração do controle na hora e salva; 100%% é a força original.</string>
+</resources>

@@ -57,6 +57,7 @@ object DiagnosticReports {
         generated: String,
         sections: List<Pair<String, String>> = emptyList(),
         tailLines: Int? = null,
+        onProgress: ((Float) -> Unit)? = null,
     ): DiagnosticReport {
         val log = lines(rawLog).let { all -> if (tailLines != null) all.takeLast(tailLines) else all }
         val text = buildString {
@@ -75,7 +76,7 @@ object DiagnosticReports {
             appendLine("${DiagnosticReport.LOG_HEADING} (${log.size} lines, oldest first) ==")
             log.forEach { appendLine(it) }
         }
-        return DiagnosticReport(scrubber.scrub(text), log.size)
+        return DiagnosticReport(scrubber.scrub(text, onProgress), log.size)
     }
 
     /** The device block and the newest [tailLines] log lines: small enough to paste into an issue by hand. */

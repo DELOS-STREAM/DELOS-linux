@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
@@ -164,16 +165,16 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
         val parts = if (fit == PlaytimeFit.SHORT) texts.short else texts.full
         Column(Modifier.height(height), verticalArrangement = Arrangement.Center) {
             Eyebrow(texts.eyebrowTime, colors.accent)
-            Row(Modifier.height((VALUE_LINE * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
+            Row(Modifier.height((StatLines.value * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 BasicText(
                     parts.number, Modifier.alignByBaseline(),
                     style = valueStyle(colors.text, 30, FontWeight.Bold),
-                    maxLines = 1, softWrap = false,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
                 )
                 BasicText(
                     parts.unit, Modifier.alignByBaseline(),
                     style = valueStyle(colors.text2, 20, FontWeight.SemiBold),
-                    maxLines = 1, softWrap = false,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
                 )
             }
         }
@@ -181,16 +182,31 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
             StatDivider()
             Column(Modifier.height(height), verticalArrangement = Arrangement.Center) {
                 Eyebrow(texts.eyebrowLast, colors.text3)
-                Box(Modifier.height((VALUE_LINE * scale).px), contentAlignment = Alignment.CenterStart) {
-                    BasicText(texts.last, style = valueStyle(colors.text2, 23, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                Box(Modifier.height((StatLines.value * scale).px), contentAlignment = Alignment.CenterStart) {
+                    BasicText(texts.last, style = valueStyle(colors.text2, 23, FontWeight.SemiBold), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 }
             }
         }
     }
 }
 
-private const val EYEBROW_LINE = 14f
-internal const val VALUE_LINE = 30f
+/**
+ * The line heights of the stat block (an eyebrow line over a value line) and its divider. Korean, Japanese and Chinese glyphs are taller
+ * than the Latin ones the lines were made for: in those languages the lines are taller, so nothing is cut off (issue #164), and the
+ * divider grows with them. [tall] follows the app language ([Shell] sets it).
+ */
+internal object StatLines {
+    @Volatile var tall = false
+    val eyebrow: Float get() = if (tall) 19f else 14f
+    val value: Float get() = if (tall) 39f else 30f
+    /** The block's height at interface scale 1 (HomeCompact.INFO_ROW_HEIGHT in the Latin languages). */
+    val row: Float get() = eyebrow + value
+    val bar: Float get() = if (tall) 50f else 38f
+
+    /** Whether [language] (ISO 639) writes in a script with the taller glyphs. */
+    fun isTall(language: String): Boolean = language in TALL
+    private val TALL = setOf("ko", "ja", "zh")
+}
 
 /** The small caps label over a stat; [shadow] is the block's own over the art (none on a card, the side menu's). */
 @Composable
@@ -199,17 +215,17 @@ internal fun Eyebrow(text: String, color: Color, shadow: Shadow? = TEXT_SHADOW) 
         text,
         style = TextStyle(
             color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = shadow,
-            lineHeight = EYEBROW_LINE.tpx, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            lineHeight = StatLines.eyebrow.tpx, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         ),
         modifier = Modifier.padding(end = (EYEBROW_TRAIL * LocalStage.current.textScale).px),
-        maxLines = 1, softWrap = false,
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
     )
 }
 
 @Composable
 internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Shadow? = TEXT_SHADOW) = TextStyle(
     color = color, fontFamily = Figtree, fontWeight = weight, fontSize = size.tpx, fontFeatureSettings = "tnum", shadow = shadow,
-    lineHeight = VALUE_LINE.tpx,
+    lineHeight = StatLines.value.tpx,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
@@ -217,7 +233,7 @@ internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Sha
 private val TEXT_SHADOW = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 8f)
 
 /**
- * The thin bar between the block's two columns: 2 px wide, [BAR_HEIGHT] x scale high, the accent at 70 % in the middle and fading to
+ * The thin bar between the block's two columns: 2 px wide, [StatLines.bar] x scale high, the accent at 70 % in the middle and fading to
  * transparent over [BAR_FADE] of its length at the top and at the bottom. It is centred on the block's content by its row.
  */
 @Composable
@@ -225,10 +241,9 @@ internal fun StatDivider() {
     val scale = LocalStage.current.textScale
     val solid = LocalDelosColors.current.accent.copy(alpha = .7f)
     val brush = Brush.verticalGradient(0f to Color.Transparent, BAR_FADE to solid, 1f - BAR_FADE to solid, 1f to Color.Transparent)
-    Box(Modifier.width(2.px).height((BAR_HEIGHT * scale).px).clip(CircleShape).background(brush))
+    Box(Modifier.width(2.px).height((StatLines.bar * scale).px).clip(CircleShape).background(brush))
 }
 
-private const val BAR_HEIGHT = 38f
 private const val BAR_FADE = .22f
 
 /** The air between the block's columns and their divider. */

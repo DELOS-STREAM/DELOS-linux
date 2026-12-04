@@ -2,8 +2,9 @@
 
 ## Policy
 
-Delos follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). A version is `MAJOR.MINOR.PATCH`,
-three non-negative integers without leading zeros (rule 2).
+Delos uses the `MAJOR.MINOR.PATCH` form of [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): three non-negative
+integers without leading zeros (rule 2). Which number increases follows the owner's rule below (2026-12-01), which supersedes
+SemVer's rules 6 and 7 for features: MINOR is kept for the big releases, so the version does not race to `1.205.0`.
 
 | # | Rule | SemVer rule |
 |---|---|---|
@@ -11,8 +12,8 @@ three non-negative integers without leading zeros (rule 2).
 | 2 | A released version is never modified. A correction is a new version. | 3 |
 | 3 | `0.y.z` is initial development: anything may change and the public API is not stable. | 4 |
 | 4 | `1.0.0` is the first public release and defines the public API. | 5 |
-| 5 | PATCH increases when a release holds only backward-compatible bug fixes. | 6 |
-| 6 | MINOR increases when a release adds backward-compatible functionality or marks a part of the public API as deprecated. PATCH returns to 0. | 7 |
+| 5 | PATCH increases for bug fixes **and smaller improvements and features** (owner, 2026-12-01): the work of days, such as a new setting, a reworked help text or new button hints. | 6 (widened) |
+| 6 | MINOR increases only for a big feature or a larger set of features that took a long time (weeks), such as a TV pass or a new streaming capability. PATCH returns to 0. | 7 (narrowed) |
 | 7 | MAJOR increases when a release changes the public API incompatibly. MINOR and PATCH return to 0. | 8 |
 | 8 | A version bump is a release decision: it happens only when the owner announces a release. No release is being made now. | Owner rule |
 
@@ -46,14 +47,14 @@ minimum above it. A minimum for Apollo and Sunshine is written here when a test 
 | Change in a release | Number | Commit mark ([ENGINEERING_RULES.md](ENGINEERING_RULES.md#9-commit-messages-and-branch-names)) | Changelog section |
 |---|---|---|---|
 | An incompatible change of the public API | MAJOR | `!` after the type or scope, or a `BREAKING CHANGE:` footer | Changed or Removed, with the word "Breaking" |
-| New backward-compatible functionality | MINOR | `feat` | Added, or Changed for existing functionality |
+| A big feature or set of features that took a long time | MINOR | `feat` | Added, or Changed for existing functionality |
 | A part of the public API is deprecated | MINOR | `feat` or `refactor`, said in the body | Deprecated |
-| Backward-compatible bug fixes only | PATCH | `fix` | Fixed, or Security for a vulnerability |
+| Smaller features and improvements | PATCH | `feat` | Added, or Changed |
+| Bug fixes | PATCH | `fix` | Fixed, or Security for a vulnerability |
 | No change of behavior (`docs`, `test`, `refactor`, `build`, `ci`, `chore`, `style`) | none by itself | the type | none, unless users can see it |
 
-The highest number of all commits since the last release decides. The types state the smallest increase; the owner
-may choose a larger one (rule 7 allows MINOR for substantial improvements of private code). While the version is
-`0.y.z`, a breaking change increases MINOR and is still marked with `!`.
+The commits since the last release decide together: `feat` alone does not make a MINOR release; the owner decides whether the
+release is big (MINOR) or not (PATCH). While the version is `0.y.z`, a breaking change increases MINOR and is still marked with `!`.
 
 ## Pre-release versions and build metadata
 
@@ -61,7 +62,7 @@ Not exercised: no pre-release and no build with metadata was made yet.
 
 | # | Rule | SemVer rule |
 |---|---|---|
-| 1 | A pre-release is `X.Y.Z-<identifiers>`, for example `1.0.0-rc.1`. Delos uses `rc.N` with N from 1. Identifiers hold only `0-9A-Za-z-`, are not empty, and numeric ones have no leading zero. | 9 |
+| 1 | A pre-release is `X.Y.Z-<identifiers>`, for example `1.0.0-rc.1`. Delos uses two kinds, N from 1: `rc.N`, a release candidate that only checks that the release build passes and is not announced, and `beta.N`, a test build for testers, announced in the Discord `#beta-testing` channel (owner, 2026-11-30). Identifiers hold only `0-9A-Za-z-`, are not empty, and numeric ones have no leading zero. | 9 |
 | 2 | A pre-release precedes its normal version: `1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`. It may not meet the compatibility promise of its normal version. | 9, 11 |
 | 3 | Build metadata is `+<identifiers>` after the version, for example `1.0.0+g912bc0d`. It is ignored for precedence. Delos release builds carry none. | 10 |
 | 4 | `versionName` is the complete SemVer string, with the pre-release part and the build metadata when present. | |
@@ -146,7 +147,7 @@ Every line holds before the tag of a release is pushed. The rules behind it: [EN
 |---|---|---|
 | 1 | The changelog section is complete. | Read `git log vPREVIOUS..HEAD --no-merges --format=%s` line by line against the new `## [X.Y.Z]` section: nothing a user can see is missing, and the new number is the one "Which number increases" gives for the `feat`, `fix` and `!` commits of the range. |
 | 2 | Every statement of a benefit is backed. | Each line of the section, of `README.md` and of the release text that says faster, smoother, sharper, lower latency or "works with" has its evidence in `docs/` (device, Android version, host, date, number or observation) or says "not tested". |
-| 3 | The "Not verified on real hardware yet" paragraph at the top of `CHANGELOG.md` is current. | It names every feature without a device test, the test device and the tested host. It is pasted under the changelog section on the release page. |
+| 3 | [NOT_VERIFIED.md](NOT_VERIFIED.md) is current (owner, 2026-11-30: not in the changelog). | It names every feature without a device test, the test devices and the tested host. The release page links to it under the changelog section. |
 | 4 | In-app texts of untested features say so. | Read the help texts of those features in `app/src/main/res/values/strings*.xml`. |
 | 5 | Comparisons with other apps are re-checked. | Repeat the check, update its date in the text. |
 | 6 | Public links work. | `python3 tools/docs/check_links.py`; open every external link of `README.md`. The website must show the Delos site, not a hosting placeholder. |
@@ -155,7 +156,7 @@ Every line holds before the tag of a release is pushed. The rules behind it: [EN
 | 9 | The release APKs are the real thing. | Built with `DELOS_METADATA_URL` and `DELOS_REPORTS_URL` set, signed with the release key by `sh tools/release/sign-apk.sh <version>` (it writes `~/Releases/Delos-<version>/delos-<version>-<abi>.apk` and `SHA256SUMS.txt` and refuses a key whose fingerprint is not the recorded one; its test is `sh tools/release/test-sign-apk.sh`), never installed on the test device by adb: the changes are checked in the debug build before the release, and after publishing the owner installs the release through the in-app update of the public version (download, checksum, Android's prompt, data kept), then checks pairing, the library and a stream. A file with the SHA-256 of each APK is attached to the release. |
 | 10 | Bundled libraries are current. | Compare the versions of OpenSSL, Opus and the `moonlight-common-c` pin in [THIRD_PARTY.md](THIRD_PARTY.md) with their upstreams (`git ls-remote --tags`); record what is behind and why. |
 | 11 | Issues are tidy. | `gh issue list --search "is:open no:milestone"` and `--search "is:open no:label"` are empty; the milestone of the release is closed. |
-| 12 | CI runs for the release. | The commit that gets the tag has no `[skip ci]` line. Pushing the tag `vX.Y.Z` starts the Build workflow; the release is published only after that run is green. This applies to every public release, starting with 1.0.0. The workflow has no manual start. A tag cannot be moved or deleted: when the run fails, the fix is released under the next PATCH number. A release candidate tag (`vX.Y.Z-rc.N`) runs the same workflow first, for bigger releases only: a MINOR or MAJOR release, new features, library or build-tool updates, native changes. A PATCH release with small fixes that is green locally is tagged `vX.Y.Z` directly, so CI runs once; if that run fails, the fix is released as the next PATCH. |
+| 12 | CI runs for the release. | The commit that gets the tag has no `[skip ci]` line. Pushing the tag `vX.Y.Z` starts the Build workflow; the release is published only after that run is green. This applies to every public release, starting with 1.0.0. The workflow has no manual start. A tag cannot be moved or deleted: when the run fails, the fix is released under the next PATCH number. A release candidate tag (`vX.Y.Z-rc.N`) runs the same workflow first, for bigger releases only: a MINOR or MAJOR release, library or build-tool updates, native changes. A PATCH release (fixes and smaller features) that is green locally is tagged `vX.Y.Z` directly, so CI runs once; if that run fails, the fix is released as the next PATCH. |
 | 12 | The release text is the complete changelog section. | Step 5 of "Adding a new version" above. |
 | 13 | The release assets follow the contract. | [Release assets](#release-assets): both APKs and `SHA256SUMS.txt` are attached, each APK has its line, and `sha256sum -c SHA256SUMS.txt` passes in the download folder. |
 

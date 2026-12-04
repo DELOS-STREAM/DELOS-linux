@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Vstup</string>
+    <string name="stream_menu_section_controller">Ovladač</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Konzole</string>
     <!-- The in-stream menu: dock tiles, popover pages and rows, bitrate messages -->
     <string name="stream_menu_hint_select">Vybrat</string>
     <string name="stream_menu_hint_back">Zpět</string>
@@ -73,7 +77,6 @@
 
     <!-- Help line of the Touchscreen mode row -->
     <string name="stream_menu_mouse_applies_saved">Platí hned a ukládá se.</string>
-    <string name="stream_menu_mouse_applies_stream">Platí hned; jen pro tento stream.</string>
 
     <!-- Bitrate page -->
     <string name="stream_menu_bitrate_fill">Doplnit</string>
@@ -172,7 +175,7 @@
     <string name="stream_result_start_title">Stream se nepodařilo spustit</string>
     <string name="stream_result_lost_title">Spojení ztraceno</string>
     <string name="stream_result_closed_title">PC ukončilo stream</string>
-    <string name="stream_result_host_closed">PC ukončilo stream</string>
+    <string name="stream_result_host_closed">Stream ukončilo zařízení %1$s</string>
     <string name="stream_result_blocked_hint">Aktuální síťové připojení tvého zařízení blokuje aplikaci Delos. Streamování přes internet nemusí na této síti fungovat.</string>
     <string name="stream_result_ports_hint">Zkontroluj firewall a pravidla přesměrování portů pro port(y):</string>
     <string name="stream_result_failed_stage">Nepodařilo se spustit %1$s (chyba %2$d)</string>
@@ -200,4 +203,6 @@
     <string name="stream_result_offline_details">PC je offline</string>
     <string name="stream_result_unpaired">%1$s není spárováno s tímto zařízením.</string>
     <string name="stream_result_unpaired_details">PC není spárováno</string>
+    <string name="stream_menu_screenshot">Snímek obrazovky</string>
+    <string name="stream_menu_screenshot_saved">Uloženo</string>
 </resources>

@@ -53,7 +53,7 @@ class AppearanceDefaultsTest {
     fun aProfileMadeOnAnAndroidTvStartsWithTheLighterLook() {
         val prefs = freshProfile()
         AppearanceStore.applyTvDefaults(prefs)
-        assertEquals(firstRun.copy(background = BackgroundKind.STILL, heroBlur = 0, reducedMotion = true), AppearanceStore { prefs }.appearance.value)
+        assertEquals(firstRun.copy(background = BackgroundKind.STILL, reducedMotion = true), AppearanceStore { prefs }.appearance.value)
     }
 
     @Test

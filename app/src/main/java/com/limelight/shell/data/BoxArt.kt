@@ -35,12 +35,13 @@ class BoxArtCache(context: Context, private val uniqueId: () -> String?) {
 
     fun cached(pc: Pc, app: App): ImageBitmap? = memory.get(key(pc, app))
 
-    suspend fun load(pc: Pc, app: App): ImageBitmap? = withContext(Dispatchers.IO) {
+    suspend fun load(pc: Pc, app: App): ImageBitmap? {
         val key = key(pc, app)
-        memory.get(key)?.let { return@withContext it }
+        memory.get(key)?.let { return it }
         val file = CacheHelper.openPath(false, this@BoxArtCache.app.cacheDir, "boxart", pc.uuid, "${app.id}.png")
-        val image = decode(file) ?: download(pc, app, file)
-        image?.also { memory.put(key, it) }
+        val image = withContext(ArtDecode.dispatcher) { decode(file) }
+            ?: withContext(Dispatchers.IO) { download(pc, app, file) }?.let { withContext(ArtDecode.dispatcher) { decode(file) } }
+        return image?.also { memory.put(key, it) }
     }
 
     private fun decode(file: File): ImageBitmap? {
@@ -48,7 +49,8 @@ class BoxArtCache(context: Context, private val uniqueId: () -> String?) {
         return runCatching { BitmapFactory.decodeFile(file.path)?.also { it.prepareToDraw() }?.asImageBitmap() }.getOrNull()
     }
 
-    private suspend fun download(pc: Pc, app: App, file: File): ImageBitmap? = network.withPermit {
+    /** Fetches the box art into [file]; true when it was written. */
+    private suspend fun download(pc: Pc, app: App, file: File): Boolean? = network.withPermit {
         val id = uniqueId() ?: return@withPermit null
         try {
             val http = NvHTTP(
@@ -60,7 +62,7 @@ class BoxArtCache(context: Context, private val uniqueId: () -> String?) {
                     CacheHelper.writeInputStreamToOutputStream(input, out, MAX_FILE_BYTES)
                 }
             }
-            decode(file)
+            true
         } catch (e: Exception) {
             LimeLog.info("New UI: no box art for ${app.name}: $e") // l10n-ignore
             file.delete()

@@ -44,12 +44,15 @@
     <string name="settings_option_clock_24">24 小时制</string>
 
     <string name="settings_resolution_native">原生（%1$s）</string>
+    <string name="settings_aspect_native">设备原生（%1$s）</string>
+    <string name="settings_aspect_native_plain">设备原生</string>
     <string name="settings_resolution_native_portrait">原生竖屏（%1$s）</string>
     <string name="settings_resolution_native_fullscreen">原生全屏（%1$s）</string>
     <string name="settings_resolution_native_fullscreen_portrait">原生全屏竖屏（%1$s）</string>
     <string name="settings_resolution_custom">自定义（%1$s）</string>
     <string name="settings_fps_native">原生（%1$d FPS）</string>
     <string name="settings_fps_custom">自定义（%1$s FPS）</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">自定义</string>
     <string name="settings_layout_number">布局 %1$d</string>
     <string name="settings_choice_unavailable">%1$s（不可用）</string>

@@ -1,6 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.shell.ui.Motion
+import com.limelight.shell.ui.EaseSpring
 
 /**
  * What is particular to the stream menu's motion: the delays and durations of the dock's entrance and exit, which run
@@ -19,7 +20,6 @@ internal object StreamMenuMotion {
     const val TILE_DELAY = 100
     const val LABEL_EXTRA_DELAY = 140
     const val HEAD_DELAY = 60
-    const val RING_EXTRA_DELAY = 260
     const val CAPTION_DELAY = 520
     const val LABEL_DURATION = (Motion.ENTER * .8f).toInt()
 
@@ -35,14 +35,15 @@ internal object StreamMenuMotion {
 
     fun labelDelay(index: Int): Int = tileDelay(index) + LABEL_EXTRA_DELAY
 
-    fun ringDelay(focusIndex: Int): Int = tileDelay(focusIndex) + RING_EXTRA_DELAY
+    /** Both the tile and its shared ring sample this exact entrance clock and curve. */
+    fun tileProgress(time: Float, index: Int): Float = Motion.progress(time, tileDelay(index), Motion.ENTER, EaseSpring)
 
     /** The tile's exit starts later the further left it is: the last one leaves first. */
     fun exitDelay(index: Int): Int = Motion.reverseStaggerDelay(index, BarItem.entries.size, EXIT_STAGGER)
 
-    /** The time the whole entrance of the dock needs, milliseconds (the ring on the last tile is the last to arrive). */
+    /** The time the whole entrance of the dock needs, milliseconds. */
     val ENTER_TOTAL: Int = maxOf(
-        ringDelay(BarItem.entries.size - 1) + Motion.ENTER,
+        tileDelay(BarItem.entries.size - 1) + Motion.ENTER,
         CAPTION_DELAY + Motion.ENTER,
         labelDelay(BarItem.entries.size - 1) + LABEL_DURATION,
     )

@@ -197,6 +197,21 @@ object ControllerGlyphs {
     var kind by mutableStateOf(InputKind.TOUCH)
         private set
 
+    /**
+     * The keys of the TV remote while the remote is the controller used last (on an Android TV, issue #151): the hints show its keys
+     * ([RemoteCap]); null while a pad (or no remote) is. The input kind stays the controller: a remote drives the shell as a pad does.
+     */
+    var remote by mutableStateOf<RemoteKeys?>(null)
+        private set
+
+    private var tv = false
+    private val remoteKeys = HashMap<Int, RemoteKeys>()
+    private val tvChoice = TvGlyphChoice()
+    /** The keys of the remote pressed last, and of the first remote connected (the default on a TV). */
+    private var usedRemote: RemoteKeys? = null
+    private var defaultRemote: RemoteKeys? = null
+    private var loggedInventory = ""
+
     private var lastUsed: Int? = null
     private var input: InputManager? = null
     private val state = InputKindState()
@@ -216,6 +231,7 @@ object ControllerGlyphs {
         if (input != null) return
         val app = context.applicationContext
         fallback = if (app.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) InputKind.TOUCH else InputKind.CONTROLLER
+        tv = isTvDevice(app)
         val manager = app.getSystemService(Context.INPUT_SERVICE) as InputManager
         input = manager
         manager.registerInputDeviceListener(object : InputManager.InputDeviceListener {
@@ -226,11 +242,24 @@ object ControllerGlyphs {
         refresh()
     }
 
-    /** A key event reached a window: a press of a pad's button or of a keyboard's key is the input from now on. */
+    /**
+     * A key event reached a window: a press of a pad's button or of a keyboard's key is the input from now on; on an Android TV a press
+     * of a TV remote's key is the controller with the remote's keys ([remote]).
+     */
     fun key(event: KeyEvent) {
         if (event.action != KeyEvent.ACTION_DOWN) return
         val source = event.source
         val pad = InputKinds.fromPad(source)
+        if (!pad && tv && !InputKinds.systemKey(event.keyCode)) {
+            val device = event.device
+            if (InputKinds.isTvRemote(device)) {
+                usedRemote = remoteKeys.getOrPut(device.id) { RemoteKeys.of(device) }
+                tvChoice.remoteUsed()
+                updateRemote()
+                note(InputKind.CONTROLLER)
+                return
+            }
+        }
         val kind = InputKinds.key(event.action, event.keyCode, source, keyboard = !pad && InputKinds.isKeyboard(event.device)) ?: return
         if (kind == InputKind.CONTROLLER) usedPad(event.deviceId)
         note(kind)
@@ -266,11 +295,23 @@ object ControllerGlyphs {
         evaluate()
     }
 
-    /** A press came from the pad [deviceId]: it is the controller used last. */
+    /** A press came from the pad [deviceId]: it is the controller used last, and the hints show a pad's buttons again. */
     private fun usedPad(deviceId: Int) {
+        tvChoice.padUsed()
+        updateRemote()
         if (deviceId == lastUsed) return
         lastUsed = deviceId
         refresh()
+    }
+
+    /** On a TV the remote's keys unless a pad is the choice ([TvGlyphChoice]); elsewhere never. */
+    private fun updateRemote() {
+        val next = if (!tv || tvChoice.padChosen) null else usedRemote ?: defaultRemote
+        if (next == remote) return
+        remote = next
+        // Diagnostics (#151): which glyphs a TV's hints show and why, so a shared log tells a remote from a pad
+        com.limelight.diag.DiagLog.i("Glyphs", "TV hints: " + (next?.keys?.joinToString() ?: "pad") + // l10n-ignore
+            " (pad chosen ${tvChoice.padChosen}, remote pressed ${usedRemote != null}, default remote ${defaultRemote != null})") // l10n-ignore
     }
 
     private fun refresh() {
@@ -281,6 +322,19 @@ object ControllerGlyphs {
         val pads = devices.map(PadDescriptor::of)
         family = choose(last?.let(PadDescriptor::of), pads)
         state.controllersChanged(pads.any { it.gamepad })
+        if (tv) {
+            // A TV's own input devices can report a gamepad source (TCL's "virtual-search") and a Bluetooth remote a joystick
+            // (TCL's "BT_RC833A_B5 Consumer Control"): only a pad connected from outside that is no remote counts
+            tvChoice.devicesChanged(devices.any { PadDescriptor.isGamepad(it) && it.isExternal && !InputKinds.isTvRemote(it) })
+            val remoteDevice = devices.firstOrNull { InputKinds.isTvRemote(it) }
+            defaultRemote = remoteDevice?.let { d -> remoteKeys.getOrPut(d.id) { RemoteKeys.of(d) } }
+            val inventory = devices.joinToString { "${it.name} ext=${it.isExternal} pad=${PadDescriptor.isGamepad(it)} remote=${InputKinds.isTvRemote(it)}" } // l10n-ignore
+            if (inventory != loggedInventory) {
+                loggedInventory = inventory
+                com.limelight.diag.DiagLog.i("Glyphs", "TV input devices: $inventory") // l10n-ignore
+            }
+            updateRemote()
+        }
         evaluate()
     }
 
@@ -289,4 +343,25 @@ object ControllerGlyphs {
         if (next != kind) kind = next
     }
 
+}
+
+/**
+ * On a TV, whether the hints show a pad's buttons instead of the remote's keys (owner, 2026-12-01): the remote is the default; a gamepad
+ * connecting or a pad's press switches to the pad, a remote key back to the remote, and the last gamepad leaving returns to the remote.
+ */
+internal class TvGlyphChoice {
+    var padChosen = false
+        private set
+    private var hadPad = false
+
+    /** The external gamepads connected changed: [externalPad] whether one is connected now. */
+    fun devicesChanged(externalPad: Boolean) {
+        if (externalPad && !hadPad) padChosen = true
+        if (!externalPad) padChosen = false
+        hadPad = externalPad
+    }
+
+    fun padUsed() { padChosen = true }
+
+    fun remoteUsed() { padChosen = false }
 }

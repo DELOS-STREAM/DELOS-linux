@@ -668,11 +668,17 @@ public class MediaCodecHelper {
                     safeSet(videoFormat, "vendor.mtk.vdec.drop.nonref.frame", 0);
                     safeSet(videoFormat, "vendor.mtk.vdec.frame-drop.policy", 0);
 
-                    // Standard Android hints
-                    safeSet(videoFormat, MediaFormat.KEY_OPERATING_RATE, (int) Short.MAX_VALUE);
+                    // Standard Android hints. The operating rate is the stream's own frame rate: a MediaTek decoder reserves its
+                    // resources for it, and the maximum (32767 frames a second) made a TV's 4K decoder refuse every low-latency format,
+                    // so the stream fell back to the plain one and decoded each 4K frame in about 15 ms (measured on the TCL TV)
+                    int operatingRate = videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)
+                            ? videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE) : (int) Short.MAX_VALUE;
+                    safeSet(videoFormat, MediaFormat.KEY_OPERATING_RATE, operatingRate);
                     safeSet(videoFormat, MediaFormat.KEY_PRIORITY, 0);
+                    // Only a try that sets these options is a new format: set on every try, the configuration loop never
+                    // ended on a MediaTek decoder that refused even the plain format (a 4K 120 fps stream on a TV)
+                    setNewOption = true;
                 }
-                setNewOption = true;
             }
 
             else if (isDecoderInList(kirinDecoderPrefixes, decoderInfo.getName())) {

@@ -279,8 +279,8 @@ The order is implemented in `FocusedListNavigation.kt` / `FocusedListPolicy.kt`.
 
 | Row count of the largest global tab | Value |
 |---|---|
-| Visible rows | 41 |
-| With all hidden phone rows restored | 71 |
+| Visible rows | 47 |
+| With all hidden phone rows restored | 79 |
 
 ## 7. Settings row focus
 
@@ -289,7 +289,7 @@ The order is implemented in `FocusedListNavigation.kt` / `FocusedListPolicy.kt`.
 
 | Plate element | Value |
 |---|---|
-| Fill | Palette `surface2`, translucent, without Haze blur |
+| Fill | Palette `surface2`, frosted glass through the shared `LocalBackdropHaze` source (`RowGlideHost`); tint only inside overlays without that source |
 | Accent ring | 3 px, no gap, corner 24, scale 1.02 |
 | Glow | 20 / 50 / −24 |
 
@@ -399,6 +399,9 @@ A chip is a glyph and a 3-step bar indicator.
 The levels come from the pure `impact(key, values)` (`settings/SettingsImpact.kt`) and follow the current values
 live; see [SETTINGS.md](../SETTINGS.md) (docs/SETTINGS.md).
 
+DELOS Tide has no `SettingsImpact.impact` case and draws no chips. This is not a measured zero cost.
+See [FRAME_GENERATION.md](../FRAME_GENERATION.md).
+
 ### 8.3 Row height
 
 | Row | Height | Constant |
@@ -426,6 +429,21 @@ area. The legend holds the three glyphs with their names and "Cost of the curren
 ## 9. Settings tabs
 
 The tabs of settings, per-app settings and artwork are `TabPill` in `screens/SettingsScreen.kt`.
+
+The global list follows the Android section order in [Settings](../SETTINGS.md#tabs), shared by native and
+XML-backed rows through `SettingsLayout.kt`. Section headings are read-only, omitted from focus order and hidden
+when their last applicable row is absent. Search uses the same section titles and ordered rows; Japanese and
+Chinese letter pickers include readings for the localized headings. Grouping never changes dependency or visibility
+rules; a dependent row stays after its parent. Apple must port this grouping 1:1, not infer groups from legacy XML categories.
+
+### PlayStation settings tabs
+
+`shell/ps/PsSettingsScreen.kt` reuses `TabPill`, the shared gliding plate and the help panel.
+Its tabs are Stream, Picture, Network, Controls and Audio; L1/R1 switch them.
+Its rows use the same localized, non-focusable section heading as global Settings; the ordered sections are in
+[Settings](../SETTINGS.md#playstation-settings). `PsSettingsLayout.kt` gives every classic, automatic-bitrate and
+console-only row exactly one section. Hidden and unavailable rows keep their existing rules.
+Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 
 ### 9.1 Tabs are touch only
 
@@ -564,7 +582,7 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 
 | Element | Position or size |
 |---|---|
-| Persistent status bar: the DELOS logo at the left, Wi-Fi / battery / clock at the right | y 0..104 |
+| Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
 | Header block, on the banner | y 106..198 |
 | Stream / Display `SelectionPillHost` tabs | y 206..272, exactly where the global settings' tabs are |
 | Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts at y 296 |
@@ -671,7 +689,58 @@ Gesture navigation: Android reserves both side edges for Back. While the drag ca
 
 ## 15. On-screen controls opacity
 
-The opacity of the on-screen controls (`seekbar_osc_opacity`, `PreferenceConfiguration.oscOpacity`, default 90 %) is a native slider row: Settings → Controls, section "On-screen Controls Settings", 0 to 100 % in steps of 5, only on a device with a touchscreen. It writes the current profile's value through `OscOpacity`; the other on-screen gamepad settings stay hidden (`PhoneOnlySettings`). A tap on the focused row opens the slider popup ([7.3](#73-slider-popup)). The stream menu's More page has the same slider, applied live ([STREAM_MENU.md](STREAM_MENU.md#27-popover)).
+The opacity of the on-screen controls (`seekbar_osc_opacity`, `PreferenceConfiguration.oscOpacity`, default 90 %) is a native slider row: Settings → Controls, section "Mouse and touch", 0 to 100 % in steps of 5, only on a device with a touchscreen. It writes the current profile's value through `OscOpacity`; the other on-screen gamepad settings stay hidden (`PhoneOnlySettings`). A tap on the focused row opens the slider popup ([7.3](#73-slider-popup)). The stream menu's More page has the same slider, applied live ([STREAM_MENU.md](STREAM_MENU.md#27-popover)).
+
+## 16. Network signal
+
+One source (`rememberNetworkSignal`, read once in `Shell`) feeds the status bar's cellular indicator and the pill
+under the bar.
+
+### 16.1 Cellular indicator
+
+| Property | Value |
+|---|---|
+| Where | In the status cluster, immediately left of the Wi-Fi glyph, on every shape (the compact bar measures it with the cluster) |
+| Shown | Only on a device with a modem (`FEATURE_TELEPHONY` and a phone type) whose default data SIM is ready, once the modem reported a signal. No modem (the AYN Odin): nothing |
+| Glyph | Four rounded bars, 30 × 24 px: 4.5 px wide, 4 px apart, 7 / 12 / 18 / 24 px high, radius 2.25; unlit bars at 22 % |
+| Label | The network's name (5G, LTE, 3G, 2G) at 25 px semibold, 10 px after the glyph; none while the technology is unknown |
+| Bars | The weakest reported cell's level, 0 to 4; an LTE cell at −105 dBm RSRP or less counts as two at most |
+| Colour | The status icons' own colour while fine; `StatusColors.warn` for a weak signal, `StatusColors.bad` for no service |
+| Focus | None. A screen reader gets "Cellular LTE, 2 of 4 bars" |
+
+The name comes from the kinds of cells in the signal report, not from the data network type, so no permission is needed.
+
+### 16.2 Problem pill
+
+| Property | Value |
+|---|---|
+| Shown | Only on the start screen (its PC and PlayStation tabs; not on a PC's dashboard, in settings or anywhere else), and only while there is a problem: a weak cellular signal (1 or 2 bars), no service (0 bars), or an unstable Wi-Fi link |
+| Place | One line under the status bar: top at y 111, right edge on the status cluster's (72 px and the cutout from the right) |
+| Size | 56 px high, 24 px padding left and right, 22 px text on a 28 px line |
+| Look | Glass (`surface` at 45 %), 1 px border of `line` mixed 36 % with the state colour, fully rounded; no icon |
+| Text | The network's name in the state colour, then " · " and a neutral sentence: "LTE · Weak signal: lower the bitrate", "LTE · No signal: connect to Wi-Fi", "Wi-Fi · Unstable link: lower the bitrate" |
+| Entrance | Opacity `Motion.FADE` with `EaseOut`; from 8 px below and scale .98 with `Motion.POP_IN` and `Motion.Glide` |
+| Exit | Opacity and 6 px upward with `Motion.EXIT` and `Motion.In` |
+| Reduced motion | Both instant |
+| Focus and layout | Never focusable; it lies over the screen, so the greeting and the circles do not move. No toast is shown or replaced |
+
+### 16.3 When a problem counts
+
+1. A cellular problem counts only while a stream would use cellular: the default network is cellular, or there is none. On
+   Wi-Fi the bars show the modem's level uncoloured and there is no pill for it.
+2. A problem shows after it lasted 5 s and goes after the signal was fine for 10 s (`Debounced`), so a signal at the
+   threshold does not flap.
+3. Wi-Fi is unstable (`WifiStability`) when, within the last 30 s of link reports: the link was lost twice; or the RSSI
+   moved by 15 dB or more; or the link speed fell to half while the RSSI is −70 dBm or less. Fewer than four reports say
+   nothing, so a quiet link shows no pill. The reports are the default network's capability changes (RSSI; the link speed
+   from Android 12). This judges the local link only, not the way to the host.
+4. Nothing polls. The listeners (the default network's callback, the signal strength listener of the default data SIM) are
+   registered only while the shell is started: not under a stream and not in the background. One delayed look is posted
+   when a pending change is due.
+5. The cases are the same for every network type (5G, LTE, 3G …): 4 or 3 bars are fine (no pill), 2 or 1 bar is a weak signal,
+   0 bars no signal; and a fine cellular signal with an unstable Wi-Fi. A debug build has Settings → About → "Network preview
+   (simulated)" with every one of them: Off, then 5G, LTE and 3G each at 4, 3, 2, 1 and 0 bars, then Unstable Wi-Fi. It is kept
+   in memory (Off at every start) and is not read in a release build.
 
 ## Code map
 
@@ -699,6 +768,8 @@ The opacity of the on-screen controls (`seekbar_osc_opacity`, `PreferenceConfigu
 | `screens/SettingsScreen.kt` | `TabPill` |
 | `ui/SelectionPill.kt` | `SelectionPillHost`, `TransientPillHost` / `TransientPill`, `PillGeometry`, `TransientPillMotion`, `HANDOVER_MS` |
 | `ui/Bars.kt` | `TopNav`, the top menu |
+| `system/NetworkSignal.kt` | Network signal ([16](#16-network-signal)): pure `cellReading`, `Debounced`, `WifiStability`, `SignalJudge`; the listeners (`rememberNetworkSignal`); the debug `NetworkPreview` |
+| `ui/Bars.kt` (`CellIndicator`, `SignalPill`), `ui/Colors.kt` (`StatusColors`) | The cellular indicator, the problem pill and the three state colours |
 | `HomeScreen.kt` | `GameTile` badges, `rememberCustomGames`, `ROW_GAP` |
 | `GameSettingsStore.KEYS`, `GameSettingsStore.customAppIds` | Per-app setting keys and the set of custom app ids |
 | `GameSettingsScreen.kt` | Per-app settings screen: `GameBanner`, `GameSettingsLayout`, `SettingsPanelFrame` |
@@ -750,6 +821,10 @@ right, right. Then it rests.
 - Settings row focus: the shared plate of [Settings row focus](#7-settings-row-focus) is the accepted one.
 
 ### Not verified
+
+- Network signal (section 16) on a device with a modem: the cellular indicator, the weak and no-service states, the
+  following of the default data SIM, and how often Android reports Wi-Fi link changes. Only the simulated preview can be
+  seen on the AYN Odin.
 
 The checks that apply to every GUI document are in [GUI.md](../GUI.md#not-verified).
 

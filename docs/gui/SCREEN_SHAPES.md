@@ -181,7 +181,7 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
 3. There is no wordmark under 1280 bar px.
 4. `fitStatusBar` places the navigation in this order:
    1. On the middle of the bar, while that leaves 24 px to the brand cluster and to the status cluster. The status
-      cluster (Wi-Fi, battery, clock) is measured, so a 12-hour clock and "100%" count.
+      cluster (the cellular signal on a device with a modem, Wi-Fi, battery, clock) is measured, so a 12-hour clock and "100%" count.
    2. Otherwise in the middle of the free space between the two clusters.
    3. When even that is too narrow (interface scale 1.3), the gaps inside the navigation (14 → 6) and the status
       cluster (28 → 16) tighten.
@@ -285,7 +285,7 @@ only at an edge with more to scroll to.
 `DockGeometry` in `StreamMenuLayout.kt`, `DockScroller` in `StreamMenuBar.kt`.
 
 1. The tiles, gaps, ring, labels and caption are the 16:9 sizes.
-2. The row of nine is wider than the stage and scrolls.
+2. The dock has nine PC tiles or eight PlayStation tiles (`StreamMenuRoot`); it scrolls when wider than the stage.
 3. The wrap-around (Left on Resume) glides to the other end, and a finger drags the row.
 4. The popover's caret follows its tile on the stage.
 5. While a card is open, the game's name and the hints fade out where the card covers them.
@@ -644,7 +644,7 @@ adb shell am start -S -n io.github.meitoncz.delos.debug/com.limelight.shell.Shel
 Screen previews with fake data run in debug builds (`ScreenPreviews` in `src/debug`) and need no PC or network. The
 extra is:
 
-`--es preview_screen <home|artwork|devices|start|pair|filter|dialog|loader|result|settings|settings_search|debug_info|profile|game_options|side_menu|home_context|problem|stream_exit|boot|create_profile|pair_pc|stream_stats|stream_osc|stream_video>`
+`--es preview_screen <home|artwork|devices|start|pair|filter|dialog|loader|loader_ps|result|settings|settings_search|debug_info|profile|game_options|side_menu|home_context|problem|stream_exit|boot|create_profile|tutorial|pair_pc|stream_stats|stream_osc|stream_video|overview_viewer>`
 
 | `preview_screen` | Note |
 |---|---|
@@ -672,9 +672,12 @@ extra is:
 | `stream_stats` | Takes `--es preview_state <full|compact>` and `--es preview_position <TOP_LEFT|…>` |
 | `stream_osc` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
 | `stream_video` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
+| `tutorial` | Replays the tutorial with Settings as its return screen |
+| `loader_ps` | PlayStation loader |
+| `overview_viewer` | Game overview media viewer |
 
 1. They run next to the older previews: `context_menu`, `top_menu`, `settings_tabs`, `settings_list`, `game_settings`,
-   `stream_menu`, `full_keyboard`, `toast`.
+   `stream_menu`, `full_keyboard`, `toast`, `companion`.
 2. `game_settings` is the older component preview of the per-app list.
 3. The preview tells the settings capability probe there is no PyroWave, because its native Vulkan probe dies on the
    emulator's SwiftShader.

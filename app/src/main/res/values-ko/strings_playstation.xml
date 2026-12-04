@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">PC</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">플레이할 PlayStation을 선택하세요.</string>
+    <string name="ps_start_pair_note">PlayStation을 등록하면 여기서 플레이할 수 있어요.</string>
+    <string name="ps_pair_new">본체 추가</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">등록됨 · PS5</string>
+    <string name="ps_rename_title">본체 이름 바꾸기</string>
+    <string name="ps_rename_note">새 이름은 이 기기의 DELOS 에서만 쓰여요. 비워 두면 본체의 원래 이름(%1$s)을 써요.</string>
+    <string name="ps_console_remove">이 본체 삭제</string>
+    <string name="ps_console_removed">%1$s 삭제됨</string>
+    <string name="ps_step_find">본체 찾기</string>
+    <string name="ps_step_sign_in">로그인</string>
+    <string name="ps_step_pin">PIN 입력</string>
+    <string name="ps_find_title">PS5를 찾고 있어요</string>
+    <string name="ps_find_searching">DELOS 가 홈 네트워크에서 PlayStation 본체를 찾고 있어요.</string>
+    <string name="ps_find_found">등록할 본체를 선택하세요. PC는 따로 유지돼요.</string>
+    <string name="ps_find_none">응답한 본체가 없어요. PS5에서 리모트 플레이를 켜세요: 설정 › 시스템 › 리모트 플레이.</string>
+    <string name="ps_find_on">켜짐 · 등록 가능</string>
+    <string name="ps_find_rest">휴식 모드 · 등록하려면 켜세요</string>
+    <string name="ps_search_again">다시 찾기</string>
+    <string name="ps_search_meta">로컬 네트워크</string>
+    <string name="ps_sign_in_title">한 번만 로그인</string>
+    <string name="ps_sign_in_note">Sony 페이지가 DELOS 안에서 열려요. 비밀번호는 Sony에만 전달되고, DELOS 는 본체 연결을 위해 계정 ID만 저장해요.</string>
+    <string name="ps_sign_in_button">PlayStation Network에 로그인</string>
+    <string name="ps_sign_in_failed">로그인 실패: %1$s</string>
+    <string name="ps_sign_in_keep">이 계정으로 계속</string>
+    <string name="ps_pin_title">PS5의 PIN을 입력하세요</string>
+    <string name="ps_pin_note">PS5에서: 설정 › 시스템 › 리모트 플레이 › 기기 등록. TV에 표시된 8자리 숫자를 입력하세요.</string>
+    <string name="ps_pin_eyebrow">%1$s · 계정 연결됨</string>
+    <string name="ps_pin_hint">방향 패드와 A로 고르거나 숫자를 입력하세요. 여덟 번째 숫자에서 등록돼요.</string>
+    <string name="ps_pin_pairing">등록 중…</string>
+    <string name="ps_pin_failed">등록 실패: %1$s</string>
+    <string name="ps_paired_title">%1$s 등록 완료</string>
+    <string name="ps_paired_note">PlayStation 모드의 시작 화면에 표시돼요.</string>
+    <string name="ps_play_now">지금 플레이</string>
+    <string name="ps_back_to_start">시작으로 돌아가기</string>
+    <string name="ps_clear">지우기</string>
+    <string name="ps_settings_title">PlayStation 설정</string>
+    <string name="ps_settings_purpose">모든 PlayStation 스트림의 화면, 소리, 연결 방식.</string>
+    <string name="ps_settings_note">이 설정은 모든 PlayStation 스트림에 적용돼요. PC 설정은 그대로예요.</string>
+    <string name="ps_settings_tab_picture">화면</string>
+    <string name="ps_settings_tab_network">네트워크</string>
+    <string name="ps_settings_keyframe_title">손실 후 전체 프레임</string>
+    <string name="ps_settings_keyframe_description">프레임이 손실될 때마다 본체에 완전한 새 프레임을 요청해요. 화면이 더 빨리 회복되지만 잠시 데이터가 늘어나요.</string>
+    <string name="ps_menu_create">만들기</string>
+    <string name="ps_menu_rest">휴식 모드</string>
+    <string name="ps_menu_help_create">본체의 만들기 버튼을 눌러요: 스크린샷과 클립.</string>
+    <string name="ps_menu_help_disconnect">스트리밍을 끝내고 DELOS 로 돌아가요. 게임은 본체에서 계속 실행돼요.</string>
+    <string name="ps_menu_help_rest">본체를 휴식 모드로 전환하고 스트리밍을 끝내요. 게임은 본체가 다시 이어갈 수 있게 일시 중지돼요.</string>
+    <string name="ps_settings_auto_bitrate_title">자동 비트레이트</string>
+    <string name="ps_settings_auto_bitrate_description">본체가 비트레이트를 직접 고르고, 패킷 손실이 생기면 낮췄다가 다시 올려요. 끄면 아래의 고정 비트레이트를 유지해요.</string>
+    <string name="ps_settings_unlock_bitrate_title">비트레이트 200 Mbit/s까지 잠금 해제</string>
+    <string name="ps_settings_unlock_bitrate_description">고정 비트레이트를 200 Mbit/s까지 올릴 수 있어요. PS5는 최대 약 50 Mbit/s를 보내는 것으로 알려져 있어 그 이상은 화질이 달라지지 않을 수 있어요. 끄면 고정 비트레이트가 50 Mbit/s 이하로 유지돼요.</string>
+    <string name="ps_settings_bitrate_zones">초록: 이 해상도에서 확실히 받는 범위. 주황: 이 해상도에서 본체가 보낸다고 알려진 최대치까지. 빨강: 그 이상이며 본체가 보내지 못할 수 있어요.</string>
+    <string name="ps_settings_video_queue_title">프레임 대기열</string>
+    <string name="ps_settings_video_queue_description">디코더를 기다릴 수 있는 프레임 수예요. 적을수록 지연이 낮고, 많을수록 불안정한 네트워크에서 부드러워요.</string>
+    <string name="ps_settings_video_queue_few">적게 (최저 지연)</string>
+    <string name="ps_settings_video_queue_normal">보통</string>
+    <string name="ps_settings_video_queue_many">많이 (가장 부드럽게)</string>
+    <string name="ps_settings_audio_buffer_title">오디오 버퍼</string>
+    <string name="ps_settings_audio_buffer_description">재생 전에 DELOS 가 미리 담아 두는 소리의 양이에요. 낮음은 지연이 가장 적고, 높음은 약한 네트워크에서 끊김을 견뎌요.</string>
+    <string name="ps_settings_audio_buffer_low">낮음 (최소 지연)</string>
+    <string name="ps_settings_audio_buffer_normal">보통</string>
+    <string name="ps_settings_audio_buffer_high">높음 (끊김 최소)</string>
+    <string name="ps_settings_swap_channels_title">왼쪽과 오른쪽 바꾸기</string>
+    <string name="ps_settings_swap_channels_description">왼쪽 채널을 오른쪽에서, 오른쪽 채널을 왼쪽에서 재생해요.</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>%1$s을(를) 휴식 모드에서 깨우는 중</item>
+        <item>%1$s의 문을 두드리는 중</item>
+        <item>멀리서 %1$s의 PS 버튼을 누르는 중</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>리모트 플레이 세션을 여는 중</item>
+        <item>%1$s와(과) 악수하는 중</item>
+        <item>%1$s에게 화면을 부탁하는 중</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">마이크</string>
+    <string name="ps_settings_microphone_description">기기 마이크를 음성 채팅용으로 콘솔에 보내요. 처음에 마이크 권한을 요청하고, 음소거는 스트림 메뉴에서 해요.</string>
+    <string name="ps_settings_visible_loss_title">복구된 패킷 손실 무시</string>
+    <string name="ps_settings_visible_loss_description">자동 비트레이트는 오류 정정으로 복구하지 못한 손실에서만 낮아져요. Wi-Fi에서 패킷이 조금 손실되어도 화질이 떨어지지 않아요.</string>
+    <string name="stream_stats_console_bitrate">콘솔 비트레이트</string>
+    <string name="stream_stats_console_frames">복구 / 손실 프레임</string>
+    <string name="stream_stats_console_keyframes">키프레임 대기</string>
+    <string name="ps_settings_gyro_aim_title">자이로 조준</string>
+    <string name="ps_settings_gyro_aim_description">기기를 돌리면 오른쪽 스틱이 움직여 어떤 게임에서도 조준할 수 있어요. L2: L2를 누르는 동안만.</string>
+    <string name="ps_settings_gyro_aim_off">끄기</string>
+    <string name="ps_settings_gyro_aim_l2">L2 누를 때</string>
+    <string name="ps_settings_gyro_aim_always">항상</string>
+    <string name="ps_settings_gyro_aim_h_title">자이로 조준: 좌우</string>
+    <string name="ps_settings_gyro_aim_h_description">기기를 좌우로 돌릴 때 오른쪽 스틱이 움직이는 정도예요. 스트림 메뉴에서도 같은 값을 바꿔요.</string>
+    <string name="ps_settings_gyro_aim_v_title">자이로 조준: 상하</string>
+    <string name="ps_settings_gyro_aim_v_description">기기를 위아래로 기울일 때 오른쪽 스틱이 움직이는 정도예요. 스트림 메뉴에서도 같은 값을 바꿔요.</string>
+    <string name="stream_help_gyro_aiming">기기를 돌리면 오른쪽 스틱이 움직여 조준해요. 바로 적용되고 저장돼요.</string>
+    <string name="stream_help_gyro_aiming_left_and_right">자이로 조준의 좌우 감도예요. 바로 적용되고 저장돼요.</string>
+    <string name="stream_help_gyro_aiming_up_and_down">자이로 조준의 상하 감도예요. 바로 적용되고 저장돼요.</string>
+    <string name="ps_notice">비공식 커뮤니티 앱이에요. Sony Interactive Entertainment와 제휴하지 않았고 승인을 받지 않았어요. “PlayStation”은 Sony Interactive Entertainment Inc.의 등록 상표 또는 상표예요.</string>
+    <string name="ps_settings_touchscreen_touchpad_title">터치스크린을 터치패드로</string>
+    <string name="ps_settings_touchscreen_touchpad_description">화면의 손가락이 DualSense 터치패드처럼 동작해 스와이프와 터치에 쓰여요. 끄기: 화면이 터치를 무시해요.</string>
+    <string name="ps_settings_dualsense_usb_title">USB DualSense 햅틱과 트리거</string>
+    <string name="ps_settings_dualsense_usb_description">USB로 연결한 DualSense가 액추에이터와 적응형 트리거로 콘솔의 햅틱을 재현해요. Android가 USB 사용 권한을 한 번 요청해요. 끄면 Android가 기본 진동으로 제어해요.</string>
+    <string name="ps_help_list_resolution">콘솔이 보내는 화면 크기를 360p, 720p, 1080p 중에서 설정해요. 크기가 클수록 더 선명하지만, 더 빠른 네트워크가 필요하고 디코딩 부담도 커져요.</string>
+    <string name="ps_help_list_fps">콘솔이 초당 보내는 프레임 수를 30 또는 60으로 설정해요.</string>
+    <string name="ps_help_video_format">콘솔이 화면을 인코딩할 코덱을 HEVC 또는 H.264로 설정해요.</string>
+    <string name="ps_help_checkbox_enable_hdr">콘솔에 HDR을 요청해요. HEVC 코덱, HDR을 지원하는 게임, HDR을 표시할 수 있는 화면이 필요해요. 그렇지 않으면 화면은 SDR로 유지돼요.</string>
+    <string name="ps_help_list_resolution_640x360">콘솔이 보내는 가장 작은 화면이에요. Wi-Fi 신호가 약하거나 혼잡할 때 선택하세요. 선명도는 낮지만 스트림이 안정적으로 유지돼요.</string>
+    <string name="ps_help_list_resolution_1280x720">균형 잡힌 크기예요. 휴대용 화면에서는 선명하고 네트워크 부담도 적어요. 대부분의 Wi-Fi 연결에 적합해요.</string>
+    <string name="ps_help_list_resolution_1920x1080">콘솔이 보낼 수 있는 가장 선명한 화면이에요. 빠른 홈 네트워크나 큰 화면에서 선택하세요. 대역폭이 가장 많이 필요해요.</string>
+    <string name="ps_help_list_fps_30">프레임이 절반이에요. 약한 네트워크에서 더 안정적이고 이 기기의 부담도 줄지만, 움직임이 덜 부드럽고 입력 반응이 느리게 느껴져요.</string>
+    <string name="ps_help_list_fps_60">움직임이 부드럽고 지연이 적어요. 네트워크가 감당할 수 있다면 언제든 선택하세요. 대부분의 게임은 60에 맞춰 만들어져요.</string>
+    <string name="ps_help_video_format_neverh265">H.264는 모든 디코더에서 작동해요. 이 기기에서 HEVC가 끊기거나 오류가 나면 선택하세요. 대역폭이 더 많이 필요하고 HDR은 지원하지 않아요.</string>
+    <string name="ps_help_video_format_forceh265">HEVC는 같은 대역폭에서 더 좋은 화질을 제공하며, HDR에 필요해요. 이 기기가 HEVC를 잘 디코딩한다면 가장 좋은 선택이에요.</string>
+</resources>

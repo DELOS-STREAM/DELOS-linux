@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Atenuar la segunda pantalla en reposo</string>
-    <string name="settings_native_companion_dim_description">Un toque la activa sin pulsar nada.</string>
-    <string name="settings_native_help_companion_dim_on">Se atenúa tras la espera de abajo.</string>
-    <string name="settings_native_help_companion_dim_off">Dejarla brillante puede causar quemado.</string>
+    <string name="settings_native_companion_dim_description">Reduce el brillo de la pantalla complementaria tras un tiempo sin interacción. Al tocarla se restablece el brillo sin activar el botón que hay debajo. Úsalo para limitar la visualización prolongada de una imagen estática.</string>
+    <string name="settings_native_help_companion_dim_on">Atenúa la pantalla complementaria tras el tiempo de inactividad indicado abajo para reducir la exposición a imágenes estáticas. El primer toque restablece el brillo sin activar ningún control. Esto reduce la exposición, pero no garantiza la protección contra el quemado de pantalla.</string>
+    <string name="settings_native_help_companion_dim_off">Mantiene la pantalla complementaria con el brillo normal aunque no se use. Elígelo cuando la información deba seguir visible; una imagen estática mostrada durante mucho tiempo puede provocar quemado en pantallas sensibles.</string>
     <string name="settings_native_companion_dim_minutes_title">Atenuar tras</string>
-    <string name="settings_native_companion_dim_minutes_description">Cuánto espera antes de atenuarse.</string>
+    <string name="settings_native_companion_dim_minutes_description">Define cuántos minutos sin interacción deben pasar antes de atenuar la pantalla complementaria. Un retraso más corto reduce antes la exposición a imágenes estáticas. Este retraso no tiene efecto si la atenuación por inactividad está desactivada.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d minuto</item>
         <item quantity="many">%1$d de minutos</item>

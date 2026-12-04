@@ -15,9 +15,9 @@
     <string name="help_loading_msg">Loading help page…</string>
 
     <!-- Alignments -->
-    <string name="align_left">Align Left</string>
-    <string name="align_center">Align Center</string>
-    <string name="align_right">Align Right</string>
+    <string name="align_left">Left</string>
+    <string name="align_center">Center</string>
+    <string name="align_right">Right</string>
 
     <!-- PC view menu entries -->
 
@@ -76,19 +76,21 @@
     <string name="category_general_settings">General Settings</string>
     <string name="category_video_settings">Video Settings</string>
     <string name="title_resolution_list">Video resolution</string>
+    <string name="title_aspect_ratio">Aspect ratio</string>
+    <string name="summary_aspect_ratio">The shape of the stream. Video resolution lists sizes of this shape.</string>
     <string name="summary_resolution_list">Increase to improve image clarity. Decrease for better performance on lower end devices and slower networks.</string>
     <string name="title_fps_list">Video frame rate</string>
     <string name="summary_fps_list">Increase for a smoother video stream. Decrease for better performance on lower end devices.</string>
     <string name="title_seekbar_bitrate">Video bitrate</string>
     <string name="summary_seekbar_bitrate">Increase for better image quality. Decrease to improve performance on slower connections.</string>
-    <string name="title_seekbar_metered_bitrate">Video bitrate on metered networks</string>
+    <string name="title_seekbar_metered_bitrate">Bitrate on metered networks</string>
     <string name="summary_seekbar_metered_bitrate">High bitrates consume more data, lower bitrates improve smoothness in metered networks.\nSet 0 for ¼ of the above bitrate settings.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="title_resolution_scale_factor">Resolution Scale Factor</string>
+    <string name="title_resolution_scale_factor">PC render scale</string>
     <string name="summary_resolution_scale_factor">Server side requested virtual screen resolution will be multiplied by this factor. Streaming resolution are not affected.\ne.g. 120% will make 2000x1000 become 2400x1200.\nSetting a higher scale factor will improve image quality for some games.\nRequires Apollo to take effect.</string>
-    <string name="title_checkbox_auto_invert_video_resolution">Auto Invert Resolution</string>
+    <string name="title_checkbox_auto_invert_video_resolution">Portrait resolution swap</string>
     <string name="summary_checkbox_auto_invert_video_resolution">Automatically invert the width and height of the video stream when in portrait mode.\nFor example: 1920x1080 will become 1080x1920.</string>
-    <string name="title_video_scale_mode">Video Scale Mode</string>
+    <string name="title_video_scale_mode">Picture fit</string>
     <string name="summary_video_scale_mode">Select between Fit, Fill and Stretch</string>
     <string name="video_scale_mode_fit">Fit</string>
     <string name="video_scale_mode_fill">Fill</string>
@@ -100,65 +102,63 @@
     <string name="vrr_off">Off</string>
 
     <string name="category_audio_settings">Audio Settings</string>
-    <string name="title_audio_config_list">Surround sound configuration</string>
+    <string name="title_audio_config_list">Surround sound</string>
     <string name="summary_audio_config_list">Enable 5.1 or 7.1 surround sound for home-theater systems</string>
-    <string name="title_checkbox_enable_audiofx">Enable system equalizer support</string>
+    <string name="title_checkbox_enable_audiofx">System equalizer</string>
     <string name="summary_checkbox_enable_audiofx">Allows audio effects to function while streaming, but may increase audio latency</string>
 
     <string name="category_gamepad_settings">Gamepad Settings</string>
-    <string name="title_checkbox_multi_controller">Automatic gamepad presence detection</string>
+    <string name="title_checkbox_multi_controller">Automatic gamepad detection</string>
     <string name="summary_checkbox_multi_controller">Unchecking this option forces a gamepad to always be present</string>
-    <string name="title_checkbox_vibrate_fallback">Emulate rumble support with vibration</string>
+    <string name="title_checkbox_vibrate_fallback">Rumble fallback on device</string>
     <string name="summary_checkbox_vibrate_fallback">Vibrates your device to emulate rumble if your gamepad does not support it</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Adjust emulated rumble intensity</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Device rumble strength</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplify or reduce the vibration intensity on your device</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
-    <string name="title_seekbar_deadzone">Adjust analog stick deadzone</string>
+    <string name="title_seekbar_deadzone">Stick dead zone</string>
     <string name="summary_seekbar_deadzone">Positive values set a normal dead zone, negative values apply dead zone compensation. Ensure your controller can adjust dead zones when using dead zone compensation, or centering may be difficult.</string>
     <string name="suffix_seekbar_deadzone">%</string>
-    <string name="title_checkbox_xb1_driver">Xbox 360/One/NintendoPro USB gamepad driver</string>
+    <string name="title_checkbox_xb1_driver">USB gamepad driver</string>
     <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox/Nintendo Pro controller support</string>
-    <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
+    <string name="title_checkbox_usb_bind_all">USB driver for all gamepads</string>
     <string name="summary_checkbox_usb_bind_all">Use the Delos USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
-    <string name="title_checkbox_mouse_emulation">Mouse emulation via gamepad</string>
+    <string name="title_checkbox_mouse_emulation">Gamepad as mouse</string>
     <string name="summary_checkbox_mouse_emulation">Long-press the Start button to toggle between gamepad and mouse mode</string>
-    <string name="title_checkbox_remember_mouse_mode">Remember mouse mode</string>
-    <string name="summary_checkbox_remember_mouse_mode">Remember mouse mode selected during stream. When disabled, mouse mode changed during stream will be temporary.</string>
-    <string name="title_checkbox_flip_face_buttons">Flip face buttons</string>
+    <string name="title_checkbox_flip_face_buttons">Swap A/B and X/Y</string>
     <string name="summary_checkbox_flip_face_buttons">Switches the face buttons A/B and X/Y for gamepads and the on-screen controls</string>
-    <string name="title_checkbox_gamepad_touchpad_as_mouse">Always control mouse with touchpad</string>
+    <string name="title_checkbox_gamepad_touchpad_as_mouse">Gamepad touchpad as mouse</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">External gamepad gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Lets the PC read the gyroscope and accelerometer of a connected external gamepad that has them. Needs Android 12 or newer. Turn it off if no app uses motion to save a little power and network traffic.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Built-in device gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Uses this device\'s own gyroscope and accelerometer (a handheld\'s built-in sensors) when the connected gamepad has none or your Android version cannot read them.\nNote: the PC may then see your gamepad as a PlayStation controller.</string>
-    <string name="title_checkbox_force_device_motion">Always use built-in device gyroscope</string>
+    <string name="title_checkbox_force_device_motion">Prefer built-in gyroscope</string>
     <string name="summary_checkbox_force_device_motion">Uses the device\'s own sensors even if the external gamepad reports working ones.</string>
     <string name="title_seekbar_gyro_smoothing">Gyro smoothing</string>
     <string name="summary_seekbar_gyro_smoothing">Steadies the gyroscope before it is sent to the PC. 0 is off; higher values remove more jitter but add a little delay to slow aiming. Fast flicks stay responsive. Applies to the next stream; the stream menu (More) changes it live.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
-    <string name="title_enable_rumble">Enable Rumble</string>
+    <string name="title_enable_rumble">Gamepad rumble</string>
     <string name="title_rumble_feel" translatable="false">Rumble feel</string>
     <string name="summary_rumble_feel" translatable="false">How game rumble feels on this device\'s vibration motor.</string>
     <string name="summary_enable_rumble">Enable rumble feedback on supported gamepads.</string>
     <string name="category_input_settings">Input Settings</string>
-    <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
+    <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse</string>
     <string name="summary_checkbox_absolute_mouse_mode">This can make mouse acceleration behave more naturally for remote desktop usage, but it is incompatible with many games.</string>
-    <string name="title_checkbox_mouse_nav_buttons">Enable forward/back mouse buttons</string>
+    <string name="title_checkbox_mouse_nav_buttons">Mouse Back and Forward</string>
     <string name="summary_checkbox_mouse_nav_buttons">Enabling this option may break right clicking on some buggy devices</string>
 
     <string name="category_on_screen_controls_settings">On-screen Controls Settings</string>
     <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
     <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
-    <string name="title_hide_osc_when_has_gamepad">Hide OSC when using Controller</string>
+    <string name="title_hide_osc_when_has_gamepad">Hide with a controller</string>
     <string name="summary_hide_osc_when_has_gamepad">Hide OSC when a physical controller is connected</string>
-    <string name="title_checkbox_vibrate_osc">Enable vibration</string>
+    <string name="title_checkbox_vibrate_osc">Vibrate on press</string>
     <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
-    <string name="title_only_l3r3">Only show L3 and R3</string>
+    <string name="title_only_l3r3">Only L3 and R3</string>
     <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
-    <string name="title_show_guide_button">Show Guide Button</string>
+    <string name="title_show_guide_button">Guide button</string>
     <string name="summary_show_guide_button">Show the guide button on screen</string>
-    <string name="title_reset_osc">Clear saved on-screen controls layout</string>
+    <string name="title_reset_osc">Reset on-screen controls</string>
     <string name="summary_reset_osc">Resets all on-screen controls to their default size and position</string>
     <string name="dialog_title_reset_osc">Reset Layout</string>
     <string name="dialog_text_reset_osc">Are you sure you want to delete your saved on-screen controls layout?</string>
@@ -167,34 +167,34 @@
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI Settings</string>
-    <string name="title_checkbox_enable_pip">Enable Picture-in-Picture observer mode</string>
+    <string name="title_checkbox_enable_pip">Picture-in-picture</string>
     <string name="summary_checkbox_enable_pip">Allows the stream to be viewed (but not controlled) while multitasking</string>
     <string name="title_language_list">Language</string>
     <string name="summary_language_list">Language to use for Delos</string>
 
     <string name="category_host_settings">Host Settings</string>
-    <string name="title_checkbox_host_audio">Play audio on PC</string>
+    <string name="title_checkbox_host_audio">Sound on the PC</string>
     <string name="summary_checkbox_host_audio">Play audio from the computer and this device</string>
 
     <string name="category_advanced_settings">Advanced Settings</string>
-    <string name="title_unlock_fps">Unlock all possible frame rates</string>
-    <string name="summary_unlock_fps">Streaming at 90 or 120 FPS may reduce latency on high-end devices but can cause lag or instability on devices that can\'t support it</string>
-    <string name="title_checkbox_reduce_refresh_rate">Allow refresh rate reduction</string>
+    <string name="title_unlock_fps">Show all frame rates</string>
+    <string name="summary_unlock_fps">Streaming above the screen\'s refresh rate may reduce latency on high-end devices but can cause lag or instability on devices that can\'t support it</string>
+    <string name="title_checkbox_reduce_refresh_rate">Power-saving refresh rate</string>
     <string name="summary_checkbox_reduce_refresh_rate">Lower display refresh rates can save power at the expense of some additional video latency</string>
-    <string name="title_checkbox_disable_warnings">Disable warning messages</string>
+    <string name="title_checkbox_disable_warnings">Hide connection warnings</string>
     <string name="summary_checkbox_disable_warnings">Disable on-screen connection warning messages while streaming</string>
     <string name="title_video_format">Video codec</string>
     <string name="summary_video_format">Newer codecs can lower video bandwidth requirements if your device supports them. Codec selections may be ignored if not supported by the host software or GPU.</string>
-    <string name="title_enable_hdr">Enable HDR</string>
+    <string name="title_enable_hdr">HDR video</string>
     <string name="summary_enable_hdr">Stream HDR when the app and PC GPU support it. HDR requires a GPU with HEVC Main 10 encoding support. How HDR looks depends on the display of this device.</string>
-    <string name="title_full_range">Force full range video</string>
+    <string name="title_full_range">Full-range color</string>
     <string name="summary_full_range">This will cause loss of detail in light and dark areas if your device doesn\'t properly display full range video content.</string>
     <string name="title_prevent_packet_loss">Wi-Fi keep-alive</string>
     <string name="summary_prevent_packet_loss">Sends small packets during streaming to help keep Wi-Fi out of power-saving mode. May help on devices with unexplained packet loss.</string>
-    <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
+    <string name="title_enable_perf_overlay">Performance statistics</string>
     <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
 
-    <string name="title_special_key_help">Custom Keys help</string>
+    <string name="title_special_key_help">Custom keys guide</string>
     <string name="summary_special_key_help">Instructions about how to setup custom special keys</string>
 
     <!-- Toasts -->
@@ -214,22 +214,26 @@
     <string name="fps_60">60 FPS</string>
     <string name="fps_90">90 FPS</string>
     <string name="fps_120">120 FPS</string>
+    <!-- Only offered with "Show all frame rates" above the screen's own rate; the same in every language -->
+    <string name="fps_144" translatable="false">144 FPS</string>
+    <string name="fps_165" translatable="false">165 FPS</string>
+    <string name="fps_240" translatable="false">240 FPS</string>
 
     <string name="audioconf_stereo">Stereo</string>
-    <string name="audioconf_51surround">5.1 Surround Sound</string>
-    <string name="audioconf_71surround">7.1 Surround Sound</string>
+    <string name="audioconf_51surround">5.1 surround</string>
+    <string name="audioconf_71surround">7.1 surround</string>
 
     <string name="videoformat_auto">Automatic</string>
     <string name="videoformat_av1always">AV1</string>
     <string name="videoformat_hevcalways">HEVC (H.265)</string>
     <string name="videoformat_h264always">H.264</string>
     <string name="videoformat_pyrowave">PyroWave</string>
-    <string name="title_pyrowave_chroma">PyroWave chroma</string>
+    <string name="title_pyrowave_chroma">PyroWave color detail</string>
     <string name="summary_pyrowave_chroma">Chroma resolution of PyroWave video. 4:4:4 keeps full color detail but needs more bandwidth and GPU time, and a host that supports it; otherwise the stream uses 4:2:0. Not offered with HDR.</string>
     <string name="pyrowave_chroma_420">4:2:0 (default)</string>
     <string name="pyrowave_chroma_444">4:4:4</string>
 
-    <string name="title_frame_pacing">Video frame pacing</string>
+    <string name="title_frame_pacing">Frame pacing</string>
     <string name="summary_frame_pacing">Specify how to balance video latency and smoothness. Warp Drive and Warp 2 may not work on every device.</string>
     <string name="pacing_warp">Warp Drive</string>
     <string name="pacing_warp2">Warp 2</string>
@@ -242,7 +246,7 @@
 
     <string name="title_async_decode">Asynchronous decoding</string>
     <string name="summary_async_decode">MediaCodec delivers ready buffers through callbacks instead of polling. For H.264, HEVC and AV1; applies to the next stream. Turn it off if your decoder is less stable.</string>
-    <string name="title_sgsr">Snapdragon Game Super Resolution</string>
+    <string name="title_sgsr">Upscaler</string>
     <string name="summary_sgsr">Upscale lower-resolution video with SGSR 1. Requires OpenGL ES 3.1; HDR uses ten-bit P010 output where supported. Toggle it live in the stream menu. PyroWave uses its own renderer. Choose a stream resolution below the display resolution.</string>
     <string name="title_sgsr_quality">Upscaler mode</string>
     <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filters the current frame. SGSR2-DV is the Delos version of SGSR 2 for video: it finds motion with optical flow and reuses detail from earlier frames. Sharpen only sharpens at stream size. HDR and live switching work in all modes.</string>
@@ -284,11 +288,11 @@
     <string name="pan_zoom_mode_enabled">Pan/Zoom Mode Enabled</string>
     <string name="pan_zoom_mode_disabled">Pan/Zoom Mode Disabled</string>
 
-    <string name="title_analog_scrolling">Use an analog stick to scroll</string>
+    <string name="title_analog_scrolling">Scroll stick</string>
     <string name="summary_analog_scrolling">Select an analog stick to scroll when in mouse emulation mode</string>
     <string name="analogscroll_none">None (both sticks move the mouse)</string>
-    <string name="analogscroll_right">Right analog stick</string>
-    <string name="analogscroll_left">Left analog stick</string>
+    <string name="analogscroll_right">Right stick</string>
+    <string name="analogscroll_left">Left stick</string>
 
     <string name="perf_overlay_lite_net">%1$dms</string>
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
@@ -301,24 +305,24 @@
     <string name="title_manual_enter_bitrate">Custom bitrate</string>
     <string name="summary_manual_enter_bitrate">Enter bitrate manually.\nCan exceed the maximum range of the seekbar.</string>
     <string name="dialog_manual_enter_bitrate">Enter bitrate in Mbps. Round to 0.5.</string>
-    <string name="title_custom_refresh_rate">Custom refresh rate</string>
+    <string name="title_custom_refresh_rate">Custom frame rate</string>
     <string name="summary_custom_refresh_rate">Enter refresh rate manually. Only supports Apollo.</string>
     <string name="dialog_custom_refresh_rate">Enter refresh rate in Hz. Can be fractional.</string>
-    <string name="title_touchscreen_mode">Touchscreen Mode</string>
+    <string name="title_touchscreen_mode">Touchscreen mode</string>
     <string name="summary_touchscreen_mode">Select between MultiTouch/SingleTouch/Trackpad/Disabled mode.\nPen/Stylus are still usable when Disabled is selected.\nForced to Track Pad(Natural) mode when useing external display.</string>
-    <string name="title_checkbox_mouse_local_cursor">Use local mouse cursor</string>
+    <string name="title_checkbox_mouse_local_cursor">Android mouse pointer</string>
     <string name="summary_checkbox_mouse_local_cursor">Default external physical mouse cursor will be captured, this option can display Android system cursor</string>
-    <string name="title_checkbox_multi_touch_gestures">Enable multi-touch gestures</string>
+    <string name="title_checkbox_multi_touch_gestures">Multi-finger taps</string>
     <string name="summary_checkbox_multi_touch_gestures">Enable 3 finger tap for keyboard, 4 finger tap for full keyboard, 5 finger tap for quick menu when using multi-touch mode.</string>
-    <string name="title_checkbox_enable_perf_overlay_lite">Compact mode</string>
+    <string name="title_checkbox_enable_perf_overlay_lite">Compact statistics</string>
     <string name="summary_checkbox_enable_perf_overlay_lite">One line at the top center: FPS, bandwidth, network and decoding delay, lost frames. The Overlay button in the stream menu switches between full, compact and off.</string>
     <string name="title_virtual_trackpad_settings">Virtual Trackpad Settings</string>
     <string name="dialog_custom_resolution">Set the resolution and exit the settings page to take effect!</string>
     <string name="summary_custom_resolution">Add a custom resolution, separated by x, strange resolutions may not work.\nFor example: 1920x1080\nIf it is a non-native resolution, it may not fill the notch area by default. If the aspect ratio is the same, you can manually set to stretch the screen to fill the full screen</string>
-    <string name="title_custom_resolution">Custom Resolution</string>
-    <string name="title_auto_orientation">Auto Orientation</string>
+    <string name="title_custom_resolution">Custom resolution</string>
+    <string name="title_auto_orientation">Match device orientation</string>
     <string name="summary_auto_orientation">The streaming screen will be displayed according to the device\'s orientation when the stream begins.</string>
-    <string name="title_import_special_button">Import Custom Keys</string>
+    <string name="title_import_special_button">Import custom keys</string>
     <string name="summary_import_special_button">Available in Back Menu and special keys.\nNote: Importing will overwrite current configuration, please backup accordingly.</string>
     <string name="title_special_key_layout">Special Key Layout</string>
     <string name="title_show_virtual_key">Display virtual keys on screen</string>
@@ -330,88 +334,88 @@
     <string name="summary_square_buttons">Virtual button shapes are square buttons, by default they are round.</string>
     <string name="title_reset_keyboard_layout">Reset virtual keyboard layout</string>
     <string name="summary_reset_keyboard_layout">Initialize the special key layout (reset the default selected layout scheme)</string>
-    <string name="title_joyconfix">Compatible with Switch JoyCon</string>
+    <string name="title_joyconfix">Joy-Con fix</string>
     <string name="summary_joyconfix">If your JoyCon cannot be used or has key recognition issues, you can try to enable this feature. Adapted for Android 10 and above</string>
-    <string name="title_keyboard_opacity">Virtual Full Keyboard Opacity</string>
-    <string name="title_onscreen_keyboard_autofit">Virtual Full Keyboard Disable Autofit</string>
-    <string name="title_onscreen_keyboard_height">Virtual Full Keyboard Height</string>
-    <string name="title_onscreen_keyboard_width">Virtual Full Keyboard Width</string>
-    <string name="title_onscreen_keyboard_align_mode">Virtual Full Keyboard Align Mode</string>
+    <string name="title_keyboard_opacity">Keyboard opacity</string>
+    <string name="title_onscreen_keyboard_autofit">Manual keyboard size</string>
+    <string name="title_onscreen_keyboard_height">Keyboard height</string>
+    <string name="title_onscreen_keyboard_width">Keyboard width</string>
+    <string name="title_onscreen_keyboard_align_mode">Keyboard position</string>
     <string name="summary_onscreen_keyboard_height">Adjust the height of the virtual full keyboard</string>
     <string name="summary_onscreen_keyboard_autofit">Dont adjust the size and position of the keyboard automatically and allows custom size </string>
     <string name="summary_onscreen_keyboard_width">Adjust the width of the virtual full keyboard</string>
     <string name="summary_onscreen_keyboard_align_mode">How the virtual full keyboard aligns to the view port</string>
-    <string name="title_free_analog_stick">Free Analog Stick</string>
+    <string name="title_free_analog_stick">Floating sticks</string>
     <string name="summary_free_analog_stick">Virtual gamepad left and right stick center point positions are not fixed, can be freely adjusted within a certain range of movement.</string>
     <string name="summary_free_analog_stick_opacity">By default, only when the stick moves, the background is displayed. If you don\'t like it, you can adjust the opacity effect.</string>
-    <string name="title_free_analog_stick_opacity">Free Analog Stick Background Opacity</string>
-    <string name="title_fullexdisplay_mode">Fully External Display Mode</string>
+    <string name="title_free_analog_stick_opacity">Floating stick background</string>
+    <string name="title_fullexdisplay_mode">External display mode</string>
     <string name="summary_fullexdisplay_mode">Allows full immersive secondary screen mode with automatically matched refresh rate and resolution. Manual settings won\'t apply in this mode. May not work with every device or display.</string>
-    <string name="title_top_center_display">Display in Top Center</string>
+    <string name="title_top_center_display">Align picture to top</string>
     <string name="summary_top_center_display">Streaming picture will be aligned to the top of the screen instead of centered when resolution is not native.</string>
-    <string name="title_touch_sensitivity">Touch Screen Sensitivity</string>
+    <string name="title_touch_sensitivity">Custom touch sensitivity</string>
     <string name="summary_touch_sensitivity">When enabled, you can manually adjust the touch sensitivity.</string>
-    <string name="title_global_touch_sensitivity">Touch Screen Sensitivity Global Effect</string>
+    <string name="title_global_touch_sensitivity">Sensitivity on whole screen</string>
     <string name="summary_global_touch_sensitivity">By default not selected, only effective on the right half of the screen (suitable for playing Genshin Impact), selected to be effective within the full screen range.</string>
-    <string name="title_auto_touch_sensitivity">Automatically return to screen center when touch coordinates exceed boundary</string>
+    <string name="title_auto_touch_sensitivity">Recenter at screen edge</string>
     <string name="summary_auto_touch_sensitivity">Normally high sensitivity, small sliding distance will exceed the boundary, resulting in unable to move, you can select this option.</string>
-    <string name="title_touch_sensitivity_x">Screen Sensitivity Adjustment X Axis</string>
+    <string name="title_touch_sensitivity_x">Touch sensitivity, horizontal</string>
     <string name="summary_touch_sensitivity_x">Multi-touch mode, when playing games, some games may not meet the sensitivity adjustment needs, you can use this option to modify the sensitivity of the field of view.</string>
-    <string name="title_touch_sensitivity_y">Screen Sensitivity Adjustment Y Axis</string>
+    <string name="title_touch_sensitivity_y">Touch sensitivity, vertical</string>
     <string name="summary_touch_sensitivity_y">Multi-touch mode, when playing games, some games may not meet the sensitivity adjustment needs, you can use this option to modify the sensitivity of the field of view.</string>
-    <string name="title_debug_info">Debug Info</string>
+    <string name="title_debug_info">Debug info</string>
     <string name="summary_debug_info">Test gamepad vibration and other stuff.</string>
-    <string name="title_touchpad_sensitivity_x">Touchpad Sensitivity X Axis</string>
+    <string name="title_touchpad_sensitivity_x">Screen trackpad speed, horizontal</string>
     <string name="summary_touchpad_sensitivity_x">For mouse touchpad mode and virtual special button touchpad control;\nBoth share a sensitivity value, but the sensitivity performance may be different.\nDoes anyone use both together?</string>
-    <string name="title_touchpad_sensitivity_y">Touchpad Sensitivity Y Axis</string>
+    <string name="title_touchpad_sensitivity_y">Screen trackpad speed, vertical</string>
     <string name="summary_touchpad_sensitivity_y">For mouse touchpad mode and virtual special button touchpad control;\nBoth share a sensitivity value, but the sensitivity performance may be different.\nDoes anyone use both together?</string>
-    <string name="title_device_rumble">Force vibration on device</string>
+    <string name="title_device_rumble">Always rumble on device</string>
     <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of the built-in Delos USB driver</string>
-    <string name="title_clear_default_special_button">Disable default Special Keys</string>
+    <string name="title_clear_default_special_button">Hide built-in key combos</string>
     <string name="summary_clear_default_special_button">If you feel the built-in commands in the Back Menu are useless, you can disable them and use your imported ones.</string>
-    <string name="title_trackpad_sensitivity_x">Trackpad Sensitivity X</string>
+    <string name="title_trackpad_sensitivity_x">Trackpad speed, horizontal</string>
     <string name="summary_trackpad_sensitivity_x">X axis Sensitivity of the trackpad, negative to invert direction</string>
-    <string name="title_trackpad_sensitivity_y">Trackpad Sensitivity Y</string>
+    <string name="title_trackpad_sensitivity_y">Trackpad speed, vertical</string>
     <string name="summary_trackpad_sensitivity_y">Y axis Sensitivity of the trackpad, negative to invert direction</string>
-    <string name="title_trackpad_drag_drop_vibration">Enable Vibration for Drag-and-Drop on Trackpad</string>
+    <string name="title_trackpad_drag_drop_vibration">Vibrate on trackpad drag</string>
     <string name="summary_trackpad_drag_drop_vibration">Enables vibration feedback for drag-and-drop actions on Samsung trackpad devices.</string>
-    <string name="title_trackpad_drag_drop_threshold">Hold Duration for Drag-and-Drop Activation on Trackpad</string>
+    <string name="title_trackpad_drag_drop_threshold">Hold time before drag</string>
     <string name="summary_trackpad_drag_drop_threshold">Set the duration to hold on the trackpad before activating drag-and-drop on Samsung devices.</string>
-    <string name="title_trackpad_swap_axis">Swap X and Y axis of the trackpad input</string>
+    <string name="title_trackpad_swap_axis">Swap trackpad axes</string>
     <string name="summary_trackpad_swap_axis">On some devices, trackpad input may be rotated in axis. Enabling this option may help.</string>
-    <string name="title_checkbox_force_qwerty">Force QWERTY layout</string>
+    <string name="title_checkbox_force_qwerty">QWERTY key mapping</string>
     <string name="summary_checkbox_force_qwerty">Force use QWERTY keyboard layout.\nRequired by GFE.\nTurn off if you want to use a different keyboard layout.</string>
     <string name="title_checkbox_right_alt_as_meta">Right Alt as Command (Mac)</string>
     <string name="summary_right_alt_as_meta">Remap Right Alt to the Command key for Mac streaming. Any Right Alt+key combo becomes Command+key. Left Alt is unaffected.</string>
-    <string name="title_checkbox_ignore_synth_events">Ignore synthetic events</string>
+    <string name="title_checkbox_ignore_synth_events">Ignore generated key presses</string>
     <string name="summary_ignore_synth_events">Ignore synthetic events sent by the Android system. This may resolve issues where mouse clicks trigger other unexpected keys on certain devices.\nEnabling this option will cause the system\'s soft keyboard to stop working.</string>
-    <string name="title_smart_clipboard_sync">Smart Clipboard Sync</string>
+    <string name="title_smart_clipboard_sync">Automatic clipboard sync</string>
     <string name="summary_smart_clipboard_sync">Automatically upload clipboard content to server when the stream starts/resumes, download clipboard from server when losing focus (requires Vibepollo or Apollo)</string>
-    <string name="title_smart_clipboard_sync_toast">Clipboard Sync Toast</string>
+    <string name="title_smart_clipboard_sync_toast">Clipboard sync messages</string>
     <string name="summary_smart_clipboard_sync_toast">Show toast for clipboard sync result</string>
-    <string name="title_hide_clipboard_content">Hide clipboard content</string>
+    <string name="title_hide_clipboard_content">Hide clipboard preview</string>
     <string name="summary_hide_clipboard_content">Mark remote clipboard as sensitive information</string>
     <string name="title_settings_misc">MISC</string>
     <string name="perf_overlay_lite_bandwidth">Bandwidth</string>
     <string name="perf_overlay_lite_network_decoding_delay">Network/Decoding delay</string>
     <string name="perf_overlay_lite_packet_loss">Packet loss</string>
     <string name="wrong_import_format">Wrong import format, please check!</string>
-    <string name="title_checkbox_gamepad_enable_battery_report">Enable battery status report for gamepad</string>
+    <string name="title_checkbox_gamepad_enable_battery_report">Gamepad battery level</string>
     <string name="summary_checkbox_gamepad_enable_battery_report">Report gamepad battery status when possible.\nDisable this option might help if you experience stutter with touch screen/touch pad/stylus/mouse input occasionally.</string>
-    <string name="title_checkbox_enforce_display_mode">Enforce Display Mode</string>
+    <string name="title_checkbox_enforce_display_mode">Strict display mode</string>
     <string name="summary_checkbox_enforce_display_mode">Force surface to use the optimal display mode.\nRequired by some systems (such as ColorOS) to set refresh rate/resolution properly.\nDo not enable on ChromeCast 4K as it might lead to bugs.</string>
-    <string name="title_checkbox_ultra_low_latency">Ultra Low Latency</string>
+    <string name="title_checkbox_ultra_low_latency">Ultra-low-latency decoding</string>
     <string name="summary_checkbox_ultra_low_latency">Works only on Snapdragon 8 Gen 2, 8(s) Gen 3, 8 Elite and MediaTek devices.</string>
-    <string name="title_checkbox_use_virtual_display">Use Virtual Display</string>
+    <string name="title_checkbox_use_virtual_display">PC virtual display</string>
     <string name="summary_checkbox_use_virtual_display">Use Virtual Display by default.\nVirtual Display can automatically match your client side resolution and frame rate settings, giving you a seamless streaming experience.\nRequires Apollo as host streaming software.</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Sticky modifier keys</string>
     <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Use sticky modifier keys on virtual full keyboard and custom onscreen keyboard.</string>
-    <string name="mouse_mode_multi_touch">Multi touch</string>
-    <string name="mouse_mode_absolute_touch">Absolute touch</string>
-    <string name="mouse_mode_track_pad_natural">Track pad(Natural/Double tap to drag)</string>
-    <string name="mouse_mode_track_pad_gaming">Track pad(Gaming/Long press to drag)</string>
-    <string name="mouse_mode_disabled">Disabled</string>
-    <string name="mouse_mode_absolute_touch_swapped">Absolute touch (left/right click swapped)</string>
+    <string name="mouse_mode_multi_touch">Multi-touch</string>
+    <string name="mouse_mode_absolute_touch">Mouse follows finger</string>
+    <string name="mouse_mode_track_pad_natural">Trackpad (double-tap to drag)</string>
+    <string name="mouse_mode_track_pad_gaming">Trackpad for games (hold to drag)</string>
+    <string name="mouse_mode_disabled">Off</string>
+    <string name="mouse_mode_absolute_touch_swapped">Mouse follows finger (buttons swapped)</string>
     <string name="keyboard_layout_set_1">Profile 1</string>
     <string name="clipboard_sync_unsupported">This server does not support clipboard sync. Please install or upgrade your server to the latest version of Apollo.</string>
     <string name="send_clipboard_failed">Failed to send clipboard: </string>
@@ -441,13 +445,17 @@
 
     <!-- AppView Toast Messages -->
 
-    <string name="title_enable_commit_text">Enable commit-text input (swipe/voice)</string>
+    <string name="title_enable_commit_text">Swipe and voice typing</string>
     <string name="summary_enable_commit_text">Forward multi-character text from soft keyboards (gesture typing, predictions, voice dictation). May break games that rely on key-by-key input.</string>
-    <string name="title_checkbox_remember_zoom_pan">Remember Zoom&amp;Pan</string>
+    <string name="title_checkbox_remember_zoom_pan">Remember zoom and pan</string>
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
     <string name="profile_manager_failed_to_load">Failed to load profiles. Please check logcat for details.</string>
-    <string name="title_low_latency_frame_balance">LFR</string>
+    <string name="title_low_latency_frame_balance">Low-latency frame balance</string>
     <string name="summary_low_latency_frame_balance">Minimizes delay by dropping queued frames. May not work on every device.</string>
     <string name="category_perf_monitor_settings">Performance Monitor</string>
 
+    <string name="title_checkbox_dualsense_usb">Wired DualSense triggers and light bar</string>
+    <string name="summary_checkbox_dualsense_usb">A USB DualSense uses the game’s adaptive triggers and light bar. Android asks once for USB permission. Off: Android handles simple rumble. No audio haptics on PC.</string>
+    <string name="title_checkbox_sound_on_device">Sound on this device</string>
+    <string name="summary_checkbox_sound_on_device">With a DualSense connected by USB, stream audio plays on the device’s speaker or headphones, not the controller. Volume keys adjust the stream volume.</string>
 </resources>

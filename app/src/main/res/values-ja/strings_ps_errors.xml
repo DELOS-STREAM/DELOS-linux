@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_error_in_use_title">別のデバイスが %1$s で Remote Play を使用しています</string>
+    <string name="ps_error_in_use">別のデバイス（PS Portal、PS アプリ、または別の DELOS）で Remote Play を終了するか、1 分待ってからもう一度お試しください。</string>
+    <string name="ps_error_crashed">コンソールの Remote Play が停止しました。コンソールを再起動してください。</string>
+    <string name="ps_error_rp_version">コンソールは DELOS がまだ対応していない Remote Play のバージョンを使っています。コンソールのシステムソフトウェアまたは DELOS をアップデートしてください。</string>
+</resources>

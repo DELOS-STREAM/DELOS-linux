@@ -2,9 +2,9 @@
 <resources>
     <string name="home_loading">Шукаємо твої ПК…</string>
     <string name="home_no_pc_title">Ще немає спареного ПК</string>
-    <string name="home_no_pc_note">Поки що створи пару з ПК у класичному застосунку Delos.\nСтворення пари в новому інтерфейсі з’явиться на кроці 6.6.</string>
+    <string name="home_no_pc_note">Створи пару з ПК на екрані «Пристрої».</string>
     <string name="home_offline_title">%1$s не в мережі</string>
-    <string name="home_offline_note">Увімкни ПК або розбуди його з класичного застосунку Delos.\nРозбудити звідси можна буде на кроці 6.6.</string>
+    <string name="home_offline_note">Увімкни ПК або розбуди його через його меню на екрані «Пристрої».</string>
     <string name="home_empty_title">Немає застосунків на %1$s</string>
     <string name="home_empty_note">Додай програми у вебінтерфейсі Vibepollo, і вони з’являться тут автоматично.</string>
     <string name="home_hidden_toast">%1$s приховано · бічне меню показує приховані застосунки</string>

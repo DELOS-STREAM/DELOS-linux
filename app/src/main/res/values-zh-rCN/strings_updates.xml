@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_card_title">Delos %1$s 可用</string>
-    <string name="update_card_question">现在更新吗？Delos 会下载并校验它，然后交给 Android 安装。</string>
+    <string name="update_card_question">现在更新吗？ Delos 会下载并校验它，然后交给 Android 安装。</string>
     <string name="update_card_needs_permission">需要先在 Android 中允许 Delos 安装更新。打开设置，开启后再回来。</string>
     <string name="update_card_downloading">正在下载更新…</string>
     <string name="update_card_installing">Android 正在安装更新…</string>
@@ -19,7 +19,7 @@
     <string name="update_card_failed_install">Android 无法安装该更新。</string>
     <string name="settings_native_section_updates">更新</string>
     <string name="settings_native_update_check_title">检查更新</string>
-    <string name="settings_native_update_check_description">每天向 api.github.com 询问一次 Delos 的最新版本，并在这里提示。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。关闭：完全不发出请求。</string>
+    <string name="settings_native_update_check_description">每次启动时，以及 Delos 打开期间每 15 分钟（串流时除外）向 api.github.com 询问 Delos 的最新版本，并在这里提示。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。关闭：完全不发出请求。</string>
     <string name="settings_native_update_now_title">立即检查</string>
     <string name="settings_native_update_now_description">立即询问 GitHub。新版本会在开始屏幕上提示。</string>
     <string name="settings_native_update_now_value">检查</string>
@@ -32,6 +32,6 @@
     <string name="settings_native_update_result_failed">GitHub 的回复无法使用</string>
     <string name="settings_native_update_result_disabled">已关闭</string>
     <string name="settings_native_update_result_debug">调试版本中不可用</string>
-    <string name="help_about_update_check">Delos 每天启动时向 api.github.com 询问一次最新版本。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。如有更新版本，开始屏幕会连同发布说明一起提示。只有当你点按“更新”后，Delos 才会从 GitHub 下载，并按随版本公布的列表校验其 SHA-256；之后 Android 会在安装前征求你的同意，并拒绝用其他密钥签名的更新。关闭：完全不发出请求。尚未在设备上测试。</string>
+    <string name="help_about_update_check">Delos 每天启动时向 api.github.com 询问一次最新版本。GitHub 能看到这台设备的 IP 地址，不会发送其他任何内容。如有更新版本，开始屏幕会连同发布说明一起提示。只有当你点按“更新”后， Delos 才会从 GitHub 下载，并按随版本公布的列表校验其 SHA-256；之后 Android 会在安装前征求你的同意，并拒绝用其他密钥签名的更新。关闭：完全不发出请求。尚未在设备上测试。</string>
     <string name="help_about_update_now">即使不到一天前刚询问过，也立即询问 GitHub。更新的版本会在开始屏幕上提示。需要先开启“检查更新”。</string>
 </resources>

@@ -156,6 +156,7 @@ class SettingsSearchTextTest {
         val referenced = Regex("""(?:android|app):title="@string/(\w+)"""").findAll(preferences).map { it.groupValues[1] }.toSet()
         return strings.filterKeys {
             it in referenced || it == "link_test_action" || it == "link_use_action" ||
+                it.startsWith("settings_section_") ||
                 (it.startsWith("settings_native_") && (it.endsWith("_title") || "_section_" in it)) ||
                 (it.startsWith("settings_tab_") && !it.endsWith("_description"))
         }.values.toList()

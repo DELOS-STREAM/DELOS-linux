@@ -43,6 +43,9 @@ class PhoneOnlySettingsTest {
             "checkbox_multi_controller", "seekbar_deadzone", "checkbox_enable_rumble", "checkbox_enable_device_rumble",
             "checkbox_multi_touch_gestures", "checkbox_mouse_local_cursor", "import_special_button_file",
             "checkbox_smart_clipboard_sync", "checkbox_enable_pip",
+            // Handhelds have touchscreens: the touch-mouse and on-screen gamepad settings show (issue #143)
+            "mouse_mode_list", "seekbar_trackpad_sensitivity_x", "checkbox_trackpad_drag_drop_vibration",
+            "checkbox_enable_touch_sensitivity", "checkbox_show_onscreen_controls", "option_reset_osc_preference",
         ).forEach { assertTrue("$it must stay visible", it in visible) }
     }
 
@@ -61,9 +64,7 @@ class PhoneOnlySettingsTest {
         ).forEach { assertTrue("$it must stay visible", it in visible) }
     }
 
-    @Test fun noPhoneOnlySectionHeadingOrOrphanedDependencyIsLeft() {
-        val categories = catalog.visible.map { it.category }.toSet()
-        assertTrue("category_onscreen_controls" !in categories && "category_virtual_trackpad_settings" !in categories)
+    @Test fun noVisibleRowDependsOnAHiddenOne() {
         val visible = catalog.visible.map { it.key }.toSet()
         assertTrue(catalog.visible.all { it.dependency == null || it.dependency in visible })
     }

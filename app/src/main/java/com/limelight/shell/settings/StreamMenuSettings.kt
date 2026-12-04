@@ -6,19 +6,24 @@ import android.content.res.Resources
 import android.view.KeyEvent
 import com.limelight.R
 import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.ui.isTvDevice
 
 /**
- * How the Delos stream menu opens besides a tap of Guide/Home or Back (issue #102): the buttons the user chose to press
- * together (none by default; until 1.1.0 the default was L3 + R3, which is no longer assumed, while a combination the user
- * recorded, L3 + R3 included, is kept) and the swipe up from the bottom edge of the touchscreen. Kept with the profile's settings.
+ * How the Delos stream menu opens besides a tap of Guide/Home or Back (issue #102): the buttons pressed together
+ * (Select + Start by default on TV, where Guide/Home belongs to Android; none elsewhere). Until 1.1.0 the default was
+ * L3 + R3; recorded combinations are kept. The shortcut and bottom-edge touchscreen swipe are kept with the profile.
  */
 object StreamMenuSettings {
     const val KEY_BUTTONS = "ui_stream_menu_buttons"
     const val KEY_SWIPE = "ui_stream_menu_swipe"
 
-    /** The chosen buttons, empty when none are set (the default). */
-    fun buttons(prefs: SharedPreferences): Set<Int> =
-        prefs.getString(KEY_BUTTONS, null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.toSet().orEmpty()
+    private val TV_BUTTONS = setOf(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START)
+
+    /** An absent choice uses the device default; an explicitly empty choice disables the shortcut. */
+    fun buttons(prefs: SharedPreferences, tv: Boolean = false): Set<Int> {
+        val saved = prefs.getString(KEY_BUTTONS, null) ?: return if (tv) TV_BUTTONS else emptySet()
+        return saved.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
+    }
 
     fun swipe(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_SWIPE, true)
 
@@ -28,11 +33,11 @@ object StreamMenuSettings {
 
     /** No buttons open the stream menu any more. */
     fun clearButtons(prefs: SharedPreferences) {
-        prefs.edit().remove(KEY_BUTTONS).apply()
+        prefs.edit().putString(KEY_BUTTONS, "").apply()
     }
 
     /** For the stream window: the current profile's choice. */
-    @JvmStatic fun buttons(context: Context): Set<Int> = buttons(ProfileStore.currentSettings(context))
+    @JvmStatic fun buttons(context: Context): Set<Int> = buttons(ProfileStore.currentSettings(context), isTvDevice(context))
 
     @JvmStatic fun swipe(context: Context): Boolean = swipe(ProfileStore.currentSettings(context))
 

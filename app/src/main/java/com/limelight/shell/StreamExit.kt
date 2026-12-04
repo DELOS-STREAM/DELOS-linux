@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.EaseOut
 import android.animation.ValueAnimator
-import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
@@ -28,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import com.limelight.DelosStreamActivity
 import com.limelight.R
-import com.limelight.display.DualScreen
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.Cue
@@ -82,13 +80,16 @@ object StreamExit {
             else -> game.getString(R.string.stream_exit_quitting_game)
         }
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
-        val colors = delosColors(appearance, systemAccentHue(game))
+        // A console stream leaves in the PlayStation theme the shell returns to, as it arrived (StreamLoader)
+        val colors = if (game.intent.hasExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE)) com.limelight.shell.ps.playStationColors()
+            else delosColors(appearance, systemAccentHue(game))
         val portal = Portal((System.nanoTime() and 0x7fffffff).toInt(), if (quit) Symbols.POWER_SETTINGS_NEW else Symbols.HOME, label, pcName, cancellable = false)
         val shown = mutableStateOf<Portal?>(null)
         val feedback = Feedback(game).also { it.hapticsEnabled = appearance.haptics }
         val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && game.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
         val dialog = ComponentDialog(game, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
         dialog.setCancelable(false)
+        dialog.setOnKeyListener { _, _, event -> VolumeHud.dispatch(game, event) }
         val view = ComposeView(dialog.context).apply {
             setContent {
                 CompositionLocalProvider(LocalDelosColors provides colors) {
@@ -161,11 +162,8 @@ object StreamExit {
         view.postDelayed({
             if (game.isFinishing) return@postDelayed
             pending = Arrival(label, pcName)
-            val root = game.window.decorView
-            val home = Intent().setClassName(game, "com.limelight.shell.ShellActivity")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            // From the whole screen a scale-up only fades the new UI in over the stream (like starting one)
-            game.startActivity(home, DualScreen.placeOnMain(game, ActivityOptions.makeScaleUpAnimation(root, 0, 0, root.width, root.height)).toBundle())
+            // As after any stream: on the main display after a stream on an external one, else a scale-up over the stream
+            game.startActivity(StreamOutcome.homeIntent(game), StreamOutcome.homeOptions(game).toBundle())
             end.run()
             feedback.release()
             // Gone with the stream window anyway; closed once the new UI has faded in over it

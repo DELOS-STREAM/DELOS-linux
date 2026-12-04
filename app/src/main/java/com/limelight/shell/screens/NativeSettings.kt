@@ -17,6 +17,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.display.MainScreenChoice
 import com.limelight.display.SecondDisplayOverride
 import androidx.preference.PreferenceManager
+import com.limelight.shell.DialogAlternative
 import com.limelight.shell.DialogField
 import com.limelight.shell.DialogSpec
 import com.limelight.shell.Layer
@@ -44,6 +45,8 @@ import com.limelight.shell.settings.SettingsHelp
 import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.settings.rememberBackGameBarValue
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.ui.RowValue
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.hsl
@@ -63,6 +66,8 @@ internal data class SettingsItem(
     val detail: String = description,
     val searchTerms: String = "",
     val impact: SettingImpact? = null,
+    /** Hangs under the row before it, joined by a connector: another way to do the same thing (Scan QR code under the key). */
+    val attached: Boolean = false,
 )
 
 /** The choice names and the alias words (English and localized, see [SearchAliases]) a setting can be found by, besides its own texts. */
@@ -96,6 +101,7 @@ internal fun nativeSettings(
     val context = LocalContext.current
     val res = textResources()
     val shell = LocalShell.current
+    val tv = com.limelight.shell.ui.isTvDevice(context)
     fun providerWebsite(url: String) {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             .onFailure { shell.showToast(res.getString(R.string.settings_native_no_browser_toast), Symbols.ERROR) }
@@ -111,39 +117,45 @@ internal fun nativeSettings(
     val gameDataSection = res.getString(R.string.settings_native_section_game_data)
     /** [choiceHelp] explains the selected choice of a choice row (see [NativeSettingsHelp.choice]). */
     fun row(key: String, icon: String, title: String, value: RowValue, description: String, enabled: Boolean = true,
-            tab: SettingsTab = SettingsTab.APPEARANCE, section: String = interfaceSection, choiceHelp: String = "") {
-        val help = SettingsHelp.description(res, key, description)
-        list += SettingsItem(key, tab, section, icon, title, help, value, enabled,
-            NativeSettingsHelp.details(help, value, choiceHelp))
+            tab: SettingsTab = SettingsTab.APPEARANCE, section: String = interfaceSection, choiceHelp: String = "", attached: Boolean = false) {
+        val help = if (key == "ui_stream_menu_buttons" && (tv || settings.getBoolean(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, false)))
+            description else SettingsHelp.description(res, key, description)
+        val group = com.limelight.shell.settings.SettingsLayout.section(key)
+        list += SettingsItem(key, group?.tab ?: tab, group?.let { res.getString(it.title) } ?: section, icon, title, help, value, enabled,
+            NativeSettingsHelp.details(help, value, choiceHelp), attached = attached)
     }
-    row("ui_dark", Symbols.DARK_MODE, res.getString(R.string.settings_native_theme_title),
+    // A TV's look is fixed but for the palette (owner, 2026-11-30; docs/gui/PERFORMANCE.md): dark theme, no Material You, the game's
+    // colors matched, the game background shown and full animations, without rows; the interface size and the clock stay
+    if (!tv) row("ui_dark", Symbols.DARK_MODE, res.getString(R.string.settings_native_theme_title),
         RowValue.Choice(res.getString(if (a.dark) R.string.settings_native_theme_dark else R.string.settings_native_theme_light), { update { it.copy(dark = !it.dark) } },
             options = listOf(res.getString(R.string.settings_native_theme_dark), res.getString(R.string.settings_native_theme_light)),
             selected = if (a.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
         res.getString(R.string.settings_native_theme_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_dark", if (a.dark) "dark" else "light"))
-    row("ui_material_you", Symbols.SYSTEM_COLORS, res.getString(R.string.settings_native_material_you_title), RowValue.Toggle(a.materialYou) { on -> update { it.copy(materialYou = on) } },
+    if (!tv) row("ui_material_you", Symbols.SYSTEM_COLORS, res.getString(R.string.settings_native_material_you_title), RowValue.Toggle(a.materialYou) { on -> update { it.copy(materialYou = on) } },
         if (systemHue != null) res.getString(R.string.settings_native_material_you_description)
         else res.getString(R.string.settings_native_material_you_fallback_description, Palette.MINT.label(res)))
     row("ui_palette", Symbols.PALETTE, res.getString(R.string.settings_native_palette_title), RowValue.Choice(a.palette.label(res), { dir -> update { it.copy(palette = it.palette.step(dir)) } }, hsl(a.palette.accent, 90f, 60f),
         options = Palette.entries.map { it.label(res) }, selected = a.palette.ordinal, onPick = { i -> update { it.copy(palette = Palette.entries[i]) } }),
-        if (a.materialYou) res.getString(R.string.settings_native_needs_material_you_off) else res.getString(R.string.settings_native_palette_description), !a.materialYou)
-    row("ui_match_game_colors", Symbols.MATCH_COLORS, res.getString(R.string.settings_native_match_colors_title), RowValue.Toggle(a.matchGameColors) { on -> update { it.copy(matchGameColors = on) } },
+        if (a.materialYou) res.getString(R.string.settings_native_needs_material_you_off) else res.getString(R.string.settings_native_palette_description), !a.materialYou,
+        choiceHelp = if (a.materialYou) "" else NativeSettingsHelp.choice(res, "ui_palette", a.palette.name))
+    if (!tv) row("ui_match_game_colors", Symbols.MATCH_COLORS, res.getString(R.string.settings_native_match_colors_title), RowValue.Toggle(a.matchGameColors) { on -> update { it.copy(matchGameColors = on) } },
         if (a.materialYou) res.getString(R.string.settings_native_needs_material_you_off) else res.getString(R.string.settings_native_match_colors_description), !a.materialYou)
     row("ui_clock", Symbols.SCHEDULE, res.getString(R.string.settings_native_clock_title), RowValue.Choice(a.clock.label(res), { dir -> update { it.copy(clock = it.clock.step(dir)) } },
         options = ClockFormat.entries.map { it.label(res) }, selected = a.clock.ordinal, onPick = { i -> update { it.copy(clock = ClockFormat.entries[i]) } }),
         res.getString(R.string.settings_native_clock_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_clock", a.clock.name))
-    row("ui_background", Symbols.ANIMATION, res.getString(R.string.settings_native_background_title), RowValue.Choice(a.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
+    // A TV has a fixed background, game background blur and opacity (the still Contour frame): no rows for them there
+    if (!tv) row("ui_background", Symbols.ANIMATION, res.getString(R.string.settings_native_background_title), RowValue.Choice(a.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
         options = BackgroundKind.entries.map { it.label(res) }, selected = a.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
         res.getString(R.string.settings_native_background_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_background", a.background.name))
-    row("ui_hero_background", Symbols.WALLPAPER, res.getString(R.string.settings_native_hero_background_title), RowValue.Toggle(a.heroBackground) { on -> update { it.copy(heroBackground = on) } },
+    if (!tv) row("ui_hero_background", Symbols.WALLPAPER, res.getString(R.string.settings_native_hero_background_title), RowValue.Toggle(a.heroBackground) { on -> update { it.copy(heroBackground = on) } },
         res.getString(R.string.settings_native_hero_background_description))
-    row("ui_hero_blur", Symbols.BLUR_ON, res.getString(R.string.settings_native_hero_blur_title), RowValue.Slider(a.heroBlur, 0, 40, 5, " px") { v -> update { it.copy(heroBlur = v) } },
+    if (!tv) row("ui_hero_blur", Symbols.BLUR_ON, res.getString(R.string.settings_native_hero_blur_title), RowValue.Slider(a.heroBlur, 0, 40, 5, " px") { v -> update { it.copy(heroBlur = v) } },
         res.getString(R.string.settings_native_hero_blur_description), a.heroBackground)
-    row("ui_hero_opacity", Symbols.OPACITY, res.getString(R.string.settings_native_hero_opacity_title), RowValue.Slider(a.heroOpacity, 0, 100, 5, " %") { v -> update { it.copy(heroOpacity = v) } },
+    if (!tv) row("ui_hero_opacity", Symbols.OPACITY, res.getString(R.string.settings_native_hero_opacity_title), RowValue.Slider(a.heroOpacity, 0, 100, 5, " %") { v -> update { it.copy(heroOpacity = v) } },
         res.getString(R.string.settings_native_hero_opacity_description), a.heroBackground)
     row("ui_scale", Symbols.FORMAT_SIZE, res.getString(R.string.settings_native_scale_title), RowValue.Slider(a.uiScale, 100, 130, 5, " %") { v -> update { it.copy(uiScale = v) } },
         res.getString(R.string.settings_native_scale_description))
-    row("ui_reduced_motion", Symbols.REDUCED_MOTION, res.getString(R.string.settings_native_animations_title),
+    if (!tv) row("ui_reduced_motion", Symbols.REDUCED_MOTION, res.getString(R.string.settings_native_animations_title),
         RowValue.Choice(res.getString(if (a.reducedMotion) R.string.settings_native_animations_reduced else R.string.settings_native_animations_full), { update { it.copy(reducedMotion = !it.reducedMotion) } },
             options = listOf(res.getString(R.string.settings_native_animations_full), res.getString(R.string.settings_native_animations_reduced)),
             selected = if (a.reducedMotion) 1 else 0, onPick = { i -> update { it.copy(reducedMotion = i == 1) } }),
@@ -152,15 +164,23 @@ internal fun nativeSettings(
         res.getString(R.string.settings_native_haptics_description), tab = SettingsTab.CONTROLS)
     row("ui_sounds", Symbols.MUSIC_NOTE, res.getString(R.string.settings_native_sounds_title), RowValue.Toggle(a.sounds) { on -> update { it.copy(sounds = on) } },
         res.getString(R.string.settings_native_sounds_description), tab = SettingsTab.AUDIO)
-    // None by default (a tap of Guide or Back opens the stream menu, issue #102); the list clears them or records new ones
-    val menuButtons = StreamMenuSettings.buttons(settings)
+    val backGameBar = rememberBackGameBarValue(settings)
+    row(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, Symbols.DESKTOP_WINDOWS,
+        res.getString(R.string.settings_back_game_bar_title), backGameBar,
+        res.getString(R.string.settings_back_game_bar_description), tab = SettingsTab.CONTROLS, section = streamMenuSection)
+    // TV defaults to Select + Start; an explicit Not set choice disables the shortcut on every device.
+    val menuButtons = StreamMenuSettings.buttons(settings, tv)
     val recordMenuButtons = { shell.buttonCapture = { buttons -> StreamMenuSettings.setButtons(settings, buttons) } }
     row("ui_stream_menu_buttons", Symbols.STREAM_MENU_BUTTONS, res.getString(R.string.settings_native_menu_buttons_title),
         RowValue.Choice(if (menuButtons.isEmpty()) res.getString(R.string.row_not_set) else StreamMenuSettings.label(res, menuButtons), { recordMenuButtons() },
             options = listOf(res.getString(R.string.row_not_set), res.getString(R.string.settings_native_menu_buttons_record)),
             selected = if (menuButtons.isEmpty()) 0 else -1,
             onPick = { i -> if (i == 0) StreamMenuSettings.clearButtons(settings) else recordMenuButtons() }),
-        res.getString(R.string.settings_native_menu_buttons_description),
+        res.getString(when {
+            tv -> R.string.settings_tv_menu_buttons_description
+            backGameBar.on -> R.string.settings_menu_buttons_guide_only_description
+            else -> R.string.settings_native_menu_buttons_description
+        }),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     row("ui_stream_menu_swipe", Symbols.SWIPE_UP, res.getString(R.string.settings_native_menu_swipe_title), RowValue.Toggle(StreamMenuSettings.swipe(settings)) { on ->
         settings.edit().putBoolean(StreamMenuSettings.KEY_SWIPE, on).apply()
@@ -255,6 +275,12 @@ internal fun nativeSettings(
             res.getString(R.string.settings_native_sgdb_key_note),
             listOf(DialogField(Symbols.KEY, artwork.apiKey, res.getString(R.string.settings_native_sgdb_key_placeholder), password = true, maxLength = 64)),
             res.getString(R.string.settings_native_sgdb_key_save),
+            // Typing 32 characters with a remote is slow: the same dialog offers the phone (#157)
+            DialogAlternative(Symbols.QR_CODE, res.getString(R.string.phone_key_action)) {
+                shell.settingsTab = SettingsTab.COVERS
+                shell.settingsFocus = "covers_sgdb_key"
+                shell.navigate(Screen.PhoneKey)
+            },
         ) { values ->
             artwork.apiKey = values.first()
             shell.showToast(res.getString(if (artwork.enabled) R.string.settings_native_sgdb_key_saved_toast else R.string.settings_native_sgdb_off_toast), Symbols.CHECK_CIRCLE)
@@ -262,6 +288,11 @@ internal fun nativeSettings(
         }), tracker)
     }, res.getString(R.string.settings_native_sgdb_key_description),
         tab = SettingsTab.COVERS, section = sgdbSection)
+    row("covers_sgdb_phone", Symbols.QR_CODE, res.getString(R.string.phone_key_scan), RowValue.Action {
+        shell.settingsTab = SettingsTab.COVERS
+        shell.settingsFocus = "covers_sgdb_phone"
+        shell.navigate(Screen.PhoneKey)
+    }, res.getString(R.string.phone_key_note), tab = SettingsTab.COVERS, section = sgdbSection, attached = true)
     row("covers_sgdb_auto", Symbols.CLOUD_DOWNLOAD, res.getString(R.string.settings_native_sgdb_auto_title), RowValue.Toggle(artwork.automatic) { on -> artwork.automatic = on },
         res.getString(R.string.settings_native_sgdb_auto_description),
         artwork.enabled, SettingsTab.COVERS, sgdbSection)
@@ -291,7 +322,8 @@ internal fun nativeSettings(
     row("about_version", Symbols.VERSION, res.getString(R.string.settings_native_version_title), RowValue.Info(BuildConfig.VERSION_NAME), res.getString(R.string.settings_native_version_description), tab = SettingsTab.ABOUT, section = delosSection)
     row("about_based", Symbols.ACCOUNT_TREE, res.getString(R.string.settings_native_based_title), RowValue.Info("Artemis · Moonlight"), // l10n-ignore: product names
         res.getString(R.string.settings_native_based_description), tab = SettingsTab.ABOUT, section = delosSection)
-    row("about_welcome", Symbols.REPLAY, res.getString(R.string.settings_native_welcome_title), RowValue.Action { shell.navigate(Screen.Boot(back = Screen.Settings)) },
+    // The intro and the controls tutorial again (owner, 2026-11-24); B on the intro or the tutorial's end comes back here
+    row("about_welcome", Symbols.REPLAY, res.getString(R.string.settings_native_welcome_title), RowValue.Action { shell.navigate(Screen.Tutorial(back = Screen.Settings, replay = true)) },
         res.getString(R.string.settings_native_welcome_description), tab = SettingsTab.ABOUT, section = delosSection)
     // In-app updates (docs/UPDATES.md): the switch is device-wide and on by default; off means no request at all
     val updateSection = res.getString(R.string.settings_native_section_updates)
@@ -322,6 +354,21 @@ internal fun nativeSettings(
                     true
                 }), tracker)
             }, "Debug builds only: where the update check asks instead of GitHub.", // l10n-ignore: debug build only
+            tab = SettingsTab.ABOUT, section = updateSection)
+        // The PlayStation Remote Play bench (issue #25); its activity exists only in debug builds, so it is opened by name
+        row("about_ps_remote_play_debug", Symbols.DEBUG, "PS Remote Play (debug)", // l10n-ignore: debug build only
+            RowValue.Text("Open") { // l10n-ignore: debug build only
+                context.startActivity(android.content.Intent().setClassName(context, "com.limelight.ps.PsDebugActivity"))
+            }, "Debug builds only: search, pair and stream a PlayStation.", // l10n-ignore: debug build only
+            tab = SettingsTab.ABOUT, section = updateSection)
+        // The cellular indicator and the network problem pill on a device without a modem (the AYN Odin): simulated, in memory only
+        val preview = com.limelight.shell.system.NetworkPreview
+        val previewModes = preview.modes
+        row("about_network_preview_debug", Symbols.DEBUG, "Network preview (simulated)", // l10n-ignore: debug build only
+            RowValue.Choice(preview.mode.label, { direction ->
+                preview.index = Math.floorMod(preview.index + direction, previewModes.size)
+            }, options = previewModes.map { it.label }, selected = preview.index, onPick = { preview.index = it }),
+            "Debug builds only: shows the cellular indicator and the network pill with a simulated network. Off at every start.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
     }
     var diagnosticLogs by remember { mutableStateOf(DiagLog.enabled) }

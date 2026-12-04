@@ -7,7 +7,7 @@ import com.limelight.binding.input.touch.AbsoluteTouchContext;
 import com.limelight.binding.input.touch.RelativeTouchContext;
 import com.limelight.binding.input.touch.TouchContext;
 import com.limelight.binding.input.touch.TrackpadContext;
-import com.limelight.nvstream.NvConnection;
+import com.limelight.nvstream.StreamConnection;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.StreamContainer;
@@ -15,7 +15,7 @@ import com.limelight.ui.StreamContainer;
 /**
  * The touchscreen's mouse mode (0 multi-touch, 1 mouse, 2 trackpad natural, 3 trackpad gaming, 4 touch disabled,
  * 5 mouse with swapped buttons): the starting mode from the profile, the external display's trackpad override, the
- * stream menu's live switch with its optional persistence, and the touch contexts of {@link StreamPointerHandler}
+ * stream menu's live switch, kept for the running game, and the touch contexts of {@link StreamPointerHandler}
  * each mode installs.
  */
 public final class MouseModeController {
@@ -28,7 +28,7 @@ public final class MouseModeController {
 
     /** What the mouse mode needs from the stream activity. */
     public interface Host {
-        NvConnection conn();
+        StreamConnection conn();
 
         boolean isOnExternalDisplay();
     }
@@ -141,14 +141,15 @@ public final class MouseModeController {
         return mode >= 0 && mode <= LAST_MOUSE_MODE;
     }
 
-    /** Delos: the native stream menu reuses the same mode and persistence rules as the old chooser. */
+    /**
+     * Delos: a mode chosen in the stream menu applies at once and is kept as the touchscreen mode for later streams, as
+     * this game's own value; the profile only without a game ({@link com.limelight.shell.settings.MenuSaveRule}).
+     */
     public void setStreamMouseMode(int mode) {
         if (!isKnownMode(mode) || (host.isOnExternalDisplay() && mode != 2 && mode != 3 && mode != 4)) return;
         applyMouseMode(mode);
-        if (prefConfig.rememberMouseMode) {
-            ProfilesManager.getInstance().getOverlayingSharedPreferences(context).edit()
-                    .putString("mouse_mode_list", String.valueOf(mode)).apply();
-        }
+        com.limelight.shell.settings.MenuSaveRule.save(context,
+                java.util.Collections.singletonMap("mouse_mode_list", (Object) String.valueOf(mode)));
     }
 
     void applyMouseMode(int mode) {
@@ -175,7 +176,7 @@ public final class MouseModeController {
         }
 
         //Initialize touch contexts
-        NvConnection conn = host.conn();
+        StreamConnection conn = host.conn();
         TouchContext[] touchContextMap = pointerHandler.touchContexts();
         for (int i = 0; i < touchContextMap.length; i++) {
             if (touchContextMap[i] != null) touchContextMap[i].cancelTouch();

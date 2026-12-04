@@ -31,8 +31,8 @@ class CircleRowFitTest {
         }
         assertEquals(50f, c.tightGap(Compact.MIN_SCALE), 0f)
         assertEquals(64f, c.tightGap(1f), 0f)
-        // The label keeps the circle's reach and 8 px under it
-        assertEquals(27.6f + 8f, c.labelGap(220f), .001f)
+        // The label keeps the circle's reach and 16 px under it
+        assertEquals(27.6f + 16f, c.labelGap(220f), .001f)
     }
 
     @Test

@@ -19,7 +19,7 @@
     <string name="update_card_failed_install">Android がアップデートをインストールできませんでした。</string>
     <string name="settings_native_section_updates">アップデート</string>
     <string name="settings_native_update_check_title">アップデートを確認</string>
-    <string name="settings_native_update_check_description">1 日に 1 回 api.github.com に Delos の最新リリースを問い合わせ、ここで知らせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。オフ: リクエストは一切しません。</string>
+    <string name="settings_native_update_check_description">起動するたびと、Delos を開いている間は 15 分ごとに (ストリーム中は除く) api.github.com に Delos の最新リリースを問い合わせ、ここで知らせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。オフ: リクエストは一切しません。</string>
     <string name="settings_native_update_now_title">今すぐ確認</string>
     <string name="settings_native_update_now_description">今すぐ GitHub に問い合わせます。新しいバージョンはスタート画面で知らせます。</string>
     <string name="settings_native_update_now_value">確認</string>
@@ -32,6 +32,6 @@
     <string name="settings_native_update_result_failed">GitHub の応答を使用できませんでした</string>
     <string name="settings_native_update_result_disabled">オフ</string>
     <string name="settings_native_update_result_debug">デバッグビルドでは使えません</string>
-    <string name="help_about_update_check">Delos は起動時に 1 日 1 回、api.github.com に最新バージョンを問い合わせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。新しいバージョンがあると、スタート画面がリリースノートとともに知らせます。「更新」を押したときだけ、Delos が GitHub からダウンロードし、リリースと一緒に公開されたリストで SHA-256 を確認します。そのあと Android がインストール前に確認し、別の鍵で署名されたアップデートは拒否します。オフ: リクエストは一切しません。端末ではまだテストしていません。</string>
+    <string name="help_about_update_check">Delos は起動時に 1 日 1 回、api.github.com に最新バージョンを問い合わせます。GitHub にはこの端末の IP アドレスが見えます。ほかには何も送信しません。新しいバージョンがあると、スタート画面がリリースノートとともに知らせます。「更新」を押したときだけ、 Delos が GitHub からダウンロードし、リリースと一緒に公開されたリストで SHA-256 を確認します。そのあと Android がインストール前に確認し、別の鍵で署名されたアップデートは拒否します。オフ: リクエストは一切しません。端末ではまだテストしていません。</string>
     <string name="help_about_update_now">1 日以内に問い合わせていても、今すぐ GitHub に問い合わせます。新しいバージョンはスタート画面で知らせます。「アップデートを確認」がオンのときに使えます。</string>
 </resources>

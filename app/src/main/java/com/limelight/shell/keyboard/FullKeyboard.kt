@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -80,6 +79,7 @@ import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.animatePressScale
+import com.limelight.shell.ui.entranceLayer
 import com.limelight.shell.ui.glideTarget
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stageUnit
@@ -303,19 +303,11 @@ private fun KeyRows(state: FullKeyboardState, metrics: KeyboardMetrics, palette:
 
 @Composable
 private fun KeyRow(row: Int, keys: List<KeyDef>, state: FullKeyboardState, metrics: KeyboardMetrics, palette: KeyboardPalette, progress: Animatable<Float, *>) {
-    val reduced = LocalReducedMotion.current
-    val rise = Motion.RISE * stageUnit()
     Row(
         Modifier
             .fillMaxWidth()
             .height(metrics.keyHeight.px)
-            .graphicsLayer {
-                val p = progress.value
-                alpha = p
-                translationY = Motion.rise(rise, p, reduced)
-                // Each key fades by itself: an offscreen layer per row is not needed
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            },
+            .entranceLayer(progress = { progress.value }),
         horizontalArrangement = Arrangement.spacedBy(KeyboardMetrics.GAP.px),
     ) {
         keys.forEachIndexed { col, key ->

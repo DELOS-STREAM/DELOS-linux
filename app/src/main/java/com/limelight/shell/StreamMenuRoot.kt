@@ -36,11 +36,13 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.limelight.binding.video.UpscalerStatus
 import com.limelight.preferences.UpscalerMode
+import com.limelight.ps.PsPrefs
 import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.StreamMenuHelp
 import com.limelight.shell.ui.label
@@ -108,10 +110,17 @@ internal fun StreamMenuRoot(
     val res = textResources()
     // The dock of this stage: the prototype's, or a compact stage's row that scrolls and nearer margins
     val stageMetrics = LocalStage.current
-    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale) { DockGeometry.forStage(stageMetrics) }
+    val ps = host.playStation
+    val upscaler = host.upscalerAvailable
+    val frameGen = host.frameGenAvailable
+    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale, ps, upscaler, frameGen) {
+        DockGeometry.forStage(stageMetrics, ps, DockGeometry.items(ps, upscaler, frameGen))
+    }
     val stagePixel = stageScale()
+    // The tile the menu opens on: the first one where the row does not have the asked one
+    val startFocus = if (start.focus in dock.items) start.focus else BarItem.RESUME
     // A compact stage's row of tiles scrolls: it starts where the tile the menu opens on (or whose page it opens on) is in view
-    val dockScroll = rememberScrollState((dockScrollFor(start.page.barItem() ?: start.focus, 0f, dock) * stagePixel).roundToInt())
+    val dockScroll = rememberScrollState((dockScrollFor(start.page.barItem()?.takeIf { it in dock.items } ?: startFocus, 0f, dock) * stagePixel).roundToInt())
     // Where the row is, stage pixels: the popover's caret follows its tile (read only where the row scrolls, so nothing else recomposes with it)
     val rowScroll = if (dock.scrolls) dockScroll.value / stagePixel else 0f
     var headWidth by remember { mutableFloatStateOf(0f) }
@@ -131,7 +140,7 @@ internal fun StreamMenuRoot(
     var navigated by remember { mutableStateOf(start.animate) }
     var helpKey by remember(contentPage) { mutableStateOf(pageHelpKey(contentPage)) }
     // The tile whose help the caption shows and that wears the focus: the focused one, and the one that opened the popover while the focus is in it
-    var barHelpItem by remember { mutableStateOf(start.page.barItem() ?: start.focus) }
+    var barHelpItem by remember { mutableStateOf(start.page.barItem() ?: startFocus) }
     var focusedItem by remember { mutableStateOf<BarItem?>(null) }
     // The row of More that gets the focus when More shows again (the row that opened a page above it)
     var entryRow by remember { mutableStateOf<String?>(null) }
@@ -143,6 +152,14 @@ internal fun StreamMenuRoot(
         pendingCircle = null
     }
     val reducedMotion = LocalReducedMotion.current
+    val cameraFocus = remember { FocusRequester() }
+    var cameraReturn by remember { mutableStateOf(start.focus) }
+    var shutter by remember { mutableIntStateOf(0) }
+    var savedShots by remember { mutableIntStateOf(0) }
+    val screenshotFx = remember { ScreenshotEffect() }
+    val fxScope = rememberCoroutineScope()
+    // Window pixels per stage pixel (the menu window's blur behind is 50 stage pixels at full strength, StreamMenu.blurRadius)
+    val stageK = stageScale()
     // The popover: present from opening until it has animated out. Its geometry snaps when it opens from the dock
     // (after its content reported its size), and follows its target with a spring when another page replaces it.
     var popPresent by remember { mutableStateOf(start.page != MenuPage.MAIN) }
@@ -190,6 +207,9 @@ internal fun StreamMenuRoot(
             host.runWhenStreamFocused(then)
         }
     }
+    // The popover and the row popup are popups, with the context menu's pair of cues (open: rising clicks, close: falling); the
+    // menu itself opens with Open and closes with Back
+    val feedback = com.limelight.shell.ui.LocalFeedback.current
     fun go(exit: PageExit) {
         navigated = true
         morph = exit.page != MenuPage.MAIN && page != MenuPage.MAIN
@@ -200,20 +220,27 @@ internal fun StreamMenuRoot(
     // B: one level up, to the tile on the dock; on the dock it resumes (closes the menu)
     fun back() {
         val exit = pageAfterBack(page)
+        feedback.play(when {
+            exit == null -> com.limelight.shell.ui.Cue.BACK
+            exit.page == MenuPage.MAIN -> com.limelight.shell.ui.Cue.MENU_CLOSE
+            else -> com.limelight.shell.ui.Cue.BACK
+        })
         if (exit == null) close() else go(exit)
     }
     // A tap outside the tiles and the card: closes the popover, or the menu on the dock; never the stream
     fun outsideTap() {
         when (outsideTapAction(page, closing)) {
             OutsideTap.NONE -> Unit
-            OutsideTap.CLOSE_POPOVER -> pageAfterDismiss(page)?.let { go(it) }
-            OutsideTap.CLOSE_MENU -> close()
+            OutsideTap.CLOSE_POPOVER -> pageAfterDismiss(page)?.let { feedback.play(com.limelight.shell.ui.Cue.MENU_CLOSE); go(it) }
+            OutsideTap.CLOSE_MENU -> { feedback.play(com.limelight.shell.ui.Cue.BACK); close() }
         }
     }
-    // A tile that opens a page; its own tile again closes the popover; another tile's page morphs the card
+    // A tile that opens a page; its own tile again closes the popover; another tile's page morphs the card. The tiles play no
+    // click cue of their own: the popup's cue is played here. A row opening a deeper page plays its own (Open).
     fun openPage(next: MenuPage) {
-        if (page == next) pageAfterDismiss(page)?.let { go(it) }
+        if (page == next) pageAfterDismiss(page)?.let { feedback.play(com.limelight.shell.ui.Cue.MENU_CLOSE); go(it) }
         else {
+            if (next.parent() == MenuPage.MAIN) feedback.play(com.limelight.shell.ui.Cue.MENU_OPEN)
             navigated = true
             morph = page != MenuPage.MAIN
             if (page == MenuPage.MAIN) {
@@ -249,7 +276,10 @@ internal fun StreamMenuRoot(
         pickerReturn = null
     }
     fun backOrClosePicker() {
-        if (picker != null) picker = null else back()
+        if (picker != null) {
+            feedback.play(com.limelight.shell.ui.Cue.MENU_CLOSE)
+            picker = null
+        } else back()
     }
     BackHandler(enabled = !closing) { backOrClosePicker() }
     LaunchedEffect(Unit) { closeRequests.collect { close() } }
@@ -299,34 +329,51 @@ internal fun StreamMenuRoot(
         sharp.animateTo(if (page == MenuPage.UPSCALER && !closing) 0f else 1f, tween(Motion.GRADIENT, easing = Motion.Ease))
     }
     // Composed already visible-bound, so the dock's first tile exists when the focus is requested
-    if (start.page == MenuPage.MAIN) InitialFocus(circleFocus.getValue(start.focus))
+    if (start.page == MenuPage.MAIN) InitialFocus(circleFocus.getValue(startFocus))
 
-    val circles = listOf(
+    val circles = listOfNotNull(
         BarCircleSpec(BarItem.RESUME, Symbols.RESUME, res.getString(R.string.stream_menu_tile_resume)) { close() },
-        // The Delos keyboard takes the controller, so the menu closes first. A toggle without a state word: only the accent shows it
-        BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, res.getString(R.string.stream_menu_tile_keyboard), on = host.fullKeyboardOn, showState = false) {
+        // The Delos keyboard takes the controller, so the menu closes first. A toggle without a state word: only the accent shows it.
+        // A console takes no keyboard: its row has no such tile
+        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, res.getString(R.string.stream_menu_tile_keyboard), on = host.fullKeyboardOn, showState = false) {
             close { host.toggleFullKeyboard() }
         },
         BarCircleSpec(BarItem.OVERLAY, Symbols.OVERLAY, res.getString(R.string.stream_menu_tile_overlay), on = host.overlayOn,
             state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on)) {
             toggle { host.toggleOverlay() }
         },
-        BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, res.getString(R.string.stream_menu_tile_brightness), opensPage = true) { openPage(MenuPage.BRIGHTNESS) },
-        BarCircleSpec(BarItem.BITRATE, Symbols.NETWORK_CHECK, res.getString(R.string.stream_menu_tile_bitrate), opensPage = true) { openPage(MenuPage.BITRATE) },
-        BarCircleSpec(BarItem.UPSCALER, Symbols.UPSCALER, res.getString(if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
+        // The Brightness slot: a console keeps its bitrate for the session, so it stays Brightness there; on a PC it holds the Bitrate
+        // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
+        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, res.getString(R.string.stream_menu_tile_brightness), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
+        else BarCircleSpec(BarItem.BRIGHTNESS, Symbols.NETWORK_CHECK, res.getString(R.string.stream_menu_tile_bitrate), opensPage = true) { openPage(MenuPage.BITRATE) },
+        BarCircleSpec(BarItem.BITRATE, Symbols.UPSCALER, res.getString(if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
             on = host.upscalerRequested, state = upscalerStatus.pillText(res), opensPage = true) { openPage(MenuPage.UPSCALER) },
+        BarCircleSpec(BarItem.UPSCALER, Symbols.FRAME_GENERATION, res.getString(R.string.stream_menu_tile_frame_gen), on = host.frameGenMultiplier > 1,
+            state = if (host.frameGenMultiplier > 1) "${host.frameGenMultiplier}×" else res.getString(R.string.common_off), opensPage = true) { // l10n-ignore
+            openPage(MenuPage.FRAME_GEN)
+        },
         BarCircleSpec(BarItem.MORE, Symbols.MORE_HORIZ, res.getString(R.string.stream_menu_tile_more), opensPage = true) { openPage(MenuPage.MORE) },
         BarCircleSpec(BarItem.DISCONNECT, Symbols.LOGOUT, res.getString(R.string.stream_menu_tile_disconnect)) { close { host.leave(quit = false) } },
-        BarCircleSpec(BarItem.QUIT, Symbols.POWER_SETTINGS_NEW, res.getString(R.string.stream_menu_tile_quit)) { close { host.leave(quit = true) } },
-    )
-    // A rumble preset the device cannot run, or whose technique failed in the stream, says so in its help line
+        BarCircleSpec(BarItem.QUIT, if (host.playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW,
+            res.getString(if (host.playStation) R.string.ps_menu_rest else R.string.stream_menu_tile_quit)) { close { host.leave(quit = true) } },
+    ).filter { it.item in dock.items }
+    // A rumble preset the device cannot run, or whose technique failed in the stream, says so in its help line; a console's own tiles
+    // say what they do on the console
     fun helpText(key: String): String = if (key == RECOMMENDED_ROW) {
         helpLineText(host.linkGuidance?.streamHelp(res, System.currentTimeMillis()).orEmpty())
+    } else if (key == MoreRow.VIDEO_SCALE_MODE) {
+        helpLineText(com.limelight.shell.settings.SettingsHelp.description(res, key, "") + "\n" +
+            com.limelight.shell.settings.SettingsHelp.choice(res, key, host.videoScaleMode.name.lowercase(java.util.Locale.ROOT)))
+    } else if (host.playStation && key in PS_HELP) {
+        helpLineText(res.getString(PS_HELP.getValue(key)))
+    } else if (key == MenuKey.MORE && !host.touchscreen) {
+        // A device without a touchscreen has no zoom, touch or on-screen control rows in More (moreMenuSections)
+        helpLineText(res.getString(R.string.stream_help_more_no_touch))
     } else helpLineText(
-        streamMenuHelp(res, key, upscalerStatus, host.upscalerMode, host.mouseMode, host.rememberMouseMode, (host.bitrateResult as? BitrateResult.Failed)?.reason?.text(res)) +
+        streamMenuHelp(res, key, upscalerStatus, host.upscalerMode, host.mouseMode, (host.bitrateResult as? BitrateResult.Failed)?.reason?.text(res)) +
             (StreamMenuHelp.rumblePreset(key)?.let { host.rumbleProblemText(res, it) }?.let { "\n" + res.getString(R.string.stream_menu_rumble_problem, it) }.orEmpty())
     )
-    val barHelpKey = circleHelpKey(barHelpItem, supersamplingMode)
+    val barHelpKey = circleHelpKey(barHelpItem, supersamplingMode, ps)
 
     LaunchedEffect(popOpen) {
         if (popOpen) {
@@ -381,9 +428,20 @@ internal fun StreamMenuRoot(
     CompositionLocalProvider(
         LocalStreamHelp provides { helpKey = it }, LocalDockGeometry provides dock, LocalRowPicker provides openPicker, LocalImeAvoidance provides imeAvoidance,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().onPreviewKeyEvent {
+            val from = focusedItem
+            if (page == MenuPage.MAIN && !popPresent && picker == null && from != null && it.key == Key.DirectionUp) {
+                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+                    cameraReturn = from
+                    cameraFocus.requestFocus()
+                }
+                true
+            } else false
+        }) {
             // A tap anywhere else closes the popover, or the menu on the dock (never quits or disconnects)
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { outsideTap() } })
+            // The capture effect bends the copied picture under the menu's gradient (ScreenshotEffect)
+            ScreenshotWarp(screenshotFx) { if (host.backdropBlurs) gradient.value * sharp.value * 50f * stageK else 0f }
             StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
 
             // Everything else sits on a 1920-wide box centered on the stage and as high as the real stage, bottom-aligned: the
@@ -395,7 +453,7 @@ internal fun StreamMenuRoot(
                     circles = circles,
                     requesters = circleFocus,
                     focusItem = focusedItem ?: page.barItem() ?: barHelpItem,
-                    firstItem = start.page.barItem() ?: start.focus,
+                    firstItem = start.page.barItem() ?: startFocus,
                     popOpen = popOpen,
                     caption = helpText(barHelpKey),
                     enter = { enterClock.value },
@@ -413,6 +471,19 @@ internal fun StreamMenuRoot(
                     onOutsideTap = ::outsideTap,
                     modifier = Modifier.offset(0.px, (stageHeight - dock.dockHeight).px),
                 )
+                // Out of the way of a tile's popover, the picker and More, fading so it does not blink (owner, 2026-11-27)
+                androidx.compose.animation.AnimatedVisibility(page == MenuPage.MAIN && !popPresent && picker == null,
+                    Modifier.align(Alignment.TopEnd).padding(top = dock.tilesLeft.px, end = dock.tilesLeft.px),
+                    enter = androidx.compose.animation.fadeIn(tween(Motion.FADE)),
+                    exit = androidx.compose.animation.fadeOut(tween(Motion.FADE))) {
+                    StreamCamera(cameraFocus, { enterClock.value }, { exitClock.value }, Modifier,
+                        shot = shutter, saved = savedShots, onCenter = { screenshotFx.origin = it },
+                        onDown = { circleFocus.getValue(cameraReturn).requestFocus(); true }) {
+                        shutter++
+                        fxScope.launch { screenshotFx.play() }
+                        host.takeScreenshot({ bitmap, where -> screenshotFx.show(bitmap, where) }) { saved -> if (saved) savedShots++ }
+                    }
+                }
 
                 // The popover sits above the tile that opened it, its caret pointing down at that tile
                 if (popPresent) {
@@ -441,6 +512,9 @@ internal fun StreamMenuRoot(
                                     leaving = leaving,
                                     titleIn = titleIn,
                                     navigation = navigation,
+                                    subtitle = if (contentPage == MenuPage.FRAME_GEN) res.getString(R.string.subtitle_frame_generation) else null,
+                                    beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
+                                    titleIcon = if (contentPage == MenuPage.FRAME_GEN) Symbols.DELOS_TIDE else null,
                                 ) {
                                     val first = remember { FocusRequester() }
                                     InitialFocus(first)
@@ -463,6 +537,8 @@ internal fun StreamMenuRoot(
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             RowPickerLayer(picker, haze = null) { picker = null }
         }
+        // The capture's flash and motes over everything, the menu included
+        ScreenshotBurst(screenshotFx)
     }
 }
 
@@ -481,24 +557,12 @@ private fun PreviewRow(start: StreamMenuStart, current: MenuPage) {
 }
 
 /** Only genuinely linear pages use ordered navigation; wrapping key/command pills keep spatial 2D moves. */
-private fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMode: Boolean): List<String>? =
+internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMode: Boolean): List<String>? =
     when (page) {
         MenuPage.MAIN, MenuPage.KEYS, MenuPage.COMMANDS -> null
-        MenuPage.MORE -> buildList {
-            add(MoreRow.KEYS)
-            add(MenuKey.SEND_CLIPBOARD)
-            add(MenuKey.GET_CLIPBOARD)
-            add(MoreRow.COMMANDS)
-            add(MenuKey.TASK_MANAGER)
-            add(MenuKey.ZOOM)
-            if (host.allowChangeMouseMode) add(MoreRow.MOUSE)
-            add(MenuKey.ONSCREEN_CONTROLS)
-            add(MoreRow.OSC_OPACITY)
-            add(MoreRow.ANDROID_KEYBOARD)
-            add(MenuKey.TOUCH_SENSITIVITY)
-            add(MoreRow.RUMBLE)
-            if (host.gyroSmoothingAvailable) add(MoreRow.GYRO)
-        }
+        MenuPage.MORE -> moreMenuSections(host).map { it.section.key }
+        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE ->
+            moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
         MenuPage.BRIGHTNESS -> listOf(MenuKey.SCREEN_BRIGHTNESS)
         MenuPage.BITRATE -> listOfNotNull(MenuKey.BITRATE, RECOMMENDED_ROW.takeIf { host.linkGuidance != null }, MenuKey.APPLY)
         MenuPage.UPSCALER -> buildList {
@@ -507,6 +571,7 @@ private fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMod
             add(MenuKey.MODE)
             add(MenuKey.SHARPNESS)
         }
+        MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
         MenuPage.RUMBLE -> RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) }
     }
@@ -546,31 +611,94 @@ private fun PageRows(
     when (page) {
         MenuPage.MAIN -> Unit
         MenuPage.MORE -> {
-            fun entry(label: String) = if (label == (entryRow ?: MoreRow.KEYS)) Modifier.focusRequester(first) else Modifier
-            KeyedRow(Symbols.KEYBOARD_COMMAND_KEY, R.string.stream_menu_row_send_keys, MoreRow.KEYS, RowValue.Action { openPage(MenuPage.KEYS) }, entry(MoreRow.KEYS))
-            KeyedRow(Symbols.SEND, R.string.stream_menu_row_send_clipboard, MenuKey.SEND_CLIPBOARD, RowValue.Action { close { host.sendClipboard() } })
-            KeyedRow(Symbols.RECEIVE, R.string.stream_menu_row_get_clipboard, MenuKey.GET_CLIPBOARD, RowValue.Action { close { host.getClipboard() } })
-            KeyedRow(Symbols.TERMINAL, R.string.stream_menu_row_commands, MoreRow.COMMANDS, RowValue.Action { openPage(MenuPage.COMMANDS) }, entry(MoreRow.COMMANDS))
-            KeyedRow(Symbols.TASK_MANAGER, R.string.stream_menu_row_task_manager, MenuKey.TASK_MANAGER, RowValue.Action { close { host.sendTaskManager() } })
-            KeyedRow(Symbols.ZOOM_IN, R.string.stream_menu_row_zoom, MenuKey.ZOOM, RowValue.Toggle(host.zoomOn) { toggle { host.toggleZoom() } })
-            if (host.allowChangeMouseMode) KeyedRow(Symbols.MOUSE, R.string.stream_menu_row_mouse_mode, MoreRow.MOUSE, RowValue.Action { openPage(MenuPage.MOUSE) }, entry(MoreRow.MOUSE))
-            KeyedRow(Symbols.JOYSTICK, R.string.stream_menu_row_onscreen_controls, MenuKey.ONSCREEN_CONTROLS, RowValue.Toggle(host.onscreenControlsOn) { toggle { host.toggleOnscreenControls() } })
-            // Applies to the running controls at once and is the profile's value, the same as the Settings row; changesTick recomposes the value
-            KeyedRow(Symbols.OPACITY, R.string.settings_native_osc_opacity_title, MoreRow.OSC_OPACITY,
-                RowValue.Slider(host.oscOpacity, OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") {
-                    host.setOscOpacity(it)
-                    changesTick()
-                })
-            KeyedRow(Symbols.ANDROID_KEYBOARD, R.string.stream_menu_row_android_keyboard, MoreRow.ANDROID_KEYBOARD, RowValue.Action { close { host.toggleSystemKeyboard() } })
-            KeyedRow(Symbols.TOUCH_SENSITIVITY, R.string.stream_menu_row_touch_sensitivity, MenuKey.TOUCH_SENSITIVITY, RowValue.Toggle(host.touchSensitivityOn) { toggle { host.toggleTouchSensitivity() } })
-            KeyedRow(Symbols.VIBRATION, R.string.stream_menu_row_rumble_feel, MoreRow.RUMBLE, RowValue.Text(host.rumblePreset?.label(res) ?: stringResource(R.string.stream_menu_rumble_custom)) { openPage(MenuPage.RUMBLE) }, entry(MoreRow.RUMBLE))
-            if (host.gyroSmoothingAvailable) {
-                // Applies at once and is kept for this game (never the profile, which is the Settings slider's); changesTick recomposes the value
-                KeyedRow(Symbols.SMOOTHING, R.string.stream_menu_row_gyro_smoothing, MoreRow.GYRO, RowValue.Slider(host.gyroSmoothing, 0, 100, 5, " %", minText = stringResource(R.string.stream_menu_gyro_off, 0)) {
-                    host.setGyroSmoothing(it)
-                    changesTick()
-                }, enabled = host.gyroSmoothingEnabled, help = gyroSmoothingHelpKey(host.gyroSmoothingEnabled))
+            val categories = moreMenuSections(host)
+            val initialRow = entryRow ?: categories.firstOrNull()?.section?.key
+            categories.forEach { group ->
+                val category = group.section
+                key(category) {
+                    KeyedRow(category.icon, category.title, category.key,
+                        RowValue.Action { openPage(category.page) },
+                        if (category.key == initialRow) Modifier.focusRequester(first) else Modifier,
+                        help = group.rows.first())
+                }
             }
+        }
+        MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE -> {
+            val rows = moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
+            val initialRow = entryRow ?: rows.firstOrNull()
+            fun entry(row: String) = if (row == initialRow) Modifier.focusRequester(first) else Modifier
+            rows.forEach { row ->
+                        key(row) {
+                            when (row) {
+                                MoreRow.KEYS -> KeyedRow(Symbols.KEYBOARD_COMMAND_KEY, R.string.stream_menu_row_send_keys, row, RowValue.Action { openPage(MenuPage.KEYS) }, entry(row))
+                                MoreRow.MOUSE -> KeyedRow(Symbols.MOUSE, R.string.stream_menu_row_mouse_mode, row, RowValue.Action { openPage(MenuPage.MOUSE) }, entry(row))
+                                MenuKey.ONSCREEN_CONTROLS -> KeyedRow(Symbols.JOYSTICK, R.string.stream_menu_row_onscreen_controls, row, RowValue.Toggle(host.onscreenControlsOn) { toggle { host.toggleOnscreenControls() } }, entry(row))
+                                MoreRow.OSC_OPACITY -> KeyedRow(Symbols.OPACITY, R.string.settings_native_osc_opacity_title, row,
+                                    RowValue.Slider(host.oscOpacity, OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") {
+                                        host.setOscOpacity(it)
+                                        changesTick()
+                                    }, entry(row))
+                                MoreRow.ANDROID_KEYBOARD -> KeyedRow(Symbols.ANDROID_KEYBOARD, R.string.stream_menu_row_android_keyboard, row, RowValue.Action { close { host.toggleSystemKeyboard() } }, entry(row))
+                                MenuKey.TOUCH_SENSITIVITY -> KeyedRow(Symbols.TOUCH_SENSITIVITY, R.string.stream_menu_row_touch_sensitivity, row, RowValue.Toggle(host.touchSensitivityOn) { toggle { host.toggleTouchSensitivity() } }, entry(row))
+                                MoreRow.RUMBLE -> KeyedRow(Symbols.VIBRATION, R.string.stream_menu_row_rumble_feel, row, RowValue.Text(host.rumblePreset?.label(res) ?: stringResource(R.string.stream_menu_rumble_custom)) { openPage(MenuPage.RUMBLE) }, entry(row))
+                                MoreRow.RUMBLE_INTENSITY -> KeyedRow(Symbols.STRENGTH, R.string.title_controller_rumble_intensity, row,
+                                    RowValue.Slider(host.controllerRumbleIntensity, 0, com.limelight.utils.RumblePreferences.INTENSITY_MAX, 5, " %") {
+                                        host.setControllerRumbleIntensity(it)
+                                        changesTick()
+                                    }, entry(row))
+                                MoreRow.GYRO_AIM -> {
+                                    val modes = listOf("off", "aim", "always")
+                                    val labels = listOf(R.string.ps_settings_gyro_aim_off, R.string.ps_settings_gyro_aim_l2, R.string.ps_settings_gyro_aim_always).map { res.getString(it) }
+                                    val at = modes.indexOf(host.gyroAimMode).coerceAtLeast(0)
+                                    KeyedRow(Symbols.GYRO_AIM, R.string.ps_settings_gyro_aim_title, row, RowValue.Choice(labels[at], { direction ->
+                                        host.setGyroAimMode(modes[Math.floorMod(at + direction, modes.size)])
+                                        changesTick()
+                                    }, options = labels, selected = at, onPick = { i ->
+                                        host.setGyroAimMode(modes[i])
+                                        changesTick()
+                                    }), entry(row))
+                                }
+                                MoreRow.GYRO_AIM_H -> KeyedRow(Symbols.GYRO_AIM_SENSITIVITY, R.string.ps_settings_gyro_aim_h_title, row,
+                                    RowValue.Slider(host.gyroAimSensitivity(true), PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, " %") {
+                                        host.setGyroAimSensitivity(true, it)
+                                        changesTick()
+                                    }, entry(row))
+                                MoreRow.GYRO_AIM_V -> KeyedRow(Symbols.GYRO_AIM_SENSITIVITY, R.string.ps_settings_gyro_aim_v_title, row,
+                                    RowValue.Slider(host.gyroAimSensitivity(false), PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, " %") {
+                                        host.setGyroAimSensitivity(false, it)
+                                        changesTick()
+                                    }, entry(row))
+                                MoreRow.GYRO -> KeyedRow(Symbols.SMOOTHING, R.string.stream_menu_row_gyro_smoothing, row,
+                                    RowValue.Slider(host.gyroSmoothing, 0, 100, 5, " %", minText = stringResource(R.string.stream_menu_gyro_off, 0)) {
+                                        host.setGyroSmoothing(it)
+                                        changesTick()
+                                    }, entry(row), enabled = host.gyroSmoothingEnabled, help = gyroSmoothingHelpKey(host.gyroSmoothingEnabled))
+                                MenuKey.ZOOM -> KeyedRow(Symbols.ZOOM_IN, R.string.stream_menu_row_zoom, row, RowValue.Toggle(host.zoomOn) { toggle { host.toggleZoom() } }, entry(row))
+                                MenuKey.SCREEN_BRIGHTNESS -> KeyedRow(Symbols.BRIGHTNESS_MEDIUM, R.string.stream_menu_row_screen_brightness, row,
+                                    RowValue.Slider(host.brightnessPercent, 5, 100, 5, " %") { toggle { host.setBrightness(it) } }, entry(row))
+                                MoreRow.VIDEO_SCALE_MODE -> {
+                                    val modes = com.limelight.preferences.PreferenceConfiguration.ScaleMode.values()
+                                    val labels = listOf(R.string.video_scale_mode_fit, R.string.video_scale_mode_fill, R.string.video_scale_mode_stretch).map { res.getString(it) }
+                                    val at = modes.indexOf(host.videoScaleMode)
+                                    KeyedRow(Symbols.SCALE_MODE, R.string.title_video_scale_mode, row,
+                                        RowValue.Choice(labels[at], { direction ->
+                                            host.setVideoScaleMode(modes[Math.floorMod(at + direction, modes.size)])
+                                            changesTick()
+                                        }, options = labels, selected = at, onPick = { i ->
+                                            host.setVideoScaleMode(modes[i])
+                                            changesTick()
+                                        }), entry(row))
+                                }
+                                MoreRow.CREATE -> KeyedRow(Symbols.CONSOLE_CREATE, R.string.ps_menu_create, row, RowValue.Action { close { host.pressCreateButton() } }, entry(row))
+                                MoreRow.MICROPHONE -> KeyedRow(Symbols.MICROPHONE, R.string.stream_menu_row_microphone, row, RowValue.Toggle(!host.microphoneMuted) { toggle { host.setMicrophoneMuted(!it) } }, entry(row))
+                                MenuKey.SEND_CLIPBOARD -> KeyedRow(Symbols.SEND, R.string.stream_menu_row_send_clipboard, row, RowValue.Action { close { host.sendClipboard() } }, entry(row))
+                                MenuKey.GET_CLIPBOARD -> KeyedRow(Symbols.RECEIVE, R.string.stream_menu_row_get_clipboard, row, RowValue.Action { close { host.getClipboard() } }, entry(row))
+                                MoreRow.COMMANDS -> KeyedRow(Symbols.TERMINAL, R.string.stream_menu_row_commands, row, RowValue.Action { openPage(MenuPage.COMMANDS) }, entry(row))
+                                MenuKey.TASK_MANAGER -> KeyedRow(Symbols.TASK_MANAGER, R.string.stream_menu_row_task_manager, row, RowValue.Action { close { host.sendTaskManager() } }, entry(row))
+                                else -> error("Unknown More row: $row")
+                            }
+                        }
+                    }
         }
         MenuPage.BRIGHTNESS -> KeyedRow(
             Symbols.BRIGHTNESS_MEDIUM, R.string.stream_menu_row_screen_brightness, MenuKey.SCREEN_BRIGHTNESS,
@@ -628,6 +756,26 @@ private fun PageRows(
                 host.setUpscalingSharpness(it)
                 changesTick()
             }, enabled = available)
+        }
+        MenuPage.FRAME_GEN -> {
+            val available = host.frameGenAvailable
+            val multiplier = host.frameGenMultiplier
+            KeyedRow(Symbols.FRAME_GENERATION, R.string.stream_menu_row_enabled, MenuKey.FRAME_GEN_ON, RowValue.Toggle(multiplier > 1) {
+                host.setFrameGenMultiplier(if (it) host.frameGenChoice else 1)
+                changesTick()
+            }, Modifier.focusRequester(first), enabled = available)
+            // 2×, 3×, 4×: the labels of the setting's choices
+            val choices = listOf(R.string.frame_generation_2x, R.string.frame_generation_3x, R.string.frame_generation_4x).map { res.getString(it) }
+            val choice = (if (multiplier > 1) multiplier else host.frameGenChoice).coerceIn(2, 4)
+            // While frame generation is off the multiplier only picks what the switch turns on (owner, 2026-11-24)
+            fun pick(m: Int) { if (multiplier > 1) host.setFrameGenMultiplier(m) else host.setFrameGenChoice(m) }
+            KeyedRow(Symbols.HIGH_QUALITY, R.string.stream_menu_row_multiplier, MenuKey.MULTIPLIER, RowValue.Choice(choices[choice - 2], { direction ->
+                pick(2 + Math.floorMod(choice - 2 + direction, choices.size))
+                changesTick()
+            }, options = choices, selected = choice - 2, onPick = { i ->
+                pick(i + 2)
+                changesTick()
+            }), enabled = available)
         }
         MenuPage.MOUSE -> {
             val modes = remember { host.mouseModes() }

@@ -3,12 +3,12 @@
     <!-- Settings > Display, shown only while a companion display exists -->
     <string name="settings_native_companion_dim_title">Dim the second screen when idle</string>
     <!-- Help text of the dimming row; the screen is the companion display -->
-    <string name="settings_native_companion_dim_description">A touch wakes it without pressing a button.</string>
-    <string name="settings_native_help_companion_dim_on">Dims after the delay below.</string>
-    <string name="settings_native_help_companion_dim_off">Leaving it bright can cause burn-in.</string>
+    <string name="settings_native_companion_dim_description">Reduces the companion screen\'s brightness after a period without interaction. Touching it restores brightness without activating the button underneath. Use this to limit prolonged display of a static image.</string>
+    <string name="settings_native_help_companion_dim_on">Dims the companion screen after the idle time set below to reduce static-image exposure. Your first touch restores brightness without activating a control. This reduces exposure but cannot guarantee protection from burn-in.</string>
+    <string name="settings_native_help_companion_dim_off">Leaves the companion screen at normal brightness even when unused. Choose it when information must remain visible; a static picture left on for long periods can cause burn-in on susceptible screens.</string>
     <!-- Settings > Display: the idle time before the second screen dims; the value is a number of minutes -->
     <string name="settings_native_companion_dim_minutes_title">Dim after</string>
-    <string name="settings_native_companion_dim_minutes_description">How long it rests before it dims.</string>
+    <string name="settings_native_companion_dim_minutes_description">Sets how many minutes without interaction pass before the companion screen dims. A shorter delay reduces static-image exposure sooner. This delay has no effect when idle dimming is off.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>

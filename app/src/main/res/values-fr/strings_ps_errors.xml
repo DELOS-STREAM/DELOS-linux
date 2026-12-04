@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_error_in_use_title">Un autre appareil utilise Remote Play sur %1$s</string>
+    <string name="ps_error_in_use">Arrête Remote Play sur l’autre appareil (PS Portal, l’app PS ou une autre app DELOS) ou attends une minute, puis réessaie.</string>
+    <string name="ps_error_crashed">Remote Play s’est arrêté sur la console ; redémarre la console.</string>
+    <string name="ps_error_rp_version">La console utilise une version de Remote Play que DELOS ne prend pas encore en charge. Mets à jour le logiciel système de la console ou DELOS.</string>
+</resources>

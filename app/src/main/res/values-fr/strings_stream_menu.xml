@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Entrée</string>
+    <string name="stream_menu_section_controller">Manette</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Console</string>
     <string name="stream_menu_hint_select">Sélectionner</string>
     <string name="stream_menu_hint_back">Retour</string>
     <string name="stream_menu_tile_resume">Reprendre</string>
@@ -60,7 +64,6 @@
     <string name="stream_menu_button_select">Select</string>
     <string name="stream_menu_button_home">Accueil</string>
     <string name="stream_menu_mouse_applies_saved">S’applique tout de suite et est enregistré.</string>
-    <string name="stream_menu_mouse_applies_stream">S’applique tout de suite ; pour ce stream seulement.</string>
     <string name="stream_menu_bitrate_fill">Remplir</string>
     <string name="stream_menu_bitrate_applying">Application…</string>
     <string name="stream_menu_bitrate_accepted">%1$d Mbps accepté</string>
@@ -149,7 +152,7 @@
     <string name="stream_result_start_title">Impossible de lancer le stream</string>
     <string name="stream_result_lost_title">Connexion perdue</string>
     <string name="stream_result_closed_title">Le PC a fermé le stream</string>
-    <string name="stream_result_host_closed">Le PC a mis fin au stream</string>
+    <string name="stream_result_host_closed">%1$s a mis fin au stream</string>
     <string name="stream_result_blocked_hint">La connexion réseau actuelle de ton appareil bloque Delos. Le streaming via Internet peut ne pas fonctionner sur ce réseau.</string>
     <string name="stream_result_ports_hint">Vérifie ton pare-feu et tes règles de redirection pour le(s) port(s) :</string>
     <string name="stream_result_failed_stage">Échec du démarrage de %1$s (erreur %2$d)</string>
@@ -177,4 +180,6 @@
     <string name="stream_result_offline_details">L’ordinateur est hors ligne</string>
     <string name="stream_result_unpaired">%1$s n’est pas associé à cet appareil.</string>
     <string name="stream_result_unpaired_details">PC non associé</string>
+    <string name="stream_menu_screenshot">Capture d’écran</string>
+    <string name="stream_menu_screenshot_saved">Enregistrée</string>
 </resources>

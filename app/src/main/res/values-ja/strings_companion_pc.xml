@@ -43,7 +43,7 @@
     <string name="pair_host_offline">オフラインです。ペアリング前にホストを起動してください。</string>
     <string name="pair_host_software">%1$s · バージョンは未確認です。</string>
     <string name="pair_action_code">コードを使う</string>
-    <string name="pair_address_note">メイン画面でホストのアドレスまたは名前を入力してください。Delosが追加してペアリングを始めます。</string>
+    <string name="pair_address_note">メイン画面でホストのアドレスまたは名前を入力してください。 Delos が追加してペアリングを始めます。</string>
     <string name="pair_address_short">メイン画面でホストのアドレスを入力します。</string>
     <string name="pair_search_note">ローカルネットワークでホストをもう一度探します。</string>
     <string name="pair_pin_title">%1$sをペアリング</string>

@@ -160,6 +160,7 @@ import com.limelight.shell.ui.genreIcon
 import com.limelight.shell.ui.genreName
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.smallBaked
 import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.themeIcon
@@ -302,6 +303,9 @@ internal fun GameOverview(
     var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val kind = ControllerGlyphs.kind
     val reduced by rememberUpdatedState(reducedMotion)
+    // A TV draws the page without its offscreen mask, big blurred shadows, blur sources and the backdrop's scroll depth: each cost
+    // its GPU a full-screen pass on every frame of a scroll (docs/gui/PERFORMANCE.md)
+    val tv = com.limelight.shell.ui.rememberTv()
 
     val screenshotSize = if (stage.stageHeight > 1200f) IgdbImageSize.HD_1080 else IgdbImageSize.SCREENSHOT_HUGE
     // Videos play only in the app: a YouTube video YouTube will not embed is left out (YouTubeEmbeds), the moment that is known;
@@ -489,8 +493,8 @@ internal fun GameOverview(
                 true
             },
     ) {
-        Box(Modifier.fillMaxSize().hazeSource(viewerHaze, zIndex = 1f)) {
-            OverviewBackdrop(controller, shell.hero, scroll::value, reducedMotion, maxOf(DEEP_BLUR, dashboardBlur))
+        Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(viewerHaze, zIndex = 1f))) {
+            OverviewBackdrop(controller, shell.hero, scroll::value, reducedMotion || tv, maxOf(DEEP_BLUR, dashboardBlur))
             // The page's glass is tinted, not blurred: its backdrop is blurred already, and a blur of it per pill, chip and card
             // rendered the playing hero again for each of them every frame (#113). The top bar, over the sharp contour lines, keeps
             // its blur (the shell's own source, outside this provider).
@@ -501,7 +505,7 @@ internal fun GameOverview(
                         // The page fades in under the status bar (`.a-view` mask: clear to 70 px, solid from 140 px, clear again at the
                         // bottom). The mask needs an offscreen copy of the page: while the sections are not there yet (the opening),
                         // nothing of the page reaches the masked bands (the header starts 150 px down), so the flight draws without it
-                        .graphicsLayer { compositingStrategy = if (sectionsReady) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+                        .graphicsLayer { compositingStrategy = if (sectionsReady && !tv) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
                         .drawWithCache {
                             val h = size.height
                             val mask = Brush.verticalGradient(
@@ -510,7 +514,7 @@ internal fun GameOverview(
                             )
                             onDrawWithContent {
                                 drawContent()
-                                if (sectionsReady) drawRect(mask, blendMode = BlendMode.DstIn)
+                                if (sectionsReady && !tv) drawRect(mask, blendMode = BlendMode.DstIn)
                             }
                         }
                         .nestedScroll(pullConnection)
@@ -746,13 +750,13 @@ private fun Header(
                         shape = p.shape
                         clip = true
                     }
-                    .dropShadow(RoundedCornerShape(OverviewMotion.TO_CORNER.px)) {
+                    .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.dropShadow(RoundedCornerShape(OverviewMotion.TO_CORNER.px)) {
                         radius = 120f * k
                         spread = -20f * k
                         offset = Offset(0f, 50f * k)
                         color = Color.Black
                         alpha = .7f
-                    }
+                    })
                     .background(colors.surface2),
             ) {
                 if (cover != null) Image(cover, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -983,7 +987,7 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
 /** Bobs its content by a few pixels (2.2 s, `@keyframes bob`), down or up; still with reduced motion. */
 @Composable
 internal fun Bob(down: Boolean, active: Boolean, content: @Composable () -> Unit) {
-    val reduced = com.limelight.shell.ui.LocalReducedMotion.current
+    val reduced = !com.limelight.shell.ui.LocalAmbientMotion.current
     val k = stageUnit()
     val phase = remember { Animatable(0f) }
     LaunchedEffect(reduced, active) {
@@ -1067,14 +1071,16 @@ private fun OverviewButton(
  * (a cached shader whose matrix turns); the pill, its text and the ring never rotate. Reduced motion keeps only the halo.
  */
 @Composable
-private fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Boolean) {
+internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Boolean) {
     val k = stageUnit()
     val accent = LocalDelosColors.current.accent
     val fade by animateFloatAsState(if (shown) 1f else 0f, if (reduced) snap() else tween(280, easing = Motion.Ease), label = "playFx")
     if (fade <= 0f && !shown) return
     val phase = remember { Animatable(0f) }
-    LaunchedEffect(running, reduced) {
-        if (!running || reduced) return@LaunchedEffect
+    // The sweep runs on a TV too (owner, 2026-11-30): it covers only the Play pill, a small area
+    val looping = com.limelight.shell.ui.LocalAmbientMotion.current || (com.limelight.shell.ui.TvLook.on && !reduced)
+    LaunchedEffect(running, looping) {
+        if (!running || !looping) return@LaunchedEffect
         while (true) {
             phase.animateTo(1f, tween(PLAY_SWEEP_MS, easing = LinearEasing))
             phase.snapTo(0f)
@@ -1089,6 +1095,8 @@ private fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Boole
         } to spread
         val layers = listOf(halo((12f + 3f) * k, 13f * k, .27f), halo((12f + 4f) * k, 28f * k, .11f))
         onDrawBehind {
+            // A TV draws no blurred halo (docs/gui/PERFORMANCE.md)
+            if (com.limelight.shell.ui.TvLook.on) return@onDrawBehind
             val canvas = drawContext.canvas.nativeCanvas
             for ((paint, spread) in layers) {
                 val r = size.height / 2f + spread
@@ -1337,7 +1345,7 @@ private fun MediaSection(
                             modifier = Modifier
                                 // 16:9 like the tile: the picture is enlarged evenly for the parallax, so nothing is cut from it but a thin rim
                                 .requiredSize((OverviewGaps.MEDIA_W * OverviewGaps.MEDIA_OVERSCAN).px, (OverviewGaps.MEDIA_H * OverviewGaps.MEDIA_OVERSCAN).px)
-                                .hazeSource(tileHaze)
+                                .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(tileHaze))
                                 .graphicsLayer {
                                     // Parallax: the picture lags behind the carousel by 10 % of its distance from the middle, at most its rim
                                     val info = track.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
@@ -1595,7 +1603,7 @@ private fun SimilarSection(
                 ) {
                     // The picture is the blur source of the "In library" badge over it
                     val art = remember { HazeState() }
-                    Box(Modifier.matchParentSize().hazeSource(art)) {
+                    Box(Modifier.matchParentSize().then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(art))) {
                         if (owned != null) coverArt(owned, Modifier.fillMaxSize())
                         else {
                             val image by rememberIgdbImage(game.coverImageId?.let { IgdbImageUrls.image(it, IgdbImageSize.COVER_BIG) }, (OverviewGaps.SIMILAR_W * OverviewGaps.SIMILAR_SCALE * k).toInt())
@@ -1782,6 +1790,7 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
     val anchor = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val area = remember(stage.stageWidth, stage.stageHeight) { HeroArea.of(stage) }
     val bg = colors.bg
+    val tv = com.limelight.shell.ui.rememberTv()
     val shadeBottom = remember(bg) { Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, 1f to bg) }
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
     val enter = {
@@ -1809,7 +1818,9 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
                     scaleX = d.zoom
                     scaleY = d.zoom
                 }
-                .drawBackdropMirror(mirror) { anchor[0] },
+                // A TV does not draw the dashboard's background a second time: without the scroll depth the copy is the same picture
+                // as the shell's own below the page, which hides the dashboard already (a full-screen pass less; docs/gui/PERFORMANCE.md)
+                .drawBackdropMirror(if (tv) null else mirror) { anchor[0] },
         ) {
             Crossfade(hero, animationSpec = tween(800, easing = Motion.Ease), label = "overviewBackdrop") { art ->
                 val bitmap = art?.image
@@ -1831,7 +1842,9 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
                                 modifier = Modifier.requiredSize(area.width.px, area.height.px).align(Alignment.Center).graphicsLayer { alpha = depth().sharp },
                             )
                         }
-                        deep?.let {
+                        // A TV draws no deep layer: a second full-screen picture through a color matrix on every scroll frame (the
+                        // shade still deepens as the page scrolls)
+                        if (!tv) deep?.let {
                             Image(
                                 it, null, contentScale = ContentScale.Crop, colorFilter = DeepFilter,
                                 modifier = Modifier.requiredSize(area.width.px, area.height.px).align(Alignment.Center).graphicsLayer { alpha = depth().deep },
@@ -1843,7 +1856,15 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
         }
         // The shades under the page's text: the bottom one, and the left one under the header, which only begins below the top bar
         // (the bar, the brand and the PC keep the backdrop as it is: no band and no vignette behind them, owner 2026-11-20)
-        Box(Modifier.fillMaxSize().drawWithCache {
+        // A TV draws both shades from one small bitmap ([smallBaked]): their shaders per pixel cost its GPU most of a frame
+        if (tv) Box(Modifier.fillMaxSize().smallBaked({ depth().shade * .7f }) {
+            // Drawn at a quarter of the size: the stage offsets scale with it
+            drawRect(shadeBottom)
+            val left = android.graphics.LinearGradient(0f, 0f, size.width * .38f, 0f, bg.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
+            val below = android.graphics.LinearGradient(0f, SHADE_TOP * k / 4f, 0f, SHADE_SOLID * k / 4f, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
+            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, android.graphics.Paint().apply { shader = android.graphics.ComposeShader(left, below, android.graphics.PorterDuff.Mode.DST_IN) })
+        })
+        else Box(Modifier.fillMaxSize().drawWithCache {
             val left = android.graphics.LinearGradient(0f, 0f, size.width * .38f, 0f, bg.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
             val below = android.graphics.LinearGradient(0f, SHADE_TOP * k, 0f, SHADE_SOLID * k, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
             val paint = android.graphics.Paint().apply { shader = android.graphics.ComposeShader(left, below, android.graphics.PorterDuff.Mode.DST_IN) }

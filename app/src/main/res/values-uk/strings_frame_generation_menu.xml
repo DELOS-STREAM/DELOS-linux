@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_menu_tile_frame_gen">Генерація</string>
+    <string name="stream_menu_row_multiplier">Множник</string>
+    <string name="stream_help_frame_generation">DELOS Tide, генерація кадрів (бета). Найкраще з грою на 60 fps; на 30 fps є артефакти. Діє одразу й зберігається.</string>
+    <string name="stream_help_frame_generation_on">Вмикає або вимикає DELOS Tide і зберігає це; увімкнення з вимкненим апскейлером один раз перезапускає декодер.</string>
+    <string name="stream_help_multiplier">Скільки кадрів показується на кадр гри: 2× робить із 30 fps 60, 4× — 120.</string>
+    <string name="stream_help_create">Натискає кнопку «Створити» на консолі: знімки екрана й кліпи.</string>
+    <string name="stream_menu_row_microphone">Мікрофон</string>
+    <string name="stream_help_microphone">Надсилає мікрофон цього пристрою на консоль для голосового чату; вимкнення глушить його.</string>
+</resources>

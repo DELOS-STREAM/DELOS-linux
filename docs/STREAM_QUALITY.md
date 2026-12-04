@@ -3,8 +3,8 @@
 ## Purpose
 
 What Delos does to the quality, smoothness and latency of a stream on the device: bitrate changes during a stream,
-frame pacing and decoding, encryption, the link test and bitrate recommendation, the SGSR upscalers, variable
-refresh rate, gyro smoothing and the latency work. Each section specifies the current behavior.
+Phase lock, Fast V-Sync and decoding, encryption, the link test and bitrate recommendation, the SGSR upscalers,
+DELOS Tide frame generation, variable refresh rate, gyro smoothing and the latency work. Each section specifies the current behavior.
 
 ## Scope
 
@@ -19,6 +19,10 @@ What was checked on a device, and when, is in the "Evidence" sections at the end
 are credited in [CREDITS.md](CREDITS.md).
 
 ## Runtime bitrate
+
+Runtime bitrate is PC-only. PlayStation keeps its session bitrate and shows a Brightness tile instead;
+brightness is under More on a PC. PlayStation encryption is specified in [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md),
+not by the PC negotiation table below.
 
 The stream menu's **Bitrate** page (a popover above the menu bar) previews 1–1000 Mbps and sends **Apply** over the existing pinned,
 client-certificate HTTPS connection to Vibepollo's `/bitrate?bitrate=<kbps>`. No common-c protocol
@@ -52,6 +56,24 @@ Delos cannot switch video or audio encryption on by itself: the host decides, an
 on a local network. The state is information for the user, who can then change the host's setting. Delos does
 not refuse a stream whose video or audio is in clear and has no setting that forces encryption. The security
 model as a whole is in [SECURITY.md](../SECURITY.md).
+
+## Choosing frame pacing
+
+The frame-pacing help describes each mode in all ten app languages.
+**Lowest latency** (`latency`) remains the default and is recommended for most people.
+
+| Choice | Behavior and selection guidance |
+|---|---|
+| Lowest latency | Shows the newest decoded frame immediately; may stutter. Start here. |
+| Balanced | Uses a small queue and display-refresh callbacks. Try it when Lowest latency stutters. |
+| Balanced with FPS limit | Requests fewer frames near display refresh. |
+| Smoothest video | Adds buffering and latency for steadier delivery. |
+| Warp Drive / Warp 2 | Request 2× / 4× FPS. Both need spare PC GPU capacity; device support varies. |
+| Phase lock | Experimental. Briefly waits for late frames; needs frame timing (a pacing timer) set up on the host as well. Not available for PyroWave. |
+| Fast V-Sync (Nano Pacer) | Paces at the lower of stream FPS and display refresh. Not available for PyroWave. |
+
+These are selection hints, not measured promises of smoother video or lower latency on a particular device.
+The timing modes and their verification limits are described below.
 
 ## Phase lock
 
@@ -526,6 +548,15 @@ No measurement run of the link test is recorded; see
 [Evidence (2026-11-07): link test on the Odin](#evidence-2026-11-07-link-test-on-the-odin) and
 [Not verified](#not-verified).
 
+## Frame generation
+
+[DELOS Tide](FRAME_GENERATION.md) runs in the MediaCodec SGSR stage for PC and PlayStation streams;
+PyroWave does not support it. With Tide on and Upscaler Off, the stage remains as a sharpen-only
+pass-through with zero sharpness, not SGSR reconstruction. The Frame generation page saves its choice
+only for the current PC stream; PlayStation saves it in `PsPrefs`. Per-app Settings can store the key.
+See the linked specification for capability
+checks, multipliers and limitations.
+
 ## Snapdragon Game Super Resolution 1
 
 The official Qualcomm SGSR 1 spatial shader works with the final streamed image; temporal SGSR 2
@@ -557,7 +588,7 @@ The surface is sized when the stream starts from the requested HDR; if the host 
 video, the decoder asks `DelosStreamActivity` to give the surface its layout size before creating the SGSR stage.
 
 Ten-bit video uses an RGBA16F intermediate and **P010 AHardwareBuffer** output, via a child
-SurfaceControl. This is required on the Odin: labelling an RGB layer as HDR is insufficient on its
+SurfaceControl. This is required on the Odin: labeling an RGB layer as HDR is insufficient on its
 display stack. The SGSR fragment output converts encoded RGB into limited-range BT.2020 YCbCr for
 HDR (BT.709 when the host switches to SDR). Surface transactions carry BT.2020 PQ dataspace and the
 host's SMPTE 2086 / CTA-861.3 metadata. The four-buffer pool honors SurfaceFlinger release fences;
@@ -572,12 +603,11 @@ presentation parameters without restarting either decoder. Live changes are sess
 defaults remain in Display settings and may be overridden per game. Initialization/runtime failures
 fall back to direct rendering and are exposed in the menu/logs; HDR is not silently converted to SDR.
 
-Every change on this page is also kept for the running app, automatically: it applies live and, about 500 ms after the
-last change (a slider drag or held D-pad writes once; the menu closing or the stream ending writes at once), the current
-upscaler on/off, mode, sharpness and supersampling level are written as that app's per-app overrides (see
-[PER_APP_SETTINGS.md](PER_APP_SETTINGS.md#the-menu-keeps-the-live-upscaler-and-gyro-smoothing-for-the-app)) and apply from its next
-launch. Nothing else is written (no bitrate, no other display setting) and neither the profile nor other apps change; the
-running stream keeps its live values. A stream started without its launch identity stays session-only.
+Every change on this page is also kept, automatically: it applies live and, about 500 ms after the last change (a slider
+drag or held D-pad writes once; the menu closing or the stream ending writes at once), the current upscaler on/off, mode,
+sharpness and supersampling level are saved as the running app's own values (see
+[PER_APP_SETTINGS.md](PER_APP_SETTINGS.md#the-stream-menu-saves-to-the-running-app)). Bitrate changes are not written.
+A stream started without its launch identity writes to the profile.
 
 Both renderers implement SGSR 1 (Normal), SGSR 1 (Quality), SGSR2-DV and SGSR2-DV (Quality), and
 the [Sharpen only mode](#sharpen-only-mode).
@@ -585,8 +615,8 @@ PyroWave uses native Vulkan shaders rather than the GLES stage. Spatial modes us
 Standard/HQ kernels; temporal Quality adds a separate reactive activation pass and tighter YCoCg
 history clipping. All modes retain FP16 intermediates and use the existing HDR/P010 bridge.
 Independent bounded sharpening runs only during presentation; zero bypasses the sharpening filter,
-and Off disables all SGSR processing. Actual applied native mode/size are reported separately from
-the requested setting. Unsupported GPU-P010 processing reports direct rendering, not a false active mode.
+and Off disables reconstruction and sharpening. With Tide on, the MediaCodec stage stays for frame generation
+as a zero-sharpness pass-through. Unsupported GPU-P010 processing reports direct rendering, not a false active mode.
 
 The statistics overlay includes the measured post-decoding processing time for every SGSR variant in
 both renderers and adds it to total latency. MediaCodec uses smoothed wall time around a successful
@@ -634,10 +664,10 @@ restored globally and per game like the others (`list_sgsr_quality=sharpen`); ol
 
 **Algorithm.** SGSR 1 at a scale factor of 1 is not a plain sharpen (it is an edge-directed resample of the luma with
 a Lanczos kernel), so the mode has its own pass: FidelityFX CAS (contrast adaptive sharpening, AMD, MIT) on the
-five-sample cross, per color channel, in the encoded domain (SDR gamma or HDR PQ code values, never linearised):
+five-sample cross, per color channel, in the encoded domain (SDR gamma or HDR PQ code values, never linearized):
 
 ```
-mn, mx = min / max of centre e and its up b, left d, right f, down h
+mn, mx = min / max of center e and its up b, left d, right f, down h
 amp    = sqrt(clamp(min(mn, 1 - mx) / max(mx, 1e-4), 0, 1))   // less where the signal is near black or white
 w      = -amp * 0.2 * sqrt(sharpness)                          // sharpness 0..1; 0 = off, 1 = CAS's strongest 1/5
 out    = clamp((b + d + f + h) * w + e) / (1 + 4 w)           // the weights sum to 1, flat areas never change
@@ -704,8 +734,8 @@ The sizing policy tolerates a two-pixel Surface aspect-fit difference, checks th
 and caps the internal target at 3840x2160. Native 4K therefore never attempts an unsafe 8K target.
 Changing the level live resets only temporal history and size-dependent SGSR resources, not the
 network stream or decoder. PyroWave recreates those Vulkan resources after its current frame fence and
-falls back from `2x` to `1x` if the larger allocation fails. The stream menu row shows the level in
-effect, which is the request at once and `1x` after such a fallback, so one D-pad press moves it; it
+falls back from `2x` to `1.33x` if the larger allocation fails. The stream menu row shows the level in
+effect, which is the request at once and `1.33x` after such a fallback, so one D-pad press moves it; it
 does not wait for the renderer's next frame to apply the request. In HDR the P010 output is rebuilt
 with the upscaler: the previous surface control stays on screen with its last picture until the rebuilt
 output has shown its first frame, so a level or mode change holds the picture for the rebuild instead
@@ -753,9 +783,9 @@ Balanced pacing's Choreographer still ticks at the rate the system reports.
 planning rate=120.0`. Settings > About > Debug info > Displays: `Adaptive refresh rate: reported yes/no (...)` per display. The
 statistics panel (compact line and full panel header) appends `VRR` after the FPS figure only while VRR is active.
 
-**Unverified.** The test device has no VRR display, so this is proven by unit tests (planner, `VrrMode`, detection with a fake that
-throws, settings plumbing) and by "nothing changes on a fixed-refresh device", not on real hardware. A measurement on a VRR
-device (Android 16, panel reporting ARR) should check: (1) the log line shows `reported=true active=true` in Auto; (2) the
+**Not verified on a VRR panel.** Unit tests cover the planner, `VrrMode`, detection with a fake that
+throws and settings plumbing; fixed-refresh behavior does not establish VRR hardware behavior. A measurement on a VRR
+device (Android 16, panel reporting ARR) checks: (1) the log line shows `reported=true active=true` in Auto; (2) the
 statistics overlay shows the `VRR` marker; (3) the frame delivery intervals (Perfetto frame timeline / `dumpsys SurfaceFlinger
 --latency`) of a 90 and a 72 FPS stream are even, with no 3:2 pull-down pattern and no refresh above the stream rate it does not
 need, compared with Off on the same stream; (4) a 60 FPS stream on a 120 Hz panel still reaches the panel as intended.
@@ -799,7 +829,7 @@ going backwards restarts the filter from the new sample.
 Numbers come from `GyroSmootherTest` (200 Hz samples, white noise of 0.5 deg/s sigma, lag resolution 5 ms): the group delay
 at rest is `1 / (2 pi minCutoff)`, which only matters for the first moments after a still hand starts to move; the
 latency a player feels is the sway and flick columns. These are filter numbers, not measured input-to-photon latency.
-Unverified without a real game on a handheld: how it feels in a game, and whether the host (Steam Input, emulators) already
+Not verified without a real game on a handheld: how it feels in a game, and whether the host (Steam Input, emulators) already
 smooths the data, which would make 0 the right choice.
 
 ## Latency (#75)
@@ -907,7 +937,7 @@ The device finding behind this bound is in
 3. Latency therefore stays at about one to two GPU frames however slow the GPU is, at the cost of frames per second.
 4. The bound is two, not one, because the CPU needs 4-6 ms per frame to record while the GPU needs about 10: with
    one the GPU would idle during every recording.
-5. A fence that has not signalled after 250 ms is given up so a hung GPU cannot freeze the picture.
+5. A fence that has not signaled after 250 ms is given up so a hung GPU cannot freeze the picture.
 6. Frames dropped this way are the `GPU busy /s` figure of the Frame queue row.
 7. Without native fences the GPU is waited for after every frame.
 8. SGSR 2 history is unaffected: a dropped frame never reaches it.
@@ -961,7 +991,7 @@ estimate are in
 
 | Candidate | Reason |
 |---|---|
-| The reactive-mask texture as a single channel | OpenGL ES 3.1 allows only `rgba16f`, `r32f`, `rgba8` and a few integer formats for image stores. `r16f` and `r8` need an extension, `r32f` is not filterable without `OES_texture_float_linear`, and `rgba8` would quantise the mask and so change the picture. The gain is about 0.1 ms in the Quality mode only |
+| The reactive-mask texture as a single channel | OpenGL ES 3.1 allows only `rgba16f`, `r32f`, `rgba8` and a few integer formats for image stores. `r16f` and `r8` need an extension, `r32f` is not filterable without `OES_texture_float_linear`, and `rgba8` would quantize the mask and so change the picture. The gain is about 0.1 ms in the Quality mode only |
 | The OES-copy fusion | No reason recorded |
 | Cheaper SGSR 2 flow and a 2x cap | They change the picture (issue #74) |
 | Front-buffer rendering | Risk; only after these mechanisms are measured |
@@ -978,6 +1008,10 @@ ADPF hint sessions are implemented: see
 | `app/src/main/java/com/limelight/shell/screens/LinkGuidanceRows.kt` | The Test link and recommendation rows |
 | `app/src/main/java/com/limelight/nvstream/http/PyroWaveHostInfo.java` | Parses the PyroWave `/serverinfo` fields into `ComputerDetails.pyroWave` |
 | `app/src/main/java/com/limelight/binding/video/MediaCodecDecoderRenderer.java` | MediaCodec decoding, pacing, asynchronous mode |
+| `app/src/main/java/com/limelight/binding/video/PhaseLockPacer.java`, `PhaseLockDriver.java` | Phase-lock timing model and runtime driver |
+| `app/src/main/java/com/limelight/binding/video/AsyncCodecAdapter.java` | Callback queues and codec generation boundaries |
+| `app/src/main/java/com/limelight/binding/video/FrameGenerator.java` | Tide frame generation in the GLES stage |
+| `app/src/main/java/com/limelight/binding/video/UdpDropSampler.java`, `ThreadPlacement.java` | UDP drop sampling and CPU-capacity placement policy |
 | `app/src/main/java/com/limelight/binding/video/NanoPacer.java`, `SgsrPacing.java` | Fast V-Sync; the earlier release for the SGSR output stage |
 | `app/src/main/java/com/limelight/binding/video/SgsrRenderer.java`, `SgsrTemporal.java`, `SgsrDimensions.java` | The GLES upscalers and their sizes |
 | `app/src/main/java/com/limelight/binding/video/FrameQueue.java`, `GpuInFlight.java` | The count of queued frames; the bound of GPU frames in flight and the GPU execution time |

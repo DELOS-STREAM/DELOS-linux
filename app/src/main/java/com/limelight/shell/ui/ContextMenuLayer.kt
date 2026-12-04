@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -100,9 +101,12 @@ private val CardTint = Color(34, 44, 84)
  */
 @Composable
 internal fun Modifier.menuGlass(haze: HazeState): Modifier {
+    val tint = CardTint.copy(alpha = .80f)
+    // A TV has no blur source: the card is its dense tint, dark enough to read over any background (owner, 2026-11-30)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tint.copy(alpha = .94f))
     val radius = 46f.px
     val saturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.15f) })
-    val tint = CardTint.copy(alpha = .80f)
     return hazeBlur(
         HazeInput.Sources(haze),
         style = HazeBlurStyle {
@@ -333,7 +337,16 @@ private fun MenuCard(
         Box(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha }.drawBehind { drawCardShadow(k) })
         // The glass (the prototype's `.cm-glass`): the screen under it blurred 46 and saturated 1.6, a tint (34, 44, 84 at 50 %),
         // a white sheen from the top (13 % fading out at 52 %), a 1 px rim (11 %) all around the card and its caret (the caret is just part of the glass, like the stream popover's) and a 1.5 px lit top edge (26 %)
-        Box(
+        // A TV draws the card's fill and rim in its outline, without clipping the card to it (a path clip made the Mali GPU mask every
+        // row drawn inside), and without the sheen and the lit top edge (docs/gui/PERFORMANCE.md)
+        if (TvLook.on) Box(
+            Modifier.matchParentSize().drawBehind {
+                val shape = state.outline(k, size)
+                drawOutline(shape.createOutline(size, layoutDirection, this), CardTint.copy(alpha = .94f))
+                if (shape is PathShape) drawPath(shape.path, Color.White.copy(alpha = .11f), style = Stroke(1f * k))
+            },
+        )
+        else Box(
             Modifier
                 .matchParentSize()
                 .graphicsLayer {
@@ -543,7 +556,7 @@ private class MenuPlate(private val k: Float) {
             rewind()
             addRoundRect(0f, 0f, size.width, size.height, radius, radius, android.graphics.Path.Direction.CW)
         }
-        clipPath(clip, androidx.compose.ui.graphics.ClipOp.Difference) {
+        if (!TvLook.on) clipPath(clip, androidx.compose.ui.graphics.ClipOp.Difference) {
             drawIntoCanvas {
                 it.nativeCanvas.drawRoundRect(spread, spread, size.width - spread, size.height - spread, (radius - spread).coerceAtLeast(0f), (radius - spread).coerceAtLeast(0f), paint)
             }

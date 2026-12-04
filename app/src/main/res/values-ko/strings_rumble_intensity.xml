@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">햅틱</string>
+    <string name="help_list_rumble_feel_haptic">약한 진동을 살리고 짧은 탭을 또렷하게 유지해요. DualSense 같은 느낌이에요.</string>
+    <string name="title_controller_rumble_intensity">컨트롤러 진동 세기</string>
+    <string name="help_controller_rumble_intensity">‘럼블 느낌’을 적용한 뒤 컨트롤러와 트리거 진동을 조절해요. 100%%는 원래 강도이고 0%%는 꺼요. 기기 진동은 바꾸지 않아요.</string>
+    <string name="stream_help_controller_rumble_intensity">컨트롤러 진동 세기를 바로 바꾸고 저장해요. 100%%가 원래 세기예요.</string>
+</resources>

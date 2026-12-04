@@ -576,4 +576,62 @@ public class RumblePlaybackTest {
             assertTrue(line, line.startsWith("RumblePlayback"));
         }
     }
+
+    // --- Controller motors with the rumble intensity ---
+
+    private static final class RecordingMotors implements RumblePlayback.Motors {
+        final List<int[]> calls = new ArrayList<>();
+
+        @Override
+        public boolean rumble(short low, short high, short leftTrigger, short rightTrigger) {
+            calls.add(new int[] {low & 0xFFFF, high & 0xFFFF, leftTrigger & 0xFFFF, rightTrigger & 0xFFFF});
+            return true;
+        }
+
+        int[] last() { return calls.get(calls.size() - 1); }
+    }
+
+    @Test
+    public void controllerMotorsAreScaledByTheIntensityAndReissuedWhenItChanges() {
+        playback.stop();
+        playback = new RumblePlayback(RumbleTranslator.ORIGINAL, 50);
+        RecordingMotors motors = new RecordingMotors();
+        assertTrue(playback.motors(motors, HALF, (short) 0x4000, (short) 0, HALF));
+        // 0x80 and 0x40 at 50 %, each byte widened back to 16 bits
+        assertEquals(0x40 * 257, motors.last()[0]);
+        assertEquals(0x20 * 257, motors.last()[1]);
+        assertEquals(0, motors.last()[2]);
+        assertEquals(0x40 * 257, motors.last()[3]);
+        playback.setIntensity(100);
+        assertEquals(0x80 * 257, motors.last()[0]);
+        assertEquals(0x40 * 257, motors.last()[1]);
+        playback.setIntensity(0);
+        assertEquals(0, motors.last()[0]);
+        assertEquals(0, motors.last()[1]);
+    }
+
+    @Test
+    public void cancellingControllerMotorsStopsThem() {
+        RecordingMotors motors = new RecordingMotors();
+        playback.motors(motors, HALF, HALF, (short) 0, (short) 0);
+        int before = motors.calls.size();
+        playback.cancel(motors);
+        assertEquals(before + 1, motors.calls.size());
+        assertEquals(0, motors.last()[0] | motors.last()[1] | motors.last()[2] | motors.last()[3]);
+    }
+
+    @Test
+    public void theHapticFeelPlaysTransientsOnControllerMotors() {
+        playback.stop();
+        playback = new RumblePlayback(RumblePresets.HAPTIC.profile, 100);
+        RecordingMotors motors = new RecordingMotors();
+        playback.motors(motors, (short) (100 << 8), (short) 0, (short) 0, (short) 0);
+        int boosted = motors.last()[0] / 257;
+        idle(50);
+        playback.motors(motors, (short) (100 << 8), (short) 0, (short) 0, (short) 0);
+        int steady = motors.last()[0] / 257;
+        assertTrue(boosted > steady);
+        playback.motors(motors, (short) 0, (short) 0, (short) 0, (short) 0);
+        assertEquals(0, motors.last()[0]);
+    }
 }

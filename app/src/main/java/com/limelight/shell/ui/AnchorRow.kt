@@ -55,6 +55,10 @@ suspend fun LazyListState.anchor(index: Int, reducedMotion: Boolean) {
  */
 @Composable
 fun Modifier.anchorRowFade(stage: StageMetrics, state: LazyListState, endSolid: Float = AnchorRow.END_SOLID, endClear: Float = AnchorRow.END_CLEAR): Modifier {
+    // On a TV the covers clip at the screen edge instead: the fade is a full-screen offscreen layer redrawn on every frame of the
+    // row's glide, which a TV's Mali GPU cannot afford within a frame (docs/gui/PERFORMANCE.md)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return this
     val endFade by animateFloatAsState(if (state.canScrollForward) 1f else 0f, tween(300), label = "rowEndFade")
     val startFade by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, tween(300), label = "rowStartFade")
     return fadeMask(stage, vertical = false, startClear = 0f, startSolid = AnchorRow.START_SOLID * startFade, endSolid = endSolid * endFade, endClear = endClear * endFade)

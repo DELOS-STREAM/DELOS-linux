@@ -78,6 +78,8 @@ class TranslucentSurfaceTest {
         val ALLOWED = listOf(
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StreamStats.kt", ".background(Color.Black.copy(alpha = .7f))", "over the stream's video: the darker tint"),
+            // A TV draws no blur at all (docs/gui/PERFORMANCE.md): the overview's glass is a dense plate there
+            Allowed("screens/OverviewParts.kt", "background(tint.copy(alpha = .88f), shape)", "TV: no blur, a dense plate"),
             // Full-screen dims and veils (scrims)
             Allowed("ui/ButtonCapture.kt", ".background(colors.scrim)", "full-screen scrim under the card"),
             Allowed("ui/ProblemOfferCard.kt", "Color.Black.copy(alpha = OFFER_SCRIM)", "full-screen dim under the offer cards"),
@@ -87,6 +89,8 @@ class TranslucentSurfaceTest {
             Allowed("screens/OverviewVideo.kt", "Color.Black.copy(alpha = .62f)", "veil over the whole video thumbnail"),
             Allowed("screens/SideMenuHeader.kt", ".background(colors.surface)", "the streaming card inside the side menu's glass panel (no blur nested in a blur)"),
             // Dividers, tracks, bar segments, dots
+            Allowed("screens/TutorialParts.kt", "i < index -> colors.accent.copy(alpha = .55f)", "the tutorial's progress dots"),
+            Allowed("screens/TutorialParts.kt", ".background(TutorialGreen.copy(alpha = .14f))", "the small Connected badge on a choice card's glass"),
             Allowed("ui/ContextMenuLayer.kt", "height(1.px).background(Color.White.copy(alpha = .10f))", "divider"),
             Allowed("screens/InfoBar.kt", "width(2.px).height(28.px)", "divider"),
             Allowed("screens/HomeScreen.kt", ".background(textColor.copy(alpha = .55f))", "divider"),

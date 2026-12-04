@@ -54,7 +54,7 @@ public class RumblePreferencesPresetTest {
         for (RumblePresets preset : RumblePresets.values()) {
             RumblePreferences.applyPreset(prefs, preset);
             assertSelection(prefs, preset);
-            assertEquals(preset.name(), prefs.getString(RumblePreferences.PRESET, null));
+            assertEquals(preset.getValue(), prefs.getString(RumblePreferences.PRESET, null));
             assertSelection(reloadSavedValues(), preset);
         }
     }
@@ -215,9 +215,9 @@ public class RumblePreferencesPresetTest {
     public void feelValueFollowsTheSavedSelectionAndApplyFeelUsesThePresetPath() {
         assertEquals("ORIGINAL", RumblePreferences.feelValue(prefs));
         for (RumblePresets preset : RumblePresets.values()) {
-            assertTrue(RumblePreferences.applyFeel(prefs, preset.name()));
+            assertTrue(RumblePreferences.applyFeel(prefs, preset.getValue()));
             assertSelection(prefs, preset);
-            assertEquals(preset.name(), RumblePreferences.feelValue(prefs));
+            assertEquals(preset.getValue(), RumblePreferences.feelValue(prefs));
         }
         RumblePreferences.applyPreset(prefs, RumblePresets.PULSE_25);
         RumblePreferences.saveCustom(prefs, RumblePresets.PULSE_25.profile, true);

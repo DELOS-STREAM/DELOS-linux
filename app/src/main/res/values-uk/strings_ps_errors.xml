@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_error_in_use_title">Інший пристрій використовує Remote Play на %1$s</string>
+    <string name="ps_error_in_use">Зупини Remote Play на іншому пристрої (PS Portal, застосунок PS або інший застосунок DELOS) або зачекай хвилину й спробуй знову.</string>
+    <string name="ps_error_crashed">Remote Play на консолі зупинився; перезапусти консоль.</string>
+    <string name="ps_error_rp_version">Консоль використовує версію Remote Play, яку застосунок DELOS ще не підтримує. Онови системне програмне забезпечення консолі або застосунок DELOS.</string>
+</resources>

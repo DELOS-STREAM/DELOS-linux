@@ -18,10 +18,11 @@ fun RumblePresets.label(res: Resources): String = res.getString(when (this) {
     RumblePresets.GENTLE -> R.string.rumble_preset_soft
     RumblePresets.KICK_ONLY -> R.string.rumble_preset_kick_start
     RumblePresets.PULSE_25 -> R.string.rumble_preset_pulsing
+    RumblePresets.HAPTIC -> R.string.rumble_feel_haptic
 })
 
 /** What a rumble feel does: the same sentence as the explanation of its choice in Settings. */
-fun RumblePresets.description(res: Resources): String = SettingsHelp.choice(res, "list_rumble_feel", name)
+fun RumblePresets.description(res: Resources): String = SettingsHelp.choice(res, "list_rumble_feel", value)
 
 /** Why a preset cannot run on this device. */
 fun RumbleCapabilities.Unavailable.text(res: Resources): String = res.getString(when (this) {

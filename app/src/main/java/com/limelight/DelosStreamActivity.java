@@ -33,6 +33,9 @@ import com.limelight.binding.video.StreamDisplayPlanner;
 import com.limelight.binding.video.StreamSurfaceController;
 import com.limelight.binding.video.VrrMode;
 import com.limelight.nvstream.NvConnection;
+import com.limelight.nvstream.StreamConnection;
+import com.limelight.ps.PsConnection;
+import com.limelight.ps.PsPrefs;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -144,7 +147,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private int displayWidth;
     private int displayHeight;
 
-    public NvConnection conn;
+    public StreamConnection conn;
+    // The PlayStation console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream
+    private String psConsoleId;
     private StreamLoader spinner;
     // The loader for its whole life: spinner is dropped once connected, but the loader shows through the opening animation
     private StreamLoader loader;
@@ -177,6 +182,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     private final WifiLockHolder wifiLocks = new WifiLockHolder();
 
+    private com.limelight.shell.VolumeHud volumeHud;
+
     private boolean connectedToUsbDriverService = false;
     private ServiceConnection usbDriverServiceConnection = new ServiceConnection() {
         @Override
@@ -184,6 +191,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             UsbDriverService.UsbDriverBinder binder = (UsbDriverService.UsbDriverBinder) iBinder;
             binder.setListener(controllerHandler);
             binder.setStateListener(DelosStreamActivity.this);
+            binder.setClaimDualSense(claimsDualSense());
             binder.start();
             connectedToUsbDriverService = true;
         }
@@ -194,6 +202,13 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
     };
 
+    /** Delos: a wired DualSense is DELOS's when this stream's settings ask for it (PlayStation or PC settings, #125). */
+    private boolean claimsDualSense() {
+        return psConsoleId != null
+                ? com.limelight.ps.PsPrefs.INSTANCE.prefs(this).getBoolean(com.limelight.ps.PsPrefs.DUALSENSE_USB, true)
+                : prefConfig.dualSenseUsb;
+    }
+
     public static final String EXTRA_HOST = "Host";
     public static final String EXTRA_PORT = "Port";
     public static final String EXTRA_HTTPS_PORT = "HttpsPort";
@@ -202,6 +217,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public static final String EXTRA_APP_ID = "AppId";
     public static final String EXTRA_UNIQUEID = "UniqueId";
     public static final String EXTRA_PC_UUID = "UUID";
+    /** The stream returns into a console session kept in the background: the loader stays black instead of the tunnel (StreamLoader). */
+    public static final String EXTRA_RESUMED = "ResumedSession";
     public static final String EXTRA_PC_NAME = "PcName";
     public static final String EXTRA_APP_HDR = "HDR";
     public static final String EXTRA_SERVER_CERT = "ServerCert";
@@ -250,7 +267,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private final Runnable backgroundPing = () -> {
         if (connected) {
             timerHandler.postDelayed(DelosStreamActivity.this.backgroundPing, 20);
-            MoonBridge.sendEmptyPayload();
+            conn.sendKeepAlive();
         }
     };
 
@@ -266,10 +283,14 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         super.onCreate(savedInstanceState);
         ControllerGlyphs.INSTANCE.start(this);
         com.limelight.shell.DelosToastOverlay.attach(this);
+        volumeHud = com.limelight.shell.VolumeHud.attach(this, () -> psConsoleId != null
+                ? com.limelight.ps.PsPrefs.INSTANCE.prefs(this).getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
+                : prefConfig == null || prefConfig.soundOnDevice, () -> psConsoleId != null);
 
         // External-display DelosStreamActivity runs as a separate task. Android otherwise applies its default
         // side-slide even though the Delos loader is a continuation of the shell's launch scene.
         if (getIntent().getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY) != Display.DEFAULT_DISPLAY) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             // Keep the external window on Delos's near-black stage color until the first Compose
             // loader frame. A transparent stream window otherwise exposes the TV task background.
             getWindow().setBackgroundDrawableResource(R.color.shell_window_background);
@@ -284,8 +305,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // We don't want a title bar
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        // Read the stream preferences
-        prefConfig = PreferenceConfiguration.readPreferences(this);
+        // Read the stream preferences: a PlayStation stream has its own settings, apart from every PC profile
+        psConsoleId = getIntent().getStringExtra(PsConnection.EXTRA_CONSOLE);
+        prefConfig = psConsoleId != null
+                ? PreferenceConfiguration.readPreferences(this, PsPrefs.INSTANCE.prefs(this))
+                : PreferenceConfiguration.readPreferences(this);
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());
@@ -484,15 +508,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         launch = StreamIntentParams.fromIntent(getIntent());
         final PlaytimeStore playtimeStore = new PlaytimeStore(getApplicationContext());
         playtime = new PlaytimeTracker(SystemClock::elapsedRealtime, playtimeStore::add);
-        String playtimePc = getIntent().getStringExtra(EXTRA_PC_UUID);
-        if (playtimePc != null && launch.hasValidApp()) {
-            playtime.begin(new PlaytimeKey(ProfileStore.Companion.currentId(this), playtimePc, launch.appId));
-        }
-        httpConn = launch.createHttp(this);
+        if (psConsoleId == null) {
+            String playtimePc = getIntent().getStringExtra(EXTRA_PC_UUID);
+            if (playtimePc != null && launch.hasValidApp()) {
+                playtime.begin(new PlaytimeKey(ProfileStore.Companion.currentId(this), playtimePc, launch.appId));
+            }
+            httpConn = launch.createHttp(this);
 
-        if (!launch.hasValidApp()) {
-            finish();
-            return;
+            if (!launch.hasValidApp()) {
+                finish();
+                return;
+            }
         }
 
         // Initialize the MediaCodec helper before creating the decoder
@@ -648,39 +674,56 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         float displayRefreshRate = displayPlan.displayRefreshRate;
         float chosenFrameRate = displayPlan.streamFrameRate;
 
-        StreamConfiguration config = new StreamConfiguration.Builder()
-                .setResolution(
-                        displayWidth,
-                        displayHeight
-                )
-                .setLaunchRefreshRate(prefConfig.fps)
-                .setRefreshRate(chosenFrameRate)
-                .setVirtualDisplay(launch.vDisplay)
-                .setResolutionScaleFactor(prefConfig.resolutionScaleFactor)
-                .setApp(launch.app)
-                .setEnableUltraLowLatency(prefConfig.enableUltraLowLatency)
-                .setBitrate(isMetered ? prefConfig.meteredBitrate: prefConfig.bitrate)
-                .setEnableSops(false) // Delos: GFE only, Vibepollo / Apollo / Sunshine ignore it
-                .enableLocalAudioPlayback(prefConfig.playHostAudio)
-                .setMaxPacketSize(1392)
-                .setRemoteConfiguration(StreamConfiguration.STREAM_CFG_AUTO) // NvConnection will perform LAN and VPN detection
-                .setSupportedVideoFormats(supportedVideoFormats)
-                .setAttachedGamepadMask(gamepadMask)
-                .setClientRefreshRateX100((int)(displayRefreshRate * 100))
-                .setAudioConfiguration(prefConfig.audioConfiguration)
-                .setColorSpace(decoderRenderer.getPreferredColorSpace())
-                .setColorRange(decoderRenderer.getPreferredColorRange())
-                .setPersistGamepadsAfterDisconnect(!prefConfig.multiController)
-                .build();
+        if (psConsoleId != null) {
+            // A PlayStation stream: the console decides the stream from the PlayStation settings (PsConnection), the rest is the same.
+            // HDR only when this display and decoder can show it (the checks above); otherwise the console sends SDR HEVC.
+            prefConfig.enableHdr = willStreamHdr && decoderRenderer.isHevcMain10Hdr10Supported();
+            if (prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && !decoderRenderer.isHevcSupported()) {
+                prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264;
+            }
+            decoderRenderer.setStreamDiagnostics(prefConfig.bitrate, isMetered, false);
+            conn = new PsConnection(getApplicationContext(), psConsoleId, prefConfig);
+        } else {
+            // A console session parked in the background would compete with this stream for the network
+            PsConnection.closeParkedSession();
+            StreamConfiguration config = new StreamConfiguration.Builder()
+                    .setResolution(
+                            displayWidth,
+                            displayHeight
+                    )
+                    .setLaunchRefreshRate(prefConfig.fps)
+                    .setRefreshRate(chosenFrameRate)
+                    .setVirtualDisplay(launch.vDisplay)
+                    .setResolutionScaleFactor(prefConfig.resolutionScaleFactor)
+                    .setApp(launch.app)
+                    .setEnableUltraLowLatency(prefConfig.enableUltraLowLatency)
+                    .setBitrate(isMetered ? prefConfig.meteredBitrate: prefConfig.bitrate)
+                    .setEnableSops(false) // Delos: GFE only, Vibepollo / Apollo / Sunshine ignore it
+                    .enableLocalAudioPlayback(prefConfig.playHostAudio)
+                    .setMaxPacketSize(1392)
+                    .setRemoteConfiguration(StreamConfiguration.STREAM_CFG_AUTO) // NvConnection will perform LAN and VPN detection
+                    .setSupportedVideoFormats(supportedVideoFormats)
+                    .setAttachedGamepadMask(gamepadMask)
+                    .setClientRefreshRateX100((int)(displayRefreshRate * 100))
+                    .setAudioConfiguration(prefConfig.audioConfiguration)
+                    .setColorSpace(decoderRenderer.getPreferredColorSpace())
+                    .setColorRange(decoderRenderer.getPreferredColorRange())
+                    .setPersistGamepadsAfterDisconnect(!prefConfig.multiController)
+                    .build();
 
-        decoderRenderer.setStreamDiagnostics(config.getBitrate(), isMetered, prefConfig.pyroWaveChroma444);
+            decoderRenderer.setStreamDiagnostics(config.getBitrate(), isMetered, prefConfig.pyroWaveChroma444);
 
-        // Initialize the connection
-        conn = new NvConnection(getApplicationContext(),
-                new ComputerDetails.AddressTuple(launch.host, launch.port),
-                launch.httpsPort, launch.uniqueId, config,
-                PlatformBinding.getCryptoProvider(this), launch.serverCert);
+            // Initialize the connection
+            conn = new NvConnection(getApplicationContext(),
+                    new ComputerDetails.AddressTuple(launch.host, launch.port),
+                    launch.httpsPort, launch.uniqueId, config,
+                    PlatformBinding.getCryptoProvider(this), launch.serverCert);
+        }
+        // The stats take the round trip from the stream's own connection
+        decoderRenderer.setRttInfoSupplier(conn::getEstimatedRttInfo);
         controllerHandler = new ControllerHandler(this, conn, this, prefConfig);
+        // Known before the USB driver service connects: a DualSense pressed during the loader is already the driver's
+        controllerHandler.setUsbClaimsDualSense(claimsDualSense());
         keyboardTranslator = new KeyboardTranslator(prefConfig);
 
         InputManager inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
@@ -694,6 +737,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             mouseModeController.forceTrackpad();
         } else {
             if (prefConfig.enableFullExDisplay && onExternalDisplay) {
+                LimeLog.info("External display stream started: window=stream, display="
+                        + getIntent().getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY)
+                        + ", focused=" + hasWindowFocus());
                 requestFocusToExternalDisplayControl(this);
                 listenForExternalDisplayRemoval();
             }
@@ -781,7 +827,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     private void initVirtualController(){
-        virtualController = new VirtualController(controllerHandler, (FrameLayout)rootView, this);
+        virtualController = new VirtualController(controllerHandler, (FrameLayout)rootView, this, psConsoleId != null);
         virtualController.refreshLayout();
         virtualController.show();
     }
@@ -1004,7 +1050,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             // A surface that appears after a cancel must not start a connection
             if (loaderCancelled || isFinishing()) return;
             connecting = true;
-            conn.start(new AndroidAudioRenderer(DelosStreamActivity.this, prefConfig.playHostAudio),
+            conn.start(new AndroidAudioRenderer(DelosStreamActivity.this, prefConfig.enableAudioFx, conn::getPendingAudioDurationMs,
+                    psConsoleId != null
+                            ? com.limelight.ps.PsPrefs.INSTANCE.prefs(DelosStreamActivity.this).getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
+                            : prefConfig.soundOnDevice, psConsoleId == null && prefConfig.lowLatencyAudio),
                     decoderRenderer, DelosStreamActivity.this);
         }
 
@@ -1017,7 +1066,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** What StreamKeyHandler needs from the stream: the connection, the grab state, the menu and the Full keyboard. */
     private final class KeyHost implements StreamKeyHandler.Host {
         @Override
-        public NvConnection conn() {
+        public StreamConnection conn() {
             return conn;
         }
 
@@ -1068,7 +1117,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** What StreamPointerHandler needs from the stream: the connection, the mouse capture and the gesture actions. */
     private final class PointerHost implements StreamPointerHandler.Host {
         @Override
-        public NvConnection conn() {
+        public StreamConnection conn() {
             return conn;
         }
 
@@ -1103,7 +1152,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** What MouseModeController needs from the stream: the connection the touch contexts send to. */
     private final class MouseModeHost implements MouseModeController.Host {
         @Override
-        public NvConnection conn() {
+        public StreamConnection conn() {
             return conn;
         }
 
@@ -1116,6 +1165,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** The stream surface and the live upscaler controls (the stream menu's and the launch arrival's facade). */
     public StreamSurfaceController getSurfaceController() {
         return surfaceController;
+    }
+
+    /** Changes only the local picture geometry, without restarting the console stream or its decoder. */
+    public void setPlayStationVideoScaleMode(PreferenceConfiguration.ScaleMode mode) {
+        if (psConsoleId == null) return;
+        prefConfig.videoScaleMode = mode;
+        streamContainer.setDesiredAspectRatio(mode == PreferenceConfiguration.ScaleMode.STRETCH
+                ? 0 : (double) displayWidth / displayHeight);
+        streamContainer.setFillDisplay(mode == PreferenceConfiguration.ScaleMode.FILL);
+        PsPrefs.INSTANCE.prefs(this).edit()
+                .putString("list_video_scale_mode", mode.name().toLowerCase(Locale.ROOT)).apply();
     }
 
     /** The keyboard input: key routing, modifiers and the special-key combinations sent by the menus. */
@@ -1185,6 +1245,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (onExternalDisplay) {
+            LimeLog.info("External display focus: window=stream, display="
+                    + getIntent().getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY)
+                    + ", focused=" + hasFocus);
+        }
 
         if (hasFocus) {
             // We can't guarantee the state of modifiers keys which may have
@@ -1318,6 +1383,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     protected void onResume() {
         super.onResume();
         if (companionHost != null) companionHost.start();
+        // Back in front: leaving now (the stream menu, Back) ends the console session again
+        if (conn instanceof PsConnection) ((PsConnection) conn).setParkOnStop(false);
     }
 
     @Override
@@ -1331,6 +1398,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (streamMenu != null) {
             streamMenu.closeForDisplayRemoval();
             streamMenu.flushAutoSave();
+            streamMenu.release();
         }
         super.onDestroy();
 
@@ -1379,6 +1447,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             setInputGrabState(false);
         }
 
+        // Going to the background without the user leaving the stream: a console session is kept for a while (PsSessionPark, #121)
+        if (conn instanceof PsConnection) ((PsConnection) conn).setParkOnStop(!isFinishing());
         super.onPause();
     }
 
@@ -1659,7 +1729,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public boolean stageFailed(final String stage, final int portFlags, final int errorCode) {
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
-        final int portTestResult = MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags);
+        final int portTestResult = conn.reportsMoonlightPortFailures()
+                ? MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
+                : MoonBridge.ML_TEST_RESULT_INCONCLUSIVE;
 
         if (errorCode == 0 && portFlags != 0 && (portTestResult == MoonBridge.ML_TEST_RESULT_INCONCLUSIVE || portTestResult == 0)) {
             spinner.setMessage(getResources().getString(R.string.unlocking_or_starting));
@@ -1681,7 +1753,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                     // Delos: the shell shows what happened (docs/GUI.md, "Stream exits")
                     StreamOutcome.failed(DelosStreamActivity.this, StreamResultKind.FAILED_TO_START,
-                            StreamResultKt.describeStreamFailure(getResources(), stage, errorCode, ports, portsBlocked, decoderFailed));
+                            conn instanceof PsConnection
+                                    ? StreamResultKt.describePlayStationStreamFailure(getResources(), stage, errorCode, launch.pcName, decoderFailed)
+                                    : StreamResultKt.describeStreamFailure(getResources(), stage, errorCode, ports, portsBlocked, decoderFailed));
                 }
             }
         });
@@ -1693,8 +1767,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public void connectionTerminated(final int errorCode) {
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
-        final int portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode);
-        final int portTestResult = MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER,443, portFlags);
+        final int portFlags = conn.reportsMoonlightPortFailures() ? MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode) : 0;
+        final int portTestResult = conn.reportsMoonlightPortFailures()
+                ? MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443, portFlags)
+                : MoonBridge.ML_TEST_RESULT_INCONCLUSIVE;
 
         runOnUiThread(new Runnable() {
             @Override
@@ -1767,8 +1843,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             return;
         }
         DiagLog.i("Stream", "Stream started");
-        StreamEncryption encryption = StreamEncryption.read(conn.getServerAppVersion());
-        DiagLog.i("Stream", encryption.logLine());
+        if (conn.getServerAppVersion() != null) {
+            DiagLog.i("Stream", StreamEncryption.read(conn.getServerAppVersion()).logLine());
+        }
         playtime.setConnected(true);
         timerHandler.removeCallbacks(playtimeFlush);
         timerHandler.postDelayed(playtimeFlush, PLAYTIME_FLUSH_MS);
@@ -1824,12 +1901,12 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                     usbDriverServiceConnection, Service.BIND_AUTO_CREATE);
         }
 
-        // Add the launched game to the Android TV channel
-        ComputerDetails computer = new ComputerDetails();
-        computer.name = launch.pcName;
-        computer.uuid = DelosStreamActivity.this.getIntent().getStringExtra(EXTRA_PC_UUID);
-        if (launch.appName != null) {
-            // This may be null if launched from the "Resume Session" PC context menu item
+        // Add the launched game to the Android TV channel (PC streams: a console has no game list here)
+        if (psConsoleId == null && launch.appName != null) {
+            // The app name may be null if launched from the "Resume Session" PC context menu item
+            ComputerDetails computer = new ComputerDetails();
+            computer.name = launch.pcName;
+            computer.uuid = DelosStreamActivity.this.getIntent().getStringExtra(EXTRA_PC_UUID);
             new ShortcutHelper(this).reportGameLaunched(computer, launch.app);
         }
     }
@@ -1871,8 +1948,12 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         controllerHandler.handleRumbleTriggers(controllerNumber, leftTrigger, rightTrigger);
     }
 
+    /** Whether the stream is in HDR now (the screenshot tone-maps its PQ picture). */
+    private volatile boolean hdrActive;
+
     @Override
     public void setHdrMode(boolean enabled, byte[] hdrMetadata) {
+        hdrActive = enabled;
         surfaceController.setHdrMode(enabled, hdrMetadata);
     }
 
@@ -1884,6 +1965,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public void setControllerLED(short controllerNumber, byte r, byte g, byte b) {
         controllerHandler.handleSetControllerLED(controllerNumber, r, g, b);
+    }
+
+    @Override
+    public void setAdaptiveTriggers(short controllerNumber, byte eventFlags, byte typeLeft, byte typeRight, byte[] left, byte[] right) {
+        controllerHandler.handleSetAdaptiveTriggers(controllerNumber, eventFlags, typeLeft, typeRight, left, right);
+    }
+
+    @Override
+    public void controllerHaptics(short controllerNumber, byte[] pcm, int frames) {
+        controllerHandler.handleControllerHaptics(controllerNumber, pcm, frames);
     }
 
     @Override
@@ -1970,6 +2061,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public void onPerfStats(com.limelight.shell.StreamStats stats) {
+        if (conn instanceof PsConnection) stats.setConsole(((PsConnection) conn).consoleStats());
         if (statsPanel != null) {
             statsPanel.update(stats);
         }
@@ -2010,6 +2102,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     @SuppressLint("MissingSuperCall") // Delos: consume Back; the superclass would finish the stream.
     public void onBackPressed() {
+        LimeLog.info("System Back: opens the stream menu");
         // Delos: Back cancels the loader while it shows, else it opens the stream menu
         if (isLoaderCancellable()) {
             cancelLoader();
@@ -2045,6 +2138,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** Why the running rumble preset could not use its technique, or null. */
     public com.limelight.utils.RumbleProblem getRumbleProblem() { return controllerHandler == null ? null : controllerHandler.getRumbleProblem(); }
 
+    public void setControllerRumbleIntensity(int percent) {
+        prefConfig.controllerRumbleIntensity = percent;
+        if (controllerHandler != null) controllerHandler.refreshRumbleIntensity();
+    }
+
     /** Delos: the statistics overlay container, which the stream menu lifts above its blurred backdrop while it is open. */
     public android.view.ViewGroup getPerformanceOverlayContainer() {
         return (android.view.ViewGroup) performanceOverlayView;
@@ -2063,11 +2161,19 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             }
             statsPanel.setCompact(prefConfig.enablePerfOverlayLite);
             performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
-            // Kept for the next streams: the new UI passes the profile's settings on to them
-            com.limelight.shell.data.ProfileStore.Companion.currentSettings(this).edit()
-                    .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
-                    .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
-                    .apply();
+            // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC
+            // stream as this game's own value, the profile only without a game (MenuSaveRule)
+            if (psConsoleId != null) {
+                PsPrefs.INSTANCE.prefs(this).edit()
+                        .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
+                        .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
+                        .apply();
+            } else {
+                java.util.Map<String, Object> overlay = new java.util.LinkedHashMap<>();
+                overlay.put("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay);
+                overlay.put("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite);
+                com.limelight.shell.settings.MenuSaveRule.save(this, overlay);
+            }
             return;
         }
         prefConfig.enablePerfOverlay = !prefConfig.enablePerfOverlay;
@@ -2098,6 +2204,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     // Back is decided in ControllerHandler (issue #102).
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (onExternalDisplay) return handleExternalDisplayKeyEvent(event);
+        if (volumeHud != null && volumeHud.handle(event)) return true;
         ControllerGlyphs.INSTANCE.key(event);
         if (cancelLoaderOnKey(event)) {
             return true;
@@ -2111,6 +2219,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return super.dispatchKeyEvent(event);
     }
 
+
     /** B, Back and Escape cancel a cancellable loader on release; both edges are consumed so the game never sees them. */
     private boolean cancelLoaderOnKey(KeyEvent event) {
         if (!isLoaderCancellable()) {
@@ -2121,6 +2230,28 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             cancelLoader();
         }
         return key != LoaderKey.NONE;
+    }
+
+    /** Saves the stream picture; [onPicture] gets the copy and the video's place in the window (the capture effect). */
+    public void captureScreenshot(java.util.function.BiConsumer<android.graphics.Bitmap, android.graphics.Rect> onPicture,
+                                  java.util.function.Consumer<Boolean> onResult) {
+        android.view.SurfaceView view = streamContainer == null ? null : streamContainer.getSurfaceView();
+        com.limelight.utils.StreamScreenshot.capture(this, view, hdrActive, bitmap -> {
+            int[] at = new int[2];
+            view.getLocationInWindow(at);
+            onPicture.accept(bitmap, new android.graphics.Rect(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight()));
+        }, onResult);
+    }
+
+    /** A recognized menu swipe takes over the gesture from its current Android touch targets. */
+    public void cancelStreamTouch(MotionEvent event) {
+        int action = event.getAction();
+        event.setAction(MotionEvent.ACTION_CANCEL);
+        try {
+            super.dispatchTouchEvent(event);
+        } finally {
+            event.setAction(action);
+        }
     }
 
     @Override
@@ -2139,6 +2270,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (onExternalDisplay) return handleExternalDisplayMotionEvent(event);
         ControllerGlyphs.INSTANCE.motion(event);
         return inputBlocked || super.dispatchGenericMotionEvent(event);
     }
@@ -2174,13 +2306,18 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     /** One input route for the controller Activity, including keys delivered before the IME. */
     public boolean handleExternalDisplayKeyEvent(KeyEvent event) {
+        if (volumeHud != null && volumeHud.handle(event)) return true;
+        ControllerGlyphs.INSTANCE.key(event);
         if (cancelLoaderOnKey(event)) return true;
+        if (inputBlocked) return true;
         if (streamMenu != null && streamMenu.onExternalKey(event)) return true;
         return keyHandler.handleKeyEvent(event);
     }
 
     /** Keeps raw stick input on the normal streaming path unless the external menu owns it. */
     public boolean handleExternalDisplayMotionEvent(MotionEvent event) {
+        ControllerGlyphs.INSTANCE.motion(event);
+        if (inputBlocked) return true;
         return (streamMenu != null && streamMenu.onExternalMotion(event)) || onGenericMotionEvent(event);
     }
 
@@ -2196,6 +2333,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (streamMenu != null) {
             streamMenu.show();
         }
+    }
+
+    @Override
+    public boolean streamMenuKey(KeyEvent event) {
+        return streamMenu != null && streamMenu.onExternalKey(event);
     }
 
     public void hideGameMenu() {

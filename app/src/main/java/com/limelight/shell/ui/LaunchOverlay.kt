@@ -151,6 +151,8 @@ data class LaunchCard(
     val background: ImageBitmap?,
     val logo: ImageBitmap?,
     val streamParameters: String,
+    /** A PlayStation stream: the face-button shapes fly through the tunnel. */
+    val playStation: Boolean = false,
 )
 
 /** One information layout above either the native tunnel, reduced-motion scene, or legacy renderer. */
@@ -160,6 +162,15 @@ fun LaunchScene(
     onCancel: (() -> Unit)? = null,
 ) {
     val colors = LocalDelosColors.current
+    // A TV shows its one loader (TvLoader): the game's title, the connection line and the stream parameters, without the tunnel, the
+    // ring and the percentage (owner, 2026-11-30; docs/gui/PERFORMANCE.md). It fades out as the stream arrives
+    if (rememberTv()) {
+        TvLoader(
+            if (card.playStation) Symbols.PLAYSTATION_MARK else Symbols.SPORTS_ESPORTS, card.title, stage ?: card.subtitle, card.streamParameters,
+            reducedMotion = LocalReducedMotion.current, modifier = modifier.graphicsLayer { alpha = 1f - opening().coerceIn(0f, 1f) }, onCancel = onCancel,
+        )
+        return
+    }
     val calm = remember(colors) {
         Brush.radialGradient(listOf(colors.accent3.copy(alpha = .16f), colors.bg))
     }
@@ -173,7 +184,7 @@ fun LaunchScene(
                     drawRect(calm)
                 }
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                    HyperspaceTunnel(progress, opening, clock, Modifier.fillMaxSize())
+                    HyperspaceTunnel(progress, opening, clock, Modifier.fillMaxSize(), symbols = card.playStation)
                 else -> LegacyLaunchScene(card, stage, progress, opening, clock)
             }
         }

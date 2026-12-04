@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Delos가 지난번에 예기치 않게 중지됐어요.</string>
-    <string name="diag_problem_native_crash">Delos가 지난번에 네이티브 코드에서 충돌했어요.</string>
-    <string name="diag_problem_anr">Delos가 지난번에 응답하지 않았어요.</string>
-    <string name="diag_problem_unclean_exit">Delos가 지난번에 정상적으로 종료되지 않았어요.</string>
+    <string name="diag_problem_java_crash">Delos 가 지난번에 예기치 않게 중지됐어요.</string>
+    <string name="diag_problem_native_crash">Delos 가 지난번에 네이티브 코드에서 충돌했어요.</string>
+    <string name="diag_problem_anr">Delos 가 지난번에 응답하지 않았어요.</string>
+    <string name="diag_problem_unclean_exit">Delos 가 지난번에 정상적으로 종료되지 않았어요.</string>
     <string name="diag_problem_stream_failed">마지막 스트림을 실행하지 못했어요.</string>
     <string name="diag_problem_summary_crash">충돌</string>
     <string name="diag_problem_summary_crash_with">충돌: %1$s</string>

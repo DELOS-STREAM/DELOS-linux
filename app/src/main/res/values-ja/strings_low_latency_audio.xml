@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">低遅延オーディオ</string>
+    <string name="help_checkbox_low_latency_audio">HDMI 接続のテレビ端末でステレオ音声が映像より遅れる場合にオンにします。使用するにはシステムのイコライザーをオフにします。通常再生ではオフにしてください。5.1 と 7.1 は常に通常再生です。</string>
+</resources>

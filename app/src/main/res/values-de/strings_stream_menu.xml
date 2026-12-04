@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Eingabe</string>
+    <string name="stream_menu_section_controller">Controller</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Konsole</string>
     <!-- The in-stream menu: dock tiles, popover pages and rows, bitrate messages -->
     <string name="stream_menu_hint_select">Auswählen</string>
     <string name="stream_menu_hint_back">Zurück</string>
@@ -77,7 +81,6 @@
 
     <!-- Help line of the Touchscreen mode row, after the description of the selected mode -->
     <string name="stream_menu_mouse_applies_saved">Gilt sofort und wird gespeichert.</string>
-    <string name="stream_menu_mouse_applies_stream">Gilt sofort, nur für diesen Stream.</string>
 
     <!-- Bitrate page -->
     <!-- Button on the right of the recommended bitrate row: copy the recommendation into the slider -->
@@ -189,7 +192,7 @@
     <string name="stream_result_start_title">Stream konnte nicht gestartet werden</string>
     <string name="stream_result_lost_title">Verbindung verloren</string>
     <string name="stream_result_closed_title">Der PC hat den Stream beendet</string>
-    <string name="stream_result_host_closed">Der PC hat den Stream beendet</string>
+    <string name="stream_result_host_closed">%1$s hat den Stream beendet</string>
     <string name="stream_result_blocked_hint">Die aktuelle Netzwerkverbindung deines Geräts blockiert Delos. Streaming übers Internet funktioniert in diesem Netzwerk womöglich nicht.</string>
     <string name="stream_result_ports_hint">Prüfe deine Firewall- und Portweiterleitungsregeln für diese Ports:</string>
     <!-- %1$s: the connection stage that failed (a technical name such as "RTSP handshake"), %2$d: error code -->
@@ -221,4 +224,6 @@
     <!-- %1$s: PC name -->
     <string name="stream_result_unpaired">%1$s ist nicht mit diesem Gerät gekoppelt.</string>
     <string name="stream_result_unpaired_details">PC nicht gekoppelt</string>
+    <string name="stream_menu_screenshot">Screenshot</string>
+    <string name="stream_menu_screenshot_saved">Gespeichert</string>
 </resources>

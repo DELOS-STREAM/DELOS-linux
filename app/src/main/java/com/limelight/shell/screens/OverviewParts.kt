@@ -98,7 +98,9 @@ internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.P
     val border = if (genre) hsl(hue, 70f, 55f, .5f) else colors.line
     val content = if (genre) hsl(hue, 80f, 86f) else colors.text2
     Row(
-        Modifier.height(40.px).clip(CircleShape).glass(fill).border(1.px, border, CircleShape).padding(horizontal = 16.px),
+        // A TV draws the pill's plate in its shape, without a clip per tag (docs/gui/PERFORMANCE.md)
+        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.clip(CircleShape).glass(fill))
+            .border(1.px, border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
         if (icon != null) Symbol(icon, 22.tpx, if (genre) content else colors.accent2)
@@ -123,7 +125,8 @@ internal fun TrailerPlayBadge(haze: HazeState, focused: Boolean) {
     }) {
         Box(Modifier.fillMaxSize().clip(CircleShape).backdropBlur(haze, 24f, Color.Black.copy(alpha = .20f))
             .border(1.px, Color.White.copy(alpha = .18f), CircleShape))
-        CenteredGlyph(com.limelight.shell.ui.Symbols.PLAYER_PLAY, 32f, colors.accent, filled = true, centroid = true,
+        // The glow behind the glyph is a live blur: none on a TV
+        if (!com.limelight.shell.ui.rememberTv()) CenteredGlyph(com.limelight.shell.ui.Symbols.PLAYER_PLAY, 32f, colors.accent, filled = true, centroid = true,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = .35f + .3f * focus.value.coerceIn(0f, 1f) }.blur(8.px))
         CenteredGlyph(com.limelight.shell.ui.Symbols.PLAYER_PLAY, 32f, colors.accent, filled = true, centroid = true,
             modifier = Modifier.fillMaxSize())
@@ -286,6 +289,10 @@ internal fun Modifier.overviewGlass(haze: HazeState?, corner: Float): Modifier {
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
     val tint = if (colors.dark) Color(22, 32, 60).copy(alpha = .46f) else colors.surface
+    // A TV: a dense plate with its hairline, no blurred shadow (a 90 px blur per panel on every frame) and no clip: a rounded clip made
+    // the Mali GPU mask every tag and badge drawn inside the panel (the Details box); the plate is drawn in its shape instead
+    // (docs/gui/PERFORMANCE.md)
+    if (com.limelight.shell.ui.rememberTv()) return this.background(tint.copy(alpha = .88f), shape).border(1.px, Color.White.copy(alpha = .1f), shape)
     return this
         .dropShadow(shape) {
             radius = 90f * k

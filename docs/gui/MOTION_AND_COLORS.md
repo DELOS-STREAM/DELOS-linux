@@ -44,6 +44,13 @@ One motion language serves the whole UI. Every screen animates with the motion l
 
 Reduced motion drops every transform (rise, scale, slide, glide) and keeps the fades. Springs snap.
 
+Focus decoration belongs to the entering control, never to a separate entrance: its ring, glow and
+focus plate have the same delay, duration, easing and rise as the item. A shared host reads the
+focused target's live entrance opacity below that host; enclosing screen, world-swipe and popover
+layers already transform both, so their opacity is not applied twice. Settings rows enter as whole
+controls (including glass), rather than animating only their labels. Reduced motion keeps the
+item's existing fade, drops the rise and snaps focus changes without a separate ring animation.
+
 Nothing ever delays a control:
 
 1. Elements are focusable and usable while they enter. An entrance is only how they appear.
@@ -58,7 +65,7 @@ Nothing ever delays a control:
 | `focusEffects` | Focus spring, ring, glow, the press (`pressLook`), the pointer's hover focus and right click. `press = false` only for a focus target that does nothing when activated. | Press as above |
 | `pressLook` + `PressPulse` | The one press of every interactive element: a layer around the element that squeezes to 0.96, while `animateFocusScale` (and the hover lift) drop to 1 for the press. The Full keyboard's keys use `animatePressScale`. | 0.96 of the size at rest, glow blur 1.6x |
 | `pointerTap` / `hoverLook` | A tap target that is no focus item (hint pill, back arrow, tab pill, submenu back chip, reset pill, the loader's Cancel): hover look, press look, deferred tap. `hoverLook` alone on the toast's action. | 1.03, 8 % |
-| `GlideRingHost` + `Modifier.glideTarget` | One ring that glides to the focused element. `Circles` uses it. | 560 ms with a slight overshoot |
+| `GlideRingHost` + `Modifier.glideTarget` | One ring that glides to the focused element. `Circles` uses it. It glides on every move while it is visible, also right after a tab switch and while the circles still rise: the glide aims at where the element is in each frame, not where it was when the focus came. | 560 ms with a slight overshoot |
 | `RowGlideHost` + `Modifier.rowGlideTarget` / `SettingRowList` | The same for a scrolling list of settings rows. See "Settings row focus" in [MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md). | 520 ms |
 | `MotionSwitch` | The knob springs across and the gradient track fades in. | |
 | `ChoiceMotion` with `valueSlide` and `chevronBump` | The value slide of choice rows. | |
@@ -74,6 +81,8 @@ The gliding ring of `GlideRingHost` follows these rules:
    that scrolls carries its ring along.
 2. A changed place of the element drops the carry at once.
 3. A new focus starts from where the ring is drawn right then. Nothing queues.
+4. A staggered target lends its actual entrance progress to the host. Its ring stays hidden during
+   the target's delay, follows the same fade and rise, and disappears when that target is disposed.
 
 ### 1.4 Where each screen uses it
 
@@ -347,6 +356,12 @@ the accents about **60 / 25 / 15** by visual weight.
 
 - Material You derives the same three from the wallpaper and follows the same roles.
 - Light themes use darker shades; `accent3` is dark there.
+
+PlayStation mode uses `playStationColors()` in `shell/ps/PsShell.kt`, not the selected PC palette or Material You.
+It is always dark: navy backgrounds (HSL 220°/85%/7% and 218°/80%/12%) with blue accents at 212°, 205° and 190°.
+`PlayStationBackground` in `shell/ps/PsBackground.kt` supplies its animated background; reduced motion is passed through.
+The loader, stream menu and exit window also select the PlayStation palette.
+See [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md) for the mode and console screens.
 
 The derived colors are all in `ui/Colors.kt`:
 

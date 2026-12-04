@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Audio mit geringer Latenz</string>
+    <string name="help_checkbox_low_latency_audio">Einschalten, wenn Stereoton auf einer HDMI-TV-Box dem Bild hinterherhinkt. Dazu den System-Equalizer ausschalten. Für die normale Wiedergabe ausgeschaltet lassen; 5.1 und 7.1 nutzen immer die normale Wiedergabe.</string>
+</resources>

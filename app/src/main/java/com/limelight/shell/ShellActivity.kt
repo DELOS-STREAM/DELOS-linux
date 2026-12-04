@@ -17,6 +17,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -66,6 +68,7 @@ import com.limelight.utils.DelosToast
 class ShellActivity : ComponentActivity() {
     private lateinit var feedback: Feedback
     private lateinit var appearance: AppearanceStore
+    private var volumeHud: VolumeHud? = null
     private lateinit var repo: PcRepository
     private lateinit var boxArt: BoxArtCache
     private lateinit var artwork: ArtworkStore
@@ -79,6 +82,7 @@ class ShellActivity : ComponentActivity() {
     /** The second panel of a dual-screen device (docs/DUAL_SCREEN.md): shown from `onResume` to `onStop` while a companion display exists. */
     private var companion: CompanionHost? = null
     private var placement: ShellPlacement? = null
+    private var inputBoost: com.limelight.shell.ui.InputBoost? = null
 
     /** This instance started the shell again on the main panel and ends: nothing in `onCreate` after its first lines was set up. */
     private var movedToMain = false
@@ -95,6 +99,36 @@ class ShellActivity : ComponentActivity() {
     /** The result of a stream that ended on its own, which the shell still has to show (once). */
     private val results = MutableStateFlow<StreamResult?>(null)
 
+    /** The game controllers present while the shell is in front, so a removed one (no longer readable) is known as one. */
+    private val pads = mutableSetOf<Int>()
+    private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(id: Int) {
+            if (isPad(id) && pads.add(id)) feedback.play(com.limelight.shell.ui.Cue.PAD_CONNECT)
+        }
+        override fun onInputDeviceRemoved(id: Int) {
+            if (pads.remove(id)) feedback.play(com.limelight.shell.ui.Cue.PAD_DISCONNECT)
+        }
+        override fun onInputDeviceChanged(id: Int) = Unit
+    }
+
+    /** A real game controller: its gamepad part only (a DualSense also brings a touchpad and motion sensors), not a virtual one. */
+    private fun isPad(id: Int): Boolean {
+        val device = android.view.InputDevice.getDevice(id) ?: return false
+        return !device.isVirtual && device.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD)
+    }
+
+    private fun watchPads(on: Boolean) {
+        val input = getSystemService(android.hardware.input.InputManager::class.java) ?: return
+        if (on) {
+            // Controllers that came or went while the shell was away (in a stream) are taken as they are now, silently
+            pads.clear()
+            android.view.InputDevice.getDeviceIds().filterTo(pads, ::isPad)
+            input.registerInputDeviceListener(padListener, null)
+        } else {
+            input.unregisterInputDeviceListener(padListener)
+        }
+    }
+
     // Android 10-12: puts the saved app language on this activity's resources (a no-op on Android 13+, where the system does it)
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -104,6 +138,7 @@ class ShellActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         ControllerGlyphs.start(this)
+        com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
         placement = ShellPlacement(this)
         if (savedInstanceState == null && placement?.moveOnCreate() == true) {
             movedToMain = true
@@ -118,12 +153,23 @@ class ShellActivity : ComponentActivity() {
         profiles = ProfileStore(this)
         bindLanguage()
         appearance = AppearanceStore(profiles::settings)
+        volumeHud = VolumeHud(this, { appearance.appearance.value }, {
+            profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true)
+        })
         repo = PcRepository(this, profiles::settings)
         val settingsAgain = intent.getBooleanExtra(ShellPlacement.EXTRA_RESTORE_SETTINGS, false) && profiles.profiles.value.all.isNotEmpty()
         val shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else if (settingsAgain) Screen.Settings else Screen.Start)
         shellState = shell
         if (settingsAgain) shell.settingsTab = SettingsTab.DISPLAY
         DelosToast.register(this, show = { text, durationMs, kind -> shell.showToast(text, durationMs = durationMs, kind = kind) })
+        shell.onToast = { kind ->
+            feedback.play(when (kind) {
+                com.limelight.utils.ToastKind.SUCCESS -> com.limelight.shell.ui.Cue.TOAST_SUCCESS
+                com.limelight.utils.ToastKind.WARNING -> com.limelight.shell.ui.Cue.TOAST_WARNING
+                com.limelight.utils.ToastKind.ERROR -> com.limelight.shell.ui.Cue.ERROR
+                com.limelight.utils.ToastKind.INFO, com.limelight.utils.ToastKind.ACTION -> com.limelight.shell.ui.Cue.TOAST_INFO
+            })
+        }
         metadata = GameMetadataStore(this, profiles::settings)
         igdbImages = IgdbImageCache(this)
         val startup = StartupStore(profiles::settings)
@@ -163,12 +209,27 @@ class ShellActivity : ComponentActivity() {
             if (simulator != null) simulator.Host(shell, appearance.appearance, screen) else screen()
         }
         feedback.view = window.decorView
+        // After the first frame, when the render thread exists: higher clocks for the frames a key press causes (docs/gui/PERFORMANCE.md)
+        window.decorView.post {
+            inputBoost = com.limelight.shell.ui.InputBoost.attach(this)
+            // Compose paints the whole window from here on: the window's own background would be one more full-screen pass under
+            // every frame. It stays until the first frame, so the start never flashes (docs/gui/PERFORMANCE.md)
+            window.setBackgroundDrawable(null)
+        }
         val fakeCompanion = CompanionPreview.fakeState(intent) // debug builds only: made-up state for the real second display
         // The window follows the appearance of the screen it shows (a screen preview runs its own: debug builds only)
         companion = CompanionHost(this, { CompanionPreview.liveAppearance ?: appearance.appearance }) {
             // A screen preview (debug builds) runs its own shell state: the window shows what that one publishes
             fakeCompanion ?: (CompanionPreview.liveShell ?: shell).companionState()
         }
+    }
+
+    // Diagnostics (owner, 2026-11-27: after a stream on a TV the library came back laid out wrongly): what changed and where
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.limelight.diag.DiagLog.i("Shell", "Configuration changed: display ${com.limelight.display.DualScreen.displayIdOf(this)}, " + // l10n-ignore
+            "${newConfig.screenWidthDp}x${newConfig.screenHeightDp} dp, ${newConfig.densityDpi} dpi, colorMode 0x" + // l10n-ignore
+            Integer.toHexString(newConfig.colorMode))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -184,10 +245,13 @@ class ShellActivity : ComponentActivity() {
     // (GlobalKeys.remoteButton) and holding its OK key is X (RemoteHold); on every other device those keys pass through untouched
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) inputBoost?.onInput()
+        if (volumeHud?.handle(event) == true) return true
         ControllerGlyphs.key(event)
         // Any key shows the fullscreen viewer's overlay again, before a global shortcut may consume it
         shellState?.overviewViewerInput?.invoke()
-        if (keys.capture != null) return keys.dispatch(event) || super.dispatchKeyEvent(event)
+        // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them (a remote's keys as pad buttons)
+        if (keys.capture != null && !keys.captureMapped) return keys.dispatch(event) || super.dispatchKeyEvent(event)
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER && tvRemote(event)) {
             when (remoteHold.step(event.action, event.repeatCount)) {
                 RemoteHold.Step.FIRE -> {
@@ -200,7 +264,7 @@ class ShellActivity : ComponentActivity() {
             }
         }
         val shellEvent = when {
-            InputKinds.fromPad(event.source) -> event
+            InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
             InputKinds.isKeyboard(event.device) -> keyboardAsPad(event)
             tvRemote(event) -> remoteAsPad(event)
             else -> event
@@ -213,6 +277,20 @@ class ShellActivity : ComponentActivity() {
 
     /** A key of a TV remote on an Android TV ([InputKinds.isTvRemote]): the only keys the remote map and the OK hold apply to. */
     private fun tvRemote(event: KeyEvent): Boolean = tv && InputKinds.isTvRemote(event.device)
+
+    private val loggedPadKeys = HashSet<Long>()
+
+    /**
+     * A pad key the shell has no use for (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield) goes to the diagnostic
+     * log once per pad and key, with the scan code and the pad's ids, so a shared log tells which code the button sends.
+     */
+    private fun logUnknownPadKey(event: KeyEvent) {
+        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode in SHELL_PAD_KEYS) return
+        if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or event.keyCode.toLong())) return
+        val device = event.device
+        com.limelight.diag.DiagLog.i("Shell", "Pad key ${KeyEvent.keyCodeToString(event.keyCode)} scan ${event.scanCode} from " + // l10n-ignore
+            "${device?.name} (${device?.vendorId?.let { "%04x".format(it) }}:${device?.productId?.let { "%04x".format(it) }})") // l10n-ignore
+    }
 
     /** A TV remote's key as the pad button it stands for ([GlobalKeys.remoteButton]); any other key as it is. */
     private fun remoteAsPad(event: KeyEvent): KeyEvent {
@@ -268,15 +346,36 @@ class ShellActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (movedToMain) return
+        com.limelight.binding.audio.VolumeController.get(this).keepSoundOnDevice(
+            profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true))
+        feedback.reroute()
+        feedback.holdOutput(true)
+        watchPads(true)
         languageSettings?.let { AppLanguage.mirror(this, it) }
         profiles.streamProfiles.resume()
         placement?.start()
         companion?.start()
+        resumeParkedConsole()
+    }
+
+    /**
+     * Coming back to DELOS after leaving a PlayStation stream for another app (the home screen, the screen off): the session was kept
+     * (PsSessionPark), so its stream opens again at once. A stream the user left himself is never parked, so nothing opens then.
+     */
+    private fun resumeParkedConsole() {
+        val id = com.limelight.ps.PsConnection.parkedConsole() ?: return
+        val console = com.limelight.shell.ps.PsConsoleStore.get(this).consoles.value.firstOrNull { it.id == id } ?: return
+        com.limelight.shell.ps.startPsStream(this, console.id, console.name, null, resumed = true)
     }
 
     override fun onStop() {
         placement?.stop()
         companion?.stop()
+        if (::feedback.isInitialized) {
+            feedback.stopIntro()
+            feedback.holdOutput(false)
+            watchPads(false)
+        }
         super.onStop()
     }
 
@@ -328,21 +427,40 @@ private fun ShellRoot(
 /** The palette, feedback, reduced motion and the 1920 x 1080 stage every screen of Delos is drawn in. */
 @Composable
 private fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable (Appearance) -> Unit) {
-    val appearance by store.appearance.collectAsStateWithLifecycle()
+    val stored by store.appearance.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // A TV changes only the palette of the look (owner, 2026-11-30, for performance): dark, no Material You, the game's colors matched,
+    // the game background shown, full animations, the still Contour frame, the game background's opacity and blur fixed
+    // (docs/gui/PERFORMANCE.md); the interface size and the clock stay the user's
+    val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
+    val appearance = if (tv) stored.copy(
+        dark = true, materialYou = false, matchGameColors = true, heroBackground = true, reducedMotion = false,
+        background = com.limelight.shell.settings.BackgroundKind.CONTOUR, heroOpacity = Appearance().heroOpacity,
+    ) else stored
     val systemHue = remember { systemAccentHue(context) }
-    val colors = animateDelosColors(delosColors(appearance, systemHue))
-    val view = LocalView.current
-    DisposableEffect(view) {
-        // Compose plays the system click on every focus move; Delos has its own UI sounds
-        view.isSoundEffectsEnabled = false
-        onDispose { }
-    }
+    // The PlayStation mode turns DELOS blue. That switch happens at once: a cross-fade of the palette recomposed the whole
+    // interface every frame for 0.6 s and jerked the PC <-> PS switch (owner, 2026-11-24); the backgrounds still cross-fade
+    val playStation = com.limelight.shell.ps.PsMode.preview
+    var lastPlayStation by remember { mutableStateOf(playStation) }
+    val modeSwitch = playStation != lastPlayStation
+    SideEffect { lastPlayStation = playStation }
+    // A TV switches a palette at once (owner, 2026-11-30): the cross-fade recomposed the whole interface every frame and stuttered there
+    val colors = animateDelosColors(if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemHue), animate = !modeSwitch && !tv)
     SideEffect {
         feedback.soundsEnabled = appearance.sounds
         feedback.hapticsEnabled = appearance.haptics
     }
-    CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalReducedMotion provides appearance.reducedMotion) {
+    CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalReducedMotion provides appearance.reducedMotion,
+        com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !tv)) {
         Stage(textScale = appearance.uiScale / 100f) { content(appearance) }
     }
 }
+
+/** The pad keys the shell uses: any other key a pad sends is logged once (ShellActivity.logUnknownPadKey). */
+private val SHELL_PAD_KEYS = setOf(
+    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+    KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2,
+    KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT,
+    KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+)

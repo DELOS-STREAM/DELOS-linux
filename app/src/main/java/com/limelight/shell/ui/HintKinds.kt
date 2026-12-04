@@ -37,10 +37,14 @@ fun Glyph.keyCap(): InputCap? = when (this) {
 /**
  * The hints (written for a controller) for [kind]: each with its glyph for the kind, the ones it has no button for left out ([forKind]).
  * A [Hint.tappable] hint stays as it is for touch and the pointer: the bar draws it as a pill to tap. The keyboard presses its key
- * instead, so there it is a hint with the key like the others; X and the right menu button are both O, so O shows once.
+ * instead, so there it is a hint with the key like the others; X and the right menu button are both O, so O shows once. A TV remote
+ * used as the controller ([remote]) keeps only the hints it has a key for ([RemoteKeys.shows]); the glyphs are drawn as its keys.
  */
-fun List<Hint>.adaptedTo(kind: InputKind): List<Hint> = when (kind) {
-    InputKind.CONTROLLER -> this
+fun List<Hint>.adaptedTo(kind: InputKind, remote: RemoteKeys? = ControllerGlyphs.remote): List<Hint> = when (kind) {
+    InputKind.CONTROLLER -> if (remote == null) this else filter { hint ->
+        val glyph = hint.glyph
+        glyph !is Glyph.Pad || remote.shows(glyph.role)
+    }
     InputKind.KEYBOARD -> {
         val shown = HashSet<InputCap>()
         mapNotNull { hint ->

@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">アートワーク</string>
     <string name="companion_screen_profile">プロフィール</string>
     <string name="companion_screen_create_profile">新しいプロフィール</string>
-    <string name="companion_screen_boot">Delosへようこそ</string>
+    <string name="companion_screen_boot">Delos へようこそ</string>
     <string name="companion_purpose_home">接続中のPCのアプリです。</string>
     <string name="companion_purpose_start">遊ぶPCを選びます。</string>
-    <string name="companion_purpose_devices">Delosとペアリング済みのPCです。</string>
+    <string name="companion_purpose_devices">Delos とペアリング済みのPCです。</string>
     <string name="companion_purpose_pair_pc">ネットワーク上のPCを見つけてペアリングします。</string>
     <string name="companion_purpose_pin">PCでペアリングを確認します。</string>
     <string name="companion_purpose_settings">メイン画面で設定を選びます。</string>

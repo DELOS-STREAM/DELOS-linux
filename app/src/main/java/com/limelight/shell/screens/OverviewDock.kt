@@ -410,7 +410,8 @@ private fun DockGlass(haze: HazeState, inWindow: Boolean, player: OverviewVideoP
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
     val tint = Color(10, 16, 32)
-    Box(modifier.graphicsLayer { alpha = overlay() }.dropShadow(shape) {
+    // No blurred shadow on a TV (docs/gui/PERFORMANCE.md)
+    if (!com.limelight.shell.ui.rememberTv()) Box(modifier.graphicsLayer { alpha = overlay() }.dropShadow(shape) {
         radius = 80f * k
         spread = -24f * k
         offset = Offset(0f, 30f * k)
@@ -466,7 +467,7 @@ private fun DockButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(if (look == ButtonLook.ACCENT) Modifier.dropShadow(CircleShape) {
+            .then(if (look == ButtonLook.ACCENT && !com.limelight.shell.ui.rememberTv()) Modifier.dropShadow(CircleShape) {
                 radius = 40f * size / 124f
                 offset = Offset(0f, 14f)
                 color = colors.accent

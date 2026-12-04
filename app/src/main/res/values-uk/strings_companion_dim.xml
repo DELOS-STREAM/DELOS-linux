@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Затемнювати другий екран у простої</string>
-    <string name="settings_native_companion_dim_description">Дотик вмикає його без натискання кнопок.</string>
-    <string name="settings_native_help_companion_dim_on">Затемнюється після затримки нижче.</string>
-    <string name="settings_native_help_companion_dim_off">Постійна яскравість може спричинити вигоряння.</string>
+    <string name="settings_native_companion_dim_description">Зменшує яскравість додаткового екрана після періоду без взаємодії. Дотик відновлює яскравість, не активуючи кнопку під ним. Використовуй це, щоб обмежити тривалий показ статичного зображення.</string>
+    <string name="settings_native_help_companion_dim_on">Затемнює додатковий екран після заданого нижче часу бездіяльності, щоб зменшити показ статичного зображення. Перший дотик відновлює яскравість, не активуючи елемент керування. Це зменшує ризик, але не гарантує захисту від вигорання.</string>
+    <string name="settings_native_help_companion_dim_off">Залишає додатковий екран зі звичайною яскравістю, навіть коли він не використовується. Обирай це, коли інформація має залишатися видимою; статичне зображення, показане тривалий час, може спричинити вигорання на вразливих екранах.</string>
     <string name="settings_native_companion_dim_minutes_title">Затемнити через</string>
-    <string name="settings_native_companion_dim_minutes_description">Як довго чекає перед затемненням.</string>
+    <string name="settings_native_companion_dim_minutes_description">Задає, скільки хвилин без взаємодії має минути, перш ніж додатковий екран затемниться. Коротша затримка раніше зменшує показ статичного зображення. Ця затримка не діє, коли затемнення під час бездіяльності вимкнене.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d хвилина</item>
         <item quantity="few">%1$d хвилини</item>

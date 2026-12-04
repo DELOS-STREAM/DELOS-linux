@@ -37,6 +37,7 @@ Sources, all into the same sink:
 | Source | What |
 |---|---|
 | `LimeLog` (`info` / `warning` / `severe`) | the existing Java log: connection, display mode, decoder recovery and failure, the client id line, pairing, ... (tag `Lime`) |
+| `PsLog` (`info` / `warning` / `error`) | PlayStation protocol lines routed to `DiagLog` as well as logcat |
 | native log callback | `BridgeClLogMessage` (moonlight-common-c) and the PyroWave renderer / YUV copy / thread tuning lines, through `DelosDiagLog` in `callbacks.c` and `MoonBridge.bridgeNativeLog`; limited to 60 lines per second, the text crosses JNI as bytes (never `NewStringUTF` on foreign text) |
 | stream events | stage starting, stream started and stopped, **negotiated codec / chroma / HDR, size, rate and bitrate** (`StreamEvents`), connection quality changes, the stream result (`Stream ended: ...`) |
 | `DelosPyroDiag` | the PyroWave start line and **one periodic line every 30 s** (logcat of a debug build still gets every one), UDP drop counters, SGSR overload and optical-flow governor events, the native swapchain and present-mode lines |
@@ -45,6 +46,9 @@ Sources, all into the same sink:
 | crashes | the uncaught exception with its stack trace (tag `Crash`), a decoder crash that takes the app down, the `Problem` lines of the offer |
 
 ## What the scrubber removes
+
+The scrubber context includes stored PlayStation console names, the PSN account id and registration
+keys. These known values are removed before export or upload, alongside PC identity and secrets.
 
 `LogScrubber` (pure, `LogScrubberTest`) runs over the **whole text** of every report, summary and prefilled issue address after it is built
 (the file on the disk stays raw: it is private to the app). It errs on the side of removing: a harmless version number with four dotted
@@ -86,7 +90,7 @@ upscaler (mode, sharpness, supersampling). No PC names, addresses, tokens, API k
 Settings → About → Debug info → **Diagnostics** (the first section after the device rows):
 
 - **Diagnostic log**: an info row showing the size and line count of exactly what Share sends (for example `212 KB, 1,904 log lines`); the panel on
-  the right previews the header, the device block and the newest 40 lines of the **scrubbed** text, built when the screen opens and after Clear.
+  the right previews the header, the device block and the newest 40 lines of the **scrubbed** text, built when the screen opens and after Clear. While it is being built the row shows a progress bar; the scrubber works line by line and runs a pattern only on lines that can hold it, so a full 2 MB log is ready in seconds. Share waits for that same build.
 - **Report a problem** and **Save the log to Downloads instead**: only in a build that has the report service (`DELOS_REPORTS_URL`). They start the same
   report as the card, without a detected problem: the first uploads the cleaned log and opens the GitHub draft with its link, the second saves it to
   Downloads and opens the draft for the user to attach it. The row help of **Report a problem** states what happens (the text of the card below).
@@ -129,7 +133,7 @@ All of it is built on a worker thread from the PC list as it is at that moment.
 **Once per problem:** the ledger (`diag_problems` preferences: the newest crash time, exit time and session start offered, and the last stream offer)
 is stored at detection, so a problem is never offered again, whether it was reported, dismissed or ignored.
 
-**The card** (`ProblemOfferCard`, docs/GUI.md): in the centre of the start screen and the home screen, only when no layer,
+**The card** (`ProblemOfferCard`, docs/GUI.md): in the center of the start screen and the home screen, only when no layer,
 portal, launch loader or stream result is up. It says what happened in one sentence, the one-line summary and a note. In a build **with** the report
 service the note is: *Report sends a cleaned log to the Delos report service (kept 30 days, readable by anyone who has the link) and opens a GitHub
 draft for you to check. Nothing is sent before you choose.* In a build **without** it: *Nothing is sent automatically. Report opens GitHub in your
@@ -233,6 +237,7 @@ Rules, repeated in the comment at the top of both forms:
 | `diag/DiagLog.kt`, `diag/DiagLogWriter.kt` | The log call, the queue and the writer thread |
 | `diag/StreamEvents.kt`, `diag/StreamSettingsSnapshot.kt` | Stream lines and the settings of the device block |
 | `diag/LogScrubber.kt`, `diag/ScrubContextCollector.kt` | The scrubber and the known names, addresses and secrets it is given |
+| `ps/PsLog.kt` | PlayStation info, warning and error routing to the diagnostic sink |
 | `diag/DeviceInfo.kt`, `diag/DeviceInfoCollector.kt`, `diag/DiagnosticReport.kt`, `diag/DiagExport.kt` | The device block, the report text, sharing |
 | `diag/CrashReporter.kt`, `diag/CrashFile.kt`, `diag/CrashText.kt` | The uncaught-exception handler and the crash file |
 | `diag/ProblemDetector.kt`, `diag/ProblemMonitor.kt` | Detection at the next start, the ledger |

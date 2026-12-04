@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Escurecer a segunda tela em repouso</string>
-    <string name="settings_native_companion_dim_description">Um toque a ativa sem acionar nada.</string>
-    <string name="settings_native_help_companion_dim_on">Escurece após o tempo abaixo.</string>
-    <string name="settings_native_help_companion_dim_off">Brilho constante pode causar burn-in.</string>
+    <string name="settings_native_companion_dim_description">Reduz o brilho da tela complementar após um período sem interação. Tocar nela restaura o brilho sem acionar o botão por baixo. Use isso para limitar a exibição prolongada de uma imagem estática.</string>
+    <string name="settings_native_help_companion_dim_on">Escurece a tela complementar após o tempo de inatividade definido abaixo para reduzir a exposição a imagens estáticas. Seu primeiro toque restaura o brilho sem acionar nenhum controle. Isso reduz a exposição, mas não garante proteção contra burn-in.</string>
+    <string name="settings_native_help_companion_dim_off">Mantém a tela complementar com brilho normal mesmo quando não está em uso. Escolha esta opção quando as informações precisarem continuar visíveis; uma imagem estática exibida por longos períodos pode causar burn-in em telas suscetíveis.</string>
     <string name="settings_native_companion_dim_minutes_title">Escurecer após</string>
-    <string name="settings_native_companion_dim_minutes_description">Quanto espera antes de escurecer.</string>
+    <string name="settings_native_companion_dim_minutes_description">Define quantos minutos sem interação devem passar antes de a tela complementar escurecer. Um intervalo menor reduz a exposição a imagens estáticas mais cedo. Este intervalo não tem efeito quando o escurecimento por inatividade está desativado.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d minuto</item>
         <item quantity="many">%1$d de minutos</item>

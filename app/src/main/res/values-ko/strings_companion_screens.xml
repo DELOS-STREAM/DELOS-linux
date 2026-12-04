@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">아트워크</string>
     <string name="companion_screen_profile">프로필</string>
     <string name="companion_screen_create_profile">새 프로필</string>
-    <string name="companion_screen_boot">Delos에 오신 것을 환영합니다</string>
+    <string name="companion_screen_boot">Delos 에 오신 것을 환영합니다</string>
     <string name="companion_purpose_home">연결된 PC의 앱입니다.</string>
     <string name="companion_purpose_start">플레이할 PC를 선택하세요.</string>
-    <string name="companion_purpose_devices">Delos와 페어링된 PC입니다.</string>
+    <string name="companion_purpose_devices">Delos 와 페어링된 PC입니다.</string>
     <string name="companion_purpose_pair_pc">네트워크에서 PC를 찾아 페어링하세요.</string>
     <string name="companion_purpose_pin">PC에서 페어링을 확인하세요.</string>
     <string name="companion_purpose_settings">메인 화면에서 설정을 선택하세요.</string>

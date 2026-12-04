@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">PC</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">Escolha o PlayStation em que quer jogar.</string>
+    <string name="ps_start_pair_note">Pareie seu PlayStation para jogar nele daqui.</string>
+    <string name="ps_pair_new">Adicionar console</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">Pareado · PS5</string>
+    <string name="ps_rename_title">Renomear console</string>
+    <string name="ps_rename_note">O novo nome só é usado no DELOS neste aparelho. Deixe vazio para o nome do próprio console (%1$s).</string>
+    <string name="ps_console_remove">Remover este console</string>
+    <string name="ps_console_removed">%1$s removido</string>
+    <string name="ps_step_find">Encontrar console</string>
+    <string name="ps_step_sign_in">Entrar</string>
+    <string name="ps_step_pin">Digitar PIN</string>
+    <string name="ps_find_title">Vamos encontrar seu PS5</string>
+    <string name="ps_find_searching">O DELOS procura consoles PlayStation na sua rede doméstica.</string>
+    <string name="ps_find_found">Escolha o console para parear. Seus PCs ficam separados.</string>
+    <string name="ps_find_none">Nenhum console respondeu. Ative o Remote Play no PS5: Configurações › Sistema › Remote Play.</string>
+    <string name="ps_find_on">Ligado · pronto para parear</string>
+    <string name="ps_find_rest">Modo de descanso · ligue para parear</string>
+    <string name="ps_search_again">Procurar de novo</string>
+    <string name="ps_search_meta">Rede local</string>
+    <string name="ps_sign_in_title">Entre uma vez</string>
+    <string name="ps_sign_in_note">A página da Sony abre dentro do DELOS. Sua senha vai só para a Sony; o DELOS guarda o ID da sua conta para vincular o console.</string>
+    <string name="ps_sign_in_button">Entrar na PlayStation Network</string>
+    <string name="ps_sign_in_failed">Falha ao entrar: %1$s</string>
+    <string name="ps_sign_in_keep">Continuar com esta conta</string>
+    <string name="ps_pin_title">Digite o PIN do seu PS5</string>
+    <string name="ps_pin_note">No PS5: Configurações › Sistema › Remote Play › Parear dispositivo. Digite os 8 dígitos mostrados na TV.</string>
+    <string name="ps_pin_eyebrow">%1$s · conta vinculada</string>
+    <string name="ps_pin_hint">Use o direcional e A, ou digite os números. O oitavo dígito pareia.</string>
+    <string name="ps_pin_pairing">Pareando…</string>
+    <string name="ps_pin_failed">Falha ao parear: %1$s</string>
+    <string name="ps_paired_title">%1$s está pareado</string>
+    <string name="ps_paired_note">Ele está na sua tela inicial, no modo PlayStation.</string>
+    <string name="ps_play_now">Jogar agora</string>
+    <string name="ps_back_to_start">Voltar ao início</string>
+    <string name="ps_clear">Limpar</string>
+    <string name="ps_settings_title">Configurações do PlayStation</string>
+    <string name="ps_settings_purpose">Como cada transmissão do PlayStation aparece, soa e se conecta.</string>
+    <string name="ps_settings_note">Estas configurações valem para toda transmissão do PlayStation. As configurações dos seus PCs não mudam.</string>
+    <string name="ps_settings_tab_picture">Imagem</string>
+    <string name="ps_settings_tab_network">Rede</string>
+    <string name="ps_settings_keyframe_title">Quadro completo após perda</string>
+    <string name="ps_settings_keyframe_description">Pede ao console um quadro completo novo sempre que um quadro se perde. A imagem se recupera mais rápido, ao custo de um breve pico de dados.</string>
+    <string name="ps_menu_create">Criar</string>
+    <string name="ps_menu_rest">Modo de descanso</string>
+    <string name="ps_menu_help_create">Aperta o botão Criar do console: capturas e clipes.</string>
+    <string name="ps_menu_help_disconnect">Para a transmissão e volta ao DELOS. O jogo continua no console.</string>
+    <string name="ps_menu_help_rest">Coloca o console em modo de descanso e para a transmissão. O jogo fica suspenso para o console retomar.</string>
+    <string name="ps_settings_auto_bitrate_title">Taxa de bits automática</string>
+    <string name="ps_settings_auto_bitrate_description">O console escolhe a taxa de bits, reduz quando a rede perde pacotes e depois aumenta de novo. Desligado: mantém a taxa fixa abaixo.</string>
+    <string name="ps_settings_unlock_bitrate_title">Liberar taxa de bits até 200 Mbit/s</string>
+    <string name="ps_settings_unlock_bitrate_description">Deixa a taxa de bits fixa ir até 200 Mbit/s. Relatos indicam que um PS5 envia no máximo cerca de 50 Mbit/s, então mais pode não mudar a imagem. Desligado: a taxa fixa fica em 50 Mbit/s ou menos.</string>
+    <string name="ps_settings_bitrate_zones">Verde: o que esta resolução recebe com certeza. Laranja: até o máximo que o console envia nesta resolução, segundo relatos. Vermelho: acima disso; o console pode não entregar.</string>
+    <string name="ps_settings_video_queue_title">Fila de quadros</string>
+    <string name="ps_settings_video_queue_description">Quantos quadros podem esperar pelo decodificador. Menos significa menor latência; mais suaviza uma rede instável.</string>
+    <string name="ps_settings_video_queue_few">Poucos (menor latência)</string>
+    <string name="ps_settings_video_queue_normal">Normal</string>
+    <string name="ps_settings_video_queue_many">Muitos (mais suave)</string>
+    <string name="ps_settings_audio_buffer_title">Buffer de áudio</string>
+    <string name="ps_settings_audio_buffer_description">Quanto som o DELOS guarda antes de tocar. Baixo tem o menor atraso; alto aguenta falhas em uma rede fraca.</string>
+    <string name="ps_settings_audio_buffer_low">Baixo (menor atraso)</string>
+    <string name="ps_settings_audio_buffer_normal">Normal</string>
+    <string name="ps_settings_audio_buffer_high">Alto (menos falhas)</string>
+    <string name="ps_settings_swap_channels_title">Trocar esquerda e direita</string>
+    <string name="ps_settings_swap_channels_description">Toca o canal esquerdo à direita e o direito à esquerda.</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>Acordando o %1$s do modo de descanso</item>
+        <item>Batendo na porta do %1$s</item>
+        <item>Apertando de longe o botão PS do %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>Abrindo a sessão de Remote Play</item>
+        <item>Cumprimentando o %1$s</item>
+        <item>Pedindo a imagem ao %1$s</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">Microfone</string>
+    <string name="ps_settings_microphone_description">Envia o microfone do dispositivo ao console para o chat de voz. Pede acesso na primeira vez; silencie no menu do stream.</string>
+    <string name="ps_settings_visible_loss_title">Ignorar perda de pacotes reparada</string>
+    <string name="ps_settings_visible_loss_description">A taxa automática só cai por perdas que a correção de erros não reparou, então poucos pacotes perdidos no Wi-Fi não custam qualidade.</string>
+    <string name="stream_stats_console_bitrate">Taxa do console</string>
+    <string name="stream_stats_console_frames">Quadros reparados / perdidos</string>
+    <string name="stream_stats_console_keyframes">Esperas de quadro-chave</string>
+    <string name="ps_settings_gyro_aim_title">Mira por giroscópio</string>
+    <string name="ps_settings_gyro_aim_description">Girar o dispositivo move o analógico direito, para mirar em qualquer jogo. Com L2: só enquanto segura L2.</string>
+    <string name="ps_settings_gyro_aim_off">Desligada</string>
+    <string name="ps_settings_gyro_aim_l2">Com L2</string>
+    <string name="ps_settings_gyro_aim_always">Sempre</string>
+    <string name="ps_settings_gyro_aim_h_title">Mira por giroscópio: esquerda e direita</string>
+    <string name="ps_settings_gyro_aim_h_description">Quanto o analógico direito se move quando você gira o aparelho para a esquerda ou para a direita. O menu da transmissão altera o mesmo valor.</string>
+    <string name="ps_settings_gyro_aim_v_title">Mira por giroscópio: cima e baixo</string>
+    <string name="ps_settings_gyro_aim_v_description">Quanto o analógico direito se move quando você inclina o aparelho para cima ou para baixo. O menu da transmissão altera o mesmo valor.</string>
+    <string name="stream_help_gyro_aiming">Girar o dispositivo move o analógico direito para mirar. Vale na hora e fica salvo.</string>
+    <string name="stream_help_gyro_aiming_left_and_right">Sensibilidade lateral da mira por giroscópio. Vale na hora e fica salva.</string>
+    <string name="stream_help_gyro_aiming_up_and_down">Sensibilidade vertical da mira por giroscópio. Vale na hora e fica salva.</string>
+    <string name="ps_notice">Aplicativo não oficial da comunidade. Não é afiliado à Sony Interactive Entertainment nem endossado por ela. “PlayStation” é uma marca registrada ou marca comercial da Sony Interactive Entertainment Inc.</string>
+    <string name="ps_settings_touchscreen_touchpad_title">Tela sensível ao toque como touchpad</string>
+    <string name="ps_settings_touchscreen_touchpad_description">Os dedos na tela agem como o touchpad do DualSense, para deslizar e tocar. Desligado: a tela ignora toques.</string>
+    <string name="ps_settings_dualsense_usb_title">DualSense USB: resposta háptica e gatilhos</string>
+    <string name="ps_settings_dualsense_usb_description">Um DualSense conectado via USB reproduz a resposta háptica do console nos atuadores e nos gatilhos adaptáveis. O Android pede permissão USB uma vez. Desativado: o Android controla com vibração simples.</string>
+    <string name="ps_help_list_resolution">Define o tamanho da imagem que o console envia: 360p, 720p ou 1080p. Um tamanho maior mostra mais detalhes, mas exige uma rede mais rápida e mais trabalho de decodificação.</string>
+    <string name="ps_help_list_fps">Define quantos quadros por segundo o console envia: 30 ou 60.</string>
+    <string name="ps_help_video_format">Define o codec que o console usa para codificar a imagem: HEVC ou H.264.</string>
+    <string name="ps_help_checkbox_enable_hdr">Solicita HDR ao console. Exige o codec HEVC, um jogo com HDR e uma tela compatível com HDR; caso contrário, a imagem continua em SDR.</string>
+    <string name="ps_help_list_resolution_640x360">A menor imagem que o console envia. Escolha essa opção em uma rede Wi-Fi fraca ou congestionada: os detalhes são poucos, mas a transmissão fica estável.</string>
+    <string name="ps_help_list_resolution_1280x720">Um tamanho equilibrado: nítido na tela de um portátil e leve para a rede. Uma boa escolha para a maioria das conexões Wi-Fi.</string>
+    <string name="ps_help_list_resolution_1920x1080">A imagem mais nítida que o console consegue enviar. Escolha essa opção em uma rede doméstica rápida ou em uma tela grande; ela exige mais largura de banda.</string>
+    <string name="ps_help_list_fps_30">Metade dos quadros: mais estável em uma rede fraca e mais leve para este dispositivo, mas o movimento fica menos fluido e os comandos parecem mais lentos.</string>
+    <string name="ps_help_list_fps_60">Movimento fluido e menos atraso. Escolha essa opção sempre que sua rede aguentar; a maioria dos jogos é feita para 60.</string>
+    <string name="ps_help_video_format_neverh265">O H.264 funciona com qualquer decodificador. Escolha essa opção se o HEVC travar ou apresentar erros neste dispositivo; ele exige mais largura de banda e não tem HDR.</string>
+    <string name="ps_help_video_format_forceh265">O HEVC oferece uma imagem melhor com a mesma largura de banda e é necessário para HDR. A melhor escolha quando este dispositivo decodifica bem o HEVC.</string>
+</resources>

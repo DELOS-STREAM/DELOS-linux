@@ -39,7 +39,7 @@
     <string name="link_test_detail">测量此网络从 %1$s 可承载的速率：每一步发送约 2 秒测试流量，最高可达数百 Mbps。请保持连接 %2$s，并且不要运行其他程序。</string>
     <string name="link_use_action">使用推荐码率</string>
     <string name="link_use_done_toast">码率已设为 %1$s</string>
-    <string name="link_use_detail">将码率填为 %1$s：%2$s。Delos 绝不会自行更改码率。</string>
+    <string name="link_use_detail">将码率填为 %1$s：%2$s。 Delos 绝不会自行更改码率。</string>
     <string name="link_unavailable_newer_delos">此 PC 需要更新版本的 Delos 才能进行链路测试。</string>
     <string name="link_unavailable_host_outdated">此 PC 上的 Vibepollo 暂不支持链路测试。请更新。</string>
     <string name="link_stream_help_dropping">链路在 %1$s 时丢帧。%2$s A 填入滑块，点击“应用”发送。</string>

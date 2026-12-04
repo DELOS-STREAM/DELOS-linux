@@ -117,6 +117,10 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                     PillButton(d.confirm, Symbols.CHECK, confirm, if (d.fields.isEmpty()) Modifier.focusRequester(first) else Modifier, primary = true)
                     PillButton(stringResource(R.string.common_cancel), null, onDismiss, clickCue = Cue.BACK)
                 }
+                d.alternative?.let { alt ->
+                    PillButton(alt.label, alt.icon, { onDismiss(); alt.open() },
+                        Modifier.staggerEntrance(d.fields.size + 3, Motion.MENU_DELAY).padding(top = 8.px), compact = true)
+                }
             }
         }
     }

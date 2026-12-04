@@ -72,18 +72,15 @@ import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavGrid
 
-/** First launch: platform wiring around the shared original DELOS composition. */
+/** First launch (`#scr-boot`): the intro film ([WelcomeIntro]); [onSkip] when PCs are paired already. */
 @Composable
 fun BootScreen(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
+    // The second display says what the step is; B is listed only when this Boot was opened from another screen
     val canGoBack = (LocalShell.current.screen as? Screen.Boot)?.back != null
     PublishCompanionPage(remember(canGoBack) { BootPage(canGoBack) })
-    BootContent(
-        stringResource(R.string.firstrun_boot_tagline),
-        stringResource(R.string.firstrun_boot_begin),
-        stringResource(R.string.firstrun_boot_skip),
-        onBegin, onSkip,
-    )
+    WelcomeIntro(onBegin, onSkip)
 }
+
 
 /**
  * `#scr-create`: an avatar in circles and a name. [editing] changes the current profile ([initial])

@@ -30,18 +30,19 @@ class StreamMenuLayoutTest {
             assertEquals(PageExit(MenuPage.MAIN, page.barItem(), null), pageAfterBack(page))
             assertEquals(PageExit(MenuPage.MAIN, page.barItem(), null), pageAfterDismiss(page))
         }
-        assertEquals(BarItem.UPSCALER, pageAfterBack(MenuPage.UPSCALER)?.focusCircle)
+        assertEquals(BarItem.BITRATE, pageAfterBack(MenuPage.UPSCALER)?.focusCircle)
+        assertEquals(BarItem.UPSCALER, pageAfterBack(MenuPage.FRAME_GEN)?.focusCircle)
         assertEquals(BarItem.BRIGHTNESS, pageAfterBack(MenuPage.BRIGHTNESS)?.focusCircle)
-        assertEquals(BarItem.BITRATE, pageAfterBack(MenuPage.BITRATE)?.focusCircle)
+        assertEquals(BarItem.BRIGHTNESS, pageAfterBack(MenuPage.BITRATE)?.focusCircle)
         assertEquals(BarItem.MORE, pageAfterBack(MenuPage.MORE)?.focusCircle)
     }
 
     @Test
     fun pagesOpenedFromMoreGoBackToTheirRowAndATapOutsideClosesEverything() {
-        assertEquals(PageExit(MenuPage.MORE, null, "Send keys"), pageAfterBack(MenuPage.KEYS))
-        assertEquals(PageExit(MenuPage.MORE, null, "Commands"), pageAfterBack(MenuPage.COMMANDS))
-        assertEquals(PageExit(MenuPage.MORE, null, "Mouse mode"), pageAfterBack(MenuPage.MOUSE))
-        assertEquals(PageExit(MenuPage.MORE, null, "Rumble feel"), pageAfterBack(MenuPage.RUMBLE))
+        assertEquals(PageExit(MenuPage.INPUT, null, "Send keys"), pageAfterBack(MenuPage.KEYS))
+        assertEquals(PageExit(MenuPage.PC, null, "Commands"), pageAfterBack(MenuPage.COMMANDS))
+        assertEquals(PageExit(MenuPage.INPUT, null, "Mouse mode"), pageAfterBack(MenuPage.MOUSE))
+        assertEquals(PageExit(MenuPage.CONTROLLER, null, "Rumble feel"), pageAfterBack(MenuPage.RUMBLE))
         for (page in listOf(MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE)) {
             assertEquals(PageExit(MenuPage.MAIN, BarItem.MORE, null), pageAfterDismiss(page))
         }
@@ -54,7 +55,7 @@ class StreamMenuLayoutTest {
     }
 
     @Test
-    fun everyPageWalksBackToTheDockInAtMostTwoSteps() {
+    fun everyPageWalksBackToTheDockInAtMostThreeSteps() {
         for (page in MenuPage.entries.filter { it != MenuPage.MAIN }) {
             var at = page
             var steps = 0
@@ -62,7 +63,8 @@ class StreamMenuLayoutTest {
                 at = pageAfterBack(at)!!.page
                 steps++
             }
-            assertTrue("$page needs $steps steps", steps <= 2)
+            // A page opened from a More category (e.g. Send keys) goes back through its category and More
+            assertTrue("$page needs $steps steps", steps <= 3)
         }
     }
 
@@ -76,6 +78,24 @@ class StreamMenuLayoutTest {
         for (item in BarItem.entries) {
             assertEquals(109f + item.ordinal * 194f, tileLeft(item), 0f)
             assertEquals(tileLeft(item) + 75f, tileCenterX(item), 0f)
+        }
+    }
+
+    @Test
+    fun aPlayStationRowOfEightTilesIsCentredWithoutTheKeyboardTile() {
+        val g = DockGeometry.PlayStation
+        assertEquals(BarItem.entries - BarItem.KEYBOARD, g.items)
+        assertEquals(1508f, g.tilesWidth, 0f)
+        assertEquals(206f, g.tilesLeft, 0f)
+        g.items.forEachIndexed { index, item ->
+            assertEquals("$item", 206f + index * 194f, tileLeft(item, g), 0f)
+            assertEquals("$item", tileCenterX(item, g), ringLeft(item, g) + c.RING / 2f, 0f)
+        }
+        assertEquals(c.STAGE_WIDTH - 206f, tileLeft(BarItem.QUIT, g) + c.TILE, 0f)
+        // A page's caret stands on its tile in this row too
+        for (page in listOf(MenuPage.BRIGHTNESS, MenuPage.UPSCALER, MenuPage.FRAME_GEN, MenuPage.MORE)) {
+            val p = popoverPlacement(page, g)!!
+            assertEquals("$page", tileCenterX(page.barItem()!!, g), p.left + p.caretX, .01f)
         }
     }
 
@@ -273,7 +293,7 @@ class StreamMenuLayoutTest {
             val chars = captionLineChars(scale)
             for (item in BarItem.entries) for (supersampling in listOf(false, true)) for (status in statuses) {
                 val key = circleHelpKey(item, supersampling)
-                assertFits("tile $key ($status) at $scale", streamMenuHelp(res, key, status, 0, 0, false), chars, c.CAPTION_LINES)
+                assertFits("tile $key ($status) at $scale", streamMenuHelp(res, key, status, 0, 0), chars, c.CAPTION_LINES)
             }
         }
     }
@@ -281,8 +301,14 @@ class StreamMenuLayoutTest {
     @Test
     fun everyHelpAPopoverCanShowFitsItsReservedLines() {
         val footerKeys = mapOf(
-            MenuPage.MORE to listOf(MoreRow.KEYS, "Send clipboard", "Get clipboard", MoreRow.COMMANDS, "Task manager", "Zoom", MoreRow.MOUSE,
-                "On-screen controls", MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, "Touch sensitivity", MoreRow.RUMBLE, MoreRow.GYRO, MoreRow.GYRO_DISABLED),
+            MenuPage.MORE to listOf("More", "Zoom", MoreRow.RUMBLE, MoreRow.MOUSE, "Send clipboard", MoreRow.CREATE),
+            MenuPage.DISPLAY to listOf("Zoom", "Screen brightness", MoreRow.VIDEO_SCALE_MODE),
+            MenuPage.CONTROLLER to listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
+                MoreRow.GYRO, MoreRow.GYRO_DISABLED, MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V),
+            MenuPage.INPUT to listOf(MoreRow.MOUSE, "Touch sensitivity", "On-screen controls",
+                MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS),
+            MenuPage.PC to listOf("Send clipboard", "Get clipboard", MoreRow.COMMANDS, "Task manager"),
+            MenuPage.CONSOLE to listOf(MoreRow.CREATE, MoreRow.MICROPHONE),
             // The labels of key combinations and commands come from the user and the host
             MenuPage.KEYS to listOf("Send keys", "Keys: Ctrl + Alt + Delete", "Keys: " + "K".repeat(40)),
             MenuPage.COMMANDS to listOf("Commands", "Command: Restart the game", "Command: " + "C".repeat(80)),
@@ -290,6 +316,7 @@ class StreamMenuLayoutTest {
             MenuPage.BITRATE to listOf("Bitrate", "Apply bitrate"),
             MenuPage.UPSCALER to listOf("Upscaling", "Supersampling on", "Supersampling quality", "Mode", "Sharpness"),
             MenuPage.MOUSE to listOf("Touchscreen mode", "Local mouse cursor"),
+            MenuPage.FRAME_GEN to listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER),
             // Rumble feel page
             MenuPage.RUMBLE to listOf("Rumble feel") + RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) },
         )
@@ -297,10 +324,10 @@ class StreamMenuLayoutTest {
         for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) for ((page, keys) in footerKeys) {
             val chars = popoverHelpLineChars(page, scale)
             val lines = helpLines(scale)
-            for (key in keys) for (status in statuses) for (mode in 0..4) for (mouse in 0..5) for (remember in listOf(false, true)) {
-                assertFits("$page/$key ($status, mode $mode, mouse $mouse) at $scale", streamMenuHelp(res, key, status, mode, mouse, remember), chars, lines)
+            for (key in keys) for (status in statuses) for (mode in 0..4) for (mouse in 0..5) {
+                assertFits("$page/$key ($status, mode $mode, mouse $mouse) at $scale", streamMenuHelp(res, key, status, mode, mouse), chars, lines)
             }
-            assertFits("$page default at $scale", streamMenuHelp(res, pageHelpKey(page), statuses.last(), 0, 0, false), chars, lines)
+            assertFits("$page default at $scale", streamMenuHelp(res, pageHelpKey(page), statuses.last(), 0, 0), chars, lines)
         }
     }
 
@@ -311,12 +338,12 @@ class StreamMenuLayoutTest {
             BitrateFailure.rejected(null), BitrateFailure.rejected("x".repeat(500)),
         ).map { it.text(res) }
         for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) for (reason in reasons) {
-            assertEquals(reason, streamMenuHelp(res, "Apply bitrate", UpscalerStatus.ON, 0, 0, false, reason))
+            assertEquals(reason, streamMenuHelp(res, "Apply bitrate", UpscalerStatus.ON, 0, 0, reason))
             assertFits("bitrate failure at $scale", reason, popoverHelpLineChars(MenuPage.BITRATE, scale), helpLines(scale))
         }
         assertTrue(BitrateFailure.rejected("x".repeat(500)).text(res).length < 100)
         // Without a failure the row has its own help
-        assertEquals(StreamMenuHelp.description(res, "Apply bitrate"), streamMenuHelp(res, "Apply bitrate", UpscalerStatus.ON, 0, 0, false))
+        assertEquals(StreamMenuHelp.description(res, "Apply bitrate"), streamMenuHelp(res, "Apply bitrate", UpscalerStatus.ON, 0, 0))
     }
 
     @Test
@@ -434,7 +461,7 @@ class StreamMenuLayoutTest {
         assertEquals("Supersampling", pageTitle(res, MenuPage.UPSCALER, supersampling = true))
         assertEquals("Upscaler", pageTitle(res, MenuPage.UPSCALER, supersampling = false))
         for (supersampling in listOf(false, true)) {
-            assertEquals(circleHelpKey(BarItem.UPSCALER, supersampling), pageTitle(res, MenuPage.UPSCALER, supersampling))
+            assertEquals(circleHelpKey(BarItem.BITRATE, supersampling), pageTitle(res, MenuPage.UPSCALER, supersampling))
         }
         for (page in MenuPage.entries.filter { it.parent() == MenuPage.MORE }) {
             assertTrue("$page has no row in More", page.openedByRow() != null)
@@ -444,14 +471,26 @@ class StreamMenuLayoutTest {
     // ---- Motion: the delays and durations of the prototype's variables ----
 
     @Test
-    fun theEntranceStaggersTheTilesBy42AndTheRingArrivesAfterItsTile() {
+    fun theEntranceStaggersTheTilesBy42AndTheRingEntersWithItsTile() {
         assertEquals(100, StreamMenuMotion.tileDelay(0))
         assertEquals(100 + 8 * 42, StreamMenuMotion.tileDelay(8))
         assertEquals(StreamMenuMotion.tileDelay(3) + 140, StreamMenuMotion.labelDelay(3))
-        assertEquals(StreamMenuMotion.tileDelay(5) + 260, StreamMenuMotion.ringDelay(5))
         assertEquals(496, StreamMenuMotion.LABEL_DURATION)
-        // The ring on the last tile is the last to arrive
-        assertEquals(100 + 8 * 42 + 260 + 620, StreamMenuMotion.ENTER_TOTAL)
+        // The caption is now last; the ring no longer extends the entrance with its own delay.
+        assertEquals(520 + 620, StreamMenuMotion.ENTER_TOTAL)
+    }
+
+    @Test
+    fun theDockRingAndEveryTargetTileUseTheSameEntranceDelayDurationAndCurve() {
+        for (index in BarItem.entries.indices) {
+            val delay = StreamMenuMotion.tileDelay(index)
+            for (time in 0..StreamMenuMotion.ENTER_TOTAL) {
+                val expected = Motion.progress(time.toFloat(), delay, Motion.ENTER, com.limelight.shell.ui.EaseSpring)
+                assertEquals(expected, StreamMenuMotion.tileProgress(time.toFloat(), index), 0f)
+                if (time <= delay) assertEquals(0f, StreamMenuMotion.tileProgress(time.toFloat(), index), 0f)
+                if (time >= delay + Motion.ENTER) assertEquals(1f, StreamMenuMotion.tileProgress(time.toFloat(), index), 0f)
+            }
+        }
     }
 
     @Test

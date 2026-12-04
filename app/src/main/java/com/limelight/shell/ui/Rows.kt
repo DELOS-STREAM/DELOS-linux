@@ -88,16 +88,22 @@ sealed interface RowValue {
 
     data class Slider(val value: Int, val min: Int, val max: Int, val step: Int, val unit: String, val divisor: Int = 1,
         /** What the value reads at [min] instead of the number and unit (a slider whose lowest value means off). */
-        val minText: String? = null, val onChange: (Int) -> Unit) : RowValue
+        val minText: String? = null,
+        /** Coloured ranges of the track, in order (each up to its [SliderZone.until]), with a milestone between two; the value reads in its range's colour. */
+        val zones: List<SliderZone> = emptyList(),
+        val onChange: (Int) -> Unit) : RowValue
 
     data class Text(val text: String, val onClick: () -> Unit) : RowValue
 
     /** Opens something (a screen, a dialog). */
     data class Action(val onClick: () -> Unit) : RowValue
 
-    /** Read-only text. */
-    data class Info(val text: String) : RowValue
+    /** Read-only text; with [progress] (0..1) a bar beside it shows work still running, such as preparing the diagnostic log. */
+    data class Info(val text: String, val progress: Float? = null) : RowValue
 }
+
+/** A range of a slider up to [until] (inclusive), shown in [color]. */
+data class SliderZone(val until: Int, val color: Color)
 
 /**
  * How many steps one key repeat moves a slider: one at first, then more the longer the key is held,
@@ -166,6 +172,10 @@ fun SettingRow(
     override: RowOverride? = null,
     onFocused: (() -> Unit)? = null,
     impact: SettingImpact? = null,
+    /** A beta feature: a small badge under the name. */
+    beta: Boolean = false,
+    /** A second line under the name, in the description's style: what a product name stands for ("DELOS Tide" → "Frame Generation"). */
+    subtitle: String? = null,
     /**
      * A custom game setting's reset: its choice popup ends with "Reset to profile value"; a custom slider's Options opens [contextMenu] instead of
      * its popup (the menu has both).
@@ -190,11 +200,17 @@ fun SettingRow(
         }
         // Steps left or right ([dir] may be several while a key is held), landing on the slider's grid
         // (a stored value between steps snaps to it)
-        is RowValue.Slider -> { dir -> value.onChange(SliderEdit.step(value, value.value, dir)) }
+        is RowValue.Slider -> { dir ->
+            val next = SliderEdit.step(value, value.value, dir)
+            if (next != value.value) {
+                value.onChange(next)
+                feedback.play(Cue.STEP)
+            }
+        }
         else -> null
     }
     val activate: () -> Unit = when (value) {
-        is RowValue.Toggle -> ({ value.onChange(!value.on) })
+        is RowValue.Toggle -> ({ value.onChange(!value.on); feedback.play(Cue.TOGGLE) })
         is RowValue.Choice -> ({ adjust?.invoke(1) })
         is RowValue.Slider -> ({ adjust?.invoke(1) })
         is RowValue.Action -> value.onClick
@@ -207,7 +223,7 @@ fun SettingRow(
         when (rowTouch(value, wasFocused, enabled, picker != null && popup != null)) {
             RowTouch.ACTIVATE -> true
             RowTouch.PICK, RowTouch.ADJUST -> {
-                feedback.play(Cue.OPEN)
+                feedback.play(Cue.MENU_OPEN)
                 popup?.let { picker?.invoke(it) }
                 false
             }
@@ -217,24 +233,22 @@ fun SettingRow(
     }
     // Options (the right menu button): the popup a tap opens, so a controller sees every value at once
     val options: (() -> Unit)? = if (picker == null || !enabled || (value is RowValue.Slider && popupReset != null)) null
-        else rowPopupFor(label, value, popupReset)?.let { popup -> { feedback.play(Cue.OPEN); picker(popup) } }
+        else rowPopupFor(label, value, popupReset)?.let { popup -> { feedback.play(Cue.MENU_OPEN); picker(popup) } }
     // A tap on a part of the value that changes it directly (a choice's arrows, the switch): focus the row too, for its help
     val partTap: (() -> Unit) -> Unit = { change ->
         requester.requestFocus()
-        if (enabled) { feedback.play(Cue.MOVE); change() } else feedback.play(Cue.ERROR)
+        if (enabled) { if (value is RowValue.Choice) feedback.play(Cue.MOVE); change() } else feedback.play(Cue.ERROR)
     }
     val controllerAdjust: ((Int, Int) -> Unit)? = if (adjust == null || !enabled) null else { direction, repeatCount ->
-        feedback.play(Cue.MOVE)
+        if (value is RowValue.Choice) feedback.play(Cue.MOVE)
         adjust(direction * if (value is RowValue.Slider) sliderAcceleration(value, repeatCount) else 1)
     }
     val shape = RoundedCornerShape(ROW_CORNER.px)
-    // The entrance is the content's (icon, label, value), not the row's: the focus ring and the glass of the row stay put
-    // and fully visible from the first frame (the glass is a blur that would not fade with the row)
-    val stagger = LocalEntranceStagger.current
-    val entrance = remember { stagger.take() }
+    // The whole control enters once: content, local glass and its local or hosted focus plate.
     Box(
         modifier
             .fillMaxWidth()
+            .staggerEntrance()
             .onPreviewKeyEvent { event ->
                 val dir = when (event.key) {
                     Key.DirectionLeft -> -1
@@ -243,7 +257,7 @@ fun SettingRow(
                 }
                 if (dir == 0 || adjust == null || !enabled) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) {
-                    feedback.play(Cue.MOVE)
+                    if (value is RowValue.Choice) feedback.play(Cue.MOVE)
                     adjust(dir * if (value is RowValue.Slider) sliderAcceleration(value, event.nativeKeyEvent.repeatCount) else 1)
                 }
                 true
@@ -255,7 +269,11 @@ fun SettingRow(
                 focusScale = ROW_FOCUS_SCALE,
                 ring = if (glide != null) null else ROW_RING,
                 glow = if (glide != null) null else FocusGlow(offsetY = 20f, blur = 50f, spread = -24f),
-                clickCue = if (enabled && value !is RowValue.Info) (if (value is RowValue.Action) Cue.OPEN else Cue.SELECT) else null,
+                clickCue = if (!enabled) null else when (value) {
+                    is RowValue.Info, is RowValue.Toggle, is RowValue.Slider -> null
+                    is RowValue.Action -> Cue.OPEN
+                    else -> Cue.SELECT
+                },
                 contextMenu = contextMenu,
                 adjustable = adjust != null && enabled,
                 controllerAdjust = controllerAdjust,
@@ -268,8 +286,7 @@ fun SettingRow(
             )
             .clip(shape),
     ) {
-        // Hosted rows never create a glass layer, including while their content animates out of focus.
-        // Outside a host the glass still appears/disappears immediately, without a blur-layer alpha fade.
+        // Hosted rows never create a glass layer; an isolated row's glass enters with its content.
         if (glide == null && focused) {
             Box(
                 Modifier.matchParentSize()
@@ -299,13 +316,19 @@ fun SettingRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.cpx),
         ) {
-            Box(Modifier.width((if (compact) 44 else 52).cpx).staggerEntrance(entrance), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
                 RowIcon(icon, focused, calm)
             }
-            Column(Modifier.weight(1f).staggerEntrance(entrance)) {
+            Column(Modifier.weight(1f)) {
                 // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
                 if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
                 MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
+                if (subtitle != null) BasicText(
+                    subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                    modifier = Modifier.padding(top = 2.px),
+                )
+                if (beta) BetaBadge(Modifier.padding(top = 6.px))
                 if (override != null) {
                     Row(Modifier.padding(top = 4.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
                         CustomBadge()
@@ -322,12 +345,12 @@ fun SettingRow(
                     )
                 }
             }
-            Row(Modifier.staggerEntrance(entrance), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
                 Box {
                     RowValueView(value, focused, choice, calm, onPart = { dir ->
-                        partTap { if (value is RowValue.Toggle) value.onChange(!value.on) else adjust?.invoke(dir) }
+                        partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) }
                     })
                     // Controller: the pill takes no room at all. It is drawn over the free space left of the value, only while the row is focused,
                     // so the title column never changes its width (and never re-wraps) when focus arrives
@@ -361,6 +384,23 @@ private fun CustomBadge() {
     ) {
         Symbol(Symbols.TUNE, 17.tpx, colors.onAccent3, filled = true)
         BasicText("CUSTOM", style = TextStyle(color = colors.onAccent3, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 14.tpx, letterSpacing = .06.em))
+    }
+}
+
+/** The badge of a beta feature (DELOS Tide, the upscaler): an outlined pill in the secondary colour, the size of the CUSTOM badge. */
+@Composable
+internal fun BetaBadge(modifier: Modifier = Modifier) {
+    val colors = LocalDelosColors.current
+    val shape = CircleShape
+    Box(
+        modifier.height(26.px).border(1.5.px, colors.accent2, shape)
+            .padding(horizontal = 11.px),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            stringResource(R.string.setting_badge_beta).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
+            style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 14.tpx, letterSpacing = .06.em),
+        )
     }
 }
 
@@ -486,8 +526,16 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             val knobScale by animateKnobScale(focused)
             val k = stageUnit()
             val trackWidth = 220f * LocalStage.current.compactScale
+            val range = (value.max - value.min).coerceAtLeast(1).toFloat()
             Box(Modifier.size(trackWidth.px, 48.px).drawWithContent {
                 drawContent()
+                // The milestones: a short bar across the track where one zone ends and the next begins
+                value.zones.forEach { zone ->
+                    if (zone.until <= value.min || zone.until >= value.max) return@forEach
+                    val x = size.width * (zone.until - value.min) / range
+                    drawRoundRect(colors.text, Offset(x - 1.5f * k, size.height / 2f - 11f * k),
+                        androidx.compose.ui.geometry.Size(3f * k, 22f * k), CornerRadius(1.5f * k))
+                }
                 // The knob of the slider grows while its row is focused, inside a soft halo
                 val radius = 14f * k * knobScale
                 val center = Offset(size.width * fraction, size.height / 2f)
@@ -510,19 +558,45 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                     } finally { dragging = null }
                 }
             }, contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).background(colors.surface3)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
+                if (value.zones.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).background(colors.surface3)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
+                    }
+                } else {
+                    // A zoned track: each range in its colour, dim past the value and full up to it
+                    Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).drawBehind {
+                        val filled = size.width * fraction
+                        var from = value.min
+                        value.zones.forEach { zone ->
+                            val until = zone.until.coerceIn(value.min, value.max)
+                            val start = size.width * (from - value.min) / range
+                            val end = size.width * (until - value.min) / range
+                            if (end > start) {
+                                drawRect(zone.color.copy(alpha = .28f), Offset(start, 0f), androidx.compose.ui.geometry.Size(end - start, size.height))
+                                if (filled > start) drawRect(zone.color, Offset(start, 0f),
+                                    androidx.compose.ui.geometry.Size(minOf(end, filled) - start, size.height))
+                            }
+                            from = until
+                        }
+                    })
                 }
             }
             val locale = LocalConfiguration.current.locales[0]
-            BasicText(SliderEdit.label(value, number, locale), style = text.copy(textAlign = TextAlign.End), maxLines = 1, modifier = Modifier.width((if (tight) 130 else 160).px))
+            val zoneColor = value.zones.firstOrNull { number <= it.until }?.color
+            BasicText(SliderEdit.label(value, number, locale), style = text.copy(textAlign = TextAlign.End, color = zoneColor ?: text.color), maxLines = 1,
+                modifier = Modifier.width((if (tight) 130 else 160).px))
         }
         is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
         is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
             MarqueeText(value.text.ifEmpty { stringResource(R.string.row_not_set) }, style = text, active = focused, modifier = Modifier.widthIn(max = (if (tight) 180 else 220).px))
             Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
         }
-        is RowValue.Info -> BasicText(value.text, style = text)
+        is RowValue.Info -> if (value.progress == null) BasicText(value.text, style = text) else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.px)) {
+                BasicText(value.text, style = text, maxLines = 1)
+                ProgressTrack(value.progress, Modifier.width((if (tight) 120 else 160).px))
+            }
+        }
     }
 }
 

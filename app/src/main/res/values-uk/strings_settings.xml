@@ -44,12 +44,15 @@
     <string name="settings_option_clock_24">24-годинний</string>
 
     <string name="settings_resolution_native">Рідна (%1$s)</string>
+    <string name="settings_aspect_native">Рідне для пристрою (%1$s)</string>
+    <string name="settings_aspect_native_plain">Рідне для пристрою</string>
     <string name="settings_resolution_native_portrait">Рідна портретна (%1$s)</string>
     <string name="settings_resolution_native_fullscreen">Рідна повноекранна (%1$s)</string>
     <string name="settings_resolution_native_fullscreen_portrait">Рідна повноекранна портретна (%1$s)</string>
     <string name="settings_resolution_custom">Власна (%1$s)</string>
     <string name="settings_fps_native">Рідна (%1$d FPS)</string>
     <string name="settings_fps_custom">Власна (%1$s FPS)</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">Власна</string>
     <string name="settings_layout_number">Розкладка %1$d</string>
     <string name="settings_choice_unavailable">%1$s (недоступно)</string>

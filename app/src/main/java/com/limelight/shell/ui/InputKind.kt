@@ -89,7 +89,7 @@ object InputKinds {
     fun fromPad(source: Int): Boolean = has(source, InputDevice.SOURCE_GAMEPAD) || has(source, InputDevice.SOURCE_JOYSTICK)
 
     /** Keys that the system or the hardware sends on its own, or that change the device, not the interface: never an input kind. */
-    private fun systemKey(keyCode: Int): Boolean = when (keyCode) {
+    fun systemKey(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_POWER,
         KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP, KeyEvent.KEYCODE_CAMERA, KeyEvent.KEYCODE_FOCUS,
         KeyEvent.KEYCODE_BRIGHTNESS_UP, KeyEvent.KEYCODE_BRIGHTNESS_DOWN, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_UNKNOWN,
@@ -119,7 +119,16 @@ object InputKinds {
      */
     fun isTvRemote(device: InputDevice?): Boolean =
         device != null && !device.isVirtual && (has(device.sources, InputDevice.SOURCE_DPAD) || has(device.sources, InputDevice.SOURCE_KEYBOARD)) &&
-            !fromPad(device.sources) && device.keyboardType != InputDevice.KEYBOARD_TYPE_ALPHABETIC
+            !isPad(device) && device.keyboardType != InputDevice.KEYBOARD_TYPE_ALPHABETIC
+
+    /**
+     * A pad: gamepad buttons, or a joystick with a stick or a hat. Bluetooth TV remotes often report the joystick source for a
+     * consumer-control axis alone (the TCL RC833 remote: only GENERIC_1); that is not a pad, so the remote map applies to them.
+     */
+    private fun isPad(device: InputDevice): Boolean =
+        has(device.sources, InputDevice.SOURCE_GAMEPAD) || (has(device.sources, InputDevice.SOURCE_JOYSTICK) &&
+            listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y)
+                .any { device.getMotionRange(it, InputDevice.SOURCE_JOYSTICK) != null })
 
     private fun mouseLike(source: Int): Boolean =
         has(source, InputDevice.SOURCE_MOUSE) || has(source, InputDevice.SOURCE_MOUSE_RELATIVE) || has(source, InputDevice.SOURCE_TOUCHPAD)
@@ -159,3 +168,28 @@ object InputKinds {
 /** Whether the device is an Android TV or Google TV one (the leanback feature). */
 fun isTvDevice(context: android.content.Context): Boolean =
     context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+
+/** [isTvDevice] for the current window, once per composition: what gates the TV optimisations (docs/gui/PERFORMANCE.md). */
+@androidx.compose.runtime.Composable
+fun rememberTv(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(context) { isTvDevice(context) }
+}
+
+/**
+ * [isTvDevice] for drawing code that has no composition (set by ShellActivity): a TV draws no blurred glows or box shadows
+ * (`setShadowLayer`, shadow painters, the round glow's gradient), each a blur its Mali GPU paid for on every frame (docs/gui/PERFORMANCE.md).
+ */
+object TvLook {
+    @Volatile @JvmField var on = false
+}
+
+/** The game background's blur on a TV, fixed (owner, 2026-11-30): blurred it is one small cached picture; sharp it is a full-size draw. */
+const val TV_HERO_BLUR = 10
+
+/** The game background's blur in effect: the setting, or [TV_HERO_BLUR] on a TV, which has no setting for it. */
+@androidx.compose.runtime.Composable
+fun heroBlur(setting: Int): Int {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) TV_HERO_BLUR else setting
+}

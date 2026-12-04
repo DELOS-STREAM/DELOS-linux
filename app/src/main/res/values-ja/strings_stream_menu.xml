@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">入力</string>
+    <string name="stream_menu_section_controller">コントローラー</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">ゲーム機</string>
     <string name="stream_menu_hint_select">選択</string>
     <string name="stream_menu_hint_back">戻る</string>
 
@@ -66,7 +70,6 @@
     <string name="stream_menu_button_home">ホーム</string>
 
     <string name="stream_menu_mouse_applies_saved">すぐに適用され、保存されます。</string>
-    <string name="stream_menu_mouse_applies_stream">すぐに適用されます。このストリームのみです。</string>
 
     <string name="stream_menu_bitrate_fill">入力</string>
     <string name="stream_menu_bitrate_applying">適用中…</string>
@@ -160,15 +163,15 @@
     <string name="stream_result_start_title">ストリームを開始できませんでした</string>
     <string name="stream_result_lost_title">接続が切断されました</string>
     <string name="stream_result_closed_title">PCがストリームを終了しました</string>
-    <string name="stream_result_host_closed">PCがストリームを終了しました</string>
-    <string name="stream_result_blocked_hint">お使いの端末の現在のネットワーク接続は、Delosをブロックしています。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。</string>
+    <string name="stream_result_host_closed">%1$sがストリームを終了しました</string>
+    <string name="stream_result_blocked_hint">お使いの端末の現在のネットワーク接続は、 Delos をブロックしています。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。</string>
     <string name="stream_result_ports_hint">次のポートについて、ファイアウォールとポート転送の設定を確認してください：</string>
     <string name="stream_result_failed_stage">%1$sを開始できませんでした（エラー%2$d）</string>
-    <string name="stream_result_denied">PCが Delosによるアプリの起動を許可しませんでした。</string>
+    <string name="stream_result_denied">PCが Delos によるアプリの起動を許可しませんでした。</string>
     <string name="stream_result_denied_details">権限がありません（アプリの起動）</string>
     <string name="stream_result_timeout">PCが時間内に応答しませんでした。</string>
     <string name="stream_result_timeout_details">接続がタイムアウトしました</string>
-    <string name="stream_result_blocked">このネットワークは Delosをブロックしているようです。</string>
+    <string name="stream_result_blocked">このネットワークは Delos をブロックしているようです。</string>
     <string name="stream_result_decoder">この端末はビデオデコーダーを開始できませんでした。</string>
     <string name="stream_result_decoder_details">ビデオデコーダーの初期化に失敗しました。端末が選択した解像度またはフレームレートに対応していない可能性があります。</string>
     <string name="stream_result_connecting">PCへの接続中に問題が発生しました。</string>
@@ -188,4 +191,6 @@
     <string name="stream_result_offline_details">PCはオフラインです</string>
     <string name="stream_result_unpaired">%1$sはこの端末とペアリングされていません。</string>
     <string name="stream_result_unpaired_details">PCがペアリングされていません</string>
+    <string name="stream_menu_screenshot">スクリーンショット</string>
+    <string name="stream_menu_screenshot_saved">保存しました</string>
 </resources>

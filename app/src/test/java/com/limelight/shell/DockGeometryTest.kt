@@ -75,6 +75,34 @@ class DockGeometryTest {
     }
 
     @Test
+    fun aCompactPlayStationRowScrollsOverItsEightTiles() {
+        for ((name, s) in panels()) {
+            val g = DockGeometry.forStage(s, playStation = true)
+            assertEquals("$name tiles", 1508f, g.tilesWidth, 0f)
+            assertEquals("$name row", 1508f + 160f, g.rowWidth, 0f)
+            assertEquals("$name scroll range", g.rowWidth - g.width, g.scrollMax, .01f)
+            assertEquals("$name first tile", DockGeometry.COMPACT_SIDE, tileLeft(BarItem.RESUME, g), 0f)
+            // Overlay follows Resume directly; the last tile ends the side margin from the edge with the row at its end
+            assertEquals("$name second tile", tileLeft(BarItem.RESUME, g) + 194f, tileLeft(BarItem.OVERLAY, g), 0f)
+            val end = dockScrollFor(BarItem.QUIT, 0f, g)
+            assertEquals("$name end", g.scrollMax, end, .01f)
+            assertEquals("$name last tile", g.width - DockGeometry.COMPACT_SIDE, tileLeft(BarItem.QUIT, g) + g.tile - end, .01f)
+        }
+        assertTrue(DockGeometry.forStage(stage(1920f, 1080f, 369f), playStation = true) === DockGeometry.PlayStation)
+    }
+
+    @Test
+    fun aRowWithoutUpscalerAndFrameGenerationClosesTheGapAndStaysCentred() {
+        val items = DockGeometry.items(playStation = false, upscaler = false, frameGen = false)
+        assertEquals(BarItem.entries - BarItem.BITRATE - BarItem.UPSCALER, items)
+        val g = DockGeometry.forStage(stage(1920f, 1080f, 369f), items = items)
+        // Bitrate (the Brightness slot) is followed directly by More; the seven tiles are centred on the stage
+        assertEquals(tileLeft(BarItem.BRIGHTNESS, g) + g.tile + g.gap, tileLeft(BarItem.MORE, g), 0f)
+        assertEquals(g.width - (tileLeft(BarItem.QUIT, g) + g.tile), tileLeft(BarItem.RESUME, g), .01f)
+        assertEquals(DockGeometry.PLAYSTATION_ITEMS - BarItem.BITRATE - BarItem.UPSCALER, DockGeometry.items(true, upscaler = false, frameGen = false))
+    }
+
+    @Test
     fun theFocusedTileIsWholeWithTheNextOnePeeking() {
         for ((name, s) in panels()) {
             val g = DockGeometry.forStage(s)
@@ -158,9 +186,9 @@ class DockGeometryTest {
         // A card that starts 24 px or more right of the block leaves it alone
         assertFalse(dockHeadCovered(354f, 1100f, 80f, 330f))
         assertTrue(dockHeadCovered(353f, 1100f, 80f, 330f))
-        // On the widest compact stage the Bitrate card (860 wide, centred on its tile) starts right of a short name
+        // On the widest compact stage the Upscaler card (centred on its tile, the fifth) starts right of a short name
         val g = DockGeometry.forStage(stage(1200f, 720f, 300f))
-        val p = popoverPlacement(MenuPage.BITRATE, g, dockScrollFor(BarItem.BITRATE, 0f, g))!!
+        val p = popoverPlacement(MenuPage.UPSCALER, g, dockScrollFor(BarItem.BITRATE, 0f, g))!!
         assertFalse(dockHeadCovered(p.left, p.left + p.width, g.tilesLeft, g.tilesLeft + 250f))
         assertTrue(dockHeadCovered(p.left, p.left + p.width, g.tilesLeft, g.tilesLeft + 900f))
     }

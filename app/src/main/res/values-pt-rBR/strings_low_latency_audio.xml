@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Áudio de baixa latência</string>
+    <string name="help_checkbox_low_latency_audio">Ative se o som estéreo estiver atrasado em relação à imagem em um aparelho de TV conectado por HDMI. Desative o equalizador do sistema para usar a opção. Deixe-a desligada para a reprodução normal; 5.1 e 7.1 sempre usam a reprodução normal.</string>
+</resources>

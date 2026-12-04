@@ -152,6 +152,8 @@ private class PopoverRowFocusDecoration(k: Float) {
             size = Size(size.width - stroke, size.height - stroke),
             cornerRadius = CornerRadius(corner - stroke / 2f), style = strokeStyle,
         )
+        // A TV draws only the ring: the inset glow is a shadow layer blurred again in every frame the plate moves (docs/gui/PERFORMANCE.md)
+        if (com.limelight.shell.ui.TvLook.on) return@with
         if (width != size.width || height != size.height) {
             width = size.width
             height = size.height
@@ -230,6 +232,23 @@ internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .20f * a), startY = size.height - 150f * k, endY = size.height))
 }
 
+/** A TV's popover card: as opaque as its context menu's (no blur behind it). */
+private const val TV_CARD_ALPHA = .94f
+
+/** The card's outline on a TV, made again only when its size or caret moves. */
+private class TvCardPath {
+    private var key = FloatArray(4) { Float.NaN }
+    private var path = Path()
+
+    fun of(w: Float, h: Float, cx: Float, k: Float): Path {
+        if (key[0] != w || key[1] != h || key[2] != cx || key[3] != k) {
+            key = floatArrayOf(w, h, cx, k)
+            path = caretCardPath(w, h, cx, k)
+        }
+        return path
+    }
+}
+
 /**
  * The popover's chrome (`#pop`): a frosted card with its caret, [geo] wide and high, bottom-anchored (the caller puts
  * its box [StreamMenuLayout.POPOVER_BOTTOM] above the stage's bottom edge). It grows from [scale] around the caret's
@@ -251,6 +270,7 @@ internal fun StreamMenuPopover(
     val k = stageScale()
     val sheen = LocalDelosColors.current.accent2
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
+    val tvCard = remember { TvCardPath() }
     Box(
         modifier
             .offset { IntOffset((geo.x.value * k).roundToInt(), 0) }
@@ -263,6 +283,15 @@ internal fun StreamMenuPopover(
             .drawWithContent {
                 val a = alpha()
                 val body = (size.height - L.CARET_HEIGHT * k).coerceAtLeast(0f)
+                if (com.limelight.shell.ui.TvLook.on) {
+                    // A TV draws the card in its shape, nearly solid, and its content unclipped: a clip to the caret path masked every
+                    // row in every frame the focus plate moved (docs/gui/PERFORMANCE.md); the path is kept while the card keeps its size
+                    val path = tvCard.of(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
+                    drawPath(path, CardTint.copy(alpha = TV_CARD_ALPHA * a))
+                    drawPath(path, Color.White.copy(alpha = .11f * a), style = Stroke(1f * k))
+                    drawContent()
+                    return@drawWithContent
+                }
                 // The shadow is a sibling of the card with its rounded rectangle (without the caret): 0 40px 90px -20px
                 drawBoxShadow(Rect(0f, 0f, size.width, body), L.POPOVER_RADIUS * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f * a))
                 clipPath(caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)) {
@@ -311,6 +340,11 @@ internal fun ColumnScope.PopoverPage(
     leaving: Boolean,
     titleIn: Boolean,
     navigation: FocusedListNavigation<String>? = null,
+    // A second line under the title (DELOS Tide) and the Beta badge, as the settings row of the same feature shows them
+    subtitle: String? = null,
+    beta: Boolean = false,
+    // An icon before the title (DELOS Tide's own mark)
+    titleIcon: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalDelosColors.current
@@ -324,7 +358,7 @@ internal fun ColumnScope.PopoverPage(
     val leave by animateFloatAsState(if (leaving) 1f else 0f, tween(M.MORPH_ROWS_OUT, easing = Motion.EaseIn), label = "rowsLeave")
 
     Row(
-        Modifier.fillMaxWidth().height(L.POPOVER_HEAD_HEIGHT.px),
+        Modifier.fillMaxWidth().height((L.POPOVER_HEAD_HEIGHT + if (subtitle != null) L.POPOVER_SUBTITLE_EXTRA else 0f).px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(L.POPOVER_HEAD_GAP.px),
     ) {
@@ -334,15 +368,32 @@ internal fun ColumnScope.PopoverPage(
         )
         val titleShow = remember { Animatable(if (titleIn) 0f else 1f) }
         LaunchedEffect(Unit) { if (titleIn) titleShow.animateTo(1f, tween(M.MORPH_TITLE, easing = EaseOut)) }
-        MarqueeText(
-            title,
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.POPOVER_TITLE_SIZE.fsp, letterSpacing = (-.005f).em),
-            modifier = Modifier.graphicsLayer {
+        Column(
+            Modifier.graphicsLayer {
                 alpha = if (leaving) 0f else titleShow.value
                 translationY = if (rm) 0f else 8f * (1f - titleShow.value) * k
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             },
-        )
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+                if (titleIcon != null) com.limelight.shell.ui.Symbol(titleIcon, L.POPOVER_TITLE_SIZE.fsp * 1.15f, colors.accent)
+                MarqueeText(
+                    title,
+                    style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.POPOVER_TITLE_SIZE.fsp, letterSpacing = (-.005f).em),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                // A page without a second line (the upscaler) has its badge beside the title
+                if (beta && subtitle == null) com.limelight.shell.ui.BetaBadge()
+            }
+            if (subtitle != null) Row(
+                Modifier.padding(top = 4.px),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.px),
+            ) {
+                BasicText(subtitle, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.fsp))
+                if (beta) com.limelight.shell.ui.BetaBadge()
+            }
+        }
     }
     Spacer(Modifier.height(L.POPOVER_GAP_AFTER_HEAD.px))
     // A list at its top or bottom has nothing beyond that edge: no fade there, so the first or last row is never cut
@@ -411,13 +462,16 @@ private fun PageHelp(text: String, modifier: Modifier) {
             compositingStrategy = CompositingStrategy.ModulateAlpha
         },
     ) {
-        BasicText(
-            text,
-            style = TextStyle(
-                color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.HELP_SIZE.tpx,
-                lineHeight = L.HELP_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, lineBreak = LineBreak.Paragraph,
-            ),
-        )
+        // A help longer than its box travels through it as the settings help does, and a finger can scroll it (owner, 2026-11-23)
+        com.limelight.shell.ui.AutoScrollingHelp(text, Modifier.matchParentSize(), edgeFade = 14f) {
+            BasicText(
+                text,
+                style = TextStyle(
+                    color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.HELP_SIZE.tpx,
+                    lineHeight = L.HELP_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, lineBreak = LineBreak.Paragraph,
+                ),
+            )
+        }
     }
 }
 
@@ -432,7 +486,8 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(L.POPOVER_HEAD_HEIGHT.px)
-            .focusEffects(onBack, corner = 999f, focusScale = 1.06f, ring = null, glow = null, clickCue = Cue.BACK, onFocusChange = { focused = it })
+            // back() plays the cue (Back, or the popup's close when this leaves the popover)
+            .focusEffects(onBack, corner = 999f, focusScale = 1.06f, ring = null, glow = null, clickCue = null, onFocusChange = { focused = it })
             .drawBehind {
                 drawCircle(fill)
                 if (ring > 0f) {
@@ -485,7 +540,7 @@ internal fun MenuRow(
     val popup = rowPopupFor(label, value)
     val touchTap: ((Boolean) -> Boolean)? = if (picker == null || popup == null || !enabled) null else { wasFocused ->
         if (wasFocused) {
-            feedback.play(Cue.OPEN)
+            feedback.play(Cue.MENU_OPEN)
             picker(popup)
         }
         false

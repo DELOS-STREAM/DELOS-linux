@@ -231,6 +231,13 @@ rare. The same file names are used in every language folder (`values-de/strings_
 | `strings_companion_flow.xml` | the companion's launch loader, result and problem pages |
 | `strings_companion_help.xml` | the companion's game card, settings help and stream pages |
 | `strings_companion_dim.xml` | the idle-dimming rows of Settings → Display ([DUAL_SCREEN.md](DUAL_SCREEN.md)) |
+| `strings_playstation.xml` | PlayStation discovery, registration, console streams and settings |
+| `strings_tutorial.xml` | Intro and tutorial |
+| `strings_frame_generation.xml` | DELOS Tide settings and help |
+| `strings_frame_generation_menu.xml` | Frame generation stream-menu controls |
+| `strings_overview.xml` | Game overview and media viewer |
+| `strings_updates.xml` | Update checks, offers and install results |
+| `strings_reports.xml` | Report service, upload and Downloads flows |
 
 A text that fits no area gets its own area file (and a row here); an unrelated file is not overloaded.
 
@@ -240,7 +247,8 @@ A text that fits no area gets its own area file (and a row here); an unrelated f
 
 - Keys are `snake_case`, English, prefixed with the area / feature: `profile_`, `settings_`, `help_`, `home_`,
   `library_`, `stream_menu_`, `devices_`, `pairing_`, `filters_`, `metadata_`, `artwork_`, `toast_`, `dialog_`,
-  `debug_`, `keyboard_`, `diag_`, `link_`, `common_`.
+  `debug_`, `keyboard_`, `diag_`, `link_`, `common_`, `ps_`, `tutorial_`, `signal_`, `playtime_`,
+  `overview_`, `update_`, `companion_`. Frame generation also uses `stream_menu_` and setting/help keys.
 - Then comes the screen or feature, then the role when the role is not obvious: `profile_rename_title`,
   `profile_name_note`, `profile_name_required`.
 
@@ -333,8 +341,8 @@ A text that fits no area gets its own area file (and a row here); an unrelated f
 
 ## "Delos" and other brand names
 
-- The app name **Delos** is never translated, transliterated or inflected, in any language. The token appears exactly
-  as `Delos`.
+- The app name **Delos** is never translated, transliterated or inflected, in any language.
+  `Delos` and the uppercase brand form `DELOS` follow the same rule, case-insensitively.
 - Sentences are rephrased instead of declining it.
 
 | Language | Form |
@@ -348,9 +356,9 @@ A text that fits no area gets its own area file (and a row here); an unrelated f
 
 `StringResourcesTest` enforces it on every translation file:
 
-- A translation whose English contains `Delos` must contain `Delos` unchanged.
-- No translated string may contain `Delos` directly followed by a Latin letter (a case ending: *Delosu, Delosem,
-  Delosa*) or `'s`.
+- A translation whose English contains the brand must retain the brand token, matched case-insensitively.
+- Neither `Delos` nor `DELOS` may be directly followed by a Latin case ending (*Delosu, DELOSem, Delosa*)
+  or a possessive apostrophe and `s`, regardless of case.
 - No translated string may contain a transliteration (*Делос, デロス, 델로스, 德洛斯*).
 - Further patterns go into `DECLINED_DELOS` / `TRANSLITERATIONS` in the test.
 

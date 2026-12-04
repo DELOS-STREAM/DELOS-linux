@@ -143,6 +143,39 @@ public final class SgsrRenderer implements AutoCloseable {
     private final Choreographer.FrameCallback arrivalTick = this::onArrivalTick;
     private final Runnable arrivalStateChange = this::updateArrivalState;
     private final AtomicBoolean arrivalStatePending = new AtomicBoolean();
+    // Frame generation (FrameGenerator): the multiplier asked for (1 = off) and the display refresh it fills; GL thread state below
+    private volatile int frameGenMultiplier = 1;
+    private volatile long displayPeriodNs;
+    // The display's current refresh rate (read for every new picture: the rate read when the stage was made can be a passing one)
+    private volatile java.util.function.DoubleSupplier displayRefreshHz;
+    // HDR: whether the newest picture went out with a planned display time (phase lock): then its steps do too
+    private boolean pictureScheduled;
+    private volatile FrameGenerator frameGen;
+    private boolean frameGenUnavailable, frameGenScheduled;
+    private long frameGenLogFrames;
+    // When the last decoded frame is shown (its requested presentation time): generated steps follow it one refresh apart
+    private long lastPresentTargetNs;
+    // Display refreshes since the newest picture of the game was presented, the vsync of the first one; steps dropped as late or
+    // for a busy GPU
+    private int refreshesSinceReal;
+    private long realVsyncNs;
+    private long frameGenLate, frameGenBusy, heldPictures;
+    // A new picture waiting for its slot on the game's grid (0: none), and the latest frame callback's vsync
+    private long heldPictureSlotNs, lastCallbackVsyncNs;
+    // HDR: the newest picture's present sequence; how long a picture takes from its first callback to the display and a generated
+    // image from its callback (smoothed); presented images waiting for their display time; refreshes between shown images (log)
+    private int realSeq = -1, lastHdrSequence = -1;
+    // Whether the newest picture was presented from the draw (its latency is measured; a held one presents from a callback)
+    private boolean realFromDraw;
+    private long pictureLatencyNs, generatedLatencyNs;
+    private final int[] shownSeq = new int[16];
+    private final long[] shownVsyncNs = new long[16];
+    private int shownHead, shownCount;
+    private final long[] shownTimes = new long[3];
+    private long lastShownNs;
+    private boolean lastShownGenerated;
+    private final int[] gapsAfterPicture = new int[6], gapsAfterGenerated = new int[6];
+    private final Choreographer.FrameCallback frameGenTick = this::onFrameGenTick;
     // These refer to the latest decoded/reconstructed frame. Display ticks never advance decoding
     // or temporal history and never rebuild its mip pyramid unless that frame changes.
     private int cachedSource, cachedProgram, cachedWidth, cachedHeight;
@@ -247,6 +280,46 @@ public final class SgsrRenderer implements AutoCloseable {
     public void setLatencyStages(LatencyStages stages) { latencyStages = stages; }
     /** Phase lock: the codec releases each frame with its target refresh as the buffer timestamp; SDR swaps honour it. */
     public void setPresentAtFrameTimestamp(boolean enabled) { presentAtFrameTimestamp = enabled; }
+    /**
+     * Frame generation: up to [multiplier] frames shown per frame of the game (1 = off) on the display whose current refresh rate
+     * [refreshHz] reads; without the driver's frame extrapolation it stays off. Applies from the next decoded frame.
+     */
+    public void setFrameGeneration(int multiplier, java.util.function.DoubleSupplier refreshHz) {
+        frameGenMultiplier = Math.max(1, Math.min(4, multiplier));
+        displayRefreshHz = refreshHz;
+        updateDisplayPeriod();
+    }
+
+    private void updateDisplayPeriod() {
+        final java.util.function.DoubleSupplier source = displayRefreshHz;
+        final double hz = source != null ? source.getAsDouble() : 0;
+        displayPeriodNs = hz > 1 ? (long) (1_000_000_000L / hz) : 0L;
+    }
+    // The previous reading of takeFrameGenRates
+    private FrameGenerator rateGenerator;
+    private long rateAtNs, ratePictures, rateGenerated;
+
+    /**
+     * The game's own frame rate (new pictures, without repeated frames) and the rate shown with the generated frames, per second
+     * since the previous call; null while frame generation is not running or on its first reading. Called by the statistics.
+     */
+    public float[] takeFrameGenRates() {
+        final FrameGenerator generator = frameGen;
+        final long now = System.nanoTime();
+        if (generator == null) { rateGenerator = null; return null; }
+        final long pictures = generator.pictures(), generated = generator.generated();
+        float[] rates = null;
+        if (generator == rateGenerator && now > rateAtNs) {
+            final float seconds = (now - rateAtNs) / 1e9f;
+            final float game = (pictures - ratePictures) / seconds;
+            rates = new float[] { game, game + (generated - rateGenerated) / seconds };
+        }
+        rateGenerator = generator;
+        rateAtNs = now;
+        ratePictures = pictures;
+        rateGenerated = generated;
+        return rates;
+    }
     /** On the GL thread with the window current: turns on EGL frame timestamps for the SDR window surface. */
     private static boolean enableSdrTimestamps() {
         try {
@@ -437,7 +510,10 @@ public final class SgsrRenderer implements AutoCloseable {
         GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER,GLES31.GL_COLOR_ATTACHMENT0,GLES31.GL_TEXTURE_2D,colorTexture,0);
         require(GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER)==GLES31.GL_FRAMEBUFFER_COMPLETE,"SGSR framebuffer");
         GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,0);
-        if (tenBit && !arrivalOnly) createHdrOutput(output);
+        if (tenBit && !arrivalOnly) {
+            clearParent(output);
+            createHdrOutput(output);
+        }
         outputAttached = !arrivalOnly;
         if (arrivalOnly) ensureArrival(width,height);
         texture = new SurfaceTexture(externalTexture);
@@ -450,6 +526,35 @@ public final class SgsrRenderer implements AutoCloseable {
             handler.post(drawTask);
         },frameHandler);
         LimeLog.info("SGSR 1 initialized: " + width + "x" + height + ", sharpness=" + sharpness + ", P010=" + tenBit);
+    }
+
+    /**
+     * Replaces the stream window's own last buffer with one black frame at the window's size before the P010 layer goes over it.
+     * That buffer is otherwise the decoder's last picture from before this stage (stale, coded size): on a stream coded 1088 rows
+     * high and cropped to 1080 (a PS5's) SurfaceFlinger scales the window's space by 1080 / 1088, so the layer covered only 1072
+     * rows and the old picture showed in a strip at the bottom; a mode change could show it whole (owner, 2026-11-23).
+     */
+    private void clearParent(Surface output) {
+        int[] attrs = {EGL14.EGL_RED_SIZE,8, EGL14.EGL_GREEN_SIZE,8, EGL14.EGL_BLUE_SIZE,8, EGL14.EGL_ALPHA_SIZE,8,
+                EGL14.EGL_SURFACE_TYPE,EGL14.EGL_WINDOW_BIT, EGL14.EGL_RENDERABLE_TYPE,0x40, EGL14.EGL_NONE};
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] count = new int[1];
+        if (!EGL14.eglChooseConfig(display,attrs,0,configs,0,1,count,0) || count[0] == 0) return;
+        android.opengl.EGLContext clearContext = EGL14.eglCreateContext(display,configs[0],EGL14.EGL_NO_CONTEXT,
+                new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION,3,EGL14.EGL_NONE},0);
+        android.opengl.EGLSurface surface = clearContext == EGL14.EGL_NO_CONTEXT ? EGL14.EGL_NO_SURFACE
+                : EGL14.eglCreateWindowSurface(display,configs[0],output,new int[]{EGL14.EGL_NONE},0);
+        try {
+            if (surface != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(display,surface,surface,clearContext)) {
+                GLES31.glClearColor(0f,0f,0f,1f);
+                GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT);
+                EGL14.eglSwapBuffers(display,surface);
+            } else LimeLog.warning("SGSR: the stream window could not be cleared");
+        } finally {
+            EGL14.eglMakeCurrent(display,window,window,context);
+            if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display,surface);
+            if (clearContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display,clearContext);
+        }
     }
 
     private void createHdrOutput(Surface output) {
@@ -648,11 +753,47 @@ public final class SgsrRenderer implements AutoCloseable {
                 scheduleArrivalTick();
                 return;
             }
+            // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair;
+            // a repeat of the game's previous picture gives its refresh to the next generated step
+            FrameGenerator generator = frameGenerator();
+            int kind = FrameGenerator.NEW_PICTURE;
+            if (generator != null) {
+                try {
+                    updateDisplayPeriod();
+                    kind = generator.onRealFrame(source,sampledWidth,sampledHeight,texture.getTimestamp(),displayPeriodNs);
+                    if (++frameGenLogFrames % 600 == 0) LimeLog.info("Frame generation: " + generator.generated() + " generated ("
+                            + frameGenLate + " late, " + frameGenBusy + " GPU busy), " + heldPictures + " pictures held for the grid, "
+                            + generator.repeats() + " repeated frames of "
+                            + frameGenLogFrames + "; changed cells " + generator.recentChangedCells() + "; " + generator.generatedChanged()
+                            + shownGaps());
+                }
+                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; }
+            }
             statsFrameArrivalNs = arrivalNs;
             statsFrameArmed = true;
-            presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : 0L;
-            presentCachedNormal();
-            presentTimestampNs = 0L;
+            if (tenBit && generator != null) pollShown();
+            if (kind != FrameGenerator.NEW_PICTURE && generator.paired()) {
+                if (generator.hasStep()) scheduleFrameGen();
+                // No step takes this refresh: a repeat with changed details is shown (the plan stays the picture's)
+                else if (kind == FrameGenerator.UPDATE) presentCachedNormal();
+            } else {
+                // HDR: a picture that would show a refresh before its slot on the game's grid waits for it (pictureSlotNs)
+                final long slot = generator != null && kind == FrameGenerator.NEW_PICTURE ? pictureSlotNs(generator) : 0L;
+                if (slot > 0) {
+                    heldPictureSlotNs = slot;
+                    heldPictures++;
+                    scheduleFrameGen();
+                } else {
+                    heldPictureSlotNs = 0L;
+                    presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : 0L;
+                    presentCachedNormal();
+                    presentTimestampNs = 0L;
+                    refreshesSinceReal = 0;
+                    realSeq = lastHdrSequence;
+                    realFromDraw = true;
+                    if (generator != null && generator.hasStep()) scheduleFrameGen();
+                }
+            }
             statsFrameArmed = false;
             final long swapEndNs=System.nanoTime();
             if (stages != null) {
@@ -730,6 +871,189 @@ public final class SgsrRenderer implements AutoCloseable {
         if (arrivalFrameScheduled && choreographer != null)
             choreographer.removeFrameCallback(arrivalTick);
         arrivalFrameScheduled = false;
+    }
+
+    /** The frame generator while frame generation is on (created on first use, null when off or the driver lacks it). GL thread. */
+    private FrameGenerator frameGenerator() {
+        int multiplier = frameGenMultiplier;
+        if (multiplier <= 1 || displayPeriodNs <= 0 || arrivalOnly) {
+            if (frameGen != null) { frameGen.close(); frameGen = null; }
+            return null;
+        }
+        if (frameGen == null && !frameGenUnavailable) {
+            frameGen = FrameGenerator.create(multiplier);
+            frameGenUnavailable = frameGen == null;
+            String state = frameGen != null ? "Frame generation on: up to " + multiplier + " frames per game frame"
+                    : "Frame generation unavailable: the GPU driver has neither frame extrapolation nor motion estimation";
+            LimeLog.info(state);
+            DiagLog.i("FrameGen",state);
+        }
+        if (frameGen != null && frameGen.multiplier() != multiplier) frameGen.setMultiplier(multiplier);
+        return frameGen;
+    }
+
+    private void scheduleFrameGen() {
+        if (!frameGenScheduled && choreographer != null) {
+            frameGenScheduled = true;
+            choreographer.postFrameCallback(frameGenTick);
+        }
+    }
+
+    /**
+     * Every refresh between two pictures of the game: the step whose refresh this is (FrameGenerator.nextOffset), counted in display
+     * refreshes since the picture was presented. Both present one refresh after their callback, so a step presented on callback k
+     * shows k refreshes after the picture. A full GPU or a refresh already gone drops a step (the display keeps the last image).
+     */
+    private void onFrameGenTick(long frameTimeNanos) {
+        frameGenScheduled = false;
+        final FrameGenerator generator = frameGen;
+        if (closed.get() || !outputAttached || arrivalIsActive()) return;
+        final long period = displayPeriodNs;
+        lastCallbackVsyncNs = frameTimeNanos;
+        if (heldPictureSlotNs > 0) {
+            // The held picture goes out on the callback that shows it on its slot (or on any once generation stopped)
+            if (generator != null && frameTimeNanos + generatedLatencyNs < heldPictureSlotNs - period / 2) { scheduleFrameGen(); return; }
+            heldPictureSlotNs = 0L;
+            try { presentCachedNormal(); }
+            catch (RuntimeException e) { LimeLog.warning("Frame generation: held picture not shown: " + e); return; }
+            realSeq = lastHdrSequence;
+            realFromDraw = false;
+            // Counted as if it had been presented from the draw: it shows a generated image's latency after this callback
+            realVsyncNs = frameTimeNanos + generatedLatencyNs - pictureLatencyNs;
+            refreshesSinceReal = 1;
+            if (generator != null && generator.hasStep()) scheduleFrameGen();
+            return;
+        }
+        if (generator == null || !generator.hasStep()) return;
+        final long now = System.nanoTime();
+        // Refreshes since the picture: the first callback after it is the refresh it shows on; later ones are counted on the vsync
+        // clock, so a callback the looper missed does not shift the steps
+        if (refreshesSinceReal == 0) { realVsyncNs = frameTimeNanos; refreshesSinceReal = 1; }
+        else refreshesSinceReal = 1 + Math.round((frameTimeNanos - realVsyncNs) / (float) period);
+        final boolean scheduled = !tenBit || pictureScheduled;
+        if (scheduled) {
+            // The picture has a planned display time (SDR, or phase lock with HDR): each step goes out with its own time, picture
+            // + offset refreshes, queued up to two and a half refreshes ahead (a generated image needs about two to the display)
+            while (generator.hasStep() && lastPresentTargetNs + generator.nextOffset() * period < now) { generator.skipStep(); frameGenLate++; }
+            if (!generator.hasStep()) return;
+            if (lastPresentTargetNs + generator.nextOffset() * period - frameTimeNanos > period * 5 / 2) { scheduleFrameGen(); return; }
+        } else {
+            // As soon as possible (HDR without phase lock): the refresh a step presented now shows on, counted from the picture's,
+            // corrected by how long each takes to the display (pollShown)
+            int due = refreshesSinceReal;
+            pollShown();
+            if (generatedLatencyNs > 0 && pictureLatencyNs > 0) {
+                due = Math.round((frameTimeNanos - realVsyncNs + generatedLatencyNs - pictureLatencyNs) / (float) period);
+            }
+            while (generator.hasStep() && generator.nextOffset() < due) { generator.skipStep(); frameGenLate++; }
+            if (!generator.hasStep()) return;
+            if (generator.nextOffset() > due) { scheduleFrameGen(); return; }
+        }
+        if (tenBit) pollShown();
+        final long target = lastPresentTargetNs + generator.nextOffset() * period;
+        if (heldFrame || gpuBusy(now)) {
+            generator.skipStep();
+            frameGenBusy++;
+            if (generator.hasStep()) scheduleFrameGen();
+            return;
+        }
+        try {
+            final int image = generator.generate();
+            if (acquireOutput()) {
+                drawProgram(cachedProgram,image,cachedWidth,cachedHeight,cachedSampledWidth,cachedSampledHeight,cachedReconstruction);
+                require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"Frame generation draw");
+                if (tenBit) {
+                    // Phase lock: at its planned time; otherwise as soon as it can, which on this callback is the step's refresh
+                    int sequence = nativePresentHdr(hdrOutput,hdrActive,hdrMetadata,scheduled ? target : 0L);
+                    if (sequence > 0) trackShown(sequence,frameTimeNanos);
+                    hdrFrameAcquired = false;
+                } else {
+                    EGLExt.eglPresentationTimeANDROID(display,window,target);
+                    require(EGL14.eglSwapBuffers(display,window),"Frame generation swap");
+                }
+            }
+        } catch (RuntimeException e) {
+            stopFrameGeneration(generator,e);
+            return;
+        }
+        if (generator.hasStep()) scheduleFrameGen();
+    }
+
+    /**
+     * HDR, 2× and more: where a new picture belongs on the game's refresh grid, the previous picture's display plus its planned
+     * refreshes, when presenting it now would show it at least half a refresh before that (the console's frames arrive with network
+     * jitter); 0 to present it now. A picture is held at most about one refresh: the grid gives way to a later or much earlier one.
+     */
+    private long pictureSlotNs(FrameGenerator generator) {
+        final long period = displayPeriodNs;
+        if (!tenBit || pictureScheduled || period <= 0 || !generator.paired() || refreshesSinceReal <= 0 || pictureLatencyNs <= 0 || generatedLatencyNs <= 0
+                || lastCallbackVsyncNs <= 0) return 0L;
+        final long slot = realVsyncNs + pictureLatencyNs + (long) generator.plannedRefreshes() * period;
+        final long now = System.nanoTime();
+        final long nextVsync = lastCallbackVsyncNs + Math.max(0L, (now - lastCallbackVsyncNs + period - 1) / period) * period;
+        final long asap = nextVsync + pictureLatencyNs;
+        return asap < slot - period / 2 && asap >= slot - period * 3 / 2 ? slot : 0L;
+    }
+
+    /** Generation must never take the stream down: it stops for this stream, the decoded frames keep coming. */
+    private void stopFrameGeneration(FrameGenerator generator, RuntimeException e) {
+        LimeLog.warning("Frame generation stopped: " + e);
+        DiagLog.w("FrameGen","Frame generation stopped: " + e);
+        generator.close();
+        frameGen = null;
+        frameGenUnavailable = true;
+    }
+
+    /** HDR: remembers a presented image until its display time is known (pollShown); [vsyncNs] the callback of a generated one, else 0. */
+    private void trackShown(int sequence, long vsyncNs) {
+        if (shownCount == shownSeq.length) { shownHead = (shownHead + 1) % shownSeq.length; shownCount--; }
+        int i = (shownHead + shownCount) % shownSeq.length;
+        shownSeq[i] = sequence;
+        shownVsyncNs[i] = vsyncNs;
+        shownCount++;
+    }
+
+    /**
+     * HDR: the display times that became known, in order. They give how long a generated image takes from its callback to the
+     * display and how long the newest picture took from its first callback (smoothed), and, for the log, the refreshes between
+     * consecutive images after a picture and after a generated step (an even 2 + 2 at 30 fps on 120 Hz with 2×).
+     */
+    private void pollShown() {
+        while (shownCount > 0 && hdrOutput != 0) {
+            final int i = shownHead;
+            final int status = nativeHdrFrameTimestamps(hdrOutput,shownSeq[i],shownTimes);
+            if (status == 1) return;
+            shownHead = (shownHead + 1) % shownSeq.length;
+            shownCount--;
+            final long presentNs = shownTimes[2];
+            if (status != 0 || presentNs <= 0) continue;
+            final boolean generated = shownVsyncNs[i] != 0;
+            if (generated) generatedLatencyNs = smoothLatency(generatedLatencyNs,presentNs - shownVsyncNs[i]);
+            else if (shownSeq[i] == realSeq && realFromDraw && refreshesSinceReal > 0 && presentNs > realVsyncNs) {
+                pictureLatencyNs = smoothLatency(pictureLatencyNs,presentNs - realVsyncNs);
+            }
+            if (lastShownNs > 0 && displayPeriodNs > 0) {
+                int gap = Math.max(0, Math.min(5, Math.round((presentNs - lastShownNs) / (float) displayPeriodNs)));
+                (lastShownGenerated ? gapsAfterGenerated : gapsAfterPicture)[gap]++;
+            }
+            lastShownNs = presentNs;
+            lastShownGenerated = generated;
+        }
+    }
+
+    private static long smoothLatency(long smoothed, long sample) {
+        return sample <= 0 ? smoothed : smoothed == 0 ? sample : (smoothed * 7 + sample) / 8;
+    }
+
+    /** For the log (HDR): refreshes between shown images, after a picture and after a generated step. */
+    private String shownGaps() {
+        if (!tenBit) return "";
+        StringBuilder out = new StringBuilder("; latency picture ").append(pictureLatencyNs / 100_000 / 10f).append(" ms, generated ")
+                .append(generatedLatencyNs / 100_000 / 10f).append(" ms; shown gaps after picture");
+        for (int g = 0; g < 6; g++) out.append(' ').append(g).append(':').append(gapsAfterPicture[g]);
+        out.append(", after generated");
+        for (int g = 0; g < 6; g++) out.append(' ').append(g).append(':').append(gapsAfterGenerated[g]);
+        return out.toString();
     }
 
     private void onArrivalTick(long frameTimeNanos) {
@@ -839,10 +1163,18 @@ public final class SgsrRenderer implements AutoCloseable {
         statsFrameArmed = false;
         if (tenBit) {
             final long submitNs = System.nanoTime();
-            int sequence = nativePresentHdr(hdrOutput,hdrActive,hdrMetadata);
+            // Phase lock: the frame's target refresh, as the SDR path's eglPresentationTimeANDROID; otherwise as soon as possible
+            final long desiredNs = presentTimestampNs != 0L ? SgsrPacing.presentationTimeNs(presentTimestampNs,submitNs) : 0L;
+            int sequence = nativePresentHdr(hdrOutput,hdrActive,hdrMetadata,desiredNs);
             hdrFrameAcquired = false;
+            pictureScheduled = desiredNs != 0L;
+            lastPresentTargetNs = desiredNs != 0L ? desiredNs : submitNs;
             if (sequence > 0) {
-                if (!arrivalOnly) gpuInFlight.add(sequence,submitNs,hdrFences);
+                lastHdrSequence = sequence;
+                if (!arrivalOnly) {
+                    gpuInFlight.add(sequence,submitNs,hdrFences);
+                    if (frameGen != null) trackShown(sequence,0L);
+                }
                 if (stages != null) displayTimestamps.add(sequence,statsFrameArrivalNs);
             }
         }
@@ -858,8 +1190,9 @@ public final class SgsrRenderer implements AutoCloseable {
             long frameId = stages != null && sdrTimestamps ? nativeFrameNextId() : -1;
             // Phase lock: the frame's target refresh (the HDR SurfaceControl path presents as soon as it can)
             final long presentNowNs = System.nanoTime();
-            EGLExt.eglPresentationTimeANDROID(display,window,presentTimestampNs != 0L
-                    ? SgsrPacing.presentationTimeNs(presentTimestampNs,presentNowNs) : presentNowNs);
+            final long presentAtNs = presentTimestampNs != 0L ? SgsrPacing.presentationTimeNs(presentTimestampNs,presentNowNs) : presentNowNs;
+            EGLExt.eglPresentationTimeANDROID(display,window,presentAtNs);
+            lastPresentTargetNs = presentAtNs;
             require(EGL14.eglSwapBuffers(display,window),"SGSR swap");
             if (frameId >= 0) displayTimestamps.add(frameId,statsFrameArrivalNs);
         }
@@ -1044,6 +1377,9 @@ public final class SgsrRenderer implements AutoCloseable {
         handler.removeCallbacks(retryTask);
         heldFrame = false;
         stopArrivalTicks();
+        if (frameGenScheduled && choreographer != null) choreographer.removeFrameCallback(frameGenTick);
+        frameGenScheduled = false;
+        if (frameGen != null) { frameGen.close(); frameGen = null; }
         handler.removeCallbacks(arrivalStateChange);
         arrivalStatePending.set(false);
         arrivalCompletionListener = null;
@@ -1082,7 +1418,7 @@ public final class SgsrRenderer implements AutoCloseable {
     private static native int nativeAcquireHdr(long handle);
     private static native int nativeHdrWidth(long handle);
     private static native int nativeHdrHeight(long handle);
-    private static native int nativePresentHdr(long handle,boolean hdr,byte[] metadata);
+    private static native int nativePresentHdr(long handle,boolean hdr,byte[] metadata,long desiredPresentNs);
     private static native long nativeHdrGpuDone(long handle,int sequence);
     private static native int nativeGpuFenceCreate();
     private static native long nativeGpuFenceStatus(int fd);

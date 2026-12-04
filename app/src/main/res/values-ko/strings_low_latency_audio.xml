@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">저지연 오디오</string>
+    <string name="help_checkbox_low_latency_audio">HDMI TV 박스에서 스테레오 소리가 화면보다 늦으면 켜세요. 사용하려면 시스템 이퀄라이저를 끄세요. 일반 재생을 원하면 끄세요. 5.1 및 7.1은 항상 일반 방식으로 재생됩니다.</string>
+</resources>

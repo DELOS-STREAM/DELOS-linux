@@ -35,14 +35,57 @@ internal interface StreamMenuHost {
      */
     fun setBackdrop(amount: Float) = Unit
 
+    /** Whether [setBackdrop] really blurs the stream (window blur on); the capture effect then blurs its copy the same way. */
+    val backdropBlurs: Boolean get() = false
+
     /** Runs [action] once the stream has the focus again (after the menu closed). */
     fun runWhenStreamFocused(action: () -> Unit)
+
+    /** Whether the host takes keyboard, mouse, text and commands: a PlayStation does not, so their rows are not offered. */
+    val keyboardAndMouse: Boolean get() = true
+
+    /** Whether the device has a touchscreen: the on-screen controls, touch sensitivity and zoom rows need one. */
+    val touchscreen: Boolean get() = true
+
+    /** Whether the stream window can set the screen's brightness: a TV's panel ignores a window's brightness. */
+    val screenBrightnessAvailable: Boolean get() = true
+
+    /**
+     * A PlayStation stream: the dock has no Keyboard tile, the More page presses the console's Create button ([pressCreateButton]),
+     * and Quit puts the console in rest mode instead of quitting a game ([leave] with quit).
+     */
+    val playStation: Boolean get() = false
+
+    /** Presses and releases the Create button on the console. */
+    fun pressCreateButton() {}
+
+    /** A PlayStation stream with the microphone on (PsPrefs.MICROPHONE): whether it is sending, and muting it live. */
+    val microphoneAvailable: Boolean get() = false
+    val microphoneMuted: Boolean get() = true
+    fun setMicrophoneMuted(muted: Boolean) {}
+
+    /**
+     * A PlayStation stream with gyro aiming on (PsPrefs.GYRO_AIM): the sensitivity sideways ([horizontal]) and up and down, in
+     * percent; a change applies at once and is stored (the same values as the PlayStation settings' rows).
+     */
+    val gyroAimAvailable: Boolean get() = false
+
+    /** A PlayStation stream's gyro aiming ("off", "aim": while L2 is held, "always"), changed live and stored (PsPrefs.GYRO_AIM); null on a PC stream. */
+    val gyroAimMode: String? get() = null
+    fun setGyroAimMode(mode: String) {}
+    fun gyroAimSensitivity(horizontal: Boolean): Int = 100
+    fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) {}
 
     // Overlay and keyboard
     val overlayOn: Boolean
     val overlayCompact: Boolean
     fun toggleOverlay()
     fun toggleSystemKeyboard()
+    /**
+     * Saves the stream picture. [onPicture]: the copied picture and where the video sits in the window (pixels), for the capture
+     * effect; [onSaved]: whether it was written. Both on the main thread.
+     */
+    fun takeScreenshot(onPicture: (android.graphics.Bitmap, android.graphics.Rect) -> Unit, onSaved: (Boolean) -> Unit)
 
     // Brightness
     val brightnessPercent: Int
@@ -75,6 +118,13 @@ internal interface StreamMenuHost {
     fun setUpscalingSharpness(percent: Int)
     fun setSupersamplingLevel(level: Int)
 
+    // Frame generation: frames shown per game frame (1 = off); [frameGenChoice] the multiplier the switch turns on (2 to 4)
+    val frameGenAvailable: Boolean get() = false
+    val frameGenMultiplier: Int get() = 1
+    val frameGenChoice: Int get() = 2
+    fun setFrameGenMultiplier(multiplier: Int) {}
+    /** The multiplier the switch turns on next, without turning frame generation on. */
+    fun setFrameGenChoice(multiplier: Int) {}
 
     // More
     fun sendClipboard()
@@ -112,9 +162,16 @@ internal interface StreamMenuHost {
 
     /** Saves [preset] like the laboratory does and applies it to the running stream at once; no sample is played. */
     fun selectRumblePreset(preset: RumblePresets)
+    val controllerRumbleIntensity: Int
+    fun setControllerRumbleIntensity(percent: Int)
 
-    // Gyro smoothing (More page): applies at once and is kept for this game automatically like the upscaler (MenuAutoSave);
-    // the profile value is the Settings slider's
+    /** The console picture's local scale mode, applied live and kept in the PlayStation settings. */
+    val videoScaleMode: com.limelight.preferences.PreferenceConfiguration.ScaleMode
+        get() = com.limelight.preferences.PreferenceConfiguration.ScaleMode.FIT
+    fun setVideoScaleMode(mode: com.limelight.preferences.PreferenceConfiguration.ScaleMode) {}
+
+    // Gyro smoothing (More page): applies at once and is kept automatically like the upscaler (MenuAutoSave): as this game's
+    // own value, the profile only without a game (MenuSaveRule), the PlayStation settings on a console
     /** False where the Settings row is hidden too (no gyroscope source on this device). */
     val gyroSmoothingAvailable: Boolean get() = false
 
@@ -126,7 +183,6 @@ internal interface StreamMenuHost {
     // Mouse mode
     val allowChangeMouseMode: Boolean
     val mouseMode: Int
-    val rememberMouseMode: Boolean
     fun mouseModes(): List<SettingChoice>
     fun setMouseMode(mode: Int)
     val localMouseCursorVisible: Boolean

@@ -43,7 +43,7 @@
     <string name="pair_host_offline">离线。配对前请先启动主机。</string>
     <string name="pair_host_software">%1$s · 版本暂时未知。</string>
     <string name="pair_action_code">使用代码</string>
-    <string name="pair_address_note">请在主屏幕上输入主机的地址或名称。Delos 会添加它并开始配对。</string>
+    <string name="pair_address_note">请在主屏幕上输入主机的地址或名称。 Delos 会添加它并开始配对。</string>
     <string name="pair_address_short">请在主屏幕上输入主机地址。</string>
     <string name="pair_search_note">重新在本地网络中查找主机。</string>
     <string name="pair_pin_title">配对 %1$s</string>

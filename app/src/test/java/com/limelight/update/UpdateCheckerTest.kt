@@ -51,13 +51,13 @@ class UpdateCheckerTest {
 
     @Test fun offIsNoRequestAtAll() {
         store.enabled = false
-        assertEquals(CheckResult.Disabled, checker().check(force = false))
-        assertEquals(CheckResult.Disabled, checker().check(force = true))
+        assertEquals(CheckResult.Disabled, checker().check())
+        assertEquals(CheckResult.Disabled, checker().check())
         assertTrue(web.requests.isEmpty())
     }
 
     @Test fun aNewerReleaseIsOfferedWithItsApkAndChecksum() {
-        val result = checker().check(force = false) as CheckResult.Available
+        val result = checker().check() as CheckResult.Available
         val c = result.candidate
         assertEquals("v1.1.0", c.tag)
         assertEquals("delos-1.1.0-arm64-v8a.apk", c.apkName)
@@ -73,36 +73,25 @@ class UpdateCheckerTest {
     }
 
     @Test fun theSameOrAnOlderVersionIsNotOffered() {
-        assertTrue(checker(installed = "1.1.0").check(force = false) is CheckResult.UpToDate)
-        assertTrue(checker(installed = "1.2.0").check(force = true) is CheckResult.UpToDate)
+        assertTrue(checker(installed = "1.1.0").check() is CheckResult.UpToDate)
+        assertTrue(checker(installed = "1.2.0").check() is CheckResult.UpToDate)
         // A release candidate of the installed version is older than it, so it is never offered over the final release
         latestTag = "v1.1.0"
-        assertTrue(checker(installed = "1.1.0+g1234567").check(force = true) is CheckResult.UpToDate)
+        assertTrue(checker(installed = "1.1.0+g1234567").check() is CheckResult.UpToDate)
         // and the release is offered over its own release candidate
-        assertTrue(checker(installed = "1.1.0-rc.2").check(force = true) is CheckResult.Available)
+        assertTrue(checker(installed = "1.1.0-rc.2").check() is CheckResult.Available)
     }
 
     @Test fun theChecksumListIsFetchedOnlyForANewerRelease() {
-        checker(installed = "1.1.0").check(force = false)
+        checker(installed = "1.1.0").check()
         assertEquals(1, web.requests.size)
     }
 
-    @Test fun withinTwentyFourHoursNothingIsRequested() {
-        assertTrue(checker().check(force = false) is CheckResult.Available)
-        val requests = web.requests.size
-        now += 23 * 3_600_000L
-        assertTrue(checker().check(force = false) is CheckResult.Available)
-        assertEquals(requests, web.requests.size)
-        // The installed version is compared again each time, so an update done in between ends the offer
-        assertTrue(checker(installed = "1.1.0").check(force = false) is CheckResult.UpToDate)
-        assertEquals(requests, web.requests.size)
-    }
-
-    @Test fun afterADayTheAnswerIsRevalidatedWithTheEtag() {
-        checker().check(force = false)
-        now += 25 * 3_600_000L
+    @Test fun everyStartAsksAgainWithTheEtag() {
+        checker().check()
+        now += 60_000L
         val before = web.requests.size
-        assertTrue(checker().check(force = false) is CheckResult.Available)
+        assertTrue(checker().check() is CheckResult.Available)
         val sent = web.requests.drop(before)
         assertEquals(1, sent.size)
         assertEquals("\"abc\"", sent[0].header("If-None-Match"))
@@ -110,42 +99,34 @@ class UpdateCheckerTest {
     }
 
     @Test fun aChangedAnswerReplacesTheCache() {
-        checker().check(force = false)
+        checker().check()
         etag = "\"def\""
         latestTag = "v1.2.0"
         sums = "${sha256Hex(apk)}  delos-1.2.0-arm64-v8a.apk\n"
-        now += 25 * 3_600_000L
-        val c = (checker().check(force = false) as CheckResult.Available).candidate
+        val c = (checker().check() as CheckResult.Available).candidate
         assertEquals("v1.2.0", c.tag)
         // The stale ETag was sent, did not match, and the new answer is cached with its own
         assertEquals("\"abc\"", web.requests.last { it.url.toString() == api }.header("If-None-Match"))
         assertEquals("\"def\"", store.etag)
     }
 
-    @Test fun checkNowAsksAgainWhateverTheLastCheckWas() {
-        checker().check(force = false)
-        val before = web.requests.size
-        checker().check(force = true)
-        assertEquals(before + 1, web.requests.size)
-    }
-
     @Test fun noChecksumLineMeansNoOffer() {
         sums = "${"1".repeat(64)}  delos-1.1.0-armeabi-v7a.apk\n"
-        val result = checker().check(force = false)
+        val result = checker().check()
         assertEquals("v1.1.0", (result as CheckResult.NoDownload).tag)
         assertTrue(logs.joinToString(), logs.any { "SHA256SUMS.txt has no line" in it })
     }
 
     @Test fun noChecksumFileMeansNoOffer() {
         sums = null
-        assertTrue(checker().check(force = false) is CheckResult.Failed)
+        assertTrue(checker().check() is CheckResult.Failed)
         // A failed lookup is not remembered: the next check asks again
         assertEquals(0L, store.lastCheck)
         assertNull(store.cached)
     }
 
     @Test fun noApkForTheDeviceMeansNoOffer() {
-        val result = checker(abis = listOf("x86_64")).check(force = false)
+        val result = checker(abis = listOf("x86_64")).check()
         assertTrue(result is CheckResult.NoDownload)
         assertTrue(logs.joinToString(), logs.any { "no APK for x86_64" in it })
     }
@@ -157,40 +138,40 @@ class UpdateCheckerTest {
                 Triple("SHA256SUMS.txt", "https://x.test/SHA256SUMS.txt", 10),
             ))) else answer(r)
         }
-        assertTrue(checker().check(force = false) is CheckResult.NoDownload)
+        assertTrue(checker().check() is CheckResult.NoDownload)
     }
 
     @Test fun aTagThatIsNotAVersionIsIgnored() {
         latestTag = "nightly"
-        assertTrue(checker().check(force = false) is CheckResult.UpToDate)
+        assertTrue(checker().check() is CheckResult.UpToDate)
         assertTrue(logs.joinToString(), logs.any { "ignored" in it })
     }
 
     @Test fun networkAndRateLimitErrorsAreReported() {
         web.handler = { throw java.io.IOException("offline") }
-        assertEquals(UpdateErrorKind.NETWORK, (checker().check(force = false) as CheckResult.Failed).kind)
+        assertEquals(UpdateErrorKind.NETWORK, (checker().check() as CheckResult.Failed).kind)
         web.handler = { r -> FakeWeb.reply(r, 403, "{}", "X-RateLimit-Remaining" to "0") }
-        assertEquals(UpdateErrorKind.RATE_LIMITED, (checker().check(force = false) as CheckResult.Failed).kind)
+        assertEquals(UpdateErrorKind.RATE_LIMITED, (checker().check() as CheckResult.Failed).kind)
         web.handler = { r -> FakeWeb.reply(r, 500) }
-        assertEquals(UpdateErrorKind.HTTP_STATUS, (checker().check(force = false) as CheckResult.Failed).kind)
+        assertEquals(UpdateErrorKind.HTTP_STATUS, (checker().check() as CheckResult.Failed).kind)
         web.handler = { r -> FakeWeb.reply(r, 200, "<html>") }
-        assertEquals(UpdateErrorKind.BAD_ANSWER, (checker().check(force = false) as CheckResult.Failed).kind)
+        assertEquals(UpdateErrorKind.BAD_ANSWER, (checker().check() as CheckResult.Failed).kind)
         assertEquals(0L, store.lastCheck)
     }
 
     @Test fun aDebugBuildOffersNothingAndAsksNothing() {
-        assertEquals(CheckResult.DebugBuild, checker(debug = true).check(force = true))
+        assertEquals(CheckResult.DebugBuild, checker(debug = true).check())
         assertTrue(web.requests.isEmpty())
     }
 
     @Test fun aDebugBuildWithATestServerAsksOnlyThatServer() {
         val server = "http://10.0.2.2:8080/latest"
         web.handler = { r -> if (r.url.toString() == server) FakeWeb.reply(r, 200, releaseJson("v1.1.0")) else answer(r) }
-        assertTrue(checker(debug = true, server = server).check(force = true) is CheckResult.Available)
+        assertTrue(checker(debug = true, server = server).check() is CheckResult.Available)
         assertEquals(server, web.requests.first().url.toString())
         // A release build ignores a stored test server
         web.requests.clear()
-        checker(debug = false, server = server).check(force = true)
+        checker(debug = false, server = server).check()
         assertEquals(api, web.requests.first().url.toString())
     }
 
@@ -198,5 +179,10 @@ class UpdateCheckerTest {
         val policy = UpdatePolicy(debugBuild = false, debugServer = "http://10.0.2.2:8080/latest")
         assertFalse(policy.allowCleartext)
         assertEquals(api, policy.url)
+    }
+
+    @Test fun anInstalledVersionThatIsNoVersionFailsWithoutARequest() {
+        assertTrue(checker(installed = "dev-build").check() is CheckResult.Failed)
+        assertEquals(0, web.requests.size)
     }
 }

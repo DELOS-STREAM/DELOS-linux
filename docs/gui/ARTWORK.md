@@ -335,8 +335,8 @@ Nothing plays (still frames) in these states (`rememberArtworkMotion`, `Animated
 
 ## 5. Built-in entries
 
-1. Desktop, Remote Input, Remote Monitor and Steam Big Picture use fixed bundled cover/wide/hero artwork and render
-   their names instead of logos.
+1. `BundledArtwork.Kind` defines Desktop, Remote Input, Remote Monitor, Steam Big Picture, Virtual Display, Terminate,
+   Resume, Disconnect, Playnite and Xbox. Each uses bundled cover/wide/hero artwork and renders its name instead of a logo.
 2. These images always win over old local choices, SteamGridDB and host artwork. Existing user files are ignored, never
    deleted.
 3. Their context menu has neither Artwork nor Metadata.
@@ -348,8 +348,11 @@ Nothing plays (still frames) in these states (`rememberArtworkMotion`, `Animated
 
 | Entry | Identity |
 |---|---|
-| Remote Input/Monitor | The fixed host UUIDs, even after renaming, with name fallbacks for older hosts |
-| Desktop and Steam Big Picture | Trimmed case-insensitive names (including `Steam BigPicture`). Their installation-specific generated UUIDs are not assumed constant. |
+| Remote Input/Monitor, Virtual Display, Terminate, Resume, Disconnect | Fixed host UUIDs first; exact trimmed, case-insensitive names as fallbacks |
+| Desktop | Fixed fallback UUID or exact trimmed, case-insensitive names |
+| Steam Big Picture, Playnite, Xbox | Exact trimmed, case-insensitive names and aliases in `BundledArtwork.BY_NAME` |
+
+Identity precedence, host aliases and session controls: [HOST_UTILITIES.md](../HOST_UTILITIES.md).
 
 ## 6. Rebuilding the bundled assets
 

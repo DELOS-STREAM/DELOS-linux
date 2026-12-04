@@ -14,16 +14,16 @@
     <string name="devices_pair_new">新しいPCをペアリング</string>
     <string name="devices_pair_new_meta">Vibepollo、Apollo、Sunshine</string>
     <string name="devices_title">デバイス</string>
-    <string name="devices_note">Delosとペアリング済みのPCです。ここで付けた名前は、この端末にのみ保存されます。</string>
+    <string name="devices_note">Delos とペアリング済みのPCです。ここで付けた名前は、この端末にのみ保存されます。</string>
 
     <string name="devices_menu_default_off">このPCで起動しない</string>
-    <string name="devices_menu_default_on">このPCで Delosを起動</string>
+    <string name="devices_menu_default_on">このPCで Delos を起動</string>
     <string name="devices_menu_wake">PCを起動</string>
     <string name="devices_menu_rename">名前を変更</string>
     <string name="devices_menu_open_games">アプリを開く</string>
     <string name="devices_menu_connect">接続</string>
     <string name="devices_menu_unpair">ペアリング解除</string>
-    <string name="devices_menu_remove">Delosから削除</string>
+    <string name="devices_menu_remove">Delos から削除</string>
 
     <string name="devices_portal_waking_title">%1$sを起動中</string>
     <string name="devices_portal_waiting_title">%1$sを待機中</string>
@@ -51,7 +51,7 @@
     <string name="devices_add_no_answer">%1$sのPCから応答がありません</string>
 
     <string name="devices_rename_title">PCの名前を変更</string>
-    <string name="devices_rename_note">新しい名前は、この端末の Delosでのみ使われます。空欄にすると、PC本来の名前（%1$s）になります。</string>
+    <string name="devices_rename_note">新しい名前は、この端末の Delos でのみ使われます。空欄にすると、PC本来の名前（%1$s）になります。</string>
     <string name="devices_rename_action">保存</string>
     <string name="devices_rename_reset_toast">%1$sに戻しました</string>
     <string name="devices_rename_done_toast">%1$sに変更しました</string>
@@ -60,12 +60,12 @@
     <string name="devices_wake_unsupported">%1$sはここから起動できません</string>
     <string name="devices_wake_failed">起動信号を送信できませんでした</string>
     <string name="devices_removed_toast">%1$sを削除しました</string>
-    <string name="devices_default_set_toast">Delosを%1$sで起動します</string>
+    <string name="devices_default_set_toast">Delos を%1$sで起動します</string>
     <string name="devices_default_cleared_toast">既定のデバイスはありません</string>
     <string name="devices_unpaired">%1$sとのペアリングを解除しました</string>
     <string name="devices_unpair_offline">ペアリングを解除するには、%1$sがオンラインである必要があります</string>
     <string name="devices_unpair_not_paired">%1$sはペアリングされていません</string>
     <string name="devices_unpair_failed">%1$sのペアリングを解除できませんでした</string>
     <string name="devices_unreachable">%1$sに接続できません</string>
-    <string name="devices_starting">Delosはまだ起動中です。もう一度お試しください</string>
+    <string name="devices_starting">Delos はまだ起動中です。もう一度お試しください</string>
 </resources>

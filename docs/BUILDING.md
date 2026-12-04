@@ -8,7 +8,7 @@ How to build, test and lint Delos from source on macOS, Linux or Windows. The ru
 | Tool | Version | Where it is pinned |
 |---|---|---|
 | JDK (to run Gradle) | 21 | not pinned; any JDK 21 distribution |
-| Gradle | 9.7.1, through the wrapper | `gradle/wrapper/gradle-wrapper.properties` |
+| Gradle | 9.9.1, through the wrapper | `gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle plugin | 9.4.0 | `build.gradle` |
 | Android SDK platform | 37 (`platforms;android-37.0`) | `compileSdk` in `app/build.gradle` |
 | Android NDK | 29.0.14206865 | `ndkVersion` in `app/build.gradle` |
@@ -67,7 +67,7 @@ sdkmanager 'platforms;android-37.0' 'platform-tools' 'ndk;29.0.14206865'
 
 ```sh
 git clone --recurse-submodules https://github.com/DELOS-STREAM/DELOS-android.git
-cd Delos
+cd DELOS-android
 ```
 
 In an existing clone: `git submodule update --init --recursive`. The submodule is the streaming core,
@@ -168,8 +168,8 @@ adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 
 What can be tested where:
 
-- **A stream needs a real ARM device** and a PC with Vibepollo, Apollo or Sunshine. The emulator cannot run a
-  stream.
+- **A stream needs a real ARM device** and either a PC with Vibepollo (Apollo and Sunshine are not verified)
+  or a PlayStation 5 with Remote Play enabled. The emulator is not used to verify streaming.
 - **The shell** (library, settings, layouts for other screen shapes, the dual-screen companion) can be checked on an
   Android emulator with the debug previews, which need no PC: `--es preview_screen <name>` on `ShellActivity`
   ([gui/SCREEN_SHAPES.md](gui/SCREEN_SHAPES.md); [DUAL_SCREEN.md](DUAL_SCREEN.md#how-to-test-the-companion-on-the-emulator), "How to test the companion on the emulator").

@@ -465,7 +465,7 @@ later) shows:
 
 ### Stream pages
 
-`StreamContent` and `TypingContent` (**Stream**) show statistics, the nine stream-menu tiles and their pages, and
+`StreamContent` and `TypingContent` (**Stream**) show statistics, the main stream menu’s bar tiles and their pages, and
 the keyboard ([State in, commands out](#10-state-in-commands-out)).
 
 ## 9. Settings help
@@ -542,6 +542,9 @@ The commands are `StreamCommands(menu, sendKey)`. `DelosStreamActivity` binds th
 1. `menu` is the **same `StreamMenuHost`** the stream menu on the main panel is built on.
    `StreamMenu.companionMenu()` is `GameHost` without a menu window: dismiss and blur do nothing, brightness
    applies to the stream's window. Every tile calls the handler of its twin.
+   The companion tiles are the main menu’s bar: PC and PlayStation use their respective bar actions.
+   On PC this includes Frame generation while Brightness lives in More; PlayStation keeps its own bar.
+   The companion does not define an independent tile order.
 2. The menu's getters are not observable: the screen reads them again after every command and once a second.
 3. Keys go through `KeyBoardLayoutController.sendKeyEvent` (made static), the one path every Full keyboard key
    takes: Down when the finger lands, Up when it lifts, Shift held around a shifted character (US layout,
@@ -612,7 +615,9 @@ excluded from backup, so a value never travels to another device.
 | `shell/companion/CompanionActivity.kt`, `CompanionHost.kt`, `CompanionSession.kt`, `DualScreenState.kt` | The companion window, its lifecycle and which panel is main |
 | `shell/companion/CompanionContent.kt`, `CompanionPage.kt`, `Companion*Page*.kt`, `Companion*Content.kt` | The pages and what each screen publishes to them |
 | `shell/companion/CompanionHelp.kt`, `CompanionHelpContent.kt` | The settings help on the second panel |
-| `CompanionLayout.kt` | `FitColumn`, the net under the fit budgets |
+| `shell/companion/CompanionLayout.kt`, `shell/companion/CompanionFit.kt` | `FitColumn` and fit budgets |
+| `display/DualScreen.kt`, `shell/ShellPlacement.kt` | Panel planning and shell placement |
+| `shell/companion/CompanionLogic.kt` | Companion burn-in and content logic |
 
 | Path (from the repository root) | Role |
 |---|---|

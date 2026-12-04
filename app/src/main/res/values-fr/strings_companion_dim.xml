@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Atténuer le second écran au repos</string>
-    <string name="settings_native_companion_dim_description">Un toucher la réveille sans rien activer.</string>
-    <string name="settings_native_help_companion_dim_on">S’atténue après le délai ci-dessous.</string>
-    <string name="settings_native_help_companion_dim_off">Un éclat constant peut marquer l’écran.</string>
+    <string name="settings_native_companion_dim_description">Réduit la luminosité de l\'écran compagnon après une période sans interaction. Le toucher rétablit la luminosité sans activer le bouton situé en dessous. Utilise cette option pour limiter l\'affichage prolongé d\'une image fixe.</string>
+    <string name="settings_native_help_companion_dim_on">Assombrit l\'écran compagnon après le délai d\'inactivité défini ci-dessous pour réduire l\'exposition aux images fixes. Ton premier toucher rétablit la luminosité sans activer de commande. Cela réduit l\'exposition mais ne garantit pas une protection contre le marquage.</string>
+    <string name="settings_native_help_companion_dim_off">Laisse l\'écran compagnon à luminosité normale même lorsqu\'il n\'est pas utilisé. Choisis cette option quand des informations doivent rester visibles ; une image fixe affichée longtemps peut provoquer un marquage sur les écrans sensibles.</string>
     <string name="settings_native_companion_dim_minutes_title">Atténuer après</string>
-    <string name="settings_native_companion_dim_minutes_description">Combien de temps avant d’atténuer.</string>
+    <string name="settings_native_companion_dim_minutes_description">Définit le nombre de minutes sans interaction avant que l\'écran compagnon s\'assombrisse. Un délai plus court réduit plus tôt l\'exposition aux images fixes. Ce délai est sans effet lorsque l\'assombrissement en cas d\'inactivité est désactivé.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d minute</item>
         <item quantity="many">%1$d de minutes</item>

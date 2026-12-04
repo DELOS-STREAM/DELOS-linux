@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">空闲时调暗副屏幕</string>
-    <string name="settings_native_companion_dim_description">触摸即可唤醒，不会误触按钮。</string>
-    <string name="settings_native_help_companion_dim_on">经过下方时间后调暗。</string>
-    <string name="settings_native_help_companion_dim_off">一直亮着可能造成烧屏。</string>
+    <string name="settings_native_companion_dim_description">一段时间无操作后降低副屏亮度。触摸副屏即可恢复亮度，不会触发下方的按钮。可用于减少静态画面的长时间显示。</string>
+    <string name="settings_native_help_companion_dim_on">在下方设置的空闲时间后调暗副屏，以减少静态画面的显示时间。第一次触摸会恢复亮度，不会触发任何控件。这能减少静态画面的显示时间，但无法保证避免烧屏。</string>
+    <string name="settings_native_help_companion_dim_off">即使副屏未使用，也保持正常亮度。适用于信息必须始终可见的情况；在易受影响的屏幕上，长时间显示静态画面可能导致烧屏。</string>
     <string name="settings_native_companion_dim_minutes_title">调暗延迟</string>
-    <string name="settings_native_companion_dim_minutes_description">调暗前的等待时间。</string>
+    <string name="settings_native_companion_dim_minutes_description">设置无操作多少分钟后调暗副屏。延迟越短，越早减少静态画面的显示时间。关闭空闲调暗时，此延迟无效。</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="other">%1$d分钟</item>
     </plurals>

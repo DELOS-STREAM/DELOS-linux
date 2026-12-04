@@ -2,9 +2,9 @@
 <resources>
     <string name="home_loading">Recherche de tes PC…</string>
     <string name="home_no_pc_title">Aucun PC associé</string>
-    <string name="home_no_pc_note">Pour l’instant, associe un PC dans l’app Delos classique.\nL’association dans la nouvelle interface arrive à l’étape 6.6.</string>
+    <string name="home_no_pc_note">Associe un PC depuis l’écran Appareils.</string>
     <string name="home_offline_title">%1$s est hors ligne</string>
-    <string name="home_offline_note">Démarre le PC, ou réveille-le depuis l’app Delos classique.\nLe réveil depuis ici arrive à l’étape 6.6.</string>
+    <string name="home_offline_note">Démarre le PC, ou réveille-le depuis son menu dans l’écran Appareils.</string>
     <string name="home_empty_title">Aucune appli sur %1$s</string>
     <string name="home_empty_note">Ajoute des applis dans l’interface web de Vibepollo, elles apparaissent ici automatiquement.</string>
     <string name="home_hidden_toast">%1$s est masquée · le menu latéral affiche les applis masquées</string>

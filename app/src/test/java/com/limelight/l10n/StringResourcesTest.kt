@@ -98,6 +98,12 @@ class StringResourcesTest {
         // particles and hyphens are not inflection
         assertEquals(emptyList<String>(), validate(base, "ja", catalog(string("a", "Delosの準備ができました"), string("b", "x"))))
         assertEquals(emptyList<String>(), validate(base, "de", catalog(string("a", "Delos-Server bereit"), string("b", "x"))))
+        // the product-name spelling DELOS follows the same rules
+        val upper = catalog(string("a", "DELOS Tide"), string("b", "Plain"))
+        assertEquals(emptyList<String>(), validate(upper, "cs", catalog(string("a", "DELOS Tide"), string("b", "x"))))
+        assertTrue(validate(upper, "cs", catalog(string("a", "Delos Tide"), string("b", "x"))).any { "DELOS" in it })
+        assertTrue(validate(upper, "cs", catalog(string("a", "DELOSu Tide"), string("b", "x"))).any { "declined" in it })
+        assertTrue(problemsOfBase(catalog(string("a", "the status is Delos\\'s view"))).any { "declined" in it })
     }
 
     // ---- implementation ----
@@ -204,7 +210,7 @@ class StringResourcesTest {
             val got = placeholders(text)
             if (want.sorted() != got.sorted()) problems += "$label: placeholders $got differ from English $want"
             else if (got.size > 1 && !POSITIONAL_ONLY.containsMatchIn(text.replace("%%", ""))) problems += "$label: placeholders $got"
-            if (english.containsWord("Delos") && !text.containsWord("Delos")) problems += "$label: the English text has Delos, the translation must keep it unchanged"
+            for (brand in BRANDS) if (english.containsWord(brand) && !text.containsWord(brand)) problems += "$label: the English text has $brand, the translation must keep it unchanged"
             problems += delosProblems(label, text, language)
         }
         return problems
@@ -247,8 +253,11 @@ class StringResourcesTest {
         val PLACEHOLDER = Regex("""%(?:(\d+)\$)?([-#+0,(]*\d*(?:\.\d+)?)([a-zA-Z%])""")
         val POSITIONAL_ONLY = Regex("""%\d+\$""")
 
-        /** Delos followed by a Latin letter (case ending) or a possessive 's; hyphens, spaces and CJK particles are fine. */
-        val DECLINED_DELOS = Regex("""Delos(?:['’]s|[A-Za-z\u00C0-\u024F])""")
+        /** The brand as the texts write it: Delos, or DELOS in product names; neither is translated, inflected or recased. */
+        val BRANDS = listOf("Delos", "DELOS")
+
+        /** The brand followed by a Latin letter (case ending) or a possessive 's (also escaped as \'s in the XML); hyphens, spaces and CJK particles are fine. */
+        val DECLINED_DELOS = Regex("""(?:Delos|DELOS)(?:\\?['’][sS]|[A-Za-z\u00C0-\u024F])""")
 
         /** The brand written in another script; extend per language when a translator slips. */
         val TRANSLITERATIONS = mapOf(

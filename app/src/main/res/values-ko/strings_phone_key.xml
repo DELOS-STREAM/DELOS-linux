@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">휴대폰으로 입력 (QR 코드)</string>
+    <string name="phone_key_title">휴대전화에서 SteamGridDB 키 입력</string>
+    <string name="phone_key_note">코드를 스캔하고 휴대전화에서 키를 붙여넣으세요. 두 기기를 같은 신뢰할 수 있는 네트워크에 연결하세요.</string>
+    <string name="phone_key_step_open">휴대전화 카메라로 스캔하거나 다음 주소를 여세요.</string>
+    <string name="phone_key_step_paste">SteamGridDB API 키를 붙여넣고 보내기를 누르세요.</string>
+    <string name="phone_key_step_save">Delos가 키를 확인하고 이 기기에 저장합니다.</string>
+    <string name="phone_key_waiting">휴대전화의 키를 기다리는 중…</string>
+    <string name="phone_key_checking">키를 받았습니다. SteamGridDB에서 확인 중…</string>
+    <string name="phone_key_saved">키를 저장했습니다. SteamGridDB 표지가 활성화되었습니다.</string>
+    <string name="phone_key_rejected">SteamGridDB가 키를 거부했습니다. 확인하고 다시 보내세요.</string>
+    <string name="phone_key_expired">5분이 지나 페이지가 닫혔습니다.</string>
+    <string name="phone_key_no_network">로컬 네트워크가 없습니다. Wi-Fi 또는 이더넷에 연결하세요.</string>
+    <string name="phone_key_countdown">페이지가 %1$d:%2$02d 후에 닫힙니다.</string>
+    <string name="phone_key_renew">새 코드 표시</string>
+    <string name="phone_key_page_title">SteamGridDB 키 붙여넣기</string>
+    <string name="phone_key_page_saved">키 저장됨</string>
+    <string name="phone_key_field">API 키</string>
+    <string name="phone_key_send">보내기</string>
+    <string name="phone_key_page_note">전송 대상: %1$s</string>
+    <string name="phone_key_privacy">키는 암호화되지 않은 HTTP로 전송됩니다. 신뢰할 수 있는 네트워크를 사용하세요.</string>
+    <string name="phone_key_page_saved_action">완료</string>
+    <string name="phone_key_get">키가 없나요? 다음에서 받을 수 있습니다.</string>
+    <string name="phone_key_sending">전송 중…</string>
+    <string name="phone_key_closed">이 링크는 닫혔습니다</string>
+    <string name="phone_key_reopen">TV에서 휴대전화에서 입력을 다시 열고 새 코드를 스캔하세요.</string>
+    <string name="phone_key_scan">QR 코드 스캔</string>
+</resources>

@@ -58,6 +58,8 @@ public class PairingManagerTest {
         when(http.executePairingCommand(anyString(), anyBoolean()))
                 .thenAnswer(call -> host.onPairingCommand(call.getArgument(0)));
         when(http.executePairingChallenge()).thenAnswer(call -> host.onPairChallenge());
+        when(http.extractXmlString(anyString(), anyString(), anyBoolean()))
+                .thenCallRealMethod();
         manager = new PairingManager(http, client);
     }
 

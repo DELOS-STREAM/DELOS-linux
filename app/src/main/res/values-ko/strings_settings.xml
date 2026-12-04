@@ -15,7 +15,7 @@
     <string name="settings_tab_devices">기기</string>
     <string name="settings_tab_devices_description">페어링된 PC와 Delos 시작 시 동작을 설정해요.</string>
     <string name="settings_tab_about">정보</string>
-    <string name="settings_tab_about_description">Delos는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요.</string>
+    <string name="settings_tab_about_description">Delos 는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요.</string>
 
     <string name="settings_option_background_aurora">오로라</string>
     <string name="settings_option_background_tide">조수</string>
@@ -44,12 +44,15 @@
     <string name="settings_option_clock_24">24시간제</string>
 
     <string name="settings_resolution_native">기본 (%1$s)</string>
+    <string name="settings_aspect_native">기기 기본 (%1$s)</string>
+    <string name="settings_aspect_native_plain">기기 기본</string>
     <string name="settings_resolution_native_portrait">기본 세로 (%1$s)</string>
     <string name="settings_resolution_native_fullscreen">기본 전체 화면 (%1$s)</string>
     <string name="settings_resolution_native_fullscreen_portrait">기본 전체 화면 세로 (%1$s)</string>
     <string name="settings_resolution_custom">사용자 지정 (%1$s)</string>
     <string name="settings_fps_native">기본 (%1$d FPS)</string>
     <string name="settings_fps_custom">사용자 지정 (%1$s FPS)</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">사용자 지정</string>
     <string name="settings_layout_number">레이아웃 %1$d</string>
     <string name="settings_choice_unavailable">%1$s (사용할 수 없음)</string>

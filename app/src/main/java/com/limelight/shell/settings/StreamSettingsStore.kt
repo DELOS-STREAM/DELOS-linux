@@ -14,6 +14,9 @@ import kotlin.math.roundToInt
 
 /** Writes the classic keys with their original types into the selected user's preferences. */
 class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: () -> SharedPreferences) {
+    /** The device rules of the screen showing these settings: a new aspect ratio picks a resolution from its list ([write]). */
+    var capabilities: SettingsCapabilities? = null
+
     private val state = MutableStateFlow<Map<String, *>>(emptyMap<String, Any>())
     val values = state.asStateFlow()
     private var observed: SharedPreferences? = null
@@ -66,7 +69,17 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             RumblePreferences.applyFeel(prefs, value as String)
             return
         }
+        if (spec.key == RumblePreferences.INTENSITY) {
+            RumblePreferences.saveIntensity(prefs, (value as Number).toInt())
+            return
+        }
         val editor = prefs.edit().putSetting(spec.key, value)
+        // A new aspect ratio keeps the resolution when it is in the ratio's list, else takes the one of nearest height (AspectRatios)
+        if (spec.key == AspectRatios.KEY) capabilities?.let { caps ->
+            val current = prefs.getString("list_resolution", "1280x720")!!
+            AspectRatios.closest(current, caps.resolutionValues(state.value + (spec.key to value)))
+                ?.takeIf { it != current }?.let { editor.putString("list_resolution", it) }
+        }
         val before = prefs.getString("video_format", "auto")!!
         val format = if (spec.key == "video_format") value as String else before
         fun resolution() = if (spec.key == "list_resolution") value as String else prefs.getString("list_resolution", "1280x720")!!
@@ -127,7 +140,8 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
     fun normalize(res: Resources, caps: SettingsCapabilities) {
         listOf("list_resolution", "list_fps", "video_format").forEach { key ->
             val spec = catalog.all.first { it.key == key }
-            val choices = caps.choices(res, spec, state.value)
+            // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
+            val choices = caps.choices(res, spec, if (key == "list_resolution") state.value + (AspectRatios.KEY to AspectRatios.ALL) else state.value)
             if (choices.isNotEmpty() && choices.none { it.value == value(spec) }) {
                 val fallback = if (key == "list_resolution") choices.lastOrNull { it in spec.choices } ?: choices.first()
                     else choices.firstOrNull { it.value == if (key == "list_fps") "60" else "auto" } ?: choices.first()

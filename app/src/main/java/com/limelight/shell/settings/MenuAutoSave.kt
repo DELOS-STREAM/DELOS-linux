@@ -1,13 +1,45 @@
 package com.limelight.shell.settings
 
-/** The stream menu's settings that are kept for the running game as the user sets them (their last value wins). */
-enum class MenuSavedSetting { UPSCALER, GYRO_SMOOTHING }
+import android.content.Context
+import android.content.SharedPreferences
+import com.limelight.DelosStreamActivity
+import com.limelight.shell.data.ProfileStore
+
+/** The stream menu's settings that are kept as the user sets them (their last value wins). */
+enum class MenuSavedSetting { UPSCALER, GYRO_SMOOTHING, FRAME_GEN }
 
 /**
- * Keeps what the stream menu sets as the game's own per-game overrides: a change only marks the setting, and its
- * live value is written once, [delayMs] after the last change (a slider drag or a held D-pad writes once, when it
- * settles), or at once by [flush] (menu closed, stream ended). Nothing is written without a change, so merely opening
- * the menu writes nothing, and the profile is never touched: [write] receives keys of [GameSettingsStore.KEYS] only.
+ * Where the stream menu keeps a change (owner, 2026-11-29, variant A): the stream menu tunes the running game, so every
+ * per-game key it changes is written as this game's override and shows as custom in the game's settings; the profile
+ * (main Settings) is left as it was. A key that is not per-game (app-wide) and a stream without its launch identity
+ * (no [GameSettingsStore]) write the profile.
+ */
+object MenuSaveRule {
+    /** Writes each of [values] where the rule says, in at most one write per store. */
+    @JvmStatic fun save(profile: SharedPreferences, game: GameSettingsStore?, values: Map<String, Any>) {
+        val own = if (game == null) emptyMap() else values.filterKeys { it in GameSettingsStore.KEYS }
+        if (own.isNotEmpty()) game?.save(own)
+        val rest = values - own.keys
+        if (rest.isNotEmpty()) profile.edit().apply { rest.forEach { (key, value) -> putSetting(key, value) } }.apply()
+    }
+
+    /**
+     * The preferences a change of [key] goes to, for writers that save several keys in one edit (a rumble preset). [key] is a
+     * stored key or a row: a row is resolved to its stored keys (Rumble feel to the rumble preset keys), so it goes where they go.
+     */
+    @JvmStatic fun target(profile: SharedPreferences, game: GameSettingsStore?, key: String): SharedPreferences =
+        if (game != null && GameSettingsStore.storedKeys(key).all { it in GameSettingsStore.KEYS }) game.preferences else profile
+
+    /** [save] for the running stream [context] (the stream Activity): its user's profile and its game's store. */
+    @JvmStatic fun save(context: Context, values: Map<String, Any>) =
+        save(ProfileStore.currentSettings(context), (context as? DelosStreamActivity)?.let(GameSettingsStore::forLaunch), values)
+}
+
+/**
+ * Keeps what the stream menu sets: a change only marks the setting, and its live value is written once, [delayMs]
+ * after the last change (a slider drag or a held D-pad writes once, when it settles), or at once by [flush] (menu
+ * closed, stream ended). Nothing is written without a change, so merely opening the menu writes nothing. [write]
+ * decides where the values go ([MenuSaveRule] on a PC, the PlayStation settings on a console).
  * Time comes from [clock] so the logic is testable; the host calls [tick] when [nextDelay] has passed.
  */
 class MenuAutoSave(

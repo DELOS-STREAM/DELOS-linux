@@ -29,17 +29,17 @@ class GameSettingsLabelTest {
     }
 
     @Test fun tabBadgesCountOnlyThatTabsOverrides() {
-        val custom = setOf("list_resolution", "video_format", "checkbox_enable_hdr")
+        val custom = setOf("list_resolution", "video_format", "checkbox_full_range", "list_audio_config", "mouse_mode_list", "seekbar_gyro_smoothing")
         assertEquals(2, customCount(custom, GameSettingsStore.STREAM_KEYS))
         assertEquals(1, customCount(custom, GameSettingsStore.DISPLAY_KEYS))
         assertEquals(0, customCount(emptySet(), GameSettingsStore.STREAM_KEYS))
-        assertEquals(custom.size, customCount(custom, GameSettingsStore.STREAM_KEYS) + customCount(custom, GameSettingsStore.DISPLAY_KEYS))
+        assertEquals(listOf(2, 1, 1, 2), customCounts(custom))
+        assertEquals(custom.size, customCounts(custom).sum())
     }
 
     @Test fun summaryNamesTheTabsOrExplainsHowASettingBecomesCustom() {
-        assertEquals("2 on Stream · 1 on Display", customSummary(res, 2, 1))
-        assertEquals("0 on Stream · 3 on Display", customSummary(res, 0, 3))
-        assertEquals("Change a row and it becomes custom for this app.", customSummary(res, 0, 0))
+        assertEquals("2 on Stream · 1 on Display · 0 on Audio · 4 on Controls", customSummary(res, listOf(2, 1, 0, 4)))
+        assertEquals("Change a row and it becomes custom for this app.", customSummary(res, listOf(0, 0, 0, 0)))
     }
 
     @Test fun profileValueIsShownLikeTheRowShowsIt() {
@@ -56,7 +56,7 @@ class GameSettingsLabelTest {
     // ---- Where the focused value comes from: one source for the panel and the companion screen ----
 
     @Test fun aCustomRowSaysWhatTheProfileHasAndKeepsTheValueApartForBold() {
-        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = true, touch = false, currentLabel = "1080p", profileLabel = "720p", streamCustom = 1, displayCustom = 0)
+        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = true, touch = false, currentLabel = "1080p", profileLabel = "720p", tabCustom = listOf(1, 0, 0, 0))
         assertEquals(true, source.custom)
         assertEquals("Custom for this app", source.title)
         assertEquals("720p", source.strong)
@@ -65,26 +65,26 @@ class GameSettingsLabelTest {
     }
 
     @Test fun theTouchSentenceHasNoButtonName() {
-        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = true, touch = true, currentLabel = "1080p", profileLabel = "720p", streamCustom = 1, displayCustom = 0)
+        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = true, touch = true, currentLabel = "1080p", profileLabel = "720p", tabCustom = listOf(1, 0, 0, 0))
         assertEquals("720p", source.strong)
         assertEquals(false, source.after.contains("X"))
     }
 
     @Test fun aPlainRowFollowsTheProfileAndShowsTheCurrentValue() {
-        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = false, touch = false, currentLabel = "720p", profileLabel = "720p", streamCustom = 0, displayCustom = 0)
+        val source = gameSettingsSource(res, spec(SettingKind.CHOICE), isCustom = false, touch = false, currentLabel = "720p", profileLabel = "720p", tabCustom = listOf(0, 0, 0, 0))
         assertEquals(false, source.custom)
         assertEquals("From profile", source.title)
         assertEquals("720p", source.strong)
     }
 
     @Test fun withNothingFocusedTheSourceSumsUpTheCustomSettings() {
-        val none = gameSettingsSource(res, null, isCustom = false, touch = false, currentLabel = null, profileLabel = null, streamCustom = 0, displayCustom = 0)
+        val none = gameSettingsSource(res, null, isCustom = false, touch = false, currentLabel = null, profileLabel = null, tabCustom = listOf(0, 0, 0, 0))
         assertEquals(false, none.custom)
         assertEquals("Follows your profile", none.title)
         assertEquals("", none.strong)
-        val some = gameSettingsSource(res, null, isCustom = false, touch = false, currentLabel = null, profileLabel = null, streamCustom = 2, displayCustom = 1)
+        val some = gameSettingsSource(res, null, isCustom = false, touch = false, currentLabel = null, profileLabel = null, tabCustom = listOf(2, 1, 0, 1))
         assertEquals(true, some.custom)
-        assertEquals("3 custom settings", some.title)
-        assertEquals("2 on Stream \u00b7 1 on Display", some.before)
+        assertEquals("4 custom settings", some.title)
+        assertEquals("2 on Stream \u00b7 1 on Display \u00b7 0 on Audio \u00b7 1 on Controls", some.before)
     }
 }

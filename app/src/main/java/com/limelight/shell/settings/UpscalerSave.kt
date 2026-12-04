@@ -4,12 +4,12 @@ import com.limelight.preferences.UpscalerMode
 
 /**
  * The upscaler's settings. They follow the upscaler's availability (OpenGL ES 3.1 for MediaCodec codecs,
- * or PyroWave's own Vulkan decoder), and the stream menu keeps exactly these for the running game as they are changed (MenuAutoSave).
+ * or PyroWave's own Vulkan decoder), and the stream menu keeps exactly these as they are changed (MenuAutoSave, MenuSaveRule).
  */
 val UPSCALER_KEYS = listOf("checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level")
 
 /**
- * The per-game overrides that save the live upscaler state: [enabled], the [mode] the stream menu shows
+ * The settings that save the live upscaler state: [enabled], the [mode] the stream menu shows
  * (its position in [UpscalerMode]: 0 = SGSR 1 (Normal), 1 = High Quality, 2 = SGSR2-DV, 3 = Video Quality,
  * 4 = Sharpen only), the [sharpness] in percent and the supersampling [level]. Values outside the supported
  * ranges are clamped, so what is stored is always something a later launch reads back unchanged.
@@ -21,5 +21,8 @@ fun upscalerSaveValues(enabled: Boolean, mode: Int, sharpness: Int, level: Int):
     "list_sgsr_supersampling_level" to if (level >= 2) "2" else "1",
 )
 
-/** The per-game override that keeps the live gyro smoothing strength (kept by the stream menu): only this key, clamped to 0..100. */
+/** The setting that keeps the live gyro smoothing strength (kept by the stream menu): only this key, clamped to 0..100. */
 fun gyroSmoothingSaveValues(percent: Int): Map<String, Any> = mapOf("seekbar_gyro_smoothing" to percent.coerceIn(0, 100))
+
+/** The stored frame generation setting for a live [multiplier] (kept by the stream menu): "1" is off, "2" to "4" the multiplier. */
+fun frameGenSaveValues(multiplier: Int): Map<String, Any> = mapOf("list_frame_generation" to (if (multiplier in 2..4) multiplier else 1).toString())

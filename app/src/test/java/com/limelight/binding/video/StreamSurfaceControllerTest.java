@@ -387,4 +387,55 @@ public class StreamSurfaceControllerTest {
         order.verify(decoder).setLaunchArrivalProgress(1f);
         order.verify(decoder).setLaunchArrivalProgress(-1f);
     }
+
+    // --- Initial surface setup ---
+
+    private static android.widget.FrameLayout layoutWith(SurfaceView surface) {
+        android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(context);
+        android.widget.FrameLayout nested = new android.widget.FrameLayout(context);
+        nested.addView(new android.view.View(context));
+        root.addView(new android.view.View(context));
+        root.addView(nested);
+        if (surface != null) nested.addView(surface);
+        return root;
+    }
+
+    @Test
+    public void theNestedStreamSurfaceGetsTheStreamSizeAndStaysUnderTheUi() {
+        controller.configureStreamSurface(layoutWith(view));
+        verify(holder).setFixedSize(1280, 720);
+        verify(view).setZOrderOnTop(false);
+        verify(view).setZOrderMediaOverlay(false);
+    }
+
+    @Test
+    public void anSdrScalingUpscalerStartsTheSurfaceLayoutSized() {
+        prefs.sgsrEnabled = true;
+        controller.configureStreamSurface(view);
+        verify(holder).setSizeFromLayout();
+        verify(holder, never()).setFixedSize(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    public void aLayoutWithoutSurfaceOrAFailingHolderStillCompletes() {
+        controller.configureStreamSurface(layoutWith(null));
+        when(view.getHolder()).thenThrow(new IllegalStateException("gone"));
+        controller.configureStreamSurface(view);
+        verify(view).setZOrderOnTop(false);
+    }
+
+    @Test
+    public void frameGenerationNeedsADecoder() {
+        StreamSurfaceController early = new StreamSurfaceController(Runnable::run, prefs, host);
+        assertFalse(early.isFrameGenAvailable());
+        assertEquals(1, early.getFrameGenMultiplier());
+        early.setFrameGenMultiplier(2);
+        when(decoder.isFrameGenAvailable()).thenReturn(true);
+        when(decoder.getFrameGenMultiplier()).thenReturn(3);
+        assertTrue(controller.isFrameGenAvailable());
+        assertEquals(3, controller.getFrameGenMultiplier());
+        controller.setFrameGenMultiplier(2);
+        verify(decoder).setFrameGenMultiplier(2);
+    }
 }

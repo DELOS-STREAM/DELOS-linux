@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Entrada</string>
+    <string name="stream_menu_section_controller">Mando</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Consola</string>
     <string name="stream_menu_hint_select">Seleccionar</string>
     <string name="stream_menu_hint_back">Atrás</string>
 
@@ -66,7 +70,6 @@
     <string name="stream_menu_button_home">Inicio</string>
 
     <string name="stream_menu_mouse_applies_saved">Se aplica ahora y se guarda.</string>
-    <string name="stream_menu_mouse_applies_stream">Se aplica ahora; solo en este stream.</string>
 
     <string name="stream_menu_bitrate_fill">Rellenar</string>
     <string name="stream_menu_bitrate_applying">Aplicando…</string>
@@ -160,7 +163,7 @@
     <string name="stream_result_start_title">No se pudo iniciar el stream</string>
     <string name="stream_result_lost_title">Conexión perdida</string>
     <string name="stream_result_closed_title">El PC ha cerrado el stream</string>
-    <string name="stream_result_host_closed">El PC ha terminado el stream</string>
+    <string name="stream_result_host_closed">%1$s ha terminado el stream</string>
     <string name="stream_result_blocked_hint">La conexión de red actual de tu dispositivo está bloqueando Delos. Puede que el streaming por Internet no funcione mientras estés conectado a esta red.</string>
     <string name="stream_result_ports_hint">Revisa tu firewall y las reglas de reenvío de puertos para los puertos:</string>
     <string name="stream_result_failed_stage">Error al iniciar %1$s (error %2$d)</string>
@@ -188,4 +191,6 @@
     <string name="stream_result_offline_details">El equipo está sin conexión</string>
     <string name="stream_result_unpaired">%1$s no está emparejado con este dispositivo.</string>
     <string name="stream_result_unpaired_details">PC sin emparejar</string>
+    <string name="stream_menu_screenshot">Captura de pantalla</string>
+    <string name="stream_menu_screenshot_saved">Guardada</string>
 </resources>

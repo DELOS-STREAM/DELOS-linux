@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">待機中にセカンド画面を暗くする</string>
-    <string name="settings_native_companion_dim_description">タッチすると、ボタンを押さずに復帰します。</string>
-    <string name="settings_native_help_companion_dim_on">下の時間が経つと暗くなります。</string>
-    <string name="settings_native_help_companion_dim_off">明るいままだと焼き付きの恐れがあります。</string>
+    <string name="settings_native_companion_dim_description">操作がない状態が一定時間続くと、コンパニオン画面の明るさを下げます。タッチすると、下にあるボタンを作動させずに明るさが戻ります。静止画像が長時間表示されるのを抑えるために使用します。</string>
+    <string name="settings_native_help_companion_dim_on">下で設定したアイドル時間が経過すると、コンパニオン画面を暗くして静止画像の表示を減らします。最初のタッチではコントロールを作動させずに明るさが戻ります。表示時間は減らせますが、焼き付きを完全に防げるわけではありません。</string>
+    <string name="settings_native_help_companion_dim_off">使用していないときもコンパニオン画面を通常の明るさのままにします。情報を表示し続ける必要がある場合に選択してください。静止画像を長時間表示すると、焼き付きやすい画面では焼き付きが発生することがあります。</string>
     <string name="settings_native_companion_dim_minutes_title">暗くするまで</string>
-    <string name="settings_native_companion_dim_minutes_description">暗くなるまでの待機時間です。</string>
+    <string name="settings_native_companion_dim_minutes_description">操作がない状態が何分続いたらコンパニオン画面を暗くするかを設定します。時間を短くすると、静止画像の表示をより早く減らせます。アイドル時の減光がオフの場合、この設定は無効です。</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="other">%1$d分</item>
     </plurals>

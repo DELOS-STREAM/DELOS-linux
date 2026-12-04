@@ -86,12 +86,13 @@ internal fun contentKind(screen: Screen): ContentKind = when (screen) {
     Screen.Start, Screen.Devices -> ContentKind.PC
     is Screen.PairPc -> ContentKind.PAIR_HOST
     is Screen.Pin -> ContentKind.PIN
-    Screen.Settings, is Screen.GameSettings, Screen.DebugInfo -> ContentKind.HELP
+    Screen.Settings, is Screen.GameSettings, Screen.DebugInfo, Screen.PsSettings -> ContentKind.HELP
+    Screen.PhoneKey -> ContentKind.FALLBACK
     is Screen.Artwork -> ContentKind.ARTWORK
     Screen.Profile -> ContentKind.PROFILE
     is Screen.CreateProfile -> ContentKind.CREATE_PROFILE
     is Screen.Boot -> ContentKind.BOOT
-    Screen.SettingsSearch, Screen.OscPreview -> ContentKind.FALLBACK
+    Screen.SettingsSearch, Screen.OscPreview, is Screen.PairPs, is Screen.Tutorial -> ContentKind.FALLBACK
 }
 
 /** The title of a screen for the fallback page (the name of the screen on the main panel). */
@@ -101,16 +102,20 @@ internal fun screenTitle(screen: Screen): Int = when (screen) {
     Screen.Start -> R.string.companion_screen_start
     Screen.Devices -> R.string.devices_title
     is Screen.PairPc -> R.string.pairing_pc_title
+    is Screen.PairPs -> R.string.ps_pair_new
+    Screen.PsSettings -> R.string.ps_settings_title
     is Screen.Pin -> R.string.companion_screen_pairing
     Screen.Settings -> R.string.companion_screen_settings
     Screen.SettingsSearch -> R.string.companion_screen_settings_search
     is Screen.GameSettings -> R.string.companion_screen_game_settings
     Screen.DebugInfo -> R.string.companion_screen_debug
+    Screen.PhoneKey -> R.string.phone_key_title
     Screen.OscPreview -> R.string.companion_screen_osc
     is Screen.Artwork -> R.string.companion_screen_artwork
     Screen.Profile -> R.string.companion_screen_profile
     is Screen.CreateProfile -> R.string.companion_screen_create_profile
     is Screen.Boot -> R.string.companion_screen_boot
+    is Screen.Tutorial -> R.string.settings_native_welcome_title
 }
 
 /** The one-line purpose of a screen for the fallback page. */
@@ -120,14 +125,18 @@ internal fun screenPurpose(screen: Screen): Int = when (screen) {
     Screen.Start -> R.string.companion_purpose_start
     Screen.Devices -> R.string.companion_purpose_devices
     is Screen.PairPc -> R.string.companion_purpose_pair_pc
+    is Screen.PairPs -> R.string.ps_find_found
+    Screen.PsSettings -> R.string.ps_settings_purpose
     is Screen.Pin -> R.string.companion_purpose_pin
     Screen.Settings -> R.string.companion_purpose_settings
     Screen.SettingsSearch -> R.string.companion_purpose_settings_search
     is Screen.GameSettings -> R.string.companion_purpose_game_settings
     Screen.DebugInfo -> R.string.companion_purpose_debug
+    Screen.PhoneKey -> R.string.phone_key_note
     Screen.OscPreview -> R.string.companion_purpose_osc
     is Screen.Artwork -> R.string.companion_purpose_artwork
     Screen.Profile -> R.string.companion_purpose_profile
     is Screen.CreateProfile -> R.string.companion_purpose_create_profile
     is Screen.Boot -> R.string.companion_purpose_boot
+    is Screen.Tutorial -> R.string.settings_native_welcome_description
 }

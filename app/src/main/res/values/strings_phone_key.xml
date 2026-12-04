@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Use your phone (QR code)</string>
+    <string name="phone_key_title">SteamGridDB key from your phone</string>
+    <string name="phone_key_note">Scan the code and paste the key on your phone. Use a trusted network shared by both devices.</string>
+    <string name="phone_key_step_open">Scan with your phone camera or open this address:</string>
+    <string name="phone_key_step_paste">Paste your SteamGridDB API key and tap Send.</string>
+    <string name="phone_key_step_save">Delos checks the key and saves it here.</string>
+    <string name="phone_key_waiting">Waiting for the key from your phone…</string>
+    <string name="phone_key_checking">Key received. Checking it with SteamGridDB…</string>
+    <string name="phone_key_saved">Key saved. Covers from SteamGridDB are on.</string>
+    <string name="phone_key_rejected">SteamGridDB did not accept the key. Check it and send it again.</string>
+    <string name="phone_key_expired">The page closed after five minutes.</string>
+    <string name="phone_key_no_network">No local network. Connect to Wi-Fi or Ethernet.</string>
+    <string name="phone_key_countdown">The page closes in %1$d:%2$02d</string>
+    <string name="phone_key_renew">Show a new code</string>
+    <string name="phone_key_page_title">Paste your SteamGridDB key</string>
+    <string name="phone_key_page_saved">Key saved</string>
+    <string name="phone_key_field">API key</string>
+    <string name="phone_key_send">Send</string>
+    <string name="phone_key_page_note">Sending to %1$s</string>
+    <string name="phone_key_privacy">The key travels over unencrypted HTTP. Use a trusted network.</string>
+    <string name="phone_key_page_saved_action">Done</string>
+    <string name="phone_key_get">No key yet? Get it at</string>
+    <string name="phone_key_sending">Sending…</string>
+    <string name="phone_key_closed">This link has closed</string>
+    <string name="phone_key_reopen">Open Enter from phone on your TV again and scan the new code.</string>
+    <string name="phone_key_scan">Scan QR code</string>
+</resources>

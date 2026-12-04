@@ -129,15 +129,15 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
                 Eyebrow(texts.eyebrowTime, colors.accent, shadow = null)
-                Row(Modifier.height((VALUE_LINE * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
-                    BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 30, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false)
-                    BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 20, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false)
+                Row(Modifier.height((StatLines.value * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
+                    BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 30, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
+                    BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 20, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
                 }
             }
             StatDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
                 Eyebrow(texts.eyebrowLast, colors.text3, shadow = null)
-                Box(Modifier.height((VALUE_LINE * scale).px), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.height((StatLines.value * scale).px), contentAlignment = Alignment.CenterStart) {
                     BasicText(
                         texts.last, style = valueStyle(colors.text2, 23, FontWeight.SemiBold, shadow = null),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -175,7 +175,7 @@ private fun PcLine(pc: SidePc?) {
 @Composable
 private fun SidePcDot(state: SidePcState) {
     val colors = LocalDelosColors.current
-    val moving = !LocalReducedMotion.current && (state == SidePcState.STREAMING || state == SidePcState.CONNECTING)
+    val moving = com.limelight.shell.ui.LocalAmbientMotion.current && (state == SidePcState.STREAMING || state == SidePcState.CONNECTING)
     val beat = if (moving) {
         val transition = rememberInfiniteTransition(label = "sidePcDot")
         val half = if (state == SidePcState.STREAMING) 800 else 500

@@ -85,6 +85,15 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
         LaunchedEffect(p.id) { runCatching { trap.requestFocus() } }
         val cancel by rememberUpdatedState(onCancel)
         val canCancel = p.cancellable && onCancel != null
+        // A TV shows its one loader (TvLoader) instead of the orb, the rings and the burst (owner, 2026-11-30; docs/gui/PERFORMANCE.md)
+        if (rememberTv()) {
+            TvLoader(
+                p.icon, p.label, p.sub, detail = null, reducedMotion = reducedMotion,
+                modifier = Modifier.focusRequester(trap).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.ButtonB }.consumeAllTouches(),
+                onCancel = if (canCancel) { { cancel?.invoke() } } else null,
+            )
+            return@AnimatedVisibility
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -153,6 +162,9 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                     scaleX = coreScale
                     scaleY = coreScale
                     alpha = coreAlpha
+                    // Fading through an offscreen layer would cut the orb's glow, which reaches 80 dp past the column,
+                    // at the layer's square bounds during the burst; modulating each draw's alpha keeps it round
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

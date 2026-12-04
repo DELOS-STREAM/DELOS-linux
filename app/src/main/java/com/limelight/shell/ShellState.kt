@@ -35,8 +35,10 @@ sealed interface Screen {
     /** The left menu button opens the side menu on the main screens and the start screen, not during the first launch. */
     val sideMenu: Boolean get() = main || this == Start
 
+    /** The dashboard of the connected PC; back goes to the start screen (the PC / PlayStation choice). */
     data object Home : Screen {
         override val main get() = true
+        override val back: Screen get() = Start
     }
 
     data object Settings : Screen {
@@ -64,11 +66,27 @@ sealed interface Screen {
     /** First launch: the logo and "Get started" (also replayed from the settings, then B returns there). */
     data class Boot(override val back: Screen? = null) : Screen
 
+    /** Guided practice after profile creation; replay returns to About without pairing. */
+    data class Tutorial(override val back: Screen?, val replay: Boolean) : Screen
+
     /** Creating a profile, or choosing another avatar for the current one ([editing]). */
     data class CreateProfile(val editing: Boolean, override val back: Screen?) : Screen
 
     /** The PCs to pair: discovered ones, an address to enter, searching again. */
     data class PairPc(override val back: Screen?) : Screen
+
+    /** Pairing a PlayStation, one step per screen (prototype F; issue #25). */
+    data class PairPs(val step: com.limelight.shell.ps.PsPairStep, override val back: Screen?) : Screen
+
+    /** The PlayStation stream settings, separate from the PC settings (the button under the consoles on the start screen). */
+    data object PsSettings : Screen {
+        override val back: Screen get() = Start
+    }
+
+    /** One-time local SteamGridDB key entry (Settings → Covers). */
+    data object PhoneKey : Screen {
+        override val back: Screen get() = Settings
+    }
 
     /** Debug info: the device, a vibration test and the connected controllers (Settings → About). */
     data object DebugInfo : Screen {
@@ -166,8 +184,13 @@ data class DialogSpec(
     val note: String,
     val fields: List<DialogField>,
     val confirm: String,
+    /** Another way to fill the fields, offered under the buttons (e.g. the SteamGridDB key from a phone); closes the dialog first. */
+    val alternative: DialogAlternative? = null,
     val onConfirm: (List<String>) -> Boolean,
 )
+
+/** [DialogSpec.alternative]: a glyph, a label and what it opens. */
+data class DialogAlternative(val icon: String, val label: String, val open: () -> Unit)
 
 /**
  * The portal into a PC (`#portal`): pulses around an orb with the PC, then a burst into home. [arriving]:
@@ -415,7 +438,18 @@ class ShellState(initial: Screen) {
     /** The row to focus again once the popup has closed. */
     fun takePickerReturn(): FocusRequester? = pickerReturn.also { pickerReturn = null }
 
+    /**
+     * Settings were opened from the start screen (its side menu), so Back returns there, to the PC or PlayStation side it showed,
+     * not to a PC's dashboard (owner, 2026-11-28: from the PlayStation side Back landed on a dashboard in PlayStation colours).
+     * Kept while Settings' own pages (search, debug info) come and go; opening Settings from a dashboard screen clears it.
+     */
+    private var settingsFromStart = false
+
     fun navigate(to: Screen) {
+        if (to == Screen.Settings) {
+            if (screen == Screen.Start) settingsFromStart = true
+            else if (screen.main) settingsFromStart = false
+        }
         layer = null
         picker = null
         pickerReturn = null
@@ -436,7 +470,7 @@ class ShellState(initial: Screen) {
             else closeLayer()
             return true
         }
-        val to = screen.back ?: return false
+        val to = (if (screen == Screen.Settings && settingsFromStart) Screen.Start else screen.back) ?: return false
         navigate(to)
         return true
     }
@@ -465,6 +499,9 @@ class ShellState(initial: Screen) {
     /** The element to focus again once the closed layer has left the composition. */
     fun takeReturnFocus(): FocusRequester? = returnFocus.also { returnFocus = null }
 
+    /** Told the kind of every toast shown (the shell plays its sound); the stream window's toasts stay silent over the game. */
+    var onToast: ((ToastKind) -> Unit)? = null
+
     /**
      * A toast with an [action] keeps its existing Undo window unless a duration is supplied. Its [kind] is the caller's, else it is
      * read from the [icon] (`toastKindFor`); information by default.
@@ -479,6 +516,7 @@ class ShellState(initial: Screen) {
         val shown = toastKindFor(kind, icon, action != null)
         DiagLog.logToast(shown, text)
         toast = Toast(text, icon, ++toastCounter, action, durationMs, shown)
+        onToast?.invoke(shown)
     }
 
     fun hideToast(id: Int) {

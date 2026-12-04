@@ -52,4 +52,52 @@ class StreamMenuSwipeTest {
         assertFalse(StreamMenuSwipe.opens(100f, 1000f, 300f, 1000f - 200f, 1080))
         assertTrue(StreamMenuSwipe.opens(100f, 1000f, 150f, 1000f - 200f, 1080))
     }
+
+    @Test fun bottomBandTapsAndHoldsReachTheGame() {
+        val gesture = StreamMenuSwipeGesture()
+        val zone = StreamMenuSwipe.zone(1080, 0, 24)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.down(zone, 500f, 1000f))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(500f, 1000f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+    }
+
+    @Test fun nonMenuDragsReachTheGame() {
+        val gesture = StreamMenuSwipeGesture()
+        gesture.down(StreamMenuSwipe.zone(1080, 0, 24), 500f, 1000f)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(800f, 850f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(800f, 1020f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+    }
+
+    @Test fun onlyARecognizedSwipeCancelsTheGameAndTakesTheRemainingGesture() {
+        val gesture = StreamMenuSwipeGesture()
+        val zone = StreamMenuSwipe.zone(1080, 0, 24)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.down(zone, 500f, 1000f))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(500f, 900f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Capture, gesture.move(500f, 870f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Consume, gesture.move(500f, 800f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Consume, gesture.additionalPointer())
+        assertEquals(StreamMenuSwipeGesture.Decision.Consume, gesture.end())
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.down(zone, 500f, 1000f))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+    }
+
+    @Test fun multipleFingersAndTouchesOutsideTheBandNeverBecomeMenuSwipes() {
+        val gesture = StreamMenuSwipeGesture()
+        val zone = StreamMenuSwipe.zone(1080, 0, 24)
+        gesture.down(zone, 500f, 1000f)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.additionalPointer())
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(500f, 500f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+        gesture.down(zone, 500f, 800f)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(500f, 500f, 1080))
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+    }
+
+    @Test fun cancellationClearsAPendingSwipe() {
+        val gesture = StreamMenuSwipeGesture()
+        gesture.down(StreamMenuSwipe.zone(1080, 0, 24), 500f, 1000f)
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.end())
+        assertEquals(StreamMenuSwipeGesture.Decision.Pass, gesture.move(500f, 500f, 1080))
+    }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Ввести з телефона (QR-код)</string>
+    <string name="phone_key_title">Ключ SteamGridDB з телефона</string>
+    <string name="phone_key_note">Відскануйте код і вставте ключ на телефоні. Підключіть обидва пристрої до однієї довіреної мережі.</string>
+    <string name="phone_key_step_open">Відскануйте код камерою телефона або відкрийте адресу:</string>
+    <string name="phone_key_step_paste">Вставте ключ API SteamGridDB і натисніть «Надіслати».</string>
+    <string name="phone_key_step_save">Delos перевірить і збереже ключ тут.</string>
+    <string name="phone_key_waiting">Очікуємо на ключ із телефона…</string>
+    <string name="phone_key_checking">Ключ отримано. Перевіряємо у SteamGridDB…</string>
+    <string name="phone_key_saved">Ключ збережено. Обкладинки SteamGridDB увімкнено.</string>
+    <string name="phone_key_rejected">SteamGridDB не прийняв ключ. Перевірте його й надішліть знову.</string>
+    <string name="phone_key_expired">Сторінка закрилася через п’ять хвилин.</string>
+    <string name="phone_key_no_network">Немає локальної мережі. Підключіться до Wi-Fi або Ethernet.</string>
+    <string name="phone_key_countdown">Сторінка закриється за %1$d:%2$02d</string>
+    <string name="phone_key_renew">Показати новий код</string>
+    <string name="phone_key_page_title">Вставте ключ SteamGridDB</string>
+    <string name="phone_key_page_saved">Ключ збережено</string>
+    <string name="phone_key_field">Ключ API</string>
+    <string name="phone_key_send">Надіслати</string>
+    <string name="phone_key_page_note">Надсилання на %1$s</string>
+    <string name="phone_key_privacy">Ключ передається через незашифрований HTTP. Використовуйте довірену мережу.</string>
+    <string name="phone_key_page_saved_action">Готово</string>
+    <string name="phone_key_get">Ще немає ключа? Отримайте його на</string>
+    <string name="phone_key_sending">Надсилаємо…</string>
+    <string name="phone_key_closed">Це посилання закрите</string>
+    <string name="phone_key_reopen">Знову відкрийте Ввести з телефона на телевізорі й відскануйте новий код.</string>
+    <string name="phone_key_scan">Сканувати QR-код</string>
+</resources>

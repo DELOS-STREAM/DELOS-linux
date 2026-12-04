@@ -29,9 +29,9 @@ import kotlin.math.roundToInt
 @Immutable
 data class BatteryStatus(val level: Float, val charging: Boolean)
 
-/** Wi-Fi: [level] 0–4 signal bars, null when there is no Wi-Fi connection. */
+/** Network of the status bar: Wi-Fi [level] 0–4 signal bars, null without Wi-Fi; [ethernet] when the default network is a cable (a TV box, #156). */
 @Immutable
-data class WifiStatus(val level: Int?)
+data class WifiStatus(val level: Int?, val ethernet: Boolean = false)
 
 /** Battery level and charging state, from the sticky battery broadcast. */
 @Composable
@@ -41,6 +41,8 @@ fun rememberBatteryStatus(): State<BatteryStatus?> {
     DisposableEffect(context) {
         fun update(intent: Intent?) {
             intent ?: return
+            // A TV or a TV box has no battery (EXTRA_PRESENT false, level 0): no battery indicator at all
+            if (!intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) { state.value = null; return }
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
             if (level < 0 || scale <= 0) return
@@ -69,7 +71,8 @@ fun rememberWifiStatus(): State<WifiStatus> {
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                state.value = WifiStatus(if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) bars(wifi, caps.signalStrength) else null)
+                state.value = networkStatus(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) { bars(wifi, caps.signalStrength) }
             }
 
             override fun onLost(network: Network) {
@@ -80,6 +83,13 @@ fun rememberWifiStatus(): State<WifiStatus> {
         onDispose { connectivity?.unregisterNetworkCallback(callback) }
     }
     return state
+}
+
+/** The status bar's network: Wi-Fi with its [bars] first (a device on both shows the Wi-Fi it streams over), else Ethernet, else none. */
+internal fun networkStatus(wifi: Boolean, ethernet: Boolean, bars: () -> Int): WifiStatus = when {
+    wifi -> WifiStatus(bars())
+    ethernet -> WifiStatus(null, ethernet = true)
+    else -> WifiStatus(null)
 }
 
 /** RSSI → 0–4 bars (4 = full). */

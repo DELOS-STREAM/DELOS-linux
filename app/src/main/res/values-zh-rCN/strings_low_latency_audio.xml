@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">低延迟音频</string>
+    <string name="help_checkbox_low_latency_audio">如果通过 HDMI 连接的电视盒上立体声音频落后于画面，请开启此选项。使用时请关闭系统均衡器。常规播放时请关闭此选项；5.1 和 7.1 始终使用常规播放方式。</string>
+</resources>

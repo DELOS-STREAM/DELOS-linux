@@ -2,9 +2,9 @@
 <resources>
     <string name="home_loading">PCを検索中…</string>
     <string name="home_no_pc_title">ペアリング済みのPCがありません</string>
-    <string name="home_no_pc_note">今のところ、PCのペアリングはクラシック版 Delosアプリで行ってください。\n新しいUIでのペアリングはステップ6.6で対応します。</string>
+    <string name="home_no_pc_note">「デバイス」画面でPCをペアリングしてください。</string>
     <string name="home_offline_title">%1$sはオフラインです</string>
-    <string name="home_offline_note">PCを起動するか、クラシック版 Delosアプリから起動してください。\nここからの起動はステップ6.6で対応します。</string>
+    <string name="home_offline_note">PCを起動するか、「デバイス」画面のPCのメニューから起動してください。</string>
     <string name="home_empty_title">%1$sにアプリがありません</string>
     <string name="home_empty_note">VibepolloのWeb UIでアプリを追加すると、ここに自動で表示されます。</string>
     <string name="home_hidden_toast">%1$sを非表示にしました · サイドメニューで非表示のアプリを表示できます</string>
@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">仮想ディスプレイ</string>
 
     <string name="home_quit_done">%1$sを終了しました</string>
-    <string name="home_quit_starting">Delosはまだ%1$sに接続中です</string>
+    <string name="home_quit_starting">Delos はまだ%1$sに接続中です</string>
     <string name="home_quit_failed">%1$sを終了できませんでした</string>
     <string name="home_quit_other_device">別のデバイスが%1$sを開始しました。そのデバイスかPCで終了してください</string>
 </resources>

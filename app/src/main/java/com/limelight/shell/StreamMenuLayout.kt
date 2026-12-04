@@ -23,24 +23,33 @@ internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UP
 
 /**
  * What the popover above the dock shows; [MAIN] is no popover (the dock alone).
- * [RUMBLE] is the live rumble feel selection, opened from the More page.
+ * Categories open from More; their nested controls reuse the same page navigation.
  */
-internal enum class MenuPage { MAIN, MORE, KEYS, COMMANDS, BRIGHTNESS, BITRATE, UPSCALER, MOUSE, RUMBLE }
+internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, PC, CONSOLE, KEYS, COMMANDS, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
 
-/** The page B goes back to: the dock for the pages of a tile, More for the pages that More opens. */
+/** B returns to the immediate parent: dock, More category list, or category controls. */
 internal fun MenuPage.parent(): MenuPage? = when (this) {
     MenuPage.MAIN -> null
-    MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> MenuPage.MORE
+    MenuPage.KEYS, MenuPage.MOUSE -> MenuPage.INPUT
+    MenuPage.COMMANDS -> MenuPage.PC
+    MenuPage.RUMBLE -> MenuPage.CONTROLLER
+    MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE -> MenuPage.MORE
     else -> MenuPage.MAIN
 }
 
-/** The tile that opens this page, directly or through More. */
+/**
+ * The tile that opens this page, directly or through More. The Bitrate slot holds the Upscaler and the Upscaler slot Frame
+ * generation; the Brightness slot holds the Bitrate on a PC (brightness is a More row there) and stays Brightness on a console
+ * stream, which keeps its bitrate for the session (owner, 2026-11-22). The dock keeps its nine tiles.
+ */
 internal fun MenuPage.barItem(): BarItem? = when (this) {
     MenuPage.MAIN -> null
-    MenuPage.MORE, MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
+    MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE,
+    MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
+    MenuPage.FRAME_GEN -> BarItem.UPSCALER
     MenuPage.BRIGHTNESS -> BarItem.BRIGHTNESS
-    MenuPage.BITRATE -> BarItem.BITRATE
-    MenuPage.UPSCALER -> BarItem.UPSCALER
+    MenuPage.BITRATE -> BarItem.BRIGHTNESS
+    MenuPage.UPSCALER -> BarItem.BITRATE
 }
 
 /** The labels of the rows of More that open a page of their own (the focus returns to them). */
@@ -54,6 +63,24 @@ internal object MoreRow {
 
     /** The More row that opens the live rumble feel page. */
     const val RUMBLE = "Rumble feel"
+    const val RUMBLE_INTENSITY = "Controller rumble intensity"
+    const val VIDEO_SCALE_MODE = "list_video_scale_mode"
+
+    /** The More row that opens the frame generation page (its switch and multiplier). */
+    const val FRAME_GEN = "Frame generation"
+
+    /** A console stream's More row that presses its Create button (the dock's slot holds the Upscaler there). */
+    const val CREATE = "Create"
+
+    /** A console stream's More row that mutes the microphone (shown while it is on, PsPrefs.MICROPHONE). */
+    const val MICROPHONE = "Microphone"
+
+    /** A console stream's More row that sets gyro aiming: off, while L2 is held, always. */
+    const val GYRO_AIM = "Gyro aiming"
+
+    /** A console stream's More slider rows for the gyro aiming sensitivity of each axis (shown while gyro aiming is on). */
+    const val GYRO_AIM_H = "Gyro aiming left and right"
+    const val GYRO_AIM_V = "Gyro aiming up and down"
 
     /** The More slider row for the live gyro smoothing strength (shown where the Settings row is). */
     const val GYRO = "Gyro smoothing"
@@ -64,6 +91,76 @@ internal object MoreRow {
     /** The More slider row for the on-screen controls' opacity (live; the same profile value as the Settings row). */
     const val OSC_OPACITY = "On-screen controls opacity"
 }
+
+/** More's category rows and their existing popover sub-pages. Keys are stable, never localized. */
+internal enum class MoreSection(
+    @androidx.annotation.StringRes val title: Int,
+    val page: MenuPage,
+    val icon: String,
+) {
+    INPUT(R.string.stream_menu_section_input, MenuPage.INPUT, com.limelight.shell.ui.Symbols.KEYBOARD_COMMAND_KEY),
+    CONTROLLER(R.string.stream_menu_section_controller, MenuPage.CONTROLLER, com.limelight.shell.ui.Symbols.JOYSTICK),
+    DISPLAY(R.string.settings_tab_display, MenuPage.DISPLAY, com.limelight.shell.ui.Symbols.ZOOM_IN),
+    PC(R.string.stream_menu_section_pc, MenuPage.PC, com.limelight.shell.ui.Symbols.TERMINAL),
+    CONSOLE(R.string.stream_menu_section_console, MenuPage.CONSOLE, com.limelight.shell.ui.Symbols.CONSOLE_CREATE);
+
+    val key: String = "category:${page.name}"
+}
+
+internal data class MoreMenuSection(val section: MoreSection, val rows: List<String>)
+
+private val PcMoreSections = listOf(
+    MoreMenuSection(MoreSection.DISPLAY, listOf(MenuKey.ZOOM, MenuKey.SCREEN_BRIGHTNESS)),
+    MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
+    MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
+        MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
+    MoreMenuSection(MoreSection.PC, listOf(MenuKey.SEND_CLIPBOARD, MenuKey.GET_CLIPBOARD, MoreRow.COMMANDS, MenuKey.TASK_MANAGER)),
+)
+
+private val ConsoleMoreSections = listOf(
+    MoreMenuSection(MoreSection.CONSOLE, listOf(MoreRow.CREATE, MoreRow.MICROPHONE)),
+    MoreMenuSection(MoreSection.DISPLAY, listOf(MoreRow.VIDEO_SCALE_MODE, MenuKey.ZOOM)),
+    MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
+        MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
+    MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),
+)
+
+/** The same visible rows drive category visibility, rendering, entry focus and ordered navigation. */
+internal fun moreMenuSections(playStation: Boolean, visibleRows: Set<String>): List<MoreMenuSection> =
+    (if (playStation) ConsoleMoreSections else PcMoreSections).mapNotNull { group ->
+        val rows = group.rows.filter { it in visibleRows }
+        if (rows.isEmpty()) null else MoreMenuSection(group.section, rows)
+    }
+
+internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
+    moreMenuSections(host.playStation, buildSet {
+        if (host.keyboardAndMouse) {
+            add(MoreRow.KEYS)
+            if (host.allowChangeMouseMode) add(MoreRow.MOUSE)
+            add(MoreRow.ANDROID_KEYBOARD)
+            add(MenuKey.SEND_CLIPBOARD)
+            add(MenuKey.GET_CLIPBOARD)
+            add(MoreRow.COMMANDS)
+            add(MenuKey.TASK_MANAGER)
+        }
+        // A device without a touchscreen (a TV) has no use for the on-screen controls, touch sensitivity or the touch-driven zoom
+        if (host.touchscreen) {
+            add(MenuKey.ONSCREEN_CONTROLS)
+            add(MoreRow.OSC_OPACITY)
+            add(MenuKey.TOUCH_SENSITIVITY)
+        }
+        add(MoreRow.RUMBLE)
+        add(MoreRow.RUMBLE_INTENSITY)
+        if (host.touchscreen) add(MenuKey.ZOOM)
+        if (host.playStation) {
+            add(MoreRow.CREATE)
+            add(MoreRow.VIDEO_SCALE_MODE)
+        } else if (host.screenBrightnessAvailable) add(MenuKey.SCREEN_BRIGHTNESS)
+        if (host.microphoneAvailable) add(MoreRow.MICROPHONE)
+        if (host.gyroAimMode != null) add(MoreRow.GYRO_AIM)
+        if (host.gyroAimAvailable) { add(MoreRow.GYRO_AIM_H); add(MoreRow.GYRO_AIM_V) }
+        if (host.gyroSmoothingAvailable) add(MoreRow.GYRO)
+    })
 
 /**
  * The names the stream menu's tiles and rows are known by: the focus order, the help lookup ([StreamMenuHelp]) and the tests
@@ -90,6 +187,8 @@ internal object MenuKey {
     const val MODE = "Mode"
     const val SUPERSAMPLING_QUALITY = "Supersampling quality"
     const val SHARPNESS = "Sharpness"
+    const val FRAME_GEN_ON = "Frame generation on"
+    const val MULTIPLIER = "Multiplier"
     const val LOCAL_MOUSE_CURSOR = "Local mouse cursor"
     const val SEND_CLIPBOARD = "Send clipboard"
     const val GET_CLIPBOARD = "Get clipboard"
@@ -108,6 +207,11 @@ internal fun gyroSmoothingHelpKey(enabled: Boolean): String = if (enabled) MoreR
 
 /** The row of the parent page that opened this page (by its label), or null when the dock's tile did. */
 internal fun MenuPage.openedByRow(): String? = when (this) {
+    MenuPage.INPUT -> MoreSection.INPUT.key
+    MenuPage.CONTROLLER -> MoreSection.CONTROLLER.key
+    MenuPage.DISPLAY -> MoreSection.DISPLAY.key
+    MenuPage.PC -> MoreSection.PC.key
+    MenuPage.CONSOLE -> MoreSection.CONSOLE.key
     MenuPage.KEYS -> MoreRow.KEYS
     MenuPage.COMMANDS -> MoreRow.COMMANDS
     MenuPage.MOUSE -> MoreRow.MOUSE
@@ -124,7 +228,8 @@ internal data class PageExit(val page: MenuPage, val focusCircle: BarItem?, val 
  */
 internal fun pageAfterBack(page: MenuPage): PageExit? {
     val parent = page.parent() ?: return null
-    return if (parent == MenuPage.MAIN) PageExit(parent, page.barItem(), null) else PageExit(parent, null, page.openedByRow())
+    return if (parent == MenuPage.MAIN) PageExit(parent, page.barItem(), null)
+        else PageExit(parent, null, page.openedByRow())
 }
 
 /** A tap outside the popover: the whole popover closes and its tile gets the focus. Null when none is open. */
@@ -214,6 +319,8 @@ internal object StreamMenuLayout {
     const val POPOVER_PADDING_Y = 30f
     const val POPOVER_PADDING_BOTTOM = 24f
     const val POPOVER_HEAD_HEIGHT = 64f
+    /** A page header with a second line under its title (DELOS Tide: Frame generation and the Beta badge). */
+    const val POPOVER_SUBTITLE_EXTRA = 34f
     // The card's height limit (popoverMaxHeight) is derived below from the margin.
     const val POPOVER_HEAD_GAP = 20f
     const val POPOVER_GAP_AFTER_HEAD = 12f
@@ -285,6 +392,15 @@ internal object StreamMenuLayout {
      */
     const val TILE_BACKING_ALPHA = .28f
     const val CARD_BACKING_ALPHA = .30f
+
+    /**
+     * A TV's undercoat of a tile (owner, 2026-11-30): a TV has no blur anywhere, so its tiles are nearly solid and stay readable
+     * on any picture.
+     */
+    const val TILE_BACKING_ALPHA_TV = .78f
+
+    /** The undercoat of a tile on this device. */
+    fun tileBackingAlpha(): Float = if (com.limelight.shell.ui.TvLook.on) TILE_BACKING_ALPHA_TV else TILE_BACKING_ALPHA
 }
 
 /**
@@ -294,6 +410,9 @@ internal object StreamMenuLayout {
  * row scrolls sideways instead ([scrollMax], [dockScrollFor]), starting [COMPACT_SIDE] from the left edge; the dock sits lower (the
  * caption ends 48 px above the bottom) and the popover gets the margin of 48 on the sides and above, so it keeps the room a short stage
  * has. [textScale] is the interface scale, which the heights of the label and the caption follow on a compact stage.
+ *
+ * [items] are the tiles the row shows, in order: all nine, or a PlayStation stream's eight ([PLAYSTATION_ITEMS]). The row is laid out
+ * for them: centred as the nine are, or scrolling as far as they reach.
  */
 internal class DockGeometry(
     val width: Float,
@@ -303,12 +422,13 @@ internal class DockGeometry(
     private val textScale: Float = 1f,
     /** The stage's height: a low compact stage sets the two button hints side by side. */
     height: Float = StreamMenuLayout.STAGE_HEIGHT,
+    val items: List<BarItem> = BarItem.entries,
 ) {
     private val c = StreamMenuLayout
 
     val tile = c.TILE
     val gap = c.TILE_GAP
-    val tilesWidth = c.TILES_WIDTH
+    val tilesWidth = items.size * tile + (items.size - 1) * gap
     val tileRadius = c.TILE_RADIUS
     val icon = c.TILE_ICON
     val ring = c.RING
@@ -359,10 +479,31 @@ internal class DockGeometry(
     companion object {
         val Standard = DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false)
 
-        /** The dock of this stage: the prototype's, or a compact stage's scrolling one. */
-        fun forStage(stage: com.limelight.shell.ui.StageMetrics): DockGeometry {
-            if (stage.shape != com.limelight.shell.ui.StageShape.COMPACT) return Standard
-            return DockGeometry(stage.stageWidth, COMPACT_MARGIN, compact = true, textScale = stage.textScale, height = stage.stageHeight)
+        /** A PlayStation stream's row: a console takes no keyboard, so that tile is not in it. */
+        val PLAYSTATION_ITEMS: List<BarItem> = BarItem.entries - BarItem.KEYBOARD
+
+        /** The prototype's dock with a PlayStation stream's row. */
+        val PlayStation = DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = PLAYSTATION_ITEMS)
+
+        /**
+         * The tiles of this stream's row: a console's has no Keyboard; a device that cannot run the upscaler (a TV) has no Upscaler tile
+         * (the Bitrate slot) and one without frame generation no Frame generation tile (the Upscaler slot).
+         */
+        fun items(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true): List<BarItem> =
+            BarItem.entries.filter {
+                !(playStation && it == BarItem.KEYBOARD) && (upscaler || it != BarItem.BITRATE) && (frameGen || it != BarItem.UPSCALER)
+            }
+
+        /** The dock of this stage for the row's [items]: the prototype's, or a compact stage's scrolling one. */
+        fun forStage(stage: com.limelight.shell.ui.StageMetrics, playStation: Boolean = false, items: List<BarItem> = items(playStation)): DockGeometry {
+            if (stage.shape != com.limelight.shell.ui.StageShape.COMPACT) return when (items) {
+                BarItem.entries -> Standard
+                PLAYSTATION_ITEMS -> PlayStation
+                else -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items)
+            }
+            return DockGeometry(
+                stage.stageWidth, COMPACT_MARGIN, compact = true, textScale = stage.textScale, height = stage.stageHeight, items = items,
+            )
         }
 
         /** A compact stage: the popover's margin, which is also the least margin of everything else. */
@@ -391,8 +532,8 @@ internal class DockGeometry(
 /** The dock's geometry of the stage the menu is shown on ([DockGeometry.forStage]); provided by [StreamMenuRoot]. */
 internal val LocalDockGeometry = androidx.compose.runtime.staticCompositionLocalOf { DockGeometry.Standard }
 
-/** The left edge of [item]'s tile in the row, stage pixels (on the stage: less the row's scroll). */
-internal fun tileLeft(item: BarItem, g: DockGeometry = DockGeometry.Standard): Float = g.tilesLeft + item.ordinal * (g.tile + g.gap)
+/** The left edge of [item]'s tile in the row, stage pixels (on the stage: less the row's scroll): by its place among the row's tiles. */
+internal fun tileLeft(item: BarItem, g: DockGeometry = DockGeometry.Standard): Float = g.tilesLeft + g.items.indexOf(item) * (g.tile + g.gap)
 
 /** The horizontal center of [item]'s tile in the row. */
 internal fun tileCenterX(item: BarItem, g: DockGeometry = DockGeometry.Standard): Float = tileLeft(item, g) + g.tile / 2f
@@ -428,7 +569,9 @@ internal fun popoverWidth(page: MenuPage, g: DockGeometry = DockGeometry.Standar
         MenuPage.BRIGHTNESS -> 780f
         MenuPage.BITRATE -> 860f
         MenuPage.UPSCALER -> 980f
-        MenuPage.MORE, MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> 920f
+        MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.PC, MenuPage.CONSOLE,
+        MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> 920f
+        MenuPage.FRAME_GEN -> 860f
     }
     // A stage narrower than the card keeps its margins and the card gets what is left
     return minOf(natural, g.popoverMaxRight - g.popoverMinLeft)
@@ -543,11 +686,17 @@ internal fun wrappedLineCount(text: String, lineChars: Int): Int {
 internal fun pageTitle(res: Resources, page: MenuPage, supersampling: Boolean): String = when (page) {
     MenuPage.MAIN -> ""
     MenuPage.MORE -> res.getString(R.string.stream_menu_title_more)
+    MenuPage.INPUT -> res.getString(MoreSection.INPUT.title)
+    MenuPage.CONTROLLER -> res.getString(MoreSection.CONTROLLER.title)
+    MenuPage.DISPLAY -> res.getString(MoreSection.DISPLAY.title)
+    MenuPage.PC -> res.getString(MoreSection.PC.title)
+    MenuPage.CONSOLE -> res.getString(MoreSection.CONSOLE.title)
     MenuPage.KEYS -> res.getString(R.string.stream_menu_title_keys)
     MenuPage.COMMANDS -> res.getString(R.string.stream_menu_title_commands)
     MenuPage.BRIGHTNESS -> res.getString(R.string.stream_menu_title_brightness)
     MenuPage.BITRATE -> res.getString(R.string.stream_menu_title_bitrate)
     MenuPage.UPSCALER -> res.getString(if (supersampling) R.string.stream_menu_title_supersampling else R.string.stream_menu_title_upscaler)
+    MenuPage.FRAME_GEN -> res.getString(R.string.title_frame_generation)
     MenuPage.MOUSE -> res.getString(R.string.stream_menu_title_mouse)
     MenuPage.RUMBLE -> res.getString(R.string.stream_menu_title_rumble)
 }
@@ -555,24 +704,30 @@ internal fun pageTitle(res: Resources, page: MenuPage, supersampling: Boolean): 
 /** The help key of the tile (or the page's first row) that shows before anything inside a page is focused. */
 internal fun pageHelpKey(page: MenuPage): String = when (page) {
     MenuPage.MAIN -> MenuKey.RESUME
-    MenuPage.MORE -> MoreRow.KEYS
+    MenuPage.MORE -> MenuKey.MORE
+    MenuPage.INPUT -> MoreRow.KEYS
+    MenuPage.CONTROLLER -> MoreRow.RUMBLE
+    MenuPage.DISPLAY -> MenuKey.ZOOM
+    MenuPage.PC -> MenuKey.SEND_CLIPBOARD
+    MenuPage.CONSOLE -> MoreRow.CREATE
     MenuPage.KEYS -> MoreRow.KEYS
     MenuPage.COMMANDS -> MoreRow.COMMANDS
     MenuPage.BRIGHTNESS -> MenuKey.SCREEN_BRIGHTNESS
     MenuPage.BITRATE -> MenuKey.BITRATE
     MenuPage.UPSCALER -> MenuKey.UPSCALING
+    MenuPage.FRAME_GEN -> MenuKey.FRAME_GEN_ON
     MenuPage.MOUSE -> MenuKey.TOUCHSCREEN_MODE
     MenuPage.RUMBLE -> MoreRow.RUMBLE
 }
 
 /** The help key of a tile: the upscaler's tile is called Supersampling when the stream is supersampled. */
-internal fun circleHelpKey(item: BarItem, supersampling: Boolean): String = when (item) {
+internal fun circleHelpKey(item: BarItem, supersampling: Boolean, playStation: Boolean = false): String = when (item) {
     BarItem.RESUME -> MenuKey.RESUME
     BarItem.KEYBOARD -> MenuKey.KEYBOARD
     BarItem.OVERLAY -> MenuKey.OVERLAY
-    BarItem.BRIGHTNESS -> MenuKey.BRIGHTNESS
-    BarItem.BITRATE -> MenuKey.BITRATE
-    BarItem.UPSCALER -> if (supersampling) MenuKey.SUPERSAMPLING else MenuKey.UPSCALER
+    BarItem.BRIGHTNESS -> if (playStation) MenuKey.BRIGHTNESS else MenuKey.BITRATE
+    BarItem.BITRATE -> if (supersampling) MenuKey.SUPERSAMPLING else MenuKey.UPSCALER
+    BarItem.UPSCALER -> MoreRow.FRAME_GEN
     BarItem.MORE -> MenuKey.MORE
     BarItem.DISCONNECT -> MenuKey.DISCONNECT
     BarItem.QUIT -> MenuKey.QUIT_GAME
@@ -599,13 +754,12 @@ internal fun streamMenuHelp(
     upscalerStatus: UpscalerStatus,
     upscalerMode: Int,
     mouseMode: Int,
-    rememberMouseMode: Boolean,
     bitrateFailure: String? = null,
 ): String = when (key) {
     // A failed Apply explains itself where the help is
     MenuKey.APPLY_BITRATE -> bitrateFailure ?: StreamMenuHelp.description(res, key)
     MenuKey.TOUCHSCREEN_MODE -> SettingsHelp.choice(res, "mouse_mode_list", mouseMode.toString()) +
-        "\n\n" + res.getString(if (rememberMouseMode) R.string.stream_menu_mouse_applies_saved else R.string.stream_menu_mouse_applies_stream)
+        "\n\n" + res.getString(R.string.stream_menu_mouse_applies_saved)
     MenuKey.MODE -> SettingsHelp.choice(res, "list_sgsr_quality", UpscalerMode.fromIndex(upscalerMode).value()) +
         "\n\n" + StreamMenuHelp.description(res, key)
     MenuKey.UPSCALER, MenuKey.UPSCALING, MenuKey.SUPERSAMPLING, MenuKey.SUPERSAMPLING_ON -> "${upscalerStatus.statusText(res)}\n\n${StreamMenuHelp.description(res, key)}"
@@ -614,6 +768,13 @@ internal fun streamMenuHelp(
 
 /** The Bitrate page's recommendation row (PyroWave): its focus key and help key; its label is the changing recommendation line. */
 internal const val RECOMMENDED_ROW = "Recommended bitrate"
+
+/** A PlayStation stream's help for the dock tiles that do something else on a console (StreamMenuHost.playStation). */
+internal val PS_HELP = mapOf(
+    MoreRow.CREATE to R.string.ps_menu_help_create,
+    MenuKey.DISCONNECT to R.string.ps_menu_help_disconnect,
+    MenuKey.QUIT_GAME to R.string.ps_menu_help_rest,
+)
 
 /** What the Apply row of the Bitrate page says on its right: null before anything was applied. */
 internal fun bitrateStatusText(res: Resources, busy: Boolean, result: BitrateResult?): String? = when {

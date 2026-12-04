@@ -218,4 +218,36 @@ public class RumbleTranslatorTest {
         assertEquals(86, RumbleTranslator.single(0, 1, settings, null, 0));
         assertEquals(0, RumbleTranslator.motor(0, settings, null, 0));
     }
+
+    @Test
+    public void intensityScalesAndClampsTheFinalAmplitude() {
+        assertEquals(100, RumbleTranslator.intensity(100, 100));
+        assertEquals(50, RumbleTranslator.intensity(100, 50));
+        assertEquals(0, RumbleTranslator.intensity(100, 0));
+        assertEquals(255, RumbleTranslator.intensity(300, 100));
+        assertEquals(100, RumbleTranslator.intensity(100, 500));
+        assertEquals(0, RumbleTranslator.intensity(-5, 100));
+    }
+
+    @Test
+    public void hapticLiftsQuietDetailAndBoostsTransientsBriefly() {
+        RumbleTranslator.Profile haptic = RumblePresets.HAPTIC.profile;
+        RumbleTranslator.State state = new RumbleTranslator.State();
+        // A quiet level is lifted above the original's straight mapping (square-root curve)
+        int quiet = RumbleTranslator.motor(16 << 8, haptic, null, 0);
+        assertTrue(quiet > 16);
+        // A jump of more than 40/255 plays 1.3 times the shaped level for 40 ms, then the plain level
+        int steady = RumbleTranslator.motor(100 << 8, haptic, null, 0);
+        int boosted = RumbleTranslator.motor(100 << 8, haptic, state, 1000);
+        assertEquals(Math.min(255, (int) (steady * 1.3)), boosted);
+        assertEquals(steady, RumbleTranslator.motor(100 << 8, haptic, state, 1041));
+        // Release is immediate
+        assertEquals(0, RumbleTranslator.motor(0, haptic, state, 1050));
+    }
+
+    @Test
+    public void hapticPresetIsStoredAsHaptic() {
+        assertEquals("haptic", RumblePresets.HAPTIC.getValue());
+        assertEquals("ORIGINAL", RumblePresets.ORIGINAL.getValue());
+    }
 }

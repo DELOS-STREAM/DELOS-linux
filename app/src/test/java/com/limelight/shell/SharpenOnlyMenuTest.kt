@@ -40,10 +40,10 @@ class SharpenOnlyMenuTest {
     }
 
     @Test fun theModeRowHelpNamesTheSelectedModeAndSharpenOnlyHasItsOwn() {
-        val help = streamMenuHelp(res, "Mode", UpscalerStatus.on(UpscalerMode.SHARPEN_ONLY), sharpenOnly, 0, false)
+        val help = streamMenuHelp(res, "Mode", UpscalerStatus.on(UpscalerMode.SHARPEN_ONLY), sharpenOnly, 0)
         assertTrue(help.contains("No scaling"))
         assertTrue(help.contains("Applies live."))
-        assertFalse(streamMenuHelp(res, "Mode", UpscalerStatus.ON, 0, 0, false).contains("No scaling"))
+        assertFalse(streamMenuHelp(res, "Mode", UpscalerStatus.ON, 0, 0).contains("No scaling"))
     }
 
     @Test fun theSharpenPassRowShowsAverageWorstAndThePreparation() {

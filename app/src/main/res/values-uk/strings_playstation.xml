@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">ПК</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">Обери PlayStation, на якій хочеш грати.</string>
+    <string name="ps_start_pair_note">Сполучи свою PlayStation, щоб грати на ній звідси.</string>
+    <string name="ps_pair_new">Додати консоль</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">Сполучено · PS5</string>
+    <string name="ps_rename_title">Перейменувати консоль</string>
+    <string name="ps_rename_note">Нова назва діє лише в DELOS на цьому пристрої. Залиш порожнім для власної назви консолі (%1$s).</string>
+    <string name="ps_console_remove">Видалити цю консоль</string>
+    <string name="ps_console_removed">%1$s видалено</string>
+    <string name="ps_step_find">Знайти консоль</string>
+    <string name="ps_step_sign_in">Увійти</string>
+    <string name="ps_step_pin">Ввести PIN</string>
+    <string name="ps_find_title">Шукаємо твою PS5</string>
+    <string name="ps_find_searching">DELOS шукає консолі PlayStation у твоїй домашній мережі.</string>
+    <string name="ps_find_found">Обери консоль для сполучення. Твої ПК залишаються окремо.</string>
+    <string name="ps_find_none">Жодна консоль не відповіла. Увімкни Remote Play на PS5: Налаштування › Система › Remote Play.</string>
+    <string name="ps_find_on">Увімкнена · готова до сполучення</string>
+    <string name="ps_find_rest">Режим спокою · увімкни її для сполучення</string>
+    <string name="ps_search_again">Шукати знову</string>
+    <string name="ps_search_meta">Локальна мережа</string>
+    <string name="ps_sign_in_title">Увійди один раз</string>
+    <string name="ps_sign_in_note">Сторінка Sony відкривається всередині DELOS. Пароль отримує лише Sony; DELOS зберігає ID твого облікового запису, щоб сполучити консоль.</string>
+    <string name="ps_sign_in_button">Увійти в PlayStation Network</string>
+    <string name="ps_sign_in_failed">Не вдалося увійти: %1$s</string>
+    <string name="ps_sign_in_keep">Продовжити з цим обліковим записом</string>
+    <string name="ps_pin_title">Введи PIN зі своєї PS5</string>
+    <string name="ps_pin_note">На PS5: Налаштування › Система › Remote Play › Сполучити пристрій. Введи 8 цифр із телевізора.</string>
+    <string name="ps_pin_eyebrow">%1$s · обліковий запис пов’язано</string>
+    <string name="ps_pin_hint">Обирай хрестовиною та A або введи цифри. Восьма цифра сполучає.</string>
+    <string name="ps_pin_pairing">Сполучення…</string>
+    <string name="ps_pin_failed">Не вдалося сполучити: %1$s</string>
+    <string name="ps_paired_title">%1$s сполучено</string>
+    <string name="ps_paired_note">Вона на початковому екрані в режимі PlayStation.</string>
+    <string name="ps_play_now">Грати</string>
+    <string name="ps_back_to_start">Назад на початок</string>
+    <string name="ps_clear">Очистити</string>
+    <string name="ps_settings_title">Налаштування PlayStation</string>
+    <string name="ps_settings_purpose">Як кожна трансляція з PlayStation виглядає, звучить і під’єднується.</string>
+    <string name="ps_settings_note">Ці налаштування діють для кожної трансляції з PlayStation. Налаштування ПК не змінюються.</string>
+    <string name="ps_settings_tab_picture">Зображення</string>
+    <string name="ps_settings_tab_network">Мережа</string>
+    <string name="ps_settings_keyframe_title">Повний кадр після втрати</string>
+    <string name="ps_settings_keyframe_description">Щоразу, коли кадр втрачено, просить консоль надіслати повний новий кадр. Зображення відновлюється швидше ціною короткого сплеску даних.</string>
+    <string name="ps_menu_create">Створити</string>
+    <string name="ps_menu_rest">Режим спокою</string>
+    <string name="ps_menu_help_create">Натискає кнопку «Створити» на консолі: знімки екрана й кліпи.</string>
+    <string name="ps_menu_help_disconnect">Зупиняє трансляцію й повертає до DELOS. Гра працює на консолі далі.</string>
+    <string name="ps_menu_help_rest">Переводить консоль у режим спокою й зупиняє трансляцію. Гра лишається призупиненою, консоль може її продовжити.</string>
+    <string name="ps_settings_auto_bitrate_title">Автоматичний бітрейт</string>
+    <string name="ps_settings_auto_bitrate_description">Консоль сама обирає бітрейт: знижує його при втраті пакетів, а потім знову підвищує. Вимкнено: діє фіксований бітрейт нижче.</string>
+    <string name="ps_settings_unlock_bitrate_title">Розблокувати бітрейт до 200 Мбіт/с</string>
+    <string name="ps_settings_unlock_bitrate_description">Фіксований бітрейт може сягати 200 Мбіт/с. За повідомленнями, PS5 надсилає щонайбільше близько 50 Мбіт/с, тож більше може не змінити зображення. Вимкнено: фіксований бітрейт лишається 50 Мбіт/с або менше.</string>
+    <string name="ps_settings_bitrate_zones">Зелений: те, що ця роздільність отримає напевно. Помаранчевий: до найбільшого, що консоль, за повідомленнями, надсилає в цій роздільності. Червоний: понад це; консоль може цього не забезпечити.</string>
+    <string name="ps_settings_video_queue_title">Черга кадрів</string>
+    <string name="ps_settings_video_queue_description">Скільки кадрів може чекати на декодер. Менше — нижча затримка; більше — плавніше в нестабільній мережі.</string>
+    <string name="ps_settings_video_queue_few">Мало (найнижча затримка)</string>
+    <string name="ps_settings_video_queue_normal">Звичайно</string>
+    <string name="ps_settings_video_queue_many">Багато (найплавніше)</string>
+    <string name="ps_settings_audio_buffer_title">Аудіобуфер</string>
+    <string name="ps_settings_audio_buffer_description">Скільки звуку DELOS тримає перед відтворенням. Низький має найменшу затримку, високий долає перебої в слабкій мережі.</string>
+    <string name="ps_settings_audio_buffer_low">Низький (найменша затримка)</string>
+    <string name="ps_settings_audio_buffer_normal">Звичайний</string>
+    <string name="ps_settings_audio_buffer_high">Високий (найменше перебоїв)</string>
+    <string name="ps_settings_swap_channels_title">Поміняти лівий і правий</string>
+    <string name="ps_settings_swap_channels_description">Лівий канал звучить праворуч, а правий — ліворуч.</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>Пробуджую %1$s з режиму спокою</item>
+        <item>Стукаю до %1$s</item>
+        <item>Натискаю кнопку PS на %1$s здалеку</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>Відкриваю сеанс Remote Play</item>
+        <item>Тисну руку %1$s</item>
+        <item>Прошу в %1$s зображення</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">Мікрофон</string>
+    <string name="ps_settings_microphone_description">Надсилає мікрофон пристрою на консоль для голосового чату. Уперше просить доступ до мікрофона; вимкнути звук можна в меню трансляції.</string>
+    <string name="ps_settings_visible_loss_title">Ігнорувати виправлені втрати пакетів</string>
+    <string name="ps_settings_visible_loss_description">Автоматичний бітрейт знижується лише через втрати, які корекція помилок не змогла виправити, тож кілька втрачених пакетів у Wi-Fi не погіршують якість.</string>
+    <string name="stream_stats_console_bitrate">Бітрейт консолі</string>
+    <string name="stream_stats_console_frames">Кадри відновлені / втрачені</string>
+    <string name="stream_stats_console_keyframes">Очікування ключового кадру</string>
+    <string name="ps_settings_gyro_aim_title">Прицілювання гіроскопом</string>
+    <string name="ps_settings_gyro_aim_description">Поворот пристрою рухає правий стік для прицілювання в будь-якій грі. З L2: лише поки тримаєте L2.</string>
+    <string name="ps_settings_gyro_aim_off">Вимкнено</string>
+    <string name="ps_settings_gyro_aim_l2">З L2</string>
+    <string name="ps_settings_gyro_aim_always">Завжди</string>
+    <string name="ps_settings_gyro_aim_h_title">Прицілювання гіроскопом: ліворуч і праворуч</string>
+    <string name="ps_settings_gyro_aim_h_description">Наскільки рухається правий стік, коли ти повертаєш пристрій ліворуч або праворуч. Меню трансляції змінює те саме значення.</string>
+    <string name="ps_settings_gyro_aim_v_title">Прицілювання гіроскопом: вгору і вниз</string>
+    <string name="ps_settings_gyro_aim_v_description">Наскільки рухається правий стік, коли ти нахиляєш пристрій вгору або вниз. Меню трансляції змінює те саме значення.</string>
+    <string name="stream_help_gyro_aiming">Поворот пристрою рухає правий стік для прицілювання. Діє одразу й зберігається.</string>
+    <string name="stream_help_gyro_aiming_left_and_right">Чутливість прицілювання гіроскопом убік. Діє одразу й зберігається.</string>
+    <string name="stream_help_gyro_aiming_up_and_down">Чутливість прицілювання гіроскопом вгору і вниз. Діє одразу й зберігається.</string>
+    <string name="ps_notice">Неофіційний застосунок спільноти. Не пов’язаний із Sony Interactive Entertainment і не схвалений нею. «PlayStation» є зареєстрованою торговельною маркою або торговельною маркою Sony Interactive Entertainment Inc.</string>
+    <string name="ps_settings_touchscreen_touchpad_title">Сенсорний екран як тачпад</string>
+    <string name="ps_settings_touchscreen_touchpad_description">Пальці на екрані працюють як тачпад DualSense для свайпів і дотиків. Вимкнено: екран ігнорує дотики.</string>
+    <string name="ps_settings_dualsense_usb_title">USB DualSense: гаптика та тригери</string>
+    <string name="ps_settings_dualsense_usb_description">DualSense через USB відтворює гаптику консолі своїми актуаторами й адаптивними тригерами. Android один раз запитує дозвіл на USB. Вимкнено: Android керує контролером із простою вібрацією.</string>
+    <string name="ps_help_list_resolution">Визначає розмір зображення, яке надсилає консоль: 360p, 720p або 1080p. Більший розмір показує більше деталей, але потребує швидшої мережі й більше ресурсів для декодування.</string>
+    <string name="ps_help_list_fps">Визначає, скільки кадрів на секунду надсилає консоль: 30 або 60.</string>
+    <string name="ps_help_video_format">Визначає кодек, яким консоль кодує зображення: HEVC або H.264.</string>
+    <string name="ps_help_checkbox_enable_hdr">Запитує в консолі HDR. Потрібні кодек HEVC, гра з підтримкою HDR та екран, що відображає HDR; інакше зображення залишиться SDR.</string>
+    <string name="ps_help_list_resolution_640x360">Найменше зображення, яке надсилає консоль. Обирай його в слабкій або перевантаженій мережі Wi-Fi: деталізація низька, зате стрім залишається стабільним.</string>
+    <string name="ps_help_list_resolution_1280x720">Збалансований розмір: чітке зображення на екрані портативного пристрою й невелике навантаження на мережу. Добрий вибір для більшості підключень Wi-Fi.</string>
+    <string name="ps_help_list_resolution_1920x1080">Найчіткіше зображення, яке може надіслати консоль. Обирай його для швидкої домашньої мережі або великого екрана; потребує найбільшої пропускної здатності.</string>
+    <string name="ps_help_list_fps_30">Удвічі менше кадрів: стабільніше в слабкій мережі й легше для цього пристрою, але рух менш плавний, а керування відгукується повільніше.</string>
+    <string name="ps_help_list_fps_60">Плавний рух і менша затримка. Обирай, якщо мережа встигає; більшість ігор розраховано на 60.</string>
+    <string name="ps_help_video_format_neverh265">H.264 працює з будь-яким декодером. Обирай його, якщо HEVC на цьому пристрої підвисає чи показує помилки; потребує більшої пропускної здатності й не підтримує HDR.</string>
+    <string name="ps_help_video_format_forceh265">HEVC дає краще зображення за тієї ж пропускної здатності й потрібен для HDR. Найкращий вибір, якщо цей пристрій добре декодує HEVC.</string>
+</resources>

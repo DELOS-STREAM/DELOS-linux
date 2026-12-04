@@ -23,6 +23,23 @@ public final class RumblePreferences {
     public static final String FEEL = "list_rumble_feel";
     /** The {@link #FEEL} value of a selection that matches no preset. */
     public static final String CUSTOM = "CUSTOM";
+    public static final String INTENSITY = "controller_rumble_intensity";
+    public static final int INTENSITY_DEFAULT = 100;
+    public static final int INTENSITY_MIN = 0;
+    public static final int INTENSITY_MAX = 100;
+    public static final int INTENSITY_STEP = 5;
+
+    public static int intensity(SharedPreferences prefs) {
+        return Math.max(INTENSITY_MIN, Math.min(INTENSITY_MAX,
+                prefs.getInt(INTENSITY, INTENSITY_DEFAULT)));
+    }
+
+    public static int saveIntensity(SharedPreferences prefs, int percent) {
+        int value = Math.max(INTENSITY_MIN, Math.min(INTENSITY_MAX,
+                Math.round(percent / (float) INTENSITY_STEP) * INTENSITY_STEP));
+        prefs.edit().putInt(INTENSITY, value).apply();
+        return value;
+    }
 
     private RumblePreferences() {}
 
@@ -56,7 +73,7 @@ public final class RumblePreferences {
 
     /** Saves the entire selection in one editor so listeners never see a partial preset. */
     public static void applyPreset(SharedPreferences prefs, RumblePresets preset) {
-        save(prefs, preset.profile, preset.enabled, preset.name());
+        save(prefs, preset.profile, preset.enabled, preset.getValue());
     }
 
     /** An advanced edit is Custom even when its values happen to equal a named preset. */
@@ -86,13 +103,13 @@ public final class RumblePreferences {
     /** The {@link #FEEL} value: the active preset's identity, or {@link #CUSTOM}. */
     public static String feelValue(SharedPreferences prefs) {
         RumblePresets preset = activePreset(prefs);
-        return preset == null ? CUSTOM : preset.name();
+        return preset == null ? CUSTOM : preset.getValue();
     }
 
     /** Applies the preset named by a {@link #FEEL} value; {@link #CUSTOM} and unknown values change nothing. */
     public static boolean applyFeel(SharedPreferences prefs, String value) {
         for (RumblePresets preset : RumblePresets.values()) {
-            if (preset.name().equals(value)) {
+            if (preset.getValue().equals(value)) {
                 applyPreset(prefs, preset);
                 return true;
             }
@@ -110,11 +127,14 @@ public final class RumblePreferences {
         if (identity == null || CUSTOM.equals(identity)) {
             return null;
         }
-        RumblePresets preset;
-        try {
-            preset = RumblePresets.valueOf(identity);
+        RumblePresets preset = null;
+        for (RumblePresets candidate : RumblePresets.values()) {
+            if (candidate.getValue().equals(identity)) {
+                preset = candidate;
+                break;
+            }
         }
-        catch (IllegalArgumentException ignored) {
+        if (preset == null) {
             return null;
         }
         if (isEnabled(prefs) != preset.enabled) {

@@ -6,6 +6,9 @@ SGSR2-DV ("Delos Video") is an adaptation of Qualcomm's SGSR 2 for decoded video
 SGSR 2 with game depth and jitter. It is optional and experimental. This document specifies its two modes on the
 MediaCodec (GLES) path and on the PyroWave (Vulkan) path, and records what was verified.
 
+The MediaCodec SGSR stage also hosts [DELOS Tide frame generation](FRAME_GENERATION.md), including
+a pass-through when the upscaler is off. That feature is separate from temporal SGSR reconstruction.
+
 ## Scope
 
 | Covered here | Specified elsewhere |
@@ -145,15 +148,15 @@ PyroWave implements all four modes directly from decoded Y/Cb/Cr planes.
 
 ### Supersampling
 
-1. Native-resolution supersampling is available for all four modes at the existing 1x/2x levels and size limits,
-   matching the MediaCodec path.
+1. Native-resolution supersampling is available for all four modes at the existing `1.33x`/`2x` levels and size limits,
+   matching the MediaCodec path (stored levels 1 and 2).
 2. The native planner receives its size limits and the "native input" tolerance from `SgsrDimensions` when the
    renderer is created.
 3. The planner judges whether a stream is native against the display it is aspect-fitted to. A stream larger than
    its display is a downscale and is never supersampled. Its presentation size stays the stream size, since
    shrinking is the display scaler's job.
 4. If level 2 cannot be allocated the renderer falls back to level 1. The stream menu reports the level in effect:
-   the request at once, 1 after that fallback.
+   the request at once, `1.33x` after that fallback.
 
 ## Official quality variant
 

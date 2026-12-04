@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Delosは前回、予期せず停止しました。</string>
-    <string name="diag_problem_native_crash">Delosは前回、ネイティブコードでクラッシュしました。</string>
-    <string name="diag_problem_anr">Delosは前回、応答しなくなりました。</string>
-    <string name="diag_problem_unclean_exit">Delosは前回、正常に終了しませんでした。</string>
+    <string name="diag_problem_java_crash">Delos は前回、予期せず停止しました。</string>
+    <string name="diag_problem_native_crash">Delos は前回、ネイティブコードでクラッシュしました。</string>
+    <string name="diag_problem_anr">Delos は前回、応答しなくなりました。</string>
+    <string name="diag_problem_unclean_exit">Delos は前回、正常に終了しませんでした。</string>
     <string name="diag_problem_stream_failed">前回のストリームを実行できませんでした。</string>
     <string name="diag_problem_summary_crash">クラッシュ</string>
     <string name="diag_problem_summary_crash_with">クラッシュ：%1$s</string>

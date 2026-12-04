@@ -123,6 +123,45 @@ class StreamFailureTextTest {
         assertEquals("Desk isn't paired with this device.", unpaired.sentence)
         assertEquals("PC not paired", unpaired.details)
     }
+
+    @Test
+    fun playStationRefusalsExplainTheActionAndKeepTheReasonInDetails() {
+        val expected = mapOf(
+            0x80108b10L to "Stop Remote Play on the other device (PS Portal, the PS app or another DELOS) or wait a minute, then try again.",
+            0x80108b15L to "The console's Remote Play stopped; restart the console.",
+            0x80108b11L to "The console uses a Remote Play version DELOS does not support yet. Update the console's system software or DELOS.",
+        )
+        for ((reason, sentence) in expected) {
+            val error = com.limelight.ps.PsException("ctrl refused", reason, 403)
+            val text = describePlayStationStreamFailure(res, "Remote Play session", error.stageErrorCode, "Living room PS5")
+            assertEquals(sentence, text.sentence)
+            assertEquals(
+                if (reason == 0x80108b10L) "Another device is using Remote Play on Living room PS5" else "Couldn't start the stream",
+                text.title,
+            )
+            assertTrue(text.details.contains("Remote Play session"))
+            assertTrue(text.details.contains("RP-Application-Reason: 0x${reason.toString(16)}"))
+            assertFalse(text.sentence.contains(reason.toString(16)))
+        }
+    }
+
+    @Test
+    fun unknownPlayStationFailuresKeepTheGenericPath() {
+        assertEquals(
+            describeStreamFailure(res, "Remote Play session", -1, null, false),
+            describePlayStationStreamFailure(res, "Remote Play session", -1, "PS5"),
+        )
+        val unknownCode = 0x80108b99L.toInt()
+        val generic = describeStreamFailure(res, "Remote Play session", unknownCode, null, false)
+        val unknown = describePlayStationStreamFailure(res, "Remote Play session", unknownCode, "PS5")
+        assertEquals(generic.title, unknown.title)
+        assertEquals(generic.sentence, unknown.sentence)
+        assertTrue(unknown.details.contains("0x80108b99"))
+        assertEquals(
+            describeStreamFailure(res, "video stream", -1, null, false, true),
+            describePlayStationStreamFailure(res, "video stream", -1, "PS5", true),
+        )
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -152,10 +191,10 @@ class StreamResultIntentTest {
 
     @Test
     fun aResultWithoutDetailsKeepsThemNull() {
-        val closed = StreamResult(StreamResultKind.HOST_CLOSED, hostClosedToast(ApplicationProvider.getApplicationContext<Context>().resources), "", null, "pc-uuid", "Desk", -1, "")
+        val closed = StreamResult(StreamResultKind.HOST_CLOSED, hostClosedToast(ApplicationProvider.getApplicationContext<Context>().resources, "Desk"), "", null, "pc-uuid", "Desk", -1, "")
         val taken = StreamResult.take(closed.putInto(Intent()))!!
         assertEquals(StreamResultKind.HOST_CLOSED, taken.kind)
         assertNull(taken.details)
-        assertEquals("The PC ended the stream", taken.title)
+        assertEquals("Desk ended the stream", taken.title)
     }
 }

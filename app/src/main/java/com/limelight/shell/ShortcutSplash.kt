@@ -62,7 +62,7 @@ object ShortcutSplash {
                 setContent {
                     CompositionLocalProvider(LocalDelosColors provides colors) {
                         val loadedLogo by StreamLoader.rememberLogo(activity, pcUuid, appId, card.logo)
-                        Stage(textScale = appearance.uiScale / 100f) { LaunchOverlay(card.copy(logo = loadedLogo), appearance.reducedMotion) }
+                        Stage(textScale = appearance.uiScale / 100f) { LaunchOverlay(card.copy(logo = loadedLogo), appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)) }
                     }
                 }
             }

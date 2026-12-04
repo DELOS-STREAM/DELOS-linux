@@ -65,10 +65,74 @@ class ShellSettingsTest {
         assertEquals(SettingsTab.CONTROLS, spec("checkbox_smart_clipboard_sync").tab)
         assertEquals(SettingsTab.CONTROLS, spec("seekbar_touch_sensitivity_opacity_x").tab)
         assertEquals(SettingsTab.CONTROLS, spec("keyboard_axi_list").tab)
-        assertEquals(SettingsTab.DISPLAY, spec("checkbox_enable_hdr").tab)
+        assertEquals(SettingsTab.STREAM, spec("checkbox_enable_hdr").tab)
+        // HDR is part of the stream's format: right under the codec and its PyroWave color detail (owner, 2026-11-29)
+        val video = SettingsLayout.sections.first { "video_format" in it.keys }.keys
+        assertEquals(listOf("video_format", "list_pyrowave_chroma", "checkbox_enable_hdr"),
+            video.subList(video.indexOf("video_format"), video.indexOf("video_format") + 3))
+        val psStream = com.limelight.shell.ps.PsSettingsTab.STREAM.sections.flatMap { it.keys }
+        assertEquals(psStream.indexOf("video_format") + 1, psStream.indexOf("checkbox_enable_hdr"))
         assertEquals(SettingsTab.DISPLAY, spec("checkbox_use_virtual_display").tab)
+        assertEquals(SettingsTab.DISPLAY, spec("checkbox_enable_pip").tab)
         assertEquals(SettingsTab.STREAM, spec("video_format").tab)
         assertEquals(SettingsTab.ABOUT, spec("list_languages").tab)
+    }
+
+    @Test fun sectionOrderPerTabMatchesAndroidReference() {
+        val expected = mapOf(
+            SettingsTab.STREAM to listOf(R.string.settings_section_video, R.string.settings_section_timing, R.string.settings_section_network),
+            SettingsTab.DISPLAY to listOf(R.string.settings_section_picture, R.string.settings_section_enhancement,
+                R.string.settings_section_refresh, R.string.settings_native_section_displays, R.string.settings_native_section_statistics),
+            SettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio, R.string.settings_native_section_interface),
+            SettingsTab.CONTROLS to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble,
+                R.string.settings_section_motion, R.string.settings_section_mouse, R.string.debug_section_osc, R.string.settings_section_physical_keyboard,
+                R.string.settings_section_onscreen_keyboard, R.string.settings_section_send_keys,
+                R.string.settings_section_clipboard, R.string.settings_native_section_stream_menu,
+                R.string.settings_native_section_interface),
+            SettingsTab.APPEARANCE to listOf(R.string.settings_section_colors, R.string.settings_section_backgrounds, R.string.settings_native_section_interface),
+            SettingsTab.COVERS to listOf(R.string.settings_native_section_steamgriddb),
+            SettingsTab.DEVICES to listOf(R.string.settings_native_section_paired_pcs, R.string.settings_native_section_startup),
+            SettingsTab.ABOUT to listOf(R.string.settings_native_section_delos, R.string.settings_native_section_updates,
+                R.string.settings_native_section_diagnostics, R.string.settings_native_section_game_data),
+        )
+        assertEquals(SettingsTab.entries.toSet(), expected.keys)
+        expected.forEach { (tab, titles) ->
+            assertEquals(tab.name, titles, SettingsLayout.sections.filter { it.tab == tab }.map { it.title })
+            val actual = catalog.visible.filter { it.tab == tab }.map { it.section }.distinct()
+            val localized = titles.map(context.resources::getString)
+            assertEquals("Catalog section order for $tab", localized.filter { it in actual }, actual)
+        }
+    }
+
+    @Test fun everyVisibleRowHasOnePresentationPositionAndDependenciesFollowParents() {
+        val keys = SettingsLayout.sections.flatMap { it.keys }
+        assertEquals(keys.size, keys.toSet().size)
+        catalog.visible.forEach { row ->
+            assertNotNull("No presentation section for ${row.key}", SettingsLayout.section(row.key))
+            assertEquals(context.getString(SettingsLayout.section(row.key)!!.title), row.section)
+            row.dependency?.let { parent ->
+                assertTrue("${row.key} must follow $parent",
+                    SettingsLayout.order(parent) < SettingsLayout.order(row.key))
+            }
+        }
+        val positions = catalog.all.withIndex().associate { it.value.key to it.index }
+        catalog.all.forEach { row ->
+            row.dependency?.let { parent ->
+                assertTrue("XML ${row.key} must follow $parent", positions.getValue(parent) < positions.getValue(row.key))
+            }
+        }
+        assertEquals(R.string.settings_native_section_statistics, SettingsLayout.section("ui_stats_position")!!.title)
+        assertTrue(SettingsLayout.order("checkbox_enable_perf_overlay_lite") < SettingsLayout.order("ui_stats_position"))
+        assertTrue(SettingsLayout.order("display_companion_dim") < SettingsLayout.order("display_companion_dim_minutes"))
+        assertEquals(R.string.settings_native_section_diagnostics, spec("pref_debug_info").let { SettingsLayout.section(it.key)!!.title })
+        assertEquals(R.string.settings_section_send_keys, SettingsLayout.section("import_special_button_file")!!.title)
+        assertEquals(R.string.settings_section_rumble, spec("list_rumble_feel").let { SettingsLayout.section(it.key)!!.title })
+        assertEquals(R.string.settings_native_section_displays, SettingsLayout.section("checkbox_enable_pip")!!.title)
+        assertEquals(R.string.debug_section_osc, SettingsLayout.section("seekbar_osc_opacity")!!.title)
+        val singletonSections = SettingsLayout.sections.filter { it.keys.size == 1 }.map { it.tab to it.title }.toSet()
+        assertEquals(setOf(SettingsTab.STREAM to R.string.settings_section_network,
+            SettingsTab.AUDIO to R.string.settings_native_section_interface,
+            SettingsTab.CONTROLS to R.string.settings_native_section_interface), singletonSections)
     }
 
     @Test fun everyCatalogSettingAndChoiceHasSpecificHelp() {
@@ -93,13 +157,13 @@ class ShellSettingsTest {
         val warp = SettingsHelp.details(context.resources, pacing, values)
         assertTrue(warp.startsWith("Warp 2\n"))
         assertTrue(warp.contains("four times"))
-        assertTrue(warp.contains("LFR is enabled"))
+        assertTrue(warp.contains(context.getString(com.limelight.R.string.help_note_lfr_balanced)))
         values["frame_pacing"] = "fast-vsync"
         val nano = SettingsHelp.details(context.resources, pacing, values)
         assertTrue(nano.startsWith("Fast V-Sync"))
         assertFalse(nano.contains("four times"))
-        assertFalse(nano.contains("LFR is enabled"))
-        assertTrue(nano.contains("LFR"))
+        assertFalse(nano.contains(context.getString(com.limelight.R.string.help_note_lfr_balanced)))
+        assertTrue(nano.contains(context.getString(com.limelight.R.string.help_note_fast_vsync_lfr)))
     }
 
     @Test fun pyroWaveExposesItsNativeUpscalerButNotMediaCodecOnlyControls() {
@@ -112,7 +176,7 @@ class ShellSettingsTest {
         listOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance").forEach {
             assertFalse("Should not apply to PyroWave: $it", stream.enabled(spec(it), null))
         }
-        assertTrue(SettingsHelp.details(context.resources, spec("list_sgsr_quality"), prefs.all).contains("all five modes"))
+        assertTrue(SettingsHelp.details(context.resources, spec("list_sgsr_quality"), prefs.all).contains(context.getString(com.limelight.R.string.help_note_pyrowave_modes)))
         prefs.edit().putBoolean("checkbox_sgsr", false).commit()
         assertFalse(stream.enabled(spec("list_sgsr_quality"), null))
         prefs.edit().putString("video_format", "forceav1").putBoolean("checkbox_sgsr", true).commit()
@@ -130,7 +194,7 @@ class ShellSettingsTest {
         assertNull(nextSettingChoice("fast-vsync", emptyList(), 1))
         val help = SettingsHelp.details(context.resources, pacing, mapOf("frame_pacing" to "fast-vsync"), supported)
         assertTrue(help.startsWith("Fast V-Sync"))
-        assertTrue(help.contains("saved choice is unavailable"))
+        assertTrue(help.contains(context.getString(com.limelight.R.string.help_note_unavailable)))
     }
 
     @Test fun noExperimentalOrBetaLabels() {
@@ -540,7 +604,7 @@ class ShellSettingsTest {
         prefs.edit().clear().commit()
         val stream = StreamSettingsStore(catalog) { prefs }
         val feel = spec("list_rumble_feel")
-        assertEquals(listOf("ORIGINAL", "GENTLE", "KICK_ONLY", "PULSE_25"), feel.choices.map { it.value })
+        assertEquals(listOf("ORIGINAL", "GENTLE", "KICK_ONLY", "PULSE_25", "haptic"), feel.choices.map { it.value })
         assertEquals("ORIGINAL", stream.value(feel))
         stream.write(feel, "KICK_ONLY")
         assertEquals("KICK_ONLY", stream.value(feel))
@@ -553,7 +617,7 @@ class ShellSettingsTest {
         assertEquals("CUSTOM", stream.value(feel))
         val caps = SettingsCapabilities(emptyList(), 1920, 60f, false, false, false, false, emptySet())
         assertEquals("CUSTOM", caps.choices(context.resources, feel, stream.values.value).last().value)
-        assertEquals(4, caps.choices(context.resources, feel, mapOf("list_rumble_feel" to "GENTLE")).size)
+        assertEquals(5, caps.choices(context.resources, feel, mapOf("list_rumble_feel" to "GENTLE")).size)
         stream.write(feel, "CUSTOM")
         assertEquals("CUSTOM", stream.value(feel))
         stream.close()

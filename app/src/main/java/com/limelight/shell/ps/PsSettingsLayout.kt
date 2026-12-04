@@ -1,0 +1,92 @@
+package com.limelight.shell.ps
+
+import androidx.annotation.StringRes
+import com.limelight.R
+import com.limelight.shell.ui.Symbols
+
+internal data class PsSettingsSection(@StringRes val title: Int, val keys: List<String>)
+
+/** Presentation only: console settings retain their own stores, capabilities and dependencies. */
+internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, val sections: List<PsSettingsSection>) {
+    STREAM(R.string.settings_tab_stream, Symbols.CAST, listOf(
+        // As on PC (SettingsLayout.kt, owner's order): resolution, frame rate, bitrate with its automatic switch right
+        // after it, codec, HDR, then the bitrate extra; timing in its own section
+        PsSettingsSection(R.string.settings_section_video, listOf(
+            "list_resolution",
+            "list_fps",
+            "seekbar_bitrate_kbps",
+            "ps_auto_bitrate",
+            "video_format",
+            "checkbox_enable_hdr",
+            "ps_unlock_bitrate",
+        )),
+        PsSettingsSection(R.string.settings_section_timing, listOf(
+            "frame_pacing",
+        )),
+    )),
+    PICTURE(R.string.ps_settings_tab_picture, Symbols.MONITOR, listOf(
+        PsSettingsSection(R.string.settings_section_picture, listOf(
+            "list_video_scale_mode",
+        )),
+        PsSettingsSection(R.string.settings_section_enhancement, listOf(
+            "checkbox_sgsr",
+            "list_sgsr_quality",
+            "seekbar_sgsr_sharpness",
+            "list_sgsr_supersampling_level",
+            "list_frame_generation",
+        )),
+        PsSettingsSection(R.string.settings_native_section_displays, listOf(
+            "checkbox_enable_pip",
+        )),
+        PsSettingsSection(R.string.settings_native_section_statistics, listOf(
+            "checkbox_enable_perf_overlay",
+            "checkbox_enable_perf_overlay_lite",
+        )),
+    )),
+    NETWORK(R.string.ps_settings_tab_network, Symbols.NETWORK_CHECK, listOf(
+        PsSettingsSection(R.string.settings_section_network, listOf(
+            "checkbox_prevent_packet_loss",
+            "ps_keyframe_on_loss",
+            "ps_visible_loss",
+            "ps_video_queue",
+        )),
+    )),
+    CONTROLLER(R.string.settings_tab_controls, Symbols.SPORTS_ESPORTS, listOf(
+        PsSettingsSection(R.string.settings_section_controllers, listOf(
+            "seekbar_deadzone",
+            "checkbox_flip_face_buttons",
+            "ps_dualsense_usb",
+            "ps_touchscreen_touchpad",
+        )),
+        PsSettingsSection(R.string.settings_section_rumble, listOf(
+            "checkbox_enable_rumble",
+            "list_rumble_feel",
+            "controller_rumble_intensity",
+            "checkbox_vibrate_fallback",
+        )),
+        PsSettingsSection(R.string.settings_section_motion, listOf(
+            "checkbox_gamepad_motion_fallback",
+            "checkbox_force_device_motion",
+            "seekbar_gyro_smoothing",
+            "ps_gyro_aim",
+            "ps_gyro_aim_h",
+            "ps_gyro_aim_v",
+        )),
+    )),
+    AUDIO(R.string.settings_tab_audio, Symbols.GRAPHIC_EQ, listOf(
+        PsSettingsSection(R.string.settings_section_stream_audio, listOf(
+            "ps_sound_on_device",
+            "ps_audio_buffer",
+            "ps_swap_channels",
+            "ps_microphone",
+        )),
+    ));
+
+    private val keys = sections.flatMap { it.keys }
+    val classic: List<String> = keys.filterNot { it.startsWith("ps_") }
+    private val byKey = sections.flatMap { section -> section.keys.map { it to section.title } }.toMap()
+    private val positions = keys.withIndex().associate { it.value to it.index }
+
+    fun section(key: String): Int = byKey.getValue(key)
+    fun order(key: String): Int = positions.getValue(key)
+}

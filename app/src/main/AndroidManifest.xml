@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- PlayStation streams: the microphone for the console's voice chat, asked for when the user turns it on (ps_microphone) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA"/>
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA"/>
@@ -197,6 +200,21 @@
         <service
             android:name=".binding.input.driver.UsbDriverService"
             android:label="@string/service_label_usb" />
+        <!-- A wired DualSense: Android's "Open DELOS to handle it" with "Always" keeps the USB permission, so DELOS does not ask
+             again at every stream (#125). The activity only takes the permission and closes; UsbDriverService claims the device. -->
+        <activity
+            android:name=".binding.input.driver.UsbAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_dualsense" />
+        </activity>
 
         <!-- Help pages from stream errors, for devices without a browser (Android TV) -->
         <activity
@@ -237,6 +255,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_file_paths" />
         </provider>
+
+        <!-- PSN sign-in page, full screen without the shell over it (issue #25) -->
+        <activity
+            android:name="com.limelight.shell.ps.PsSignInActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
     </application>
 

@@ -2,9 +2,9 @@
 <resources>
     <string name="home_loading">PC를 찾는 중…</string>
     <string name="home_no_pc_title">아직 페어링된 PC가 없어요</string>
-    <string name="home_no_pc_note">지금은 기존 Delos 앱에서 PC를 페어링해 주세요.\n새 UI의 페어링은 6.6단계에서 추가돼요.</string>
+    <string name="home_no_pc_note">기기 화면에서 PC를 페어링해 주세요.</string>
     <string name="home_offline_title">%1$s 오프라인</string>
-    <string name="home_offline_note">PC를 켜거나 기존 Delos 앱에서 깨워 주세요.\n여기서 깨우는 기능은 6.6단계에서 추가돼요.</string>
+    <string name="home_offline_note">PC를 켜거나 기기 화면의 PC 메뉴에서 깨워 주세요.</string>
     <string name="home_empty_title">%1$s에 앱이 없어요</string>
     <string name="home_empty_note">Vibepollo 웹 UI에서 앱을 추가하면 여기에 자동으로 표시돼요.</string>
     <string name="home_hidden_toast">%1$s 숨김 · 숨긴 앱은 사이드 메뉴에서 볼 수 있어요</string>
@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">가상 디스플레이</string>
 
     <string name="home_quit_done">%1$s 종료됨</string>
-    <string name="home_quit_starting">Delos가 아직 %1$s에 연결하는 중이에요</string>
+    <string name="home_quit_starting">Delos 가 아직 %1$s에 연결하는 중이에요</string>
     <string name="home_quit_failed">%1$s을(를) 종료하지 못했어요</string>
     <string name="home_quit_other_device">다른 기기에서 %1$s을(를) 시작했어요. 그 기기나 PC에서 종료해 주세요</string>
 </resources>

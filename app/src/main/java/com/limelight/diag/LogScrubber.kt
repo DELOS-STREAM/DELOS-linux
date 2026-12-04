@@ -39,27 +39,56 @@ class LogScrubber(private val context: ScrubContext = ScrubContext()) {
         literalPattern(context.names, MIN_NAME) to { _: String -> "<name>" },
     ).filterNot { it.first === NO_LITERALS }
 
-    /** Returns [text] without personal data. */
+    /**
+     * Returns [text] without personal data. It works line by line and runs a pattern only on a line that can hold it (an
+     * e-mail address needs an `@`): a whole diagnostic log of 2 MB is thousands of lines, and running every pattern over
+     * all of it took minutes on a TV box.
+     */
     @Synchronized
-    fun scrub(text: String): String {
-        var out = text
-        out = URL.replace(out) { scrubUrl(it.value) }
-        out = SSID.replace(out) { "${it.groupValues[1]}${it.groupValues[2]}<redacted>" }
+    fun scrub(text: String, onProgress: ((Float) -> Unit)? = null): String {
+        val out = StringBuilder(text.length)
+        var start = 0
+        var reported = 0
+        while (start <= text.length) {
+            if (onProgress != null && text.isNotEmpty()) {
+                // A step per percent: the screen shows the bar, and a call per line would cost more than it shows
+                val percent = (start.toLong() * 100 / text.length).toInt()
+                if (percent > reported) { reported = percent; onProgress(percent / 100f) }
+            }
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            out.append(scrubLine(text.substring(start, end)))
+            if (end < text.length) out.append('\n')
+            start = end + 1
+        }
+        return out.toString()
+    }
+
+    private fun scrubLine(line: String): String {
+        if (line.isEmpty()) return line
+        var out = line
+        if (out.contains("://")) out = URL.replace(out) { scrubUrl(it.value) }
+        if (out.contains("ssid", ignoreCase = true)) out = SSID.replace(out) { "${it.groupValues[1]}${it.groupValues[2]}<redacted>" }
         for ((pattern, replacement) in literals) out = pattern.replace(out) { replacement(it.value) }
-        out = KEY_VALUE.replace(out) { "${it.groupValues[1]}${it.groupValues[2]}<redacted>" }
-        out = BEARER.replace(out) { "${it.groupValues[1]} <redacted>" }
-        out = QUOTED_HOST.replace(out) { "${it.groupValues[1]}<host>${it.groupValues[3]}" }
-        out = UNKNOWN_HOST.replace(out) { if (it.groupValues[2].equals("Unable", ignoreCase = true)) it.value else "${it.groupValues[1]}<host>" }
-        out = MAC.replace(out) { "<mac-${macs.getOrPut(it.value.lowercase(Locale.ROOT).replace('-', ':')) { macs.size + 1 }}>" }
-        out = scrubIpv6(out)
-        out = scrubIpv4(out)
-        out = UUID.replace(out, "<uuid>")
-        out = LONG_HEX.replace(out, "<hex>")
-        out = LONG_TOKEN.replace(out, "<token>")
-        out = USER_PATH.replace(out) { "${it.groupValues[1]}<user>" }
-        out = VOLUME_PATH.replace(out) { "${it.groupValues[1]}<volume>" }
-        out = EMAIL.replace(out, "<email>")
-        out = LOCAL_HOST.replace(out, "<host>")
+        if (out.contains('=') || out.contains(':')) out = KEY_VALUE.replace(out) { "${it.groupValues[1]}${it.groupValues[2]}<redacted>" }
+        if (out.contains("Bearer", ignoreCase = true) || out.contains("Basic", ignoreCase = true)) {
+            out = BEARER.replace(out) { "${it.groupValues[1]} <redacted>" }
+        }
+        if (out.contains("host", ignoreCase = true)) out = QUOTED_HOST.replace(out) { "${it.groupValues[1]}<host>${it.groupValues[3]}" }
+        if (out.contains("UnknownHostException")) {
+            out = UNKNOWN_HOST.replace(out) { if (it.groupValues[2].equals("Unable", ignoreCase = true)) it.value else "${it.groupValues[1]}<host>" }
+        }
+        if (out.contains(':') || out.contains('-')) {
+            out = MAC.replace(out) { "<mac-${macs.getOrPut(it.value.lowercase(Locale.ROOT).replace('-', ':')) { macs.size + 1 }}>" }
+        }
+        if (out.contains(':')) out = scrubIpv6(out)
+        if (out.contains('.')) out = scrubIpv4(out)
+        if (out.contains('-')) out = UUID.replace(out, "<uuid>")
+        if (out.length >= 16) out = LONG_HEX.replace(out, "<hex>")
+        if (out.length >= 32) out = LONG_TOKEN.replace(out, "<token>")
+        if (out.contains("Users", ignoreCase = true) || out.contains("/home/")) out = USER_PATH.replace(out) { "${it.groupValues[1]}<user>" }
+        if (out.contains("/storage/") || out.contains("/mnt/media_rw/")) out = VOLUME_PATH.replace(out) { "${it.groupValues[1]}<volume>" }
+        if (out.contains('@')) out = EMAIL.replace(out, "<email>")
+        if (out.contains('.')) out = LOCAL_HOST.replace(out, "<host>")
         return out
     }
 

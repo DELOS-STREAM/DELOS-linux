@@ -60,7 +60,8 @@ a per-app override. It also affects external pads using those Android paths when
 **Settings:** Controls > Gamepad > **Rumble feel** (see [SETTINGS.md](SETTINGS.md)).
 
 **Stream menu:** open the stream menu (**More** tile) and choose **Rumble feel**; the row sits after
-**Touch sensitivity**, the last row of More, and shows the active name. The page lists the same four presets (Original, Soft,
+**Touch sensitivity** and shows the active name; it is not the last row of More. Brightness on PC or the
+PlayStation controls and gyro rows follow it. The page lists the same four presets (Original, Soft,
 Kick-start, Pulsing). A preset the hardware cannot run is marked **Problem** with the reason in the help line and does
 nothing; if the active preset's technique fails during the stream the row shows **Problem** too, with the reason.
 A on a preset applies and saves it exactly like the laboratory (same `RumblePreferences.applyPreset`), marks it
@@ -219,6 +220,46 @@ The Odin's existing interface-haptic tuning indicates a high perceptibility thre
 (about 86% amplitude and 60 ms), but no new threshold/default is selected here. This layer
 adjusts amplitude and onset timing, not the hardware's physical resonant frequency.
 
+## Wired DualSense
+
+`binding/input/driver/DualSenseController.java` drives USB rumble and adaptive trigger effects.
+`ControllerHandler` routes the host trigger effects to that driver; USB motor output is separate from
+the handheld vibration translator. `binding/audio/DualSenseHaptics.kt` plays waveform haptics on the
+controller voice coils through its four-channel USB audio output.
+
+Vibepollo waveform packets (`0x5601`) enter `ControllerHandler.handleControllerHaptics`, which opens
+the audio haptics output on the first supported packet and closes it with the stream. Unplugging a wired
+DualSense closes it too, so the controller plugged in next opens a fresh output.
+
+The Haptic rumble feel on a PC stream without native packets synthesizes voice-coil waveforms from motor
+rumble (`binding/audio/RumbleVoiceCoils.kt`). One wired DualSense owns that synthesis at a time: a second
+one keeps its motor rumble until the first stops (feel changed, unplugged, native haptics arrived). Taking
+the voice coils over first sends a motor stop (`DualSenseController.selectAudioHaptics`), so motor rumble
+still running at the switch does not keep going.
+
+`binding/audio/VolumeController.kt` keeps the controller media volume at maximum when Android 13+
+reports that route, so the voice coils are not attenuated; app sound remains on the selected device output.
+
+PlayStation haptics enter the same voice-coil output through `PsConnection`. When that output does not
+consume the PCM, `ps/PsStream.kt` converts its per-channel strength into rumble and clears it after silence.
+`ps/PsPrefs.kt` initializes `checkbox_vibrate_fallback` to true when unset, allowing device vibration
+when controller motors are unavailable. The PlayStation USB setting is `ps_dualsense_usb`; the PC
+setting is `checkbox_dualsense_usb`. See [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md).
+
+Hardware behavior across USB controllers, host waveform sources and trigger effects is not verified
+by this document; these statements describe the routing in code.
+
+## Known limit: Xbox controller over Bluetooth on the AYN Odin
+
+On the Odin 2 Portal Max (Android 13, checked 2026-11-29) an Xbox Series controller connected by Bluetooth LE does not
+vibrate, neither in a stream nor for the interface haptics; the handheld vibrates instead. The kernel drives the
+controller with `hid-generic` (`/dev/hidraw0`, Microsoft 045E:0B13), which has no rumble support, and AYN's
+`com.odin.mapping` (system user) reads it and exposes a copy named "Xbox Wireless Controller" (vendor 0x2020) without a
+vibrator. An app cannot reach the real controller: `hidraw0` belongs to the `system` group and Android blocks the HID
+service over Bluetooth LE for apps. Only a firmware change by AYN can fix it. Workaround: connect the controller by USB
+cable; DELOS's USB driver then owns it and rumble works (verified on the Odin). Devices whose kernel has an Xbox driver
+report the controller's vibrator, and DELOS uses it.
+
 ## Code map
 
 | Path (under `app/src/main/java/com/limelight/`) | Role |
@@ -227,6 +268,9 @@ adjusts amplitude and onset timing, not the hardware's physical resonant frequen
 | `utils/RumblePlayback.java` | Plays the result on the device or controller vibrators; pulsing; cancellation |
 | `utils/RumblePresets.java`, `utils/RumblePreferences.java` | The presets and the preference keys that store them |
 | `binding/input/ControllerHandler.java` | Receives rumble from the stream and calls the playback |
+| `binding/input/driver/DualSenseController.java` | Wired DualSense USB input, motors and adaptive triggers |
+| `binding/audio/DualSenseHaptics.kt`, `binding/audio/VolumeController.kt` | Voice-coil audio output and controller volume |
+| `ps/PsStream.kt`, `ps/PsConnection.kt`, `ps/PsPrefs.kt` | PlayStation haptics routing, rumble conversion and fallback defaults |
 | `shell/screens/DebugInfoScreen.kt` | The laboratory |
 
 ## Verification

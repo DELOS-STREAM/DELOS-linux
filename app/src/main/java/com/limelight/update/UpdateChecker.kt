@@ -35,7 +35,7 @@ sealed interface CheckResult {
 }
 
 /**
- * The check (docs/UPDATES.md "Schedule"): at most one request a day unless [check] is forced, `If-None-Match` so an unchanged
+ * The check (docs/UPDATES.md "Schedule"): one request at every app start and at Check now, `If-None-Match` so an unchanged
  * answer costs no quota, and a newer release is only offered with its APK for this device and the SHA-256 from the same
  * release. Blocking; call it off the main thread. [log] receives developer-readable lines for `DiagLog`.
  */
@@ -48,14 +48,13 @@ class UpdateChecker(
     private val clock: () -> Long,
     private val log: (String) -> Unit,
 ) {
-    /** [force] skips the 24-hour wait (the Check now row); it never skips the setting. */
-    fun check(force: Boolean): CheckResult {
+    /** Asks GitHub unless the setting is off. */
+    fun check(): CheckResult {
         if (!store.enabled) return CheckResult.Disabled
         if (!policy.offersUpdates) return CheckResult.DebugBuild
         val installed = SemVer.parse(installedVersion) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER).also { log("installed version '$installedVersion' is not a version") }
         val now = clock()
         val cached = store.cached?.takeIf { it.usableFor(installed) }
-        if (!force && cached != null && !UpdateSchedule.checkDue(now, store.lastCheck)) return evaluate(cached, installed)
         return try {
             when (val answer = http.latest(policy.url, if (cached != null) store.etag else null)) {
                 Latest.NotModified -> {

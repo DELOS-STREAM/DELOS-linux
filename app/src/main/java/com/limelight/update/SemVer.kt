@@ -6,8 +6,6 @@ package com.limelight.update
  * build metadata is ignored, so two versions that differ only in it compare equal.
  */
 class SemVer private constructor(val major: Long, val minor: Long, val patch: Long, private val pre: List<String>) : Comparable<SemVer> {
-    val isPreRelease: Boolean get() = pre.isNotEmpty()
-
     override fun compareTo(other: SemVer): Int {
         major.compareTo(other.major).let { if (it != 0) return it }
         minor.compareTo(other.minor).let { if (it != 0) return it }

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">PC</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">プレイする PlayStation を選んでください。</string>
+    <string name="ps_start_pair_note">PlayStation を登録すると、ここからプレイできます。</string>
+    <string name="ps_pair_new">本体を追加</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">登録済み · PS5</string>
+    <string name="ps_rename_title">本体の名前を変更</string>
+    <string name="ps_rename_note">新しい名前はこのデバイスの DELOS でのみ使われます。空欄にすると本体の名前（%1$s）に戻ります。</string>
+    <string name="ps_console_remove">この本体を削除</string>
+    <string name="ps_console_removed">%1$s を削除しました</string>
+    <string name="ps_step_find">本体を探す</string>
+    <string name="ps_step_sign_in">サインイン</string>
+    <string name="ps_step_pin">PIN を入力</string>
+    <string name="ps_find_title">PS5 を探しています</string>
+    <string name="ps_find_searching">DELOS がホームネットワーク内の PlayStation 本体を探しています。</string>
+    <string name="ps_find_found">登録する本体を選んでください。PC とは別に管理されます。</string>
+    <string name="ps_find_none">本体が見つかりません。PS5 でリモートプレイを有効にしてください：設定 › システム › リモートプレイ。</string>
+    <string name="ps_find_on">電源オン · 登録できます</string>
+    <string name="ps_find_rest">レストモード · 電源を入れて登録</string>
+    <string name="ps_search_again">もう一度探す</string>
+    <string name="ps_search_meta">ローカルネットワーク</string>
+    <string name="ps_sign_in_title">一度だけサインイン</string>
+    <string name="ps_sign_in_note">Sony のページが DELOS 内で開きます。パスワードは Sony にのみ送られ、 DELOS は本体の登録用にアカウント ID だけを保存します。</string>
+    <string name="ps_sign_in_button">PlayStation Network にサインイン</string>
+    <string name="ps_sign_in_failed">サインインに失敗しました：%1$s</string>
+    <string name="ps_sign_in_keep">このアカウントで続ける</string>
+    <string name="ps_pin_title">PS5 の PIN を入力</string>
+    <string name="ps_pin_note">PS5 で：設定 › システム › リモートプレイ › 機器を登録する。テレビに表示された 8 桁を入力してください。</string>
+    <string name="ps_pin_eyebrow">%1$s · アカウント連携済み</string>
+    <string name="ps_pin_hint">方向キーと A で選ぶか、数字を入力してください。8 桁目で登録します。</string>
+    <string name="ps_pin_pairing">登録中…</string>
+    <string name="ps_pin_failed">登録に失敗しました：%1$s</string>
+    <string name="ps_paired_title">%1$s を登録しました</string>
+    <string name="ps_paired_note">PlayStation モードのスタート画面に表示されます。</string>
+    <string name="ps_play_now">今すぐプレイ</string>
+    <string name="ps_back_to_start">スタートに戻る</string>
+    <string name="ps_clear">クリア</string>
+    <string name="ps_settings_title">PlayStation の設定</string>
+    <string name="ps_settings_purpose">PlayStation のストリームの映像・音声・接続。</string>
+    <string name="ps_settings_note">この設定はすべての PlayStation ストリームに適用されます。PC の設定は変わりません。</string>
+    <string name="ps_settings_tab_picture">映像</string>
+    <string name="ps_settings_tab_network">ネットワーク</string>
+    <string name="ps_settings_keyframe_title">損失後にフルフレーム</string>
+    <string name="ps_settings_keyframe_description">フレームが欠けるたびに、本体へ完全な新しいフレームを要求します。映像の回復が速くなる代わりに、一時的にデータが増えます。</string>
+    <string name="ps_menu_create">クリエイト</string>
+    <string name="ps_menu_rest">レストモード</string>
+    <string name="ps_menu_help_create">本体のクリエイトボタンを押します：スクリーンショットとクリップ。</string>
+    <string name="ps_menu_help_disconnect">ストリーミングを終了して DELOS に戻ります。ゲームは本体で動き続けます。</string>
+    <string name="ps_menu_help_rest">本体をレストモードにしてストリーミングを終了します。ゲームは中断され、本体で再開できます。</string>
+    <string name="ps_settings_auto_bitrate_title">自動ビットレート</string>
+    <string name="ps_settings_auto_bitrate_description">本体がビットレートを自動で選び、パケットロスがあると下げ、その後また上げます。オフ：下の固定ビットレートを使います。</string>
+    <string name="ps_settings_unlock_bitrate_title">ビットレートを200 Mbit/sまで解放</string>
+    <string name="ps_settings_unlock_bitrate_description">固定ビットレートを200 Mbit/sまで上げられます。PS5が送るのは最大約50 Mbit/sと報告されているため、それ以上では画質が変わらないことがあります。オフ：固定ビットレートは50 Mbit/s以下のままです。</string>
+    <string name="ps_settings_bitrate_zones">緑：この解像度で確実に得られる範囲。オレンジ：この解像度で本体が送ると報告されている最大値まで。赤：それ以上。本体が届けられないことがあります。</string>
+    <string name="ps_settings_video_queue_title">フレームキュー</string>
+    <string name="ps_settings_video_queue_description">デコーダーを待てるフレームの数。少ないほど遅延が小さく、多いほど不安定なネットワークでも滑らかです。</string>
+    <string name="ps_settings_video_queue_few">少ない（最小遅延）</string>
+    <string name="ps_settings_video_queue_normal">標準</string>
+    <string name="ps_settings_video_queue_many">多い（最も滑らか）</string>
+    <string name="ps_settings_audio_buffer_title">オーディオバッファー</string>
+    <string name="ps_settings_audio_buffer_description">再生前に DELOS が保持する音声の量。低いほど遅延が小さく、高いほど弱いネットワークでも途切れにくくなります。</string>
+    <string name="ps_settings_audio_buffer_low">低（最小遅延）</string>
+    <string name="ps_settings_audio_buffer_normal">標準</string>
+    <string name="ps_settings_audio_buffer_high">高（途切れにくい）</string>
+    <string name="ps_settings_swap_channels_title">左右を入れ替える</string>
+    <string name="ps_settings_swap_channels_description">左チャンネルを右から、右チャンネルを左から再生します。</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>%1$s をレストモードから起動中</item>
+        <item>%1$s をノック中</item>
+        <item>%1$s の PS ボタンを遠くから押しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>リモートプレイのセッションを開始中</item>
+        <item>%1$s と握手中</item>
+        <item>%1$s に映像をお願いしています</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">マイク</string>
+    <string name="ps_settings_microphone_description">端末のマイクをボイスチャット用にコンソールへ送ります。初回はマイクへのアクセスを求めます。ミュートはストリームメニューで。</string>
+    <string name="ps_settings_visible_loss_title">修復済みのパケットロスを無視</string>
+    <string name="ps_settings_visible_loss_description">自動ビットレートは、誤り訂正で修復できなかった損失のときだけ下がります。Wi-Fi で少しパケットが失われても画質は落ちません。</string>
+    <string name="stream_stats_console_bitrate">本体のビットレート</string>
+    <string name="stream_stats_console_frames">修復 / 損失フレーム</string>
+    <string name="stream_stats_console_keyframes">キーフレーム待ち</string>
+    <string name="ps_settings_gyro_aim_title">ジャイロエイム</string>
+    <string name="ps_settings_gyro_aim_description">端末を回すと右スティックが動き、どのゲームでもエイムできます。L2 時：L2 を押している間だけ。</string>
+    <string name="ps_settings_gyro_aim_off">オフ</string>
+    <string name="ps_settings_gyro_aim_l2">L2 時</string>
+    <string name="ps_settings_gyro_aim_always">常に</string>
+    <string name="ps_settings_gyro_aim_h_title">ジャイロエイム：左右</string>
+    <string name="ps_settings_gyro_aim_h_description">本体を左右に向けたときに右スティックが動く量です。ストリームメニューでも同じ値を変更できます。</string>
+    <string name="ps_settings_gyro_aim_v_title">ジャイロエイム：上下</string>
+    <string name="ps_settings_gyro_aim_v_description">本体を上下に傾けたときに右スティックが動く量です。ストリームメニューでも同じ値を変更できます。</string>
+    <string name="stream_help_gyro_aiming">端末を回すと右スティックが動き、エイムできます。すぐに反映され、保存されます。</string>
+    <string name="stream_help_gyro_aiming_left_and_right">ジャイロエイムの左右の感度です。すぐに反映され、保存されます。</string>
+    <string name="stream_help_gyro_aiming_up_and_down">ジャイロエイムの上下の感度です。すぐに反映され、保存されます。</string>
+    <string name="ps_notice">非公式のコミュニティアプリです。Sony Interactive Entertainment とは提携しておらず、同社の承認も受けていません。“PlayStation”は Sony Interactive Entertainment Inc. の登録商標または商標です。</string>
+    <string name="ps_settings_touchscreen_touchpad_title">タッチスクリーンをタッチパッドに</string>
+    <string name="ps_settings_touchscreen_touchpad_description">画面上の指が DualSense のタッチパッドとして働き、スワイプやタッチに使えます。オフ：画面はタッチを無視します。</string>
+    <string name="ps_settings_dualsense_usb_title">USB DualSenseのハプティクスとトリガー</string>
+    <string name="ps_settings_dualsense_usb_description">USB接続のDualSenseで、コンソールのハプティクスをアクチュエーターとアダプティブトリガーに再現します。Androidが初回にUSB使用許可を求めます。オフではAndroidが通常の振動を制御します。</string>
+    <string name="ps_help_list_resolution">本体から送られる映像のサイズを設定します（360p、720p、1080p）。サイズが大きいほど細部まで表示されますが、より高速なネットワークとデコード処理が必要になります。</string>
+    <string name="ps_help_list_fps">本体から送られる1秒あたりのフレーム数を設定します（30または60）。</string>
+    <string name="ps_help_video_format">本体が映像のエンコードに使うコーデックを設定します（HEVC または H.264）。</string>
+    <string name="ps_help_checkbox_enable_hdr">本体に HDR を要求します。HEVC コーデック、HDR 対応のゲーム、HDR を表示できる画面が必要です。条件を満たさない場合、映像は SDR のままになります。</string>
+    <string name="ps_help_list_resolution_640x360">本体から送られる最小の映像サイズです。Wi-Fi が弱い、または混雑している場合に選んでください。精細さは低くなりますが、ストリームは安定します。</string>
+    <string name="ps_help_list_resolution_1280x720">バランスの取れたサイズです。携帯端末の画面では十分に鮮明で、ネットワークへの負担も軽めです。ほとんどの Wi-Fi 接続におすすめです。</string>
+    <string name="ps_help_list_resolution_1920x1080">本体から送られる最も鮮明な映像です。高速な家庭内ネットワークや大画面で使う場合に選んでください。最も多くの帯域を必要とします。</string>
+    <string name="ps_help_list_fps_30">フレーム数が半分になります。弱いネットワークでも安定しやすく、このデバイスへの負荷も軽くなりますが、動きの滑らかさが減り、操作の反応も遅く感じられます。</string>
+    <string name="ps_help_list_fps_60">滑らかな動きで遅延も少なくなります。ネットワークが追いつく場合はこちらを選んでください。ほとんどのゲームは60を前提に作られています。</string>
+    <string name="ps_help_video_format_neverh265">H.264 はすべてのデコーダーで動作します。このデバイスで HEVC がカクついたりエラーが出たりする場合に選んでください。より多くの帯域が必要で、HDR には対応していません。</string>
+    <string name="ps_help_video_format_forceh265">HEVC は同じ帯域でより高画質な映像を提供し、HDR にも必要です。このデバイスが HEVC を問題なくデコードできる場合に最適です。</string>
+</resources>

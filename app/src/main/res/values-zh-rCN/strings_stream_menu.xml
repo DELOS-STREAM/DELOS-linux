@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">输入</string>
+    <string name="stream_menu_section_controller">手柄</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">主机</string>
     <string name="stream_menu_hint_select">选择</string>
     <string name="stream_menu_hint_back">返回</string>
 
@@ -66,7 +70,6 @@
     <string name="stream_menu_button_home">主页</string>
 
     <string name="stream_menu_mouse_applies_saved">立即生效并保存。</string>
-    <string name="stream_menu_mouse_applies_stream">立即生效，仅限本次串流。</string>
 
     <string name="stream_menu_bitrate_fill">填入</string>
     <string name="stream_menu_bitrate_applying">正在应用…</string>
@@ -160,7 +163,7 @@
     <string name="stream_result_start_title">无法启动串流</string>
     <string name="stream_result_lost_title">连接已断开</string>
     <string name="stream_result_closed_title">电脑已关闭串流</string>
-    <string name="stream_result_host_closed">电脑已结束串流</string>
+    <string name="stream_result_host_closed">%1$s 已结束串流</string>
     <string name="stream_result_blocked_hint">设备当前的网络连接正在屏蔽 Delos。连接此网络时，可能无法通过互联网串流。</string>
     <string name="stream_result_ports_hint">请检查防火墙和端口转发规则中的端口：</string>
     <string name="stream_result_failed_stage">启动 %1$s 失败（错误 %2$d）</string>
@@ -188,4 +191,6 @@
     <string name="stream_result_offline_details">电脑已离线</string>
     <string name="stream_result_unpaired">%1$s 尚未与此设备配对。</string>
     <string name="stream_result_unpaired_details">PC 未配对</string>
+    <string name="stream_menu_screenshot">截图</string>
+    <string name="stream_menu_screenshot_saved">已保存</string>
 </resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">用手机输入（二维码）</string>
+    <string name="phone_key_title">用手机输入 SteamGridDB 密钥</string>
+    <string name="phone_key_note">扫码并在手机上粘贴密钥。两台设备应连接到同一个可信网络。</string>
+    <string name="phone_key_step_open">用手机相机扫码，或打开此地址：</string>
+    <string name="phone_key_step_paste">粘贴 SteamGridDB API 密钥，然后点按发送。</string>
+    <string name="phone_key_step_save">Delos 会验证密钥并将它保存在此设备上。</string>
+    <string name="phone_key_waiting">正在等待手机发送密钥…</string>
+    <string name="phone_key_checking">已收到密钥，正在通过 SteamGridDB 验证…</string>
+    <string name="phone_key_saved">密钥已保存。SteamGridDB 封面已启用。</string>
+    <string name="phone_key_rejected">SteamGridDB 未接受密钥。请检查后重新发送。</string>
+    <string name="phone_key_expired">页面已在五分钟后关闭。</string>
+    <string name="phone_key_no_network">未连接局域网。请连接 Wi-Fi 或以太网。</string>
+    <string name="phone_key_countdown">页面将在 %1$d:%2$02d 后关闭</string>
+    <string name="phone_key_renew">显示新二维码</string>
+    <string name="phone_key_page_title">粘贴 SteamGridDB 密钥</string>
+    <string name="phone_key_page_saved">密钥已保存</string>
+    <string name="phone_key_field">API 密钥</string>
+    <string name="phone_key_send">发送</string>
+    <string name="phone_key_page_note">发送至 %1$s</string>
+    <string name="phone_key_privacy">密钥通过未加密的 HTTP 传输。请使用可信网络。</string>
+    <string name="phone_key_page_saved_action">完成</string>
+    <string name="phone_key_get">还没有密钥？请前往以下地址获取</string>
+    <string name="phone_key_sending">正在发送…</string>
+    <string name="phone_key_closed">此链接已关闭</string>
+    <string name="phone_key_reopen">在电视上重新打开“从手机输入”，然后扫描新二维码。</string>
+    <string name="phone_key_scan">扫描二维码</string>
+</resources>

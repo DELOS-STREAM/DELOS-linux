@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The stream menu is the in-stream menu of Delos: nine glass tiles over the lower part of the stream with the pages
-behind them in a popover. This document specifies the stream-related rows of the Upscaler page, the Bitrate page and
+The stream menu is the in-stream menu of Delos: nine glass tiles for PC streams and eight for PlayStation streams,
+over the lower part of the stream with pages in a popover. This document specifies the Upscaler and Bitrate pages and
 the statistics panel, the layout, navigation and motion of the stream menu, and the two debug previews that draw the
 context menu and the stream menu without a stream.
 
@@ -17,6 +17,12 @@ context menu and the stream menu without a stream.
 | Context menu preview (debug builds) | The context menu itself and Settings: [MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md) |
 | Stream menu preview (debug builds) | Stream exits and the `DelosStreamActivity` structure: [SHELL_ARCHITECTURE.md](SHELL_ARCHITECTURE.md) |
 | | Index of the GUI documents and design principles: [GUI.md](../GUI.md) |
+
+PlayStation streams offer **Video scale mode** on **More**, immediately before **Zoom** in **Display**:
+one standard choice row (`list_video_scale_mode`), ordered **Fit**, **Fill**, **Stretch**.
+Left/right steps wrap around like the other choice rows; touch uses the existing choice picker. Each change rescales the
+running picture immediately and saves the same value in the PlayStation settings for the next stream.
+PC streams do not show this row. The existing setting labels and per-choice help are reused.
 
 ## 1. Stream
 
@@ -67,6 +73,8 @@ In **Sharpen only**:
   connecting. The host refuses probes during a stream, so there is no Test link here.
 - An ordinary codec without a test shows only the slider and Apply.
 
+The compact statistics line stays at the top center with its normal border. In it and in the full statistics panel (the FPS in the heading and the Rendering, 1% low, Network and Lost frames rows), network delay warns at 60 ms and shows an error at 100 ms; loss warns at 1.5% and shows an error at 5%. The FPS figure warns when the rendered rate falls below 85% of the sent rate and shows an error below 60%; the 1% low warns below 60% of the sent rate. Rate comparisons require a positive sent rate. Only the figures change color.
+
 ### 1.4 Statistics panel, Link block
 
 The Link block is shown in the full panel, for PyroWave only, after Backlog.
@@ -108,21 +116,84 @@ this frame rate: lower the supersampling or the frame rate". No setting changes 
 
 ### 1.6 Automatic saving
 
-- There is no save button. Every change on the Upscaler page applies live and is kept for this game automatically, as
-  that game's overrides of the four upscaler settings (`MenuAutoSave`).
+- There is no save button. Every change on the Upscaler page applies live and is kept automatically as this game's own
+  value (`MenuAutoSave`, `MenuSaveRule`, [PER_APP_SETTINGS.md](../PER_APP_SETTINGS.md#the-stream-menu-saves-to-the-running-app)).
 - The save happens about 500 ms after the last change, or when the menu closes or the stream ends.
-- The profile is never written from the menu.
+- A PlayStation stream has no per-game settings: the same changes, and the frame generation switch and multiplier, are
+  written to the PlayStation settings (`PsPrefs`), so the next console stream starts with them. On a PC stream frame
+  generation follows the same rule as the upscaler.
 - Nothing is written while the menu merely opens.
 - There is no toast.
-- A stream without its launch identity stays session-only.
+- A stream without its launch identity writes the profile.
+
+### 1.7 Volume dial
+
+The hardware volume keys use one display-only dial in the shell and stream, including the stream menu and exit window.
+It has no focus, touch or controller target. It replaces Android's volume panel and the old stream-volume toast.
+
+| Property | Approved value |
+|---|---|
+| Stage placement | Centre (960, 864) on 1920 × 1080; bottom clearance 92 stage pixels |
+| Dial | 248 stage pixels; 8 px compositor background blur, translucent dark gradient, circular outline |
+| Ring | Radius 91, stroke 8, round ends; gold `#f6b73c`, track `#eef3fb` at 12.5% |
+| Fill motion | 420 ms `EaseSpring`, retargeted from the currently drawn level; clamped arc at both endpoints |
+| Centre | 42 px output glyph, 43 px Unbounded Medium percentage, 22 px Figtree Medium percent sign; no route caption |
+| Output glyph | Speaker; headphones for cable/USB; headphones with a Bluetooth badge; speaker-slash when muted |
+| Appearance | 280 ms fade and 620 ms 16 px rise; 240 ms exit; hides 1500 ms after the last key-down |
+| Reduced motion | Immediate level changes and appearance, no spring or slide |
+
+The shared `VolumeController` exposes 0–15 steps (0–100%, rounded). Without a USB DualSense it changes Android's media
+index with flag 0, so no system panel appears. With a USB DualSense it changes only the gain of audio played by Delos,
+whether the sound is kept on the device or allowed onto the controller; the haptics track and its system index are untouched.
+For device audio, the reference is the last real media index recorded for that physical output before controller takeover.
+For controller audio, it is the active controller media index. Gain is the amplitude ratio derived from Android's decibel curve;
+attenuation uses track volume and amplification uses saturated samples. The requested index is capped at the platform maximum.
+
+If no device reference has ever been recorded, the initial gain is neutral and the dial starts at 9/15 (60%); this is not
+persisted as a measured reference. A muted reference stays silent until Volume Up, then uses index 1 as its decibel reference.
+Android can still enforce hardware mute on an off-route output: software cannot guarantee matching every hardware level.
+Stream PCM, interface cues and the original 48 kHz stereo 24-bit intro all use this gain. The intro follows
+`AudioTrack.getTimestamp`; the existing `SOUND_SYNC_MS = -350` visual offset is unchanged.
+
+The HUD is a small non-focusable, non-touchable window. Android 12+ background blur can sample the real SurfaceView
+through the compositor; Compose does not pretend to sample that video. Blur availability depends on the OS/compositor.
+Placement on shorter stages clears the hint and cutout areas without shrinking the dial.
+
+**Known limitation:** overview trailers (WebView/YouTube) are outside the shared PCM gain and device-output routing.
+Their audio is not automatically level-matched when a DualSense is connected. Real-device blur, routing, loudness and
+intro synchronization require hardware verification; a browser prototype does not prove those behaviors.
 
 ## 2. Stream menu
+
+### Screenshot capture
+
+The dock has a camera pill at its top right, outside the tile order: 96 px high, the tiles' glass, the camera and the label
+"Screenshot", with the tile row's 109 px inset from the top and from the right. It enters and leaves with the dock's head, takes the
+app's focus ring, glow, 1.04 lift and press and fills its icon while focused. It has no hint under it (owner, 2026-11-27: A, Cross or a
+tap is obvious). Up from a dock tile focuses the camera; Down returns to that tile.
+A or touch captures without closing the menu (prototype `screenshot-fx` A, owner 2026-11-27):
+
+- The pill pulses: 0.93, then 1.07, then 1 in 520 ms.
+- A lens wave (the intro's Shockwave profile) runs from the camera to every corner in 1.3 s: 22 px strength fading to 0, band
+  60 to 160 px wide, a 7 % light on the front. It bends the copied frame, drawn only inside the band and only where the video is,
+  under the menu's gradient, blurred as much as the menu's window blurs the stream behind it, so the band never shows a sharp picture;
+  it fades in when the copy arrives. Android 13 and newer.
+- A bright core flashes at the camera with a 16 % veil over the screen, in over 3 % of the run, out on a cubic.
+- 26 motes ride the front out (left and down), fading with the wave.
+- When the PNG is written, the camera turns into a check drawn in the accent colour and the label into "Saved"; the old word rises
+  out blurred while the new one rises in, for about 2 s, then both return the same way. The pill keeps its width. A failure shows
+  the usual error toast instead. Reduced motion: no pulse, wave, flash or motes; the check and the word switch at once.
+
+PixelCopy reads only the video surface at its buffer size into an extended-range bitmap, so an HDR picture is converted
+instead of written as washed-out code values; highlights above SDR white roll off softly into an 8-bit sRGB PNG in
+`Pictures/DELOS`, published only after a successful save. Android's normal screenshot gesture is unchanged and captures
+everything.
 
 ### 2.1 Design
 
 The design is "Console tiles" (prototype B, approved):
 
-1. **Nine glass tiles** in one row over the lower part of the stream.
+1. **Nine glass tiles on PC, eight on PlayStation**, in one row (`StreamMenuRoot`).
 2. The game's name and the A / B hints above the row's left end.
 3. The **complete help text** of the focused tile under the row.
 4. The pages behind the tiles in a **popover above the tile that opened it**, a caret on its bottom edge pointing at
@@ -146,9 +217,11 @@ The design is "Console tiles" (prototype B, approved):
   Guide goes down on the PC when the 500 ms pass and comes up with the button. `GuideTapHold` (pure state, the
   caller's clock, unit tested) decides; `ControllerHandler` keeps one per button and the hold timer. A Back that
   Android delivers as a system key instead of a controller key (`onBackPressed`) only opens the menu.
-- The stream menu buttons (Settings → Controls → Stream menu) are the user's own combination, **none by default**
-  (L3 + R3 was the default until 1.1.0: a profile that never recorded one has none now, a recorded one is kept). The
-  row's list clears them (Not set) or records new ones.
+- The stream menu buttons (Settings → Controls → Stream menu) default to **Select + Start on Android TV**, where
+  Guide/Home belongs to Android and may return to the launcher. Hold both buttons together and release them all to
+  open or close the menu. Other devices have **none by default** (L3 + R3 was the default until 1.1.0).
+  Recorded combinations are kept on every device. The row's list explicitly disables the shortcut (Not set) or records
+  new buttons; only an absent saved choice uses the device default.
 - The 1.1.0 setting Hold Back for Guide is removed: a hold of Back is always Guide now.
 - There is no classic dialog fallback.
 - `GameMenu` remains only as the special-key action helper and storage constants used by the stream menu and keyboard
@@ -174,25 +247,29 @@ Three delayed actions use explicit main-Looper handlers:
 
 ### 2.3 Tiles
 
-The tiles, in order:
+`StreamMenuRoot` builds these tiles in order. `BarItem` retains legacy slot names, not the visible labels.
 
-| Tile | Popover page | Pill | Notes |
-|---|---|---|---|
-| Resume | No | No | |
-| Keyboard | No | No | The Delos Full keyboard ([FULL_KEYBOARD.md](FULL_KEYBOARD.md)): A closes the menu, then toggles it. |
-| Overlay | No | On / Off pill; says Compact | Toggle. |
-| Brightness | Yes | No | |
-| Bitrate | Yes | No | |
-| Upscaler (Supersampling) | Yes | On / Off pill; shows its status word | Toggle. |
-| More | Yes | No | |
-| Disconnect | No | No | |
-| Quit app | No | No | |
+| Position | PC | PlayStation |
+|---|---|---|
+| 1 | Resume | Resume |
+| 2 | Keyboard | Overlay |
+| 3 | Overlay | Brightness |
+| 4 | Bitrate | Upscaler (Supersampling) |
+| 5 | Upscaler (Supersampling) | Frame generation |
+| 6 | Frame generation | More |
+| 7 | More | Disconnect |
+| 8 | Disconnect | Rest mode |
+| 9 | Quit app | — |
+
+Keyboard closes the menu and toggles the [Full keyboard](FULL_KEYBOARD.md). Overlay toggles its On/Off/Compact state.
+Brightness, Bitrate, Upscaler, Frame generation and More open pages. Upscaler shows its status; Frame generation shows
+Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 
 | Element | Value |
 |---|---|
 | Tile | 150 px glass, corner 42 |
 | Gap | 40 |
-| Row width | 9 × 150 + 8 × 40 = 1670, 125 on each side |
+| Row width | PC: 9 × 150 + 8 × 40 = 1670; PlayStation: 8 × 150 + 7 × 40 = 1480 (`StreamMenuRoot`, `DockGeometry`) |
 | Top edge of the tiles | y 628 |
 | Icon | 64, Phosphor, filled on focus |
 | Label | 24 SemiBold, 24 below the tile |
@@ -282,6 +359,7 @@ The popover is a glass card **above its own tile**, centered on the tile.
 | Brightness | 780 |
 | Bitrate | 860 |
 | Upscaler | 980 |
+| Frame generation | 860 (`popoverWidth`) |
 | More and the pages opened from it | 920 |
 
 Margin and height:
@@ -292,33 +370,54 @@ Margin and height:
   614 (`popoverMaxHeight`). Small pages stay small.
 - Beyond the maximum, the rows scroll inside the card with faded edges (D-pad focus scrolls the focused row into
   view). The header and the help stay fixed.
-- More (11 rows) and a long list of keys scroll.
+- More and long lists of keys scroll when content exceeds the available height.
 - The Upscaler page with Supersampling (601.6 tall) scrolls only at interface scale above 1.15.
 - The card stays clear of the compact statistics line (bottom edge 61.2, at interface scale 1.3 68.8, by
   `compactStatsBottom`).
-- The help of the focused row stands under the rows in a box of two lines (three from interface scale 1.15 up),
-  complete, never scrolling.
+- The focused row's help uses `AutoScrollingHelp` in a fixed-height box. Overflow scrolls automatically and a finger
+  can scroll at any time. After release it pauses and resumes; reduced motion permits touch scrolling only.
 - A card pushed against the right edge keeps M there too (the top gap and the side gap are equal) and the caret still
   points at its tile: the card is clamped, the caret stays inside its corners.
 - The pages opened from More (Send keys, Commands, Mouse mode) are anchored over the More tile.
 
-Rows of the More page:
+Rows of the More page (approved variant B): a short list of category rows, each opening its own popover page.
+Categories reuse the existing action-row chevron, controller navigation and page transition, without read-only headers.
 
-| Row | Notes |
-|---|---|
-| Send keys | Opens a page. |
-| Send clipboard | |
-| Get clipboard | |
-| Commands | Opens a page. |
-| Task manager | |
-| Zoom | |
-| Mouse mode | When allowed. Opens a page. |
-| On-screen controls | |
-| **On-screen controls opacity** | See below. |
-| **Open Android keyboard** | An action: closes the menu, then opens or closes Android's system keyboard. |
-| Touch sensitivity | |
-| Rumble feel | |
-| **Gyro smoothing** | See below. |
+| Stream | Section | Rows, in order |
+|---|---|---|
+| PC | Display | Zoom; Screen brightness |
+| PC | Controller | Rumble feel; Controller rumble intensity; Gyro smoothing (when available) |
+| PC | Input | Mouse mode (when allowed); Touch sensitivity; On-screen controls; On-screen controls opacity; Open Android keyboard; Send keys |
+| PC | PC | Send clipboard; Get clipboard; Commands; Task manager |
+| PlayStation | Console | Create; Microphone (when input is available) |
+| PlayStation | Display | Video scale mode; Zoom |
+| PlayStation | Controller | Rumble feel; Controller rumble intensity; Gyro aiming (when available); Gyro aiming left and right; Gyro aiming up and down (both sensitivities only while aiming is available); Gyro smoothing (when available) |
+| PlayStation | Input | Touch sensitivity; On-screen controls; On-screen controls opacity |
+
+Category and row order follow Settings: Display precedes Controls, and controller/rumble/motion controls precede
+mouse/touch, keyboard and clipboard controls. Console-specific actions remain first on PlayStation.
+
+Existing row availability and one-press actions are unchanged. A category with no visible rows is hidden.
+A device without a touchscreen (`FEATURE_TOUCHSCREEN`, a TV) has no Zoom, Touch sensitivity, On-screen controls or On-screen
+controls opacity rows, and a TV no Screen brightness row (its panel ignores a window's brightness); on a PC stream there the
+Display category is hidden.
+`moreMenuSections` supplies the category list and each sub-page's ordered rows. Focus starts on the first category
+(Display on PC, Console on PlayStation), then on the category's first visible control when opened.
+Back returns from a category to More with focus on that category; nested Send keys, Mouse mode, Commands and
+Rumble feel pages return to their originating control within its category. Outside dismissal still closes the
+whole popover and restores the More dock tile. The popover title and focused-row help remain fixed.
+Open Android keyboard still closes the menu and toggles Android's keyboard.
+
+Frame generation opens from its dock tile, not from More. `MoreRow.FRAME_GEN` is defined in
+`StreamMenuLayout.kt`, but `StreamMenuRoot.PageRows` does not render it as a More row.
+
+The dock leaves out the tiles the device cannot use (`DockGeometry.items`): the Upscaler tile (the Bitrate slot) where
+`upscalerAvailable` is false and the Frame generation tile (the Upscaler slot) where `frameGenAvailable` is false, both on a TV.
+The remaining tiles stay centred in order. On a TV the tiles' undercoat is 78 % instead of 28 % (`TILE_BACKING_ALPHA_TV`: no blur
+behind them), the tiles and the ring have no shadow or glow, the gradient under the dock is drawn once into a quarter-size bitmap and scaled, a new caption slides in
+without its blur, texts have a sharp 2 px shadow instead of a blurred one, and the popover card is filled in its caret shape at 94 %
+(`TV_CARD_ALPHA`) with a 1 px rim, its rows not clipped and the focused row without its inset glow. Without a touchscreen the More
+tile's help names only what More holds there (`stream_help_more_no_touch`).
 
 **Gyro smoothing**:
 
@@ -333,10 +432,11 @@ Rows of the More page:
 
 **On-screen controls opacity**:
 
-- A 0 to 100 % slider in steps of 5, the same profile value (`seekbar_osc_opacity`) as the row in Settings → Controls
+- A 0 to 100 % slider in steps of 5, the same value (`seekbar_osc_opacity`) as the row in Settings → Controls
   ([MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md#15-on-screen-controls-opacity)).
-- It applies at once to the running on-screen controls (`DelosStreamActivity.setVirtualControllerOpacity`, which also
-  keeps it for every later layout of them in this stream) and is saved in the profile at every change, not per game.
+- It applies at once to the running on-screen controls (`DelosStreamActivity.setVirtualControllerOpacity`) and every later
+  layout of them in this stream keeps it (`VirtualControllerConfigurationLoader.layoutPreferences` takes the stream's live
+  value). It is saved at every change as this game's value, the profile only without a game (`MenuSaveRule`).
 - It shows whether the on-screen controls are on or off.
 
 **Key layout** and **Rotate** are not offered: the key-layout overlay is hidden (its code and preferences stay) and a
@@ -367,7 +467,7 @@ rotation re-lays out the overlays.
 |---|---|---|
 | Left/Right | Dock | Move along the tiles. |
 | A | Toggle or action tile | Acts at once. |
-| A | Brightness, Bitrate, Upscaler or More | Opens its popover and puts the focus on its first row. |
+| A | Brightness, Bitrate, Upscaler, Frame generation or More | Opens its popover and puts the focus on its first row. |
 | B | Popover | Closes it and returns the focus to its tile. |
 | B | Send keys, Commands, Mouse mode | Goes back to that row of More first: these pages are opened from More. |
 | B | Dock | Resumes the stream. |
@@ -387,21 +487,21 @@ rotation re-lays out the overlays.
 | Outside the card and the tiles while a popover is open | Closes the popover; the menu stays open. |
 | Anywhere that is not a tile or the card, with no popover open (above the dock, beside it, on its text) | Closes the menu, like Resume. Never quits or disconnects, and the tap never reaches the game. |
 
-**Swipe up** (turned off in Settings → Controls → Stream menu): the gesture does not start at the screen's edge, where Android's gesture bar takes it. It starts in a band above the edge: the bottom 18 % of the window's height, without the strip the system keeps for its gestures (the larger of the system gesture inset and 24 dp). It opens the menu once the finger has gone up by 12 % of the height and farther up than sideways. A touch that starts in the band is kept from the game until this is decided (on-screen controls in that band do not get it); a touch outside the band goes to the game as usual. While the loader is shown the swipe does nothing. The arithmetic is `StreamMenuSwipe` (unit tested).
+**Swipe up** (turned off in Settings → Controls → Stream menu): the gesture does not start at the screen's edge, where Android's gesture bar takes it. It starts in a band above the edge: the bottom 18 % of the window's height, without the strip the system keeps for its gestures (the larger of the system gesture inset and 24 dp). It opens the menu once the finger has gone up by 12 % of the height and farther up than sideways. Until recognition, touches reach their normal targets, including the game and on-screen controls. Taps, holds and other drags in the band follow the selected touchscreen mode when controls are off; they do not belong to an invisible trackpad. Recognition sends `ACTION_CANCEL` to the current touch targets and consumes the remaining gesture before opening the menu. Adding a second finger before recognition leaves the whole gesture to the game or controls. While the loader is shown the swipe does nothing. `StreamMenuSwipe` defines the geometry; `StreamMenuSwipeGesture` defines the routing decision (unit tested). Real-device touch routing is not verified.
 
 ### 2.10 Motion
 
 Every number is a `--d-*` / `--ease-*` variable of `b.html`, copied to the shared `Motion`
 ([MOTION_AND_COLORS.md](MOTION_AND_COLORS.md)) and `StreamMenuMotion`.
 
-The **entrance** runs on one clock (about 1.3 s):
+The **entrance** runs on one clock (about 1.14 s):
 
 | Element | Motion |
 |---|---|
 | Tile | Rises 90 px from a 0.8 scale with the overshooting spring (620 ms), 42 ms after the one before, starting 100 ms in |
 | Labels | Fade in 140 ms after their tile |
 | Head | Rises 24 px from 60 ms |
-| Ring | Scales in from 0.7, 260 ms after the first focused tile |
+| Ring | Uses the focused tile's same delay, 620 ms spring, fade, 90 px rise and 0.8 entrance scale; no separate ring entrance |
 | Caption | Rises 20 px from 520 ms |
 
 The **exit**:
@@ -479,19 +579,20 @@ values. `FakeStreamMenuHost` in `src/debug` supplies the values; `ShellActivity`
 
 ```
 adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen stream_menu \
-  --es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble> --ei preview_focus <tile 0..8> \
+  --es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen> --ei preview_focus <tile 0..8> \
   [--ei preview_upscaler_mode <0..4; 4 = Sharpen only, whose page has no Supersampling quality row>] \
-  [--ei preview_row <row of the page to focus>] [--ez preview_animate true]
+  [--ei preview_row <row of the page to focus>] [--ez preview_ps true] [--ez preview_animate true]
 ```
 
 | Extra | Type | Values | Required |
 |---|---|---|---|
 | `preview_screen` | `--es` | `stream_menu` | Yes |
-| `preview_page` | `--es` | `main`, `upscaler`, `bitrate`, `brightness`, `more`, `keys`, `commands`, `mouse`, `rumble` | Yes |
+| `preview_page` | `--es` | `main`, `upscaler`, `bitrate`, `brightness`, `more`, `keys`, `commands`, `mouse`, `rumble`, `frame_gen` | No; defaults to `main` |
 | `preview_focus` | `--ei` | Tile `0..8` | Yes |
 | `preview_upscaler_mode` | `--ei` | `0..4`; `4` = Sharpen only, whose page has no Supersampling quality row | No |
 | `preview_row` | `--ei` | Row of the page to focus | No |
 | `preview_animate` | `--ez` | `true` | No |
+| `preview_ps` | `--ez` | `true`: PlayStation dock and rows | No |
 
 - The menu starts already open at that page without its entrance.
 - `--ez preview_animate true` plays the entrance, so a screenshot after about 1.4 s shows the settled result.
@@ -512,7 +613,7 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `StreamMenu` | Implements `StreamMenuHost` with the live `DelosStreamActivity`; owns every stream-menu entry point. |
 | `StreamMenuHelp` | The help texts of the caption. |
 | `RowGlideHost` | Carries the focus plate between the popover's rows. |
-| `MenuAutoSave` | Keeps the menu's changes for this game. |
+| `MenuAutoSave` | Keeps the menu's debounced changes; `MenuSaveRule` decides game or profile. |
 | `GameMenu` | The special-key action helper and storage constants used by the stream menu and keyboard layouts. |
 | `ActiveKeyboardInput` | The input target the custom and full on-screen keyboards resolve for each event. |
 | `FakeStreamMenuHost` (`src/debug`) | Implements `StreamMenuHost` for the debug preview with fake state. |

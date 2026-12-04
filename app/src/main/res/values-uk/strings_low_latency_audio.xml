@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Звук із низькою затримкою</string>
+    <string name="help_checkbox_low_latency_audio">Увімкніть, якщо стереозвук на ТВ-приставці через HDMI відстає від зображення. Для цього вимкніть системний еквалайзер. Для звичайного відтворення залиште параметр вимкненим; 5.1 і 7.1 завжди відтворюються звичайним способом.</string>
+</resources>

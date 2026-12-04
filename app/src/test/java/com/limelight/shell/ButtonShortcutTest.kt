@@ -128,7 +128,7 @@ class ButtonShortcutTest {
         }
     }
 
-    /** Issue #102: a tap of Guide or Back opens the menu, so no buttons are set by default (L3 + R3 was the default until 1.1.0). */
+    /** Phones keep the issue #102 default: Back or Guide opens the menu without an extra chord. */
     @Test fun noButtonsAreSetByDefault() {
         assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(context))
         val s = shortcut(StreamMenuSettings.buttons(context))
@@ -146,7 +146,40 @@ class ButtonShortcutTest {
         assertEquals(setOf(l3, r3), StreamMenuSettings.buttons(context))
         StreamMenuSettings.clearButtons(prefs)
         assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(context))
-        assertFalse(prefs.contains(StreamMenuSettings.KEY_BUTTONS))
+        assertEquals("", prefs.getString(StreamMenuSettings.KEY_BUTTONS, null))
+    }
+
+    @Test fun tvDefaultsToSelectAndStartWhenNeverSet() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val select = KeyEvent.KEYCODE_BUTTON_SELECT
+        val start = KeyEvent.KEYCODE_BUTTON_START
+        assertEquals(setOf(select, start), StreamMenuSettings.buttons(prefs, tv = true))
+        val s = shortcut(StreamMenuSettings.buttons(prefs, tv = true))
+        s.down(select)
+        s.down(start)
+        assertEquals(0, opened)
+        s.up(start)
+        assertEquals(0, opened)
+        s.up(select)
+        assertEquals(1, opened)
+    }
+
+    @Test fun clearingTvShortcutDisablesItInsteadOfRestoringTheDefault() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        StreamMenuSettings.clearButtons(prefs)
+        assertEquals("", prefs.getString(StreamMenuSettings.KEY_BUTTONS, null))
+        assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(prefs, tv = true))
+    }
+
+    @Test fun phoneHasNoDefaultChord() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(prefs, tv = false))
+    }
+
+    @Test fun recordedTvShortcutOverridesTheDefault() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        StreamMenuSettings.setButtons(prefs, setOf(l3, r3))
+        assertEquals(setOf(l3, r3), StreamMenuSettings.buttons(prefs, tv = true))
     }
 
     @Test fun theRecordedL3R3ChoiceIsStoredAndReadBackAsTheSameCombination() {

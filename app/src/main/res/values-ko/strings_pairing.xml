@@ -4,7 +4,7 @@
     <string name="pairing_pc_searching">로컬 네트워크 검색 중…</string>
     <string name="pairing_pc_none">아직 PC를 찾지 못했어요. PC에서 Vibepollo를 실행하거나 주소를 직접 입력해 주세요.</string>
     <plurals name="pairing_pc_found">
-        <item quantity="other">Delos가 네트워크에서 PC %1$d대를 찾았어요.</item>
+        <item quantity="other">Delos 가 네트워크에서 PC %1$d대를 찾았어요.</item>
     </plurals>
     <string name="pairing_pc_paired_online">페어링됨 · 온라인</string>
     <string name="pairing_pc_paired_offline">페어링됨 · 오프라인</string>

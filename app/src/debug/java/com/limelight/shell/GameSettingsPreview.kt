@@ -129,7 +129,7 @@ internal object GameSettingsPreview {
                     Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.PANEL_TOP.px, end = SettingsLayout.TITLE_X.px, bottom = 96.px)
                         .width(520.px).fillMaxHeight(),
                     game = "Elden Ring", focused = row.spec, isCustom = row.profile != null, touch = touch,
-                    currentLabel = "60 FPS", profileLabel = row.profile, detail = row.spec.description, streamCustom = 2, displayCustom = 0,
+                    currentLabel = "60 FPS", profileLabel = row.profile, detail = row.spec.description, tabCustom = listOf(2, 0, 0, 0),
                 )
             }
         }

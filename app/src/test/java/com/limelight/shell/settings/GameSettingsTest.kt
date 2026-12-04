@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.DelosStreamActivity
+import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import com.limelight.preferences.PyroWaveBitrate
@@ -443,8 +444,117 @@ class GameSettingsTest {
     }
 
     @Test fun curatedKeysAreRealEditableSettingsAndCannotWriteUnrelatedPreferences() {
-        GameSettingsStore.KEYS.forEach { key -> assertTrue(spec(key).kind in setOf(SettingKind.TOGGLE, SettingKind.CHOICE, SettingKind.SLIDER)) }
+        // Every row stores a value: a catalog row that is no action, or the native statistics corner
+        GameSettingsStore.ROW_KEYS.forEach { key ->
+            if (key != "ui_stats_position") assertTrue(key, spec(key).kind != SettingKind.ACTION)
+        }
         assertThrows(IllegalArgumentException::class.java) { game().preferences.edit().putString("ui_profile", "other") }
+    }
+
+    @Test fun perGameKeysAreTheFourStreamTabsWithoutTheAppWideRows() {
+        assertEquals(listOf(SettingsTab.STREAM, SettingsTab.DISPLAY, SettingsTab.AUDIO, SettingsTab.CONTROLS), GameSettingsStore.TABS)
+        assertTrue(GameSettingsStore.AUDIO_KEYS.containsAll(listOf("list_audio_config", "checkbox_enable_audiofx", "checkbox_sound_on_device", "checkbox_host_audio")))
+        assertTrue(GameSettingsStore.CONTROLS_KEYS.containsAll(listOf("mouse_mode_list", "seekbar_osc_opacity", "checkbox_show_onscreen_controls",
+            "list_rumble_feel", "controller_rumble_intensity", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons")))
+        assertTrue(GameSettingsStore.DISPLAY_KEYS.containsAll(listOf("checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "ui_stats_position", "checkbox_sgsr")))
+        assertTrue(GameSettingsStore.STREAM_KEYS.containsAll(listOf("list_resolution", "edit_diy_w_h", "seekbar_metered_bitrate_kbps", "checkbox_prevent_packet_loss")))
+        // The rows keep the global settings' order
+        assertEquals(GameSettingsStore.ROW_KEYS, GameSettingsStore.ROW_KEYS.sortedBy { SettingsLayout.order(it) })
+        val appWide = listOf("ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar",
+            "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes", "link_test", "link_use_recommended",
+            "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference", "keyboard_axi_list", "checkbox_enable_keyboard",
+            "ui_dark", "ui_default_pc", "about_diag_logs",
+            // The device's screens and USB (read by the launch and by the USB driver service, where no game is known)
+            "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all")
+        appWide.forEach { key -> assertFalse(key, key in GameSettingsStore.ROW_KEYS || key in GameSettingsStore.KEYS) }
+        // Rumble feel has no value of its own: its stored preset keys are the per-game keys
+        assertFalse("list_rumble_feel" in GameSettingsStore.KEYS)
+        assertTrue(GameSettingsStore.KEYS.containsAll(GameSettingsStore.RUMBLE_FEEL_KEYS))
+    }
+
+    @Test fun aLaunchReadsAudioAndControlsOverridesThroughTheSnapshot() {
+        profiles.settings().edit().putString("list_audio_config", "2").putBoolean("checkbox_flip_face_buttons", false)
+            .putInt("seekbar_osc_opacity", 90).putInt("controller_rumble_intensity", 100).putString("ui_stats_position", "TOP_LEFT").commit()
+        game().preferences.edit().putString("list_audio_config", "51").putBoolean("checkbox_flip_face_buttons", true)
+            .putInt("seekbar_osc_opacity", 40).putInt("controller_rumble_intensity", 30).putString("ui_stats_position", "BOTTOM_RIGHT").commit()
+        val config = PreferenceConfiguration.readPreferences(launched())
+        assertEquals(com.limelight.nvstream.jni.MoonBridge.AUDIO_CONFIGURATION_51_SURROUND, config.audioConfiguration)
+        assertTrue(config.flipFaceButtons)
+        assertEquals(40, config.oscOpacity)
+        assertEquals(30, config.controllerRumbleIntensity)
+        assertEquals(com.limelight.shell.StatsPosition.BOTTOM_RIGHT,
+            com.limelight.shell.StatsPosition.read(GameSettingsStore.overlay(launched(), profiles.settings())))
+        val other = PreferenceConfiguration.readPreferences(launched(id = 2))
+        assertEquals(com.limelight.nvstream.jni.MoonBridge.AUDIO_CONFIGURATION_STEREO, other.audioConfiguration)
+        assertFalse(other.flipFaceButtons)
+        assertEquals(90, other.oscOpacity)
+        assertEquals(100, other.controllerRumbleIntensity)
+    }
+
+    @Test fun rumbleFeelIsOneCustomRowOverItsStoredPresetKeys() {
+        val selected = game()
+        assertFalse(selected.isCustom("list_rumble_feel"))
+        com.limelight.utils.RumblePreferences.applyPreset(selected.preferences, com.limelight.utils.RumblePresets.values().last())
+        assertTrue(selected.isCustom("list_rumble_feel"))
+        assertTrue(selected.isCustom(com.limelight.utils.RumblePreferences.GAIN))
+        assertTrue("list_rumble_feel" in selected.customRows())
+        assertFalse(com.limelight.utils.RumblePreferences.PRESET in profiles.settings().all)
+        selected.reset("list_rumble_feel")
+        assertTrue(GameSettingsStore.RUMBLE_FEEL_KEYS.none { selected.isCustom(it) })
+    }
+
+    @Test fun theStreamMenuSavesEveryPerGameChangeToTheRunningGame() {
+        val profile = profiles.settings()
+        val selected = game()
+        val before = profile.all.toMap()
+        // Touch mode, on-screen controls opacity, the upscaler and the overlay become this game's own values
+        MenuSaveRule.save(profile, selected, mapOf("mouse_mode_list" to "2", "seekbar_osc_opacity" to 55,
+            "checkbox_enable_perf_overlay" to true) + upscalerSaveValues(true, 1, 70, 2))
+        assertEquals("2", selected.preferences.getString("mouse_mode_list", null))
+        assertEquals(55, selected.preferences.getInt("seekbar_osc_opacity", -1))
+        assertTrue(selected.preferences.getBoolean("checkbox_enable_perf_overlay", false))
+        assertTrue(selected.preferences.getBoolean("checkbox_sgsr", false))
+        assertTrue(selected.isCustom("seekbar_sgsr_sharpness") && selected.isCustom("mouse_mode_list"))
+        // The profile (main Settings) keeps its values
+        for (key in listOf("mouse_mode_list", "seekbar_osc_opacity", "checkbox_enable_perf_overlay", "checkbox_sgsr", "seekbar_sgsr_sharpness"))
+            assertEquals(key, before[key], profile.all[key])
+        // Another game is untouched
+        assertFalse(game(id = 2).isCustom("mouse_mode_list"))
+        // Without a game store (no launch identity) everything goes to the profile; target() picks the same way
+        MenuSaveRule.save(profile, null, mapOf("mouse_mode_list" to "4"))
+        assertEquals("4", profile.getString("mouse_mode_list", null))
+        assertSame(selected.preferences, MenuSaveRule.target(profile, selected, "seekbar_osc_opacity"))
+        assertSame(selected.preferences, MenuSaveRule.target(profile, selected, "controller_rumble_intensity"))
+        assertSame(profile, MenuSaveRule.target(profile, null, "controller_rumble_intensity"))
+        assertSame(profile, MenuSaveRule.target(profile, selected, "ui_haptics"))
+    }
+
+    @Test fun aRumbleFeelPickedInTheStreamMenuGoesToTheRunningGame() {
+        val profile = profiles.settings()
+        val selected = game()
+        // The menu asks with the row key; it is resolved to the stored preset keys, which are per game
+        val target = MenuSaveRule.target(profile, selected, com.limelight.utils.RumblePreferences.FEEL)
+        assertSame(selected.preferences, target)
+        val preset = com.limelight.utils.RumblePresets.values().last()
+        com.limelight.utils.RumblePreferences.applyPreset(target, preset)
+        assertTrue(selected.isCustom(com.limelight.utils.RumblePreferences.FEEL))
+        assertEquals(preset, com.limelight.utils.RumblePreferences.activePreset(selected.preferences))
+        assertTrue(GameSettingsStore.RUMBLE_FEEL_KEYS.none { it in profile.all })
+        assertSame(profile, MenuSaveRule.target(profile, null, com.limelight.utils.RumblePreferences.FEEL))
+    }
+
+    @Test fun aLaterLayoutOfTheControlsKeepsTheOpacitySetInTheStreamMenu() {
+        game().preferences.edit().putInt(OscOpacity.KEY, 70).commit()
+        val intent = Intent(context, DelosStreamActivity::class.java)
+        GameSettingsStore.attach(intent, game().snapshot())
+        val stream = Robolectric.buildActivity(DelosStreamActivity::class.java, intent).get()
+        // Before the stream has its settings, the launch snapshot's value
+        assertEquals(70, VirtualControllerConfigurationLoader.layoutPreferences(stream).oscOpacity)
+        // The menu's slider set 40 % live: a re-layout (rotation, controls switched on) takes the live value, not the snapshot's
+        val live = PreferenceConfiguration.readPreferences(stream).apply { oscOpacity = 40 }
+        DelosStreamActivity::class.java.getDeclaredField("prefConfig").apply { isAccessible = true }.set(stream, live)
+        assertEquals(40, VirtualControllerConfigurationLoader.layoutPreferences(stream).oscOpacity)
+        assertEquals(70, game().preferences.getInt(OscOpacity.KEY, -1))
     }
 
     @Test fun temporalVideoModeIsScopedToTheGameAndUnknownModesFallBackToStandard() {
@@ -553,16 +663,17 @@ class GameSettingsTest {
         assertEquals("1", game(id = 2).preferences.getString("list_sgsr_supersampling_level", "1"))
     }
 
-    @Test fun gyroRowsAreOverridableResetAndCountedOnTheStreamTab() {
-        val gyro = GameSettingsStore.GYRO_KEYS
+    @Test fun gyroRowsAreOverridableResetAndCountedOnTheControlsTab() {
+        val gyro = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing")
+        assertTrue(GameSettingsStore.CONTROLS_KEYS.containsAll(gyro))
         gyro.forEach { assertFalse(it, game().isCustom(it)) }
         game().preferences.edit().putInt("seekbar_gyro_smoothing", 40).putBoolean("checkbox_gamepad_motion_fallback", true).commit()
         assertTrue(game().isCustom("seekbar_gyro_smoothing"))
         assertTrue(game().isCustom("checkbox_gamepad_motion_fallback"))
         assertFalse(game(id = 2).isCustom("seekbar_gyro_smoothing"))
         assertEquals(setOf(1), GameSettingsStore.customAppIds(profiles.settings().all, "pc-a", listOf(1, 2)))
-        assertEquals(2, com.limelight.shell.screens.customCount(game().overrides().keys, GameSettingsStore.STREAM_KEYS))
-        assertEquals(0, com.limelight.shell.screens.customCount(game().overrides().keys, GameSettingsStore.DISPLAY_KEYS))
+        assertEquals(2, com.limelight.shell.screens.customCount(game().customRows(), GameSettingsStore.CONTROLS_KEYS))
+        assertEquals(0, com.limelight.shell.screens.customCount(game().customRows(), GameSettingsStore.STREAM_KEYS))
         game().reset("seekbar_gyro_smoothing")
         assertFalse(game().isCustom("seekbar_gyro_smoothing"))
         game().resetAll()
@@ -583,7 +694,7 @@ class GameSettingsTest {
         assertFalse(config.gamepadMotionSensors)
         assertEquals(20, PreferenceConfiguration.readPreferences(launched(id = 2)).gyroSmoothing)
         assertEquals(20, PreferenceConfiguration.readPreferences(context).gyroSmoothing)
-        // The menu's automatic save: only this game's override changes, never the profile
+        // An override the game already has: the menu's save writes it there, never the profile
         GameSettingsStore.forLaunch(launched())!!.save(gyroSmoothingSaveValues(10))
         assertEquals(10, PreferenceConfiguration.readPreferences(launched()).gyroSmoothing)
         assertEquals(20, profiles.settings().getInt("seekbar_gyro_smoothing", -1))

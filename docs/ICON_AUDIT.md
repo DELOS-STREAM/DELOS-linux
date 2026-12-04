@@ -57,6 +57,8 @@ Glyph names are Phosphor 2.1.2 (Regular, with the Fill twin used on focus).
 | `gear-six` | Settings nav button, App settings, side menu "All settings" | settings |
 | `power` | Quit game on the context menu, bar tile, portal | quit |
 | `wifi-high` / `wifi-medium` ... | status bar levels | one glyph family; level 3 and "full" are the same code point |
+| `camera` | Stream screenshot (`STREAM_SCREENSHOT`), PlayStation Create (`CONSOLE_CREATE`) | intentional repeat: image capture and the console Create control |
+| `moon` | Theme (`DARK_MODE`), PlayStation Rest mode | intentional repeat: dark appearance and console rest |
 
 ## Glyphs wanted but not available
 
@@ -152,6 +154,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Audio configuration | `speaker-hifi` | `SURROUND_SOUND` |  |
 | Audio effects | `equalizer` | `EQUALIZER` |  |
 | Play audio on the PC | `speaker-high` | `SPEAKER` |  |
+| Keep the sound on the device (PC and PlayStation) | `speaker-low` | `PLAYER_VOLUME_LOW` | device output; distinct from the host-speaker setting |
 | Interface sounds | `music-note` | `MUSIC_NOTE` | the Music genre has the piano keys |
 
 ### Settings > Controls: gamepad
@@ -162,6 +165,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Multiple controllers | `plugs-connected` | `GAMEPAD_DETECT` |  |
 | USB driver | `usb` | `USB` |  |
 | USB override | `plug` | `USB_OVERRIDE` |  |
+| Wired DualSense support (PC and PlayStation) | `delos-pad-dualsense-r2` | `PAD_DUALSENSE_R2` | the physical adaptive trigger; controller caps stay unchanged |
 | Mouse emulation | `mouse` | `MOUSE` |  |
 | Analog scrolling | `mouse-scroll` | `ANALOG_SCROLL` |  |
 | Flip face buttons | `circles-four` | `GAMEPAD_BUTTONS` |  |
@@ -265,6 +269,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Element | Glyph (Phosphor name) | Symbol constant | Note |
 |---|---|---|---|
 | SteamGridDB API key | `key` | `KEY` | also the API key dialog field and the "Add your key" message |
+| Scan QR code (attached to the API key) | `qr-code` | `QR_CODE` | also the key dialog's "Use your phone" button |
 | Download automatically | `cloud-arrow-down` | `CLOUD_DOWNLOAD` | cloud download = automatic; the counter-clockwise arrows are Auto touch sensitivity |
 | Download missing artwork | `download-simple` | `DOWNLOAD` |  |
 | Download all again | `arrows-clockwise` | `REFRESH` |  |
@@ -449,6 +454,9 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Video player: previous / next item | `skip-back` / `skip-forward` | `PLAYER_PREVIOUS` / `PLAYER_NEXT` |  |
 | Video player: sound / muted | `speaker-high` / `speaker-slash` | `PLAYER_SOUND` / `PLAYER_MUTED` | repeat: `speaker-high` is Play audio on the PC's |
 | Video player: low / no volume | `speaker-low` / `speaker-none` | `PLAYER_VOLUME_LOW` / `PLAYER_VOLUME_NONE` | the sound button at a low or zero volume |
+| Volume dial: speaker / muted | `speaker-high` / `speaker-slash` | `SPEAKER` / `PLAYER_MUTED` | same sound meaning as the player |
+| Volume dial: cable/USB headphones | `headphones` | `VOLUME_HEADPHONES` | Regular output glyph |
+| Volume dial: Bluetooth badge | `bluetooth` | `VOLUME_BLUETOOTH` | beside headphones, absent when muted |
 | A video that cannot play | `warning` | `WARNING` |  |
 | Game modes: single player / with others | `user` / `users-four` | `MODE_SINGLE` / `MODE_MULTI` |  |
 | Perspective | `cube-focus` | `PERSPECTIVE` |  |
@@ -551,12 +559,19 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Bar: Resume | `play-pause` | `RESUME` |  |
 | Bar: Keyboard | `keyboard` | `KEYBOARD` |  |
 | Bar: Overlay | `chart-bar` | `OVERLAY` |  |
-| Bar: Brightness | `sun` | `BRIGHTNESS_MEDIUM` | sun; the dim sun is SDR |
+| Bar: Brightness (PlayStation only) | `sun` | `BRIGHTNESS_MEDIUM` | PC brightness moves to More |
 | Bar: Bitrate | `gauge` | `NETWORK_CHECK` |  |
 | Bar: Upscaler | `frame-corners` | `UPSCALER` |  |
+| Bar: Frame generation | `delos-frame-generation` | `FRAME_GENERATION` | PC and PlayStation |
 | Bar: More | `dots-three` | `MORE_HORIZ` |  |
 | Bar: Disconnect | `sign-out` | `LOGOUT` |  |
 | Bar: Quit game | `power` | `POWER_SETTINGS_NEW` |  |
+| Bar: Rest mode (PlayStation, instead of Quit) | `moon` | `DARK_MODE` | no Keyboard or runtime Bitrate tile on PlayStation |
+| Screenshot pill | `camera` | `STREAM_SCREENSHOT` | stream PNG capture |
+| More: Brightness (PC) | `sun` | `BRIGHTNESS_MEDIUM` | |
+| More: Frame generation | `delos-frame-generation` | `FRAME_GENERATION` | |
+| More: Create (PlayStation) | `camera` | `CONSOLE_CREATE` | |
+| More: Microphone (PlayStation) | `microphone` | `MICROPHONE` | |
 | More: Send keys | `command` | `KEYBOARD_COMMAND_KEY` | key combinations |
 | More: Send clipboard | `paper-plane-tilt` | `SEND` | paper plane |
 | More: Get clipboard | `tray-arrow-down` | `RECEIVE` | tray with arrow (download is the artwork download) |
@@ -581,6 +596,26 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Page: Local mouse cursor | `cursor` | `CURSOR` |  |
 | Page: rumble presets | the preset glyphs of [Debug info](#debug-info) | `PRESET_*` | each preset has its own glyph, same as Debug |
 | Popover back / choice chevrons / check | `caret-left` / `caret-right` / `check` | `CHEVRON_*` / `CHECK` |  |
+
+### PlayStation and Tide
+
+The PC bar is Resume, Keyboard, Overlay, Bitrate, Upscaler, Frame generation, More, Disconnect, Quit.
+The PlayStation bar omits Keyboard, replaces Bitrate with Brightness and ends with Rest mode.
+
+| Element | Symbol constant | Meaning |
+|---|---|---|
+| Display setting: DELOS Tide | `DELOS_TIDE` | frame generation brand |
+| Start mode tab | `PLAYSTATION_MARK` | PlayStation |
+| Console card | `CONSOLE_PS5` | console |
+| PS settings tabs | `CAST`, `MONITOR`, `NETWORK_CHECK`, `SPORTS_ESPORTS`, `GRAPHIC_EQ` | Stream, Picture, Network, Controller, Audio |
+| Automatic bitrate / Unlock bitrate | `NETWORK_CHECK` / `MANUAL_BITRATE` | automatic / manual bitrate limits |
+| Keyframe on loss / Visible loss / Video queue | `REFRESH` / `HIGH_QUALITY` / `HOURGLASS_TOP` | recovery, picture and queue |
+| Sound on device / Audio buffer / Swap channels | `PLAYER_VOLUME_LOW` / `TIMER` / `SWAP_HORIZ` | audio output, buffering, channel order |
+| Microphone | `MICROPHONE` | console voice input |
+| Wired DualSense / Touchscreen touchpad | `PAD_DUALSENSE_R2` / `PAD_DUALSENSE_TOUCHPAD` | controller hardware |
+| Gyro aiming / Axis sensitivity | `GYRO_AIM` / `GYRO_AIM_SENSITIVITY` | gyro aiming and sensitivity |
+
+Classic rows in PlayStation settings retain their catalog icons.
 
 ### Profile avatars
 

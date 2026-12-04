@@ -1,0 +1,144 @@
+package com.limelight.shell.settings
+
+import android.content.Context
+import android.content.res.Resources
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** What a device offers in the list rows: resolutions and rates it can show, codecs it can decode, pacing that fits the codec. */
+@RunWith(RobolectricTestRunner::class)
+class SettingsCapabilitiesChoicesTest {
+    private lateinit var res: Resources
+    private lateinit var catalog: SettingsCatalog
+
+    @Before fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        res = context.resources
+        catalog = SettingsCatalog(context)
+    }
+
+    private fun spec(key: String) = catalog.all.first { it.key == key }
+
+    private fun caps(maxResolution: Int = 1920, maxFps: Float = 60f, hevc: Boolean = true, av1: Boolean = false, pyro: Boolean = false) =
+        SettingsCapabilities(listOf(NativeResolution(1920, 1080, fullscreen = true), NativeResolution(1080, 1080, portrait = true)),
+            maxResolution, maxFps, hdr = false, brokenHdr = false, hevc = hevc, av1 = av1, hidden = emptySet(), pyroWave = pyro)
+
+    private fun values(caps: SettingsCapabilities, key: String, vararg v: Pair<String, Any?>) = caps.choices(res, spec(key), mapOf(*v)).map { it.value }
+
+    @Test fun resolutionsStopAtTheDisplayAndAddNativeAndCustomOnes() {
+        val small = values(caps(maxResolution = 1280), "list_resolution", "edit_diy_w_h" to "1600x900")
+        assertTrue(small.none { (it.substringBefore('x').toIntOrNull() ?: 0) in 1281..1919 && it != "1600x900" })
+        assertTrue("1920x1080" in small)
+        assertTrue("1080x1080" in small)
+        assertTrue("1600x900" in small)
+        assertEquals(small.size, small.distinct().size)
+        // A malformed custom size is not offered
+        assertFalse(values(caps(), "list_resolution", "edit_diy_w_h" to "0x900").contains("0x900"))
+    }
+
+    @Test fun theAspectRatioFiltersTheResolutionsAndNamesTheScreen() {
+        val phone = SettingsCapabilities(listOf(NativeResolution(2400, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2400, nativeHeight = 1080)
+        val native = values(phone, "list_resolution")
+        assertTrue("1600x720" in native && "2400x1080" in native && "1920x1080" !in native)
+        val ultrawide = values(phone, "list_resolution", AspectRatios.KEY to "21:9")
+        assertTrue("2560x1080" in ultrawide && "1920x1080" !in ultrawide && "2400x1080" !in ultrawide)
+        // The decoder's 4K class caps the list: 5120 x 2160 is more than a quarter above 3840 x 2160
+        assertFalse("5120x2160" in ultrawide)
+        assertEquals("2560 × 1080", phone.choices(res, spec("list_resolution"), mapOf(AspectRatios.KEY to "21:9")).first { it.value == "2560x1080" }.label)
+        assertEquals("1920 × 1200", phone.choices(res, spec("list_resolution"), mapOf(AspectRatios.KEY to "16:10")).first { it.value == "1920x1200" }.label)
+        assertEquals(res.getString(com.limelight.R.string.settings_aspect_native, "20:9"),
+            phone.choices(res, spec(AspectRatios.KEY), emptyMap<String, Any>()).first().label)
+        assertTrue(AspectRatios.ALL.let { all -> phone.resolutionValues(mapOf(AspectRatios.KEY to all)).containsAll(listOf("1920x1080", "2400x1080")) })
+    }
+
+    @Test fun aNewAspectRatioPicksTheResolutionOfNearestHeightAndLoadingKeepsASavedOne() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("aspect_test", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("list_resolution", "1920x1080").commit()
+        val stream = StreamSettingsStore(catalog) { prefs }
+        val phone = SettingsCapabilities(listOf(NativeResolution(2400, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2400, nativeHeight = 1080)
+        // Device rules never drop a resolution of another shape on load
+        stream.normalize(res, phone)
+        assertEquals("1920x1080", prefs.getString("list_resolution", null))
+        stream.capabilities = phone
+        stream.write(spec(AspectRatios.KEY), "21:9")
+        assertEquals("2560x1080", prefs.getString("list_resolution", null))
+        // Same width first: an ultrawide 2560 x 1080 becomes 2560 x 1600 in 16:10
+        stream.write(spec(AspectRatios.KEY), "16:10")
+        assertEquals("2560x1600", prefs.getString("list_resolution", null))
+        stream.write(spec(AspectRatios.KEY), "16:9")
+        assertEquals("2560x1440", prefs.getString("list_resolution", null))
+        stream.close()
+    }
+
+    @Test fun frameRatesFollowTheDisplayUnlessUnlocked() {
+        val plain = values(caps(maxFps = 60f), "list_fps")
+        assertTrue(plain.all { (it.toFloatOrNull() ?: 0f) <= 62f })
+        val unlocked = values(caps(maxFps = 60f), "list_fps", "checkbox_unlock_fps" to true)
+        assertTrue(unlocked.size > plain.size)
+        val fast = values(caps(maxFps = 120f), "list_fps", "custom_refresh_rate" to "75")
+        assertTrue("120" in fast)
+        assertTrue("75" in fast)
+        assertFalse(values(caps(), "list_fps", "custom_refresh_rate" to "NaN").contains("NaN"))
+    }
+
+    @Test fun aScreenAbove120HzKeepsItsNativeEntryInPlace() {
+        val native = res.getString(com.limelight.R.string.settings_fps_native, 144)
+        val fast = caps(maxFps = 144f).choices(res, spec("list_fps"), emptyMap<String, Any>())
+        assertEquals(native, fast.single { it.value == "144" }.label)
+        val at120 = caps(maxFps = 120f).choices(res, spec("list_fps"), emptyMap<String, Any>())
+        assertFalse(at120.single { it.value == "120" }.label == res.getString(com.limelight.R.string.settings_fps_native, 120))
+    }
+
+    @Test fun codecsAreOnlyThoseTheDeviceDecodes() {
+        val none = values(caps(hevc = false, av1 = false, pyro = false), "video_format")
+        assertFalse("forceh265" in none)
+        assertFalse("forceav1" in none)
+        assertFalse("pyrowave" in none)
+        val all = values(caps(hevc = true, av1 = true, pyro = true), "video_format")
+        assertTrue("forceh265" in all && "forceav1" in all && "pyrowave" in all)
+    }
+
+    @Test fun pyroWaveHasNoVsyncLockedPacing() {
+        val pyro = values(caps(pyro = true), "frame_pacing", "video_format" to "pyrowave")
+        assertFalse("fast-vsync" in pyro)
+        assertFalse("phase-lock" in pyro)
+        assertEquals(spec("frame_pacing").choices.map { it.value }, values(caps(), "frame_pacing", "video_format" to "forceh265"))
+    }
+
+    @Test fun aCustomRumbleShowsAndLayoutsAreNumbered() {
+        assertTrue("CUSTOM" in values(caps(), "list_rumble_feel", "list_rumble_feel" to "CUSTOM"))
+        assertFalse("CUSTOM" in values(caps(), "list_rumble_feel"))
+    }
+
+    @Test fun hiddenRowsFollowSdkAndSensors() {
+        assertEquals(setOf("list_vrr"), SettingsCapabilities.vrrHiddenKeys(29))
+        assertTrue(SettingsCapabilities.vrrHiddenKeys(36).isEmpty())
+        val old = SettingsCapabilities.motionHiddenKeys(30, hasDeviceSensors = false)
+        assertTrue("checkbox_gamepad_motion_sensors" in old && "seekbar_gyro_smoothing" in old && "checkbox_force_device_motion" in old)
+        assertTrue(SettingsCapabilities.motionHiddenKeys(33, hasDeviceSensors = true).isEmpty())
+        assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), SettingsCapabilities.motionHiddenKeys(33, false))
+    }
+
+    @Test fun nativeResolutionLabelsNameTheirKind() {
+        val labels = listOf(NativeResolution(1, 1), NativeResolution(1, 1, fullscreen = true), NativeResolution(1, 1, portrait = true),
+            NativeResolution(1, 1, fullscreen = true, portrait = true)).map { it.label(res) }
+        assertEquals(4, labels.distinct().size)
+    }
+
+    @Test fun typedValuesShowTheirUnits() {
+        assertEquals("119.88 FPS", com.limelight.shell.screens.textValueLabel(res, "custom_refresh_rate", "119.88"))
+        assertEquals("45 Mbps", com.limelight.shell.screens.textValueLabel(res, "edit_diy_bitrate", "45"))
+        assertEquals("2560 × 1080", com.limelight.shell.screens.textValueLabel(res, "edit_diy_w_h", "2560x1080"))
+        assertEquals("", com.limelight.shell.screens.textValueLabel(res, "edit_diy_bitrate", ""))
+        assertEquals("Native (1920 × 1080)", NativeResolution(1920, 1080).label(res))
+    }
+}

@@ -77,7 +77,7 @@ internal object HomeCompact {
     const val BLOCK_ABOVE_GAP = 12f
 
     /** The info row at interface scale [scale] (its texts grow with it). */
-    fun blockHeight(scale: Float): Float = INFO_ROW_HEIGHT * scale
+    fun blockHeight(scale: Float): Float = StatLines.row * scale
 
     /** The room the badges need next to the block's widest form and its gap: under it the block goes above them (last resort; the stage is under 144 + this wide). */
     fun besideWidth(scale: Float): Float = BLOCK_WIDEST * scale + BLOCK_GAP_X + MIN_BADGES_WIDTH

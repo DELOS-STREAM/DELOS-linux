@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Audio à faible latence</string>
+    <string name="help_checkbox_low_latency_audio">Activez cette option si le son stéréo est en retard sur l’image sur un boîtier TV en HDMI. Désactivez l’égaliseur système pour l’utiliser. Laissez-la désactivée pour la lecture standard ; le 5.1 et le 7.1 utilisent toujours la lecture standard.</string>
+</resources>

@@ -1,0 +1,104 @@
+"""Changelog parsing and Discord-sized chunking. Pure functions, no network."""
+import re
+
+EMBED_LIMIT = 4096   # embed description
+FIELD_LIMIT = 1024   # embed field value
+
+_VERSION_HEADING = re.compile(r'^## \[(?P<version>[^\]]+)\](?P<rest>.*)$')
+
+
+def section(changelog: str, version: str) -> str | None:
+    """The body of `## [version]` in a Keep a Changelog file (without the heading), or None."""
+    version = version.lstrip('v')
+    lines, inside = [], False
+    for line in changelog.splitlines():
+        m = _VERSION_HEADING.match(line)
+        if m:
+            if inside:
+                break
+            inside = m.group('version') == version
+            continue
+        if inside:
+            if re.match(r'^\[[^\]]+\]:\s', line):   # compare links at the bottom
+                break
+            lines.append(line)
+    if not inside and not lines:
+        return None
+    text = '\n'.join(lines).strip()
+    return text or None
+
+
+def versions(changelog: str) -> list[str]:
+    """Released versions in file order (newest first), without Unreleased."""
+    out = []
+    for line in changelog.splitlines():
+        m = _VERSION_HEADING.match(line)
+        if m and m.group('version').lower() != 'unreleased':
+            out.append(m.group('version'))
+    return out
+
+
+def split_groups(body: str) -> tuple[str, list[tuple[str, str]]]:
+    """(summary, [(heading, text)]) from a section: the text before the first `###` and each `### Heading` group."""
+    summary, groups, current, buf = [], [], None, []
+    for line in body.splitlines():
+        m = re.match(r'^###\s+(.*)$', line)
+        if m:
+            if current is not None:
+                groups.append((current, '\n'.join(buf).strip()))
+            current, buf = m.group(1).strip(), []
+        elif current is None:
+            summary.append(line)
+        else:
+            buf.append(line)
+    if current is not None:
+        groups.append((current, '\n'.join(buf).strip()))
+    return '\n'.join(summary).strip(), groups
+
+
+def summary_line(body: str) -> str:
+    """The italic one-line theme under a version heading, without the underscores."""
+    summary, _ = split_groups(body)
+    line = summary.strip().splitlines()[0] if summary.strip() else ''
+    return line.strip().strip('_*').strip()
+
+
+def chunks(text: str, limit: int = EMBED_LIMIT) -> list[str]:
+    """Splits text into pieces no longer than limit, at list items / paragraphs, then lines, then hard."""
+    text = text.strip()
+    if not text:
+        return []
+    if len(text) <= limit:
+        return [text]
+    items = re.split(r'\n(?=- |\* |\n)', text)   # keep each list item whole when possible
+    out, cur = [], ''
+    for item in items:
+        piece = item if not cur else '\n' + item
+        if len(cur) + len(piece) <= limit:
+            cur += piece
+            continue
+        if cur:
+            out.append(cur.strip())
+        if len(item) <= limit:
+            cur = item
+            continue
+        # a single item longer than the limit: cut at spaces
+        while len(item) > limit:
+            cut = item.rfind(' ', 0, limit)
+            cut = cut if cut > limit // 2 else limit
+            out.append(item[:cut].strip())
+            item = item[cut:].strip()
+        cur = item
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def kind(tag: str, flagged: bool = False) -> str:
+    """'release' for vX.Y.Z, 'beta' for a test build for testers (vX.Y.Z-beta.N), 'skip' for every other prerelease:
+    a release candidate (vX.Y.Z-rc.N) only checks that the release build passes and is not announced."""
+    if re.match(r'^v?\d+\.\d+\.\d+-beta(\.|$)', tag):
+        return 'beta'
+    if flagged or re.match(r'^v?\d+\.\d+\.\d+-', tag):
+        return 'skip'
+    return 'release'

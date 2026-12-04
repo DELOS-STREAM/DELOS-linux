@@ -3,9 +3,9 @@
     <!-- Home screen: messages, game tiles, the game menu and the info chips -->
     <string name="home_loading">Hledám tvoje PC…</string>
     <string name="home_no_pc_title">Zatím není spárované žádné PC</string>
-    <string name="home_no_pc_note">Zatím PC spáruj v klasické aplikaci Delos.\nPárování v novém rozhraní přijde v kroku 6.6.</string>
+    <string name="home_no_pc_note">Spáruj PC na obrazovce Zařízení.</string>
     <string name="home_offline_title">%1$s je offline</string>
-    <string name="home_offline_note">Zapni PC, nebo ho probuď z klasické aplikace Delos.\nProbuzení odsud přijde v kroku 6.6.</string>
+    <string name="home_offline_note">Zapni PC, nebo ho probuď z jeho menu na obrazovce Zařízení.</string>
     <string name="home_empty_title">Na %1$s nejsou žádné aplikace</string>
     <string name="home_empty_note">Přidej aplikace ve webovém rozhraní Vibepollo, objeví se tu automaticky.</string>
     <string name="home_hidden_toast">Aplikace %1$s je skrytá · skryté aplikace zobrazíš v bočním menu</string>

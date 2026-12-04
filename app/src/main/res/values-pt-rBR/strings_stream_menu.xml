@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Entrada</string>
+    <string name="stream_menu_section_controller">Controle</string>
+    <string name="stream_menu_section_pc">PC</string>
+    <string name="stream_menu_section_console">Console</string>
     <string name="stream_menu_hint_select">Selecionar</string>
     <string name="stream_menu_hint_back">Voltar</string>
 
@@ -66,7 +70,6 @@
     <string name="stream_menu_button_home">Início</string>
 
     <string name="stream_menu_mouse_applies_saved">Aplica agora e fica salvo.</string>
-    <string name="stream_menu_mouse_applies_stream">Aplica agora; só neste stream.</string>
 
     <string name="stream_menu_bitrate_fill">Preencher</string>
     <string name="stream_menu_bitrate_applying">Aplicando…</string>
@@ -160,7 +163,7 @@
     <string name="stream_result_start_title">Não foi possível iniciar o stream</string>
     <string name="stream_result_lost_title">Conexão perdida</string>
     <string name="stream_result_closed_title">O PC encerrou o stream</string>
-    <string name="stream_result_host_closed">O PC encerrou o stream</string>
+    <string name="stream_result_host_closed">%1$s encerrou o stream</string>
     <string name="stream_result_blocked_hint">A conexão de rede atual do seu dispositivo está bloqueando o app Delos. A transmissão pela Internet pode não funcionar enquanto você estiver nesta rede.</string>
     <string name="stream_result_ports_hint">Verifique seu firewall e as regras de redirecionamento para a(s) porta(s):</string>
     <string name="stream_result_failed_stage">Falha ao iniciar %1$s (erro %2$d)</string>
@@ -188,4 +191,6 @@
     <string name="stream_result_offline_details">O computador está offline</string>
     <string name="stream_result_unpaired">%1$s não está pareado com este dispositivo.</string>
     <string name="stream_result_unpaired_details">PC não pareado</string>
+    <string name="stream_menu_screenshot">Captura de tela</string>
+    <string name="stream_menu_screenshot_saved">Salva</string>
 </resources>

@@ -8,18 +8,6 @@ class UpdateScheduleTest {
     private val hour = 3_600_000L
     private val day = 24 * hour
 
-    @Test fun asksAtMostOnceInTwentyFourHours() {
-        val last = 1_000_000_000L
-        assertTrue(UpdateSchedule.checkDue(last, 0))
-        assertFalse(UpdateSchedule.checkDue(last + 23 * hour, last))
-        assertTrue(UpdateSchedule.checkDue(last + day, last))
-        assertTrue(UpdateSchedule.checkDue(last + 5 * day, last))
-    }
-
-    @Test fun aClockSetBackDoesNotBlockTheCheckForever() {
-        assertTrue(UpdateSchedule.checkDue(1_000L, 9_000_000_000L))
-    }
-
     @Test fun laterHidesTheSameVersionForThreeDays() {
         val now = 5_000_000_000L
         val until = UpdateSchedule.laterUntil(now)

@@ -134,4 +134,12 @@ public class StreamIntentParamsTest {
         assertNull(p.serverCert);
         assertNull(p.createHttp(ApplicationProvider.getApplicationContext()));
     }
+
+    @Test
+    public void aServerCertificateGivesAnHttpClientForTheHost() {
+        Intent intent = launchIntent();
+        intent.putExtra(DelosStreamActivity.EXTRA_SERVER_CERT, Base64.decode(TEST_CERT_DER_BASE64, Base64.DEFAULT));
+        NvHTTP http = StreamIntentParams.fromIntent(intent).createHttp(ApplicationProvider.getApplicationContext());
+        assertNotNull(http);
+    }
 }

@@ -27,6 +27,7 @@ import android.util.SparseArray;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
+import android.view.KeyCharacterMap;
 import android.view.MotionEvent;
 import android.view.Surface;
 import com.limelight.utils.DelosToast;
@@ -34,9 +35,10 @@ import com.limelight.utils.DelosToast;
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.binding.input.driver.AbstractController;
+import com.limelight.binding.input.driver.DualSenseController;
 import com.limelight.binding.input.driver.UsbDriverListener;
 import com.limelight.binding.input.driver.UsbDriverService;
-import com.limelight.nvstream.NvConnection;
+import com.limelight.nvstream.StreamConnection;
 import com.limelight.nvstream.input.ControllerPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
@@ -56,6 +58,10 @@ import java.util.Map;
 public class ControllerHandler implements InputManager.InputDeviceListener, UsbDriverListener {
 
     private static final int MAXIMUM_BUMPER_UP_DELAY_MS = 100;
+    private static final int GUIDE_TAP_PULSE_MS = 80;
+    private static final short[] TASK_VIEW_KEYS = {
+            (short) KeyboardTranslator.VK_LWIN, (short) KeyboardTranslator.VK_TAB
+    };
 
     private static final int START_DOWN_TIME_MOUSE_MODE_MS = 750;
 
@@ -112,7 +118,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final SparseArray<InputDeviceContext> inputDeviceContexts = new SparseArray<>();
     private final SparseArray<UsbDeviceContext> usbDeviceContexts = new SparseArray<>();
 
-    private final NvConnection conn;
+    private final StreamConnection conn;
     private final Activity activityContext;
     private final double stickDeadzone;
     private final InputDeviceContext defaultContext = new InputDeviceContext();
@@ -131,6 +137,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private volatile boolean stopped = false;
     // Delos: the Full keyboard owns the controller while it is up (setInputSuspended)
     private volatile boolean inputSuspended = false;
+    /** Whether the USB driver claims a wired DualSense for this stream ([setUsbClaimsDualSense]); null until set. */
+    private volatile Boolean usbClaimsDualSense;
 
     private final PreferenceConfiguration prefConfig;
     // The stream menu switches the rumble preset live, so the rumble playback follows
@@ -148,7 +156,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final Runnable motionRateRunnable = this::logMotionRate;
     private short currentControllers, initialControllers;
 
-    public ControllerHandler(Activity activityContext, NvConnection conn, GameGestures gestures, PreferenceConfiguration prefConfig) {
+    public ControllerHandler(Activity activityContext, StreamConnection conn, GameGestures gestures, PreferenceConfiguration prefConfig) {
         this.activityContext = activityContext;
         this.conn = conn;
         this.gestures = gestures;
@@ -298,13 +306,15 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     // One playback per effective rumble profile; see activeRumble.
-    private static final class ActiveRumble {
+    private final class ActiveRumble {
         final com.limelight.utils.RumbleTranslator.Profile profile;
         final com.limelight.utils.RumblePlayback playback;
+        final com.limelight.utils.RumblePlayback devicePlayback;
 
         ActiveRumble(com.limelight.utils.RumbleTranslator.Profile profile) {
             this.profile = profile;
-            this.playback = new com.limelight.utils.RumblePlayback(profile);
+            this.playback = new com.limelight.utils.RumblePlayback(profile, prefConfig.controllerRumbleIntensity);
+            this.devicePlayback = new com.limelight.utils.RumblePlayback(profile);
         }
     }
 
@@ -340,6 +350,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
             if (active != null) {
                 active.playback.stop("rumble preset changed");
+                active.devicePlayback.stop("rumble preset changed");
             }
             active = new ActiveRumble(profile);
             activeRumble = active;
@@ -355,11 +366,18 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return active == null ? null : active.playback.getProblem();
     }
 
+    /** The stream menu's live gain applies to held controller rumble, not emulated device vibration. */
+    public void refreshRumbleIntensity() {
+        ActiveRumble active = activeRumble;
+        if (active != null) active.playback.setIntensity(prefConfig.controllerRumbleIntensity);
+    }
+
     private void stopRumblePlayback() {
         synchronized (rumbleLock) {
             ActiveRumble active = activeRumble;
             if (active != null) {
                 active.playback.stop("stream teardown (ControllerHandler.stop)");
+                active.devicePlayback.stop("stream teardown (ControllerHandler.stop)");
             }
         }
     }
@@ -487,6 +505,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         stopped = true;
         backgroundThreadHandler.removeCallbacks(motionRateRunnable);
         stopRumblePlayback();
+        synchronized (hapticsLock) {
+            stopVoiceCoils();
+            if (waveformHaptics != null) {
+                waveformHaptics.close();
+                waveformHaptics = null;
+            }
+        }
 
         // Unregister our input device callbacks
         inputManager.unregisterInputDeviceListener(this);
@@ -604,7 +629,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 for (UsbDevice dev : usbManager.getDeviceList().values()) {
                     // We explicitly check not to claim devices that appear as InputDevices
                     // otherwise we will double count them.
-                    if (UsbDriverService.shouldClaimDevice(dev, false) &&
+                    if (UsbDriverService.shouldClaimDevice(dev, false, false) &&
                             !UsbDriverService.isRecognizedInputDevice(dev)) {
                         LimeLog.info("Counting UsbDevice: "+dev.getDeviceName());
                         mask |= 1 << count++;
@@ -1478,9 +1503,56 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
+    /**
+     * Delos: tells whether this stream's USB driver claims a wired DualSense, before any controller is used (the stream
+     * activity sets it right after creating the handler). When it does not, Android's own devices for it are ordinary
+     * controllers.
+     */
+    public void setUsbClaimsDualSense(boolean claims) {
+        usbClaimsDualSense = claims;
+    }
+
+    /**
+     * Delos: Android's input device for a controller the USB driver claims for this stream. It must never become a player:
+     * it vanishes once the driver takes the controller, and a player the host already made from it (an Xbox pad without
+     * rumble when pressed during the loader, or a third controller) stays the one games use, while the real controller
+     * becomes another player. Some firmwares keep a copy of it under their own ids (the AYN Odin as 2020:0111), so it is
+     * matched by the USB device's name ("Sony Interactive Entertainment DualSense Wireless Controller"), which is also the
+     * name Linux gives a USB HID controller; a Bluetooth DualSense has a different name and stays a player.
+     */
+    private boolean isTakenByUsbDriver(InputDeviceContext context) {
+        if (context.takenByUsbDriver != null) {
+            return context.takenByUsbDriver;
+        }
+        boolean taken = false;
+        if (usbClaimsDualSense != null && prefConfig.usbDriver) {
+            UsbManager usbManager = (UsbManager) activityContext.getSystemService(Context.USB_SERVICE);
+            if (usbManager != null) {
+                for (UsbDevice dev : usbManager.getDeviceList().values()) {
+                    String usbName = (dev.getManufacturerName() == null ? "" : dev.getManufacturerName().trim() + " ")
+                            + (dev.getProductName() == null ? "" : dev.getProductName().trim());
+                    if (usbName.equals(context.name) && UsbDriverService.shouldClaimDevice(dev, prefConfig.bindAllUsb, usbClaimsDualSense)) {
+                        LimeLog.info(context.name + " (" + context.id + ") is the USB driver's controller, not a player of its own");
+                        taken = true;
+                        break;
+                    }
+                }
+            }
+        }
+        // Not cached before the claim setting is known
+        if (usbClaimsDualSense != null) {
+            context.takenByUsbDriver = taken;
+        }
+        return taken;
+    }
+
     private void sendControllerInputPacket(GenericControllerContext originalContext) {
         // Delos: the Full keyboard owns the physical controllers (the on-screen gamepad is the default context)
         if (inputSuspended && originalContext != defaultContext) {
+            return;
+        }
+        if (originalContext instanceof InputDeviceContext && !(originalContext instanceof UsbDeviceContext)
+                && isTakenByUsbDriver((InputDeviceContext) originalContext)) {
             return;
         }
 
@@ -2331,14 +2403,22 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             return;
         }
 
+        boolean joyConPair = isJoyConPair(controllerNumber);
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             InputDeviceContext deviceContext = inputDeviceContexts.valueAt(i);
 
             if (deviceContext.controllerNumber == controllerNumber) {
                 foundMatchingDevice = true;
 
-                deviceContext.lowFreqMotor = lowFreqMotor;
-                deviceContext.highFreqMotor = highFreqMotor;
+                if ((joyConPair && JoyConRumble.isHalf(deviceContext.vendorId, deviceContext.productId))
+                        || JoyConRumble.isCombined(deviceContext.vendorId, deviceContext.productId)) {
+                    short both = JoyConRumble.stronger(lowFreqMotor, highFreqMotor);
+                    deviceContext.lowFreqMotor = both;
+                    deviceContext.highFreqMotor = both;
+                } else {
+                    deviceContext.lowFreqMotor = lowFreqMotor;
+                    deviceContext.highFreqMotor = highFreqMotor;
+                }
 
                 // Prefer the documented Android 12 rumble API which can handle dual vibrators on PS/Xbox controllers
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && deviceContext.vibratorManager != null) {
@@ -2354,7 +2434,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     }
                 }
                 // On Shield devices, we can use their special API to rumble Shield controllers
-                else if (sceManager.rumble(deviceContext.inputDevice, deviceContext.lowFreqMotor, deviceContext.highFreqMotor)) {
+                else if (rumblePlayback() != null && rumblePlayback().motors(deviceContext.transportRumble,
+                        deviceContext.lowFreqMotor, deviceContext.highFreqMotor, (short) 0, (short) 0)) {
                     vibrated = true;
                 }
                 // If all else fails, we have to try the old Vibrator API
@@ -2370,7 +2451,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
             if (deviceContext.controllerNumber == controllerNumber) {
                 foundMatchingDevice = vibrated = true;
-                deviceContext.device.rumble(lowFreqMotor, highFreqMotor);
+                deviceContext.lowFreqMotor = lowFreqMotor;
+                deviceContext.highFreqMotor = highFreqMotor;
+                com.limelight.utils.RumblePlayback playback = rumblePlayback();
+                if (playback != null) playback.motors(deviceContext.transportRumble,
+                        lowFreqMotor, highFreqMotor, deviceContext.leftTriggerMotor, deviceContext.rightTriggerMotor);
             }
         }
 
@@ -2380,7 +2465,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // controls that triggered the rumble. Vibrate the device if
             // the user has requested that behavior.
             if (!foundMatchingDevice && prefConfig.onscreenController && !prefConfig.onlyL3R3 && prefConfig.vibrateOsc) {
-                rumbleSingleVibrator(deviceVibrator, lowFreqMotor, highFreqMotor);
+                rumbleDeviceFallback(lowFreqMotor, highFreqMotor);
                 fallbackVibrated = true;
             }
             else if (foundMatchingDevice && !vibrated && prefConfig.vibrateFallbackToDevice) {
@@ -2395,7 +2480,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 short highFreqMotorAdjusted = (short)(Math.min((((highFreqMotor & 0xffff)
                         * prefConfig.vibrateFallbackToDeviceStrength) / 100), Short.MAX_VALUE*2));
 
-                rumbleSingleVibrator(deviceVibrator, lowFreqMotorAdjusted, highFreqMotorAdjusted);
+                rumbleDeviceFallback(lowFreqMotorAdjusted, highFreqMotorAdjusted);
                 fallbackVibrated = true;
             }
         }
@@ -2405,6 +2490,26 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             LimeLog.info("RumblePlayback host " + hex4(lowFreqMotor) + " " + hex4(highFreqMotor) + " for controller "
                     + controllerNumber + " drove no output: matching context " + foundMatchingDevice + ", input contexts "
                     + inputDeviceContexts.size() + ", USB contexts " + usbDeviceContexts.size());
+        }
+    }
+
+    /** A left and a right Joy-Con share this controller number, so they play as one controller ({@link JoyConRumble}). */
+    private boolean isJoyConPair(short controllerNumber) {
+        boolean left = false;
+        boolean right = false;
+        for (int i = 0; i < inputDeviceContexts.size(); i++) {
+            InputDeviceContext context = inputDeviceContexts.valueAt(i);
+            if (!context.assignedControllerNumber || context.controllerNumber != controllerNumber) continue;
+            left |= JoyConRumble.isLeft(context.vendorId, context.productId);
+            right |= JoyConRumble.isRight(context.vendorId, context.productId);
+        }
+        return left && right;
+    }
+
+    private void rumbleDeviceFallback(short low, short high) {
+        if (rumblePlayback() != null) {
+            ActiveRumble active = activeRumble;
+            if (active != null) active.devicePlayback.single(deviceVibrator, low, high);
         }
     }
 
@@ -2434,7 +2539,110 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             UsbDeviceContext deviceContext = usbDeviceContexts.valueAt(i);
 
             if (deviceContext.controllerNumber == controllerNumber) {
-                deviceContext.device.rumbleTriggers(leftTrigger, rightTrigger);
+                deviceContext.leftTriggerMotor = leftTrigger;
+                deviceContext.rightTriggerMotor = rightTrigger;
+                com.limelight.utils.RumblePlayback playback = rumblePlayback();
+                if (playback != null) playback.motors(deviceContext.transportRumble,
+                        deviceContext.lowFreqMotor, deviceContext.highFreqMotor, leftTrigger, rightTrigger);
+            }
+        }
+    }
+
+    /** DualSense trigger effects: only a DualSense DELOS drives over USB takes them (Android has no API for them). */
+    public void handleSetAdaptiveTriggers(short controllerNumber, byte eventFlags, byte typeLeft, byte typeRight, byte[] left, byte[] right) {
+        if (stopped) {
+            return;
+        }
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            UsbDeviceContext deviceContext = usbDeviceContexts.valueAt(i);
+            if (deviceContext.controllerNumber == controllerNumber && deviceContext.device instanceof DualSenseController) {
+                ((DualSenseController) deviceContext.device).setAdaptiveTriggers(eventFlags, typeLeft, typeRight, left, right);
+            }
+        }
+    }
+
+    // Vibepollo waveform haptics: the DualSense's voice coils, opened on the first packet and closed with the stream
+    private final Object hapticsLock = new Object();
+    private com.limelight.binding.audio.DualSenseHaptics waveformHaptics;
+    private boolean waveformHapticsTried;
+    private boolean nativeHapticsReceived;
+    private com.limelight.binding.audio.RumbleVoiceCoils voiceCoils;
+    private UsbDeviceContext voiceCoilsOwner;
+
+    // Caller holds hapticsLock. Never acquire a RumblePlayback lock here: dispatch takes those in the opposite order.
+    private void stopVoiceCoils() {
+        if (voiceCoils != null) {
+            voiceCoils.close();
+            voiceCoils = null;
+            voiceCoilsOwner = null;
+            if (waveformHaptics != null) waveformHaptics.clearSynthesized();
+        }
+    }
+
+    private boolean synthesizeRumble(UsbDeviceContext context, short low, short high) {
+        synchronized (hapticsLock) {
+            if (stopped) return false;
+            boolean eligible = com.limelight.binding.audio.RumbleVoiceCoils.shouldSynthesize(
+                    context.device instanceof DualSenseController,
+                    !(conn instanceof com.limelight.ps.PsConnection),
+                    prefConfig.rumbleTranslatorEnabled
+                            && prefConfig.rumblePreset == com.limelight.utils.RumblePresets.HAPTIC,
+                    prefConfig.dualSenseUsb, nativeHapticsReceived, true);
+            if (eligible) {
+                eligible = com.limelight.binding.audio.DualSenseHaptics.Companion.device(activityContext) != null;
+            }
+            if (!eligible) {
+                if (voiceCoilsOwner == context) stopVoiceCoils();
+                return false;
+            }
+            // One audio track drives the voice coils of one DualSense: while another controller has them, this one keeps
+            // its motor rumble instead of taking the synthesis over at every event.
+            if (voiceCoilsOwner != null && voiceCoilsOwner != context) return false;
+            // Reuse the USB driver's permission/claim flow; an unavailable audio output keeps normal rumble.
+            if (waveformHaptics == null && !waveformHapticsTried) {
+                waveformHapticsTried = true;
+                waveformHaptics = com.limelight.binding.audio.DualSenseHaptics.Companion.open(activityContext);
+            }
+            if (waveformHaptics == null) return false;
+            if (voiceCoilsOwner != context) {
+                stopVoiceCoils();
+                voiceCoils = new com.limelight.binding.audio.RumbleVoiceCoils(waveformHaptics);
+                voiceCoilsOwner = context;
+                ((DualSenseController) context.device).selectAudioHaptics();
+            }
+            voiceCoils.setLevels(low, high);
+            return true;
+        }
+    }
+
+    /** Native DualSense haptics from the host (0x5601), for the wired DualSense DELOS drives as [controllerNumber]. */
+    public void handleControllerHaptics(short controllerNumber, byte[] pcm, int frames) {
+        boolean ours = false;
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            UsbDeviceContext deviceContext = usbDeviceContexts.valueAt(i);
+            if (deviceContext.controllerNumber == controllerNumber && deviceContext.device instanceof DualSenseController) {
+                ours = true;
+                break;
+            }
+        }
+        if (!ours) {
+            return;
+        }
+        synchronized (hapticsLock) {
+            if (stopped) {
+                return;
+            }
+            if (frames <= 0) return;
+            nativeHapticsReceived = true;
+            stopVoiceCoils();
+            if (waveformHaptics == null && !waveformHapticsTried) {
+                waveformHapticsTried = true;
+                waveformHaptics = com.limelight.binding.audio.DualSenseHaptics.Companion.open(activityContext);
+                LimeLog.info("Waveform haptics for controller " + controllerNumber + ": "
+                        + (waveformHaptics != null ? "playing on the DualSense" : "no DualSense audio output"));
+            }
+            if (waveformHaptics != null) {
+                waveformHaptics.playNative(pcm, frames);
             }
         }
     }
@@ -2644,6 +2852,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 }
             }
         }
+
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            UsbDeviceContext deviceContext = usbDeviceContexts.valueAt(i);
+            if (deviceContext.controllerNumber == controllerNumber && deviceContext.device instanceof DualSenseController) {
+                ((DualSenseController) deviceContext.device).setLed(r, g, b);
+            }
+        }
     }
 
     public boolean handleButtonUp(KeyEvent event) {
@@ -2665,10 +2880,19 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             tapHold.cancelTimer();
-            switch (tapHold.gesture.onUp()) {
+            if (event.isCanceled()) {
+                tapHold.gesture.reset();
+                refreshGuideState(context);
+                return true;
+            }
+            GuideTapHold.Action upAction = tapHold.gesture.onUp();
+            LimeLog.info("Tap/hold " + KeyEvent.keyCodeToString(keyCode) + " from " + context.name + " up: " + upAction);
+            switch (upAction) {
             case GUIDE_UP:
-                context.inputMap &= ~ControllerPacket.SPECIAL_BUTTON_FLAG;
-                sendControllerInputPacket(context);
+                refreshGuideState(context);
+                break;
+            case GUIDE_TAP:
+                tapHold.pulseGuide(context);
                 break;
             case TAP_MENU:
                 gestures.showGameMenu();
@@ -2712,7 +2936,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 if (context.backMenuPending){
                     context.backMenuPending = false;
                     gestures.showGameMenu();
-                } else if (prefConfig.mouseEmulation) {
+                } else if (prefConfig.mouseEmulation && !(conn instanceof com.limelight.ps.PsConnection)) {
+                    // A console has no mouse: holding Start never turns mouse emulation on on a PS stream
                     context.toggleMouseEmulation();
                 }
             }
@@ -2928,16 +3153,19 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                 context.hasMode = true;
             }
-            if (tapHold.gesture.onDown(event.getEventTime())) {
+            if (tapHold.gesture.onDown(event.getEventTime(), keyCode == KeyEvent.KEYCODE_BACK
+                    && prefConfig.backGameBar && !(conn instanceof com.limelight.ps.PsConnection))) {
                 final InputDeviceContext ctx = context;
                 tapHold.timer = () -> {
                     tapHold.timer = null;
-                    if (tapHold.gesture.onHoldTimeout(SystemClock.uptimeMillis()) == GuideTapHold.Action.GUIDE_DOWN) {
-                        ctx.inputMap |= ControllerPacket.SPECIAL_BUTTON_FLAG;
-                        sendControllerInputPacket(ctx);
+                    GuideTapHold.Action action = tapHold.gesture.onHoldTimeout(SystemClock.uptimeMillis());
+                    if (action == GuideTapHold.Action.GUIDE_DOWN) {
+                        refreshGuideState(ctx);
+                    } else if (action == GuideTapHold.Action.TASK_VIEW) {
+                        StreamKeyHandler.sendKeys(conn, TASK_VIEW_KEYS);
                     }
                 };
-                mainThreadHandler.postAtTime(tapHold.timer, event.getEventTime() + GuideTapHold.HOLD_MS);
+                mainThreadHandler.postAtTime(tapHold.timer, event.getEventTime() + tapHold.gesture.holdMs());
             }
             return true;
         }
@@ -3168,6 +3396,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         sendControllerInputPacket(defaultContext);
     }
 
+    /**
+     * A finger on the on-screen touchpad (a PlayStation stream's): [x] and [y] from 0 to 1 over the pad, sent as the first
+     * controller's touchpad contact ({@code MoonBridge.LI_TOUCH_EVENT_*}).
+     */
+    public void reportOscTouch(byte eventType, int pointerId, float x, float y) {
+        conn.sendControllerTouchEvent((byte) defaultContext.controllerNumber, eventType, pointerId, x, y, 1f);
+    }
+
     @Override
     public void reportControllerState(int controllerId, int buttonFlags,
                                       float leftStickX, float leftStickY,
@@ -3207,9 +3443,86 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         context.leftTrigger = (byte)(leftTrigger * 0xFF);
         context.rightTrigger = (byte)(rightTrigger * 0xFF);
 
+        // Delos: the Guide/PS button of a controller DELOS drives over USB (a wired DualSense) is a tap (the stream menu) or a hold
+        // (Guide on the host), like a controller Android drives (issue #102); its flag reaches the host only through that decision
+        if (context instanceof InputDeviceContext) {
+            InputDeviceContext dev = (InputDeviceContext) context;
+            boolean guide = (buttonFlags & ControllerPacket.SPECIAL_BUTTON_FLAG) != 0;
+            if (guide != dev.usbGuideDown) {
+                dev.usbGuideDown = guide;
+                mainThreadHandler.post(() -> usbGuideEdge(dev, guide));
+            }
+            buttonFlags &= ~ControllerPacket.SPECIAL_BUTTON_FLAG;
+            if (dev.guideTapHold.gesture.isGuideDown()) buttonFlags |= ControllerPacket.SPECIAL_BUTTON_FLAG;
+            // While the stream menu is open, this controller drives it (Android sees none of its input) and the host sees it let go
+            if (gestures.isStreamMenuOpen()) {
+                int menuFlags = buttonFlags & ~ControllerPacket.SPECIAL_BUTTON_FLAG;
+                if (leftStickY > MENU_STICK) menuFlags |= ControllerPacket.DOWN_FLAG;
+                if (leftStickY < -MENU_STICK) menuFlags |= ControllerPacket.UP_FLAG;
+                if (leftStickX > MENU_STICK) menuFlags |= ControllerPacket.RIGHT_FLAG;
+                if (leftStickX < -MENU_STICK) menuFlags |= ControllerPacket.LEFT_FLAG;
+                int changed = menuFlags ^ dev.menuFlags;
+                dev.menuFlags = menuFlags;
+                if (changed != 0) {
+                    final int now = menuFlags;
+                    mainThreadHandler.post(() -> sendMenuKeys(changed, now));
+                }
+                if (context.inputMap != 0 || context.leftStickX != 0 || context.leftStickY != 0 || context.rightStickX != 0 || context.rightStickY != 0) {
+                    context.inputMap = 0; context.leftStickX = 0; context.leftStickY = 0; context.rightStickX = 0; context.rightStickY = 0;
+                    context.leftTrigger = 0; context.rightTrigger = 0;
+                    sendControllerInputPacket(context);
+                }
+                return;
+            }
+            dev.menuFlags = 0;
+        }
         context.inputMap = buttonFlags;
 
         sendControllerInputPacket(context);
+    }
+
+    /** Delos: the open stream menu's keys of a USB controller, from the buttons that changed and those down now. */
+    private void sendMenuKeys(int changed, int down) {
+        long now = SystemClock.uptimeMillis();
+        for (int[] pair : MENU_KEYS) {
+            if ((changed & pair[0]) == 0) continue;
+            int action = (down & pair[0]) != 0 ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP;
+            gestures.streamMenuKey(new KeyEvent(now, now, action, pair[1], 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_GAMEPAD));
+        }
+    }
+
+    /** A USB controller's buttons as the keys the stream menu reads. */
+    private static final int[][] MENU_KEYS = {
+            {ControllerPacket.UP_FLAG, KeyEvent.KEYCODE_DPAD_UP}, {ControllerPacket.DOWN_FLAG, KeyEvent.KEYCODE_DPAD_DOWN},
+            {ControllerPacket.LEFT_FLAG, KeyEvent.KEYCODE_DPAD_LEFT}, {ControllerPacket.RIGHT_FLAG, KeyEvent.KEYCODE_DPAD_RIGHT},
+            {ControllerPacket.A_FLAG, KeyEvent.KEYCODE_BUTTON_A}, {ControllerPacket.B_FLAG, KeyEvent.KEYCODE_BUTTON_B},
+            {ControllerPacket.X_FLAG, KeyEvent.KEYCODE_BUTTON_X}, {ControllerPacket.Y_FLAG, KeyEvent.KEYCODE_BUTTON_Y},
+            {ControllerPacket.LB_FLAG, KeyEvent.KEYCODE_BUTTON_L1}, {ControllerPacket.RB_FLAG, KeyEvent.KEYCODE_BUTTON_R1},
+            {ControllerPacket.PLAY_FLAG, KeyEvent.KEYCODE_BUTTON_START}, {ControllerPacket.BACK_FLAG, KeyEvent.KEYCODE_BUTTON_SELECT},
+    };
+    /** How far a stick moves (of 1) to be a menu direction. */
+    private static final float MENU_STICK = 0.6f;
+
+    /** Delos: an edge of a USB controller's Guide/PS button, on the main thread: the same tap/hold as handleButtonDown/Up. */
+    private void usbGuideEdge(InputDeviceContext context, boolean down) {
+        TapHoldButton tapHold = context.guideTapHold;
+        long now = SystemClock.uptimeMillis();
+        if (down) {
+            if (tapHold.gesture.onDown(now)) {
+                tapHold.timer = () -> {
+                    tapHold.timer = null;
+                    if (tapHold.gesture.onHoldTimeout(SystemClock.uptimeMillis()) == GuideTapHold.Action.GUIDE_DOWN) refreshGuideState(context);
+                };
+                mainThreadHandler.postAtTime(tapHold.timer, now + tapHold.gesture.holdMs());
+            }
+            return;
+        }
+        tapHold.cancelTimer();
+        switch (tapHold.gesture.onUp()) {
+            case GUIDE_UP: refreshGuideState(context); break;
+            case TAP_MENU: gestures.showGameMenu(); break;
+            default: break;
+        }
     }
 
     @Override
@@ -3322,10 +3635,31 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     }
 
+    /** Preserve Guide while either physical button or the short Back pulse still owns it. */
+    private void refreshGuideState(InputDeviceContext context) {
+        boolean guide = context.guideTapHold.gesture.isGuideDown()
+                || context.backTapHold.gesture.isGuideDown()
+                || context.backTapHold.pulseRelease != null;
+        if (guide) context.inputMap |= ControllerPacket.SPECIAL_BUTTON_FLAG;
+        else context.inputMap &= ~ControllerPacket.SPECIAL_BUTTON_FLAG;
+        sendControllerInputPacket(context);
+    }
+
     /** One Guide/Home or Back button: its tap/hold decision and the hold timer of the current press. */
     final class TapHoldButton {
         final GuideTapHold gesture = new GuideTapHold();
         Runnable timer;
+        Runnable pulseRelease;
+
+        void pulseGuide(InputDeviceContext context) {
+            if (pulseRelease != null) mainThreadHandler.removeCallbacks(pulseRelease);
+            pulseRelease = () -> {
+                pulseRelease = null;
+                refreshGuideState(context);
+            };
+            refreshGuideState(context);
+            mainThreadHandler.postDelayed(pulseRelease, GUIDE_TAP_PULSE_MS);
+        }
 
         void cancelTimer() {
             if (timer != null) {
@@ -3336,17 +3670,28 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         void forget() {
             cancelTimer();
+            if (pulseRelease != null) {
+                mainThreadHandler.removeCallbacks(pulseRelease);
+                pulseRelease = null;
+            }
             gesture.reset();
         }
     }
 
     class InputDeviceContext extends GenericControllerContext {
         public String name;
+        /** Android's device for a controller the USB driver claims ([isTakenByUsbDriver]); null until decided. */
+        public Boolean takenByUsbDriver;
         public VibratorManager vibratorManager;
         public Vibrator vibrator;
         public boolean quadVibrators;
         public short lowFreqMotor, highFreqMotor;
         public short leftTriggerMotor, rightTriggerMotor;
+        final com.limelight.utils.RumblePlayback.Motors transportRumble = this::rumbleTransport;
+
+        boolean rumbleTransport(short low, short high, short left, short right) {
+            return sceManager.rumble(inputDevice, low, high);
+        }
 
         public SensorManager sensorManager;
         public volatile SensorEventListener gyroListener;
@@ -3408,6 +3753,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             return null;
         }
         public boolean hasMode;
+        /** Delos: the Guide/PS button of a USB controller (reportControllerState) is down. */
+        public boolean usbGuideDown;
+        /** Delos: a USB controller's buttons as the open stream menu last saw them (sendMenuKeys). */
+        public int menuFlags;
         public boolean hasPaddles;
         public boolean hasShare;
         public boolean needsClickpadEmulation;
@@ -3488,6 +3837,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
             ActiveRumble active = activeRumble;
             if (active != null) {
+                active.playback.cancel(transportRumble);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && vibratorManager != null) {
                     active.playback.cancel(vibratorManager);
                 } else if (vibrator != null) {
@@ -3539,6 +3889,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     type = MoonBridge.LI_CTYPE_NINTENDO;
                     break;
                 default:
+                    // Some firmwares re-create a controller under their own vendor id and keep only its name (a Bluetooth
+                    // DualSense as "DualSense Wireless Controller" 2020:0111 in the AYN Odin's TV mode, verified 2026-11-27)
+                    if (inputDevice.getName().contains("DualSense") || inputDevice.getName().contains("DualShock")
+                            || inputDevice.getName().contains("DUALSHOCK")) {
+                        type = MoonBridge.LI_CTYPE_PS;
+                        break;
+                    }
                     // Consult SDL's controller type list to see if it knows
                     type = MoonBridge.guessControllerType(inputDevice.getVendorId(), inputDevice.getProductId());
                     break;
@@ -3611,7 +3968,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             byte reportedType;
             if (type != MoonBridge.LI_CTYPE_PS && sensorManager != null) {
                 // Override the detected controller type if we're emulating motion sensors on an Xbox controller
-                DelosToast.show(activityContext, activityContext.getResources().getText(R.string.toast_controller_type_changed), DelosToast.LONG);
+                // A console stream has no gamepad type to change (owner, 2026-11-23): the note is for PC hosts only
+                if (!(conn instanceof com.limelight.ps.PsConnection)) DelosToast.show(activityContext, activityContext.getResources().getText(R.string.toast_controller_type_changed), DelosToast.LONG);
                 reportedType = MoonBridge.LI_CTYPE_UNKNOWN;
 
                 // Remember that we should enable the clickpad emulation combo (Select+LB) for this device
@@ -3736,17 +4094,37 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     class UsbDeviceContext extends InputDeviceContext {
         public AbstractController device;
 
-//        @Override
-//        public void destroy() {
-//            super.destroy();
-//
-//            // Nothing for now
-//        }
+        @Override
+        boolean rumbleTransport(short low, short high, short left, short right) {
+            if (!synthesizeRumble(this, low, high)) device.rumble(low, high);
+            device.rumbleTriggers(left, right);
+            return true;
+        }
+
+        @Override
+        public void destroy() {
+            super.destroy();
+            synchronized (hapticsLock) {
+                if (voiceCoilsOwner == this) stopVoiceCoils();
+                // The audio track belongs to the unplugged DualSense's USB audio device: reopen it for the next one
+                // (plugged back in or another), instead of reusing a stale track that plays nowhere.
+                if (device instanceof DualSenseController) {
+                    if (waveformHaptics != null) waveformHaptics.close();
+                    waveformHaptics = null;
+                    waveformHapticsTried = false;
+                }
+            }
+        }
 
         @Override
         public void sendControllerArrival() {
             byte type = device.getType();
             short capabilities = device.getCapabilities();
+            // Vibepollo waveform haptics: only a DualSense whose voice coils DELOS can reach (its four-channel USB audio)
+            if (device instanceof DualSenseController && !(conn instanceof com.limelight.ps.PsConnection)
+                    && com.limelight.binding.audio.DualSenseHaptics.Companion.device(activityContext) != null) {
+                capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
+            }
 
             // Report sensors if the input device has them or we're using built-in sensors for a built-in controller
             if (type != MoonBridge.LI_CTYPE_PS && type != MoonBridge.LI_CTYPE_NINTENDO && sensorManager != null) {
@@ -3760,7 +4138,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 type = MoonBridge.LI_CTYPE_UNKNOWN;
             }
 
-            if (type != MoonBridge.LI_CTYPE_PS && (capabilities & (MoonBridge.LI_CCAP_GYRO | MoonBridge.LI_CCAP_ACCEL)) != 0) {
+            if (type != MoonBridge.LI_CTYPE_PS && (capabilities & (MoonBridge.LI_CCAP_GYRO | MoonBridge.LI_CCAP_ACCEL)) != 0
+                    && !(conn instanceof com.limelight.ps.PsConnection)) {
                 activityContext.runOnUiThread(() -> {
                     DelosToast.show(activityContext, activityContext.getResources().getText(R.string.toast_controller_type_changed), DelosToast.LONG);
                 });

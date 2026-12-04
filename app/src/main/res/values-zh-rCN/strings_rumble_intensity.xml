@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">触觉</string>
+    <string name="help_list_rumble_feel_haptic">增强微弱的震动，让短促的敲击更清脆，类似 DualSense。</string>
+    <string name="title_controller_rumble_intensity">手柄震动强度</string>
+    <string name="help_controller_rumble_intensity">在应用“震动手感”后调整手柄和扳机震动。100%%为原始强度，0%%为关闭。不影响设备振动。</string>
+    <string name="stream_help_controller_rumble_intensity">立即调整并保存手柄震动强度；100%%为原始强度。</string>
+</resources>

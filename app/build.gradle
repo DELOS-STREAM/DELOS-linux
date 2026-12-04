@@ -31,7 +31,7 @@ android {
         // versionCode = MAJOR*10000 + MINOR*100 + PATCH (0.14.0 is 1400)
         // (based on Artemis 20.2.6)
         def versionMajor = 1
-        def versionMinor = 3
+        def versionMinor = 6
         def versionPatch = 3
         versionName "${versionMajor}.${versionMinor}.${versionPatch}"
         versionCode = versionMajor * 10000 + versionMinor * 100 + versionPatch
@@ -106,6 +106,26 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        // Measurement only: release speed (R8, not debuggable), profileable by the shell (src/bench/AndroidManifest.xml). It has
+        // the debug build's package; tools/perf/install-bench.sh signs it with the local debug key, so it installs over the debug
+        // app and keeps its pairings and settings: a device measures the screens it already shows. For frame-time profiling on
+        // TVs, where the interpreted debug build is several times slower (docs/gui/PERFORMANCE.md). Never published.
+        bench {
+            initWith release
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-bench"
+            resValue "string", "app_label", "Delos Bench"
+            matchingFallbacks = ['release']
+            // -Pdelos.readableProfile: names kept and no R8 optimisation, for attributing a profile (slower than release)
+            if (project.hasProperty('delos.readableProfile')) proguardFile 'proguard-bench.pro'
+        }
+    }
+    // The bench build has the release build's code (the stubs in place of the debug-only previews)
+    sourceSets {
+        bench {
+            java.srcDir 'src/release/java'
+            kotlin.srcDir 'src/release/java'
+        }
     }
 
     externalNativeBuild {
@@ -131,6 +151,7 @@ dependencies {
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
     implementation 'org.jcodec:jcodec:0.2.5'
+    implementation 'com.google.zxing:core:3.5.4'
     implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'org.jmdns:jmdns:3.6.5'
     implementation 'com.github.cgutman:ShieldControllerExtensions:1.0.1'
@@ -160,7 +181,7 @@ dependencies {
     // Unit test dependencies
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'androidx.test:core:1.7.0'
-    testImplementation 'org.robolectric:robolectric:4.18'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
     testImplementation 'org.mockito:mockito-core:5.24.0'
 }
 
@@ -188,11 +209,16 @@ tasks.register('jacocoDebugUnitTestReport', JacocoReport) {
     description = 'Unit-test coverage of the debug variant (XML + HTML).'
     dependsOn 'testDebugUnitTest'
     def excludes = ['**/R.class', '**/R$*.class', '**/BuildConfig.*', '**/ComposableSingletons*']
+    // Debug-only tools (src/debug/java: previews, the shape simulator, GPU instrumentation) are not in the release APK, so they
+    // are not product code to measure; their classes share the output directories, hence exclusion by class name per file.
+    def debugOnly = fileTree('src/debug/java').files.collect { it.name.replaceFirst(/\.(kt|java)$/, '') }
+        .collectMany { n -> ["**/${n}.class", "**/${n}\$*.class", "**/${n}Kt.class", "**/${n}Kt\$*.class"] }
+    excludes += debugOnly
     // Exact directories only: a wider file tree makes Gradle see outputs of unrelated tasks as inputs.
     classDirectories.setFrom(files(
         fileTree(dir: layout.buildDirectory.dir('intermediates/javac/debug'), excludes: excludes),
         fileTree(dir: layout.buildDirectory.dir('intermediates/built_in_kotlinc/debug'), excludes: excludes)))
-    sourceDirectories.setFrom(files('src/main/java', 'src/debug/java'))
+    sourceDirectories.setFrom(files('src/main/java'))
     executionData.setFrom(layout.buildDirectory.file('outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec'))
     reports { xml.required = true; html.required = true; csv.required = false }
 }

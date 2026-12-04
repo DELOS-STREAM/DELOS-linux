@@ -49,9 +49,10 @@ class SharpenOnlySettingsTest {
     @Test fun theSupersamplingQualityExplainsWhyItIsOff() {
         val values = mapOf<String, Any>("list_sgsr_quality" to "sharpen")
         val help = SettingsHelp.details(context.resources, spec("list_sgsr_supersampling_level"), values)
-        assertTrue(help, help.contains("Not used by Sharpen only."))
+        val note = context.getString(com.limelight.R.string.help_note_sharpen_only)
+        assertTrue(help, help.contains(note))
         assertFalse(SettingsHelp.details(context.resources, spec("list_sgsr_supersampling_level"), mapOf<String, Any>("list_sgsr_quality" to "high"))
-            .contains("Not used by"))
+            .contains(note))
     }
 
     @Test fun theModeIsDescribedWithWhatItDoesAndItsCost() {

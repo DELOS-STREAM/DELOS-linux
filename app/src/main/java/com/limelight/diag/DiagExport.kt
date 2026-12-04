@@ -24,12 +24,14 @@ object DiagExport {
     private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
 
     /** The scrubbed report of the whole log, with optional extra [sections]. */
-    suspend fun report(context: Context, sections: List<Pair<String, String>> = emptyList()): DiagnosticReport =
+    suspend fun report(
+        context: Context, sections: List<Pair<String, String>> = emptyList(), onProgress: ((Float) -> Unit)? = null,
+    ): DiagnosticReport =
         withContext(Dispatchers.IO) {
             val app = context.applicationContext
             DiagnosticReports.build(
                 DeviceInfoCollector.collect(app), DiagLog.readAll(), LogScrubber(ScrubContextCollector.collect(app)),
-                generated(), sections,
+                generated(), sections, onProgress = onProgress,
             )
         }
 

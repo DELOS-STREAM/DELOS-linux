@@ -7,10 +7,12 @@ import androidx.preference.PreferenceManager
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.shell.data.ProfileStore
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Gathers the values [LogScrubber] must remove by value: the PCs in the stored list (their own names, the names
- * given in Delos, their addresses), the profile names, this install's client id and the stored API key. Called at
+ * given in Delos, their addresses), the profile names, this install's client id, the stored API key, and the
+ * PlayStation consoles (names, addresses, MAC, registration key, RP key) and the PSN account id. Called at
  * export time, on a worker thread, so a PC added or renamed a minute ago is covered.
  */
 object ScrubContextCollector {
@@ -52,6 +54,37 @@ object ScrubContextCollector {
             }
         }
         ProfileStore.currentSettings(app).all.filterKeys { it.startsWith("ui_pc_name_") }.values.forEach { (it as? String)?.let(pcNames::add) }
+
+        // The PlayStation consoles (shell/ps/PsShell.kt, PsConsoleStore) and the PSN account: read from the stored values, not the store's cache
+        val decoder = java.util.Base64.getDecoder()
+        fun bytes(base64: String?) = base64?.takeIf { it.isNotBlank() }?.let { runCatching { decoder.decode(it) }.getOrNull() }
+        fun hex(data: ByteArray, separator: String = "") = data.joinToString(separator) { "%02x".format(it.toInt() and 0xFF) }
+        for (file in listOf("ps_consoles", "ps_debug")) {
+            val ps = app.getSharedPreferences(file, Context.MODE_PRIVATE)
+            ps.getString("account", null)?.takeIf { it.isNotBlank() }?.let { account ->
+                identifiers += account
+                bytes(account)?.let { raw ->
+                    identifiers += hex(raw)
+                    if (raw.size == 8) identifiers += java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN).long.toULong().toString()
+                }
+            }
+            val consoles = runCatching { JSONArray(ps.getString("list", null) ?: "[]") }.getOrDefault(JSONArray())
+            // The debug bench (ps_debug) keeps one console as top-level values
+            val entries = (0 until consoles.length()).map { consoles.getJSONObject(it) } +
+                listOfNotNull(ps.getString("regist", null)?.let { JSONObject(ps.all.mapValues { (_, v) -> v?.toString() }) })
+            for (o in entries) {
+                listOf("name", "nickname").forEach { key -> o.optString(key).takeIf { it.isNotBlank() }?.let(pcNames::add) }
+                o.optString("address").takeIf { it.isNotBlank() }?.let(hosts::add)
+                o.optString("id").takeIf { it.isNotBlank() }?.let(identifiers::add)
+                bytes(o.optString("mac"))?.let { identifiers += hex(it); hosts += hex(it, ":") }
+                bytes(o.optString("regist"))?.let { raw ->
+                    secrets += o.optString("regist")
+                    secrets += hex(raw)
+                    String(raw, Charsets.US_ASCII).trim { it <= ' ' }.takeIf { t -> t.length >= 4 && t.all { it in ' '..'~' } }?.let(secrets::add)
+                }
+                bytes(o.optString("morning"))?.let { raw -> secrets += o.optString("morning"); secrets += hex(raw) }
+            }
+        }
 
         runCatching { app.openFileInput("uniqueid").bufferedReader().use { it.readText().trim() } }.getOrNull()?.let(identifiers::add)
         Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID)?.let(identifiers::add)

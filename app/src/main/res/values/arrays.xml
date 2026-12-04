@@ -22,6 +22,18 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <string-array name="frame_generation_names">
+        <item>@string/frame_generation_off</item>
+        <item>@string/frame_generation_2x</item>
+        <item>@string/frame_generation_3x</item>
+        <item>@string/frame_generation_4x</item>
+    </string-array>
+    <string-array name="frame_generation_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
     <string-array name="resolution_names">
         <item>@string/resolution_360p</item>
         <item>@string/resolution_480p</item>
@@ -41,17 +53,43 @@
         <item>3840x2160</item>
     </string-array>
 
+    <!-- AspectRatios.kt: the stream's aspect ratio; Device native first (the default) -->
+    <string-array name="aspect_ratio_names" translatable="false">
+        <item>@string/settings_aspect_native_plain</item>
+        <item>16:9</item>
+        <item>16:10</item>
+        <item>21:9</item>
+        <item>32:9</item>
+        <item>4:3</item>
+        <item>3:2</item>
+    </string-array>
+    <string-array name="aspect_ratio_values" translatable="false">
+        <item>native</item>
+        <item>16:9</item>
+        <item>16:10</item>
+        <item>21:9</item>
+        <item>32:9</item>
+        <item>4:3</item>
+        <item>3:2</item>
+    </string-array>
+
     <string-array name="fps_names">
         <item>@string/fps_30</item>
         <item>@string/fps_60</item>
         <item>@string/fps_90</item>
         <item>@string/fps_120</item>
+        <item>@string/fps_144</item>
+        <item>@string/fps_165</item>
+        <item>@string/fps_240</item>
     </string-array>
     <string-array name="fps_values" translatable="false">
         <item>30</item>
         <item>60</item>
         <item>90</item>
         <item>120</item>
+        <item>144</item>
+        <item>165</item>
+        <item>240</item>
     </string-array>
 
     <string-array name="video_scale_mode_names">
@@ -76,18 +114,20 @@
         <item>off</item>
     </string-array>
 
-    <!-- Mirrors RumblePresets; the values are its enum names, which are saved in the user's preferences -->
+    <!-- Mirrors RumblePresets.getValue(); these stable identities are saved in preferences. -->
     <string-array name="rumble_feel_names">
         <item>@string/rumble_preset_original</item>
         <item>@string/rumble_preset_soft</item>
         <item>@string/rumble_preset_kick_start</item>
         <item>@string/rumble_preset_pulsing</item>
+        <item>@string/rumble_feel_haptic</item>
     </string-array>
     <string-array name="rumble_feel_values" translatable="false">
         <item>ORIGINAL</item>
         <item>GENTLE</item>
         <item>KICK_ONLY</item>
         <item>PULSE_25</item>
+        <item>haptic</item>
     </string-array>
 
     <string-array name="audio_config_names">

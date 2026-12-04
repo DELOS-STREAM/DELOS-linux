@@ -42,9 +42,9 @@
     <string name="link_test_detail">%1$s에서 이 네트워크가 전송할 수 있는 속도를 측정해요. 단계마다 약 2초 동안 최대 수백 Mbps의 테스트 트래픽을 보내요. %2$s에 연결한 상태로 다른 작업은 하지 마세요.</string>
     <string name="link_use_action">권장 비트레이트 사용</string>
     <string name="link_use_done_toast">비트레이트를 %1$s(으)로 설정했어요</string>
-    <string name="link_use_detail">비트레이트를 %1$s(으)로 채워요: %2$s. Delos는 비트레이트를 스스로 바꾸지 않아요.</string>
+    <string name="link_use_detail">비트레이트를 %1$s(으)로 채워요: %2$s. Delos 는 비트레이트를 스스로 바꾸지 않아요.</string>
 
-    <string name="link_unavailable_newer_delos">이 PC에서 연결 테스트를 하려면 더 최신 버전의 Delos가 필요해요.</string>
+    <string name="link_unavailable_newer_delos">이 PC에서 연결 테스트를 하려면 더 최신 버전의 Delos 가 필요해요.</string>
     <string name="link_unavailable_host_outdated">이 PC의 Vibepollo는 아직 연결 테스트를 지원하지 않아요. 업데이트해 주세요.</string>
 
     <string name="link_stream_help_dropping">%1$s에서 프레임 드롭이 발생해요. %2$s로 슬라이더를 채우고 적용으로 전송해요.</string>
@@ -61,11 +61,11 @@
     <string name="link_failure_stream_active">PC가 스트리밍 중이에요. 스트림을 중단한 뒤 다시 테스트해 주세요.</string>
     <string name="link_failure_denied">PC가 테스트를 허용하지 않았어요. 이 기기를 다시 페어링해 주세요.</string>
     <string name="link_failure_udp_blocked">테스트 데이터가 도착하지 않았어요. 이 네트워크에서 UDP가 차단되었을 수 있어요.</string>
-    <string name="link_failure_network">Delos가 PC에 연결하지 못했어요.</string>
+    <string name="link_failure_network">Delos 가 PC에 연결하지 못했어요.</string>
     <string name="link_failure_timeout">PC가 제때 테스트를 끝내지 못했어요.</string>
     <string name="link_failure_host_error">PC에서 테스트를 실행하지 못했어요.</string>
     <string name="link_failure_invalid_response">PC가 사용할 수 없는 테스트 결과를 보냈어요.</string>
-    <string name="link_failure_not_connected">Delos가 아직 %1$s에 연결하는 중이에요.</string>
+    <string name="link_failure_not_connected">Delos 가 아직 %1$s에 연결하는 중이에요.</string>
 
     <string name="link_verdict_receiver_suspect">이 기기는 %1$s의 속도로 수신하지 못했어요</string>
     <string name="link_verdict_loss">%2$s에서 테스트 패킷 %1$.1f%% 손실</string>

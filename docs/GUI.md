@@ -15,6 +15,8 @@ design principles that hold on every screen and names the document that specifie
 | Controls, text input, text that does not fit, motion, color roles | The arrival of the stream picture: [LAUNCH_TRANSITION.md](LAUNCH_TRANSITION.md) |
 | Streaming time, the stream menu, the full keyboard | The second panel of a dual-screen device: [DUAL_SCREEN.md](DUAL_SCREEN.md) |
 | Layouts for other screen shapes | Icons: [ICONS.md](ICONS.md); texts and languages: [LOCALIZATION.md](LOCALIZATION.md) |
+| PlayStation mode and stream controls | Console pairing, settings and protocol: [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md) |
+| Frame generation and bundled utility artwork | [FRAME_GENERATION.md](FRAME_GENERATION.md), [HOST_UTILITIES.md](HOST_UTILITIES.md) |
 
 This is a specification, not a task tracker: unfinished intentions and decisions live in
 [GitHub Issues](https://github.com/DELOS-STREAM/DELOS-android/issues). The [HTML prototype](prototype/delos-gui.html) is a
@@ -37,6 +39,7 @@ Each document is a complete living specification of one area.
 | [gui/FULL_KEYBOARD.md](gui/FULL_KEYBOARD.md) | The Full keyboard over the stream and its preview |
 | [gui/SCREEN_SHAPES.md](gui/SCREEN_SHAPES.md) | Layouts for other screen shapes, the screen previews, the shape simulator, the layout tools |
 | [gui/SHELL_ARCHITECTURE.md](gui/SHELL_ARCHITECTURE.md) | The code map of the shell, design constraints, stream exits, actions without confirmation |
+| [gui/PERFORMANCE.md](gui/PERFORMANCE.md) | Steady 60 fps on TVs and TV boxes: the TV optimisations, the bench build, how to measure |
 
 ## Design principles
 
@@ -73,6 +76,7 @@ translucent fill.
 | On a picture (a cover's badges and Game info chip, an artwork tile's caption and Animated badge, the launch scene's Cancel pill) | `backdropBlur` over the picture itself: the picture is a `hazeSource` of its own, 16 to 24 px |
 | Over the stream's video (a `SurfaceView`): the statistics, the classic notification and performance overlays | Nothing can blur it: a darker tint, black at 70 % |
 | The stream menu's window | The window blurs the stream behind it (`FLAG_BLUR_BEHIND`, Android 12 with cross-window blur); its tiles and cards are drawn over that blur |
+| Settings row focus plate | `RowGlideHost` draws frosted `glass(fill)` through `LocalBackdropHaze`; overlays without that source keep the tint alone. The glow and ring are separate draw layers |
 
 Not surfaces, and so flat: full-screen dims and veils (scrims), dividers, tracks, bar segments, text shadows,
 gradient masks and fades, focus rings and glows, the stream's video. A fill inside a glass surface stays flat too: a

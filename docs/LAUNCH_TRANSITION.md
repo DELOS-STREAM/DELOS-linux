@@ -38,6 +38,11 @@ The shell side:
 | PyroWave without SGSR, SDR/HDR | Arrival-only FP16 RGB conversion from the actual decoded planes, a live mip pyramid, and Vulkan arrival presentation. HDR retains existing PQ/RGB-HDR10 or GPU P010 packing/bridge, not an eight-bit conversion. | Present the original normal planar output and release transient arrival resources after their fence. |
 | PyroWave with SGSR, SDR/HDR | The actual reconstructed FP16 RGB source feeds the transient arrival mip image; final sampling uses the same shared pose. Existing HDR packing and metadata remain intact. | Resume the original normal SGSR presentation, then release arrival images/pipelines after their fence. |
 
+PlayStation feeds the shared MediaCodec renderer through `PsConnection`, so its arrival uses the
+MediaCodec paths above rather than a separate console renderer. With [Tide](FRAME_GENERATION.md)
+on, MediaCodec keeps the SGSR stage even when upscaling is off. The combined arrival behavior for
+PlayStation and Tide is not verified on a device in this document.
+
 `LaunchArrival.writePose()` is the canonical CPU curve source. MediaCodec/SGSR consume its six values directly; PyroWave passes the coherent tuple through JNI. Blur footprint sizing receives `MAX_BLUR_SOURCE_PIXELS` from Java, so native code does not maintain an independent magic blur cap. GL and Vulkan sampling adapt the same top-left image-space warp to their existing presentation coordinate systems; crop/rotation/SurfaceTexture transforms and the P010 vertical mapping are not replaced by the effect.
 
 Each live image refreshes its RGB mip source when needed. The final RGB-separation effect uses at most three prefiltered texture lookups, rather than a full-resolution blur kernel per channel. A repeated animation tick uses the last actual decoded image without re-decoding, advancing temporal history, rebuilding its mip pyramid, copying a CPU bitmap, or constructing per-frame Runnable/array objects.
@@ -114,6 +119,7 @@ pose curve, the handover states and deadlines, the failure report and the consta
 
 - No device run of the matrix in "Capabilities and device-only limits" is recorded in this document.
 - Whether the endpoint difference between the arrival sampling and PyroWave's sharpened SGSR presentation is visible.
+- PlayStation arrival and arrival with DELOS Tide enabled, including their combination, are not verified.
 
 ## Related
 

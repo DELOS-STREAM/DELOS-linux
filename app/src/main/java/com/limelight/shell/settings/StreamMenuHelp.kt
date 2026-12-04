@@ -27,6 +27,7 @@ object StreamMenuHelp {
             label.removePrefix("Command: ").let { if (it.length > 36) it.take(35) + "\u2026" else it })
         // Rumble feel page: the same explanation as the setting's choice
         label.startsWith("Rumble: ") -> rumblePreset(label)?.let { SettingsHelp.choice(res, "list_rumble_feel", it.name) }.orEmpty()
+        label == MoreRow.VIDEO_SCALE_MODE -> SettingsHelp.description(res, label, "")
         else -> lookup(res, "stream_help_${slug(label)}", *buttonArgs(res, label)).orEmpty()
     }
 

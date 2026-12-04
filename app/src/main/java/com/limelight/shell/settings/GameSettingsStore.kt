@@ -8,8 +8,10 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import com.limelight.DelosStreamActivity
 import com.limelight.nvstream.StreamConfiguration
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.data.ProfileStore
 import com.limelight.utils.ExternalDisplayControlActivity
+import com.limelight.utils.RumblePreferences
 import java.util.UUID
 
 /** Sparse overrides belong to a user, PC and app. Unchanged options keep following the user profile. */
@@ -24,14 +26,24 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
             if (key.startsWith(CODEC_BITRATE_PREFIX)) base.getInt(prefix + key, defValue) else super.getInt(key, defValue)
     }
 
+    /** This game's stored overrides by stored key (a key of [KEYS]). */
     fun overrides(): Map<String, *> = base.all.filterKeys { it.startsWith(prefix) }
         .mapKeys { it.key.removePrefix(prefix) }.filterKeys { it in KEYS }
 
-    fun isCustom(key: String) = key in KEYS && base.contains(prefix + key)
+    /** The rows ([ROW_KEYS]) this game overrides, in the screen's order: what the badges and "N custom settings" count. */
+    fun customRows(): Set<String> = ROW_KEYS.filterTo(LinkedHashSet()) { isCustom(it) }
+
+    /**
+     * Whether this game has its own value for [key], a row or a stored key. Rumble feel and its stored rumble keys are one
+     * setting: any of them makes all of them the game's own.
+     */
+    fun isCustom(key: String) = storedKeys(rowOf(key)).any { it in KEYS && base.contains(prefix + it) }
     fun reset(key: String) {
-        if (key !in KEYS) return
-        val editor = base.edit().remove(prefix + key)
-        if (key == "seekbar_bitrate_kbps") clearCodecBitrates(editor)
+        val row = rowOf(key)
+        if (storedKeys(row).none { it in KEYS }) return
+        val editor = base.edit()
+        storedKeys(row).forEach { editor.remove(prefix + it) }
+        if (row == "seekbar_bitrate_kbps") clearCodecBitrates(editor)
         editor.apply()
     }
     fun resetAll() { preferences.edit().clear().apply() }
@@ -70,6 +82,7 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
                 is String -> putString(key, value)
                 is Boolean -> putBoolean(key, value)
                 is Int -> putInt(key, value)
+                is Float -> putFloat(key, value)
             }
         }
     }
@@ -95,13 +108,49 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
     }
 
     companion object {
-        /** The gyroscope rows: whether a game reads the external or the built-in gyroscope, and how smoothed (Stream tab, after the codec rows). */
-        val GYRO_KEYS = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", "seekbar_gyro_smoothing")
-        val STREAM_KEYS = listOf("list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "list_pyrowave_chroma", "frame_pacing", "checkbox_async_decode") + GYRO_KEYS
-        val DISPLAY_KEYS = listOf("checkbox_enable_hdr", "checkbox_full_range", "list_video_scale_mode", "list_vrr",
-            "seekbar_resolution_scale_factor", "checkbox_use_virtual_display", "checkbox_enforce_display_mode", "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness",
-            "list_sgsr_supersampling_level")
-        val KEYS = (STREAM_KEYS + DISPLAY_KEYS).toSet()
+        /**
+         * Rows that stay app-wide (owner, 2026-11-29): interface sounds and haptics, how the stream menu opens (its buttons, the
+         * swipe and Back opens the game bar, whose help depends on the buttons), the second screen of this device, actions and
+         * links, and the hidden key-layout settings. "Use external display" and "Claim all USB devices" describe the device, not a
+         * game, and are read where no game is known (the launch choosing a screen, the USB driver service), so they stay app-wide
+         * too. The on-screen controls' opacity is hidden in the catalog only because Controls shows it as its own row, so it stays
+         * per game.
+         */
+        val APP_WIDE: Set<String> = setOf(
+            "ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING,
+            "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes",
+            "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all",
+            "link_test", "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
+        ) + (PhoneOnlySettings.KEYS - OscOpacity.KEY)
+
+        /** The tabs a game can override, in the order of the global settings; Appearance, Covers, Devices and About stay app-wide. */
+        val TABS = listOf(SettingsTab.STREAM, SettingsTab.DISPLAY, SettingsTab.AUDIO, SettingsTab.CONTROLS)
+
+        /** A tab's per-game rows: every row of it in the global settings ([SettingsLayout], same sections and order) but the [APP_WIDE] ones. */
+        fun rowKeys(tab: SettingsTab): List<String> =
+            SettingsLayout.sections.filter { it.tab == tab }.flatMap { it.keys }.filter { it !in APP_WIDE }
+
+        val STREAM_KEYS = rowKeys(SettingsTab.STREAM)
+        val DISPLAY_KEYS = rowKeys(SettingsTab.DISPLAY)
+        val AUDIO_KEYS = rowKeys(SettingsTab.AUDIO)
+        val CONTROLS_KEYS = rowKeys(SettingsTab.CONTROLS)
+        val ROW_KEYS = STREAM_KEYS + DISPLAY_KEYS + AUDIO_KEYS + CONTROLS_KEYS
+
+        /** What Rumble feel stores: it has no value of its own, it is the saved rumble preset ([RumblePreferences.feelValue]). */
+        val RUMBLE_FEEL_KEYS = listOf(
+            RumblePreferences.ENABLED, RumblePreferences.GAIN, RumblePreferences.CURVE, RumblePreferences.MIN_AMPLITUDE, RumblePreferences.KICK_MS,
+            RumblePreferences.LOW_WEIGHT, RumblePreferences.HIGH_WEIGHT, RumblePreferences.SMOOTHING, RumblePreferences.TECHNIQUE,
+            RumblePreferences.PULSE_ON_MS, RumblePreferences.PULSE_OFF_MS, RumblePreferences.PRESET,
+        )
+
+        /** The stored keys behind a row. */
+        fun storedKeys(row: String): List<String> = if (row == RumblePreferences.FEEL) RUMBLE_FEEL_KEYS else listOf(row)
+
+        /** The row a stored key belongs to. */
+        fun rowOf(key: String): String = if (key in RUMBLE_FEEL_KEYS) RumblePreferences.FEEL else key
+
+        /** Every stored per-game key: what the store keeps, the launch snapshot carries and the stream reads through [overlay]. */
+        val KEYS: Set<String> = ROW_KEYS.flatMapTo(LinkedHashSet(), ::storedKeys)
         private const val EXTRA = "com.limelight.shell.GAME_SETTINGS"
 
         private const val GAME_PREFIX = "ui_game_"
@@ -159,7 +208,10 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
             } else intent.putExtra(EXTRA, Bundle(snapshot))
         }
 
-        /** Delos: only the stream Activity sees its launch snapshot, including through wrapped contexts. */
+        /**
+         * Delos: only the stream Activity sees its launch snapshot, including through wrapped contexts, and so does the control
+         * screen of an external-display launch (its nested stream intent carries the snapshot).
+         */
         @JvmStatic fun overlay(context: Context, base: SharedPreferences): SharedPreferences {
             var current = context
             while (current is ContextWrapper && current !is Activity) {
@@ -167,19 +219,33 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
                 if (next === current) break
                 current = next
             }
-            val game = current as? DelosStreamActivity ?: return base
-            val snapshot = game.intent?.getBundleExtra(EXTRA) ?: return base
+            @Suppress("DEPRECATION")
+            val intent = when (current) {
+                is DelosStreamActivity -> current.intent
+                is ExternalDisplayControlActivity -> current.intent?.getParcelableExtra<Intent>(ExternalDisplayControlActivity.EXTRA_LAUNCH_INTENT)
+                else -> null
+            }
+            val snapshot = intent?.getBundleExtra(EXTRA) ?: return base
             @Suppress("DEPRECATION")
             val values = KEYS.mapNotNull { key ->
                 val value = snapshot.get(key)
-                val valid = when {
-                    key.startsWith("checkbox_") -> value is Boolean
-                    key.startsWith("seekbar_") -> value is Int
-                    else -> value is String
-                }
-                if (valid) key to value else null
+                if (validType(key, value)) key to value else null
             }.toMap()
             return ValueOverlay(base) { values }
+        }
+
+        /** Whether a snapshot [value] has the type the stream reads [key] with; anything else is ignored. */
+        private fun validType(key: String, value: Any?): Boolean = when (key) {
+            "pref_low_latency_frame_balance", "onscreen_keyboard_autofit", RumblePreferences.ENABLED -> value is Boolean
+            RumblePreferences.INTENSITY, RumblePreferences.MIN_AMPLITUDE, RumblePreferences.KICK_MS,
+            RumblePreferences.PULSE_ON_MS, RumblePreferences.PULSE_OFF_MS -> value is Int
+            RumblePreferences.GAIN, RumblePreferences.CURVE, RumblePreferences.LOW_WEIGHT, RumblePreferences.HIGH_WEIGHT,
+            RumblePreferences.SMOOTHING -> value is Float
+            else -> when {
+                key.startsWith("checkbox_") -> value is Boolean
+                key.startsWith("seekbar_") -> value is Int
+                else -> value is String
+            }
         }
     }
 }

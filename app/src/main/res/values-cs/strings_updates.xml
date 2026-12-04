@@ -19,7 +19,7 @@
     <string name="update_card_failed_install">Android aktualizaci nemohl nainstalovat.</string>
     <string name="settings_native_section_updates">Aktualizace</string>
     <string name="settings_native_update_check_title">Kontrolovat aktualizace</string>
-    <string name="settings_native_update_check_description">Jednou denně se zeptá api.github.com na nejnovější vydání aplikace Delos a nabídne ho tady. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Vypnuto: žádný požadavek.</string>
+    <string name="settings_native_update_check_description">Při každém spuštění a každých 15 minut, dokud je aplikace Delos otevřená (nikdy během streamu), se zeptá api.github.com na nejnovější vydání a nabídne ho tady. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Vypnuto: žádný požadavek.</string>
     <string name="settings_native_update_now_title">Zkontrolovat teď</string>
     <string name="settings_native_update_now_description">Zeptá se GitHubu hned. Nová verze se nabídne na úvodní obrazovce.</string>
     <string name="settings_native_update_now_value">Zkontrolovat</string>

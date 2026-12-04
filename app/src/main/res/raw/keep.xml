@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The settings help texts are looked up by name (SettingsHelp, StreamMenuHelp: Resources.getIdentifier), which lint cannot see. -->
+<!-- Looked up by name (Resources.getIdentifier), which the resource shrinker cannot see: the settings help texts
+     (SettingsHelp, StreamMenuHelp, the console's PsSettingsLogic.details) and the UI sounds with their takes (Feedback). -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/help_*,@string/stream_help_*" />
+    tools:keep="@string/help_*,@string/stream_help_*,@string/ps_help_*,@raw/ui_*" />

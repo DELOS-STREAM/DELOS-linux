@@ -10,10 +10,10 @@ import static org.junit.Assert.assertTrue;
 public class RumblePresetsTest {
 
     @Test
-    public void thereAreExactlyTheFourOfferedFeels() {
+    public void thereAreExactlyTheFiveOfferedFeels() {
         RumblePresets[] all = RumblePresets.values();
         assertArrayEquals(new RumblePresets[] {RumblePresets.ORIGINAL, RumblePresets.GENTLE,
-                RumblePresets.KICK_ONLY, RumblePresets.PULSE_25}, all);
+                RumblePresets.KICK_ONLY, RumblePresets.PULSE_25, RumblePresets.HAPTIC}, all);
         // The saved identities: profiles store these names
         assertEquals("ORIGINAL", RumblePresets.ORIGINAL.name());
         assertEquals("GENTLE", RumblePresets.GENTLE.name());

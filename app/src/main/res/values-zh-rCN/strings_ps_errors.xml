@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_error_in_use_title">另一台设备正在%1$s上使用Remote Play</string>
+    <string name="ps_error_in_use">请在另一台设备（PS Portal、PS应用或另一个 DELOS 应用）上停止Remote Play，或等待一分钟后重试。</string>
+    <string name="ps_error_crashed">主机的Remote Play已停止，请重启主机。</string>
+    <string name="ps_error_rp_version">主机使用了 DELOS 尚不支持的Remote Play版本。请更新主机的系统软件或 DELOS。</string>
+</resources>

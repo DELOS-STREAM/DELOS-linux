@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_key_action">Usar tu teléfono (código QR)</string>
+    <string name="phone_key_title">Clave de SteamGridDB desde el móvil</string>
+    <string name="phone_key_note">Escanea el código y pega la clave en el móvil. Usa la misma red de confianza en ambos dispositivos.</string>
+    <string name="phone_key_step_open">Escanea con la cámara del móvil o abre esta dirección:</string>
+    <string name="phone_key_step_paste">Pega la clave API de SteamGridDB y pulsa Enviar.</string>
+    <string name="phone_key_step_save">Delos comprueba y guarda la clave aquí.</string>
+    <string name="phone_key_waiting">Esperando la clave del móvil…</string>
+    <string name="phone_key_checking">Clave recibida. Comprobando con SteamGridDB…</string>
+    <string name="phone_key_saved">Clave guardada. Las portadas de SteamGridDB están activadas.</string>
+    <string name="phone_key_rejected">SteamGridDB no aceptó la clave. Compruébala y vuelve a enviarla.</string>
+    <string name="phone_key_expired">La página se cerró tras cinco minutos.</string>
+    <string name="phone_key_no_network">No hay red local. Conéctate por Wi-Fi o Ethernet.</string>
+    <string name="phone_key_countdown">La página se cierra en %1$d:%2$02d</string>
+    <string name="phone_key_renew">Mostrar otro código</string>
+    <string name="phone_key_page_title">Pega tu clave de SteamGridDB</string>
+    <string name="phone_key_page_saved">Clave guardada</string>
+    <string name="phone_key_field">Clave API</string>
+    <string name="phone_key_send">Enviar</string>
+    <string name="phone_key_page_note">Envío a %1$s</string>
+    <string name="phone_key_privacy">La clave se envía por HTTP sin cifrar. Usa una red de confianza.</string>
+    <string name="phone_key_page_saved_action">Listo</string>
+    <string name="phone_key_get">¿Aún no tienes clave? Consíguela en</string>
+    <string name="phone_key_sending">Enviando…</string>
+    <string name="phone_key_closed">Este enlace se ha cerrado</string>
+    <string name="phone_key_reopen">Vuelve a elegir Introducir desde el móvil en el televisor y escanea el código nuevo.</string>
+    <string name="phone_key_scan">Escanear código QR</string>
+</resources>

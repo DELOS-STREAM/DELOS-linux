@@ -7,6 +7,12 @@ public final class RumbleTranslator {
     private RumbleTranslator() {
     }
 
+    /** Final output gain, after the feel envelope, including trigger channels: 0 to 100 % of the feel's level. */
+    public static int intensity(int amplitude, int percent) {
+        return Math.min(255, Math.max(0, amplitude) *
+                Math.max(0, Math.min(RumblePreferences.INTENSITY_MAX, percent)) / 100);
+    }
+
     /** Immutable settings; constructing profiles is not part of the rumble hot path. */
     public static final class Profile {
         public final float gain;
@@ -77,6 +83,7 @@ public final class RumbleTranslator {
         private long kickUntilMs;
         private double amplitude;
         private int target;
+        private double previousInput;
 
         public void reset() {
             active = false;
@@ -84,6 +91,7 @@ public final class RumbleTranslator {
             kickUntilMs = 0;
             amplitude = 0;
             target = 0;
+            previousInput = 0;
         }
 
         // Playback calls again only while a kick or unfinished slew requires it.
@@ -106,14 +114,14 @@ public final class RumbleTranslator {
         boolean nonzero = low != 0 || high != 0;
         double mixed = ((low >> 8) & 0xFF) * profile.preciseLowWeight
                 + ((high >> 8) & 0xFF) * profile.preciseHighWeight;
-        return translate(shape(mixed, nonzero, profile), nonzero, profile, state, nowMs);
+        return translate(shape(mixed, nonzero, profile), mixed, nonzero, profile, state, nowMs);
     }
 
     /** Maps an individual dual/quad motor, preserving the legacy MSB truncation. */
     public static int motor(int raw, Profile profile, State state, long nowMs) {
         boolean nonzero = raw != 0;
-        return translate(shape((raw >> 8) & 0xFF, nonzero, profile),
-                nonzero, profile, state, nowMs);
+        int input = (raw >> 8) & 0xFF;
+        return translate(shape(input, nonzero, profile), input, nonzero, profile, state, nowMs);
     }
 
     private static int shape(double amplitude, boolean nonzero, Profile profile) {
@@ -127,7 +135,7 @@ public final class RumbleTranslator {
         return Math.min(255, Math.max(profile.minAmplitude, (int) shaped));
     }
 
-    private static int translate(int target, boolean nonzero, Profile profile,
+    private static int translate(int target, double input, boolean nonzero, Profile profile,
                                  State state, long nowMs) {
         if (state == null) {
             return target;
@@ -135,6 +143,18 @@ public final class RumbleTranslator {
         if (!nonzero) {
             state.reset();
             return 0;
+        }
+        if (profile.technique == RumbleTechnique.HAPTIC) {
+            nowMs = Math.max(state.lastMs, nowMs);
+            if (input - state.previousInput > 40) {
+                state.kickUntilMs = nowMs + 40;
+            }
+            state.active = true;
+            state.lastMs = nowMs;
+            state.previousInput = input;
+            state.target = target;
+            state.amplitude = nowMs < state.kickUntilMs ? Math.min(255, (int) (target * 1.3)) : target;
+            return (int) state.amplitude;
         }
         if (!state.active) {
             state.active = true;

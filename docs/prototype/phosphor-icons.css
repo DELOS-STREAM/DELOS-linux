@@ -27,6 +27,7 @@
 .ms[data-icon="network_wifi_2_bar"] { --phosphor-glyph: "\e4ee"; }
 .ms[data-icon="network_wifi_3_bar"] { --phosphor-glyph: "\e4ea"; }
 .ms[data-icon="signal_wifi_0_bar"] { --phosphor-glyph: "\e4f0"; }
+.ms[data-icon="ethernet"] { --phosphor-glyph: "\edde"; }
 .ms[data-icon="arrow_back"] { --phosphor-glyph: "\e058"; }
 .ms[data-icon="arrow_forward"] { --phosphor-glyph: "\e06c"; }
 .ms[data-icon="check"] { --phosphor-glyph: "\e182"; }
@@ -56,6 +57,9 @@
 .ms[data-icon="account_circle"] { --phosphor-glyph: "\e4c4"; }
 .ms[data-icon="account_tree"] { --phosphor-glyph: "\e67c"; }
 .ms[data-icon="add_link"] { --phosphor-glyph: "\e2e2"; }
+.ms[data-icon="qr_code"] { --phosphor-glyph: "\e3e6"; }
+.ms[data-icon="add_device"] { --phosphor-glyph: "\e3d6"; }
+.ms[data-icon="console_create"] { --phosphor-glyph: "\e10e"; }
 .ms[data-icon="badge"] { --phosphor-glyph: "\e6f6"; }
 .ms[data-icon="desktop_windows"] { --phosphor-glyph: "\e562"; }
 .ms[data-icon="search_name"] { --phosphor-glyph: "\ebe0"; }
@@ -113,6 +117,7 @@
 .ms[data-icon="opacity"] { --phosphor-glyph: "\e210"; }
 .ms[data-icon="palette"] { --phosphor-glyph: "\e6c8"; }
 .ms[data-icon="speaker"] { --phosphor-glyph: "\e44a"; }
+.ms[data-icon="stream_screenshot"] { --phosphor-glyph: "\e10e"; }
 .ms[data-icon="speed"] { --phosphor-glyph: "\ee74"; }
 .ms[data-icon="surround_sound"] { --phosphor-glyph: "\ea08"; }
 .ms[data-icon="timer"] { --phosphor-glyph: "\e492"; }
@@ -146,6 +151,11 @@
 .ms[data-icon="async_decode"] { --phosphor-glyph: "\e6ac"; }
 .ms[data-icon="upscaler"] { --phosphor-glyph: "\e626"; }
 .ms[data-icon="upscaler_mode"] { --phosphor-glyph: "\e466"; }
+.ms[data-icon="frame_generation"] { --phosphor-glyph: "\f154"; }
+.ms[data-icon="delos_tide"] { --phosphor-glyph: "\f155"; }
+.ms[data-icon="microphone"] { --phosphor-glyph: "\e326"; }
+.ms[data-icon="gyro_aim"] { --phosphor-glyph: "\edd8"; }
+.ms[data-icon="gyro_aim_sensitivity"] { --phosphor-glyph: "\edd6"; }
 .ms[data-icon="sharpness"] { --phosphor-glyph: "\e00a"; }
 .ms[data-icon="metered_network"] { --phosphor-glyph: "\e142"; }
 .ms[data-icon="custom_resolution"] { --phosphor-glyph: "\e6b8"; }
@@ -298,6 +308,15 @@
 .ms[data-icon="desktop_app"] { --phosphor-glyph: "\e560"; }
 .ms[data-icon="remote_input"] { --phosphor-glyph: "\e644"; }
 .ms[data-icon="remote_monitor"] { --phosphor-glyph: "\eae6"; }
+.ms[data-icon="virtual_display_app"] { --phosphor-glyph: "\e64c"; }
+.ms[data-icon="terminate_app"] { --phosphor-glyph: "\e46e"; }
+.ms[data-icon="resume_app"] { --phosphor-glyph: "\e3d0"; }
+.ms[data-icon="disconnect_app"] { --phosphor-glyph: "\eb56"; }
+.ms[data-icon="launcher_app"] { --phosphor-glyph: "\e464"; }
+.ms[data-icon="face_cross"] { --phosphor-glyph: "\e4f6"; }
+.ms[data-icon="face_circle"] { --phosphor-glyph: "\e18a"; }
+.ms[data-icon="face_square"] { --phosphor-glyph: "\e45e"; }
+.ms[data-icon="face_triangle"] { --phosphor-glyph: "\e4b0"; }
 .ms[data-icon="robot"] { --phosphor-glyph: "\e762"; }
 .ms[data-icon="cat"] { --phosphor-glyph: "\e748"; }
 .ms[data-icon="magic_wand"] { --phosphor-glyph: "\e6b6"; }
@@ -329,6 +348,8 @@
 .ms[data-icon="player_next"] { --phosphor-glyph: "\e5a6"; }
 .ms[data-icon="player_volume_low"] { --phosphor-glyph: "\e44c"; }
 .ms[data-icon="player_volume_none"] { --phosphor-glyph: "\e44e"; }
+.ms[data-icon="volume_headphones"] { --phosphor-glyph: "\e2a6"; }
+.ms[data-icon="volume_bluetooth"] { --phosphor-glyph: "\e0da"; }
 .ms[data-icon="mode_single"] { --phosphor-glyph: "\e4c2"; }
 .ms[data-icon="mode_multi"] { --phosphor-glyph: "\e68c"; }
 .ms[data-icon="perspective"] { --phosphor-glyph: "\ed0a"; }
@@ -716,3 +737,5 @@
 .ms[data-icon="mac_magic_mouse_mission_control"] { --phosphor-glyph: "\f14f"; }
 .ms[data-icon="mac_magic_mouse_swipe_left"] { --phosphor-glyph: "\f150"; }
 .ms[data-icon="mac_magic_mouse_swipe_right"] { --phosphor-glyph: "\f151"; }
+.ms[data-icon="console_ps5"] { --phosphor-glyph: "\f152"; }
+.ms[data-icon="playstation_mark"] { --phosphor-glyph: "\f153"; }

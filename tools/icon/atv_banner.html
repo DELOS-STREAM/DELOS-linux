@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Android TV launcher banner (android:banner, #155). Render at 640x360 (headless Chromium screenshot, scale 1) to
+     app/src/main/res/drawable-xxxhdpi/atv_banner.png and downscale to 320x180 for drawable-xhdpi
+     (`sips -z 180 320`). Colors and LogoMark geometry as tools/icon/generate_launcher.py. -->
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: Unbounded; src: url("../../app/src/main/res/font/unbounded.ttf") format("truetype"); font-weight: 200 900; }
+html, body { margin: 0; width: 640px; height: 360px; overflow: hidden; background: #0B0F19; }
+.stage { width: 640px; height: 360px; display: flex; align-items: center; justify-content: center; gap: 30px;
+  background: radial-gradient(ellipse 70% 90% at 30% 40%, rgba(250,189,66,.10), transparent 70%), #0B0F19; }
+svg { width: 135px; height: 125px; flex: none; }
+.word { font-family: Unbounded; font-weight: 600; font-size: 72px; letter-spacing: .14em; color: #F3F5FA; margin-right: -.14em; }
+</style></head><body><div class="stage">
+<!-- LogoMark (ui/Bars.kt): ring in the accent, the moon in accent2; 40-unit box scaled -->
+<svg viewBox="-2 -4 52 48" style="overflow:visible"><circle cx="20" cy="20" r="18.5" fill="none" stroke="#FABD42" stroke-width="3"/>
+<circle cx="38.5" cy="7.5" r="9" fill="#4CD0F0" fill-opacity=".35"/><circle cx="38.5" cy="7.5" r="5.5" fill="#4CD0F0"/></svg>
+<div class="word">DELOS</div>
+</div></body></html>

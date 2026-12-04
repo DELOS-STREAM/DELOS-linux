@@ -6,12 +6,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -159,27 +162,40 @@ fun Modifier.focusEffects(
     val stage = LocalStage.current
     val feedback = LocalFeedback.current
     val tracker = LocalFocusTracker.current
+    val reduced = LocalReducedMotion.current
     val plate = if (glide) LocalRowGlide.current else null
+    var entrance by remember { mutableStateOf<EntranceVisibility?>(null) }
+    val entering by remember { derivedStateOf { (entrance?.alphaSince(null) ?: 1f) < 1f } }
     var focused by remember { mutableStateOf(false) }
     val ownRequester = remember { FocusRequester() }
     val requester = focusRequester ?: ownRequester
     // While its context menu is open the focus is in the menu, but the element keeps its focus look (ring, scale, glow, plate)
     val look = focused || tracker.holds(requester)
     val currentLookChange by rememberUpdatedState(onLookChange)
-    LaunchedEffect(look) { currentLookChange?.invoke(look) }
+    // The look is reported at once in the focus callback below, so the caller recomposes in the same frame as this element; the
+    // effect only catches what the callback cannot see (a context menu holding the look) and never repeats a report
+    val reported = remember { BooleanArray(2) } // [0]: a look was reported, [1]: that look
+    fun reportLook(value: Boolean) {
+        if (reported[0] && reported[1] == value) return
+        reported[0] = true
+        reported[1] = value
+        currentLookChange?.invoke(value)
+    }
+    LaunchedEffect(look) { reportLook(look) }
     // A press drops the focus lift and pressLook below squeezes the rest: pressed, the element stands at Motion.PRESS_SCALE of its size at rest
     val ownPulse = rememberPressPulse()
     val pulse = pressPulse ?: ownPulse
     val scale by animateFocusScale(look, press && pulse.pressed, focusScale, focusMillis = if (plate != null) Motion.ROW_FOCUS else focusMillis)
     // Hosted rows never draw an independent ring or glow.
     val ringAlpha by animateFloatAsState(
-        if (look) 1f else 0f, tween(if (look) 140 else 110, easing = EaseOut), label = "focusRing",
+        if (look) 1f else 0f,
+        if (reduced || entering) snap() else tween(if (look) 140 else 110, easing = EaseOut), label = "focusRing",
     )
     val k = stage.dpPerPx * LocalDensity.current.density
     val shape = RoundedCornerShape(corner.px)
     // The glow of a rounded box: CSS box-shadow 0 offsetY blur spread in the glow color (a round element and a row on a plate draw theirs differently)
     val shadows = LocalGraphicsContext.current.shadowContext
-    val glowPainter = if (plate != null || glow == null || corner >= 500f) null else {
+    val glowPainter = if (plate != null || glow == null || corner >= 500f || TvLook.on) null else {
         val shadow = Shadow(radius = glow.blur.px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
         remember(shadows, shape, shadow) { shadows.createDropShadowPainter(shape, shadow) }
     }
@@ -189,8 +205,10 @@ fun Modifier.focusEffects(
         remember(shadows, shape, shadow) { shadows.createDropShadowPainter(shape, shadow) }
     }
     val sweepPos = remember { Animatable(0f) }
+    // A TV runs no sweep: 1.3 s of full-tile gradient redraws after every focus move kept its GPU busy into the next move
+    // (docs/gui/PERFORMANCE.md)
     LaunchedEffect(look) {
-        if (look && sweep) {
+        if (look && sweep && !TvLook.on) {
             sweepPos.snapTo(0f)
             sweepPos.animateTo(1f, tween(1250, delayMillis = 80, easing = EaseOut))
         }
@@ -229,6 +247,7 @@ fun Modifier.focusEffects(
     // The animated values (scale, glow and ring alpha) are only read while drawing, never while composing:
     // a focus change would otherwise rebuild both affected elements on every frame of the animation
     this
+        .modifierLocalConsumer { entrance = ModifierLocalEntrance.current }
         .then(if (plate != null) Modifier.rowGlideTarget(look) else Modifier)
         // The focused element is drawn above its neighbours, so its ring and scale are never covered
         .zIndex(if (look) 1f else 0f)
@@ -239,7 +258,7 @@ fun Modifier.focusEffects(
             transformOrigin = origin
         }
         .then(
-            if (plate != null || glow == null) Modifier
+            if (plate != null || glow == null || TvLook.on) Modifier
             // A round element draws its glow itself, centered on it: the blurred shadow of dropShadow is cut off at the element's square
             else if (corner >= 500f) Modifier.drawBehind {
                 val a = ringAlpha
@@ -274,7 +293,8 @@ fun Modifier.focusEffects(
         .drawWithContent {
             drawContent()
             val r = min(stagePx(corner, stage), size.minDimension / 2f)
-            if (sweep && look) drawSweep(sweepPos.value, r)
+            if (sweep && look && !TvLook.on) drawSweep(sweepPos.value, r)
+            // Local rings live inside the item's entrance layer; hosted rings read that same layer.
             if (plate == null && ring != null && ringAlpha > 0f) drawFocusRing(ring, r, ringAlpha, colors, stage)
         }
         .onGloballyPositioned {
@@ -299,6 +319,7 @@ fun Modifier.focusEffects(
                     )
                 }
                 onFocusChange?.invoke(focused)
+                reportLook(focused || tracker.holds(requester))
             }
         }
         .onKeyEvent {

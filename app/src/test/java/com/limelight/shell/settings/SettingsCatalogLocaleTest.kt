@@ -30,7 +30,13 @@ class SettingsCatalogLocaleTest {
         catalog.refresh(resourcesIn(Locale.GERMAN))
         assertNotSame("another locale: rebuilt", built, catalog.all)
         assertEquals(built.map { it.key }, catalog.all.map { it.key })
-        assertEquals(catalog.all.filterNot { PhoneOnlySettings.isHidden(it.key) }, catalog.visible)
+        val german = catalog.all
+        val germanVisible = catalog.visible
+        catalog.refresh(resourcesIn(Locale.GERMAN))
+        assertSame("same German locale: retain the catalog", german, catalog.all)
+        assertSame("same German locale: retain presentation rows", germanVisible, catalog.visible)
+        assertEquals(catalog.all.filterNot { PhoneOnlySettings.isHidden(it.key) }
+            .sortedBy { SettingsLayout.order(it.key) }, catalog.visible)
     }
 
     @Test fun theTabsReadTheirTextFromTheGivenResources() {

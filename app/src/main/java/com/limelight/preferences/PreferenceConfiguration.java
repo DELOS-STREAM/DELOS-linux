@@ -71,8 +71,11 @@ public class PreferenceConfiguration {
     private static final String ENABLE_PIP_PREF_STRING = "checkbox_enable_pip";
     private static final String ENABLE_PERF_OVERLAY_STRING = "checkbox_enable_perf_overlay";
     private static final String BIND_ALL_USB_STRING = "checkbox_usb_bind_all";
+    /** Delos: PC streams take a wired DualSense from Android for its adaptive triggers and light bar (#125). */
+    public static final String DUALSENSE_USB_STRING = "checkbox_dualsense_usb";
+    /** Delos: the stream's sound stays on the device when a DualSense is plugged in by USB, not on the controller. */
+    public static final String SOUND_ON_DEVICE_STRING = "checkbox_sound_on_device";
     private static final String MOUSE_EMULATION_STRING = "checkbox_mouse_emulation";
-    private static final String REMEMBER_MOUSE_MODE_PREF_STRING = "checkbox_remember_mouse_mode";
     private static final String ANALOG_SCROLLING_PREF_STRING = "analog_scrolling";
     private static final String MOUSE_NAV_BUTTONS_STRING = "checkbox_mouse_nav_buttons";
     static final String UNLOCK_FPS_STRING = "checkbox_unlock_fps";
@@ -80,6 +83,7 @@ public class PreferenceConfiguration {
     private static final String VIBRATE_FALLBACK_PREF_STRING = "checkbox_vibrate_fallback";
     private static final String VIBRATE_FALLBACK_STRENGTH_PREF_STRING = "seekbar_vibrate_fallback_strength";
     private static final String FLIP_FACE_BUTTONS_PREF_STRING = "checkbox_flip_face_buttons";
+    public static final String BACK_GAME_BAR_PREF_STRING = "checkbox_back_game_bar";
 //    static final String TOUCHSCREEN_TRACKPAD_PREF_STRING = "checkbox_touchscreen_trackpad";
     private static final String FRAME_PACING_PREF_STRING = "frame_pacing";
     private static final String LOW_LATENCY_FRAME_BALANCE_PREF_STRING = "pref_low_latency_frame_balance";
@@ -157,7 +161,6 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_ENABLE_PERF_OVERLAY = false;
     private static final boolean DEFAULT_BIND_ALL_USB = false;
     private static final boolean DEFAULT_MOUSE_EMULATION = true;
-    private static final boolean DEFAULT_REMEMBER_MOUSE_MODE = false;
     private static final String DEFAULT_ANALOG_STICK_FOR_SCROLLING = "right";
     private static final boolean DEFAULT_MOUSE_NAV_BUTTONS = false;
     private static final boolean DEFAULT_UNLOCK_FPS = false;
@@ -237,6 +240,7 @@ public class PreferenceConfiguration {
     /** The Variable refresh rate setting: {@code auto}, {@code on} or {@code off} ({@link com.limelight.binding.video.VrrMode}). */
     public String vrrSetting = DEFAULT_VRR;
     public boolean multiController, usbDriver, flipFaceButtons;
+    public boolean backGameBar;
     public boolean onscreenController;
     public boolean hideOSCWhenHasGamepad;
     public boolean enableBatteryReport;
@@ -326,10 +330,11 @@ public class PreferenceConfiguration {
     public boolean trackpadSwapAxis;
 
     public boolean bindAllUsb;
+    public boolean dualSenseUsb;
+    public boolean soundOnDevice;
     public boolean mouseEmulation;
     public AnalogStickForScrolling analogStickForScrolling;
     public boolean mouseNavButtons;
-    public boolean rememberMouseMode;
     public boolean unlockFps;
     public boolean preferLowerDelays;
 
@@ -347,8 +352,11 @@ public class PreferenceConfiguration {
     public int sgsrSharpness;
     /** Native-resolution SGSR level: 1 = 1.33x (1440p), 2 = 2x (2160p) from 1080p. The stored choice; the stream menu changes it per session. */
     public int sgsrSupersamplingLevel;
+    /** Frame generation: frames shown per decoded frame (1 = off, 2 to 4); docs/VIDEO_FRAME_GENERATION_RESEARCH.md. */
+    public int frameGenMultiplier = 1;
     public boolean absoluteMouseMode;
     public boolean enableAudioFx;
+    public boolean lowLatencyAudio;
     public boolean reduceRefreshRate;
     public boolean fullRange;
     public boolean gamepadMotionSensors;
@@ -362,6 +370,9 @@ public class PreferenceConfiguration {
     // reads these on the native rumble thread. Remove with the live preset page once a preset is chosen.
     public volatile boolean rumbleTranslatorEnabled;
     public volatile RumbleTranslator.Profile rumbleProfile;
+    /** Named feel identity; null for Custom, even if its technique was copied from Haptic. */
+    public volatile com.limelight.utils.RumblePresets rumblePreset;
+    public volatile int controllerRumbleIntensity = RumblePreferences.INTENSITY_DEFAULT;
     public boolean preventPacketLoss;
 
     public boolean rememberZoomPan;
@@ -552,7 +563,11 @@ public class PreferenceConfiguration {
     }
 
     public static int getDefaultBitrate(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
+        return getDefaultBitrate(ProfilesManager.getInstance().getOverlayingSharedPreferences(context));
+    }
+
+    /** The default bitrate for the resolution, frame rate, codec, HDR and chroma stored in [prefs]. */
+    public static int getDefaultBitrate(SharedPreferences prefs) {
         return getDefaultBitrate(
                 prefs.getString(RESOLUTION_PREF_STRING, DEFAULT_RESOLUTION),
                 prefs.getString(FPS_PREF_STRING, DEFAULT_FPS),
@@ -561,9 +576,7 @@ public class PreferenceConfiguration {
                 "444".equals(prefs.getString("list_pyrowave_chroma", "420")));
     }
 
-    private static FormatOption getVideoFormatValue(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static FormatOption getVideoFormatValue(SharedPreferences prefs) {
         String str = prefs.getString(VIDEO_FORMAT_PREF_STRING, DEFAULT_VIDEO_FORMAT);
         if (str.equals("auto")) {
             return FormatOption.AUTO;
@@ -586,9 +599,7 @@ public class PreferenceConfiguration {
         }
     }
 
-    private static ScaleMode getVideoScaleMode(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static ScaleMode getVideoScaleMode(SharedPreferences prefs) {
         String str = prefs.getString(VIDEO_SCALE_MODE_PREF_STRING, DEFAULT_VIDEO_SCALE_MODE);
         if (str.equals("fit")) {
             return ScaleMode.FIT;
@@ -605,13 +616,15 @@ public class PreferenceConfiguration {
         }
     }
 
-    
     public static boolean getPreferLowerDelays(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-        // default true: favor lower delay unless user opts out
+        return getPreferLowerDelays(ProfilesManager.getInstance().getOverlayingSharedPreferences(context));
+    }
+
+    public static boolean getPreferLowerDelays(SharedPreferences prefs) {
         return prefs.getBoolean(LOW_LATENCY_FRAME_BALANCE_PREF_STRING, false);
     }
-private static int getFramePacingValue(SharedPreferences prefs) {
+
+    private static int getFramePacingValue(SharedPreferences prefs) {
 
         // Migrate legacy never drop frames option to the new location
         if (prefs.contains(LEGACY_DISABLE_FRAME_DROP_PREF_STRING)) {
@@ -647,9 +660,7 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         }
     }
 
-    private static AnalogStickForScrolling getAnalogStickForScrollingValue(Context context) {
-        SharedPreferences prefs = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
-
+    private static AnalogStickForScrolling getAnalogStickForScrollingValue(SharedPreferences prefs) {
         String str = prefs.getString(ANALOG_SCROLLING_PREF_STRING, DEFAULT_ANALOG_STICK_FOR_SCROLLING);
         if (str.equals("right")) {
             return AnalogStickForScrolling.RIGHT;
@@ -803,7 +814,7 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         // This must happen after the preferences migration to ensure the preferences are populated
         config.bitrate = prefs.getInt(BITRATE_PREF_STRING, prefs.getInt(BITRATE_PREF_OLD_STRING, 0) * 1000);
         if (config.bitrate == 0) {
-            config.bitrate = getDefaultBitrate(context);
+            config.bitrate = getDefaultBitrate(prefs);
         }
 
         config.meteredBitrate = prefs.getInt((METERED_BITRATE_PREF_STRING), 0);
@@ -823,10 +834,10 @@ private static int getFramePacingValue(SharedPreferences prefs) {
             config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_STEREO;
         }
 
-        config.videoScaleMode = getVideoScaleMode(context);
+        config.videoScaleMode = getVideoScaleMode(prefs);
         config.vrrSetting = prefs.getString(VRR_PREF_STRING, DEFAULT_VRR);
 
-        config.videoFormat = getVideoFormatValue(context);
+        config.videoFormat = getVideoFormatValue(prefs);
         config.pyroWaveChroma444 = "444".equals(prefs.getString("list_pyrowave_chroma", "420"));
         config.framePacing = getFramePacingValue(prefs);
         config.asyncDecode = prefs.getBoolean("checkbox_async_decode", false);
@@ -834,7 +845,8 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         config.sgsrMode = UpscalerMode.fromValue(prefs.getString("list_sgsr_quality", UpscalerMode.STANDARD.value()));
         config.sgsrSharpness = Math.max(0, Math.min(100, prefs.getInt("seekbar_sgsr_sharpness", 50)));
         config.sgsrSupersamplingLevel = parseSupersamplingLevel(prefs.getString("list_sgsr_supersampling_level", "1"));
-        config.preferLowerDelays = getPreferLowerDelays(context);
+        config.frameGenMultiplier = parseFrameGenMultiplier(prefs.getString("list_frame_generation", "1"));
+        config.preferLowerDelays = getPreferLowerDelays(prefs);
 
 
         String warpFactorStr = prefs.getString(FRAME_PACING_PREF_STRING, "");
@@ -844,7 +856,7 @@ private static int getFramePacingValue(SharedPreferences prefs) {
             config.framePacingWarpFactor = 4;
         }
 
-        config.analogStickForScrolling = getAnalogStickForScrollingValue(context);
+        config.analogStickForScrolling = getAnalogStickForScrollingValue(prefs);
 
         config.deadzonePercentage = prefs.getInt(DEADZONE_PREF_STRING, DEFAULT_DEADZONE);
 
@@ -891,14 +903,18 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         config.enablePerfOverlay = prefs.getBoolean(ENABLE_PERF_OVERLAY_STRING, DEFAULT_ENABLE_PERF_OVERLAY);
         config.enablePerfOverlayLite = prefs.getBoolean("checkbox_enable_perf_overlay_lite",DEFAULT_ENABLE_PERF_OVERLAY);
         config.bindAllUsb = prefs.getBoolean(BIND_ALL_USB_STRING, DEFAULT_BIND_ALL_USB);
+        config.dualSenseUsb = prefs.getBoolean(DUALSENSE_USB_STRING, true);
+        config.soundOnDevice = prefs.getBoolean(SOUND_ON_DEVICE_STRING, true);
         config.mouseEmulation = prefs.getBoolean(MOUSE_EMULATION_STRING, DEFAULT_MOUSE_EMULATION);
         config.mouseNavButtons = prefs.getBoolean(MOUSE_NAV_BUTTONS_STRING, DEFAULT_MOUSE_NAV_BUTTONS);
-        config.rememberMouseMode = prefs.getBoolean(REMEMBER_MOUSE_MODE_PREF_STRING, DEFAULT_REMEMBER_MOUSE_MODE);
         config.unlockFps = prefs.getBoolean(UNLOCK_FPS_STRING, DEFAULT_UNLOCK_FPS);
         config.vibrateOsc = prefs.getBoolean(VIBRATE_OSC_PREF_STRING, DEFAULT_VIBRATE_OSC);
         config.vibrateFallbackToDevice = prefs.getBoolean(VIBRATE_FALLBACK_PREF_STRING, DEFAULT_VIBRATE_FALLBACK);
         config.vibrateFallbackToDeviceStrength = prefs.getInt(VIBRATE_FALLBACK_STRENGTH_PREF_STRING, DEFAULT_VIBRATE_FALLBACK_STRENGTH);
         config.flipFaceButtons = prefs.getBoolean(FLIP_FACE_BUTTONS_PREF_STRING, DEFAULT_FLIP_FACE_BUTTONS);
+        // Delos: kept in the user profile's own settings (like the stream menu buttons), not in the projected stream profile
+        config.backGameBar = com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)
+                .getBoolean(BACK_GAME_BAR_PREF_STRING, false);
 //        config.touchscreenTrackpad = prefs.getBoolean(TOUCHSCREEN_TRACKPAD_PREF_STRING, DEFAULT_TOUCHSCREEN_TRACKPAD);
         config.autoOrientation = prefs.getBoolean(CHECKBOX_AUTO_ORIENTATION,false);
         config.autoInvertVideoResolution = prefs.getBoolean(AUTO_INVERT_VIDEO_RESOLUTION_PREF_STRING, DEFAULT_AUTO_INVERT_VIDEO_RESOLUTION);
@@ -908,8 +924,8 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         config.enableKeyboard = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD,false);
 
         config.enableKeyboardVibrate = prefs.getBoolean(CHECKBOX_ENABLE_KEYBOARD_VIBRATE,false);
-        // Joy-Con compatibility
-        config.enableJoyConFix = prefs.getBoolean("checkbox_joycon_fix",false);
+        // Joy-Con compatibility (the key of the Settings row; an older reader asked for "checkbox_joycon_fix", which nothing writes)
+        config.enableJoyConFix = prefs.getBoolean("checkbox_enable_joyconfix",false);
         // Full keyboard opacity
         config.oscKeyboardOpacity = prefs.getInt("seekbar_keyboard_axi_opacity",DEFAULT_OPACITY);
 
@@ -970,6 +986,7 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         config.hideClipboardContent = prefs.getBoolean(CHECKBOX_HIDE_CLIPBOARD_CONTENT, DEFAULT_HIDE_CLIPBOARD_CONTENT);
         config.stickyModifierKey = prefs.getBoolean(CHECKBOX_ENABLE_STICKY_MODIFIER_KEY_VIRTUAL_KEYBOARD, DEFAULT_ENABLE_STICKY_MODIFIER_KEY_VIRTUAL_KEYBOARD);
         config.enableAudioFx = prefs.getBoolean(ENABLE_AUDIO_FX_PREF_STRING, DEFAULT_ENABLE_AUDIO_FX);
+        config.lowLatencyAudio = prefs.getBoolean("checkbox_low_latency_audio", false);
         config.reduceRefreshRate = prefs.getBoolean(REDUCE_REFRESH_RATE_PREF_STRING, DEFAULT_REDUCE_REFRESH_RATE);
         config.fullRange = prefs.getBoolean(FULL_RANGE_PREF_STRING, DEFAULT_FULL_RANGE);
         config.gamepadTouchpadAsMouse = prefs.getBoolean(GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING, DEFAULT_GAMEPAD_TOUCHPAD_AS_MOUSE);
@@ -980,6 +997,10 @@ private static int getFramePacingValue(SharedPreferences prefs) {
         config.enableRumble = prefs.getBoolean(ENABLE_RUMBLE_PREF_STRING, DEFAULT_ENABLE_RUMBLE);
         config.rumbleTranslatorEnabled = RumblePreferences.isEnabled(prefs);
         config.rumbleProfile = RumblePreferences.readProfile(prefs);
+        config.rumblePreset = RumblePreferences.activePreset(prefs);
+        // The user profile's own settings with this game's launch values over them (a PlayStation stream has none)
+        config.controllerRumbleIntensity = RumblePreferences.intensity(com.limelight.shell.settings.GameSettingsStore.overlay(
+                context, com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)));
         config.preventPacketLoss = prefs.getBoolean(PREVENT_PACKET_LOSS_PREF_STRING, DEFAULT_PREVENT_PACKET_LOSS);
 
         // Read custom values
@@ -999,5 +1020,15 @@ private static int getFramePacingValue(SharedPreferences prefs) {
     /** The supersampling level behind a stored choice: only "2" selects 2x; anything else is the default 1x. */
     public static int parseSupersamplingLevel(String stored) {
         return "2".equals(stored) ? 2 : 1;
+    }
+
+    /** The stored frame generation choice ("1" off, "2" to "4"); anything else reads as off. */
+    public static int parseFrameGenMultiplier(String stored) {
+        try {
+            int value = Integer.parseInt(stored);
+            return value >= 2 && value <= 4 ? value : 1;
+        } catch (NumberFormatException e) {
+            return 1;
+        }
     }
 }

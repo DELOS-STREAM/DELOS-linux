@@ -5,7 +5,7 @@
     <string name="settings_tab_display">表示</string>
     <string name="settings_tab_display_description">ストリームが画面を埋める方法と、プレイ中に表示する情報です。</string>
     <string name="settings_tab_audio">オーディオ</string>
-    <string name="settings_tab_audio_description">PCの音声と、Delosのインターフェース音です。</string>
+    <string name="settings_tab_audio_description">PCの音声と、 Delos のインターフェース音です。</string>
     <string name="settings_tab_controls">操作</string>
     <string name="settings_tab_controls_description">コントローラー、マウス、タッチ、キーボード、画面上のコントロールです。</string>
     <string name="settings_tab_appearance">外観</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">カバー</string>
     <string name="settings_tab_covers_description">PCまたはSteamGridDBのカバー、ワイドカバー、背景、ロゴです。</string>
     <string name="settings_tab_devices">デバイス</string>
-    <string name="settings_tab_devices_description">ペアリング済みのPCと、Delos起動時の動作です。</string>
+    <string name="settings_tab_devices_description">ペアリング済みのPCと、 Delos 起動時の動作です。</string>
     <string name="settings_tab_about">バージョン情報</string>
-    <string name="settings_tab_about_description">DelosはArtemisとMoonlightのフォークで、GPLv3でライセンスされています。</string>
+    <string name="settings_tab_about_description">Delos はArtemisとMoonlightのフォークで、GPLv3でライセンスされています。</string>
 
     <string name="settings_option_background_aurora">オーロラ</string>
     <string name="settings_option_background_tide">潮流</string>
@@ -44,12 +44,15 @@
     <string name="settings_option_clock_24">24時間表示</string>
 
     <string name="settings_resolution_native">ネイティブ（%1$s）</string>
+    <string name="settings_aspect_native">デバイスネイティブ（%1$s）</string>
+    <string name="settings_aspect_native_plain">デバイスネイティブ</string>
     <string name="settings_resolution_native_portrait">ネイティブ縦向き（%1$s）</string>
     <string name="settings_resolution_native_fullscreen">ネイティブ全画面（%1$s）</string>
     <string name="settings_resolution_native_fullscreen_portrait">ネイティブ全画面縦向き（%1$s）</string>
     <string name="settings_resolution_custom">カスタム（%1$s）</string>
     <string name="settings_fps_native">ネイティブ（%1$d FPS）</string>
     <string name="settings_fps_custom">カスタム（%1$s FPS）</string>
+    <string name="settings_value_fps">%1$s FPS</string>
     <string name="settings_choice_custom">カスタム</string>
     <string name="settings_layout_number">レイアウト%1$d</string>
     <string name="settings_choice_unavailable">%1$s（利用不可）</string>

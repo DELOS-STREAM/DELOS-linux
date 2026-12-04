@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_checkbox_low_latency_audio">Audio de baja latencia</string>
+    <string name="help_checkbox_low_latency_audio">Actívalo si el sonido estéreo va por detrás de la imagen en un dispositivo de TV por HDMI. Desactiva el ecualizador del sistema para usarlo. Déjalo desactivado para la reproducción normal; 5.1 y 7.1 siempre usan la reproducción normal.</string>
+</resources>

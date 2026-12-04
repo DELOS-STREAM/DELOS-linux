@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rumble intensity and the Haptic rumble feel (issue DELOS-apple#58, #59); same keys as DELOS for Apple. -->
+<resources>
+    <string name="rumble_feel_haptic">Haptický</string>
+    <string name="help_list_rumble_feel_haptic">Zesílí slabé vibrace a krátká ťuknutí nechá ostrá, jako DualSense.</string>
+    <string name="title_controller_rumble_intensity">Síla vibrací gamepadu</string>
+    <string name="help_controller_rumble_intensity">Upraví vibrace ovladače a spouští po nastavení „Charakter vibrací“. 100 %% je původní síla, 0 %% je vypne. Nemění vibrace zařízení.</string>
+    <string name="stream_help_controller_rumble_intensity">Upraví sílu vibrací ovladače hned a uloží ji; 100 %% je původní síla.</string>
+</resources>

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_native_companion_dim_title">Zweiten Bildschirm im Leerlauf dimmen</string>
-    <string name="settings_native_companion_dim_description">Eine Berührung weckt ihn, ohne etwas auszulösen.</string>
-    <string name="settings_native_help_companion_dim_on">Dimmt nach der Zeit unten.</string>
-    <string name="settings_native_help_companion_dim_off">Dauerhelligkeit kann einbrennen.</string>
+    <string name="settings_native_companion_dim_description">Verringert die Helligkeit des Begleitbildschirms nach einer Zeit ohne Interaktion. Eine Berührung stellt die Helligkeit wieder her, ohne die Schaltfläche darunter auszulösen. Nutze dies, um die lange Anzeige eines statischen Bildes zu begrenzen.</string>
+    <string name="settings_native_help_companion_dim_on">Dimmt den Begleitbildschirm nach der unten eingestellten Leerlaufzeit, um die Anzeige statischer Bilder zu verringern. Deine erste Berührung stellt die Helligkeit wieder her, ohne ein Bedienelement auszulösen. Das verringert die Belastung, kann aber keinen Schutz vor Einbrennen garantieren.</string>
+    <string name="settings_native_help_companion_dim_off">Lässt den Begleitbildschirm auch ohne Nutzung bei normaler Helligkeit. Wähle dies, wenn Informationen sichtbar bleiben müssen; ein statisches Bild, das lange angezeigt wird, kann sich auf anfälligen Bildschirmen einbrennen.</string>
     <string name="settings_native_companion_dim_minutes_title">Dimmen nach</string>
-    <string name="settings_native_companion_dim_minutes_description">Wie lange er wartet, bevor er dimmt.</string>
+    <string name="settings_native_companion_dim_minutes_description">Legt fest, nach wie vielen Minuten ohne Interaktion der Begleitbildschirm gedimmt wird. Eine kürzere Verzögerung verringert die Anzeige statischer Bilder früher. Diese Verzögerung hat keine Wirkung, wenn das Dimmen bei Inaktivität aus ist.</string>
     <plurals name="settings_native_companion_dim_minutes_value">
         <item quantity="one">%1$d Minute</item>
         <item quantity="other">%1$d Minuten</item>

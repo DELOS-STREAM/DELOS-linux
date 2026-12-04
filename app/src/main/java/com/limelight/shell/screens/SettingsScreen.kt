@@ -26,6 +26,8 @@ import com.limelight.shell.ui.settingListViewport
 import com.limelight.shell.ui.FocusGlow
 import com.limelight.shell.ui.FocusRing
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,7 +202,7 @@ fun SettingsScreen(
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
     var capabilities by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
     LaunchedEffect(activity) {
-        if (activity != null) capabilities = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
+        if (activity != null) capabilities = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
     LaunchedEffect(capabilities, profile.currentId, values["checkbox_unlock_fps"]) { capabilities?.let { stream.normalize(res, it) } }
     val act = settingsActions(profiles, stream)
@@ -208,8 +210,10 @@ fun SettingsScreen(
     val searchTerms = remember(res) { HashMap<String, String>() }
     val classic = profiles.catalog.visible.filter { spec ->
         spec.key !in (capabilities?.hidden ?: emptySet()) &&
-            (activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN) != false ||
-                spec.category !in setOf("category_onscreen_controls", "category_special_key_layout"))
+            com.limelight.shell.settings.TouchOnlySettings.shown(spec,
+                activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN) != false) &&
+            // PyroWave color detail only matters with the PyroWave codec, so it shows only then (owner, 2026-11-29)
+            (spec.key != "list_pyrowave_chroma" || values["video_format"] == "pyrowave")
     }.map { spec ->
         val current = values[spec.key] ?: spec.default
         val row = when (spec.kind) {
@@ -224,7 +228,7 @@ fun SettingsScreen(
             SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min, spec.min, spec.max, spec.step, spec.unit,
                 divisor = spec.divisor,
                 minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null, onChange = { stream.write(spec, it) })
-            SettingKind.TEXT -> RowValue.Text(current?.toString().orEmpty()) { act(spec) }
+            SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
             SettingKind.ACTION -> RowValue.Action { act(spec) }
         }
         val description = if (spec.key == "checkbox_enable_hdr" && capabilities?.brokenHdr == true)
@@ -235,7 +239,8 @@ fun SettingsScreen(
             searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values))
     }
     val withLink = withLinkRows(classic, guidance, pc, values, profiles.catalog.all.firstOrNull { it.key == "seekbar_bitrate_kbps" }) { spec, kbps -> stream.write(spec, kbps) }
-    val all = nativeSettings(appearance, update, startup, updateStartup, pcs, profiles.settings()) + withLink
+    val all = (nativeSettings(appearance, update, startup, updateStartup, pcs, profiles.settings()) + withLink)
+        .sortedBy { com.limelight.shell.settings.SettingsLayout.order(it.key) }
     if (search) {
         SettingsSearch(all, appearance.uiScale / 100f)
         return
@@ -282,7 +287,7 @@ fun SettingsScreen(
             focusTransfer.request()
             shell.settingsFocus = null
             shell.settingsTab = tab.step(dir)
-            feedback.play(Cue.MOVE)
+            feedback.play(Cue.TAB)
         }
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
@@ -375,16 +380,52 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SectionHeading(label: String) {
+internal fun SectionHeading(label: String) {
     BasicText(label.uppercase(Locale.ROOT), style = TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx, letterSpacing = .08.em),
         modifier = Modifier.padding(start = 26.px, top = SettingsLayout.SECTION_TOP.px, bottom = 2.px))
 }
 
 @Composable
 private fun SettingsItemRow(item: SettingsItem, modifier: Modifier = Modifier, hint: String? = null, focused: () -> Unit = {}) {
+    if (item.attached) return AttachedRow(item, modifier, focused)
     SettingRow(item.icon, item.label, item.value, modifier,
-        description = hint, enabled = item.enabled, onFocused = focused, impact = item.impact)
+        description = hint, enabled = item.enabled, onFocused = focused, impact = item.impact,
+        beta = com.limelight.shell.settings.isBetaSetting(item.key),
+        subtitle = com.limelight.shell.settings.settingSubtitle(textResources(), item.key))
 }
+
+/**
+ * A row hanging under the one before it ([SettingsItem.attached]): indented past the parent's icon and joined to it by a thin
+ * rounded connector in a muted text color, so it reads as part of that setting rather than a setting of its own.
+ */
+@Composable
+private fun AttachedRow(item: SettingsItem, modifier: Modifier, focused: () -> Unit) {
+    val colors = LocalDelosColors.current
+    Row(modifier.height(IntrinsicSize.Min)) {
+        Box(Modifier.width(ATTACHED_INDENT.px).fillMaxHeight().drawBehind {
+            val u = size.width / ATTACHED_INDENT
+            val x = ATTACHED_STEM_X * u
+            val mid = size.height / 2f
+            val r = 18f * u
+            val stroke = 2.5f * u
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x, -ROW_GAP * u)
+                lineTo(x, mid - r)
+                quadraticTo(x, mid, x + r, mid)
+                lineTo(size.width - 10f * u, mid)
+            }
+            drawPath(path, colors.text3.copy(alpha = .55f), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        })
+        SettingRow(item.icon, item.label, item.value, Modifier.weight(1f), enabled = item.enabled, onFocused = focused, compact = true)
+    }
+}
+
+/** How far an attached row is indented, and where its connector's stem runs: under the centre of the parent row's icon. */
+private const val ATTACHED_INDENT = 76f
+private const val ATTACHED_STEM_X = 44f
+
+/** The settings list's gap between rows (SETTING_ROWS, 18): the connector starts in it, right under the parent row. */
+private const val ROW_GAP = 18f
 
 /** The L1 / R1 hint beside a row of tabs; its border sits [SHOULDER_OUTSET] inside the room it takes. */
 @Composable
@@ -439,7 +480,7 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
  * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue.
  */
 @Composable
-internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, onClick: () -> Unit) {
+internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val feedback = LocalFeedback.current
@@ -459,7 +500,9 @@ internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: M
         if (selected && size.width > 0) requester.bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, size.width + spare, size.height.toFloat()))
     }
     Row(
-        modifier
+        // A focused tab grows by its focus scale and draws its ring outside (about 10 px each side): on a TV, where tabs take the
+        // focus, 4 px more each side keeps it off the selected neighbour (owner, 2026-12-01)
+        (if (tv) Modifier.padding(horizontal = 4.px) else Modifier).then(modifier)
             .selectionPillTarget(selected)
             .bringIntoViewRequester(requester)
             .onSizeChanged { size = it }
@@ -471,15 +514,16 @@ internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: M
                     focusScale = 1.04f,
                     ring = FocusRing(4f, 2f),
                     glow = FocusGlow(offsetY = 4f, blur = 16f, spread = -4f),
+                    clickCue = if (selected) null else changeCue,
                     onFocusChange = { focused = it },
-                ) else Modifier.pointerTap(999f, cue = Cue.SELECT) { currentClick() }
+                ) else Modifier.pointerTap(999f, cue = if (selected) null else changeCue) { currentClick() }
             )
             .clip(CircleShape)
             .then(if (selected && !hosted) Modifier.background(colors.accent) else Modifier)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
-                onClick { feedback.play(Cue.SELECT); currentClick(); true }
+                onClick { if (!selected) changeCue?.let(feedback::play); currentClick(); true }
             }
             .height(targetPx(66)).padding(horizontal = (if (collapse && !selected && !focused) 16 else 22).cpx),
         horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically
@@ -555,8 +599,9 @@ private fun DescriptionPanel(tab: SettingsTab, focused: SettingsItem?, modifier:
 @Composable
 private fun rememberBackgroundPreview(appearance: Appearance): ImageBitmap? {
     val hero = LocalShell.current.hero
-    val image by produceState<ImageBitmap?>(null, hero?.id, appearance.heroBlur) {
-        value = hero?.image?.let { source -> withContext(Dispatchers.Default) { HeroBitmaps.render(hero.id, source, appearance.heroBlur) } }
+    val blur = com.limelight.shell.ui.heroBlur(appearance.heroBlur)
+    val image by produceState<ImageBitmap?>(null, hero?.id, blur) {
+        value = hero?.image?.let { source -> withContext(Dispatchers.Default) { HeroBitmaps.render(hero.id, source, blur) } }
     }
     return image
 }
@@ -711,7 +756,9 @@ private fun SettingsSearch(all: List<SettingsItem>, scale: Float) {
                                     shell.settingsFocus = item.key
                                     shell.navigate(Screen.Settings)
                                 }, Modifier.focusedListRow(navigation, item.key),
-                                    description = dotJoin(res, item.tab.label(res), item.section))
+                                    description = dotJoin(res, item.tab.label(res), item.section),
+                                    beta = com.limelight.shell.settings.isBetaSetting(item.key),
+                                    subtitle = com.limelight.shell.settings.settingSubtitle(res, item.key))
                             }
                         }
                     }

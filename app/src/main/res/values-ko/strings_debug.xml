@@ -41,7 +41,7 @@
     </plurals>
     <string name="debug_log_reading">읽는 중…</string>
     <string name="debug_log_off">꺼짐</string>
-    <string name="debug_log_description">주소와 이름을 제거하고 Delos가 이 기기에 보관한 이벤트와 오류예요. 공유를 누르면 이 내용이 전송돼요.</string>
+    <string name="debug_log_description">주소와 이름을 제거하고 Delos 가 이 기기에 보관한 이벤트와 오류예요. 공유를 누르면 이 내용이 전송돼요.</string>
     <string name="debug_log_preview_reading">로그를 읽는 중…</string>
     <string name="debug_share_label">진단 로그 공유</string>
     <string name="debug_share_description">미리보기에 표시된 텍스트로 Android 공유 시트를 열어요. 앱을 선택하기 전에는 아무것도 전송되지 않아요.</string>
@@ -149,7 +149,7 @@
     <string name="debug_display_role_external">외부</string>
     <string name="debug_display_role_virtual">가상</string>
     <string name="debug_display_main_description">기본 디스플레이예요. Delos 화면과, 외부 디스플레이 모드가 옮기지 않는 한 스트림도 여기에 표시돼요.</string>
-    <string name="debug_display_built_in_description">이 기기의 일부인 두 번째 패널이에요. Delos는 외부 디스플레이처럼 스트림을 보내지 않아요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요.</string>
+    <string name="debug_display_built_in_description">이 기기의 일부인 두 번째 패널이에요. Delos 는 외부 디스플레이처럼 스트림을 보내지 않아요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요.</string>
     <string name="debug_display_external_description">이 기기에 연결된 모니터나 TV예요. 외부 디스플레이 모드가 스트림을 표시할 수 있어요. 잘못됐다면 디스플레이 설정에서 보조 디스플레이를 바꿔 주세요.</string>
-    <string name="debug_display_virtual_description">오버레이, 가상 또는 비공개 디스플레이예요. Delos는 스트림을 표시하지 않아요.</string>
+    <string name="debug_display_virtual_description">오버레이, 가상 또는 비공개 디스플레이예요. Delos 는 스트림을 표시하지 않아요.</string>
 </resources>

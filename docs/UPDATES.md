@@ -26,8 +26,10 @@ verified on a device. Issue: [#84](https://github.com/DELOS-STREAM/DELOS-android
    account, no device identifier. GitHub sees the IP address of the device. Nothing else is sent.
 3. The answer is cached with its `ETag`. A later check sends `If-None-Match`; `304 Not Modified` costs no API quota (GitHub
    allows 60 unauthenticated requests per hour per address).
-4. The check runs when the shell starts and the last successful check is older than 24 hours, and when the user presses
-   **Check now** in Settings > About. Within 24 hours the cached answer is evaluated again without a request.
+4. The check runs every time the shell interface comes to the foreground (app start, return from a stream or another app),
+   every 15 minutes while it stays in the foreground (`UpdateSchedule.RECHECK_WHILE_OPEN_MS`), and when the user presses
+   **Check now** in Settings > About. Never during a stream. The request carries the ETag of the cached answer, so an unchanged
+   release is a 304 that does not count against GitHub's rate limit.
 5. A failed check is silent in the background and logged to `DiagLog` (tag `Update`). **Check now** shows the error in its
    row: no connection, rate limit, unusable answer. A failed check is not remembered, so the next start asks again.
 6. With **Check for updates** off the updater makes no request at all, including **Check now**, which is disabled.
@@ -51,7 +53,7 @@ this device. The checksum file is requested only when a newer release with the A
 
 ### Offer card
 
-`shell/ui/UpdateOfferCard.kt` is built from the parts of the problem report card (`ProblemOfferCard`), centred on the screen
+`shell/ui/UpdateOfferCard.kt` is built from the parts of the problem report card (`ProblemOfferCard`), centered on the screen
 with the same 936 px width over a real blur of what lies under it: the glass card, accent disc, title and sentence, `PillButton`s without controller glyphs and the same pop-in motion. While it shows, the D-pad stays on its buttons. It is not a
 dialog: the screen behind is dimmed a little (`OfferScrim`) and stays usable by touch; the card has the deep shadow of the game info panels (`offerShadow`). No new visual element was added except a thin progress bar built from the card's own colors.
 
@@ -128,7 +130,7 @@ device, or the error.
 | `update/Release.kt` | GitHub answer parsing, release notes as plain text |
 | `update/ReleaseAssets.kt` | APK and checksum selection by ABI, `SHA256SUMS.txt` parsing and verification |
 | `update/UpdateCandidate.kt` | The offered release and the cached answer |
-| `update/UpdateSchedule.kt` | 24-hour check interval, 3-day "Later" |
+| `update/UpdateSchedule.kt` | 15-minute recheck while the interface is open, 3-day "Later" |
 | `update/UpdateStore.kt` | Preferences |
 | `update/UpdateHttp.kt` | HTTPS-only client, redirects, size limits, download |
 | `update/UpdateChecker.kt` | The check: setting, schedule, ETag, asset resolution |
@@ -149,8 +151,8 @@ Unit tests (`app/src/test/java/com/limelight/update/`, `shell/ui/UpdateOfferCard
 | `SemVerTest` | Precedence, the specification's own example, build metadata, invalid strings |
 | `ReleaseParserTest` | A realistic GitHub answer, drafts, pre-releases, bad tags, garbage, notes as plain text |
 | `ReleaseAssetsTest` | ABI selection, missing APK or checksum file, checksum lines, verification: ok, mismatch, missing |
-| `UpdateScheduleTest` | 24 hours, a clock set back, "Later" for 3 days, a newer version |
-| `UpdateCheckerTest` | Default on, off means no request, 24 hours, ETag and 304, forced check, errors, debug build, size cap |
+| `UpdateScheduleTest` | "Later" for 3 days, a newer version |
+| `UpdateCheckerTest` | Default on, off means no request, every check asks with the ETag, 304, errors, debug build, size cap |
 | `UpdateHttpTest` | HTTPS only, redirects to HTTPS only, redirect limit, size cap by length and while reading |
 | `UpdateControllerTest` | Offer, "Later", permission, download, checksum mismatch, cancel, install outcomes |
 | `UpdateStoreTest` | Defaults and stored values |
@@ -158,16 +160,9 @@ Unit tests (`app/src/test/java/com/limelight/update/`, `shell/ui/UpdateOfferCard
 
 The network is a fake `OkHttpClient` interceptor; no test makes a request.
 
-### Evidence (2026-11-16)
-
-AYN Odin 2 Portal Max, Android 13, release 1.0.0 published on GitHub: a signed 0.15.0 test build (the same code with a lower
-version, signed with the release key) was installed over the existing data. **Check now** offered DELOS 1.0.0, **Update**
-downloaded the real `delos-1.0.0-arm64-v8a.apk` from GitHub, verified it and handed it to Android's installer; after the
-system prompt the app was at 1.0.0 with its settings and pairing kept. The owner ran the flow with the controller.
-
 ### Not verified
 
-- The redirect to "install unknown apps" on a device where DELOS did not have that permission yet, and the resume after returning.
+- The redirect to "install unknown apps" on a device where Delos did not have that permission yet, and the resume after returning.
 - Whether `USER_ACTION_NOT_REQUIRED` suppresses Android's prompt for a later update.
 - The status and message the system reports for an APK signed with another key (the mapping to the signature message is
   from the documented `INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
@@ -179,3 +174,11 @@ system prompt the app was at 1.0.0 with its settings and pairing kept. The owner
 - [VERSIONING.md](VERSIONING.md): tags, release checklist.
 - [SECURITY.md](../SECURITY.md): outbound endpoints.
 - [DIAGNOSTICS.md](DIAGNOSTICS.md): the log the updater writes to.
+
+## Evidence (2026-11-16)
+
+AYN Odin 2 Portal Max, Android 13, release 1.0.0 published on GitHub: a signed 0.15.0 test build (the same code with a lower
+version, signed with the release key) was installed over the existing data. **Check now** offered DELOS 1.0.0, **Update**
+downloaded the real `delos-1.0.0-arm64-v8a.apk` from GitHub, verified it and handed it to Android's installer; after the
+system prompt the app was at 1.0.0 with its settings and pairing kept. The owner ran the flow with the controller.
+

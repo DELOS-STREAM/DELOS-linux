@@ -25,36 +25,31 @@ internal fun pyroWaveRecommendedBitrateKbps(values: Map<String, *>): Int? {
  * choice, found by name through [lookup] (`res/raw/keep.xml` keeps them from lint). A setting without a text of its own
  * falls back to the summary of the XML catalog. See docs/LOCALIZATION.md.
  *
- * Texts are factual and short: what the setting does, what the selected value means, and the one
- * limit that matters. Settings apply on the next stream unless a text says otherwise.
+ * Texts are factual: what the setting does, what the selected value means, when to pick it and the limits that
+ * matter. Settings apply on the next stream unless a text says otherwise.
  *
- * The settings screen's right box is 432 stage px wide and about 302 px tall at the largest sensible
- * interface scale (125%: 27.5 px text, 1.45 line height). The box does not grow with the scale, the
- * text does: about 31 characters by 7 lines. A typical English text uses 4-5 of them, and the dynamic notes
- * are included in the budget. [LINE_CHARS] and [MAX_LINES] describe the English text and are checked by the tests
- * against the base resources only; translations are not held to them and the box scrolls.
- * The per-game screen's smaller box also scrolls for the longest texts.
+ * Every selectable value has its own complete text (owner, 2026-12-01): the help of a selected value is that text alone, with
+ * the dynamic notes, never followed by the setting's shared description, so a value's text repeats whatever it needs from
+ * it. A setting without values (a switch, a slider) shows its description. The help box scrolls when a text is longer than it.
  */
 object SettingsHelp {
-    const val LINE_CHARS = 31
-    const val MAX_LINES = 7
 
     fun description(res: Resources, key: String, fallback: String): String = lookup(res, "help_$key") ?: fallback
 
     /**
-     * The selected value, its notes and the dynamic hints form the first paragraph; the setting's own
-     * description follows after a blank line.
+     * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
+     * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice.
      */
     fun details(res: Resources, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value } ?: spec.choices.firstOrNull { it.value == value }
         val explanation = selected?.let { choice(res, spec.key, it.value) }.orEmpty()
-        val state = listOfNotNull(
-            selected?.takeIf { explanation.isNotBlank() }?.let { "${it.label}\n$explanation" },
+        val head = if (selected != null && explanation.isNotBlank()) "${selected.label}\n$explanation" else spec.description
+        return listOfNotNull(
+            head.takeIf { it.isNotBlank() },
             res.getString(R.string.help_note_unavailable).takeIf { selected != null && selected !in choices },
             context(res, spec.key, values).takeIf { it.isNotBlank() },
         ).joinToString("\n")
-        return listOf(state, spec.description).filter { it.isNotBlank() }.joinToString("\n\n")
     }
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */

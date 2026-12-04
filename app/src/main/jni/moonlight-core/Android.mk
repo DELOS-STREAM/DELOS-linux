@@ -44,6 +44,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
                    callbacks.c \
                    latency_threads.c \
                    minisdl.c \
+                   ps_opus.c \
 
 
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/moonlight-common-c/enet/include \
@@ -57,8 +58,9 @@ ifeq ($(NDK_DEBUG),1)
 LOCAL_CFLAGS += -DLC_DEBUG
 endif
 
-LOCAL_LDLIBS := -llog -landroid -ldl -lEGL -lGLESv3
-LOCAL_SRC_FILES += ../pyrowave-renderer/sgsr_hdr_output.cpp ../pyrowave-renderer/sgsr_frame_timestamps.cpp
+LOCAL_LDLIBS := -llog -landroid -ldl -lEGL -lGLESv3 -laaudio
+LOCAL_SRC_FILES += aaudio_renderer.c
+LOCAL_SRC_FILES += ../pyrowave-renderer/sgsr_hdr_output.cpp ../pyrowave-renderer/sgsr_frame_timestamps.cpp ../pyrowave-renderer/sgsr_frame_generation.cpp
 LOCAL_CPPFLAGS += -std=c++17 -fexceptions -frtti
 
 LOCAL_STATIC_LIBRARIES := libopus libcrypto cpufeatures

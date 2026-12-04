@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -54,6 +55,17 @@ val DelosColors.accent3Line: Color get() = accent3.copy(alpha = .34f)
 
 /** The accent3 for small icons on a dark overlay (a cover's badge), whatever the theme: always the dark theme's light shade. */
 val DelosColors.accent3OnDark: Color get() = hsl(accent3Hue, 85f, 68f)
+
+/**
+ * The three state colours of status text and glyphs: fine, a warning, a problem. Fixed in every palette and theme (the approved
+ * trio A of the prototypes' status-colors.css); they stay readable on dark glass over any picture. Everything that colours a
+ * state uses these, so no second warning colour appears.
+ */
+object StatusColors {
+    val ok = Color(0xFF9FEBBD)
+    val warn = Color(0xFFFFD08A)
+    val bad = Color(0xFFFFCDD4)
+}
 
 /** CSS-style hsl(): hue in degrees (any value), saturation and lightness in percent. */
 fun hsl(h: Float, s: Float, l: Float, a: Float = 1f): Color =
@@ -121,11 +133,14 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
 
 val LocalDelosColors = staticCompositionLocalOf<DelosColors> { error("DelosColors not provided") }
 
-/** Cross-fades every token when the theme changes (the prototype's 0.6 s color transition). */
+/**
+ * Cross-fades every token when the theme changes (the prototype's 0.6 s color transition); [animate] false switches at once.
+ * The palette is a static composition local, so every frame of a cross-fade recomposes the whole interface.
+ */
 @Composable
-fun animateDelosColors(target: DelosColors): DelosColors {
+fun animateDelosColors(target: DelosColors, animate: Boolean = true): DelosColors {
     @Composable
-    fun anim(c: Color) = animateColorAsState(c, tween(600), label = "theme").value
+    fun anim(c: Color) = animateColorAsState(c, if (animate) tween(600) else snap(), label = "theme").value
     return target.copy(
         bg = anim(target.bg), bg2 = anim(target.bg2), surface = anim(target.surface), surface2 = anim(target.surface2),
         surface3 = anim(target.surface3), line = anim(target.line), text = anim(target.text), text2 = anim(target.text2),

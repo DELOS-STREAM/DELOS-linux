@@ -8,4 +8,5 @@ fun RumblePresets.icon(): String = when (this) {
     RumblePresets.GENTLE -> Symbols.PRESET_SOFT
     RumblePresets.KICK_ONLY -> Symbols.PRESET_KICK
     RumblePresets.PULSE_25 -> Symbols.PRESET_PULSING
+    RumblePresets.HAPTIC -> Symbols.DEVICE_VIBRATION
 }

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_mode_pc">PC</string>
+    <string name="ps_mode_playstation">PlayStation</string>
+    <string name="ps_start_choose_note">Vyber PlayStation, na kterém chceš hrát.</string>
+    <string name="ps_start_pair_note">Spáruj svůj PlayStation a hraj na něm odsud.</string>
+    <string name="ps_pair_new">Přidat konzoli</string>
+    <string name="ps_pair_new_meta">PS5 · Remote Play</string>
+    <string name="ps_console_meta">Spárováno · PS5</string>
+    <string name="ps_rename_title">Přejmenovat konzoli</string>
+    <string name="ps_rename_note">Nový název se používá jen v DELOS na tomto zařízení. Nech prázdné pro vlastní název konzole (%1$s).</string>
+    <string name="ps_console_remove">Odebrat tuto konzoli</string>
+    <string name="ps_console_removed">%1$s odebrána</string>
+    <string name="ps_step_find">Najít konzoli</string>
+    <string name="ps_step_sign_in">Přihlásit se</string>
+    <string name="ps_step_pin">Zadat PIN</string>
+    <string name="ps_find_title">Najdeme tvoji PS5</string>
+    <string name="ps_find_searching">DELOS hledá konzole PlayStation v domácí síti.</string>
+    <string name="ps_find_found">Vyber konzoli ke spárování. Počítače zůstávají zvlášť.</string>
+    <string name="ps_find_none">Žádná konzole neodpověděla. Na PS5 zapni Remote Play: Nastavení › Systém › Remote Play.</string>
+    <string name="ps_find_on">Zapnutá · připravená ke spárování</string>
+    <string name="ps_find_rest">Klidový režim · zapni ji ke spárování</string>
+    <string name="ps_search_again">Hledat znovu</string>
+    <string name="ps_search_meta">Místní síť</string>
+    <string name="ps_sign_in_title">Jednou se přihlas</string>
+    <string name="ps_sign_in_note">Uvnitř DELOS se otevře stránka Sony. Heslo dostane jen Sony; DELOS si uloží ID tvého účtu pro spojení s konzolí.</string>
+    <string name="ps_sign_in_button">Přihlásit se k PlayStation Network</string>
+    <string name="ps_sign_in_failed">Přihlášení selhalo: %1$s</string>
+    <string name="ps_sign_in_keep">Pokračovat s tímto účtem</string>
+    <string name="ps_pin_title">Zadej PIN ze své PS5</string>
+    <string name="ps_pin_note">Na PS5: Nastavení › Systém › Remote Play › Spárovat zařízení. Zadej 8 číslic z televize.</string>
+    <string name="ps_pin_eyebrow">%1$s · účet propojen</string>
+    <string name="ps_pin_hint">Ovládej D-padem a A, nebo čísla napiš. Osmou číslicí se spáruje.</string>
+    <string name="ps_pin_pairing">Párování…</string>
+    <string name="ps_pin_failed">Párování selhalo: %1$s</string>
+    <string name="ps_paired_title">%1$s je spárovaná</string>
+    <string name="ps_paired_note">Najdeš ji na úvodní obrazovce v režimu PlayStation.</string>
+    <string name="ps_play_now">Hrát</string>
+    <string name="ps_back_to_start">Zpět na úvod</string>
+    <string name="ps_clear">Smazat</string>
+    <string name="ps_settings_title">Nastavení PlayStation</string>
+    <string name="ps_settings_purpose">Jak každý stream z PlayStation vypadá, zní a připojuje se.</string>
+    <string name="ps_settings_note">Tato nastavení platí pro každý stream z PlayStation. Nastavení pro PC zůstávají beze změny.</string>
+    <string name="ps_settings_tab_picture">Obraz</string>
+    <string name="ps_settings_tab_network">Síť</string>
+    <string name="ps_settings_keyframe_title">Celý snímek po ztrátě</string>
+    <string name="ps_settings_keyframe_description">Při každém ztraceném snímku požádá konzoli o celý nový snímek. Obraz se zotaví rychleji za cenu krátké dávky dat navíc.</string>
+    <string name="ps_menu_create">Vytvořit</string>
+    <string name="ps_menu_rest">Klidový režim</string>
+    <string name="ps_menu_help_create">Stiskne na konzoli tlačítko Vytvořit: snímky obrazovky a klipy.</string>
+    <string name="ps_menu_help_disconnect">Ukončí stream a vrátí se do DELOS. Hra na konzoli běží dál.</string>
+    <string name="ps_menu_help_rest">Uspí konzoli do klidového režimu a ukončí stream. Hra zůstane pozastavená, odkud ji konzole umí obnovit.</string>
+    <string name="ps_settings_auto_bitrate_title">Automatický datový tok</string>
+    <string name="ps_settings_auto_bitrate_description">Konzole si datový tok volí sama: při ztrátě paketů ho sníží a pak zase zvýší. Vypnuto: drží se pevný datový tok níže.</string>
+    <string name="ps_settings_unlock_bitrate_title">Odemknout datový tok až na 200 Mbit/s</string>
+    <string name="ps_settings_unlock_bitrate_description">Pevný datový tok může jít až na 200 Mbit/s. PS5 podle zpráv posílá nejvýš asi 50 Mbit/s, takže víc nemusí obraz změnit. Vypnuto: pevný datový tok zůstane na 50 Mbit/s nebo méně.</string>
+    <string name="ps_settings_bitrate_zones">Zelená: to, co toto rozlišení dostane jistě. Oranžová: až po nejvíc, co konzole podle zpráv v tomto rozlišení posílá. Červená: nad tím; konzole to nemusí dodat.</string>
+    <string name="ps_settings_video_queue_title">Fronta snímků</string>
+    <string name="ps_settings_video_queue_description">Kolik snímků smí čekat na dekodér. Méně znamená nižší odezvu, více vyrovná nestabilní síť.</string>
+    <string name="ps_settings_video_queue_few">Málo (nejnižší odezva)</string>
+    <string name="ps_settings_video_queue_normal">Normálně</string>
+    <string name="ps_settings_video_queue_many">Hodně (nejplynulejší)</string>
+    <string name="ps_settings_audio_buffer_title">Zvuková vyrovnávací paměť</string>
+    <string name="ps_settings_audio_buffer_description">Kolik zvuku DELOS podrží, než ho přehraje. Nízká má nejmenší zpoždění, vysoká překoná výpadky na slabé síti.</string>
+    <string name="ps_settings_audio_buffer_low">Nízká (nejmenší zpoždění)</string>
+    <string name="ps_settings_audio_buffer_normal">Normální</string>
+    <string name="ps_settings_audio_buffer_high">Vysoká (nejméně výpadků)</string>
+    <string name="ps_settings_swap_channels_title">Prohodit levý a pravý kanál</string>
+    <string name="ps_settings_swap_channels_description">Levý kanál hraje vpravo a pravý vlevo.</string>
+    <string-array name="stream_loader_lines_ps_wake">
+        <item>Budím %1$s z klidového režimu</item>
+        <item>Klepu na %1$s</item>
+        <item>Mačkám tlačítko PS na %1$s na dálku</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_session">
+        <item>Otevírám relaci Remote Play</item>
+        <item>Podávám si ruku s %1$s</item>
+        <item>Prosím %1$s o obraz</item>
+    </string-array>
+    <string name="ps_settings_microphone_title">Mikrofon</string>
+    <string name="ps_settings_microphone_description">Posílá mikrofon zařízení do konzole pro hlasový chat. Poprvé požádá o přístup k mikrofonu; ztlumit jde ve stream menu.</string>
+    <string name="ps_settings_visible_loss_title">Ignorovat opravené ztráty paketů</string>
+    <string name="ps_settings_visible_loss_description">Automatický bitrate se sníží jen kvůli ztrátám, které oprava chyb nedokázala opravit, takže pár ztracených paketů na Wi-Fi nesníží kvalitu obrazu.</string>
+    <string name="stream_stats_console_bitrate">Bitrate konzole</string>
+    <string name="stream_stats_console_frames">Snímky opravené / ztracené</string>
+    <string name="stream_stats_console_keyframes">Čekání na klíčový snímek</string>
+    <string name="ps_settings_gyro_aim_title">Míření gyroskopem</string>
+    <string name="ps_settings_gyro_aim_description">Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při L2: jen když držíš L2.</string>
+    <string name="ps_settings_gyro_aim_off">Vypnuto</string>
+    <string name="ps_settings_gyro_aim_l2">Při L2</string>
+    <string name="ps_settings_gyro_aim_always">Vždy</string>
+    <string name="ps_settings_gyro_aim_h_title">Míření gyroskopem: vlevo a vpravo</string>
+    <string name="ps_settings_gyro_aim_h_description">Jak moc se pravá páčka pohne, když zařízení otočíš vlevo nebo vpravo. Menu streamu mění stejnou hodnotu.</string>
+    <string name="ps_settings_gyro_aim_v_title">Míření gyroskopem: nahoru a dolů</string>
+    <string name="ps_settings_gyro_aim_v_description">Jak moc se pravá páčka pohne, když zařízení nakloníš nahoru nebo dolů. Menu streamu mění stejnou hodnotu.</string>
+    <string name="stream_help_gyro_aiming">Natáčení zařízení pohybuje pravou páčkou pro míření. Projeví se hned a zůstane uložené.</string>
+    <string name="stream_help_gyro_aiming_left_and_right">Citlivost míření gyroskopem do stran. Projeví se hned a zůstane uložená.</string>
+    <string name="stream_help_gyro_aiming_up_and_down">Citlivost míření gyroskopem nahoru a dolů. Projeví se hned a zůstane uložená.</string>
+    <string name="ps_notice">Neoficiální komunitní aplikace. Není spojena se společností Sony Interactive Entertainment ani jí není schválena. „PlayStation“ je registrovaná ochranná známka nebo ochranná známka společnosti Sony Interactive Entertainment Inc.</string>
+    <string name="ps_settings_touchscreen_touchpad_title">Dotyková obrazovka jako touchpad</string>
+    <string name="ps_settings_touchscreen_touchpad_description">Prsty na obrazovce fungují jako touchpad ovladače DualSense, pro přejetí a dotyky. Vypnuto: obrazovka dotyky ignoruje.</string>
+    <string name="ps_settings_dualsense_usb_title">USB DualSense: haptika a spouště</string>
+    <string name="ps_settings_dualsense_usb_description">DualSense připojený přes USB přehrává haptiku konzole svými aktuátory a používá adaptivní spouště. Android jednou požádá o přístup k USB. Vypnuto: gamepad řídí Android s běžnými vibracemi.</string>
+    <string name="ps_help_list_resolution">Nastavuje velikost obrazu, který konzole posílá: 360p, 720p nebo 1080p. Větší velikost ukáže víc detailů, ale potřebuje rychlejší síť a náročnější dekódování.</string>
+    <string name="ps_help_list_fps">Nastavuje, kolik snímků za sekundu konzole posílá: 30 nebo 60.</string>
+    <string name="ps_help_video_format">Nastavuje kodek, kterým konzole kóduje obraz: HEVC nebo H.264.</string>
+    <string name="ps_help_checkbox_enable_hdr">Požádá konzoli o HDR. Potřebuje kodek HEVC, hru s HDR a obrazovku, která HDR zobrazí; jinak obraz zůstane v SDR.</string>
+    <string name="ps_help_list_resolution_640x360">Nejmenší obraz, který konzole posílá. Vyber ho na slabé nebo vytížené Wi-Fi síti: detailů je málo, ale stream zůstane stabilní.</string>
+    <string name="ps_help_list_resolution_1280x720">Vyvážená velikost: ostrá na displeji kapesního zařízení a nenáročná na síť. Dobrá volba pro většinu Wi-Fi připojení.</string>
+    <string name="ps_help_list_resolution_1920x1080">Nejostřejší obraz, jaký konzole umí poslat. Vyber ho na rychlé domácí síti nebo velké obrazovce; potřebuje největší šířku pásma.</string>
+    <string name="ps_help_list_fps_30">Poloviční počet snímků: stabilnější na slabé síti a méně náročné pro toto zařízení, ale pohyb vypadá méně plynule a odezva na ovládání je pomalejší.</string>
+    <string name="ps_help_list_fps_60">Plynulý pohyb a menší zpoždění. Vyber ho vždy, když to tvoje síť zvládne; většina her je dělaná pro 60.</string>
+    <string name="ps_help_video_format_neverh265">H.264 funguje s každým dekodérem. Vyber ho, pokud se HEVC na tomto zařízení seká nebo ukazuje chyby; potřebuje větší šířku pásma a nepodporuje HDR.</string>
+    <string name="ps_help_video_format_forceh265">HEVC dává lepší obraz při stejné šířce pásma a je nutný pro HDR. Nejlepší volba, když toto zařízení HEVC dekóduje dobře.</string>
+</resources>

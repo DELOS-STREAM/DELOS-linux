@@ -210,6 +210,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile LatencyStages latency;
     private volatile boolean sgsrFailed;
     private volatile boolean sgsrRequested;
+    // A pass-through stage left from frame generation turned off with the upscaler off: kept to avoid a decoder reset, it is no
+    // upscaler and is not stopping (owner, 2026-11-23: the menu showed "Stopping" for good)
+    private volatile boolean passThroughKept;
     private volatile boolean sgsrHdrActive;
     // Delos: the Vulkan renderer of a PyroWave stream; MediaCodec stays unused while it exists
     // Written by setup() and cleanup(), read by the stream menu, the stats thread and the HDR callback
@@ -238,6 +241,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private String glRenderer;
     private boolean foreground = true;
     private PerfOverlayListener perfListener;
+    /** The stream's round trip for the stats ({@code (rttMs << 32) | varianceMs}, -1 unknown); set from the connection before it starts. */
+    private volatile java.util.function.LongSupplier rttInfo = MoonBridge::getEstimatedRttInfo;
 
     private static final int CR_MAX_TRIES = 10;
     private static final int CR_RECOVERY_TYPE_NONE = 0;
@@ -439,6 +444,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         return decoderInfo;
+    }
+
+    /** Where the stats take the round trip from: the stream's connection (a PlayStation stream has no moonlight-common-c session). */
+    public void setRttInfoSupplier(java.util.function.LongSupplier rttInfo) {
+        this.rttInfo = rttInfo;
     }
 
     public void setRenderTarget(Surface renderTarget) {
@@ -956,10 +966,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             LimeLog.info("Delos async decode: " + useAsyncCodec);
         }
         // Delos: an explicit codec reset changes output locally; the network session stays connected.
-        if ((!sgsrRequested || sgsrFailed || sgsrOutputMismatch()) && sgsr != null) { sgsr.close(); sgsr = null; }
-        if (sgsr == null && !sgsrFailed && sgsrRequested) {
-            sgsr = SgsrRenderer.create(context, surfaceHost, renderTarget, initialWidth, initialHeight, prefs.sgsrSharpness,
-                    prefs.sgsrMode.index(),
+        boolean stageWanted = sgsrRequested || frameGenStage();
+        if ((!stageWanted || sgsrFailed || sgsrOutputMismatch()) && sgsr != null) { sgsr.close(); sgsr = null; }
+        passThroughKept = false;
+        if (sgsr == null && !sgsrFailed && stageWanted) {
+            sgsr = SgsrRenderer.create(context, surfaceHost, renderTarget, initialWidth, initialHeight,
+                    sgsrRequested ? prefs.sgsrSharpness : 0,
+                    sgsrRequested ? prefs.sgsrMode.index() : UpscalerMode.SHARPEN_ONLY.index(),
                     prefs.sgsrSupersamplingLevel,
                     (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0, sgsrHdrActive, currentHdrMetadata, () -> {
                 SgsrRenderer failed = sgsr;
@@ -990,6 +1003,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             sgsr.setLatencyStages(latency);
             sgsr.setOverloadListener(this::onUpscalerOverload);
             sgsr.setPresentAtFrameTimestamp(prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK);
+            sgsr.setFrameGeneration(frameGenStage() ? prefs.frameGenMultiplier : 1, this::displayRefreshHz);
         }
         DirectLaunchArrival arrival = directLaunchArrival;
         // Error publication may race recovery; keep OES until its EGL detach is confirmed.
@@ -1002,7 +1016,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 ? "Delos video output: temporary stream arrival surface"
                 : "Delos video output: direct MediaCodec surface; no Delos sharpening shader");
 
-        try { applySurfaceFrameRate(renderTarget, targetFps); } catch (Throwable t) { LimeLog.warning("applySurfaceFrameRate failed: " + t); }
+        // With frame generation the display has to refresh at the generated rate, not the stream's
+        try { applySurfaceFrameRate(renderTarget, frameGenStage() ? targetFps * prefs.frameGenMultiplier : targetFps); }
+        catch (Throwable t) { LimeLog.warning("applySurfaceFrameRate failed: " + t); }
 
         try {
             MediaCodecInfo __info = videoDecoder.getCodecInfo();
@@ -1261,6 +1277,37 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
     public boolean isUpscalingRequested() { return sgsrRequested; }
+
+    /** Frame generation's multiplier for this stream (1 = off). */
+    public int getFrameGenMultiplier() { return prefs.frameGenMultiplier; }
+
+    /** Whether frame generation can run here: the GL output stage (not PyroWave's Vulkan one). */
+    public boolean isFrameGenAvailable() { return pyroWave == null && SgsrRenderer.isSupported(context); }
+
+    /**
+     * The stream menu's frame generation (1 = off, 2 to 4). A running output stage takes it at once and the surface asks for the new
+     * rate; turning it on without a stage (the upscaler off) adds the pass-through stage with a decoder reset, as the upscaler does.
+     * Off keeps such a stage, which then only passes frames through.
+     */
+    public void setFrameGenMultiplier(int multiplier) {
+        synchronized (codecRecoveryMonitor) {
+            if (stopping || pyroWave != null) return;
+            prefs.frameGenMultiplier = Math.max(1, Math.min(4, multiplier));
+            SgsrRenderer current = sgsr;
+            if (current != null && !sgsrRequested) passThroughKept = prefs.frameGenMultiplier <= 1;
+            if (current != null) {
+                current.setFrameGeneration(prefs.frameGenMultiplier, this::displayRefreshHz);
+                try { applySurfaceFrameRate(renderTarget, targetFps * prefs.frameGenMultiplier); }
+                catch (Throwable t) { LimeLog.warning("applySurfaceFrameRate failed: " + t); }
+                return;
+            }
+            if (prefs.frameGenMultiplier <= 1 || sgsrFailed) return;
+            if (launchArrivalRequested && !launchArrivalComplete) cancelLaunchArrival("Video output pipeline changed during stream arrival");
+            codecRecoveryAttempts = 0;
+            codecRecoveryReason = "frame generation output stage requested";
+            codecRecoveryType.set(CR_RECOVERY_TYPE_RESET);
+        }
+    }
     public UpscalerStatus getUpscalingStatus() {
         PyroWaveRenderer pw = pyroWave;
         if (pw != null) {
@@ -1275,13 +1322,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         if (sgsrFailed) return UpscalerStatus.UNAVAILABLE;
         if (sgsrRequested && sgsr == null) return UpscalerStatus.STARTING;
-        if (!sgsrRequested && sgsr != null) return UpscalerStatus.STOPPING;
-        return sgsr != null ? UpscalerStatus.ON : UpscalerStatus.OFF;
+        // A stage kept only for frame generation (sharpen only at 0) is no upscaler
+        if (!sgsrRequested && sgsr != null && !frameGenStage() && !passThroughKept) return UpscalerStatus.STOPPING;
+        return sgsr != null && sgsrRequested ? UpscalerStatus.ON : UpscalerStatus.OFF;
     }
     public void setUpscalingSharpness(int value) {
         prefs.sgsrSharpness = Math.max(0, Math.min(100, value));
         SgsrRenderer current = sgsr;
-        if (current != null) current.setSharpness(prefs.sgsrSharpness);
+        if (current != null && sgsrRequested) current.setSharpness(prefs.sgsrSharpness);
         PyroWaveRenderer pw = pyroWave;
         if (pw != null) pw.setSharpness(prefs.sgsrSharpness / 100f);
     }
@@ -1308,7 +1356,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** Whether the running SGSR stage was built for a different output size than the selected mode needs. */
     private boolean sgsrOutputMismatch() {
         SgsrRenderer current = sgsr;
-        return current != null && current.isSharpenGeometry() != (prefs.sgsrMode == UpscalerMode.SHARPEN_ONLY);
+        // Frame generation alone keeps a stream-sized sharpen-only stage
+        boolean sharpenGeometry = sgsrRequested ? prefs.sgsrMode == UpscalerMode.SHARPEN_ONLY : frameGenStage();
+        return current != null && current.isSharpenGeometry() != sharpenGeometry;
+    }
+
+    /**
+     * Frame generation needs the GL output stage (SgsrRenderer); with the upscaler off the stage runs as a pass-through (sharpen
+     * only at strength 0). docs/VIDEO_FRAME_GENERATION_RESEARCH.md, phase 1.
+     */
+    private boolean frameGenStage() {
+        return prefs.frameGenMultiplier > 1;
     }
 
     private int getRequestedPyroWaveUpscalingMode() {
@@ -1421,7 +1479,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         long drawFrames = stats[PyroWaveRenderer.STAT_GPU_DRAW_FRAMES];
         float processingTimeMs = drawFrames > 0 ? stats[PyroWaveRenderer.STAT_GPU_DRAW_TOTAL_US] / 1000f / drawFrames : 0f;
         long hostFrames = stats[PyroWaveRenderer.STAT_HOST_LATENCY_FRAMES];
-        long rttInfo = MoonBridge.getEstimatedRttInfo();
+        long rttInfo = this.rttInfo.getAsLong();
         float realtimeNetData = measureNetDataKb();
         String decoder = "PyroWave (Vulkan)";
         PyroWaveBacklog backlog = new PyroWaveBacklog(stats, seconds);
@@ -2703,7 +2761,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         (float)lastTwo.decoderTimeMs / lastTwo.totalFramesReceived : 0f;
                 SgsrRenderer activeSgsr = sgsr;
                 float processingTimeMs = activeSgsr != null ? activeSgsr.getGpuTimeMs() : 0f;
-                long rttInfo = MoonBridge.getEstimatedRttInfo();
+                long rttInfo = this.rttInfo.getAsLong();
                 // Delos: measured once for both overlays, in KB per stats window (about a second); -1 if unknown
                 float realtimeNetData = measureNetDataKb();
                 StringBuilder sb = new StringBuilder();
@@ -2755,6 +2813,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 perfListener.onPerfUpdate(sb.toString());
                 // Delos: the same numbers for the Delos statistics panel
                 boolean hostLatency = lastTwo.framesWithHostProcessingLatency > 0;
+                // Frame generation: the game's own rate and the shown one ("60.0 / 120.0 FPS")
+                float[] frameGenRates = sgsr != null ? sgsr.takeFrameGenRates() : null;
                 perfListener.onPerfStats(new com.limelight.shell.StreamStats(
                         initialWidth, initialHeight, fps.totalFps, fps.receivedFps, fps.renderedFps,
                         (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0 ? "AV1" : (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264",
@@ -2769,7 +2829,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         sgsr != null ? sgsr.getSharpenCost() : null, null,
                         sgsr != null ? sgsr.getFrameQueueStats() : null,
                         latencySummary != null ? latencySummary.stage(LatencyStages.AVAILABLE_TO_PRESENT) : null,
-                        vrrActive));
+                        vrrActive,
+                        frameGenRates != null ? frameGenRates[0] : -1f, frameGenRates != null ? frameGenRates[1] : -1f));
             }
             globalVideoStats.add(activeWindowVideoStats);
             lastWindowVideoStats.copy(activeWindowVideoStats);
@@ -3283,6 +3344,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
+
+    /** The refresh rate of the display the stream is on (the generated frames fill its refreshes). */
+    private float displayRefreshHz() {
+        try {
+            android.view.Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? activity.getDisplay() : null;
+            if (display == null) display = activity.getWindowManager().getDefaultDisplay();
+            return display.getRefreshRate();
+        } catch (RuntimeException e) {
+            return 60f;
+        }
+    }
 
     private void applySurfaceFrameRate(android.view.Surface surface, int targetFps) {
         if (surface == null) return;

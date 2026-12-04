@@ -53,10 +53,11 @@ object CircleRowLayout {
     const val FOCUS_AIR = 12f
 
     /**
-     * The gap between a circle and its label on a compact stage: the focused circle's reach ([LOOK]) and 8 px (the label's line has about
-     * 6 px of air above its capitals, so the ring stays 12 px or more from the letters).
+     * The gap between a circle (176 px and up, or any on a compact stage) and its label: the focused circle's reach ([LOOK]) and
+     * 16 px (the label's line has about 6 px of air above its capitals, so the ring stays about 20 px from the letters; owner,
+     * 2026-11-29: 8 px still looked tight).
      */
-    fun labelGap(side: Float): Float = LOOK.reach(side) + 8f
+    fun labelGap(side: Float): Float = LOOK.reach(side) + 16f
 
     /** The gap between two rows of a grid of circles (the avatar picker) on a compact stage: the reach of a focused circle and [FOCUS_AIR] above it. */
     fun rowGap(side: Float): Float = LOOK.reach(side) + FOCUS_AIR

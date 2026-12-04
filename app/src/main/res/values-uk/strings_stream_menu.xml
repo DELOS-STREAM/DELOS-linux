@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="stream_menu_section_input">Введення</string>
+    <string name="stream_menu_section_controller">Контролер</string>
+    <string name="stream_menu_section_pc">ПК</string>
+    <string name="stream_menu_section_console">Консоль</string>
     <string name="stream_menu_hint_select">Вибрати</string>
     <string name="stream_menu_hint_back">Назад</string>
 
@@ -66,7 +70,6 @@
     <string name="stream_menu_button_home">Головна</string>
 
     <string name="stream_menu_mouse_applies_saved">Застосовується одразу й зберігається.</string>
-    <string name="stream_menu_mouse_applies_stream">Застосовується одразу; лише для цього стріму.</string>
 
     <string name="stream_menu_bitrate_fill">Вставити</string>
     <string name="stream_menu_bitrate_applying">Застосовуємо…</string>
@@ -160,7 +163,7 @@
     <string name="stream_result_start_title">Не вдалося запустити стрім</string>
     <string name="stream_result_lost_title">З’єднання втрачено</string>
     <string name="stream_result_closed_title">ПК закрив стрім</string>
-    <string name="stream_result_host_closed">ПК завершив стрім</string>
+    <string name="stream_result_host_closed">Пристрій %1$s завершив стрім</string>
     <string name="stream_result_blocked_hint">Поточне мережеве з’єднання твого пристрою блокує Delos. Стрімінг через інтернет може не працювати, поки ти в цій мережі.</string>
     <string name="stream_result_ports_hint">Перевір брандмауер і правила переадресації портів для порту(ів):</string>
     <string name="stream_result_failed_stage">Не вдалося запустити %1$s (помилка %2$d)</string>
@@ -188,4 +191,6 @@
     <string name="stream_result_offline_details">Комп’ютер не в мережі</string>
     <string name="stream_result_unpaired">%1$s не спарений із цим пристроєм.</string>
     <string name="stream_result_unpaired_details">ПК не спарений</string>
+    <string name="stream_menu_screenshot">Знімок екрана</string>
+    <string name="stream_menu_screenshot_saved">Збережено</string>
 </resources>

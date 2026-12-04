@@ -66,6 +66,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.shell.data.App
 import com.limelight.shell.data.GameLauncher
@@ -91,6 +93,8 @@ import com.limelight.shell.screens.appArt
 import com.limelight.shell.screens.step
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.StartupStore
+import com.limelight.shell.settings.TutorialStore
+import com.limelight.shell.settings.TutorialStart
 import com.limelight.shell.system.rememberBatteryStatus
 import com.limelight.shell.system.rememberClock
 import com.limelight.shell.system.rememberWifiStatus
@@ -149,6 +153,7 @@ import com.limelight.shell.ui.PortalOverlay
 import com.limelight.shell.ui.StreamResultLayer
 import com.limelight.shell.ui.ProblemOfferCard
 import com.limelight.shell.ui.UpdateOfferCard
+import com.limelight.update.UpdateSchedule
 import com.limelight.update.UpdateState
 import com.limelight.update.Updates
 import com.limelight.diag.ProblemMonitor
@@ -195,11 +200,16 @@ fun Shell(
     previewProfiles: com.limelight.shell.data.Profiles? = null,
 ) {
     val res = textResources()
+    // The stat block's taller lines for Korean, Japanese and Chinese, before any screen measures it
+    com.limelight.shell.screens.StatLines.tall = com.limelight.shell.screens.StatLines.isTall(com.limelight.shell.data.PlaytimeFormat.localeOf(res).language)
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
     val tracker = remember { FocusTracker() }
     val haze = rememberHazeState()
-    // Only the animated background, for glass that is always on (the focused row, the top bar)
+    // Only the animated background, for glass that is always on (the focused row, the top bar). None on a TV: the glass is
+    // its tint alone there, because blurring the game background under every pill on every frame of a focus move cost the
+    // Mali GPU of a TV more than the rest of the frame (docs/gui/PERFORMANCE.md)
+    val tv = androidx.compose.ui.platform.LocalContext.current.let { context -> remember(context) { com.limelight.shell.ui.isTvDevice(context) } }
     val backdropHaze = rememberHazeState()
     // The same background, recorded for a page that continues it over the dashboard (the game overview)
     val backdropMirror = rememberBackdropMirror()
@@ -245,9 +255,20 @@ fun Shell(
     val profiles = previewProfiles ?: storedProfiles
     val startup by startupStore.startup.collectAsStateWithLifecycle()
     val pcs by repo.pcs.collectAsStateWithLifecycle()
+    val tutorialStore = remember(appContext) { TutorialStore(appContext) }
+    // Capture stream entry before the link/result effects consume it. Deferral lasts this shell session.
+    val tutorialDeferred = remember {
+        links.value is ShellLink.Launch || results.value != null ||
+            shell.launch != null || shell.portal != null || shell.result != null
+    }
 
-    // "Skip the start screen": straight into the default device
+    // Offer the new tutorial before normal startup; keep automatic connection until its return.
     LaunchedEffect(Unit) {
+        if (previewProfiles == null && TutorialStart.shouldShow(
+                tutorialStore.seen, profiles.all.isNotEmpty(), tutorialDeferred)) {
+            shell.navigate(Screen.Tutorial(back = shell.screen, replay = true))
+            snapshotFlow { shell.screen }.first { it !is Screen.Tutorial }
+        }
         val start = startupStore.startup.value
         val default = start.defaultPc
         if (shell.screen == Screen.Start && start.skipStart && default != null) {
@@ -302,13 +323,15 @@ fun Shell(
     }
 
     // A stream that ended on its own (it never started, the connection broke, the PC closed it): Home of
-    // that PC first, then a toast or the result overlay. Shown once; the activity only held it until here.
+    // that PC first (a PlayStation stream: the start screen's PlayStation tab), then a toast or the result overlay.
+    // Shown once; the activity only held it until here.
     val streamResult by results.collectAsStateWithLifecycle()
     LaunchedEffect(streamResult) {
         val r = streamResult ?: return@LaunchedEffect
         // Cleared only once it has been taken over below (the change restarts this effect)
-        if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
-        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(Screen.Home)
+        val playStation = r.consoleId.isNotEmpty()
+        if (playStation) com.limelight.shell.ps.PsMode.set(true) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
+        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(if (playStation) Screen.Start else Screen.Home)
         if (r.kind == StreamResultKind.HOST_CLOSED) {
             results.value = null
             shell.showToast(r.title, Symbols.INFO)
@@ -359,7 +382,17 @@ fun Shell(
     // problem card and shows on the same screens and never over a layer, the portal, the launch loader or the result
     val updates = remember { Updates.controller(appContext) }
     val updateState by updates.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { updates.checkInBackground() }
+    // Asked at every start and every return to the interface, then again every UpdateSchedule.RECHECK_WHILE_OPEN_MS while it stays open,
+    // so a release made meanwhile shows without a restart; never during a stream (the stream is another activity)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                updates.checkInBackground().join()
+                delay(UpdateSchedule.RECHECK_WHILE_OPEN_MS)
+            }
+        }
+    }
     val updateRequested by updates.requested.collectAsStateWithLifecycle()
     // A background offer waits for the start or home screen; an offer from Check now shows over Settings at once
     val updateScreen = shell.screen == Screen.Home || shell.screen == Screen.Start || (updateRequested && (shell.screen == Screen.Settings || shell.screen == Screen.SettingsSearch))
@@ -390,10 +423,15 @@ fun Shell(
             runCatching { shell.restoreScreenFocus?.invoke() }
         }
     }
-    // Try again: the same game on the same PC, started the way Home starts it (the per-game settings are read again)
+    // Try again: the same game on the same PC, started the way Home starts it (the per-game settings are read again);
+    // a PlayStation stream starts the same console again
     fun retryStream() {
         val r = shell.result ?: return
         shell.result = null
+        if (r.consoleId.isNotEmpty()) {
+            activity?.let { com.limelight.shell.ps.startPsStream(it, r.consoleId, r.pcName, feedback) }
+            return
+        }
         scope.launch {
             val target = if (r.pcUuid.isEmpty()) null else repo.awaitPc(r.pcUuid, 4_000) { it.paired && it.online }
             if (target == null) {
@@ -434,6 +472,7 @@ fun Shell(
         launchLine.value = StreamLoader.firstLine(res, launch.pc.name)
         delay(if (appearance.reducedMotion) 150 else 350)
         shell.diving = true
+        feedback.play(Cue.STREAM_START)
         // Only a game that really opens counts as last played (not one cancelled in the loader)
         repo.setLastPlayed(launch.pc.uuid, launch.app.id)
         // The stream (DelosStreamActivity, launchMode singleTask) opens in its own task, where the system ignores custom
@@ -472,6 +511,7 @@ fun Shell(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { handOverToStream() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val arrival = StreamExit.take()
+        if (arrival != null || returningFromStream.value) feedback.play(Cue.STREAM_END)
         // Not coming back through the exit portal (a cancelled or failed launch): the cover of the hand-over goes away
         if (arrival == null && shell.exitCover) {
             shell.exitCover = false
@@ -516,6 +556,8 @@ fun Shell(
         }
     }
     val wifi by rememberWifiStatus()
+    // The cellular indicator and the problem pill: one source, listening only while the shell is started
+    val signal by com.limelight.shell.system.rememberNetworkSignal()
     val battery by rememberBatteryStatus()
     val clock by rememberClock(appearance.clock)
     val library by repo.library.collectAsStateWithLifecycle()
@@ -631,17 +673,23 @@ fun Shell(
         }
     }
 
+    /**
+     * B with a popup open plays the popup's close: a row's popup, or the context menu from its top level (from a submenu B only
+     * goes back to the parent: the usual Back).
+     */
+    fun backCue() = if (shell.picker != null || (shell.layer is Layer.Context && shell.menuPath.isEmpty())) Cue.MENU_CLOSE else Cue.BACK
+
     fun toggleContext() {
         when (shell.layer) {
             is Layer.Context -> {
-                feedback.play(Cue.BACK)
+                feedback.play(Cue.MENU_CLOSE)
                 shell.closeLayer()
             }
             null -> {
                 // A settings row's Options opens its popup, the one a tap opens (it plays its own cue)
                 tracker.options?.let { it(); return }
                 val menu = tracker.contextMenu ?: return
-                feedback.play(Cue.OPEN)
+                feedback.play(Cue.MENU_OPEN)
                 shell.openLayer(Layer.Context(menu, tracker.bounds()), tracker)
             }
             else -> Unit
@@ -694,7 +742,7 @@ fun Shell(
     }
 
     BackHandler(enabled = shell.layer != null || shell.picker != null || shell.screen.back != null) {
-        feedback.play(Cue.BACK)
+        feedback.play(backCue())
         shell.back()
     }
     // B in the portal only cancels waiting for a PC to wake up; nothing underneath moves meanwhile
@@ -773,7 +821,7 @@ fun Shell(
     val windowHintBar: @Composable () -> Unit = remember(shell, uiScale) { { WindowHintBar(shell, uiScale) } }
     CompositionLocalProvider(
         LocalShell provides shell, LocalFocusTracker provides tracker, LocalGameActions provides actions, LocalDeviceActions provides devices,
-        LocalBackdropHaze provides backdropHaze, LocalBackdropMirror provides backdropMirror, LocalLibrary provides library, LocalImeAvoidance provides imeAvoidance,
+        LocalBackdropHaze provides backdropHaze.takeUnless { tv }, LocalBackdropMirror provides backdropMirror, LocalLibrary provides library, LocalImeAvoidance provides imeAvoidance,
         com.limelight.shell.screens.LocalLinkTests provides linkTests, com.limelight.shell.ui.LocalStatusBarEdges provides statusEdges,
         // Touch: a focused choice or slider row's tap opens its popup at the row (issue #92)
         LocalRowPicker provides { popup -> shell.openPicker(popup, tracker) },
@@ -781,7 +829,7 @@ fun Shell(
         // Touch: a long press on a cover (or any element with a context menu) opens it, as Start does
         LocalContextMenuOpener provides { menu, bounds ->
             if (longPressOpensContext(menu, true, shell.layer != null, shell.launch != null || shell.portal != null || shell.result != null || shell.picker != null)) {
-                feedback.play(Cue.OPEN)
+                feedback.play(Cue.MENU_OPEN)
                 shell.openLayer(Layer.Context(menu, bounds ?: tracker.bounds()), tracker)
             }
         },
@@ -805,7 +853,7 @@ fun Shell(
                 // is the item's (focusEffects: its Options)
                 .secondaryClickOutside {
                     if (shell.layer != null || shell.picker != null) {
-                        feedback.play(Cue.BACK)
+                        feedback.play(backCue())
                         shell.back()
                     }
                 },
@@ -813,9 +861,13 @@ fun Shell(
             // The blur source re-records the whole screen every frame, so it is only active while an overlay
             // is shown (and while it fades out)
             // On in the very frame an overlay appears (its blur would otherwise start empty and clipped)
-            Box(Modifier.fillMaxSize().then(if (blurSource || screenGlass || shell.result != null) Modifier.hazeSource(haze) else Modifier)) {
-                Box(Modifier.fillMaxSize().hazeSource(backdropHaze).backdropMirrorSource(backdropMirror)) {
-                    ShellBackdrop(shell, appearance, colors, heroShown = shell.screen == Screen.Home, animate = shell.launch == null && shell.portal == null)
+            // A TV has no blur (backdropBlur draws its tint there), so it records no blur source either
+            Box(Modifier.fillMaxSize().then(if (!tv && (blurSource || screenGlass || shell.result != null)) Modifier.hazeSource(haze) else Modifier)) {
+                // The intro's shockwave warps the animated background while it runs (ui/Shockwave.kt)
+                Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(backdropHaze)).backdropMirrorSource(backdropMirror).then(with(com.limelight.shell.ui.Shockwave) { Modifier.shockwave() })) {
+                    // The intro on a TV stands on the still background: the first profile, which brings the TV look, is made after it
+                    val backdropLook = if (tv && shell.screen is Screen.Boot) appearance.copy(background = com.limelight.shell.settings.BackgroundKind.STILL) else appearance
+                    ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home, animate = shell.launch == null && shell.portal == null)
                 }
                 AnimatedContent(
                     shell.screen,
@@ -836,6 +888,7 @@ fun Shell(
                             onSkip = pcs.filter { it.paired }.let { paired ->
                                 if (paired.isEmpty()) null else {
                                     {
+                                        tutorialStore.markSeen()
                                         profileStore.create(res.getString(R.string.shell_default_profile_name), AVATARS.indexOfFirst { it.name == "Player" }.coerceAtLeast(0)) // l10n-ignore
                                         devices.connect(paired.firstOrNull { it.online } ?: paired.first())
                                     }
@@ -854,16 +907,22 @@ fun Shell(
                                 shell.navigate(
                                     when {
                                         screen.back !is Screen.Boot -> screen.back ?: Screen.Start
-                                        pcs.none { it.paired } -> Screen.PairPc(back = Screen.Start)
-                                        else -> Screen.Start
+                                        else -> Screen.Tutorial(back = null, replay = false)
                                     }
                                 )
                             }
                         }
+                        is Screen.Tutorial -> com.limelight.shell.screens.TutorialScreen(screen, keys) {
+                            tutorialStore.markSeen()
+                            shell.navigate(if (screen.replay) screen.back ?: Screen.Settings else if (pcs.any { it.paired }) Screen.Start else Screen.PairPc(back = Screen.Start))
+                        }
                         is Screen.PairPc -> PairPcScreen(screen, pcs, startup.defaultPc)
+                        is Screen.PairPs -> com.limelight.shell.ps.PsPairScreen(screen)
+                        Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance)
                         is Screen.Artwork -> ArtworkScreen(screen)
                         is Screen.GameSettings -> GameSettingsScreen(screen, profileStore, appearance)
                         Screen.DebugInfo -> DebugInfoScreen()
+                        Screen.PhoneKey -> com.limelight.shell.screens.PhoneKeyScreen { shell.back() }
                         Screen.OscPreview -> OscPreviewScreen()
                         is Screen.Pin -> PinScreen(
                             screen, repo, setup,
@@ -881,17 +940,22 @@ fun Shell(
                     // The back button (no controller in use) does what B does: the same back dispatch, so a screen's own handler wins as for B
                     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                     val goBack = remember(backDispatcher) { { backDispatcher?.onBackPressed(); Unit } }
-                    // The game overview's screenshot viewer covers the whole screen, the status bar too
+                    // The game overview's screenshot viewer covers the whole screen, the status bar too; so do the intro film and the tutorial
+                    val immersive = shell.overviewViewer != null || shell.screen is Screen.Boot || shell.screen is Screen.Tutorial
                     val barAlpha by androidx.compose.animation.core.animateFloatAsState(
-                        if (shell.overviewViewer != null) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "statusBarUnderViewer",
+                        if (immersive) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "statusBarUnderViewer",
                     )
                     Box(Modifier.graphicsLayer { alpha = barAlpha }) {
                         StatusBar(
                             nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main }, pcOnline = pc?.online == true,
-                            wifi = wifi, battery = battery, clock = clock, brand = shell.screen != Screen.Start,
-                            // The game overview goes back with the same button (its own back handler closes it), the dashboard has none
+                            wifi = wifi, battery = battery, clock = clock,
+                            // The game overview goes back with the same button (its own back handler closes it)
                             onBack = goBack.takeIf { shell.screen.back != null || shell.overviewGame != null },
+                            cell = signal.cell,
                         )
+                        // Under the bar, over the start screen only (its PC and PlayStation tabs; owner, 2026-11-27): it names a
+                        // network problem and is gone while there is none
+                        if (shell.screen == Screen.Start) com.limelight.shell.ui.SignalPill(signal)
                     }
                 }
             }
@@ -901,7 +965,7 @@ fun Shell(
                 // While a touch drag moves the side menu, the scrim follows its progress (also as it leaves after a drag closed it)
                 val sideProgress: (() -> Float)? = if (sideDrag.engaged && (shell.layer == Layer.Side || shell.layer == null)) ({ sideDrag.progress }) else null
                 Scrim(shell.layer != null, light = shell.layer is Layer.Context, haze, progress = sideProgress) {
-                    feedback.play(Cue.BACK)
+                    feedback.play(if (shell.layer is Layer.Context) Cue.MENU_CLOSE else Cue.BACK)
                     shell.closeLayer()
                 }
                 val context = shell.layer as? Layer.Context
@@ -921,13 +985,14 @@ fun Shell(
                 ) { first ->
                     val hiddenCount = (library as? Library.Ready)?.hiddenCount ?: 0
                     val hiddenRow = hiddenCount > 0 || showHidden
-                    val rowKeys = remember(hiddenRow) {
-                        listOf("theme", "material-you", "background", "sounds", "haptics", "settings") +
+                    val rowKeys = remember(hiddenRow, tv) {
+                        // A TV has no look rows here: its look is fixed but for the palette (docs/gui/PERFORMANCE.md)
+                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds", "haptics", "settings") +
                             if (hiddenRow) listOf("show-hidden") else emptyList()
                     }
                     val navigation = rememberFocusedListNavigation(rowKeys, allowUpExit = false)
                     SideMenuScroll(navigation) {
-                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first)) { shell.navigate(Screen.Settings) }
+                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first), tv) { shell.navigate(Screen.Settings) }
                         if (hiddenRow) {
                             SettingRow(
                                 Symbols.VISIBILITY, res.getString(R.string.shell_side_show_hidden), RowValue.Toggle(showHidden) { repo.setShowHidden(it) },
@@ -971,8 +1036,10 @@ fun Shell(
                 }
             }
 
+            // Not over the intro and the tutorial: they own the whole window
             val artworkProgress = artwork.progress.value
-            ArtworkProgressBar(artworkProgress ?: metadata.progress.value,
+            val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial
+            ArtworkProgressBar((artworkProgress ?: metadata.progress.value).takeUnless { fullWindow },
                 label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata))
             ShellHints(shell, library, pcs, tracker, keys, uiScale)
             val launch = shell.launch
@@ -984,7 +1051,8 @@ fun Shell(
             LaunchOverlay(
                 launch?.let { LaunchCard(it.id, it.app.name, launchLine.value ?: StreamLoader.greeting(res, it.pc.name),
                     appArt(it.pc, it.app, it.image), it.background, launchLogo, launchParameters) },
-                appearance.reducedMotion,
+                // A TV shows the calm launch scene in place of the hyperspace tunnel (as StreamLoader does)
+                appearance.reducedMotion || tv,
                 instantExit = launchExitInstant.value,
                 onCancel = ::cancelLaunch,
             )
@@ -1009,19 +1077,24 @@ private fun SideMenuRows(
     update: ((Appearance) -> Appearance) -> Unit,
     navigation: FocusedListNavigation<String>,
     firstModifier: Modifier,
+    tv: Boolean,
     openSettings: () -> Unit,
 ) {
     val res = textResources()
     val themeDark = stringResource(R.string.shell_side_theme_dark)
     val themeLight = stringResource(R.string.shell_side_theme_light)
-    SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(if (appearance.dark) themeDark else themeLight, { update { it.copy(dark = !it.dark) } },
-        options = listOf(themeDark, themeLight), selected = if (appearance.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
-        firstModifier.focusedListRow(navigation, "theme"), compact = true)
-    SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
-    SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
-        options = BackgroundKind.entries.map { it.label(res) }, selected = appearance.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
-        Modifier.focusedListRow(navigation, "background"), compact = true)
-    SettingRow(Symbols.MUSIC_NOTE, stringResource(R.string.shell_side_sounds), RowValue.Toggle(appearance.sounds) { on -> update { it.copy(sounds = on) } }, Modifier.focusedListRow(navigation, "sounds"), compact = true)
+    // A TV's look is fixed but for the palette: no theme, Material You or background rows; the first row takes the opening focus
+    if (!tv) {
+        SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(if (appearance.dark) themeDark else themeLight, { update { it.copy(dark = !it.dark) } },
+            options = listOf(themeDark, themeLight), selected = if (appearance.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
+            firstModifier.focusedListRow(navigation, "theme"), compact = true)
+        SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
+        SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
+            options = BackgroundKind.entries.map { it.label(res) }, selected = appearance.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
+            Modifier.focusedListRow(navigation, "background"), compact = true)
+    }
+    SettingRow(Symbols.MUSIC_NOTE, stringResource(R.string.shell_side_sounds), RowValue.Toggle(appearance.sounds) { on -> update { it.copy(sounds = on) } },
+        (if (tv) firstModifier else Modifier).focusedListRow(navigation, "sounds"), compact = true)
     SettingRow(Symbols.HAPTICS, stringResource(R.string.shell_side_haptics), RowValue.Toggle(appearance.haptics) { on -> update { it.copy(haptics = on) } }, Modifier.focusedListRow(navigation, "haptics"), compact = true)
     SettingRow(Symbols.SETTINGS, stringResource(R.string.shell_side_all_settings), RowValue.Action(openSettings), Modifier.focusedListRow(navigation, "settings"), compact = true)
 }
@@ -1182,20 +1255,26 @@ private fun hints(res: Resources, shell: ShellState, adjustable: Boolean, option
                     }
                     shell.overviewGame != null -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
                     else -> listOfNotNull(
-                        // "Game info" is not repeated here: the hint under the focused cover (GameInfoHint) already names it
+                        // "Game info" is not repeated here: the hint under the focused cover (GameInfoHint) already names it. B goes back to
+                        // the start screen's PC and PlayStation tabs (owner, 2026-12-01: shown for every controller)
                         hint(Glyph.A, R.string.shell_hint_start), filterHint?.let { Hint(Glyph.Y, it, tappable = true, icon = Symbols.FILTER) },
-                        hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint,
+                        hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint, hint(Glyph.B, R.string.shell_hint_back),
                     )
                 }
             }
             Screen.Settings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change), optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             Screen.SettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             Screen.Start -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_connect), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
-            is Screen.Boot -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back).takeIf { screen.back != null })
+            is Screen.Boot -> emptyList() // The intro says what to press itself
+            is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
             is Screen.CreateProfile -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPc -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), optionsHint)
+            is Screen.PairPs -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
+            Screen.PsSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.A, R.string.shell_hint_change),
+                optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             is Screen.Pin -> listOf(hint(Glyph.B, R.string.shell_hint_cancel))
             Screen.DebugInfo -> adjust + listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
+            Screen.PhoneKey -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             // Like a stream: nothing over the controls
             Screen.OscPreview -> emptyList()
             is Screen.Artwork -> if (BundledArtwork.kind(screen.app) != null) listOf(hint(Glyph.A, R.string.shell_hint_back), hint(Glyph.B, R.string.shell_hint_back))

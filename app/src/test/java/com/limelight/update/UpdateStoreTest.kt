@@ -67,4 +67,15 @@ class UpdateStoreTest {
         store.debugServer = ""
         assertNull(store.debugServer)
     }
+
+    @Test fun aDamagedCacheIsUnreadableSoTheNextCheckAsksGitHub() {
+        val good = CachedLatest("v1.1.0", candidate).toJson()
+        assertEquals(CachedLatest("v1.1.0", candidate), CachedLatest.fromJson(good))
+        for (broken in listOf(
+            good.replace("\"apkUrl\"", "\"x\""),
+            good.replace("\"apkSize\":123", "\"apkSize\":\"big\""),
+            good.replace("\"v1.1.0\"", "\"latest\""),
+            "[]", "{\"tag\":{}}",
+        )) assertNull(broken, CachedLatest.fromJson(broken))
+    }
 }
