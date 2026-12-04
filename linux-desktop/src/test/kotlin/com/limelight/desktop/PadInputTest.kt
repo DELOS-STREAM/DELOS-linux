@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop
+
+import com.limelight.desktop.input.PadEvent
+import com.limelight.desktop.input.PadInput
+import com.limelight.desktop.input.ShellKeyMap
+import com.limelight.shell.platform.InputDevice
+import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.ui.InputKinds
+import org.junit.Assert.*
+import org.junit.Test
+
+class PadInputTest {
+    private fun keys(out: List<PadInput.Output>) = out.filterIsInstance<PadInput.Output.Key>().map { it.event }
+
+    private fun connected(): PadInput = PadInput().apply { handle(PadEvent.Added(3, 0x045e, 0x0b13, "Xbox Wireless Controller"), 0) }
+
+    @Test fun aConnectedControllerIsAGamepadDevice() {
+        val out = PadInput().handle(PadEvent.Added(3, 0x045e, 0x0b13, "Xbox Wireless Controller"), 0)
+        val device = (out.single() as PadInput.Output.Added).device
+        assertEquals(PadInput.deviceId(3), device.id)
+        assertTrue(device.supportsSource(InputDevice.SOURCE_GAMEPAD))
+        assertFalse(InputKinds.isKeyboard(device))
+    }
+
+    @Test fun buttonsAreAndroidPadKeysFromThePad() {
+        val pad = connected()
+        val down = keys(pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_B, true), 10)).single()
+        val up = keys(pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_B, false), 20)).single()
+        assertEquals(ShellKeys.KEYCODE_BUTTON_B, down.keyCode)
+        assertEquals(KeyEvent.ACTION_DOWN, down.action)
+        assertEquals(KeyEvent.ACTION_UP, up.action)
+        assertEquals(10L, up.downTime)
+        assertTrue(InputKinds.fromPad(down.source))
+        assertTrue(InputKinds.fromPad(keys(pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_DPAD_LEFT, true), 30)).single().source))
+    }
+
+    @Test fun aHeldButtonRepeatsWithAndroidsTiming() {
+        val pad = connected()
+        pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_DPAD_RIGHT, true), 0)
+        assertTrue(pad.tick(PadInput.KEY_REPEAT_TIMEOUT_MS - 1).isEmpty())
+        val first = keys(pad.tick(PadInput.KEY_REPEAT_TIMEOUT_MS)).single()
+        val second = keys(pad.tick(PadInput.KEY_REPEAT_TIMEOUT_MS + PadInput.KEY_REPEAT_DELAY_MS)).single()
+        assertEquals(listOf(1, 2), listOf(first.repeatCount, second.repeatCount))
+        assertEquals(ShellKeys.KEYCODE_DPAD_RIGHT, second.keyCode)
+        pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_DPAD_RIGHT, false), 600)
+        assertTrue(pad.tick(10_000).isEmpty())
+    }
+
+    @Test fun theStickPastHalfIsTheDpadBothWays() {
+        val pad = connected()
+        val left = keys(pad.handle(PadEvent.Stick(3, -20000, 0), 0))
+        assertEquals(listOf(ShellKeys.KEYCODE_DPAD_LEFT to KeyEvent.ACTION_DOWN), left.map { it.keyCode to it.action })
+        assertTrue(keys(pad.handle(PadEvent.Stick(3, -20000, 0), 8)).isEmpty())
+        val right = keys(pad.handle(PadEvent.Stick(3, 20000, 0), 16))
+        assertEquals(listOf(ShellKeys.KEYCODE_DPAD_LEFT to KeyEvent.ACTION_UP, ShellKeys.KEYCODE_DPAD_RIGHT to KeyEvent.ACTION_DOWN),
+            right.map { it.keyCode to it.action })
+        assertEquals(listOf(ShellKeys.KEYCODE_DPAD_RIGHT to KeyEvent.ACTION_UP), keys(pad.handle(PadEvent.Stick(3, 0, 0), 24)).map { it.keyCode to it.action })
+    }
+
+    @Test fun triggersAreL2AndR2() {
+        val pad = connected()
+        assertEquals(listOf(ShellKeys.KEYCODE_BUTTON_R2), keys(pad.handle(PadEvent.Triggers(3, 0, 32767), 0)).map { it.keyCode })
+        assertEquals(listOf(KeyEvent.ACTION_UP), keys(pad.handle(PadEvent.Triggers(3, 0, 0), 8)).map { it.action })
+    }
+
+    @Test fun removingAControllerCancelsItsHeldKey() {
+        val pad = connected()
+        pad.handle(PadEvent.Button(3, ShellKeyMap.SDL_A, true), 0)
+        val out = pad.handle(PadEvent.Removed(3), 5)
+        val cancel = keys(out).single()
+        assertTrue(cancel.isCanceled)
+        assertEquals(KeyEvent.ACTION_UP, cancel.action)
+        assertEquals(PadInput.Output.Removed(PadInput.deviceId(3)), out.last())
+    }
+}

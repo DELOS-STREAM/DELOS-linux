@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.diag.CrashReporter
+import com.limelight.diag.DiagLog
+import com.limelight.profiles.ProfilesManager
+import com.limelight.shell.GlobalKeys
+import com.limelight.shell.Layer
+import com.limelight.shell.Screen
 import com.limelight.shell.ShellLink
 import com.limelight.shell.ShellRoot
 import com.limelight.shell.ShellState
 import com.limelight.shell.StreamResult
-import com.limelight.shell.GlobalKeys
-import com.limelight.shell.Screen
 import com.limelight.shell.data.ArtworkStore
 import com.limelight.shell.data.BoxArtCache
 import com.limelight.shell.data.GameLauncher
@@ -21,62 +33,306 @@ import com.limelight.shell.data.PcSetup
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.BackDispatcher
 import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.InputDevice
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.LocalActivity
 import com.limelight.shell.platform.LocalBackDispatcher
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.LocalShellText
+import com.limelight.shell.platform.MotionEvent
+import com.limelight.shell.platform.OnSharedPreferenceChangeListener
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.settings.AppLanguage
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.settings.StartupStore
+import com.limelight.shell.ui.ControllerGlyphs
+import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Feedback
+import com.limelight.shell.ui.InputKinds
+import com.limelight.shell.ui.TvLook
+import com.limelight.shell.ui.isTvDevice
+import com.limelight.utils.DelosToast
+import com.limelight.utils.ToastKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
+import java.util.Locale
 
 /**
- * DELOS for Linux's window content: the same objects ShellActivity.onCreate makes on Android, and the same ShellRoot.
- * Only the platform around it differs: the XDG folders as the app's [Context], the window's back and key input, and
- * [onStartActivity], which receives what the shell would start as an Android activity (a stream, a browser).
+ * DELOS for Linux's app and its one window: what DelosApplication.onCreate and ShellActivity do on Android, around the same ShellRoot.
+ * Only the platform differs: the XDG folders as the app's [Context], the window's keys and pads ([dispatchKey], fed by
+ * input/LinuxKeyInput), and [Context.startActivity], which reaches [startActivity] here: a stream request starts the stream
+ * ([LinuxStreams]), the shell's own request (a stream's result) comes back to the shell.
  */
-class LinuxShell(dataDir: File, cacheDir: File, language: String, onStartActivity: (com.limelight.shell.platform.Intent) -> Unit) {
-    val text = ShellText(language)
-    val context = Context(dataDir, cacheDir, text).apply { activityStarter = onStartActivity }
-    val feedback = Feedback()
+class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale = Locale.getDefault()) {
+    /** The app's [Context]; its texts follow the app language ([AppLanguage]), which Linux keeps in the app's own preferences. */
+    private class AppContext(dataDir: File, cacheDir: File, text: ShellText) : Context(dataDir, cacheDir, text) {
+        override var resources: ShellText = text
+    }
+
+    private val app = AppContext(dataDir, cacheDir, ShellText("en"))
+    val context: Context get() = app
+
+    /** The window's texts: a new language composes the shell again with them (Android recreates the activity). */
+    private var text by mutableStateOf(app.resources)
+
+    val feedback: Feedback
     val keys = GlobalKeys()
     val back = BackDispatcher()
-    val profiles = ProfileStore(context)
-    val appearance = AppearanceStore(profiles::settings)
-    val repo = PcRepository(context, profiles::settings)
-    val shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else Screen.Start)
-    val metadata = GameMetadataStore(context, profiles::settings)
-    val igdbImages = IgdbImageCache(context)
-    val startup = StartupStore(profiles::settings)
-    val boxArt = BoxArtCache(context) { repo.binder?.uniqueId }
-    val artwork = ArtworkStore(context)
-    val launcher = GameLauncher(context, repo)
-    val setup = PcSetup(context, repo, profiles)
-    val links = MutableStateFlow<ShellLink?>(null)
-    val results = MutableStateFlow<StreamResult?>(null)
+    val profiles: ProfileStore
+    private val appearance: AppearanceStore
+    private val repo: PcRepository
+    val shell: ShellState
+    private val metadata: GameMetadataStore
+    private val igdbImages: IgdbImageCache
+    private val startup: StartupStore
+    private val boxArt: BoxArtCache
+    private val artwork: ArtworkStore
+    private val launcher: GameLauncher
+    private val setup: PcSetup
+    private val links = MutableStateFlow<ShellLink?>(null)
+    private val results = MutableStateFlow<StreamResult?>(null)
+
+    /** Streams the shell starts; the host sets [LinuxStreams.window] once the window exists. */
+    val streams = LinuxStreams(app)
+
+    /** Brings the window to the front (the shell's own request, a stream's result). */
+    var toFront: () -> Unit = {}
+
+    /** The Language row's preference (the current profile's); the app language is the truth, the row mirrors it ([AppLanguage]). */
+    private var languageSettings: SharedPreferences? = null
+    private val languageListener = OnSharedPreferenceChangeListener { prefs, key -> AppLanguage.onPreferenceChanged(app, prefs, key) }
+
+    /** The app language's own preferences: a new choice there gives the window its texts. */
+    private val appLanguage = app.getSharedPreferences(APP_LANGUAGE_FILE, Context.MODE_PRIVATE)
+    private val appLanguageListener = OnSharedPreferenceChangeListener { _, _ -> applyLanguage() }
+
+    /** The game controllers present, so a removed one (no longer readable) is known as one. */
+    private val pads = mutableSetOf<Int>()
+    private val padListener: (Int) -> Unit = { id ->
+        if (isPad(id)) {
+            if (pads.add(id)) feedback.play(Cue.PAD_CONNECT)
+        } else if (InputDevice.getDevice(id) == null && pads.remove(id)) {
+            feedback.play(Cue.PAD_DISCONNECT)
+        }
+    }
+    private val loggedPadKeys = HashSet<Long>()
 
     init {
-        com.limelight.diag.CrashReporter.install(context)
+        // DelosApplication.onCreate
+        DiagLog.init(app)
+        feedback = Feedback()
+        CrashReporter.install(app)
+        AppLanguage.initApplication(app)
+        applyLanguage()
+        appLanguage.registerOnSharedPreferenceChangeListener(appLanguageListener)
+        if (!ProfilesManager.getInstance().load(app)) {
+            DelosToast.show(app, com.limelight.R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR)
+        }
+        app.activityStarter = ::startActivity
+
+        // ShellActivity.onCreate
+        ControllerGlyphs.start(app)
+        TvLook.on = isTvDevice(app)
+        profiles = ProfileStore(app)
+        bindLanguage()
+        appearance = AppearanceStore(profiles::settings)
+        repo = PcRepository(app, profiles::settings)
+        shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else Screen.Start)
+        DelosToast.register(app, show = { message, durationMs, kind -> shell.showToast(message, durationMs = durationMs, kind = kind) })
+        shell.onToast = { kind ->
+            feedback.play(when (kind) {
+                ToastKind.SUCCESS -> Cue.TOAST_SUCCESS
+                ToastKind.WARNING -> Cue.TOAST_WARNING
+                ToastKind.ERROR -> Cue.ERROR
+                ToastKind.INFO, ToastKind.ACTION -> Cue.TOAST_INFO
+            })
+        }
+        metadata = GameMetadataStore(app, profiles::settings)
+        igdbImages = IgdbImageCache(app)
+        startup = StartupStore(profiles::settings)
         profiles.onSettingsChanged {
             appearance.reload()
+            bindLanguage()
             startup.reload()
             metadata.reloadFilters()
             repo.profileChanged()
         }
         repo.bind()
+        boxArt = BoxArtCache(app) { repo.binder?.uniqueId }
+        artwork = ArtworkStore(app)
+        launcher = GameLauncher(app, repo)
+        setup = PcSetup(app, repo, profiles)
+    }
+
+    /** What Context.startActivity asks for, routed by the Android activity it names. */
+    private fun startActivity(intent: Intent) {
+        when (intent.className) {
+            STREAM_ACTIVITY -> streams.start(intent)
+            SHELL_ACTIVITY -> onNewIntent(intent)
+            else -> DiagLog.w("Shell", "DELOS for Linux has no ${intent.className ?: intent.action}") // l10n-ignore
+        }
+    }
+
+    /** ShellActivity.onNewIntent: a link or a stream's result for the shell, which comes to the front. */
+    private fun onNewIntent(intent: Intent) {
+        ShellLink.from(app, intent)?.let { links.value = it }
+        StreamResult.take(intent)?.let { results.value = it }
+        toFront()
+    }
+
+    /** The texts of the app language ([AppLanguage.selected]), or of the system's language when it follows the system. */
+    private fun applyLanguage() {
+        val choice = AppLanguage.selected(app)
+        val language = if (choice == AppLanguage.SYSTEM) AppLanguage.effectiveTag(listOf(systemLocale.toLanguageTag())) else choice
+        if (language == app.resources.language) return
+        app.resources = ShellText(language)
+        text = app.resources
+    }
+
+    /** Follows the current profile's settings for the Language row: it shows the app language, and choosing there sets it. */
+    private fun bindLanguage() {
+        languageSettings?.unregisterOnSharedPreferenceChangeListener(languageListener)
+        val settings = profiles.settings()
+        languageSettings = settings
+        AppLanguage.mirror(app, settings)
+        settings.registerOnSharedPreferenceChangeListener(languageListener)
+    }
+
+    /**
+     * ShellActivity.dispatchKeyEvent for a key or pad button of the window: it tells the input kind what was used, a keyboard's keys
+     * act as the pad's buttons ([GlobalKeys.keyboardButton]) except while a button is being recorded, and the global buttons
+     * ([GlobalKeys]) come first. Returns the event the window's focus gets, or null when the global keys took it. [typing] says a
+     * text field has the focus.
+     */
+    fun dispatchKey(event: KeyEvent, typing: Boolean): KeyEvent? {
+        ControllerGlyphs.key(event)
+        // Any key shows the fullscreen viewer's overlay again, before a global shortcut may consume it
+        shell.overviewViewerInput?.invoke()
+        // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them
+        if (keys.capture != null && !keys.captureMapped) return if (keys.dispatch(event)) null else event
+        val shellEvent = when {
+            InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
+            InputKinds.isKeyboard(InputDevice.getDevice(event.deviceId)) -> keyboardAsPad(event, typing)
+            else -> event
+        }
+        return if (keys.dispatch(shellEvent)) null else shellEvent
+    }
+
+    /** A touch, a click or a pointer move reached the window ([touch]: a press, else a move or the wheel). */
+    fun pointer(event: MotionEvent, touch: Boolean) {
+        if (touch) ControllerGlyphs.touch(event) else ControllerGlyphs.motion(event)
+        shell.overviewViewerInput?.invoke()
+    }
+
+    /** A pad's stick moved (for the input kind). */
+    fun padMotion(event: MotionEvent) {
+        ControllerGlyphs.motion(event)
+        shell.overviewViewerInput?.invoke()
+    }
+
+    /** A hardware keyboard's key as the pad button it stands for ([GlobalKeys.keyboardButton]); any other event as it is. */
+    private fun keyboardAsPad(event: KeyEvent, typing: Boolean): KeyEvent {
+        // In the filter, Return applies (FilterChip's own Return handler) where A toggles a chip: it must reach Compose as Return
+        if (shell.layer == Layer.Filters && (event.keyCode == ShellKeys.KEYCODE_ENTER || event.keyCode == ShellKeys.KEYCODE_NUMPAD_ENTER)) return event
+        val modified = event.isCtrlPressed || event.isAltPressed || event.metaState and META_META_ON != 0
+        val button = GlobalKeys.keyboardButton(event.keyCode, typing, modified) ?: return event
+        return KeyEvent(event.downTime, event.eventTime, event.action, button, event.repeatCount, 0, event.deviceId, event.scanCode, event.flags, event.source)
+    }
+
+    /** A pad key the shell has no use for goes to the diagnostic log once per pad and key, with the pad's ids. */
+    private fun logUnknownPadKey(event: KeyEvent) {
+        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode in SHELL_PAD_KEYS) return
+        if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or event.keyCode.toLong())) return
+        val device = InputDevice.getDevice(event.deviceId)
+        DiagLog.i("Shell", "Pad key ${KeyEvent.keyCodeToString(event.keyCode)} scan ${event.scanCode} from " + // l10n-ignore
+            "${device?.name} (${device?.vendorId?.let { "%04x".format(it) }}:${device?.productId?.let { "%04x".format(it) }})") // l10n-ignore
+    }
+
+    /** A real game controller: its gamepad part, not a virtual one. */
+    private fun isPad(id: Int): Boolean {
+        val device = InputDevice.getDevice(id) ?: return false
+        return !device.isVirtual && device.supportsSource(InputDevice.SOURCE_GAMEPAD)
+    }
+
+    /** ShellActivity.onResume: the window shows. */
+    private fun onResume() {
+        feedback.reroute()
+        feedback.holdOutput(true)
+        // Controllers that came or went while the window was away (in a stream) are taken as they are now, silently
+        pads.clear()
+        InputDevice.getDeviceIds().filterTo(pads, ::isPad)
+        InputDevice.addListener(padListener)
+        languageSettings?.let { AppLanguage.mirror(app, it) }
+        profiles.streamProfiles.resume()
+    }
+
+    /** ShellActivity.onStop: the window is hidden (minimised, a stream in front). */
+    private fun onStop() {
+        feedback.stopIntro()
+        feedback.holdOutput(false)
+        InputDevice.removeListener(padListener)
+    }
+
+    /** ShellActivity.onDestroy: the window closes. */
+    fun close() {
+        appLanguage.unregisterOnSharedPreferenceChangeListener(appLanguageListener)
+        languageSettings?.unregisterOnSharedPreferenceChangeListener(languageListener)
+        profiles.streamProfiles.close()
+        repo.unbind()
+        feedback.release()
+        DelosToast.unregister(app)
     }
 
     @Composable
     fun Content() {
-        DisposableEffect(Unit) { onDispose { feedback.release() } }
-        CompositionLocalProvider(
-            LocalContext provides context, LocalActivity provides context, LocalShellText provides text,
-            LocalBackDispatcher provides back, LocalConfiguration provides remember { text.configuration },
-        ) {
-            ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> onResume()
+                    Lifecycle.Event.ON_STOP -> onStop()
+                    else -> Unit
+                }
+            }
+            lifecycle.addObserver(repo)
+            lifecycle.addObserver(observer)
+            onDispose {
+                lifecycle.removeObserver(observer)
+                lifecycle.removeObserver(repo)
+            }
         }
+        val shown = text
+        key(shown) {
+            CompositionLocalProvider(
+                LocalContext provides app, LocalActivity provides app, LocalShellText provides shown,
+                LocalBackDispatcher provides back, LocalConfiguration provides shown.configuration,
+            ) {
+                Box(Modifier.arrowFocus()) {
+                    ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
+        const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
+        private const val APP_LANGUAGE_FILE = "app_language"
+
+        /** Android's KeyEvent.META_META_ON (the platform KeyEvent names only Ctrl, Alt and Shift). */
+        const val META_META_ON = 0x10000
+
+        /** The pad keys the shell uses: any other key a pad sends is logged once. */
+        private val SHELL_PAD_KEYS = setOf(
+            ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y,
+            ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
+            ShellKeys.KEYCODE_BUTTON_THUMBL, ShellKeys.KEYCODE_BUTTON_THUMBR, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_SELECT,
+            ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
+            ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
+        )
     }
 }

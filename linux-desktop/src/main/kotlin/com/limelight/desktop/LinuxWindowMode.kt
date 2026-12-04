@@ -2,7 +2,6 @@
 package com.limelight.desktop
 
 import androidx.compose.ui.awt.ComposeWindow
-import androidx.compose.ui.window.WindowPlacement
 import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.event.ComponentAdapter
@@ -106,11 +105,31 @@ class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Bool
         window.requestFocus()
     }
 
+    /** The window's bounds before it filled the screen, to go back to. */
+    private var windowedBounds: java.awt.Rectangle? = null
+
+    /**
+     * Without an X11 window manager to ask (macOS, a Wayland-native toolkit), full screen is the undecorated window covering its
+     * screen: AWT's own full-screen placement left this transparent window at its old size inside a black full-screen space, so the
+     * shell did not fill the screen.
+     */
+    private fun fillScreen(enabled: Boolean) {
+        if (enabled) {
+            val screen = window.graphicsConfiguration.bounds
+            if (window.bounds == screen) return
+            if (windowedBounds == null) windowedBounds = window.bounds
+            window.bounds = screen
+        } else {
+            windowedBounds?.let { window.bounds = it }
+            windowedBounds = null
+        }
+    }
+
     private fun applyWhenMapped() {
         if (window.isShowing && window.extendedState and Frame.ICONIFIED == 0) {
             val sent = runCatching {
                 if (usesX11) X11Fullscreen.request(window, requestedFullscreen) else {
-                    window.placement = if (requestedFullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+                    fillScreen(requestedFullscreen)
                     true
                 }
             }.onFailure {

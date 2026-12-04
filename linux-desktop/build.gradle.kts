@@ -80,6 +80,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.code.gson:gson:2.15.0")
     implementation("xmlpull:xmlpull:1.1.3.1")
+    // The XmlPull parser Android ships in the platform (kXML 2), which NvHTTP and PairingManager read host replies with.
+    implementation("net.sf.kxml:kxml2:2.3.0")
     implementation("org.json:json:20250517")
     implementation("com.google.zxing:core:3.5.4")
     // Desktop window-manager requests only; reuse the pinned, cached JNA binding.

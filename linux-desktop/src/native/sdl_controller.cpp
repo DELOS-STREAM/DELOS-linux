@@ -10,17 +10,20 @@
 #include <cstdlib>
 #include <mutex>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace {
 std::vector<SDL_GameController*> controllers;
-std::unordered_map<SDL_JoystickID, Uint8> axisState;
-std::unordered_map<SDL_JoystickID, std::chrono::steady_clock::time_point> axisRepeatAt;
+// What nativePoll hands to Kotlin: records of four ints (kind, SDL instance id, two values), in event order.
+std::vector<jint> pendingEvents;
+constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
+constexpr jint EVENT_STICK = 2;    // left stick x, y (SDL range, y down)
+constexpr jint EVENT_TRIGGERS = 3; // left, right trigger (0..32767)
+constexpr jint EVENT_ADDED = 4;    // USB vendor, product
+constexpr jint EVENT_REMOVED = 5;
 bool streamForwarding = false;
 std::mutex sdlMutex;
 bool previousControllerStateValid = false;
-bool exitChordDown = false;
 SDL_JoystickID registeredControllerInstance = -1;
 SDL_JoystickID lastArrivalAttemptInstance = -1;
 std::string streamSessionId = "unassigned";
@@ -55,6 +58,10 @@ struct ControllerState {
 };
 ControllerState previousControllerState{};
 
+void pushEvent(jint kind, SDL_JoystickID instance, jint first, jint second) {
+    pendingEvents.insert(pendingEvents.end(), {kind, static_cast<jint>(instance), first, second});
+}
+
 void openControllers() {
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
         if (!SDL_IsGameController(i)) continue;
@@ -63,59 +70,11 @@ void openControllers() {
             return SDL_GameControllerGetAttached(c) && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)) == instance;
         });
         if (!alreadyOpen) {
-            if (SDL_GameController* controller = SDL_GameControllerOpen(i)) controllers.push_back(controller);
+            if (SDL_GameController* controller = SDL_GameControllerOpen(i)) {
+                controllers.push_back(controller);
+                pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
+            }
         }
-    }
-}
-
-int actionForButton(Uint8 button) {
-    switch (button) {
-        case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return 1;
-        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return 2;
-        case SDL_CONTROLLER_BUTTON_DPAD_UP: return 3;
-        case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return 4;
-        case SDL_CONTROLLER_BUTTON_A: return 5;
-        case SDL_CONTROLLER_BUTTON_B: return 6;
-        case SDL_CONTROLLER_BUTTON_X: return 7;
-        case SDL_CONTROLLER_BUTTON_Y: return 8;
-        case SDL_CONTROLLER_BUTTON_START: return 9;
-        default: return 0;
-    }
-}
-
-int navigationActionForAxis(Uint8 axis, int value) {
-    if (axis == SDL_CONTROLLER_AXIS_LEFTX) {
-        if (value < -16000) return 1;
-        if (value > 16000) return 2;
-    } else if (axis == SDL_CONTROLLER_AXIS_LEFTY) {
-        if (value < -16000) return 3;
-        if (value > 16000) return 4;
-    }
-    return 0;
-}
-
-void appendAxisNavigation(SDL_JoystickID instance, SDL_GameControllerAxis axis, int value, std::vector<jint>& actions) {
-    const bool horizontal = axis == SDL_CONTROLLER_AXIS_LEFTX;
-    const Uint8 negative = horizontal ? 1 : 4;
-    const Uint8 positive = horizontal ? 2 : 8;
-    Uint8& state = axisState[instance];
-    const Uint8 previous = state;
-    const int direction = navigationActionForAxis(static_cast<Uint8>(axis), value);
-    const auto now = std::chrono::steady_clock::now();
-    int action = 0;
-    if (direction == (horizontal ? 1 : 3)) {
-        state = static_cast<Uint8>((state & ~positive) | negative);
-        if (!(previous & negative) || now >= axisRepeatAt[instance]) action = direction;
-    } else if (direction == (horizontal ? 2 : 4)) {
-        state = static_cast<Uint8>((state & ~negative) | positive);
-        if (!(previous & positive) || now >= axisRepeatAt[instance]) action = direction;
-    } else if (std::abs(value) < 9000) {
-        state = static_cast<Uint8>(state & ~(negative | positive));
-        if (state == 0) axisRepeatAt.erase(instance);
-    }
-    if (action != 0) {
-        actions.push_back(action);
-        axisRepeatAt[instance] = now + std::chrono::milliseconds(previous == 0 ? 360 : 125);
     }
 }
 
@@ -310,7 +269,6 @@ extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     openControllers();
-    std::vector<jint> actions;
     SDL_Event event;
     SDL_PumpEvents();
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_CONTROLLERAXISMOTION, SDL_CONTROLLERDEVICEREMAPPED) > 0) {
@@ -328,32 +286,25 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
                         registeredControllerInstance = -1;
                     }
                     SDL_GameControllerClose(controller);
-                    axisState.erase(event.cdevice.which);
-                    axisRepeatAt.erase(event.cdevice.which);
+                    pushEvent(EVENT_REMOVED, event.cdevice.which, 0, 0);
                     it = controllers.erase(it);
                 } else ++it;
             }
-        } else if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-            const int action = actionForButton(event.cbutton.button);
-            if (action != 0) actions.push_back(action);
+        } else if (event.type == SDL_CONTROLLERBUTTONDOWN || event.type == SDL_CONTROLLERBUTTONUP) {
+            pushEvent(EVENT_BUTTON, event.cbutton.which, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
         }
     }
     // SDL emits axis-motion events only when the value changes. Sample the
-    // controller state every poll so held sticks repeat predictably through
-    // long host lists even after SDL stops generating motion events.
+    // controller state every poll so a held stick keeps repeating (the
+    // repeat itself is timed on the Kotlin side).
     for (SDL_GameController* controller : controllers) {
         if (!SDL_GameControllerGetAttached(controller)) continue;
         const SDL_JoystickID instance = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
-        appendAxisNavigation(instance, SDL_CONTROLLER_AXIS_LEFTX,
-            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX), actions);
-        appendAxisNavigation(instance, SDL_CONTROLLER_AXIS_LEFTY,
-            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY), actions);
+        pushEvent(EVENT_STICK, instance, SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX),
+            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY));
+        pushEvent(EVENT_TRIGGERS, instance, SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
+            SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
     }
-    const bool chord = !controllers.empty() && SDL_GameControllerGetAttached(controllers.front()) &&
-        SDL_GameControllerGetButton(controllers.front(), SDL_CONTROLLER_BUTTON_BACK) &&
-        SDL_GameControllerGetButton(controllers.front(), SDL_CONTROLLER_BUTTON_START);
-    if (chord && !exitChordDown) actions.push_back(10); // Select + Start exits; either button alone remains game input.
-    exitChordDown = chord;
 
     if (streamForwarding) {
         announcePrimaryControllerIfNeeded();
@@ -366,9 +317,21 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
         }
         logControllerDiagnosticsIfDue();
     }
-    jintArray result = env->NewIntArray(static_cast<jsize>(actions.size()));
-    if (result && !actions.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(actions.size()), actions.data());
+    jintArray result = env->NewIntArray(static_cast<jsize>(pendingEvents.size()));
+    if (result && !pendingEvents.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(pendingEvents.size()), pendingEvents.data());
+    pendingEvents.clear();
     return result;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeControllerName(JNIEnv* env, jobject, jint instance) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (SDL_GameController* controller : controllers) {
+        if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) != instance) continue;
+        const char* name = SDL_GameControllerName(controller);
+        return env->NewStringUTF(name != nullptr ? name : "");
+    }
+    return env->NewStringUTF("");
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -454,11 +417,9 @@ Java_com_limelight_desktop_input_SdlController_nativeClose(JNIEnv*, jobject) {
     }
     streamForwarding = false;
     previousControllerStateValid = false;
-    exitChordDown = false;
     for (SDL_GameController* controller : controllers) SDL_GameControllerClose(controller);
     controllers.clear();
-    axisState.clear();
-    axisRepeatAt.clear();
+    pendingEvents.clear();
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
 }
 
@@ -473,9 +434,6 @@ Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, j
         static_cast<jint>(sampleButtons),
         normalizeTrigger(32767), normalizeTrigger(-32768),
         normalizeStick(-32768), normalizeStick(-32768, true), moonlightControllerType(SDL_CONTROLLER_TYPE_XBOXONE), 0x0001,
-        navigationActionForAxis(SDL_CONTROLLER_AXIS_LEFTX, 20000),
-        navigationActionForAxis(SDL_CONTROLLER_AXIS_LEFTY, -20000),
-        navigationActionForAxis(SDL_CONTROLLER_AXIS_LEFTX, 0),
     };
     jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);

@@ -1,19 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import com.limelight.desktop.nativeapi.NativeLibraryBundle
 import java.nio.file.Files
 import java.nio.file.Path
 
-enum class ControllerAction { LEFT, RIGHT, UP, DOWN, ACCEPT, BACK, SECONDARY, MENU, EXIT_STREAM }
+/** What SDL reported of the game controllers since the last poll ([SdlController.poll]); [instance] is SDL's joystick instance id. */
+sealed interface PadEvent {
+    val instance: Int
+
+    /** A button ([ShellKeyMap.SDL_A] ...) went down or up. */
+    data class Button(override val instance: Int, val button: Int, val down: Boolean) : PadEvent
+
+    /** The left stick's position, sampled every poll (SDL's range, y grows downwards). */
+    data class Stick(override val instance: Int, val x: Int, val y: Int) : PadEvent
+
+    /** The triggers' positions, sampled every poll (0 to 32767). */
+    data class Triggers(override val instance: Int, val left: Int, val right: Int) : PadEvent
+
+    /** A controller appeared, with its USB ids and SDL's name for it. */
+    data class Added(override val instance: Int, val vendor: Int, val product: Int, val name: String) : PadEvent
+
+    data class Removed(override val instance: Int) : PadEvent
+}
 
 /** Optional SDL2 game-controller adapter. It uses SDL's standardized Xbox mapping and owns no UI/platform code. */
 object SdlController {
-    private val mutableActions = MutableSharedFlow<ControllerAction>(extraBufferCapacity = 32)
-    val actions = mutableActions.asSharedFlow()
     @Volatile private var initialized = false
     @Volatile private var libraryLoaded = false
 
@@ -32,34 +44,30 @@ object SdlController {
         return runCatching { nativeInit() }.getOrDefault(false).also { initialized = it }
     }
 
-    suspend fun pollUntilCancelled() {
-        if (!initialized) return
-        try {
-            while (true) {
-                pollOnce().forEach { mutableActions.emit(it) }
-                delay(12)
-            }
-        } finally {
-            close()
-        }
-    }
-
-    fun pollOnce(): List<ControllerAction> {
+    /** Everything SDL reported since the last call, in order. */
+    fun poll(): List<PadEvent> {
         if (!initialized) return emptyList()
-        return localActions(nativePoll())
+        return decode(nativePoll(), ::nativeControllerName)
     }
 
-    /** A D-pad event and sampled stick can report the same direction in one poll. Coalesce only that poll,
-     * preserving deliberate rapid presses and the native held-stick repeat timing across polls. */
-    internal fun localActions(codes: IntArray): List<ControllerAction> {
-        val actions = ArrayList<ControllerAction>()
-        for (code in codes) mapAction(code)?.let { action ->
-            if (code !in 1..4 || action !in actions) actions += action
+    /** The native poll's records (four ints each: kind, instance, two values) as events; [name] is SDL's name of a controller. */
+    internal fun decode(records: IntArray, name: (Int) -> String): List<PadEvent> {
+        val events = ArrayList<PadEvent>(records.size / 4)
+        var i = 0
+        while (i + 3 < records.size) {
+            val instance = records[i + 1]
+            val first = records[i + 2]
+            val second = records[i + 3]
+            when (records[i]) {
+                1 -> events += PadEvent.Button(instance, first, second != 0)
+                2 -> events += PadEvent.Stick(instance, first, second)
+                3 -> events += PadEvent.Triggers(instance, first, second)
+                4 -> events += PadEvent.Added(instance, first, second, name(instance))
+                5 -> events += PadEvent.Removed(instance)
+            }
+            i += 4
         }
-        if (System.getenv("DELOS_TRACE_FOCUS") == "1" && actions.isNotEmpty()) {
-            System.err.println("[DELOS input] poll codes=${codes.joinToString(",")} actions=${actions.joinToString(",")}")
-        }
-        return actions
+        return events
     }
 
     fun close() {
@@ -83,26 +91,6 @@ object SdlController {
         check(libraryLoaded) { "The bundled/native SDL controller bridge could not be loaded" }
         return nativeMappingSmoke()
     }
-
-    internal fun mapAction(code: Int): ControllerAction? = when (code) {
-        1 -> ControllerAction.LEFT
-        2 -> ControllerAction.RIGHT
-        3 -> ControllerAction.UP
-        4 -> ControllerAction.DOWN
-        5 -> ControllerAction.ACCEPT
-        6 -> ControllerAction.BACK
-        7 -> ControllerAction.SECONDARY
-        8, 9 -> ControllerAction.MENU
-        10 -> ControllerAction.EXIT_STREAM
-        else -> null
-    }
-
-    /**
-     * Gameplay buttons belong to the remote game while streaming; only the explicit exit chord is DELOS's, and only in
-     * an in-process stream. In a Moonlight worker stream every button, the chord too, belongs to the worker.
-     */
-    internal fun shouldHandleLocalActionWhileStreaming(action: ControllerAction, workerStreaming: Boolean): Boolean =
-        !workerStreaming && action == ControllerAction.EXIT_STREAM
 
     private fun loadNativeLibrary(bundledOnly: Boolean = false): Boolean {
         if (bundledOnly) {
@@ -133,6 +121,7 @@ object SdlController {
 
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
+    private external fun nativeControllerName(instance: Int): String
     private external fun nativeRumble(low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeRumbleTriggers(left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
