@@ -16,6 +16,11 @@
 namespace {
 // What nativePoll hands to Kotlin: records of four ints (kind, SDL instance id, two values), in event order.
 std::vector<jint> pendingEvents;
+// What nativePollMotion hands to Kotlin: records of six floats (SDL instance id, LI_MOTION_TYPE_*, x, y, z in the host's units, SDL
+// timestamp in ms) for the shared GyroSmoother (Kotlin), in event order.
+std::vector<jfloat> pendingMotion;
+// Settings: "Gamepad motion sensors" (PreferenceConfiguration.gamepadMotionSensors): announce and forward a pad's sensors
+bool gamepadMotion = true;
 constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
 constexpr jint EVENT_STICK = 2;    // left stick x, y (SDL range, y down)
 constexpr jint EVENT_TRIGGERS = 3; // left, right trigger (0..32767)
@@ -100,6 +105,11 @@ struct Pad {
     bool mouseXDown = false;
     int mousePixelMultiplier = 1;
     std::chrono::steady_clock::time_point mouseReportAt{};
+    // The host's motion requests for this pad's number (handleSetMotionEventState; 0: off) and when each sensor last reported
+    int accelRateHz = 0;
+    int gyroRateHz = 0;
+    Uint32 accelSentAt = 0;
+    Uint32 gyroSentAt = 0;
 };
 std::vector<Pad> pads;
 
@@ -425,6 +435,10 @@ void announce(Pad& pad) {
     pad.lastArrivalAttemptAt = now;
     SDL_GameController* controller = pad.controller;
     uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL)) capabilities |= LI_CCAP_ACCEL;
+    if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
+#endif
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
@@ -534,6 +548,32 @@ void closeController(SDL_JoystickID which) {
     }
 }
 
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+/**
+ * A pad's gyroscope or accelerometer reading while the host wants it: at most at the host's rate, converted to the host's units (the
+ * gyroscope from rad/s to deg/s, the accelerometer in m/s² as it is; SDL's axes are the host's), queued for the shared GyroSmoother.
+ */
+void queueMotion(const SDL_ControllerSensorEvent& sensor) {
+    if (!streamForwarding || streamHeld || !gamepadMotion) return;
+    for (Pad& pad : pads) {
+        if (pad.instance != sensor.which || !pad.announced) continue;
+        const bool gyro = sensor.sensor == SDL_SENSOR_GYRO;
+        if (!gyro && sensor.sensor != SDL_SENSOR_ACCEL) return;
+        const int rate = gyro ? pad.gyroRateHz : pad.accelRateHz;
+        if (rate <= 0) return;
+        Uint32& sentAt = gyro ? pad.gyroSentAt : pad.accelSentAt;
+        if (sentAt != 0 && sensor.timestamp - sentAt < static_cast<Uint32>(1000 / rate)) return;
+        sentAt = sensor.timestamp;
+        const float scale = gyro ? 57.2957795f : 1.0f;
+        // The time as a float stays exact in its low 24 bits (4.6 hours); the wrap restarts the smoother once, as a gap does
+        pendingMotion.insert(pendingMotion.end(), {static_cast<jfloat>(pad.instance),
+            static_cast<jfloat>(gyro ? LI_MOTION_TYPE_GYRO : LI_MOTION_TYPE_ACCEL),
+            sensor.data[0] * scale, sensor.data[1] * scale, sensor.data[2] * scale, static_cast<jfloat>(sensor.timestamp & 0xFFFFFF)});
+        return;
+    }
+}
+#endif
+
 void recordJoystick(const SDL_Event& event, SDL_JoystickID which, int index, int value) {
     if (joystickRecordsLeft <= 0) return;
     --joystickRecordsLeft;
@@ -554,6 +594,9 @@ void drainPadEvents() {
                 pushEvent(EVENT_BUTTON, event.cbutton.which, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
                 break;
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+            case SDL_CONTROLLERSENSORUPDATE: queueMotion(event.csensor); break;
+#endif
             case SDL_JOYBUTTONDOWN:
             case SDL_JOYBUTTONUP: recordJoystick(event, event.jbutton.which, event.jbutton.button, event.jbutton.state); break;
             default: break; // axes are read as state every poll; the rest has no use here
@@ -669,6 +712,12 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         if (pad.mouseEmulation && !shouldForward) releaseEmulatedMouse(pad);
         pad.mouseEmulation = false;
         pad.emulatingSpecial = false;
+        pad.accelRateHz = pad.gyroRateHz = 0;
+        pad.accelSentAt = pad.gyroSentAt = 0;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_ACCEL, SDL_FALSE);
+        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_GYRO, SDL_FALSE);
+#endif
     }
     resetNumbering(multi == JNI_TRUE, attachedCount());
     if (shouldForward) {
@@ -709,6 +758,59 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMouseEmulation(JNIEnv*, 
         // The buttons already down when it starts are not clicks (mouseEmulationLastInputMap carries on from the pad's state)
         pad.mouseLastButtons = pad.mouseEmulation ? readController(pad.controller).buttons : 0;
         pad.mouseReportAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(MOUSE_EMULATION_REPORT_MS);
+    }
+}
+
+/** Turns [pad]'s sensor of LI_MOTION_TYPE_* [type] on while the host wants it at a rate (ControllerHandler's enableSensorRunnable). */
+void applyMotion(Pad& pad, int type) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    const bool gyro = type == LI_MOTION_TYPE_GYRO;
+    const SDL_SensorType sensor = gyro ? SDL_SENSOR_GYRO : SDL_SENSOR_ACCEL;
+    const bool on = gamepadMotion && (gyro ? pad.gyroRateHz : pad.accelRateHz) > 0;
+    if (SDL_GameControllerHasSensor(pad.controller, sensor)) SDL_GameControllerSetSensorEnabled(pad.controller, sensor, on ? SDL_TRUE : SDL_FALSE);
+#endif
+}
+
+// The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off), capped at 200 Hz as on Android
+// (handleSetMotionEventState). Every pad with that number keeps the rate, also before it has the sensor on.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*, jobject, jint number, jint type, jint rateHz) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const int rate = std::clamp(rateHz, 0, 200);
+    for (Pad& pad : pads) {
+        if (!pad.assigned || pad.number != number) continue;
+        if (type == LI_MOTION_TYPE_GYRO) pad.gyroRateHz = rate;
+        else if (type == LI_MOTION_TYPE_ACCEL) pad.accelRateHz = rate;
+        else continue;
+        applyMotion(pad, type);
+    }
+}
+
+// "Gamepad motion sensors" for the next stream: whether pads announce and forward their gyroscope and accelerometer.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetGamepadMotion(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    gamepadMotion = on == JNI_TRUE;
+}
+
+// The motion samples queued since the last call (six floats each, see pendingMotion).
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativePollMotion(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    jfloatArray result = env->NewFloatArray(static_cast<jsize>(pendingMotion.size()));
+    if (result && !pendingMotion.empty()) env->SetFloatArrayRegion(result, 0, static_cast<jsize>(pendingMotion.size()), pendingMotion.data());
+    pendingMotion.clear();
+    return result;
+}
+
+// A (smoothed) motion sample of the pad [instance] goes to the PC under its number (ControllerHandler.sendMotion).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSendMotion(JNIEnv*, jobject, jint instance, jint type, jfloat x, jfloat y, jfloat z) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (!streamForwarding || streamHeld) return;
+    for (const Pad& pad : pads) {
+        if (pad.instance != instance || !pad.announced) continue;
+        LiSendControllerMotionEvent(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(type), x, y, z);
     }
 }
 

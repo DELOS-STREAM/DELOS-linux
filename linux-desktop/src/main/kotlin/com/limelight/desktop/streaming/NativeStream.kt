@@ -254,6 +254,11 @@ internal class NativeStream(
         SdlController.rumbleTriggers(controllerNumber, left * percent / 100, right * percent / 100, RUMBLE_MS)
     }
 
+    // The host asks for a pad's motion (DelosStreamActivity.setMotionEventState → ControllerHandler.handleSetMotionEventState)
+    override fun onSetMotionEventState(controllerNumber: Int, motionType: Int, reportRateHz: Int) {
+        SdlController.setMotionEventState(controllerNumber, motionType, reportRateHz)
+    }
+
     // The end of the stream
 
     /**

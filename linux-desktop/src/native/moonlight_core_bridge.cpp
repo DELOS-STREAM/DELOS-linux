@@ -63,6 +63,7 @@ jmethodID g_connection_terminated = nullptr;
 jmethodID g_status_update = nullptr;
 jmethodID g_rumble = nullptr;
 jmethodID g_rumble_triggers = nullptr;
+jmethodID g_motion_state = nullptr;
 jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
@@ -282,6 +283,14 @@ void cbRumbleTriggers(uint16_t controller, uint16_t left, uint16_t right) {
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     env->CallVoidMethod(g_listener, g_rumble_triggers, static_cast<jint>(controller), static_cast<jint>(left), static_cast<jint>(right));
+    finishCallback(env);
+}
+// The host asks for a controller's accelerometer or gyroscope at [reportRateHz] (0: off): DelosStreamActivity.setMotionEventState.
+void cbSetMotionEventState(uint16_t controller, uint8_t motionType, uint16_t reportRateHz) {
+    if (g_listener == nullptr || g_motion_state == nullptr) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_listener, g_motion_state, static_cast<jint>(controller), static_cast<jint>(motionType), static_cast<jint>(reportRateHz));
     finishCallback(env);
 }
 void cbStageFailed(int stage, int error) {
@@ -549,6 +558,7 @@ CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .connectionStarted = cbConnectionStarted, .connectionTerminated = cbConnectionTerminated,
     .logMessage = cbLogMessage,
     .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .rumbleTriggers = cbRumbleTriggers,
+    .setMotionEventState = cbSetMotionEventState,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
     .setup = cbVideoSetup, .start = cbVideoStart, .stop = cbVideoStop, .cleanup = cbVideoCleanup,
@@ -584,6 +594,9 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_status_update = env->GetMethodID(listenerClass, "onStatusUpdate", "(I)V");
     g_rumble = env->GetMethodID(listenerClass, "onRumble", "(III)V");
     g_rumble_triggers = env->GetMethodID(listenerClass, "onRumbleTriggers", "(III)V");
+    // Optional: a listener without it (a smoke test's) gets no motion requests
+    g_motion_state = env->GetMethodID(listenerClass, "onSetMotionEventState", "(III)V");
+    if (g_motion_state == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");

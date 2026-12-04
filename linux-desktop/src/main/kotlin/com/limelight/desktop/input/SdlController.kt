@@ -128,6 +128,24 @@ object SdlController {
         if (initialized) runCatching { nativeSetMouseEmulation(instance, on, scrollStick) }
     }
 
+    /** The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off): DelosStreamActivity.setMotionEventState. */
+    fun setMotionEventState(number: Int, type: Int, rateHz: Int) {
+        if (initialized) runCatching { nativeSetMotionEventState(number, type, rateHz) }
+    }
+
+    /** "Gamepad motion sensors" for the next stream: pads announce and forward their gyroscope and accelerometer. */
+    fun setGamepadMotion(on: Boolean) {
+        if (initialized) runCatching { nativeSetGamepadMotion(on) }
+    }
+
+    /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
+    fun pollMotion(): FloatArray = if (initialized) runCatching { nativePollMotion() }.getOrDefault(FloatArray(0)) else FloatArray(0)
+
+    /** A motion sample of the pad [instance] for the PC (deg/s or m/s²). */
+    fun sendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float) {
+        if (initialized) runCatching { nativeSendMotion(instance, type, x, y, z) }
+    }
+
     /** The launch's gamepad mask (DelosStreamActivity): a bit for each of [attached] pads, only player 1 without multi-controller. */
     fun attachedGamepadMask(attached: Int, multiController: Boolean): Int =
         if (!multiController) 1 else (0 until minOf(attached, MAX_GAMEPADS)).fold(0) { mask, i -> mask or (1 shl i) }
@@ -185,6 +203,10 @@ object SdlController {
 
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
+    private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
+    private external fun nativeSetGamepadMotion(on: Boolean)
+    private external fun nativePollMotion(): FloatArray
+    private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeControllerName(instance: Int): String
     private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean

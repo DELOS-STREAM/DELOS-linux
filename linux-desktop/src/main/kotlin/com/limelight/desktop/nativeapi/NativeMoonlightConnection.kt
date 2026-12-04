@@ -17,6 +17,8 @@ interface NativeConnectionListener {
     fun onStatusUpdate(status: Int)
     fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int)
     fun onRumbleTriggers(controllerNumber: Int, left: Int, right: Int)
+    /** The host wants controller [controllerNumber]'s LI_MOTION_TYPE_* [motionType] at [reportRateHz] (0: off). */
+    fun onSetMotionEventState(controllerNumber: Int, motionType: Int, reportRateHz: Int) = Unit
 }
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */

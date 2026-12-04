@@ -76,6 +76,8 @@ internal class StreamInput(
         localCursorVisible = prefs.enableMouseLocalCursor
         captured = !prefs.absoluteMouseMode
         forwarding = true
+        // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only with the setting on
+        SdlController.setGamepadMotion(prefs.gamepadMotionSensors)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         syncPad()
     }

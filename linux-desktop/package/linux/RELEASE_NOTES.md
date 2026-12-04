@@ -8,6 +8,7 @@
   R5 turns mouse emulation on or off and L5 is Task View. A swipe up from near the bottom of the touch screen opens the menu too.
 - **Controller shortcuts like on Android**: double Start opens the stream menu, holding Start turns mouse emulation on or off,
   and Start+Select is Guide on a pad without a Guide button.
+- **Gyro aiming**: controllers with motion sensors send them to the PC, with the same Gyro smoothing as on Android.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

@@ -35,6 +35,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val keyboard = KeyEventDispatcher(::onAwtKey)
     private val mouse = AWTEventListener(::onAwtMouse)
     private val pads = PadInput()
+    /** The pads' gyroscope and accelerometer to the PC (pad thread). */
+    private val motion = PadMotion(SdlController::sendMotion)
     @Volatile private var running = true
     private var padThread: Thread? = null
     private var touches: X11TouchScreen? = null
@@ -270,6 +272,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 val now = SystemClock.uptimeMillis()
                 val events = SdlController.poll()
                 events.forEach(::logPad)
+                events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
+                motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
                 val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
                 if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
                 Thread.sleep(PAD_POLL_MS)

@@ -30,6 +30,12 @@ buttons never reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`.
 | R5 | PADDLE3 | Mouse emulation on or off (holding Start) |
 | L5 | PADDLE4 | Task View, Win+Tab ("Back opens Game Bar" hold) |
 
+## Motion
+
+With "Gamepad motion sensors" on, a pad with a gyroscope or accelerometer (DualSense, DualShock 4, Switch Pro, the Deck with Steam
+Input off) announces them to the PC, and SDL's readings go to the PC at the rate the PC asks for (at most 200 Hz), the gyroscope
+through the shared `GyroSmoother` at the "Gyro smoothing" strength (`PadMotion.kt`).
+
 ## Touch screen
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
