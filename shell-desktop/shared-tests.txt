@@ -1,0 +1,5 @@
+# Android JVM tests that run on the desktop too, relative to app/src/test/java.
+com/limelight/shell/ui/StagePlannerTest.kt
+com/limelight/shell/ui/MotionTest.kt
+com/limelight/shell/screens/HomeCompactLayoutTest.kt
+com/limelight/shell/screens/HomeStandardInfoTest.kt

@@ -146,6 +146,14 @@ Coverage of the unit tests (JaCoCo) and the check against the recorded floors:
 python3 tools/coverage/check_coverage.py     # fails when a package is below its floor in tools/coverage/baseline.json
 ```
 
+The shell code that DELOS for Linux shares ([`shell-desktop/shared-sources.txt`](../shell-desktop/shared-sources.txt))
+is compiled for the desktop with Compose Multiplatform, and its shared tests run there. An Android change that breaks
+the Linux build fails here:
+
+```sh
+./gradlew -p shell-desktop test
+```
+
 The tools have their own checks:
 
 ```sh

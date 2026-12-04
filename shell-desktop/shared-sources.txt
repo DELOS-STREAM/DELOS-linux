@@ -1,0 +1,19 @@
+# Android sources that DELOS for Linux compiles unchanged, relative to app/src/main/java.
+# The Android gate compiles them for the desktop (shell-desktop/); a file here must not import android.*, R or
+# Android-only shell files. Grow it leaf first (DELOS-STREAM/DELOS-linux#2).
+com/limelight/shell/ui/Colors.kt
+com/limelight/shell/ui/Motion.kt
+com/limelight/shell/ui/TvLook.kt
+com/limelight/shell/ui/StagePlanner.kt
+com/limelight/shell/ui/Compact.kt
+com/limelight/shell/ui/CircleRowFit.kt
+com/limelight/shell/ui/FocusSpacing.kt
+com/limelight/shell/ui/Symbols.kt
+com/limelight/shell/ui/BackgroundShaderSources.kt
+com/limelight/shell/ui/Art.kt
+com/limelight/shell/screens/HomeCompactLayout.kt
+com/limelight/shell/screens/StatLines.kt
+com/limelight/shell/screens/HomeStandardInfo.kt
+com/limelight/nvstream/http/PairingTransport.java
+com/limelight/nvstream/http/PairingManager.java
+com/limelight/nvstream/http/LimelightCryptoProvider.java

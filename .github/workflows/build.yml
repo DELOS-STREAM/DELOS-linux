@@ -105,6 +105,10 @@ jobs:
       - name: Lint
         run: ./gradlew --no-daemon :app:lintDebug
 
+      - name: Desktop build of the shared shell code
+        # The sources DELOS for Linux compiles unchanged (shell-desktop/shared-sources.txt) must build for the desktop.
+        run: ./gradlew --no-daemon -p shell-desktop test
+
       - name: Build debug APKs
         # The Android Gradle plugin downloads the NDK version pinned in app/build.gradle
         run: ./gradlew --no-daemon :app:assembleDebug
