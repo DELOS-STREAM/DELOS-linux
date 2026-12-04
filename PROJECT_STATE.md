@@ -5,6 +5,12 @@ Next action: [HANDOVER.md](HANDOVER.md). Architecture/contract:
 [implementation](docs/backend/PHASE2_IMPLEMENTATION.md) and
 [API 2 integration](docs/backend/COMPOSE_INTEGRATION.md).
 
+Initial source delivery was pushed and independently verified on 2026-12-04:
+`b3aec68bfa250405fc6d6d7addb2800834afcee8` matched local and remote
+`lee/backend-fixes`. The push created the branch without force or tags;
+remote main and linux-native hashes were unchanged. A subsequent documentation-only
+commit records this receipt; consult the branch tip for the latest handoff.
+
 User clarified that Michal wants our existing backend work delivered to the official
 Linux repository's `lee/backend-fixes` branch; he will integrate it himself.
 This branch starts from our original `backend/phase1-interface` history, common

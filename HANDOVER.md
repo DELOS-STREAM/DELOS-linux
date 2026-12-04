@@ -1,5 +1,11 @@
 # Backend source handoff — 2026-12-04
 
+Initial source delivery was pushed and independently verified on 2026-12-04:
+`b3aec68bfa250405fc6d6d7addb2800834afcee8` matched local and remote
+`lee/backend-fixes`. The push created the branch without force or tags;
+remote main and linux-native hashes were unchanged. A subsequent documentation-only
+commit records this receipt; consult the branch tip for the latest handoff.
+
 Use `/home/lee/projects/delos-linux/DELOS-backend-export`, branch `lee/backend-fixes`.
 User authorized pushing our existing backend improvements to official `linux`
 (https://github.com/DELOS-STREAM/DELOS-linux.git), only this branch. Michal owns

@@ -6,14 +6,22 @@ Michal to integrate. It does not merge his rewritten in-process MoonBridge engin
 No release, binary publication, installation, main or linux-native push is part
 of this handoff. The API remains provisional for integration review.
 
+## Verified delivery
+
+Initial source delivery was pushed and independently verified on 2026-12-04:
+`b3aec68bfa250405fc6d6d7addb2800834afcee8` matched local and remote
+`lee/backend-fixes`. The push created the branch without force or tags;
+remote main and linux-native hashes were unchanged. A subsequent documentation-only
+commit records this receipt; consult the branch tip for the latest handoff.
+
 ## History and scope
 
 The branch retains all 17 original backend commits from common base `aedb5ff4c`
 through `4414a78ac`, plus the preserved player-path fix `574643501` and this
 handoff's documentation. No original commit was rewritten or squashed. Direct
 queries after fetching the official Linux repository found no existing remote
-`lee/backend-fixes`; the push must create it without force. Future updates must
-preserve its remote history.
+`lee/backend-fixes`; the initial push created it without force. Future updates
+must preserve its remote history.
 
 The previous local architecture-review branch is preserved as
 `review/michal-native-baseline-20261204` at `b96989b62`. Its rewritten-engine base

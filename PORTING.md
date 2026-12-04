@@ -1,5 +1,11 @@
 ## Backend source delivery for Michal — 2026-12-04
 
+Initial source delivery was pushed and independently verified on 2026-12-04:
+`b3aec68bfa250405fc6d6d7addb2800834afcee8` matched local and remote
+`lee/backend-fixes`. The push created the branch without force or tags;
+remote main and linux-native hashes were unchanged. A subsequent documentation-only
+commit records this receipt; consult the branch tip for the latest handoff.
+
 User clarified source-push authorization: deliver our existing backend history to
 `DELOS-STREAM/DELOS-linux` on `lee/backend-fixes`, without merging Michal's rewrite.
 No main/linux-native push, force push, release, artifact publication or install.
