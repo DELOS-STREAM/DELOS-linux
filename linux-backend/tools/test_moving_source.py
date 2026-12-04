@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-import hashlib, importlib.util, json, tempfile, threading, unittest
+import hashlib, importlib.util, json, tempfile, threading, unittest, http.client
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -20,6 +20,20 @@ class SourceServerTest(unittest.TestCase):
         self.server.shutdown();self.server.server_close();self.thread.join(2);self.temp.cleanup()
     def post(self,payload):
         return urlopen(Request(self.url+'/player-stats',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'}),timeout=3)
+    def test_player_document_and_aliases_match_actual_file(self):
+        expected=(self.root/'player.html').read_bytes()
+        self.assertIn(b'Start fullscreen 1080p60 loop',expected)
+        for path in ('/','/player.html','/index.html'):
+            with urlopen(self.url+path,timeout=3) as response:
+                self.assertEqual(response.status,200);self.assertEqual(response.read(),expected)
+        with urlopen(self.url+'/favicon.ico',timeout=3) as response:self.assertEqual(response.status,204)
+    def test_absolute_request_target_without_path_serves_root(self):
+        connection=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=3)
+        try:
+            connection.request('GET',self.url)
+            response=connection.getresponse()
+            self.assertEqual(response.status,200);self.assertEqual(response.read(),(self.root/'player.html').read_bytes())
+        finally:connection.close()
     def test_range_and_unknown_path_do_not_expose_directory(self):
         with urlopen(Request(self.url+'/delos-moving-1080p60.mp4',headers={'Range':'bytes=2-8'}),timeout=3) as response:
             self.assertEqual(response.status,206);self.assertEqual(response.read(),self.video[2:9])

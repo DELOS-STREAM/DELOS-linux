@@ -32,6 +32,14 @@ or private logs. Use an installed browser on the Windows Sunshine host, click th
 fullscreen-loop button, keep it foreground and leave RDP disconnected. No host
 package is installed. Existing VNC access to Windows/Happy may remain available.
 
+The helper materializes the actual `player.html` beside the clip and serves it at
+`/player.html`; `/` and `/index.html` are aliases. Unknown paths return 404 and
+there is no directory listing. Optional request diagnostics include the bounded,
+escaped request path. Use the address/port printed by the temporary helper, not a
+saved machine-specific URL. Existing unexpected player content is preserved and
+startup refuses to overwrite it. This corrects the earlier player-path diagnostics;
+it does not establish successful Windows playback or 60-FPS capture.
+
 Host-player telemetry is reported once/second with a receiver monotonic timestamp,
 playback/visibility/fullscreen state, dimensions, callback cadence and video-quality
 counters. It must come from the actual Windows host. The readiness gate requires

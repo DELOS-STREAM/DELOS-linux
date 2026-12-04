@@ -35,6 +35,11 @@ class Server(ThreadingHTTPServer):
         self.request_log = request_log
         self.lock = threading.Lock()
         self.video = self.root / 'delos-moving-1080p60.mp4'
+        self.player = self.root / 'player.html'
+        if self.player.exists():
+            if self.player.read_text() != PAGE:raise ValueError('Unexpected existing player.html; preserve it')
+        else:
+            with self.player.open('x') as player:player.write(PAGE)
         manifest = json.loads((self.root / 'SOURCE.json').read_text())
         with self.video.open('rb') as stream:
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == manifest['sha256']
@@ -49,7 +54,8 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         if self.server.request_log and not (self.command == 'POST' and code == 204):
             method=self.command if self.command in ('GET','HEAD','POST') else 'OTHER'
-            print(f"SOURCE_HTTP peer={self.client_address[0]} method={method} status={code}",flush=True)
+            path=json.dumps(urlsplit(getattr(self,'path','')).path or '/')[:180]
+            print(f"SOURCE_HTTP peer={self.client_address[0]} method={method} status={code} path={path}",flush=True)
     def permitted(self):
         if self.client_address[0] in self.server.allowed:
             return True
@@ -61,13 +67,15 @@ class Handler(BaseHTTPRequestHandler):
         self.get(head=False)
     def get(self, head=False):
         if not self.permitted(): return
-        path = urlsplit(self.path).path
-        if path in ('/', '/player.html'):
-            data = PAGE.encode()
+        path = urlsplit(self.path).path or '/'
+        if path in ('/', '/player.html', '/index.html'):
+            data = self.server.player.read_bytes()
             self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Length',str(len(data))); self.send_header('Cache-Control','no-store'); self.end_headers()
             if not head:self.wfile.write(data)
             return
+        if path == '/favicon.ico':
+            self.send_response(204);self.send_header('Content-Length','0');self.end_headers();return
         if path != '/delos-moving-1080p60.mp4':
             self.send_error(404); return
         size=self.server.video.stat().st_size; start=0; end=size-1; status=200
