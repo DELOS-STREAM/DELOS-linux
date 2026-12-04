@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.os.Build
 
 /** The system's Material You hues, null when there is no wallpaper palette (before Android 12). */

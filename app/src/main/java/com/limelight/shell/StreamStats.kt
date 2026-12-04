@@ -1,9 +1,9 @@
 package com.limelight.shell
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
-import android.app.Activity
+import com.limelight.shell.platform.Activity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.compose.foundation.background
@@ -61,7 +61,7 @@ enum class StatsPosition(val label: String, @StringRes val labelRes: Int, val to
     companion object {
         const val KEY = "ui_stats_position"
 
-        fun read(prefs: android.content.SharedPreferences): StatsPosition =
+        fun read(prefs: com.limelight.shell.platform.SharedPreferences): StatsPosition =
             entries.firstOrNull { it.name == prefs.getString(KEY, null) } ?: TOP_LEFT
     }
 }

@@ -1,6 +1,6 @@
 package com.limelight.shell.settings
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 
 /**
  * The opacity of the on-screen controls (`seekbar_osc_opacity`, read into `PreferenceConfiguration.oscOpacity`). The Controls row of

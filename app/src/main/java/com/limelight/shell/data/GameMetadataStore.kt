@@ -1,15 +1,15 @@
 package com.limelight.shell.data
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.net.Uri
-import android.util.AtomicFile
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.AtomicFile
+import com.limelight.shell.platform.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.google.gson.Gson
 import java.io.File
 import kotlinx.coroutines.CancellationException

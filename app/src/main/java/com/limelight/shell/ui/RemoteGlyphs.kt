@@ -1,7 +1,7 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.ShellKeys
-import android.view.InputDevice
+import com.limelight.shell.platform.InputDevice
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

@@ -1,7 +1,7 @@
 package com.limelight.shell.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

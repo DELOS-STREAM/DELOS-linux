@@ -2,8 +2,8 @@ package com.limelight.diag
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers

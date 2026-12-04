@@ -58,13 +58,13 @@ The palette tuple is `(base hue, base saturation, main hue, secondary hue, third
 
 ### Typography, dimensions and focus spacing
 
-There is no complete named text-style scale in Android `ui/Type.kt`: it owns families and `Symbol`, while sizes live at call sites (`ui/Controls.kt:165,172,223`). A shared style catalog is proposed; the table records existing use, not invented tokens.
+There is no complete named text-style scale in Android `ui/Fonts.android.kt` and `ui/Type.kt`: they own the families and `Symbol`, while sizes live at call sites (`ui/Controls.kt:165,172,223`). A shared style catalog is proposed; the table records existing use, not invented tokens.
 
 | Token or pattern | Existing value / use | Android source | Apple counterpart | Gaps |
 |---|---|---|---|---|
-| Display family | Unbounded; headings and wordmark | `ui/Type.kt:37 · Unbounded` | `Typography.swift:25 · DelosFonts.unbounded` | Glyph rasterization and fallback parity not verified |
-| Body family | Figtree; labels, values, descriptions | `ui/Type.kt:40 · Figtree` | `Typography.swift:29 · DelosFonts.figtree` | Android bundles weights through 800; resolved fallback metrics not verified |
-| Icon family | Phosphor Regular → Fill on focus | `ui/Type.kt:52 · Symbol`, `ui/Symbols.kt` | `Typography.swift:41 · SymbolView`, `Symbols.swift` | Fill cross-fade uses `350 ms` (`Type.kt:58`, `Motion.swift:57`); no second icon pack |
+| Display family | Unbounded; headings and wordmark | `ui/Fonts.android.kt:25 · Unbounded` | `Typography.swift:25 · DelosFonts.unbounded` | Glyph rasterization and fallback parity not verified |
+| Body family | Figtree; labels, values, descriptions | `ui/Fonts.android.kt:28 · Figtree` | `Typography.swift:29 · DelosFonts.figtree` | Android bundles weights through 800; resolved fallback metrics not verified |
+| Icon family | Phosphor Regular → Fill on focus | `ui/Type.kt:24 · Symbol`, `ui/Symbols.kt` | `Typography.swift:41 · SymbolView`, `Symbols.swift` | Fill cross-fade uses `350 ms` (`Type.kt:30`, `Motion.swift:57`); no second icon pack |
 | Heading | 64; compact 48, semibold, tracking −0.01 em | `ui/Controls.kt:159 · Heading` | `Components.swift:66 · Heading` | Compact subtitle top gap: Android 10 (`Controls.kt:173`), Apple 14 (`Components.swift:73`); not visually verified |
 | Subtitle | 26, regular; Android line height 1.4 | `ui/Controls.kt:159 · Heading` | `Components.swift:66 · Heading` | SwiftUI line spacing is not proof of identical line-box metrics |
 | Button / circle label | 26 semibold; compact pill 24 | `ui/Controls.kt:201 · PillButton` | `Controls.swift:7 · PillButton`, `Components.swift:95 · CircleItem` | Apple `PillButton` has no compact parameter (`Controls.swift:7–15`) |
@@ -197,7 +197,7 @@ These rules govern catalog changes alongside [Engineering rules](ENGINEERING_RUL
 
 The source inventory records declarations and selected call sites, not rendered equivalence. Catalog review checks palette formulas, component ownership, declared states and explicit platform gaps against the cited symbols. Documentation links are checked with `python3 tools/docs/check_links.py`.
 
-Native follow-up checks compare the same palette, input kind, screen shape and state: focus between neighbors, press before navigation, disabled action suppression, tab selection vs focus, context dismissal/restoration, long text, reduced motion, feedback preference toggles, and return from Settings without an unintended hero entrance. Relevant existing Android checks are named by their owning sources: `FocusSpacingTest` (`ui/FocusSpacing.kt:15`), `MotionTest` (`ui/Motion.kt:21`) and `FontCoverageTest` (`ui/Type.kt:26`). This catalog does not report them as run.
+Native follow-up checks compare the same palette, input kind, screen shape and state: focus between neighbors, press before navigation, disabled action suppression, tab selection vs focus, context dismissal/restoration, long text, reduced motion, feedback preference toggles, and return from Settings without an unintended hero entrance. Relevant existing Android checks are named by their owning sources: `FocusSpacingTest` (`ui/FocusSpacing.kt:15`), `MotionTest` (`ui/Motion.kt:21`) and `FontCoverageTest` (`ui/Fonts.android.kt:13`). This catalog does not report them as run.
 
 ### Not verified
 

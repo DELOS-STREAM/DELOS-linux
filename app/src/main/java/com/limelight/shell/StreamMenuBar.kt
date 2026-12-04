@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable

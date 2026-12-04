@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +111,7 @@ fun <K : Any> Modifier.focusedListRow(navigation: FocusedListNavigation<K>, key:
             }
             if (event.type == KeyEventType.KeyDown) {
                 val index = navigation.keys.indexOf(key)
-                when (focusedListMove(index, navigation.keys.size, direction, event.nativeKeyEvent.repeatCount, navigation.allowUpExit)) {
+                when (focusedListMove(index, navigation.keys.size, direction, event.shellKeyEvent.repeatCount, navigation.allowUpExit)) {
                     FocusedListMove.PREVIOUS, FocusedListMove.NEXT -> navigation.neighbour(key, direction).requestFocus()
                     FocusedListMove.EXIT_UP -> {
                         navigation.deliberateUpExit = true

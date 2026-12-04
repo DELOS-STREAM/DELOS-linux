@@ -1,9 +1,10 @@
 package com.limelight.shell.settings
 
-import android.content.Context
-import android.content.SharedPreferences
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.profiles.ProfilesManager
+import com.limelight.shell.data.deletePreferences
 import org.json.JSONArray
 
 /** Private copies of the editable control layouts; classic Artemis profiles keep their old storage. */
@@ -41,7 +42,7 @@ object ProfileLayouts {
     fun delete(context: Context, id: String) {
         names.forEach { name ->
             storage(context, id, name).edit().clear().commit()
-            context.deleteSharedPreferences("ui_layout_${id}_$name")
+            deletePreferences(context, "ui_layout_${id}_$name")
         }
     }
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.EaseOut
 import android.animation.ValueAnimator
-import android.content.Intent
+import com.limelight.shell.platform.Intent
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
 import android.os.Build

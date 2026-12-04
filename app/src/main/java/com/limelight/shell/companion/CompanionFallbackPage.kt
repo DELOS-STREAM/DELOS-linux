@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.settings.ClockFormat
 import com.limelight.shell.system.rememberBatteryStatus

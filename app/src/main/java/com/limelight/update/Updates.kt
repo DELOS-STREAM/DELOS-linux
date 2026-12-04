@@ -1,7 +1,7 @@
 package com.limelight.update
 
-import android.content.Context
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.BuildConfig
 import com.limelight.diag.DiagLog
 import kotlinx.coroutines.CoroutineScope

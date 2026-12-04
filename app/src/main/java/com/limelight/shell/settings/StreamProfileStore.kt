@@ -1,8 +1,7 @@
 package com.limelight.shell.settings
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.os.Build
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.ProfilesManager
 import com.limelight.profiles.SettingsProfile
@@ -22,7 +21,7 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
     private var current: Profile? = null
     private var prefs: SharedPreferences? = null
     private var projecting = false
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val listener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, key ->
         if (!projecting && key in keys) project()
     }
 
@@ -104,7 +103,7 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
             source["list_pyrowave_chroma"] == "444",
         )
         "seekbar_metered_bitrate_kbps" -> 0
-        "checkbox_gamepad_motion_sensors" -> Build.VERSION.SDK_INT != 31 && (spec.default as? Boolean ?: true)
+        "checkbox_gamepad_motion_sensors" -> platformSdk != 31 && (spec.default as? Boolean ?: true)
         else -> spec.default
     }
 
@@ -115,7 +114,7 @@ class StreamProfileStore(private val context: Context, val catalog: SettingsCata
     companion object { private const val INITIALIZED = "ui_stream_initialized" }
 }
 
-internal fun SharedPreferences.Editor.putSetting(key: String, value: Any?): SharedPreferences.Editor = apply {
+internal fun com.limelight.shell.platform.SharedPreferencesEditor.putSetting(key: String, value: Any?): com.limelight.shell.platform.SharedPreferencesEditor = apply {
     when (value) {
         null -> remove(key)
         is Boolean -> putBoolean(key, value)

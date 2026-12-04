@@ -1,6 +1,6 @@
 package com.limelight.shell.keyboard
 
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState

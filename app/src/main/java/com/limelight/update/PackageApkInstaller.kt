@@ -2,8 +2,8 @@ package com.limelight.update
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build

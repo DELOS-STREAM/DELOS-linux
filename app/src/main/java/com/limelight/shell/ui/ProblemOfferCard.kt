@@ -1,7 +1,7 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.ShellText
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState

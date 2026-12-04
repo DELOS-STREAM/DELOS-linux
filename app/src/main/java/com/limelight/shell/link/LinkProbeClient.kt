@@ -2,7 +2,7 @@ package com.limelight.shell.link
 
 import com.limelight.shell.platform.ShellText
 import android.os.Process
-import android.util.Log
+import com.limelight.shell.platform.Log
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.nvstream.http.HostHttpResponseException

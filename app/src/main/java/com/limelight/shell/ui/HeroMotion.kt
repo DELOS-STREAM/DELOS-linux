@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.provider.Settings
 import kotlin.math.PI
 import kotlin.math.cos

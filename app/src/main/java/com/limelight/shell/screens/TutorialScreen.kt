@@ -1,8 +1,8 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.ShellKeys
-import android.view.KeyEvent as AndroidKey
-import androidx.activity.compose.BackHandler
+import com.limelight.shell.platform.KeyEvent as AndroidKey
+import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,8 +55,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -409,7 +408,7 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
 
 /** The lesson's element on its stage, wired to the real input. */
 @Composable
-private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boolean, complete: () -> Unit, prefs: android.content.SharedPreferences, windowsBack: Boolean) {
+private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boolean, complete: () -> Unit, prefs: com.limelight.shell.platform.SharedPreferences, windowsBack: Boolean) {
     val stage = LocalStage.current
     val density = LocalDensity.current
     val k = stage.dpPerPx * density.density
@@ -455,7 +454,7 @@ private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boo
                 val since = scene.holdSince
                 if (since == 0L) return@LaunchedEffect
                 while (scene.holdSince == since) {
-                    val held = android.os.SystemClock.uptimeMillis() - since
+                    val held = com.limelight.shell.platform.SystemClock.uptimeMillis() - since
                     scene.hold = (held / HOLD_MS.toFloat()).coerceIn(0f, 1f)
                     if (held >= HOLD_MS && !success) { scene.guideSent = true; complete() }
                     withFrameNanos { }

@@ -6,7 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.os.Build
 import android.view.InputDevice
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -388,9 +388,9 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
         editor.apply()
     }
-    private val autoSaveHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val autoSaveHandler = com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper())
     private val autoSaveTick = Runnable { autoSave.tick(); scheduleAutoSave() }
-    private val autoSave = MenuAutoSave(MenuAutoSave.DELAY_MS, android.os.SystemClock::uptimeMillis, ::liveValues, ::saveTarget)
+    private val autoSave = MenuAutoSave(MenuAutoSave.DELAY_MS, com.limelight.shell.platform.SystemClock::uptimeMillis, ::liveValues, ::saveTarget)
 
     /** The live upscaler and supersampling controls of the running stream. */
     private val upscaler get() = game.surfaceController

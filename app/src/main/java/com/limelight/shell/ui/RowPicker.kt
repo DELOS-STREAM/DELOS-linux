@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
-import androidx.activity.compose.BackHandler
+import com.limelight.shell.platform.shellKeyEvent
+import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import com.limelight.shell.paintPopoverGlass
@@ -77,9 +78,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalConfiguration
+import com.limelight.shell.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -406,7 +407,7 @@ private fun ValueCard(popup: RowPopup.Value, active: Boolean, hook: CloseHook, o
                 when {
                     dir != 0 -> {
                         if (event.type == KeyEventType.KeyDown) {
-                            val next = SliderEdit.step(slider, value, dir * sliderAcceleration(slider, event.nativeKeyEvent.repeatCount))
+                            val next = SliderEdit.step(slider, value, dir * sliderAcceleration(slider, event.shellKeyEvent.repeatCount))
                             if (next != value) {
                                 change(next)
                                 feedback.play(Cue.STEP)

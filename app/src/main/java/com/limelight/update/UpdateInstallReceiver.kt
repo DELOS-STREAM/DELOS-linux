@@ -1,8 +1,8 @@
 package com.limelight.update
 
 import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import com.limelight.diag.DiagLog

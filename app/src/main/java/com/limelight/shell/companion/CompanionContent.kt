@@ -1,7 +1,7 @@
 package com.limelight.shell.companion
 
-import android.os.SystemClock
-import androidx.activity.compose.LocalActivity
+import com.limelight.shell.platform.SystemClock
+import com.limelight.shell.platform.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -37,13 +37,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.R
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.LocalDelosColors
@@ -154,7 +154,7 @@ internal fun rememberDimPolicy(): CompanionDim.Policy {
     val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var policy by remember { mutableStateOf(CompanionDim.read(prefs)) }
     DisposableEffect(prefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        val listener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, key ->
             if (key == CompanionDim.KEY_ENABLED || key == CompanionDim.KEY_MINUTES) policy = CompanionDim.read(prefs)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)

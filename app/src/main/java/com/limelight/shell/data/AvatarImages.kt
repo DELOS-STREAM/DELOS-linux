@@ -1,8 +1,6 @@
 package com.limelight.shell.data
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import com.limelight.shell.platform.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,8 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.LruCache
 import com.google.gson.JsonParser
 import com.limelight.LimeLog
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +43,7 @@ internal object AvatarImages {
         memory.get(asset)?.let { return@withContext it }
         if (asset in missing) return@withContext null
         try {
-            val bitmap = context.assets.open("$DIRECTORY/$asset").use { BitmapFactory.decodeStream(it) }
-            val image = bitmap?.asImageBitmap()
+            val image = openAsset(context, "$DIRECTORY/$asset").use { decodeImageStream(it) }
             if (image == null) missing.add(asset) else memory.put(asset, image)
             image
         } catch (e: Exception) {
@@ -115,7 +112,7 @@ internal object AvatarGradients {
         synchronized(this) {
             loaded?.let { return it }
             val result = try {
-                parse(context.assets.open(FILE).use { it.readBytes().toString(Charsets.UTF_8) })
+                parse(openAsset(context, FILE).use { it.readBytes().toString(Charsets.UTF_8) })
             } catch (e: Exception) {
                 LimeLog.warning("New UI: no avatar colors: $e") // l10n-ignore
                 emptyMap()

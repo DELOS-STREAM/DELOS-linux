@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import android.graphics.BitmapFactory

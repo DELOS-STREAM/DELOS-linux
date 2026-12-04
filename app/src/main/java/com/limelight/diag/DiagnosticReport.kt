@@ -1,6 +1,6 @@
 package com.limelight.diag
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import java.util.Locale
 
@@ -9,7 +9,7 @@ class DiagnosticReport(val text: String, val logLines: Int) {
     val bytes: Int = text.toByteArray(Charsets.UTF_8).size
 
     /** "123 KB, 1,204 log lines" for the detail line of a row, in the language of [res]. */
-    fun sizeLabel(res: Resources): String {
+    fun sizeLabel(res: ShellText): String {
         val locale = res.configuration.locales[0]
         return res.getQuantityString(R.plurals.debug_log_size, logLines, sizeText(bytes, locale), String.format(locale, "%,d", logLines))
     }
@@ -18,7 +18,7 @@ class DiagnosticReport(val text: String, val logLines: Int) {
      * The first part (the header and the device block) and the last [tailLines] lines of the log, for the preview panel; the
      * whole file is what is shared. The note about the hidden lines is in the language of [res]; the report itself stays English.
      */
-    fun preview(res: Resources, tailLines: Int = PREVIEW_TAIL_LINES): String {
+    fun preview(res: ShellText, tailLines: Int = PREVIEW_TAIL_LINES): String {
         val lines = text.trimEnd().lines()
         val logStart = lines.indexOfFirst { it.startsWith(LOG_HEADING) }
         if (logStart < 0 || lines.size - logStart <= tailLines + 1) return text

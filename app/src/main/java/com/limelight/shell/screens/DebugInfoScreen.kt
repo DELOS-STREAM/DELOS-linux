@@ -1,16 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.Context
-import com.limelight.shell.platform.ShellText
-import android.hardware.Sensor
-import android.hardware.input.InputManager
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.view.InputDevice
-import android.view.MotionEvent
+import com.limelight.shell.platform.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,10 +42,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +57,6 @@ import com.limelight.display.DisplayInventory
 import com.limelight.display.DualScreen
 import com.limelight.display.PanelPair
 import com.limelight.display.DisplayRole
-import android.hardware.display.DisplayManager
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.diag.DiagExport
@@ -117,7 +106,6 @@ import com.limelight.shell.ui.label
 import com.limelight.shell.ui.text
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
-import com.limelight.utils.DeviceUtils
 import com.limelight.utils.DeviceVibrator
 import com.limelight.utils.RumbleCapabilities
 import com.limelight.utils.RumblePlayback
@@ -196,7 +184,7 @@ fun DebugInfoScreen() {
     // cancel() reaches only an effect started through the same vibrator object (the same binder token), and a pad's
     // vibrator object is replaced whenever the system refreshes the device; so the pad vibrators the test started are
     // kept and cancelled themselves, as well as the current ones
-    val padVibrators = remember { mutableListOf<Vibrator>() }
+    val padVibrators = remember { mutableListOf<DebugVibrator>() }
     var devices by remember { mutableIntStateOf(0) }
     val pads = remember(devices) { gamepads() }
     val preferences = remember(context) { ProfileStore.currentSettings(context) }
@@ -342,28 +330,16 @@ fun DebugInfoScreen() {
     var displayChanges by remember { mutableIntStateOf(0) }
     val displays = remember(displayChanges) { DisplayInventory.list(context) }
     val dualScreen = remember(displays) { DualScreen.plan(displays, DualScreen.choiceOf(context)) }
-    val companionDim = remember(displays) { CompanionDim.read(androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)) }
+    val companionDim = remember(displays) { CompanionDim.read(com.limelight.shell.platform.PreferenceManager.getDefaultSharedPreferences(context)) }
     DisposableEffect(Unit) {
-        val manager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val listener = object : DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) { displayChanges++ }
-            override fun onDisplayRemoved(displayId: Int) { displayChanges++ }
-            override fun onDisplayChanged(displayId: Int) { displayChanges++ }
-        }
-        manager.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
-        onDispose { manager.unregisterDisplayListener(listener) }
+        val stop = watchDisplays(context) { displayChanges++ }
+        onDispose { stop() }
     }
     // Connected and disconnected controllers show up at once
     DisposableEffect(Unit) {
-        val input = context.getSystemService(Context.INPUT_SERVICE) as InputManager
-        val listener = object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) { devices++ }
-            override fun onInputDeviceRemoved(deviceId: Int) { devices++ }
-            override fun onInputDeviceChanged(deviceId: Int) { devices++ }
-        }
-        input.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
+        val stop = watchInputDevices(context) { devices++ }
         onDispose {
-            input.unregisterInputDeviceListener(listener)
+            stop()
             device?.cancel()
             cancelPads()
         }
@@ -386,13 +362,14 @@ fun DebugInfoScreen() {
     val stopped = res.getString(R.string.debug_stopped)
     val playingName = playing?.let { res.getString(it.label) } ?: stopped
     val rows = buildList {
-        add(DebugRow("android", DebugSection.DEVICE, Symbols.ANDROID_LOGO, "Android", RowValue.Info("${DeviceUtils.getSDKVersionName()} · API ${Build.VERSION.SDK_INT}"), // l10n-ignore
+        add(DebugRow("android", DebugSection.DEVICE, Symbols.ANDROID_LOGO, "Android", RowValue.Info(systemVersionLine()), // l10n-ignore
             res.getString(R.string.debug_android_description)))
         add(DebugRow("kernel", DebugSection.DEVICE, Symbols.MEMORY, res.getString(R.string.debug_kernel_label), RowValue.Info(System.getProperty("os.version").orEmpty().substringBefore('-')),
             res.getString(R.string.debug_kernel_description), System.getProperty("os.version")))
-        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else res.getString(R.string.debug_soc_unknown)
-        add(DebugRow("model", DebugSection.DEVICE, Symbols.DEVICE_MODEL, res.getString(R.string.debug_model_label), RowValue.Info("${DeviceUtils.getManufacturer()} ${DeviceUtils.getModel()}"),
-            res.getString(R.string.debug_model_description), res.getString(R.string.debug_model_details, Build.BOARD, Build.HARDWARE, soc, Build.DISPLAY)))
+        val facts = buildFacts()
+        val soc = facts.soc ?: res.getString(R.string.debug_soc_unknown)
+        add(DebugRow("model", DebugSection.DEVICE, Symbols.DEVICE_MODEL, res.getString(R.string.debug_model_label), RowValue.Info("${facts.maker} ${facts.model}"),
+            res.getString(R.string.debug_model_description), res.getString(R.string.debug_model_details, facts.board, facts.hardware, soc, facts.display)))
         add(DebugRow("motor", DebugSection.DEVICE, Symbols.VIBRATION, res.getString(R.string.debug_motor_label), RowValue.Info(res.getString(if (hasMotor) R.string.debug_yes else R.string.debug_no)),
             res.getString(if (hasMotor) R.string.debug_motor_yes_description else R.string.debug_motor_no_description)))
         displays.forEach { entry ->
@@ -679,16 +656,6 @@ private fun DetailsPanel(row: DebugRow?, modifier: Modifier) {
     }
 }
 
-/** Connected gamepads and joysticks with two stick axes, like the classic debug screen counted them. */
-private fun gamepads(): List<InputDevice> = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { dev ->
-    val sources = dev.sources
-    val pad = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
-    pad && axis(dev, MotionEvent.AXIS_X) && axis(dev, MotionEvent.AXIS_Y)
-}
-
-private fun axis(dev: InputDevice, axis: Int) =
-    dev.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK) != null || dev.getMotionRange(axis, InputDevice.SOURCE_GAMEPAD) != null
-
 private fun DisplayRole.labelRes() = when (this) {
     DisplayRole.MAIN -> R.string.debug_display_role_main
     DisplayRole.BUILT_IN_COMPANION -> R.string.debug_display_role_built_in
@@ -701,24 +668,6 @@ private fun DisplayRole.descriptionRes() = when (this) {
     DisplayRole.BUILT_IN_COMPANION -> R.string.debug_display_built_in_description
     DisplayRole.EXTERNAL -> R.string.debug_display_external_description
     DisplayRole.VIRTUAL -> R.string.debug_display_virtual_description
-}
-
-private fun sensors(res: ShellText, dev: InputDevice): String {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return res.getString(R.string.debug_sensors_unknown)
-    val accelerometer = dev.sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
-    val gyroscope = dev.sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null
-    return res.getString(
-        when {
-            accelerometer && gyroscope -> R.string.debug_sensors_both
-            accelerometer -> R.string.debug_sensors_accelerometer
-            gyroscope -> R.string.debug_sensors_gyroscope
-            else -> R.string.debug_sensors_none
-        },
-    )
-}
-
-private fun rumble(vibrator: Vibrator, strength: Int) {
-    vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(1000), intArrayOf(strength.coerceIn(1, 255)), 0))
 }
 
 /** Fixed host-motor inputs; the shared playback path owns kick and smoothing timing. */
@@ -737,7 +686,7 @@ private enum class RumblePattern(val icon: String, @StringRes val label: Int, @S
     FLUTTER(Symbols.PATTERN_FLUTTER, R.string.debug_pattern_flutter_label, R.string.debug_pattern_flutter_description),
 }
 
-private suspend fun playRumblePattern(pattern: RumblePattern, playback: RumblePlayback, vibrator: Vibrator) {
+private suspend fun playRumblePattern(pattern: RumblePattern, playback: RumblePlayback, vibrator: DebugVibrator) {
     suspend fun hold(percent: Int, milliseconds: Long) {
         val raw = (percent * 65535 / 100).toShort()
         playback.single(vibrator, raw, raw)

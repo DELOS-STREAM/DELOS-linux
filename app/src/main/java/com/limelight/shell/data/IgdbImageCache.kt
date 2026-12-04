@@ -1,8 +1,7 @@
 package com.limelight.shell.data
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -10,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -98,13 +96,11 @@ class IgdbImageCache(context: Context) {
         }
 
     private fun decode(bytes: ByteArray, maxWidthPx: Int): ImageBitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val bounds = imageBounds(bytes)
+        if (bounds.width <= 0 || bounds.height <= 0) return null
         var sample = 1
-        while (maxWidthPx > 0 && bounds.outWidth / (sample * 2) >= maxWidthPx) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?.also { it.prepareToDraw() }?.asImageBitmap()
+        while (maxWidthPx > 0 && bounds.width / (sample * 2) >= maxWidthPx) sample *= 2
+        return decodeImageBytes(bytes, sample, upload = true)
     }
 
     private fun key(url: String, maxWidthPx: Int) = "$maxWidthPx $url"

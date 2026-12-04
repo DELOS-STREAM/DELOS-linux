@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import androidx.activity.compose.BackHandler
+import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -62,7 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
@@ -107,8 +107,8 @@ import com.limelight.shell.companion.PublishCompanionPage
 import com.limelight.shell.companion.filterCount
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.data.ArtworkFact
 import com.limelight.shell.data.sgdbErrorText

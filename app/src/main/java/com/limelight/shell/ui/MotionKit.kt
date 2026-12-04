@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.os.SystemClock
+import com.limelight.shell.platform.SystemClock
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition

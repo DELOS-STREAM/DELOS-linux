@@ -1,8 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.Intent
-import android.net.Uri
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
 import java.util.Locale
 import androidx.compose.runtime.Composable
@@ -10,13 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.diag.DiagLog
 import com.limelight.display.MainScreenChoice
 import com.limelight.display.SecondDisplayOverride
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.shell.DialogAlternative
 import com.limelight.shell.DialogField
 import com.limelight.shell.DialogSpec
@@ -103,7 +101,7 @@ internal fun nativeSettings(
     val shell = LocalShell.current
     val tv = com.limelight.shell.ui.isTvDevice(context)
     fun providerWebsite(url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        runCatching { openUrl(context, url) }
             .onFailure { shell.showToast(res.getString(R.string.settings_native_no_browser_toast), Symbols.ERROR) }
     }
     val systemHue = remember { systemAccentHue(context) }
@@ -188,7 +186,7 @@ internal fun nativeSettings(
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     // The on-screen controls' opacity, the same profile value as the stream menu's More slider; only where there is a touchscreen to use them
     // (the other on-screen controls settings are phone-only, see PhoneOnlySettings)
-    if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) {
+    if (hasTouchscreen(context)) {
         row(OscOpacity.KEY, Symbols.OPACITY, res.getString(R.string.settings_native_osc_opacity_title),
             RowValue.Slider(OscOpacity.read(settings), OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") { v -> OscOpacity.write(settings, v) },
             res.getString(R.string.summary_osc_opacity), tab = SettingsTab.CONTROLS, section = res.getString(R.string.category_on_screen_controls_settings))
@@ -358,7 +356,7 @@ internal fun nativeSettings(
         // The PlayStation Remote Play bench (issue #25); its activity exists only in debug builds, so it is opened by name
         row("about_ps_remote_play_debug", Symbols.DEBUG, "PS Remote Play (debug)", // l10n-ignore: debug build only
             RowValue.Text("Open") { // l10n-ignore: debug build only
-                context.startActivity(android.content.Intent().setClassName(context, "com.limelight.ps.PsDebugActivity"))
+                context.startActivity(com.limelight.shell.platform.Intent().setClassName(context, "com.limelight.ps.PsDebugActivity"))
             }, "Debug builds only: search, pair and stream a PlayStation.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
         // The cellular indicator and the network problem pill on a device without a modem (the AYN Odin): simulated, in memory only

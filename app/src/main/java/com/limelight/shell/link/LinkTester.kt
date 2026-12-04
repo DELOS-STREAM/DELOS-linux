@@ -1,6 +1,6 @@
 package com.limelight.shell.link
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities

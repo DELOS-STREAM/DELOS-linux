@@ -1,6 +1,6 @@
 package com.limelight.diag
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.nvstream.jni.MoonBridge
@@ -18,7 +18,7 @@ data class StreamEncryption(val video: Boolean?, val audio: Boolean?, val contro
     fun logLine(): String = "Stream encryption: video ${word(video)}, audio ${word(audio)}, control ${word(control)}"
 
     /** The localized readout: "Video: On · Audio: Off · Control: On". */
-    fun text(res: Resources): String =
+    fun text(res: ShellText): String =
         res.getString(R.string.stream_encryption_value, word(res, video), word(res, audio), word(res, control))
 
     private fun word(value: Boolean?) = when (value) {
@@ -27,7 +27,7 @@ data class StreamEncryption(val video: Boolean?, val audio: Boolean?, val contro
         null -> "unknown"
     }
 
-    private fun word(res: Resources, value: Boolean?) = res.getString(
+    private fun word(res: ShellText, value: Boolean?) = res.getString(
         when (value) {
             true -> R.string.common_on
             false -> R.string.common_off

@@ -1,8 +1,6 @@
 package com.limelight.shell.data
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import com.limelight.shell.platform.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -10,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import com.limelight.shell.platform.LruCache
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.NvHTTP
@@ -46,7 +44,7 @@ class BoxArtCache(context: Context, private val uniqueId: () -> String?) {
 
     private fun decode(file: File): ImageBitmap? {
         if (!file.exists() || file.length() == 0L || file.length() > MAX_FILE_BYTES) return null
-        return runCatching { BitmapFactory.decodeFile(file.path)?.also { it.prepareToDraw() }?.asImageBitmap() }.getOrNull()
+        return runCatching { decodeImageFile(file.path, upload = true) }.getOrNull()
     }
 
     /** Fetches the box art into [file]; true when it was written. */

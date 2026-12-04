@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.shell.platform.ShellKeys
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 
 /**
  * Gamepad buttons that work everywhere in the shell, independent of the focused element: the two top

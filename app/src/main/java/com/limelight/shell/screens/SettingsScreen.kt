@@ -1,6 +1,6 @@
 package com.limelight.shell.screens
 
-import androidx.activity.compose.LocalActivity
+import com.limelight.shell.platform.LocalActivity
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -154,8 +154,8 @@ import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavGrid
@@ -211,7 +211,7 @@ fun SettingsScreen(
     val classic = profiles.catalog.visible.filter { spec ->
         spec.key !in (capabilities?.hidden ?: emptySet()) &&
             com.limelight.shell.settings.TouchOnlySettings.shown(spec,
-                activity?.packageManager?.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN) != false) &&
+                activity?.let { hasTouchscreen(it) } != false) &&
             // PyroWave color detail only matters with the PyroWave codec, so it shows only then (owner, 2026-11-29)
             (spec.key != "list_pyrowave_chroma" || values["video_format"] == "pyrowave")
     }.map { spec ->
@@ -484,7 +484,7 @@ internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: M
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val feedback = LocalFeedback.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = com.limelight.shell.platform.LocalContext.current
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     var focused by remember { mutableStateOf(false) }
     // Inside a SelectionPillHost the selected tab's accent pill is the host's, gliding between the tabs

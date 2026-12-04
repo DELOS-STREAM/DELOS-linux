@@ -1,16 +1,6 @@
 package com.limelight.shell.screens
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.os.Handler
-import android.os.SystemClock
-import android.os.Looper
-import android.webkit.JavascriptInterface
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.limelight.shell.platform.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -158,7 +148,7 @@ internal class YouTubeVideoPlayer(val videoId: String) : OverviewVideoPlayer() {
     /** The page has reported at least once. */
     var heard = false
         private set
-    internal var web: WebView? = null
+    internal var web: PlayerWeb? = null
     private var active = false
     private var wantsPlayback = true
     private var released = false
@@ -276,44 +266,6 @@ internal class YouTubeVideoPlayer(val videoId: String) : OverviewVideoPlayer() {
             }
         }
     }
-}
-
-/** The player's web view: the page of [youTubePlayerHtml], reporting to [player]. It never takes the focus. */
-@SuppressLint("SetJavaScriptEnabled")
-internal fun playerView(context: Context, player: YouTubeVideoPlayer): WebView {
-    val origin = "https://" + context.packageName.lowercase(Locale.ROOT)
-    val main = Handler(Looper.getMainLooper())
-    return WebView(context).apply {
-        isFocusable = false
-        isFocusableInTouchMode = false
-        setBackgroundColor(android.graphics.Color.BLACK)
-        alpha = 1f
-        settings.javaScriptEnabled = true
-        // The player keeps its settings in local storage
-        settings.domStorageEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        // With several windows allowed and no window ever made, a link that wants a new window does nothing
-        settings.setSupportMultipleWindows(true)
-        webChromeClient = WebChromeClient()
-        webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = request.isForMainFrame
-
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                main.post { player.fail(-1) }
-                return true
-            }
-        }
-        addJavascriptInterface(PlayerBridge { message -> main.post { if (player.web === this) player.receive(message) } }, "DelosPlayer")
-        player.web = this
-        val html = youTubePlayerHtml(player.videoId, origin)
-        if (html == null) main.post { player.fail(2) } else loadDataWithBaseURL(origin, html, "text/html", "utf-8", null)
-    }
-}
-
-/** What the page may call: one method that hands over a report; it runs on a binder thread. */
-private class PlayerBridge(private val onMessage: (String) -> Unit) {
-    @JavascriptInterface
-    fun post(message: String) = onMessage(message)
 }
 
 /**

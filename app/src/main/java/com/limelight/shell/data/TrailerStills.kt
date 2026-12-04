@@ -1,8 +1,5 @@
 package com.limelight.shell.data
 
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.media.MediaMetadataRetriever
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -69,11 +66,11 @@ class TrailerStills(cacheDir: File, private val http: OkHttpClient) {
             val chunk = bytes(resolve(playlistUrl, segment) ?: continue) ?: continue
             val frame = decode(init + chunk) ?: continue
             try {
-                if (HlsStill.isDark(frame)) continue
+                if (HlsStill.isDark(frame.pixels(32, 18))) continue
                 dir.mkdirs()
                 val out = File(dir, "$id.jpg")
                 val part = File(dir, "$id.part")
-                part.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                part.outputStream().use { frame.writeJpeg(it, 88) }
                 if (!part.renameTo(out)) return null
                 return out
             } finally {
@@ -96,18 +93,11 @@ class TrailerStills(cacheDir: File, private val http: OkHttpClient) {
         if (!response.isSuccessful || response.body.contentLength() > MAX_SEGMENT_BYTES) null else response.body.bytes()
     }
 
-    private fun decode(mp4: ByteArray): Bitmap? {
+    private fun decode(mp4: ByteArray): TrailerFrame? {
         val file = File.createTempFile("still", ".mp4", dir.apply { mkdirs() })
         return try {
             file.writeBytes(mp4)
-            MediaMetadataRetriever().run {
-                try {
-                    setDataSource(file.path)
-                    getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                } finally {
-                    release()
-                }
-            }
+            TrailerFrame.first(file.path)
         } finally {
             file.delete()
         }
@@ -167,15 +157,10 @@ object HlsStill {
         return if (segments.isEmpty()) null else Playlist(init, segments)
     }
 
-    /** A frame darker than about 8 % mean luma (a fade, a black title card). */
-    fun isDark(frame: Bitmap): Boolean {
-        val small = Bitmap.createScaledBitmap(frame, 32, 18, true)
+    /** A frame, given as [argb] pixels of its 32 x 18 downscale, darker than about 8 % mean luma (a fade, a black title card). */
+    fun isDark(argb: IntArray): Boolean {
         var sum = 0.0
-        for (y in 0 until small.height) for (x in 0 until small.width) {
-            val c = small.getPixel(x, y)
-            sum += (.299 * Color.red(c) + .587 * Color.green(c) + .114 * Color.blue(c)) / 255.0
-        }
-        if (small !== frame) small.recycle()
-        return sum / (small.width * small.height) < .08
+        for (c in argb) sum += (.299 * ((c shr 16) and 0xFF) + .587 * ((c shr 8) and 0xFF) + .114 * (c and 0xFF)) / 255.0
+        return sum / argb.size < .08
     }
 }

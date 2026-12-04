@@ -1,12 +1,12 @@
 package com.limelight.shell.data
 
 import androidx.annotation.StringRes
-import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import android.content.SharedPreferences
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Handler
+import com.limelight.shell.platform.Looper
+import com.limelight.shell.platform.SharedPreferences
 import androidx.compose.runtime.Immutable
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.shell.ui.Symbols
@@ -177,7 +177,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
     private fun purgeFiles(id: String) {
         ProfileLayouts.delete(app, id)
         settingsOf(id).edit().clear().commit()
-        app.deleteSharedPreferences("ui_profile_$id")
+        deletePreferences(app, "ui_profile_$id")
     }
 
     /** The stream settings, layouts and listeners follow the profile that is current now. */
@@ -212,7 +212,7 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
         editor.apply()
     }
 
-    private fun SharedPreferences.Editor.put(key: String, value: Any?) {
+    private fun com.limelight.shell.platform.SharedPreferencesEditor.put(key: String, value: Any?) {
         when (value) {
             is Boolean -> putBoolean(key, value)
             is Int -> putInt(key, value)

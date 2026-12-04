@@ -156,7 +156,7 @@ internal class OverviewController(private val scope: CoroutineScope) {
             } finally {
                 if (n > 0) {
                     val d = deltas.copyOf(n).apply { sort() }
-                    android.util.Log.d(
+                    com.limelight.shell.platform.Log.d(
                         "OverviewMotion",
                         "$label frames=${n + 1} ms=%.0f p50=%.1f p90=%.1f max=%.1f missed=%d".format( // l10n-ignore
                             d.sum(), d[n / 2], d[(n * 9) / 10], d[n - 1], d.count { it > 25f },

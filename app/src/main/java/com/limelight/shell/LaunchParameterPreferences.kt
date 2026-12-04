@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 
 /**
  * Configuration readers also perform migrations/normalization. A launch label must never persist
@@ -14,19 +14,19 @@ internal fun launchParameterPreferences(
 ): SharedPreferences {
     val source = if (overrides.isEmpty()) profile else game
     return object : SharedPreferences by source {
-        override fun edit(): SharedPreferences.Editor = NoopLaunchEditor
+        override fun edit(): com.limelight.shell.platform.SharedPreferencesEditor = NoopLaunchEditor
     }
 }
 
-private object NoopLaunchEditor : SharedPreferences.Editor {
-    override fun putString(key: String?, value: String?): SharedPreferences.Editor = this
-    override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor = this
-    override fun putInt(key: String?, value: Int): SharedPreferences.Editor = this
-    override fun putLong(key: String?, value: Long): SharedPreferences.Editor = this
-    override fun putFloat(key: String?, value: Float): SharedPreferences.Editor = this
-    override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor = this
-    override fun remove(key: String?): SharedPreferences.Editor = this
-    override fun clear(): SharedPreferences.Editor = this
+private object NoopLaunchEditor : com.limelight.shell.platform.SharedPreferencesEditor {
+    override fun putString(key: String?, value: String?): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun putStringSet(key: String?, values: MutableSet<String>?): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun putInt(key: String?, value: Int): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun putLong(key: String?, value: Long): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun putFloat(key: String?, value: Float): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun putBoolean(key: String?, value: Boolean): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun remove(key: String?): com.limelight.shell.platform.SharedPreferencesEditor = this
+    override fun clear(): com.limelight.shell.platform.SharedPreferencesEditor = this
     override fun commit(): Boolean = true
     override fun apply() = Unit
 }

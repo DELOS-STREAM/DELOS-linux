@@ -1,6 +1,6 @@
 package com.limelight.shell.ps
 
-import android.util.Log
+import com.limelight.shell.platform.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable

@@ -1,10 +1,7 @@
 package com.limelight.shell.screens
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.os.SystemClock
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,16 +54,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -74,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.core.content.res.ResourcesCompat
 import com.limelight.R
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Figtree
@@ -490,21 +483,20 @@ private fun DockButton(
 /** The ink of a glyph drawn at the origin (baseline left): its bounds' centre and its alpha centroid, in pixels. */
 internal class GlyphInk(val boundsX: Float, val boundsY: Float, val centroidX: Float, val centroidY: Float)
 
+/** A text drawn into an alpha mask ([glyphMask]): [width] × [height] bytes, row by row. */
+internal class GlyphMask(val width: Int, val height: Int, val alpha: ByteArray)
+
 /** Measures glyphs once per text, typeface and size by drawing them into a bitmap (the font's own metrics do not centre an icon). */
 internal object GlyphInks {
-    private val cache = HashMap<Triple<String, Typeface, Int>, GlyphInk>()
+    private val cache = HashMap<Triple<String, DockTypeface, Int>, GlyphInk>()
 
-    fun of(text: String, typeface: Typeface, size: Float): GlyphInk = cache.getOrPut(Triple(text, typeface, size.roundToInt())) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface; textSize = size }
-        val w = (paint.measureText(text) + size * 2f).toInt().coerceAtLeast(4)
-        val h = (size * 3f).toInt().coerceAtLeast(4)
+    fun of(text: String, typeface: DockTypeface, size: Float): GlyphInk = cache.getOrPut(Triple(text, typeface, size.roundToInt())) {
+        val mask = glyphMask(text, typeface, size)
+        val w = mask.width
+        val h = mask.height
         val ox = size
         val oy = size * 2f
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
-        android.graphics.Canvas(bitmap).drawText(text, ox, oy, paint)
-        val alpha = ByteArray(w * h)
-        bitmap.copyPixelsToBuffer(java.nio.ByteBuffer.wrap(alpha))
-        bitmap.recycle()
+        val alpha = mask.alpha
         var minX = w; var minY = h; var maxX = -1; var maxY = -1
         var sum = 0.0; var sx = 0.0; var sy = 0.0
         for (y in 0 until h) for (x in 0 until w) {
@@ -521,18 +513,6 @@ internal object GlyphInks {
     }
 }
 
-private object DockFonts {
-    private var regular: Typeface? = null
-    private var fill: Typeface? = null
-    private var figtree: Typeface? = null
-    private var unbounded: Typeface? = null
-
-    fun regular(context: Context) = regular ?: ResourcesCompat.getFont(context, R.font.phosphor_regular)!!.also { regular = it }
-    fun fill(context: Context) = fill ?: ResourcesCompat.getFont(context, R.font.phosphor_fill)!!.also { fill = it }
-    fun figtree(context: Context) = figtree ?: Typeface.create(ResourcesCompat.getFont(context, R.font.figtree)!!, 800, false).also { figtree = it }
-    fun unbounded(context: Context) = unbounded ?: Typeface.create(ResourcesCompat.getFont(context, R.font.unbounded)!!, 700, false).also { unbounded = it }
-}
-
 /**
  * A Phosphor glyph centred by its ink in this box: the ink's bounds centre (or, [centroid], its alpha centroid) on the box's centre, so
  * every glyph sits optically in the middle of its button whatever its side bearings. [size] is in stage pixels (scales with the text);
@@ -546,7 +526,7 @@ internal fun CenteredGlyph(icon: String, size: Float, color: Color, filled: Bool
     val f by animateFloatAsState(if (filled) 1f else 0f, tween(350), label = "dockGlyphFill")
     val regular = DockFonts.regular(context)
     val fill = DockFonts.fill(context)
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val paint = remember { GlyphPainter() }
     Canvas(modifier) {
         val px = size * k * stage.textScale
         if (f < 1f) drawCentered(paint, icon, regular, px, color.copy(alpha = color.alpha * (1f - f)), centroid)
@@ -561,19 +541,16 @@ private fun CenteredText(text: String, size: Float, color: Color, modifier: Modi
     val stage = LocalStage.current
     val k = stageUnit()
     val face = DockFonts.figtree(context)
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val paint = remember { GlyphPainter() }
     Canvas(modifier) { drawCentered(paint, text, face, size * k * stage.textScale, color, centroid = false) }
 }
 
 /** Draws [text] with its ink (bounds centre, or [centroid]) on [at] (default: the centre of this draw scope). */
-private fun DrawScope.drawCentered(paint: Paint, text: String, face: Typeface, px: Float, color: Color, centroid: Boolean, at: Offset = center) {
+private fun DrawScope.drawCentered(paint: GlyphPainter, text: String, face: DockTypeface, px: Float, color: Color, centroid: Boolean, at: Offset = center) {
     val ink = GlyphInks.of(text, face, px)
-    paint.typeface = face
-    paint.textSize = px
-    paint.color = color.toArgb()
     val x = at.x - if (centroid) ink.centroidX else ink.boundsX
     val y = at.y - if (centroid) ink.centroidY else ink.boundsY
-    drawIntoCanvas { it.nativeCanvas.drawText(text, x, y, paint) }
+    paint.draw(this, text, face, px, color, x, y)
 }
 
 /** The timeline row: the elapsed time, the seek bar (buffered and played), the remaining time. */
@@ -775,7 +752,7 @@ internal fun SeekFlash(state: DockState, reduced: Boolean) {
     val context = LocalContext.current
     val stage = LocalStage.current
     val k = stageUnit()
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val paint = remember { GlyphPainter() }
     val regular = DockFonts.regular(context)
     val unbounded = DockFonts.unbounded(context)
     val total = stringResource(R.string.overview_seek_total, state.flashTotal)

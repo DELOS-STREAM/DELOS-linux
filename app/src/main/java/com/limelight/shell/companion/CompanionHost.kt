@@ -1,22 +1,22 @@
 package com.limelight.shell.companion
 
-import android.app.Activity
+import com.limelight.shell.platform.Activity
 import android.app.ActivityOptions
-import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.platform.SharedPreferences
 import android.hardware.display.DisplayManager
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.view.KeyEvent
+import com.limelight.shell.platform.Handler
+import com.limelight.shell.platform.Looper
+import com.limelight.shell.platform.SystemClock
+import com.limelight.shell.platform.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController
 import com.limelight.shell.StreamMenu
 import com.limelight.shell.StreamStats
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.diag.DiagLog
 import com.limelight.display.DualScreen
 import com.limelight.display.MainScreenChoice
@@ -59,7 +59,7 @@ internal class CompanionHost(
         override fun onDisplayRemoved(displayId: Int) = reconcile()
         override fun onDisplayChanged(displayId: Int) = reconcile()
     }
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val prefListener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, key ->
         if (key == SecondDisplayOverride.KEY || key == MainScreenChoice.KEY) reconcile()
     }
 

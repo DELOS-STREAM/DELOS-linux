@@ -1,6 +1,5 @@
 package com.limelight.shell.data
 
-import android.os.Process
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import java.util.concurrent.Executors
@@ -16,7 +15,7 @@ object ArtDecode {
 
     val dispatcher: CoroutineDispatcher = Executors.newFixedThreadPool(threads) { task ->
         Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            lowerThreadPriority()
             task.run()
         }, "delos-art").apply { isDaemon = true }
     }.asCoroutineDispatcher()

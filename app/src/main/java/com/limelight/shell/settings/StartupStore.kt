@@ -1,6 +1,6 @@
 package com.limelight.shell.settings
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

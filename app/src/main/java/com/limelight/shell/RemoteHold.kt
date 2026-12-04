@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 
 /**
  * Holding the OK key (D-pad Center) of a TV remote: the press of X, for remotes without a Menu key. The activity feeds it every

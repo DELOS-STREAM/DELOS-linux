@@ -6,8 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalConfiguration
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.textResources
 import androidx.compose.ui.input.key.Key
@@ -57,7 +57,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import androidx.compose.runtime.collectAsState
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.GameSettingsStore
@@ -254,7 +254,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val boxArt = LocalBoxArt.current
     val pc = library.pc
     val uiScale = appearance.uiScale / 100f
-    val tv = androidx.compose.ui.platform.LocalContext.current.let { context -> remember(context) { com.limelight.shell.ui.isTvDevice(context) } }
+    val tv = com.limelight.shell.platform.LocalContext.current.let { context -> remember(context) { com.limelight.shell.ui.isTvDevice(context) } }
 
     val focusedIndex = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }.takeIf { it >= 0 } ?: 0
     val focused = apps[focusedIndex]
@@ -275,14 +275,14 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     // a cross-fade, Backdrop). While the new game's picture is still decoding the previous background stays, so the bare theme color
     // does not flash in between; a game with no picture gets its placeholder once none has come
     LaunchedEffect(homeKey(pc, focused), image, heroAnimation) {
-        val started = android.os.SystemClock.uptimeMillis()
+        val started = com.limelight.shell.platform.SystemClock.uptimeMillis()
         val art = appArt(pc, focused, image, heroAnimation.takeIf { heroImage != null })
         // A TV switches without a cross-fade: its blurred picture is made before the switch (during the delay, not after it), so the
         // bare theme color never shows between two games while it is being blurred
         val area = com.limelight.shell.ui.HeroArea.of(stage)
         if (tv) art.image?.let { tvHeroBlur(art.id, it, area) }
         val wait = if (image == null) 140L + HERO_PICTURE_WAIT_MS else 140L
-        delay((wait - (android.os.SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
+        delay((wait - (com.limelight.shell.platform.SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
         shell.hero = art
         // The neighbours' backgrounds are decoded (and on a TV blurred) ahead, so the next move in either direction shows its
         // background at once instead of after its decode
@@ -848,7 +848,7 @@ private fun rememberCustomGames(profileStore: ProfileStore, pc: Pc, apps: List<A
     var version by remember(pc.uuid, profiles.currentId) { mutableIntStateOf(0) }
     DisposableEffect(pc.uuid, profiles.currentId) {
         val base = profileStore.settings()
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> version++ }
+        val listener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, _ -> version++ }
         base.registerOnSharedPreferenceChangeListener(listener)
         onDispose { base.unregisterOnSharedPreferenceChangeListener(listener) }
     }

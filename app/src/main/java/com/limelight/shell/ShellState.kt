@@ -214,7 +214,7 @@ data class Toast(
 )
 
 /** Starting [app] on [pc]; [intent] opens the stream. */
-data class LaunchRequest(val id: Int, val pc: Pc, val app: App, val intent: android.content.Intent, val image: ImageBitmap?, val background: ImageBitmap?)
+data class LaunchRequest(val id: Int, val pc: Pc, val app: App, val intent: com.limelight.shell.platform.Intent, val image: ImageBitmap?, val background: ImageBitmap?)
 
 /** Game actions the screens can trigger (implemented by the shell). */
 interface GameActions {

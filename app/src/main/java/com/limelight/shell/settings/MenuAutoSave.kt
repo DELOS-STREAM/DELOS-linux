@@ -1,7 +1,7 @@
 package com.limelight.shell.settings
 
-import android.content.Context
-import android.content.SharedPreferences
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.DelosStreamActivity
 import com.limelight.shell.data.ProfileStore
 

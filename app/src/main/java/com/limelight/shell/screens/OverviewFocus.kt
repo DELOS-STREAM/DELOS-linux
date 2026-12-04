@@ -1,6 +1,5 @@
 package com.limelight.shell.screens
 
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -19,8 +18,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -177,17 +174,10 @@ internal class OverviewFocus(private val scope: CoroutineScope) {
         shownCorner = corner
         if (a <= 0f) return
         val width = 4f * k
-        val glowPaint = glowPaint ?: android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).also { glowPaint = it }
-        glowPaint.style = android.graphics.Paint.Style.STROKE
-        glowPaint.strokeWidth = width * 2f
-        glowPaint.maskFilter = blurFilter(30f * k)
-        glowPaint.color = colors.glow.copy(alpha = colors.glow.alpha * a).toArgb()
-        drawIntoCanvas {
-            it.nativeCanvas.drawRoundRect(
-                rect.left - width, rect.top - width, rect.right + width, rect.bottom + width,
-                corner + width, corner + width, glowPaint,
-            )
-        }
+        glow.draw(
+            this, rect.left - width, rect.top - width, rect.right + width, rect.bottom + width,
+            corner + width, colors.glow.copy(alpha = colors.glow.alpha * a), (30f * k).coerceAtLeast(1f), strokeWidth = width * 2f,
+        )
         drawRoundRect(
             colors.accent.copy(alpha = a),
             topLeft = Offset(rect.left - width / 2f, rect.top - width / 2f),
@@ -197,13 +187,7 @@ internal class OverviewFocus(private val scope: CoroutineScope) {
         )
     }
 
-    private var glowPaint: android.graphics.Paint? = null
-    private var blur: Pair<Float, BlurMaskFilter>? = null
-
-    private fun blurFilter(radius: Float): BlurMaskFilter {
-        blur?.let { if (it.first == radius) return it.second }
-        return BlurMaskFilter(radius.coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL).also { blur = radius to it }
-    }
+    private val glow = BlurredRoundRect()
 }
 
 internal val LocalOverviewFocus = staticCompositionLocalOf<OverviewFocus?> { null }

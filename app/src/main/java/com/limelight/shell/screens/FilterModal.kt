@@ -3,7 +3,7 @@ package com.limelight.shell.screens
 import androidx.compose.animation.AnimatedVisibility
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.textResources
 import androidx.compose.animation.EnterTransition
@@ -235,7 +235,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
     val games = apps.map { metadata.entry(ready.pc, it).data }
     // Names follow the language, so the chips are ordered by the translated name (the store sorts by IGDB's English one)
     val res = textResources()
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current
+    val locale = com.limelight.shell.platform.LocalConfiguration.current
     val genres = remember(games, locale) { val by = java.text.Collator.getInstance(res.configuration.locales[0]); metadata.genres(ready.pc, apps).sortedWith(compareBy(by) { genreName(res, it) }) }
     val themes = remember(games, locale) { val by = java.text.Collator.getInstance(res.configuration.locales[0]); metadata.themes(ready.pc, apps).sortedWith(compareBy(by) { themeName(res, it) }) }
     val counts = remember(games) { genreCounts(games) }

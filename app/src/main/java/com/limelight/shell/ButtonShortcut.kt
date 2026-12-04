@@ -1,6 +1,6 @@
 package com.limelight.shell
 
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 
 /**
  * Detects the stream menu shortcut: all of [buttons] held at the same time, in any order. [onComplete]

@@ -1,8 +1,8 @@
 package com.limelight.shell.data
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
-import android.net.Uri
+import com.limelight.shell.platform.Uri
 import com.limelight.R
 import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.ComputerDetails

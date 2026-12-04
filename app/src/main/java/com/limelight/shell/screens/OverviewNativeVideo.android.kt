@@ -1,7 +1,7 @@
 package com.limelight.shell.screens
 
-import android.content.Context
-import android.util.Log
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Log
 import android.view.TextureView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio

@@ -1,10 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.os.Build
-import android.provider.Settings
+import com.limelight.shell.platform.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -59,13 +55,12 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
     // Idle Wi-Fi power saving slows a handheld's replies to a crawl (the page took seconds to minutes on the Odin): keep the radio
     // fully on while the screen waits for the phone, with the same locks a stream holds
     DisposableEffect(Unit) {
-        val locks = com.limelight.utils.WifiLockHolder().also { it.acquire(context) }
-        onDispose { locks.release() }
+        val release = holdWifi(context)
+        onDispose { release() }
     }
     DisposableEffect(round, artwork, res) {
         val address = localAddress(context)
-        val deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-            ?.takeIf { it.isNotBlank() } ?: Build.MODEL
+        val deviceName = deviceName(context)
         val phone = PhoneKeyPage(res, deviceName, colors.baseHue, colors.accentHue, colors.accent2Hue,
             if (colors.dark) colors.bg.phoneCss() else "#0b0f17", colors.accent.phoneCss(), colors.onAccent.phoneCss()) {
             phoneFont(context, "unbounded", "Unbounded", "600") + phoneFont(context, "figtree", "Figtree", "100 900") // l10n-ignore
@@ -211,19 +206,6 @@ private fun Color.phoneCss() = "#%06x".format(java.util.Locale.ROOT, toArgb() an
  * loads quickly over a slow Wi-Fi link. Other scripts fall back to the phone's own fonts.
  */
 private fun phoneFont(context: Context, file: String, name: String, weight: String): String {
-    val data = context.assets.open("phone-key/$file.woff2").use { java.util.Base64.getEncoder().encodeToString(it.readBytes()) }
+    val data = java.util.Base64.getEncoder().encodeToString(readAsset(context, "phone-key/$file.woff2"))
     return "@font-face{font-family:$name;src:url(data:font/woff2;base64,$data) format('woff2');font-weight:$weight;font-display:swap}"
-}
-
-@Suppress("DEPRECATION") // Wi-Fi or Ethernet can coexist with a VPN or cellular default.
-private fun localAddress(context: Context): Inet4Address? {
-    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
-    return (listOfNotNull(manager.activeNetwork) + manager.allNetworks).firstNotNullOfOrNull { network ->
-        val caps = manager.getNetworkCapabilities(network) ?: return@firstNotNullOfOrNull null
-        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-            return@firstNotNullOfOrNull null
-        }
-        manager.getLinkProperties(network)?.linkAddresses?.map { it.address }
-            ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }
-    }
 }

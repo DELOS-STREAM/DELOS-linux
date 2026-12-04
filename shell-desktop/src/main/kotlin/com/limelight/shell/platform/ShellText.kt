@@ -9,6 +9,8 @@ import java.util.Locale
  * shell-desktop/gen_strings.py; a text the language lacks falls back to English, as on Android.
  */
 class ShellText(val language: String) {
+    /** Android's Resources.configuration: the locale the texts are in. */
+    val configuration: Configuration by lazy { Configuration(LocaleList(Locale.forLanguageTag(language))) }
     fun getString(id: Int): String = string(name(Kind.STRING, id))
     fun getString(id: Int, vararg args: Any?): String = String.format(locale, getString(id), *args)
     fun getText(id: Int): CharSequence = getString(id)

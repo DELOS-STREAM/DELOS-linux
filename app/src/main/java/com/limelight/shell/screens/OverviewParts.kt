@@ -70,7 +70,7 @@ import kotlin.math.min
 @Composable
 internal fun OverviewEyebrow(text: String, color: Color, modifier: Modifier = Modifier, size: Int = 15) {
     BasicText(
-        text.uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        text.uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0]), modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
         style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = size.tpx, letterSpacing = .16.em),
     )
 }
@@ -246,7 +246,7 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
 @Composable
 internal fun CountText(final: String, value: Double, style: TextStyle, progress: () -> Float, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val locale = com.limelight.shell.platform.LocalConfiguration.current.locales[0]
     val decimals = remember(final) { final.reversed().takeWhile { it.isDigit() }.length.takeIf { final.any { c -> !c.isDigit() } } ?: 0 }
     val format = remember(locale, decimals) { NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = decimals; maximumFractionDigits = decimals } }
     val layout = remember(final, style) { measurer.measure(final, style) }

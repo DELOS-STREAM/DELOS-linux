@@ -1,6 +1,6 @@
 package com.limelight.shell.settings
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 
 /** Completion belongs to the device, not to whichever profile is currently selected. */
 class TutorialStore(context: Context) {

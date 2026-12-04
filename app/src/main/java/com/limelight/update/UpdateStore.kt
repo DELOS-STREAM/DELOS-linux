@@ -1,6 +1,6 @@
 package com.limelight.update
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 
 /**
  * The updater's device-wide state in the default shared preferences (not per profile: the setting is about this device and

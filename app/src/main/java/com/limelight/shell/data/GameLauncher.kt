@@ -1,7 +1,7 @@
 package com.limelight.shell.data
 
-import android.app.Activity
-import android.content.Intent
+import com.limelight.shell.platform.Activity
+import com.limelight.shell.platform.Intent
 import com.limelight.DelosStreamActivity
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
@@ -13,6 +13,8 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.settings.GameSettingsStore
+import com.limelight.shell.settings.attach
+import com.limelight.shell.settings.snapshot
 import com.limelight.utils.ExternalDisplayControlActivity
 import com.limelight.utils.ServerHelper
 import kotlinx.coroutines.Dispatchers

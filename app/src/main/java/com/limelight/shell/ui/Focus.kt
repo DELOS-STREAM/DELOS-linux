@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
@@ -232,7 +233,7 @@ fun Modifier.focusEffects(
     /** The pointer moved the focus here: where the element is (no focus scroller follows the pointer, PointerFocus), with a rarer cue. */
     fun pointerFocus() {
         if (focused) return
-        if (!PointerFocus.cue(android.os.SystemClock.uptimeMillis())) feedback.silenceNextFocus()
+        if (!PointerFocus.cue(com.limelight.shell.platform.SystemClock.uptimeMillis())) feedback.silenceNextFocus()
         runCatching { requester.requestFocus() }
     }
 
@@ -325,7 +326,7 @@ fun Modifier.focusEffects(
         .onKeyEvent {
             // Handled on both edges so Android does not synthesize a fallback key (A → D-pad center)
             if (it.key !in ACTIVATE_KEYS) return@onKeyEvent false
-            if (it.type == KeyEventType.KeyUp && !it.nativeKeyEvent.isCanceled) activate(false)
+            if (it.type == KeyEventType.KeyUp && !it.shellKeyEvent.isCanceled) activate(false)
             true
         }
         // Up and Down that reach the shell's root go to the first element of the next row (RowNav); a caller's focusProperties win

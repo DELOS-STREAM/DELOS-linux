@@ -1,6 +1,6 @@
 package com.limelight.diag
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities

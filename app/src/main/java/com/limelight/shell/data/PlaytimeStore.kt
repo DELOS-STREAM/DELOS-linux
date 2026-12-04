@@ -1,7 +1,7 @@
 package com.limelight.shell.data
 
-import android.content.Context
-import android.content.SharedPreferences
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

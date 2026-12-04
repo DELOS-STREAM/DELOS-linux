@@ -1,8 +1,7 @@
 package com.limelight.shell.settings
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
-import android.os.Build
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
@@ -20,7 +19,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
     private val state = MutableStateFlow<Map<String, *>>(emptyMap<String, Any>())
     val values = state.asStateFlow()
     private var observed: SharedPreferences? = null
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
+    private val listener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, _ -> refresh() }
 
     init { reload() }
 
@@ -52,7 +51,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
-        if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(Build.VERSION.SDK_INT, state.value)) return false
+        if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(platformSdk, state.value)) return false
         fun dependencyEnabled(key: String?, seen: Set<String>): Boolean {
             if (key == null) return true
             if (key in seen) return false

@@ -54,4 +54,12 @@ class HlsStillTest {
     @Test fun `a playlist without an init section cannot give a still`() {
         assertNull(HlsStill.playlist("#EXTM3U\n#EXTINF:3\nchunk.ts\n"))
     }
+
+    @Test fun aBlackOrFadedFrameIsDarkAndAPictureIsNot() {
+        assertEquals(true, HlsStill.isDark(IntArray(32 * 18) { 0xFF000000.toInt() }))
+        assertEquals(true, HlsStill.isDark(IntArray(32 * 18) { 0xFF101010.toInt() }))
+        assertEquals(false, HlsStill.isDark(IntArray(32 * 18) { 0xFF404040.toInt() }))
+        // A dark frame with a bright title in a quarter of it is a picture
+        assertEquals(false, HlsStill.isDark(IntArray(32 * 18) { if (it % 4 == 0) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() }))
+    }
 }

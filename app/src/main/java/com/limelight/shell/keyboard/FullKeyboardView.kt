@@ -2,7 +2,7 @@
 
 package com.limelight.shell.keyboard
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.view.ViewGroup
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView

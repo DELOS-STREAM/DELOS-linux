@@ -1,8 +1,8 @@
 package com.limelight.diag
 
 import android.content.ContentValues
-import android.content.Context
-import android.content.Intent
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore

@@ -1,6 +1,6 @@
 package com.limelight.diag
 
-import android.app.Activity
+import com.limelight.shell.platform.Activity
 import android.app.Application
 import android.os.Bundle
 import android.os.Process

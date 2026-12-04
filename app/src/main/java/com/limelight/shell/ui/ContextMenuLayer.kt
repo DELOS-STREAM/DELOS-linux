@@ -103,7 +103,7 @@ private val CardTint = Color(34, 44, 84)
 internal fun Modifier.menuGlass(haze: HazeState): Modifier {
     val tint = CardTint.copy(alpha = .80f)
     // A TV has no blur source: the card is its dense tint, dark enough to read over any background (owner, 2026-11-30)
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = com.limelight.shell.platform.LocalContext.current
     if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tint.copy(alpha = .94f))
     val radius = 46f.px
     val saturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.15f) })

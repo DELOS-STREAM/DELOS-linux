@@ -3,8 +3,8 @@ package com.limelight.shell.companion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.data.Avatar
 import com.limelight.shell.ui.AvatarBadge

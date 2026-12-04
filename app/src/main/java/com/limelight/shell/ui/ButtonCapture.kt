@@ -1,8 +1,8 @@
 package com.limelight.shell.ui
 
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn

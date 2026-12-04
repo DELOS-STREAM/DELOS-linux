@@ -2,7 +2,7 @@ package com.limelight.shell.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import com.limelight.R
 import com.limelight.shell.LocalDeviceActions
 import com.limelight.shell.LocalLibrary

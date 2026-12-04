@@ -3,8 +3,8 @@ package com.limelight.shell
 import android.app.ActivityOptions
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
-import android.app.Activity
-import android.content.Intent
+import com.limelight.shell.platform.Activity
+import com.limelight.shell.platform.Intent
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import com.limelight.DelosStreamActivity

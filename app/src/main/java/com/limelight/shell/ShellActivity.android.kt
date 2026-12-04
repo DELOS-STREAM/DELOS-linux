@@ -2,8 +2,8 @@ package com.limelight.shell
 
 import com.limelight.shell.platform.ShellKeys
 import android.content.Intent
-import android.content.Context
-import android.content.SharedPreferences
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
@@ -21,7 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -90,7 +90,7 @@ class ShellActivity : ComponentActivity() {
 
     /** The Language row's preference (the current profile's). The app locale is the truth; the row mirrors it ([AppLanguage]). */
     private var languageSettings: SharedPreferences? = null
-    private val languageListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+    private val languageListener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { prefs, key ->
         AppLanguage.onPreferenceChanged(this, prefs, key)
     }
 

@@ -1,18 +1,14 @@
 package com.limelight.shell.screens
 
-import android.content.Intent
 import androidx.annotation.StringRes
 import com.limelight.R
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.Screen
 import com.limelight.GameMenu
 import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
@@ -48,11 +44,11 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
     var importing by rememberSaveable { mutableStateOf("") }
     var layout by rememberSaveable { mutableStateOf("OSC_Keyboard") }
     var exported by rememberSaveable { mutableStateOf("") }
-    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+    val importFile = rememberOpenDocument { file ->
+        if (file != null) scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val bytes = file.openInput()?.use { input ->
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         while (output.size() <= 1_048_576) {
@@ -85,11 +81,11 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
             shell.showToast(res.getString(result.exceptionOrNull()?.let { (it as? LayoutFileException)?.text ?: R.string.settings_actions_import_failed } ?: R.string.settings_actions_imported), if (result.isSuccess) Symbols.CHECK_CIRCLE else Symbols.ERROR)
         }
     }
-    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
+    val exportFile = rememberCreateDocument("application/json") { file ->
+        if (file != null) scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val output = context.contentResolver.openOutputStream(uri) ?: error("The file could not be opened") // l10n-ignore: never shown, any failure reads "Export failed"
+                    val output = file.openOutput() ?: error("The file could not be opened") // l10n-ignore: never shown, any failure reads "Export failed"
                     output.bufferedWriter().use { it.write(exported) }
                 }
             }
@@ -110,17 +106,17 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
             "import_keyboard_file", "import_special_button_file" -> {
                 importing = spec.key
                 layout = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
-                runCatching { importFile.launch(arrayOf("application/json", "text/plain")) }
+                runCatching { importFile(arrayOf("application/json", "text/plain")) }
                     .onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
             }
             "export_keyboard_file" -> {
                 val name = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
                 exported = JSONObject(ProfileLayouts.preferences(context, name).all).toString(2)
-                runCatching { exportFile.launch("$name.json") }.onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
+                runCatching { exportFile("$name.json") }.onFailure { shell.showToast(res.getString(R.string.settings_actions_no_file_picker), Symbols.ERROR) }
             }
             "pref_debug_info" -> shell.navigate(Screen.DebugInfo)
             else -> if (spec.url != null) {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(spec.url))) }
+                runCatching { openUrl(context, spec.url) }
                     .onFailure { shell.showToast(res.getString(R.string.settings_actions_no_app_for_link), Symbols.ERROR) }
             } else {
                 shell.openLayer(Layer.Dialog(DialogSpec(

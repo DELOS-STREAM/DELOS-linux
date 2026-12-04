@@ -1,7 +1,7 @@
 package com.limelight.shell.ps
 
 import com.limelight.shell.platform.ShellKeys
-import android.content.Intent
+import com.limelight.shell.platform.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -35,8 +35,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -170,7 +170,7 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
 }
 
 /** Starts the PlayStation stream in DelosStreamActivity; the loader and the companion show the console and "PlayStation". */
-private fun psStreamIntent(context: android.content.Context, consoleId: String, name: String): Intent =
+private fun psStreamIntent(context: com.limelight.shell.platform.Context, consoleId: String, name: String): Intent =
     Intent(context, com.limelight.DelosStreamActivity::class.java)
         .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, consoleId)
         .putExtra(com.limelight.DelosStreamActivity.EXTRA_PC_NAME, name)
@@ -182,12 +182,12 @@ private fun psStreamIntent(context: android.content.Context, consoleId: String, 
  * after a failed PlayStation stream. [resumed]: the return into a session kept in the background, which shows no tunnel.
  * [feedback] plays the stream start cue (null: silent, a parked session coming back on its own).
  */
-internal fun startPsStream(context: android.content.Context, consoleId: String, name: String, feedback: com.limelight.shell.ui.Feedback?, resumed: Boolean = false) {
+internal fun startPsStream(context: com.limelight.shell.platform.Context, consoleId: String, name: String, feedback: com.limelight.shell.ui.Feedback?, resumed: Boolean = false) {
     feedback?.play(com.limelight.shell.ui.Cue.STREAM_START)
     val intent = psStreamIntent(context, consoleId, name).putExtra(com.limelight.DelosStreamActivity.EXTRA_RESUMED, resumed)
-    var base: android.content.Context? = context
-    while (base is android.content.ContextWrapper && base !is android.app.Activity) base = base.baseContext
-    val root = (base as? android.app.Activity)?.window?.decorView
+    var base: com.limelight.shell.platform.Context? = context
+    while (base is android.content.ContextWrapper && base !is com.limelight.shell.platform.Activity) base = base.baseContext
+    val root = (base as? com.limelight.shell.platform.Activity)?.window?.decorView
     val options = root?.let {
         com.limelight.display.DualScreen.placeOnMain(it.context, android.app.ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height)).toBundle()
     }

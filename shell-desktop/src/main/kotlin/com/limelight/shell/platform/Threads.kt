@@ -1,0 +1,86 @@
+package com.limelight.shell.platform
+
+import java.awt.EventQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+/** DELOS for Linux's Log: Android's calls, written to standard error with the tag (the app log captures it). */
+object Log {
+    const val VERBOSE = 2
+    const val DEBUG = 3
+    const val INFO = 4
+    const val WARN = 5
+    const val ERROR = 6
+    const val ASSERT = 7
+
+    fun d(tag: String, msg: String): Int = write('D', tag, msg, null)
+    fun i(tag: String, msg: String): Int = write('I', tag, msg, null)
+    fun w(tag: String, msg: String): Int = write('W', tag, msg, null)
+    fun w(tag: String, msg: String, tr: Throwable?): Int = write('W', tag, msg, tr)
+    fun e(tag: String, msg: String): Int = write('E', tag, msg, null)
+    fun e(tag: String, msg: String, tr: Throwable?): Int = write('E', tag, msg, tr)
+
+    private fun write(level: Char, tag: String, msg: String, tr: Throwable?): Int {
+        System.err.println("$level/$tag: $msg")
+        tr?.printStackTrace()
+        return 0
+    }
+}
+
+/** Android's Process: this process's id. */
+object Process {
+    fun myPid(): Int = ProcessHandle.current().pid().toInt()
+}
+
+/** Android's SystemClock on the JVM's monotonic clock (milliseconds since the app started; nothing in the shell needs boot time). */
+object SystemClock {
+    private val start = System.nanoTime()
+    fun uptimeMillis(): Long = (System.nanoTime() - start) / 1_000_000
+    fun elapsedRealtime(): Long = uptimeMillis()
+    fun elapsedRealtimeNanos(): Long = System.nanoTime() - start
+}
+
+/** The UI thread: on the desktop, AWT's event thread, which Compose for Desktop draws on. */
+class Looper private constructor() {
+    companion object {
+        private val main = Looper()
+        @JvmStatic fun getMainLooper(): Looper = main
+        @JvmStatic fun myLooper(): Looper? = if (EventQueue.isDispatchThread()) main else null
+    }
+}
+
+/** Android's Handler on the UI thread: [post] and [postDelayed] run there, [removeCallbacks] drops what has not run yet. */
+class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
+    private val pending = HashMap<Runnable, MutableList<ScheduledFuture<*>>>()
+
+    fun post(r: Runnable): Boolean = postDelayed(r, 0)
+
+    fun postDelayed(r: Runnable, delayMillis: Long): Boolean {
+        lateinit var future: ScheduledFuture<*>
+        future = timer.schedule({
+            EventQueue.invokeLater {
+                val live = synchronized(pending) { pending[r]?.remove(future) == true }
+                if (live) r.run()
+            }
+        }, delayMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+        synchronized(pending) { pending.getOrPut(r) { ArrayList() } += future }
+        return true
+    }
+
+    /** [uptimeMillis] on [SystemClock]'s clock. */
+    fun postAtTime(r: Runnable, uptimeMillis: Long): Boolean = postDelayed(r, uptimeMillis - SystemClock.uptimeMillis())
+
+    fun removeCallbacks(r: Runnable) {
+        synchronized(pending) { pending.remove(r) }?.forEach { it.cancel(false) }
+    }
+
+    fun removeCallbacksAndMessages(@Suppress("UNUSED_PARAMETER") token: Any?) {
+        val all = synchronized(pending) { pending.values.flatten().also { pending.clear() } }
+        all.forEach { it.cancel(false) }
+    }
+
+    private companion object {
+        val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "delos-handler").apply { isDaemon = true } }
+    }
+}

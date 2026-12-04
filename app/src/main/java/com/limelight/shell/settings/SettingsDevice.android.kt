@@ -1,0 +1,95 @@
+package com.limelight.shell.settings
+
+import android.content.pm.PackageManager
+import android.media.MediaCodecInfo
+import android.os.Build
+import android.os.Vibrator
+import android.view.Display
+import com.limelight.binding.video.MediaCodecHelper
+import com.limelight.binding.video.PyroWaveRenderer
+import com.limelight.binding.video.SgsrRenderer
+import com.limelight.preferences.GlPreferences
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.platform.Activity
+import com.limelight.shell.platform.Context
+
+/** A mode of the display: its physical size and refresh rate. */
+data class DisplayModeFacts(val width: Int, val height: Int, val refreshRate: Float)
+
+/**
+ * What [SettingsCapabilities.read] learns about the device: the display, the system features, the vibrator and the video
+ * decoders. Gathered by [deviceFacts]; DELOS for Linux has a twin (shell-desktop/.../settings/SettingsDevice.kt).
+ */
+data class DeviceFacts(
+    val modes: List<DisplayModeFacts>,
+    /** The current mode's size inside the display cutout's safe insets; null without a cutout. */
+    val cutoutSafe: Pair<Int, Int>?,
+    val refreshRate: Float,
+    val television: Boolean,
+    val shield: Boolean,
+    val deviceSensors: Boolean,
+    val usbHost: Boolean,
+    val pictureInPicture: Boolean,
+    val fireOs: Boolean,
+    val vibrator: Boolean,
+    val amplitudeControl: Boolean,
+    val hdr10: Boolean,
+    /** The platform's API level (Android's SDK_INT). */
+    val sdk: Int,
+    /** Of [DECODER_WIDTHS], those the AVC and the HEVC decoder handle, per decoder. */
+    val decoderWidths: List<Set<Int>>,
+    val hevc: Boolean,
+    val av1: Boolean,
+    val main10: Boolean,
+    val pyroWave: Boolean,
+    val sgsr: Boolean,
+    val brokenHdr: Boolean,
+)
+
+/** The platform's API level: Android's SDK_INT. */
+internal val platformSdk: Int get() = Build.VERSION.SDK_INT
+
+/** The widths [DeviceFacts.decoderWidths] checks. */
+val DECODER_WIDTHS = listOf(1280, 1920, 3840)
+
+/** Reads [DeviceFacts] from [activity]'s display, the package manager, the vibrator and the decoders. */
+fun deviceFacts(activity: Activity): DeviceFacts {
+    val pm = activity.packageManager
+    val display = activity.windowManager.defaultDisplay
+    val cutout = display.cutout
+    val cutoutSafe = cutout?.let {
+        val mode = display.mode
+        (mode.physicalWidth - it.safeInsetLeft - it.safeInsetRight) to (mode.physicalHeight - it.safeInsetTop - it.safeInsetBottom)
+    }
+    MediaCodecHelper.initialize(activity, GlPreferences.readPreferences(activity).glRenderer)
+    val avc = MediaCodecHelper.findProbableSafeDecoder("video/avc", -1)
+    val hevc = MediaCodecHelper.findProbableSafeDecoder("video/hevc", -1)
+    val av1 = MediaCodecHelper.findProbableSafeDecoder("video/av01", -1)
+    val decoderWidths = listOf("video/avc" to avc, "video/hevc" to hevc).map { (mime, codec) ->
+        val widths = runCatching { codec?.getCapabilitiesForType(mime)?.videoCapabilities?.supportedWidths }.getOrNull()
+        DECODER_WIDTHS.filterTo(HashSet()) { widths?.contains(it) == true }
+    }
+    val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    return DeviceFacts(
+        modes = display.supportedModes.map { DisplayModeFacts(it.physicalWidth, it.physicalHeight, it.refreshRate) },
+        cutoutSafe = cutoutSafe,
+        refreshRate = display.refreshRate,
+        television = pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION),
+        shield = pm.hasSystemFeature("com.nvidia.feature.shield"),
+        deviceSensors = pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) || pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE),
+        usbHost = pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST),
+        pictureInPicture = pm.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE),
+        fireOs = pm.hasSystemFeature("com.amazon.software.fireos"),
+        vibrator = vibrator?.hasVibrator() == true,
+        amplitudeControl = vibrator?.hasAmplitudeControl() == true,
+        hdr10 = display.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true,
+        sdk = Build.VERSION.SDK_INT,
+        decoderWidths = decoderWidths,
+        hevc = hevc != null,
+        av1 = av1 != null,
+        main10 = runCatching { hevc?.getCapabilitiesForType("video/hevc")?.profileLevels?.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 } == true }.getOrDefault(false),
+        pyroWave = PyroWaveRenderer.isAvailable(),
+        sgsr = SgsrRenderer.isSupported(activity),
+        brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(),
+    )
+}

@@ -1,14 +1,11 @@
 package com.limelight.shell.settings
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
-import android.os.LocaleList
-import android.util.AttributeSet
-import android.util.Xml
+import com.limelight.shell.platform.LocaleList
 import androidx.annotation.StringRes
 import com.limelight.R
 import com.limelight.shell.ui.Symbols
-import org.xmlpull.v1.XmlPullParser
 
 /** The prototype's eight tabs. The classic categories remain as section headings within them. */
 enum class SettingsTab(@StringRes val labelRes: Int, val icon: String, @StringRes val descriptionRes: Int) {
@@ -222,64 +219,60 @@ class SettingsCatalog(context: Context) {
     }
 
     private fun read(resources: ShellText): List<SettingSpec> {
-        fun text(attrs: AttributeSet, name: String): String {
-            val id = attrs.getAttributeResourceValue(ANDROID, name, 0)
-            return if (id != 0) resources.getText(id).toString() else attrs.getAttributeValue(ANDROID, name) ?: ""
+        fun text(attrs: PreferenceElement, name: String): String {
+            val id = attrs.resourceValue(ANDROID, name)
+            return if (id != 0) resources.getText(id).toString() else attrs.value(ANDROID, name) ?: ""
         }
 
-        fun array(attrs: AttributeSet, name: String): List<String> {
-            val id = attrs.getAttributeResourceValue(ANDROID, name, 0)
+        fun array(attrs: PreferenceElement, name: String): List<String> {
+            val id = attrs.resourceValue(ANDROID, name)
             return if (id != 0) resources.getStringArray(id).toList() else emptyList()
         }
 
-        return resources.getXml(R.xml.preferences).use { parser ->
-            val specs = mutableListOf<SettingSpec>()
-            var category = ""
-            var section = ""
-            while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType != XmlPullParser.START_TAG) continue
-                val attrs = Xml.asAttributeSet(parser)
-                if (parser.name == "PreferenceCategory") {
-                    category = attrs.getAttributeValue(ANDROID, "key") ?: attrs.getAttributeResourceValue(ANDROID, "title", 0)
-                        .takeIf { it != 0 }?.let(resources::getResourceEntryName) ?: ""
-                    section = text(attrs, "title")
-                    continue
-                }
-                if (parser.name == "PreferenceScreen") continue
-                val key = attrs.getAttributeValue(ANDROID, "key") ?: continue
-                val kind = when {
-                    parser.name.endsWith("CheckBoxPreference", ignoreCase = true) -> SettingKind.TOGGLE
-                    parser.name.endsWith("ListPreference") || parser.name.endsWith("LanguagePreference") -> SettingKind.CHOICE
-                    parser.name.endsWith("SeekBarPreference") -> SettingKind.SLIDER
-                    parser.name.endsWith("EditTextPreference") -> SettingKind.TEXT
-                    else -> SettingKind.ACTION
-                }
-                val defaultText = attrs.getAttributeValue(ANDROID, "defaultValue")
-                val default: Any? = when (kind) {
-                    SettingKind.TOGGLE -> defaultText?.toBoolean() ?: false
-                    SettingKind.SLIDER -> defaultText?.toIntOrNull()
-                    SettingKind.CHOICE, SettingKind.TEXT -> defaultText ?: ""
-                    SettingKind.ACTION -> null
-                }
-                val labels = array(attrs, "entries")
-                val values = array(attrs, "entryValues")
-                val tab = tabFor(category, key)
-                specs += SettingSpec(
-                    key, text(attrs, "title"), SettingsHelp.description(resources, key, text(attrs, "summary").ifEmpty { text(attrs, "dialogMessage") }),
-                    category, SettingsLayout.section(key)?.let { resources.getString(it.title) } ?: section, tab, kind, default,
-                    values.mapIndexed { i, value -> SettingChoice(labels.getOrElse(i) { value }, value) },
-                    attrs.getAttributeIntValue(SEEKBAR, "min", 1), attrs.getAttributeIntValue(ANDROID, "max", 100),
-                    attrs.getAttributeIntValue(SEEKBAR, "step", 1),
-                    attrs.getAttributeIntValue(SEEKBAR, "divisor", 1), text(attrs, "text").let { if (it.length > 1 && !it.startsWith(" ")) " $it" else it },
-                    attrs.getAttributeValue(ANDROID, "dependency"),
-                    attrs.getAttributeValue(null, "url")?.let { raw ->
-                        val id = attrs.getAttributeResourceValue(null, "url", 0)
-                        if (id != 0) resources.getString(id) else raw
-                    },
-                )
+        val specs = mutableListOf<SettingSpec>()
+        var category = ""
+        var section = ""
+        readPreferencesXml(resources) { attrs ->
+            if (attrs.name == "PreferenceCategory") {
+                category = attrs.value(ANDROID, "key") ?: attrs.resourceValue(ANDROID, "title")
+                    .takeIf { it != 0 }?.let { resourceEntryName(resources, it) } ?: ""
+                section = text(attrs, "title")
+                return@readPreferencesXml
             }
-            specs.toList()
+            if (attrs.name == "PreferenceScreen") return@readPreferencesXml
+            val key = attrs.value(ANDROID, "key") ?: return@readPreferencesXml
+            val kind = when {
+                attrs.name.endsWith("CheckBoxPreference", ignoreCase = true) -> SettingKind.TOGGLE
+                attrs.name.endsWith("ListPreference") || attrs.name.endsWith("LanguagePreference") -> SettingKind.CHOICE
+                attrs.name.endsWith("SeekBarPreference") -> SettingKind.SLIDER
+                attrs.name.endsWith("EditTextPreference") -> SettingKind.TEXT
+                else -> SettingKind.ACTION
+            }
+            val defaultText = attrs.value(ANDROID, "defaultValue")
+            val default: Any? = when (kind) {
+                SettingKind.TOGGLE -> defaultText?.toBoolean() ?: false
+                SettingKind.SLIDER -> defaultText?.toIntOrNull()
+                SettingKind.CHOICE, SettingKind.TEXT -> defaultText ?: ""
+                SettingKind.ACTION -> null
+            }
+            val labels = array(attrs, "entries")
+            val values = array(attrs, "entryValues")
+            val tab = tabFor(category, key)
+            specs += SettingSpec(
+                key, text(attrs, "title"), SettingsHelp.description(resources, key, text(attrs, "summary").ifEmpty { text(attrs, "dialogMessage") }),
+                category, SettingsLayout.section(key)?.let { resources.getString(it.title) } ?: section, tab, kind, default,
+                values.mapIndexed { i, value -> SettingChoice(labels.getOrElse(i) { value }, value) },
+                attrs.intValue(SEEKBAR, "min", 1), attrs.intValue(ANDROID, "max", 100),
+                attrs.intValue(SEEKBAR, "step", 1),
+                attrs.intValue(SEEKBAR, "divisor", 1), text(attrs, "text").let { if (it.length > 1 && !it.startsWith(" ")) " $it" else it },
+                attrs.value(ANDROID, "dependency"),
+                attrs.value(null, "url")?.let { raw ->
+                    val id = attrs.resourceValue(null, "url")
+                    if (id != 0) resources.getString(id) else raw
+                },
+            )
         }
+        return specs.toList()
     }
 
     companion object {

@@ -126,7 +126,7 @@ fun Modifier.drawBackdropMirror(mirror: BackdropMirror?, anchor: () -> LayoutCoo
  */
 @Composable
 fun Modifier.backdropBlur(haze: HazeState, radius: Float, tint: Color): Modifier {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = com.limelight.shell.platform.LocalContext.current
     // A dark plate under the overlay: at least 60 %, the tint 35 points denser, at most 92 % (a transparent tint becomes black)
     if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tvPlate(tint))
     val r = radius.px
@@ -148,7 +148,7 @@ fun Modifier.backdropBlur(haze: HazeState, radius: Float, tint: Color): Modifier
  */
 @Composable
 fun Modifier.glass(tint: Color): Modifier {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = com.limelight.shell.platform.LocalContext.current
     if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) return background(tvPlate(tint))
     return LocalBackdropHaze.current?.let { backdropBlur(it, 8f, tint) } ?: background(tint)
 }

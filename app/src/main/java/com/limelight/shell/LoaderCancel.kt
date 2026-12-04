@@ -1,7 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.shell.platform.ShellKeys
-import android.view.KeyEvent
+import com.limelight.shell.platform.KeyEvent
 
 /** Where the stream loader is in its life; [CANCELLED] and [GONE] are terminal. */
 enum class LoaderPhase { CONNECTING, STREAMING, CANCELLED, GONE }

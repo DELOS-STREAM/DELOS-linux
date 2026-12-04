@@ -1,6 +1,6 @@
 package com.limelight.shell.ui
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -19,7 +19,6 @@ import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.View
 import androidx.annotation.RequiresApi
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.limelight.R
 import com.limelight.binding.audio.DualSenseHaptics
 import com.limelight.binding.audio.PcmPlayback
@@ -30,10 +29,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 
-enum class Cue {
-    MOVE, SELECT, BACK, OPEN, ERROR, TOGGLE, STEP, TAB, COMPLETE, UNDO, SCREENSHOT,
-    TOAST_INFO, TOAST_WARNING, TOAST_SUCCESS, PAD_CONNECT, PAD_DISCONNECT, STREAM_START, STREAM_END, MENU_OPEN, MENU_CLOSE,
-}
 
 /**
  * UI sounds (res/raw/ui_<cue>.wav and its takes ui_<cue>_v2..v4.wav, synthesized by tools/sounds/make_ui_sounds.py), the
@@ -478,5 +473,3 @@ class Feedback(context: Context) {
         const val MAX_TAKES = 4
     }
 }
-
-val LocalFeedback = staticCompositionLocalOf<Feedback> { error("Feedback not provided") }

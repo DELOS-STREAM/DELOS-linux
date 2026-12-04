@@ -3,7 +3,7 @@ package com.limelight.shell.ui
 import com.limelight.shell.platform.ShellText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.platform.LocalConfiguration
+import com.limelight.shell.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 
 /**

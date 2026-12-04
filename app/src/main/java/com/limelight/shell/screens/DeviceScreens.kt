@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.shell.platform.ShellText
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.companion.PcContext

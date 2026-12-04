@@ -1,13 +1,13 @@
 package com.limelight.shell
 
 import android.app.ActivityOptions
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.content.Intent
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import android.hardware.display.DisplayManager
-import android.os.Handler
-import android.os.Looper
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.Handler
+import com.limelight.shell.platform.Looper
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.diag.DiagLog
 import com.limelight.display.DualScreen
 import com.limelight.display.MainScreenChoice
@@ -30,7 +30,7 @@ internal class ShellPlacement(private val activity: ShellActivity) {
         override fun onDisplayRemoved(displayId: Int) = moveIfMisplaced()
         override fun onDisplayChanged(displayId: Int) = moveIfMisplaced()
     }
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val prefListener = com.limelight.shell.platform.OnSharedPreferenceChangeListener { _, key ->
         if (key == SecondDisplayOverride.KEY || key == MainScreenChoice.KEY) moveIfMisplaced()
     }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Grow shell-desktop/shared-sources.txt and shared-tests.txt with every shell file that now builds for the desktop.
 
-The compiler is the judge: all shell files without Android imports are tried at once, the files the compiler reports
+The compiler is the judge: all Kotlin files of the app (the shell first of all) without Android imports are tried at once, the files the compiler reports
 are dropped, and that repeats until the build is clean. The same for their pure JVM tests. Run from the repository
 root with JAVA_HOME set: `python3 shell-desktop/grow.py`. It only adds lines; review the diff and run the gate.
 """
@@ -15,8 +15,8 @@ MAIN = ROOT / "app/src/main/java"
 TEST = ROOT / "app/src/test/java"
 DESK = ROOT / "shell-desktop"
 ANDROID = re.compile(
-    r"^import (android\.|androidx\.(activity|core|preference|lifecycle)|com\.limelight\.(R|BuildConfig)$|com\.limelight\.(?!shell\.)[a-z]+\.)"
-    r"|\bR\.(string|plurals|array|font|raw|xml)\.|LocalContext|\bandroid\.[a-z]+\.[A-Z]",
+    r"^import (android\.|androidx\.(activity|core|preference|lifecycle))"
+    r"|\bR\.(font|raw|xml|drawable)\.|\bandroid\.[a-z]+\.[A-Z]",
     re.M,
 )
 TEST_ONLY_JVM = re.compile(r"robolectric|^import android\.|@RunWith|com\.limelight\.R\b|mockito", re.M)
@@ -37,21 +37,25 @@ def failing(task, folder):
 
 def grow(list_name, candidates, task, folder):
     base = (DESK / list_name).read_text()
-    while candidates:
-        (DESK / list_name).write_text(base + "".join(f"{c}\n" for c in candidates))
-        bad = failing(task, folder)
-        if not bad:
-            break
-        candidates = [c for c in candidates if c not in bad]
-    else:
-        (DESK / list_name).write_text(base)
+    ok = False
+    try:
+        while candidates:
+            (DESK / list_name).write_text(base + "".join(f"{c}\n" for c in candidates))
+            bad = failing(task, folder)
+            if not bad:
+                ok = True
+                break
+            candidates = [c for c in candidates if c not in bad]
+    finally:
+        if not ok:
+            (DESK / list_name).write_text(base)
     return candidates
 
 
 def main():
     shared = set(listed("shared-sources.txt"))
     sources = sorted(
-        str(p.relative_to(MAIN)) for p in (MAIN / "com/limelight/shell").rglob("*.kt")
+        str(p.relative_to(MAIN)) for p in (MAIN / "com/limelight").rglob("*.kt")
         if str(p.relative_to(MAIN)) not in shared and not p.name.endswith(".android.kt") and not ANDROID.search(p.read_text())
     )
     added = grow("shared-sources.txt", sources, "compileKotlin", "shared")

@@ -1,12 +1,10 @@
 package com.limelight.shell.data
 
-import android.content.Context
+import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.LruCache
+import com.limelight.shell.platform.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -16,9 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -382,8 +378,8 @@ open class ArtworkStore(context: Context) {
             val asset = builtin.assetPath(kind) ?: return@withContext ArtworkResult(null, true)
             val key = "bundled:$asset"
             memory.get(key)?.let { return@withContext it }
-            val image = appContext.assets.open(asset).use { input ->
-                checkNotNull(BitmapFactory.decodeStream(input)) { "Invalid bundled artwork: $asset" }.asImageBitmap() // l10n-ignore
+            val image = openAsset(appContext, asset).use { input ->
+                checkNotNull(decodeImageStream(input)) { "Invalid bundled artwork: $asset" } // l10n-ignore
             }
             return@withContext ArtworkResult(image, resolved = true, bundledAsset = asset).also { memory.put(key, it) }
         }
@@ -533,14 +529,13 @@ open class ArtworkStore(context: Context) {
 
     private fun decode(file: File, kind: ArtKind) = runCatching {
         // The game background is blurred and small anyway; covers keep about their size, logos only their display box
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (kind == ArtKind.LOGO) return@runCatching decodeLogo(file, bounds.outWidth, bounds.outHeight)
+        val bounds = imageBounds(file.path)
+        if (kind == ArtKind.LOGO) return@runCatching decodeLogo(file, bounds.width, bounds.height)
         val limit = if (kind == ArtKind.HERO) 1280 else 1000
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= limit) sample *= 2
+        while (bounds.width / (sample * 2) >= limit) sample *= 2
         // Uploaded to the GPU here (off the main thread) rather than on the tile's first draw
-        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.also { it.prepareToDraw() }?.asImageBitmap()
+        decodeImageFile(file.path, sample, upload = true)
     }.getOrNull()
 
     /**
@@ -548,13 +543,13 @@ open class ArtworkStore(context: Context) {
      * is decoded to that box at this display's scale, aspect kept. A tall 1796 x 2161 logo is not kept as a 15 MB bitmap.
      */
     private fun decodeLogo(file: File, width: Int, height: Int): ImageBitmap? {
-        val metrics = appContext.resources.displayMetrics
-        val k = minOf(maxOf(metrics.widthPixels, metrics.heightPixels) / 1920f, minOf(metrics.widthPixels, metrics.heightPixels) / 1080f)
+        val display = displayPixels(appContext)
+        val k = minOf(maxOf(display.width, display.height) / 1920f, minOf(display.width, display.height) / 1080f)
         val target = logoSize(width, height, LOGO_BOX_WIDTH * k * INTERFACE_SCALE_MAX, LOGO_BOX_HEIGHT * k * INTERFACE_SCALE_MAX)
-        val options = BitmapFactory.Options().apply { inSampleSize = target?.let { sampleSize(width, height, it.first, it.second) } ?: 1 }
-        val bitmap = BitmapFactory.decodeFile(file.path, options) ?: return null
-        if (target == null || (bitmap.width == target.first && bitmap.height == target.second)) return bitmap.asImageBitmap()
-        return Bitmap.createScaledBitmap(bitmap, target.first, target.second, true).also { if (it !== bitmap) bitmap.recycle() }.asImageBitmap()
+        val sample = target?.let { sampleSize(width, height, it.first, it.second) } ?: 1
+        val image = decodeImageFile(file.path, sample) ?: return null
+        if (target == null || (image.width == target.first && image.height == target.second)) return image
+        return scaledImage(image, target.first, target.second)
     }
 
     /** The PC id comes from the host: [HostIds.appDir] keeps the directory below [root]. */
@@ -723,10 +718,7 @@ object Thumbnails {
     }
 
     private fun checkRemoved(url: String, image: ImageBitmap) {
-        val small = android.graphics.Bitmap.createScaledBitmap(image.asAndroidBitmap(), 48, 48, true)
-        val pixels = IntArray(48 * 48)
-        small.getPixels(pixels, 0, 48, 0, 0, 48, 48)
-        if (looksRemoved(pixels)) removed[url] = true
+        if (looksRemoved(scaledPixels(image, 48, 48))) removed[url] = true
     }
 
     /** Where downloaded previews are kept: files, so a 100 MB animation never sits in the heap. Set once by [ArtworkStore]. */
@@ -797,11 +789,10 @@ object Thumbnails {
         memory.get(url)?.let { return@withContext it }
         val file = download(http, url) ?: return@withContext null
         runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
+            val bounds = imageBounds(file.path)
             var sample = 1
-            while (bounds.outWidth / (sample * 2) >= 520) sample *= 2
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            while (bounds.width / (sample * 2) >= 520) sample *= 2
+            decodeImageFile(file.path, sample)
         }.getOrNull()?.also {
             memory.put(url, it)
             runCatching { checkRemoved(url, it) }

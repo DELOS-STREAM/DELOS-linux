@@ -1,13 +1,9 @@
 package com.limelight.shell.ui
 
-import android.content.Context
-import android.content.pm.PackageManager
-import android.hardware.input.InputManager
-import android.os.Handler
-import android.os.Looper
-import android.view.InputDevice
-import android.view.KeyEvent
-import android.view.MotionEvent
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.InputDevice
+import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.MotionEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -213,7 +209,7 @@ object ControllerGlyphs {
     private var loggedInventory = ""
 
     private var lastUsed: Int? = null
-    private var input: InputManager? = null
+    private var started = false
     private val state = InputKindState()
     private val stick = StickPress()
 
@@ -228,17 +224,12 @@ object ControllerGlyphs {
 
     /** Starts following the controllers (connect and disconnect); calling it again does nothing. */
     fun start(context: Context) {
-        if (input != null) return
+        if (started) return
         val app = context.applicationContext
-        fallback = if (app.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) InputKind.TOUCH else InputKind.CONTROLLER
+        fallback = if (hasTouchscreen(app)) InputKind.TOUCH else InputKind.CONTROLLER
         tv = isTvDevice(app)
-        val manager = app.getSystemService(Context.INPUT_SERVICE) as InputManager
-        input = manager
-        manager.registerInputDeviceListener(object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) = refresh()
-            override fun onInputDeviceRemoved(deviceId: Int) = refresh()
-            override fun onInputDeviceChanged(deviceId: Int) = refresh()
-        }, Handler(Looper.getMainLooper()))
+        started = true
+        watchInputDevices(app) { refresh() }
         refresh()
     }
 
@@ -251,16 +242,16 @@ object ControllerGlyphs {
         val source = event.source
         val pad = InputKinds.fromPad(source)
         if (!pad && tv && !InputKinds.systemKey(event.keyCode)) {
-            val device = event.device
+            val device = InputDevice.getDevice(event.deviceId)
             if (InputKinds.isTvRemote(device)) {
-                usedRemote = remoteKeys.getOrPut(device.id) { RemoteKeys.of(device) }
+                usedRemote = remoteKeys.getOrPut(device!!.id) { RemoteKeys.of(device) }
                 tvChoice.remoteUsed()
                 updateRemote()
                 note(InputKind.CONTROLLER)
                 return
             }
         }
-        val kind = InputKinds.key(event.action, event.keyCode, source, keyboard = !pad && InputKinds.isKeyboard(event.device)) ?: return
+        val kind = InputKinds.key(event.action, event.keyCode, source, keyboard = !pad && InputKinds.isKeyboard(InputDevice.getDevice(event.deviceId))) ?: return
         if (kind == InputKind.CONTROLLER) usedPad(event.deviceId)
         note(kind)
     }
@@ -315,8 +306,8 @@ object ControllerGlyphs {
     }
 
     private fun refresh() {
-        val manager = input ?: return
-        val devices = manager.inputDeviceIds.asList().mapNotNull { InputDevice.getDevice(it) }
+        if (!started) return
+        val devices = InputDevice.getDeviceIds().asList().mapNotNull { InputDevice.getDevice(it) }
         val last = lastUsed?.let { id -> devices.firstOrNull { it.id == id } }
         if (last == null) lastUsed = null
         val pads = devices.map(PadDescriptor::of)

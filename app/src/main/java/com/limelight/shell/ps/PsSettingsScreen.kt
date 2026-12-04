@@ -1,7 +1,7 @@
 package com.limelight.shell.ps
 
-import android.content.SharedPreferences
-import androidx.activity.compose.LocalActivity
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -16,10 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
@@ -290,7 +290,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
     }
     fun <T> choice(
         key: String, icon: String, @StringRes label: Int, @StringRes description: Int, options: List<T>, current: T, names: List<String>,
-        write: (SharedPreferences.Editor, T) -> Unit,
+        write: (com.limelight.shell.platform.SharedPreferencesEditor, T) -> Unit,
     ): PsRow {
         val index = PsSettingsLogic.choiceIndex(options, current)
         fun pick(i: Int) = prefs.edit().also { write(it, options[i]) }.apply()

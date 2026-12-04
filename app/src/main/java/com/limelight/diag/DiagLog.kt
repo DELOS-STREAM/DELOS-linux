@@ -1,7 +1,9 @@
 package com.limelight.diag
 
-import android.content.Context
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Log
+import com.limelight.shell.platform.Process
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.BuildConfig
 import com.limelight.utils.ToastKind
 import java.io.File
@@ -65,7 +67,7 @@ object DiagLog {
             writer = DiagLogWriter(File(context.applicationContext.filesDir, DIR))
         }
         // A process start is the boundary the reader of the log needs most
-        i("App", "Process started: Delos ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE}), pid ${android.os.Process.myPid()}")
+        i("App", "Process started: Delos ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE}), pid ${Process.myPid()}")
     }
 
     @JvmStatic fun d(tag: String, message: String?) = log(DiagLevel.DEBUG, tag, message)
@@ -100,9 +102,9 @@ object DiagLog {
     @JvmStatic
     fun nativeLog(priority: Int, tag: String, message: String) {
         val level = when {
-            priority >= android.util.Log.ERROR -> DiagLevel.ERROR
-            priority == android.util.Log.WARN -> DiagLevel.WARN
-            priority == android.util.Log.INFO -> DiagLevel.INFO
+            priority >= Log.ERROR -> DiagLevel.ERROR
+            priority == Log.WARN -> DiagLevel.WARN
+            priority == Log.INFO -> DiagLevel.INFO
             else -> DiagLevel.DEBUG
         }
         log(level, tag, message.trimEnd('\n', '\r'))

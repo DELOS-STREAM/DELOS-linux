@@ -55,16 +55,16 @@ object CompanionDim {
     }
 
     /** The stored policy; a missing or unknown delay is [DEFAULT_MINUTES]. */
-    fun read(prefs: android.content.SharedPreferences): Policy {
+    fun read(prefs: com.limelight.shell.platform.SharedPreferences): Policy {
         val minutes = prefs.getInt(KEY_MINUTES, DEFAULT_MINUTES).takeIf { it in MINUTES } ?: DEFAULT_MINUTES
         return Policy(prefs.getBoolean(KEY_ENABLED, true), minutes)
     }
 
-    fun writeEnabled(prefs: android.content.SharedPreferences, enabled: Boolean) {
+    fun writeEnabled(prefs: com.limelight.shell.platform.SharedPreferences, enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    fun writeMinutes(prefs: android.content.SharedPreferences, minutes: Int) {
+    fun writeMinutes(prefs: com.limelight.shell.platform.SharedPreferences, minutes: Int) {
         prefs.edit().putInt(KEY_MINUTES, minutes.takeIf { it in MINUTES } ?: DEFAULT_MINUTES).apply()
     }
 

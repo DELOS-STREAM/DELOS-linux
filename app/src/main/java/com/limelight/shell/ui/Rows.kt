@@ -1,7 +1,8 @@
 package com.limelight.shell.ui
 
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.shellKeyEvent
+import com.limelight.shell.platform.LocalConfiguration
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -258,7 +259,7 @@ fun SettingRow(
                 if (dir == 0 || adjust == null || !enabled) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) {
                     if (value is RowValue.Choice) feedback.play(Cue.MOVE)
-                    adjust(dir * if (value is RowValue.Slider) sliderAcceleration(value, event.nativeKeyEvent.repeatCount) else 1)
+                    adjust(dir * if (value is RowValue.Slider) sliderAcceleration(value, event.shellKeyEvent.repeatCount) else 1)
                 }
                 true
             }
@@ -398,7 +399,7 @@ internal fun BetaBadge(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
-            stringResource(R.string.setting_badge_beta).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
+            stringResource(R.string.setting_badge_beta).uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0]),
             style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 14.tpx, letterSpacing = .06.em),
         )
     }

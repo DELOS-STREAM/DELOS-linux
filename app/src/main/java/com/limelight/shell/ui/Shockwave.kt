@@ -1,16 +1,11 @@
 package com.limelight.shell.ui
 
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.pow
 
@@ -18,7 +13,7 @@ import kotlin.math.pow
  * The intro's shockwave (owner, 2026-11-24): when the logo's ring closes, a pulse runs out from it and bends what lies under it (the
  * shell's animated background) like a lens. It leaves fast over its first fifth, then eases out along a smooth curve, slowing until it
  * reaches every corner of the screen, and fades on the way. The ring's dust rides it out (WelcomeIntro). [progress] is 0 to 1 while it
- * runs, below 0 otherwise; [center] and [start] (the ring's centre and radius) are window pixels. Android 13 and newer (RuntimeShader).
+ * runs, below 0 otherwise; [center] and [start] (the ring's centre and radius) are window pixels. Where the platform runs shaders (Android 13+, desktop Skia).
  */
 object Shockwave {
     const val DURATION_MS = 3600f
@@ -43,30 +38,13 @@ object Shockwave {
     /** The warp on a full-window layer while the pulse runs. */
     fun Modifier.shockwave(): Modifier = graphicsLayer {
         val p = progress
-        renderEffect = if (p < 0f || p > 1f || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null
-            else Warp.effect(p, size.width, size.height)
-    }
-
-    /**
-     * Everything that names [RuntimeShader] (Android 13+), in a class of its own that is loaded only behind the version check: a
-     * reference to the class in [Shockwave] itself, even a cast of a null shader, ends the app on Android 10 to 12 (issue #160).
-     */
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private object Warp {
-        private val shader = RuntimeShader(SHADER)
-
-        fun effect(p: Float, width: Float, height: Float): androidx.compose.ui.graphics.RenderEffect {
-            shader.setFloatUniform("center", center.x, center.y)
-            shader.setFloatUniform("radius", radius(p, width, height))
+        renderEffect = if (p < 0f || p > 1f) null else {
             val fade = (1f - p).pow(1.4f)
-            shader.setFloatUniform("width", 90f + 220f * p)
-            shader.setFloatUniform("strength", 90f * fade)
-            shader.setFloatUniform("light", .14f * fade)
-            return RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            shockwaveEffect(center, radius(p, size.width, size.height), lensWidth = 90f + 220f * p, strength = 90f * fade, light = .14f * fade)
         }
     }
 
-    private const val SHADER = """
+    internal const val SHADER = """
         uniform shader content;
         uniform float2 center;
         uniform float radius;

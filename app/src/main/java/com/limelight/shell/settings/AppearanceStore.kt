@@ -1,6 +1,6 @@
 package com.limelight.shell.settings
 
-import android.content.SharedPreferences
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.R

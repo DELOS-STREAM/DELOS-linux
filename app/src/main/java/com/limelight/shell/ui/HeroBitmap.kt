@@ -1,23 +1,8 @@
 package com.limelight.shell.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.LinearGradient
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
-import android.graphics.Shader
-import android.os.Build
-import android.util.LruCache
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import kotlin.math.max
+import com.limelight.shell.platform.LruCache
 import kotlin.math.roundToInt
 
 /**
@@ -25,6 +10,9 @@ import kotlin.math.roundToInt
  * (1 = as vivid as the palette colors, down to .28 for nearly grey ones, up to 1.18 = fully saturated).
  */
 data class GameColors(val hues: List<Float>, val saturations: List<Float>)
+
+/** A color in Material's HCT space: its CAM16 [hue] (degrees) and [chroma], and its L* [tone] (0..100). */
+internal class HctColor(val hue: Double, val chroma: Double, val tone: Double)
 
 /**
  * Legacy Gaussian background snapshots for the launch scene and pre-Android 13 devices. The live
@@ -78,23 +66,17 @@ object HeroBitmaps {
      */
     internal fun extension(key: String, source: ImageBitmap, area: HeroArea): ImageBitmap {
         cachedExtension(key, source, area)?.let { return it }
-        val src = source.asAndroidBitmap()
         val w = (area.width * EXTENSION_SCALE).roundToInt()
         val h = (area.height * EXTENSION_SCALE).roundToInt()
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cover = HeroGeometry.cover(area, src.width, src.height)
-        val readable = if (src.config == Bitmap.Config.HARDWARE) checkNotNull(src.copy(Bitmap.Config.ARGB_8888, false)) else src
-        try {
-            Canvas(out).drawBitmap(
-                readable, null,
-                RectF(cover.left * EXTENSION_SCALE, cover.top * EXTENSION_SCALE, cover.right * EXTENSION_SCALE, cover.bottom * EXTENSION_SCALE),
-                Paint(Paint.FILTER_BITMAP_FLAG),
-            )
-        } finally {
-            if (readable !== src) readable.recycle()
-        }
-        val pixels = IntArray(w * h)
-        out.getPixels(pixels, 0, w, 0, 0, w, h)
+        val cover = HeroGeometry.cover(area, source.width, source.height)
+        return HeroDraw.stretched(
+            source, w, h,
+            cover.left * EXTENSION_SCALE, cover.top * EXTENSION_SCALE, cover.right * EXTENSION_SCALE, cover.bottom * EXTENSION_SCALE,
+        ) { pixels -> extensionPixels(pixels, w, h) }.also { extensions.put(extensionKey(key, source, area), it) }
+    }
+
+    /** Blurs the extension's pixels and darkens them toward [HeroGeometry.EXTENSION_TINT_COLOR], opaque. */
+    private fun extensionPixels(pixels: IntArray, w: Int, h: Int) {
         val radius = (HeroGeometry.EXTENSION_BLUR * EXTENSION_SCALE).roundToInt()
         repeat(3) {
             boxBlur(pixels, w, h, radius, horizontal = true)
@@ -107,8 +89,6 @@ object HeroBitmaps {
             fun mix(shift: Int) = ((((c shr shift) and 0xFF) * keep + ((tint shr shift) and 0xFF) * HeroGeometry.EXTENSION_TINT).roundToInt()) shl shift
             pixels[i] = (0xFF shl 24) or mix(16) or mix(8) or mix(0)
         }
-        out.setPixels(pixels, 0, w, 0, 0, w, h)
-        return out.asImageBitmap().also { extensions.put(extensionKey(key, source, area), it) }
     }
 
     fun cached(key: String, source: ImageBitmap, blurPx: Int, area: HeroArea = HeroArea.Standard): ImageBitmap? =
@@ -143,14 +123,9 @@ object HeroBitmaps {
         if (!covers.claim(key, sourceId)) return
         // A failure here only costs the game its colors (the palette's stay), never the app
         val result = runCatching {
-            val src = cover.asAndroidBitmap()
-            val readable = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
-            val small = Bitmap.createScaledBitmap(readable, 120, (120f * src.height / src.width.coerceAtLeast(1)).toInt().coerceIn(1, 360), true)
-            val pixels = IntArray(small.width * small.height)
-            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-            dominantHues(pixels)
+            dominantHues(HeroDraw.scaledPixels(cover, 120, (120f * cover.height / cover.width.coerceAtLeast(1)).toInt().coerceIn(1, 360)))
         }.onFailure { com.limelight.LimeLog.warning("Cover colors $key: $it") }.getOrNull() // l10n-ignore
-        android.os.Handler(android.os.Looper.getMainLooper()).post { covers.store(key, sourceId, result) }
+        com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper()).post { covers.store(key, sourceId, result) }
     }
 
     /** The background rendered last for [key] (whatever the blur and the area), e.g. for the launch scene. */
@@ -159,17 +134,19 @@ object HeroBitmaps {
     /** Builds the background for [source]; call off the main thread. */
     fun render(key: String, source: ImageBitmap, blurPx: Int, area: HeroArea = HeroArea.Standard): ImageBitmap {
         cache.get(cacheKey(key, source, blurPx, area))?.let { return it }
-        return renderSnapshot(key, source, blurPx, area, composed(key, source, area))
+        return composed(key, source, area) { pixels -> renderSnapshot(key, source, blurPx, area, pixels) }.also {
+            cache.put(cacheKey(key, source, blurPx, area), it)
+            latest.put(key, it)
+        }
     }
 
-    private fun renderSnapshot(key: String, source: ImageBitmap, blurPx: Int, area: HeroArea, out: Bitmap): ImageBitmap {
+    /** Takes the game's colors from the composition's [pixels] (once per image), then blurs and fades them in place. */
+    private fun renderSnapshot(key: String, source: ImageBitmap, blurPx: Int, area: HeroArea, pixels: IntArray) {
         val height = height(area)
-        val pixels = IntArray(WIDTH * height)
-        out.getPixels(pixels, 0, WIDTH, 0, 0, WIDTH, height)
         val sourceId = System.identityHashCode(source)
         if (synchronized(hueSources) { hueSources.put(key, sourceId) != sourceId }) {
             val hue = runCatching { dominantHues(huePixels(source, pixels, area)) }.getOrNull()
-            android.os.Handler(android.os.Looper.getMainLooper()).post { hues[key] = hue }
+            com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper()).post { hues[key] = hue }
         }
         // CSS blur(σ) in stage pixels → σ at this scale; three box blurs approximate a Gaussian
         val radius = (blurPx * scale(area)).roundToInt()
@@ -178,11 +155,6 @@ object HeroBitmaps {
             boxBlur(pixels, WIDTH, height, radius, horizontal = false)
         }
         fadeDiagonally(pixels, height)
-        out.setPixels(pixels, 0, WIDTH, 0, 0, WIDTH, height)
-        return out.asImageBitmap().also {
-            cache.put(cacheKey(key, source, blurPx, area), it)
-            latest.put(key, it)
-        }
     }
 
     /**
@@ -190,70 +162,21 @@ object HeroBitmaps {
      * fitted to the width and aligned to the top, its bottom edge fading into [extension]; any other image is cropped to
      * fill ([coverCrop]). The geometry is [HeroGeometry.layout] of [area].
      */
-    private fun composed(key: String, source: ImageBitmap, area: HeroArea): Bitmap {
-        val src = source.asAndroidBitmap()
-        val layout = HeroGeometry.layout(area, src.width, src.height)
+    private fun composed(key: String, source: ImageBitmap, area: HeroArea, process: (IntArray) -> Unit): ImageBitmap {
+        val layout = HeroGeometry.layout(area, source.width, source.height)
         val height = height(area)
         val scale = scale(area)
-        if (!layout.extended) return coverCrop(src, height)
-        val extension = extension(key, source, area).asAndroidBitmap()
-        val out = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val band = RectF(layout.left * scale, layout.top * scale, layout.right * scale, layout.bottom * scale)
-        val saturate = Paint().apply { colorFilter = saturation() }
-        val readable = if (src.config == Bitmap.Config.HARDWARE) checkNotNull(src.copy(Bitmap.Config.ARGB_8888, false)) else src
-        try {
-            // One layer for the whole composition, so the saturation is applied after the band is blended over the extension
-            val whole = canvas.saveLayer(0f, 0f, WIDTH.toFloat(), height.toFloat(), saturate)
-            canvas.drawBitmap(extension, null, RectF(0f, 0f, WIDTH.toFloat(), height.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-            val layer = canvas.saveLayer(band, null)
-            canvas.drawBitmap(readable, null, band, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-            val fade = layout.fade * scale
-            val colors = IntArray(HeroGeometry.FADE_STOPS.size) { (HeroGeometry.FADE_STOPS[it].second * 255f).roundToInt() shl 24 }
-            val positions = FloatArray(HeroGeometry.FADE_STOPS.size) { HeroGeometry.FADE_STOPS[it].first }
-            val mask = Paint().apply {
-                shader = LinearGradient(0f, band.bottom - fade, 0f, band.bottom, colors, positions, Shader.TileMode.CLAMP)
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            }
-            canvas.drawRect(band, mask)
-            canvas.restoreToCount(layer)
-            canvas.restoreToCount(whole)
-        } finally {
-            if (readable !== src) readable.recycle()
-        }
-        return out
-    }
-
-    private fun saturation() = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.15f) })
-
-    /** Center crop, like ContentScale.Crop, with saturate(1.15). */
-    private fun coverCrop(src: Bitmap, height: Int): Bitmap {
-        val out = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
-        val scale = max(WIDTH / src.width.toFloat(), height / src.height.toFloat())
-        val matrix = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate((WIDTH - src.width * scale) / 2f, (height - src.height * scale) / 2f)
-        }
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { colorFilter = saturation() }
-        val readable = if (src.config == Bitmap.Config.HARDWARE) checkNotNull(src.copy(Bitmap.Config.ARGB_8888, false)) else src
-        try {
-            Canvas(out).drawBitmap(readable, matrix, paint)
-        } finally {
-            if (readable !== src) readable.recycle()
-        }
-        return out
+        if (!layout.extended) return HeroDraw.coverCrop(source, WIDTH, height, process)
+        return HeroDraw.band(
+            source, extension(key, source, area), WIDTH, height,
+            layout.left * scale, layout.top * scale, layout.right * scale, layout.bottom * scale, layout.fade * scale, process,
+        )
     }
 
     /** The pixels the game's colors are taken from: the composition's, or (a wide hero) the plain crop's, whose colors the extension's tint would mute. */
     private fun huePixels(source: ImageBitmap, composition: IntArray, area: HeroArea): IntArray {
-        val src = source.asAndroidBitmap()
-        if (!HeroGeometry.layout(area, src.width, src.height).extended) return composition
-        val height = height(area)
-        val crop = coverCrop(src, height)
-        return IntArray(WIDTH * height).also {
-            crop.getPixels(it, 0, WIDTH, 0, 0, WIDTH, height)
-            crop.recycle()
-        }
+        if (!HeroGeometry.layout(area, source.width, source.height).extended) return composition
+        return HeroDraw.coverCropPixels(source, WIDTH, height(area))
     }
 
     /**
@@ -270,7 +193,6 @@ object HeroBitmaps {
      * greyish blue stays muted. An image with one or two colors gets close shades of them (±14°); a grey
      * image null.
      */
-    @android.annotation.SuppressLint("RestrictedApi")
     internal fun dominantHues(pixels: IntArray): GameColors? {
         val opaque = pixels.filter { (it ushr 24) >= 200 }.toIntArray()
         if (opaque.isEmpty()) return null
@@ -287,7 +209,7 @@ object HeroBitmaps {
         val quantized = sums.values.associate { (0xFF shl 24) or ((it[0] / it[3]) shl 16) or ((it[1] / it[3]) shl 8) or (it[2] / it[3]) to it[3] }
         class Cluster(val argb: Int, val weight: Double, val bin: Int)
         val clusters = quantized.mapNotNull { (argb, count) ->
-            val hct = com.google.android.material.color.utilities.Hct.fromInt(argb)
+            val hct = HeroDraw.hct(argb)
             if (hct.chroma < MIN_CHROMA || hct.tone < 18.0 || hct.tone > 94.0) null
             // Chroma squared: a small but vivid color (a logo, an accent) counts the way the eye sees it
             else Cluster(argb, count * hct.chroma * hct.chroma, (hct.hue / 15.0).toInt().coerceIn(0, 23))
@@ -315,7 +237,7 @@ object HeroBitmaps {
         val hues = ArrayList<Float>(3)
         val saturations = ArrayList<Float>(3)
         chosen.forEach { cluster ->
-            androidx.core.graphics.ColorUtils.colorToHSL(cluster.argb, hsl)
+            HeroDraw.colorToHsl(cluster.argb, hsl)
             hues += hsl[0]
             // The backgrounds draw at about 85 % saturation: scale them to the color's own, never to grey, and
             // up to full saturation for really vivid colors (a deep red stays red instead of turning coral)

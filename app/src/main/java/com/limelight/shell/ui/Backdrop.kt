@@ -1,10 +1,5 @@
 package com.limelight.shell.ui
 
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
@@ -49,12 +44,10 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.rotateRad
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -66,7 +59,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -324,7 +317,7 @@ private fun HeroArt(art: GameArt, blurPx: Int, reducedMotion: Boolean, active: B
         }
     }
     // The animation needs the live blur (Android 12+); below it the first frame stays
-    val playing = image != null && file != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !reducedMotion && AnimatedPlayback.heroMayPlay(animate, dwelled)
+    val playing = image != null && file != null && liveBlurAvailable() && !reducedMotion && AnimatedPlayback.heroMayPlay(animate, dwelled)
     // When the animation stops while the hero stays on screen (the focus moved on and the hero cross-fades out, a launch begins, motion
     // is reduced), it is held: paused on the frame it showed, and released after [AnimatedPlayback.HERO_HOLD_MS], when nothing else
     // (the cross-fade or the fade-out ending, which remove the hero) has done it. The still hero would show its first frame instead.
@@ -558,15 +551,6 @@ private fun Modifier.heroTilt(active: Boolean, reducedMotion: Boolean): Modifier
     }
 }
 
-/** CSS blur(σ) uses σ directly; Android blur radii map to σ ≈ 0.577·r + 0.5. */
-private fun heroEffect(sigmaPx: Float): androidx.compose.ui.graphics.RenderEffect? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    val saturate = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.15f) }))
-    if (sigmaPx <= .5f) return saturate.asComposeRenderEffect()
-    val radius = (sigmaPx - .5f) / .57735f
-    return RenderEffect.createChainEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP), saturate).asComposeRenderEffect()
-}
-
 /**
  * Time and smoothed values of the animated background, advanced every frame. [tick] triggers a redraw
  * at most ~60 times a second: the background moves slowly, so on 120 Hz screens drawing every other
@@ -701,7 +685,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
                 BackgroundKind.STILL -> Unit
                 else -> {
                     val (c1, c2, c3) = lights(p)
-                    val drawn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    val drawn = shaderBackgroundsAvailable() &&
                         BackgroundShaders.draw(this, appearance.background, canvasW, canvasH, p.t, c1, c2, c3, if (dark) .62f else .5f, if (dark) BlendMode.Plus else BlendMode.SrcOver, dark)
                     // Before Android 13, or if a shader does not compile on this GPU: Aurora instead
                     if (!drawn) drawAurora(p)
@@ -774,10 +758,7 @@ private class BackgroundPaths {
         if (contourLines.size < (nx - 1) * (ny - 1) * 8) contourLines = FloatArray((nx - 1) * (ny - 1) * 8)
         return contourLines
     }
-    val contourPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        strokeCap = android.graphics.Paint.Cap.BUTT
-    }
+    val contourPaint = ContourPaint()
 }
 
 private fun DrawScope.drawAurora(p: BgParams) {
@@ -876,7 +857,7 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
     val r0 = if (p.my) p.acc2 else p.acc
     val r1 = if (p.my) p.acc else p.tint
     // Android 13+: the shader draws the same lines smoothly (see BackgroundShaders); the glow stays here
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    if (shaderBackgroundsAvailable()) {
         val glow = if (coded) Color.Red.copy(alpha = if (p.dark) .14f else .2f) else hsl(p.acc, 80f * p.sat1, if (p.dark) 50f else 70f, if (p.dark) .14f else .2f)
         drawRect(
             Brush.radialGradient(
@@ -911,7 +892,7 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
     val s = CONTOUR_STEP
     val pts = FloatArray(8)
     val lines = paths.contourLines(nx, ny)
-    val paint = paths.contourPaint.apply { blendMode = if (p.dark) android.graphics.BlendMode.PLUS else android.graphics.BlendMode.SRC_OVER }
+    val paint = paths.contourPaint
     for (k in 0 until CONTOUR_LEVELS) {
         val level = -2.8f + k * .35f
         val major = k % 4 == 0
@@ -935,11 +916,10 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
         // The lines lean to the main color: the secondary one takes over only in the upper levels (like the shader)
         val u = k / 16f
         val h = lerpHue(r0, r1, u * (.4f + .6f * u))
-        paint.color = hsl(h, 80f * (p.s(r0) + p.s(r1)) / 2f, if (p.dark) 68f else 40f, (if (major) .46f else .16f) + k / 16f * (if (p.dark) .18f else .14f)).toArgb()
-        paint.strokeWidth = if (major) 1.7f else 1f
+        val color = hsl(h, 80f * (p.s(r0) + p.s(r1)) / 2f, if (p.dark) 68f else 40f, (if (major) .46f else .16f) + k / 16f * (if (p.dark) .18f else .14f))
         // One batched line draw per level: stroking a path of hundreds of pieces every frame is what made
         // the home screen miss frames. Butt caps: neighbouring segments share their end points exactly, so
         // nothing overlaps (round caps would add up to bright dots at every joint)
-        drawIntoCanvas { it.nativeCanvas.drawLines(lines, 0, count, paint) }
+        paint.draw(this, lines, count, color, strokeWidth = if (major) 1.7f else 1f, plus = p.dark)
     }
 }

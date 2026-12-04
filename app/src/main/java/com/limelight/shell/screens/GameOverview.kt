@@ -1,8 +1,6 @@
 package com.limelight.shell.screens
 
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.BackHandler
+import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -83,7 +81,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -109,9 +106,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -559,7 +556,7 @@ internal fun GameOverview(
                                     OverviewModel.Section.DETAILS -> DetailsSection(details!!, candidate, parts, onPartFocused, { hovered = true })
                                     OverviewModel.Section.STREAMING -> StreamingSection(app, pc, playtime, resumes, data?.completion?.seconds, streaming::value, parts, onPartFocused, { hovered = true })
                                     OverviewModel.Section.LINKS -> LinksSection(links, parts, onPartFocused, { hovered = true }) { url ->
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        runCatching { openUrl(context, url, newTask = true) }
                                     }
                                     OverviewModel.Section.SIMILAR -> SimilarSection(details!!, pc, library, similarRow, parts, onPartFocused, { hovered = true }, coverArt) { owned, name ->
                                         if (owned != null) {
@@ -714,11 +711,7 @@ private fun Header(
                     // The flying ring redraws every frame: in a layer of its own, so the header around it is not recorded again
                     .graphicsLayer()
                     .drawWithCache {
-                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = 4f * k
-                        }
-                        val glow = FlightGlow(k)
+                        val ring = FlightRing(k)
                         onDrawWithContent {
                             drawContent()
                             // The card's focus ring flies with it and fades out on the way (a finger sees the card's ring too)
@@ -732,10 +725,7 @@ private fun Header(
                                 val right = left + p.frameWidth * p.scale
                                 val bottom = top + p.frameHeight * p.scale
                                 val corner = Motion.lerp(OverviewMotion.TO_CORNER, OverviewMotion.FROM_CORNER, amount) * k
-                                paint.color = colors.accent.copy(alpha = amount).toArgb()
-                                val canvas = drawContext.canvas.nativeCanvas
-                                glow.draw(canvas, left, top, right, bottom, colors.glow.copy(alpha = colors.glow.alpha * amount).toArgb())
-                                canvas.drawRoundRect(left, top, right, bottom, corner, corner, paint)
+                                ring.draw(this, left, top, right, bottom, corner, colors.accent.copy(alpha = amount), colors.glow.copy(alpha = colors.glow.alpha * amount))
                             }
                         }
                     }
@@ -840,7 +830,7 @@ private fun Header(
                         colors.accent2, ratings, index = 1, reduced = controller.reduced,
                     )
                     if (details != null) {
-                        val country = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].country
+                        val country = com.limelight.shell.platform.LocalConfiguration.current.locales[0].country
                         AgeRatingView(
                             OverviewModel.ageRatings(details.ageRatings, country).firstOrNull(),
                             stringResource(R.string.overview_not_rated), stringResource(R.string.overview_no_age_rating), stringResource(R.string.overview_no_descriptors),
@@ -1089,18 +1079,16 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
     // The halo: recorded once, faded by its layer's alpha. The alpha modulates the paint (ModulateAlpha): an offscreen layer would be cut
     // to the pill's rectangle, and the halo, which reaches out beyond it, showed square corners until it had faded in
     Box(Modifier.matchParentSize().graphicsLayer { alpha = fade; compositingStrategy = CompositingStrategy.ModulateAlpha }.drawWithCache {
-        fun halo(spread: Float, blur: Float, alpha: Float) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent.copy(alpha = alpha).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        } to spread
+        class Halo(val spread: Float, val blur: Float, val color: Color) { val shape = BlurredRoundRect() }
+        fun halo(spread: Float, blur: Float, alpha: Float) = Halo(spread, blur, accent.copy(alpha = alpha))
         val layers = listOf(halo((12f + 3f) * k, 13f * k, .27f), halo((12f + 4f) * k, 28f * k, .11f))
         onDrawBehind {
             // A TV draws no blurred halo (docs/gui/PERFORMANCE.md)
             if (com.limelight.shell.ui.TvLook.on) return@onDrawBehind
-            val canvas = drawContext.canvas.nativeCanvas
-            for ((paint, spread) in layers) {
+            for (layer in layers) {
+                val spread = layer.spread
                 val r = size.height / 2f + spread
-                canvas.drawRoundRect(-spread, -spread, size.width + spread, size.height + spread, r, r, paint)
+                layer.shape.draw(this, -spread, -spread, size.width + spread, size.height + spread, r, layer.color, layer.blur)
             }
         }
     })
@@ -1111,24 +1099,17 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
         val cx = size.width / 2f
         val cy = size.height / 2f
         // conic-gradient(transparent 0–120°, accent/.27 190°, pale gold 235°, accent/.67 257°, transparent 290°)
-        val shader = android.graphics.SweepGradient(
+        val sweep = PlaySweep(
             cx, cy,
             intArrayOf(0, 0, accent.copy(alpha = .27f).toArgb(), androidx.compose.ui.graphics.lerp(accent, Color.White, .65f).toArgb(),
                 accent.copy(alpha = .67f).toArgb(), 0, 0),
             floatArrayOf(0f, 120f / 360f, 190f / 360f, 235f / 360f, 257f / 360f, 290f / 360f, 1f),
+            band,
         )
-        val matrix = android.graphics.Matrix()
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = band
-            this.shader = shader
-        }
         val r = size.height / 2f + inset
         onDrawBehind {
             // CSS conic 0° is up, Android's sweep starts at 3 o'clock
-            matrix.setRotate(phase.value * 360f - 90f, cx, cy)
-            shader.setLocalMatrix(matrix)
-            drawContext.canvas.nativeCanvas.drawRoundRect(-inset, -inset, size.width + inset, size.height + inset, r, r, paint)
+            sweep.draw(this, phase.value * 360f - 90f, -inset, -inset, size.width + inset, size.height + inset, r)
         }
     })
 }
@@ -1411,7 +1392,7 @@ private fun DetailsSection(
                 OverviewTag(icon, name)
             }
         })
-        val country = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].country
+        val country = com.limelight.shell.platform.LocalConfiguration.current.locales[0].country
         add(R.string.overview_detail_age to {
             val ratings = OverviewModel.ageRatings(details.ageRatings, country)
             if (ratings.isEmpty()) AgeRatingView(null, stringResource(R.string.overview_not_rated), stringResource(R.string.overview_no_age_rating), stringResource(R.string.overview_no_descriptors))
@@ -1724,52 +1705,6 @@ private class CoverPose {
     }
 }
 
-/**
- * The glow of the flying focus ring (an 8 px stroke blurred 30 px, [k] pixels per stage pixel), blurred once into a small nine-slice
- * picture and stretched to the frame on every frame: a blur filter on a shape that changes every frame would be rasterized again on
- * every one. Its corner is the header's (the card's is 2.6 px smaller, invisible under the blur).
- */
-private class FlightGlow(k: Float) {
-    /** Room outside and inside the stroke for the blur, the corner, and the corner slice that holds the corner and both rooms. */
-    private val room = kotlin.math.ceil(2f * 30f * k + 4f * k).toInt()
-    private val corner = OverviewMotion.TO_CORNER * k
-    private val slice = 2 * room + kotlin.math.ceil(corner).toInt()
-    private val side = 2 * slice + 1
-    private val bitmap = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ALPHA_8).also {
-        android.graphics.Canvas(it).drawRoundRect(
-            room.toFloat(), room.toFloat(), (side - room).toFloat(), (side - room).toFloat(), corner, corner,
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                style = android.graphics.Paint.Style.STROKE
-                strokeWidth = 8f * k
-                maskFilter = android.graphics.BlurMaskFilter(30f * k, android.graphics.BlurMaskFilter.Blur.NORMAL)
-            },
-        )
-    }
-    private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-    private val src = android.graphics.Rect()
-    private val dst = android.graphics.RectF()
-    private val cuts = intArrayOf(0, slice, slice + 1, side)
-    private val xs = FloatArray(4)
-    private val ys = FloatArray(4)
-
-    /** The glow around the frame [left]..[bottom] (the stroke's centre line) in [color]. */
-    fun draw(canvas: android.graphics.Canvas, left: Float, top: Float, right: Float, bottom: Float, color: Int) {
-        paint.color = color
-        val l = left - room
-        val t = top - room
-        val r = right + room
-        val b = bottom + room
-        // A frame narrower than both corner slices would need them overlapping: none of the covers' frames is
-        xs[0] = l; xs[1] = l + slice; xs[2] = max(l + slice, r - slice); xs[3] = r
-        ys[0] = t; ys[1] = t + slice; ys[2] = max(t + slice, b - slice); ys[3] = b
-        for (i in 0 until 3) for (j in 0 until 3) {
-            src.set(cuts[i], cuts[j], cuts[i + 1], cuts[j + 1])
-            dst.set(xs[i], ys[j], xs[i + 1], ys[j + 1])
-            canvas.drawBitmap(bitmap, src, dst, paint)
-        }
-    }
-}
-
 /** A rounded frame at a place inside the cover (its own pixels): the clip of the cover in flight. */
 private class FrameShape(private val left: Float, private val top: Float, private val width: Float, private val height: Float, private val corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
@@ -1860,19 +1795,14 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
         if (tv) Box(Modifier.fillMaxSize().smallBaked({ depth().shade * .7f }) {
             // Drawn at a quarter of the size: the stage offsets scale with it
             drawRect(shadeBottom)
-            val left = android.graphics.LinearGradient(0f, 0f, size.width * .38f, 0f, bg.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
-            val below = android.graphics.LinearGradient(0f, SHADE_TOP * k / 4f, 0f, SHADE_SOLID * k / 4f, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
-            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, android.graphics.Paint().apply { shader = android.graphics.ComposeShader(left, below, android.graphics.PorterDuff.Mode.DST_IN) })
+            LeftShade(size.width, SHADE_TOP * k / 4f, SHADE_SOLID * k / 4f, bg).draw(this)
         })
         else Box(Modifier.fillMaxSize().drawWithCache {
-            val left = android.graphics.LinearGradient(0f, 0f, size.width * .38f, 0f, bg.toArgb(), 0, android.graphics.Shader.TileMode.CLAMP)
-            val below = android.graphics.LinearGradient(0f, SHADE_TOP * k, 0f, SHADE_SOLID * k, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
-            val paint = android.graphics.Paint().apply { shader = android.graphics.ComposeShader(left, below, android.graphics.PorterDuff.Mode.DST_IN) }
+            val shade = LeftShade(size.width, SHADE_TOP * k, SHADE_SOLID * k, bg)
             onDrawBehind {
                 val a = depth().shade * .7f
                 drawRect(shadeBottom, alpha = a)
-                paint.alpha = (a * 255f).roundToInt()
-                drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
+                shade.draw(this, a)
             }
         })
     }

@@ -1,13 +1,13 @@
 package com.limelight.diag
 
-import android.content.res.Resources
+import com.limelight.shell.platform.ShellText
 import com.limelight.R
 
 /** The toasts of a report, in the language of the user: what happened to the log and, after a failed upload, why. */
 object ReportOutcomeText {
-    fun uploading(res: Resources): String = res.getString(R.string.report_uploading)
+    fun uploading(res: ShellText): String = res.getString(R.string.report_uploading)
 
-    fun text(res: Resources, result: ReportResult): String = when (result) {
+    fun text(res: ShellText, result: ReportResult): String = when (result) {
         is ReportResult.Uploaded -> res.getString(R.string.report_uploaded)
         is ReportResult.Saved ->
             if (result.uploadFailure == null) res.getString(R.string.shell_report_saved, result.fileName)
@@ -20,7 +20,7 @@ object ReportOutcomeText {
     /** True when the toast is good news: the log is on the service or in Downloads. */
     fun succeeded(result: ReportResult): Boolean = result !is ReportResult.NotSaved
 
-    fun reason(res: Resources, failure: UploadFailure): String = res.getString(
+    fun reason(res: ShellText, failure: UploadFailure): String = res.getString(
         when (failure) {
             UploadFailure.OFFLINE -> R.string.report_reason_offline
             UploadFailure.TIMEOUT -> R.string.report_reason_timeout

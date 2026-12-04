@@ -1,19 +1,9 @@
 package com.limelight.shell.settings
 
-import android.app.Activity
-import android.content.Context
-import android.content.pm.PackageManager
+import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.ShellText
-import android.media.MediaCodecInfo
-import android.os.Build
-import android.os.Vibrator
-import android.view.Display
 import com.limelight.R
-import com.limelight.binding.video.MediaCodecHelper
-import com.limelight.binding.video.PyroWaveRenderer
-import com.limelight.binding.video.SgsrRenderer
 import com.limelight.binding.video.VrrMode
-import com.limelight.preferences.GlPreferences
 import com.limelight.preferences.PreferenceConfiguration
 import kotlin.math.max
 import kotlin.math.min
@@ -103,38 +93,30 @@ data class SettingsCapabilities(
 
     companion object {
         fun read(activity: Activity): SettingsCapabilities {
-            val pm = activity.packageManager
-            val display = activity.windowManager.defaultDisplay
-            val modes = display.supportedModes.toList()
+            val device = deviceFacts(activity)
+            val modes = device.modes
             val native = mutableListOf<NativeResolution>()
-            val cutout = display.cutout
+            val cutout = device.cutoutSafe
             if (cutout != null) {
-                val mode = display.mode
-                val width = mode.physicalWidth - cutout.safeInsetLeft - cutout.safeInsetRight
-                val height = mode.physicalHeight - cutout.safeInsetTop - cutout.safeInsetBottom
+                val (width, height) = cutout
                 addResolution(native, max(width, height), min(width, height), fullscreen = false)
             }
             var maxWidth = 1280
             modes.forEach { mode ->
-                val w = max(mode.physicalWidth, mode.physicalHeight)
-                val h = min(mode.physicalWidth, mode.physicalHeight)
-                if (!pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION) || w > 3840 || h > 2160) {
+                val w = max(mode.width, mode.height)
+                val h = min(mode.width, mode.height)
+                if (!device.television || w > 3840 || h > 2160) {
                     addResolution(native, w, h, fullscreen = cutout != null)
                 }
                 maxWidth = max(maxWidth, when { w >= 3840 || h >= 2160 -> 3840; w >= 2560 || h >= 1440 -> 2560; w >= 1920 || h >= 1080 -> 1920; else -> 1280 })
             }
-            MediaCodecHelper.initialize(activity, GlPreferences.readPreferences(activity).glRenderer)
-            val avc = MediaCodecHelper.findProbableSafeDecoder("video/avc", -1)
-            val hevc = MediaCodecHelper.findProbableSafeDecoder("video/hevc", -1)
-            val av1 = MediaCodecHelper.findProbableSafeDecoder("video/av01", -1)
-            listOf("video/avc" to avc, "video/hevc" to hevc).forEach { (mime, codec) ->
-                val widths = runCatching { codec?.getCapabilitiesForType(mime)?.videoCapabilities?.supportedWidths }.getOrNull()
-                if (widths?.contains(1280) == true) {
+            device.decoderWidths.forEach { widths ->
+                if (widths.contains(1280)) {
                     maxWidth = max(maxWidth, when { widths.contains(3840) -> 3840; widths.contains(1920) -> 1920; else -> 1280 })
                 }
             }
-            val pyroWave = PyroWaveRenderer.isAvailable()
-            val sgsr = SgsrRenderer.isSupported(activity)
+            val pyroWave = device.pyroWave
+            val sgsr = device.sgsr
             val hidden = mutableSetOf<String>()
             // A TV hides the upscaler and frame generation (owner, 2026-11-30): its GPU has no room for them at a TV's resolution
             val tv = com.limelight.shell.ui.isTvDevice(activity)
@@ -142,24 +124,22 @@ data class SettingsCapabilities(
                 hidden += UPSCALER_KEYS
             }
             if (tv) hidden += "list_frame_generation"
-            if (pm.hasSystemFeature("com.nvidia.feature.shield")) hidden += "checkbox_absolute_mouse_mode"
-            hidden += motionHiddenKeys(Build.VERSION.SDK_INT,
-                pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) || pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE))
-            if (!pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device")
-            if (!pm.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) || pm.hasSystemFeature("com.amazon.software.fireos")) hidden += "checkbox_enable_pip"
-            val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            if (vibrator?.hasVibrator() != true) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel")
-            if (vibrator?.hasAmplitudeControl() != true) hidden += "seekbar_vibrate_fallback_strength"
-            val hdr10 = display.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true
-            val main10 = runCatching { hevc?.getCapabilitiesForType("video/hevc")?.profileLevels?.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 } == true }.getOrDefault(false)
+            if (device.shield) hidden += "checkbox_absolute_mouse_mode"
+            hidden += motionHiddenKeys(device.sdk, device.deviceSensors)
+            if (!device.usbHost) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device")
+            if (!device.pictureInPicture || device.fireOs) hidden += "checkbox_enable_pip"
+            if (!device.vibrator) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel")
+            if (!device.amplitudeControl) hidden += "seekbar_vibrate_fallback_strength"
+            val hdr10 = device.hdr10
+            val main10 = device.main10
             if (!hdr10 || !main10) hidden += "checkbox_enable_hdr"
-            hidden += vrrHiddenKeys(Build.VERSION.SDK_INT)
-            val largest = modes.maxByOrNull { it.physicalWidth.toLong() * it.physicalHeight }
+            hidden += vrrHiddenKeys(device.sdk)
+            val largest = modes.maxByOrNull { it.width.toLong() * it.height }
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
-                modes.maxOfOrNull { it.refreshRate } ?: display.refreshRate,
-                hdr10 && main10, PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(), hevc != null, av1 != null, hidden,
+                modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,
+                hdr10 && main10, device.brokenHdr, device.hevc, device.av1, hidden,
                 pyroWave, sgsr,
-                largest?.let { max(it.physicalWidth, it.physicalHeight) } ?: 0, largest?.let { min(it.physicalWidth, it.physicalHeight) } ?: 0)
+                largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0)
         }
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */

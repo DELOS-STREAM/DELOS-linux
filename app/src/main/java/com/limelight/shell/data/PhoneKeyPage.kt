@@ -1,7 +1,6 @@
 package com.limelight.shell.data
 
 import com.limelight.shell.platform.ShellText
-import android.text.TextUtils
 import com.limelight.R
 
 /** A self-contained page. The submitted key and the capability URL are never rendered into it. */
@@ -13,7 +12,7 @@ internal class PhoneKeyPage(
     private val fonts by lazy(loadFonts)
     private val hues = "$baseHue,$accentHue,$accent2Hue"
     private val locale = resources.configuration.locales[0]
-    private val direction = if (TextUtils.getLayoutDirectionFromLocale(locale) == 1) "rtl" else "ltr"
+    private val direction = if (isRightToLeft(locale)) "rtl" else "ltr"
     private val language = locale.toLanguageTag()
     private val title = resources.getString(R.string.phone_key_page_title).escaped()
     private val saved = resources.getString(R.string.phone_key_page_saved).escaped()
@@ -73,5 +72,5 @@ internal class PhoneKeyPage(
             </main><script>${PhoneKeyScript.source}</script></body></html>"""
     }
 
-    private fun String.escaped(): String = TextUtils.htmlEncode(this)
+    private fun String.escaped(): String = htmlEncode(this)
 }

@@ -1,14 +1,8 @@
 package com.limelight.shell.settings
 
-import android.app.Activity
-import android.app.LocaleManager
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.SharedPreferences
-import android.content.res.Configuration
-import android.os.Build
-import android.os.LocaleList
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.PreferenceManager
 import java.util.Locale
 
 /**
@@ -16,7 +10,7 @@ import java.util.Locale
  * setting and per-app locales"). The system's per-app language picker (Android 13+, listing `locales_config.xml`) and the in-app
  * Language row (`list_languages`) both read and write it, so they always agree.
  *
- * * Android 13+: [LocaleManager.setApplicationLocales]. The system updates the process configuration and tells the running
+ * * Android 13+: `LocaleManager.setApplicationLocales` ([setPlatformAppLocales]). The system updates the process configuration and tells the running
  *   activities; the ones that declare `locale` in `configChanges` (the shell, the stream) change in place, with no restart.
  * * Android 10-12: no platform per-app locale. The tag is kept in a small preference file and applied by [wrap], which every
  *   activity calls in `attachBaseContext` (and by [initApplication] for the application context); changing it recreates the
@@ -96,25 +90,20 @@ object AppLanguage {
         val wanted = normalizeChoice(choice)
         if (wanted == selected(context)) return
         val tags = tagsFor(wanted)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.applicationContext.getSystemService(LocaleManager::class.java).applicationLocales =
-                LocaleList.forLanguageTags(tags.joinToString(","))
-        } else {
+        if (!setPlatformAppLocales(context, tags)) {
             prefs(context).edit().putString(KEY_TAG, tags.firstOrNull().orEmpty()).apply()
             applyToApplication(context.applicationContext)
-            findActivity(context)?.recreate()
+            recreateActivity(context)
         }
     }
 
     /** Android 10-12: puts the saved language on an activity's base context. Call from `attachBaseContext`; a no-op on Android 13+. */
     @JvmStatic
     fun wrap(base: Context): Context {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
+        if (platformAppLocales) return base
         val locale = savedLocale(base) ?: return base
         Locale.setDefault(locale)
-        val configuration = Configuration(base.resources.configuration)
-        configuration.setLocales(LocaleList(locale))
-        return base.createConfigurationContext(configuration)
+        return localeContext(base, locale)
     }
 
     /**
@@ -123,7 +112,7 @@ object AppLanguage {
      */
     @JvmStatic
     fun initApplication(app: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) applyToApplication(app)
+        if (!platformAppLocales) applyToApplication(app)
         adoptLegacy(app)
     }
 
@@ -154,33 +143,16 @@ object AppLanguage {
     }
 
     private fun appLocaleTags(context: Context): List<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val locales = context.applicationContext.getSystemService(LocaleManager::class.java).applicationLocales
-            List(locales.size()) { locales[it].toLanguageTag() }
-        } else {
-            listOfNotNull(prefs(context).getString(KEY_TAG, null)?.takeIf { it.isNotEmpty() })
-        }
+        platformAppLocaleTags(context) ?: listOfNotNull(prefs(context).getString(KEY_TAG, null)?.takeIf { it.isNotEmpty() })
 
     private fun savedLocale(context: Context): Locale? =
         prefs(context).getString(KEY_TAG, null)?.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)
 
-    @Suppress("DEPRECATION")
     private fun applyToApplication(app: Context) {
         val locale = savedLocale(app) ?: return
         Locale.setDefault(locale)
-        val configuration = Configuration(app.resources.configuration)
-        configuration.setLocales(LocaleList(locale))
-        app.resources.updateConfiguration(configuration, app.resources.displayMetrics)
+        applyLocale(app, locale)
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-    private fun findActivity(context: Context): Activity? {
-        var c: Context? = context
-        while (c is ContextWrapper) {
-            if (c is Activity) return c
-            c = c.baseContext
-        }
-        return null
-    }
 }

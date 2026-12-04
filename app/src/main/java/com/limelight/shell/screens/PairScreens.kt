@@ -45,8 +45,8 @@ import com.limelight.shell.data.PcSetup
 import com.limelight.shell.ui.CenterColumn
 import com.limelight.shell.ui.CircleItem
 import com.limelight.shell.ui.Circles
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.Cue

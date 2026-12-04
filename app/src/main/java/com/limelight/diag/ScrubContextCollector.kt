@@ -1,9 +1,9 @@
 package com.limelight.diag
 
 import android.annotation.SuppressLint
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.provider.Settings
-import androidx.preference.PreferenceManager
+import com.limelight.shell.platform.PreferenceManager
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.shell.data.ProfileStore
 import org.json.JSONArray

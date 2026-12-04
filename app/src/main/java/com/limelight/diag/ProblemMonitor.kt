@@ -2,7 +2,7 @@ package com.limelight.diag
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
-import android.content.Context
+import com.limelight.shell.platform.Context
 import android.os.Build
 import android.os.Process
 import androidx.annotation.RequiresApi

@@ -30,7 +30,29 @@ val generateStrings = tasks.register<Exec>("generateStrings") {
     outputs.dir(generatedStrings)
     commandLine("python3", "gen_strings.py", "--res", "../app/src/main/res", "--out", generatedStrings.get().asFile.path)
 }
+// com.limelight.BuildConfig for the desktop (gen_buildconfig.py): the app's version and Android's metadata settings.
+val generatedBuildConfig = layout.buildDirectory.dir("generated/buildconfig")
+val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
+    inputs.file("../app/build.gradle")
+    inputs.file("gen_buildconfig.py")
+    if (file("../local.properties").exists()) inputs.file("../local.properties")
+    outputs.dir(generatedBuildConfig)
+    commandLine("python3", "gen_buildconfig.py", "--app", "../app", "--local", "../local.properties", "--out", generatedBuildConfig.get().asFile.path)
+}
+
+// Android resources the desktop reads as /delos/... class-path resources: the UI sounds and the intro (res/raw), the
+// settings catalogue (res/xml/preferences.xml) and the app's assets.
+val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
+    into(layout.buildDirectory.dir("generated/android-resources/delos"))
+    from("../app/src/main/res/raw") { include("*.wav"); into("raw") }
+    from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
+    from("../app/src/main/assets") { into("assets") }
+}
+// Twins whose shared counterparts do not build for the desktop yet (pending-twins.txt).
+sourceSets.main { kotlin.exclude(listed("pending-twins.txt")) }
 sourceSets.main {
+    resources.srcDir(syncAndroidResources.map { it.destinationDir.parentFile })
+    kotlin.srcDir(generateBuildConfig.map { generatedBuildConfig.get() })
     kotlin.srcDir(generateStrings.map { generatedStrings.get().dir("kotlin") })
     resources.srcDir(generateStrings.map { generatedStrings.get().dir("resources") })
     kotlin.srcDir(syncSharedSources.map { it.destinationDir })
@@ -47,6 +69,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("xmlpull:xmlpull:1.1.3.1")
     implementation("org.json:json:20250517")
+    implementation("com.google.code.gson:gson:2.15.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("com.google.zxing:core:3.5.4")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
