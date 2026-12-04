@@ -116,6 +116,11 @@ fun runLinuxShell(args: Array<String>) {
     if (options.fullscreen && !desktopSettings.settings.fullscreen) desktopSettings.toggleFullscreen()
     // Steam trailers in a game's overview play through the system FFmpeg; without it they keep their thumbnails
     com.limelight.desktop.nativeapi.TrailerNative.register()
+    // The stream core's JNI (MoonBridge): the shell reads it before any stream (PreferenceConfiguration, the stream settings), so it
+    // is loaded before the shell, as Android loads moonlight-core with the app
+    if (!com.limelight.desktop.nativeapi.NativeMoonlightCore.load()) {
+        com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
+    }
     // An A/B run streams with the engine it names, whatever the environment chooses
     options.abStream?.let { System.setProperty("delos.stream.engine", it.engine.name.lowercase()) }
     application {
@@ -136,6 +141,15 @@ fun runLinuxShell(args: Array<String>) {
             shell.close()
             exitApplication()
         }
+        // An exception in the window is logged, never shown as a dialog (owner: no crash dialogs)
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides androidx.compose.ui.window.WindowExceptionHandlerFactory {
+                androidx.compose.ui.window.WindowExceptionHandler { e ->
+                    com.limelight.diag.DiagLog.e("Window", "Uncaught exception in the window", e) // l10n-ignore
+                }
+            },
+        ) {
         Window(
             onCloseRequest = ::exit, title = "DELOS", state = state, icon = painterResource("delos-icon.png"),
             // DELOS draws its own frame (rounded corners, controls): WindowChrome.
@@ -189,6 +203,7 @@ fun runLinuxShell(args: Array<String>) {
                 if (shown) println("PASS: the DELOS window showed the shared shell") else System.err.println("FAIL: the window did not show within 12 seconds")
                 exit()
             }
+        }
         }
     }
 }
