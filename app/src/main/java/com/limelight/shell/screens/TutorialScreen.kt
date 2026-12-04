@@ -272,7 +272,9 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
                         TutorialLessonPage(
                             at, stringResource(R.string.tutorial_step, stringResource(shown.lesson.chapter.title), position + 1, siblings.size),
                             stringResource(shown.lesson.title),
-                            if (tvStream) stringResource(R.string.tutorial_stream_tv_body, shortcutLabel) else stringResource(body),
+                            (if (tvStream) stringResource(R.string.tutorial_stream_tv_body, shortcutLabel) else stringResource(body)) +
+                                // The stream lessons say how the menu opens: a desktop names its keyboard shortcut too
+                                if (shown.lesson == Lesson.STREAM || shown.lesson == Lesson.STREAM_TOUCH) StreamMenuSettings.keyboardShortcutSentence(res) else "",
                             if (tvStream) stringResource(R.string.tutorial_stream_tv_try, shortcutLabel) else stringResource(action),
                             if (tvStream) emptyList() else if (guideOnly) listOf(GUIDE) else shown.lesson.glyphs,
                             at == index && success, stringResource(R.string.tutorial_success),

@@ -178,7 +178,7 @@ internal fun nativeSettings(
             tv -> R.string.settings_tv_menu_buttons_description
             backGameBar.on -> R.string.settings_menu_buttons_guide_only_description
             else -> R.string.settings_native_menu_buttons_description
-        }),
+        }) + StreamMenuSettings.keyboardShortcutSentence(res),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     row("ui_stream_menu_swipe", Symbols.SWIPE_UP, res.getString(R.string.settings_native_menu_swipe_title), RowValue.Toggle(StreamMenuSettings.swipe(settings)) { on ->
         settings.edit().putBoolean(StreamMenuSettings.KEY_SWIPE, on).apply()

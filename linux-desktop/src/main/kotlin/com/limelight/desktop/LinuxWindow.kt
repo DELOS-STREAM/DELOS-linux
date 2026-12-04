@@ -4,6 +4,7 @@ package com.limelight.desktop
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -142,6 +143,8 @@ fun runLinuxShell(args: Array<String>) {
     val instance = if (!single) null else SingleInstance.listen(socket) { line ->
         java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
     }
+    // Terminated without the window's close (Steam's Exit game in Game Mode, SIGTERM, a logout): a running stream still ends cleanly
+    Runtime.getRuntime().addShutdownHook(Thread({ LinuxStreams.endForExit() }, "DELOS exit"))
     application {
         val shell = remember {
             LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale).also { created ->
@@ -161,6 +164,8 @@ fun runLinuxShell(args: Array<String>) {
         val (width, height) = remember { options.size ?: WindowChrome.initialSize() }
         val state = rememberWindowState(width = width.dp, height = height.dp)
         fun exit() {
+            // A running stream ends first, as Android's onStop ends it: the PC lets go of every held key and button
+            LinuxStreams.endForExit()
             instance?.close()
             fullscreenRow.close()
             shell.close()
@@ -206,6 +211,26 @@ fun runLinuxShell(args: Array<String>) {
             DisposableEffect(window) {
                 val input = LinuxInput(window, shell).apply { start() }
                 onDispose { input.close() }
+            }
+            // The keyboard is the stream's while the mouse is captured or the window is full screen (setMetaKeyCaptureState)
+            val keyboardGrab = remember(window) { X11KeyboardGrab.of(window)?.let(::KeyboardGrab) }
+            if (keyboardGrab != null) {
+                DisposableEffect(keyboardGrab) {
+                    val focus = object : java.awt.event.WindowAdapter() {
+                        override fun windowGainedFocus(event: java.awt.event.WindowEvent) = keyboardGrab.focus(true)
+                        override fun windowLostFocus(event: java.awt.event.WindowEvent) = keyboardGrab.focus(false)
+                    }
+                    window.addWindowFocusListener(focus)
+                    keyboardGrab.focus(window.isFocused)
+                    onDispose {
+                        window.removeWindowFocusListener(focus)
+                        keyboardGrab.release()
+                    }
+                }
+                LaunchedEffect(keyboardGrab) {
+                    snapshotFlow { shell.streams.active?.let { it.input.captured || desktopSettings.settings.fullscreen } == true }
+                        .collect(keyboardGrab::want)
+                }
             }
             with(WindowChrome) {
                 Frame(

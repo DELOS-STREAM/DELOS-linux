@@ -31,6 +31,8 @@ import com.limelight.shell.STOP_WARN_MS
 import com.limelight.shell.StreamStops
 import com.limelight.shell.slowStopWarning
 import com.limelight.shell.StreamSurface
+import com.limelight.shell.SystemKeyboard
+import com.limelight.shell.platform.SteamClient
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
@@ -441,8 +443,21 @@ internal class NativeStream(
         ))
     }
 
-    /** A desktop has its own keyboard: there is no on-screen keyboard to show (the menu hides the tile where it can). */
-    override fun toggleKeyboard() = Unit
+    /**
+     * The More row's keyboard (DelosStreamActivity.toggleKeyboard opens Android's system one): a desktop has none, so under Steam it is
+     * Steam's on-screen keyboard (steam://open/keyboard, the one Steam+X opens), else the Delos keyboard.
+     */
+    override val systemKeyboard: SystemKeyboard = if (SteamClient.running()) SystemKeyboard.STEAM else SystemKeyboard.DELOS
+
+    override fun toggleKeyboard() {
+        if (systemKeyboard == SystemKeyboard.STEAM && SteamClient.open(STEAM_KEYBOARD)) return
+        toggleFullKeyboard()
+    }
+
+    override val isFullKeyboardShown: Boolean get() = input.keyboard.shown
+
+    /** The menu's Keyboard tile (DelosStreamActivity.toggleFullKeyboard): the Delos keyboard over the stream. */
+    override fun toggleFullKeyboard() = input.keyboard.toggle()
 
     /** Saves the stream picture (DelosStreamActivity.captureScreenshot): the video only, into Pictures/DELOS ([StreamScreenshot]). */
     override fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit) =
@@ -612,6 +627,9 @@ internal class NativeStream(
         }
 
         const val QUIT_ATTEMPTS = 12
+
+        /** Steam's on-screen keyboard (what Steam+X opens). */
+        const val STEAM_KEYBOARD = "steam://open/keyboard"
 
         /** How long a combination's keys stay down (StreamKeyHandler's KEY_UP_DELAY). */
         const val KEY_UP_DELAY_MS = 25L

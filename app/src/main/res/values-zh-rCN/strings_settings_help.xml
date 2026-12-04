@@ -219,6 +219,8 @@
     <string name="stream_help_local_mouse_cursor">显示或隐藏实体鼠标的 Android 指针，并保留设置。不是视频中的 PC 光标。</string>
     <string name="stream_help_on_screen_controls">显示或隐藏虚拟手柄，并保留设置。不透明度和布局在控制中设置。</string>
     <string name="stream_help_open_android_keyboard">关闭此菜单后，打开或关闭 Android 系统键盘。不是 Delos 键盘（键盘图块）。</string>
+    <string name="stream_help_open_steam_keyboard">关闭此菜单后，打开 Steam 的屏幕键盘。在上面输入的内容会发送到电脑。</string>
+    <string name="stream_help_open_onscreen_keyboard">关闭此菜单后，打开或关闭 Delos 屏幕键盘，与键盘图块相同。</string>
     <string name="stream_help_touch_sensitivity">开关自定义触摸灵敏度并保留；在设置中调整。</string>
     <string name="stream_help_gyro_smoothing">立即稳定陀螺仪瞄准，并保留设置。0 表示关闭。平滑越强，缓慢移动的延迟越多。</string>
     <string name="stream_help_gyro_smoothing_disabled">需要在设置中开启外接手柄陀螺仪或内置设备陀螺仪；从下次串流起生效。</string>

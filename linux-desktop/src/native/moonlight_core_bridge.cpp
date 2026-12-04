@@ -32,6 +32,7 @@ extern "C" {
 #include <set>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #if defined(__aarch64__)
@@ -106,7 +107,8 @@ std::chrono::steady_clock::time_point g_video_metrics_started;
 uint64_t g_previous_decoded_frames = 0;
 uint64_t g_previous_delivered_frames = 0;
 std::mutex g_input_mutex;
-std::set<std::pair<short, unsigned char>> g_pressed_keys;
+// The keys the PC holds down: key code, modifiers and flags (a key's release must carry the flags of its press)
+std::set<std::tuple<short, unsigned char, unsigned char>> g_pressed_keys;
 std::set<int> g_pressed_mouse_buttons;
 
 long long logTimestampMs() {
@@ -147,7 +149,9 @@ void logVideoCounters(const char* reason) {
 }
 
 void releaseForwardedInput() {
-    for (const auto& key : g_pressed_keys) LiSendKeyboardEvent(key.first, KEY_ACTION_UP, static_cast<char>(key.second));
+    for (const auto& key : g_pressed_keys) {
+        LiSendKeyboardEvent2(std::get<0>(key), KEY_ACTION_UP, static_cast<char>(std::get<1>(key)), static_cast<char>(std::get<2>(key)));
+    }
     for (int button : g_pressed_mouse_buttons) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
     g_pressed_keys.clear();
     g_pressed_mouse_buttons.clear();
@@ -1220,18 +1224,32 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKey(JNIEnv*, jobject, jint keyCode, jint action, jint modifiers) {
-    if (keyCode <= 0 || keyCode > 0xffff || (action != KEY_ACTION_DOWN && action != KEY_ACTION_UP) || modifiers < 0 || modifiers > 0xff) return;
-    const auto key = std::make_pair(static_cast<short>(keyCode), static_cast<unsigned char>(modifiers));
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKey(JNIEnv*, jobject, jint keyCode, jint action, jint modifiers, jint flags) {
+    if (keyCode <= 0 || keyCode > 0xffff || (action != KEY_ACTION_DOWN && action != KEY_ACTION_UP) || modifiers < 0 || modifiers > 0xff ||
+        (flags & ~SS_KBE_FLAG_NON_NORMALIZED) != 0) return;
+    const auto code = static_cast<short>(keyCode);
     std::lock_guard<std::mutex> guard(g_input_mutex);
     if (!g_is_connected) return;
-    LiSendKeyboardEvent(key.first, static_cast<char>(action), static_cast<char>(key.second));
-    if (action == KEY_ACTION_DOWN) g_pressed_keys.insert(key);
+    LiSendKeyboardEvent2(code, static_cast<char>(action), static_cast<char>(modifiers), static_cast<char>(flags));
+    if (action == KEY_ACTION_DOWN) g_pressed_keys.insert(std::make_tuple(code, static_cast<unsigned char>(modifiers), static_cast<unsigned char>(flags)));
     else {
         for (auto it = g_pressed_keys.begin(); it != g_pressed_keys.end();) {
-            if (it->first == key.first) it = g_pressed_keys.erase(it); else ++it;
+            if (std::get<0>(*it) == code && std::get<2>(*it) == flags) it = g_pressed_keys.erase(it); else ++it;
         }
     }
+}
+
+// Text without a key on the PC's keyboard, as UTF-8 (StreamKeyHandler's text fallback, LiSendUtf8TextEvent).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendUtf8Text(JNIEnv* env, jobject, jstring text) {
+    if (text == nullptr) return;
+    const char* utf8 = env->GetStringUTFChars(text, nullptr);
+    if (utf8 == nullptr) return;
+    {
+        std::lock_guard<std::mutex> guard(g_input_mutex);
+        if (g_is_connected) LiSendUtf8TextEvent(utf8, static_cast<unsigned int>(strlen(utf8)));
+    }
+    env->ReleaseStringUTFChars(text, utf8);
 }
 
 extern "C" JNIEXPORT void JNICALL

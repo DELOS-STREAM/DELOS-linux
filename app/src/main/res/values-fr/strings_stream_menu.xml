@@ -35,6 +35,9 @@
     <string name="stream_menu_row_mouse_mode">Mode souris</string>
     <string name="stream_menu_row_onscreen_controls">Commandes à l’écran</string>
     <string name="stream_menu_row_android_keyboard">Ouvrir le clavier Android</string>
+    <string name="stream_menu_row_steam_keyboard">Ouvrir le clavier Steam</string>
+    <string name="stream_menu_row_onscreen_keyboard">Ouvrir le clavier à l’écran</string>
+    <string name="stream_menu_keyboard_shortcut">Sur un clavier, %1$s ouvre le menu du stream.</string>
     <string name="stream_menu_row_touch_sensitivity">Sensibilité tactile</string>
     <string name="stream_menu_row_rumble_feel">Ressenti des vibrations</string>
     <string name="stream_menu_row_gyro_smoothing">Lissage du gyroscope</string>

@@ -38,6 +38,9 @@
     <string name="stream_menu_row_mouse_mode">마우스 모드</string>
     <string name="stream_menu_row_onscreen_controls">화면 컨트롤</string>
     <string name="stream_menu_row_android_keyboard">Android 키보드 열기</string>
+    <string name="stream_menu_row_steam_keyboard">Steam 키보드 열기</string>
+    <string name="stream_menu_row_onscreen_keyboard">화면 키보드 열기</string>
+    <string name="stream_menu_keyboard_shortcut">키보드에서는 %1$s 로 스트림 메뉴가 열려요.</string>
     <string name="stream_menu_row_touch_sensitivity">터치 감도</string>
     <string name="stream_menu_row_rumble_feel">럼블 느낌</string>
     <string name="stream_menu_row_gyro_smoothing">자이로 스무딩</string>

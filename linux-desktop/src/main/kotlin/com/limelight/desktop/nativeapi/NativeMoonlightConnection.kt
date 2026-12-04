@@ -113,10 +113,18 @@ class NativeMoonlightConnection(
 
     fun isActive(): Boolean = state.get() == State.STARTING || state.get() == State.RUNNING
 
-    /** Sends Win32 virtual-key events through Moonlight while this connection is active. */
-    fun sendKey(keyCode: Int, down: Boolean, modifiers: Int) {
+    /**
+     * Sends Win32 virtual-key events through Moonlight while this connection is active. [nonNormalized]: the key is named by this computer's
+     * layout, not by its place on a US keyboard (SS_KBE_FLAG_NON_NORMALIZED, LiSendKeyboardEvent2's flags).
+     */
+    fun sendKey(keyCode: Int, down: Boolean, modifiers: Int, nonNormalized: Boolean = false) {
         require(keyCode in 1..0xffff && modifiers in 0..0xff)
-        nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers)
+        nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers, if (nonNormalized) SS_KBE_FLAG_NON_NORMALIZED else 0)
+    }
+
+    /** Types [text] on the PC as UTF-8 (LiSendUtf8TextEvent): characters no key of the PC's keyboard has. */
+    fun sendUtf8Text(text: String) {
+        if (text.isNotEmpty()) nativeSendUtf8Text(text)
     }
 
     fun sendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int) {
@@ -194,7 +202,8 @@ class NativeMoonlightConnection(
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()
-    private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int)
+    private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int, flags: Int)
+    private external fun nativeSendUtf8Text(text: String)
     private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
     private external fun nativeSendMouseButton(button: Int, action: Int)
     private external fun nativeSendMouseScroll(amount: Int)
@@ -205,6 +214,8 @@ class NativeMoonlightConnection(
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001
+        /** Limelight.h's SS_KBE_FLAG_NON_NORMALIZED. */
+        const val SS_KBE_FLAG_NON_NORMALIZED = 0x01
         const val VIDEO_FORMAT_H265 = 0x0100
         private fun audioConfiguration(channels: Int, mask: Int): Int = (mask shl 16) or (channels shl 8) or 0xCA
     }

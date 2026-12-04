@@ -211,6 +211,8 @@
     <string name="stream_help_local_mouse_cursor">Mostra/oculta o ponteiro Android do mouse físico e salva. Não é o cursor do PC.</string>
     <string name="stream_help_on_screen_controls">Mostra/oculta o controle virtual e salva. Ajuste aparência em Controles.</string>
     <string name="stream_help_open_android_keyboard">Fecha o menu e abre/fecha o teclado do Android. Não é o teclado do app Delos.</string>
+    <string name="stream_help_open_steam_keyboard">Abre o teclado na tela do Steam depois de fechar este menu. O que você digitar vai para o PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Abre ou fecha o teclado na tela do app Delos depois de fechar este menu, igual ao bloco Teclado.</string>
     <string name="stream_help_touch_sensitivity">Liga/desliga a sensibilidade de toque e salva. Ajuste em Configurações.</string>
     <string name="stream_help_gyro_smoothing">Filtra tremores da mira e salva. 0 desliga. Mais filtro atrasa movimentos lentos.</string>
     <string name="stream_help_gyro_smoothing_disabled">Ative o giroscópio externo ou integrado em Configurações. Vale no próximo stream.</string>

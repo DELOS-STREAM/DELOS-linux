@@ -38,6 +38,9 @@
     <string name="stream_menu_row_mouse_mode">マウスモード</string>
     <string name="stream_menu_row_onscreen_controls">画面上のコントロール</string>
     <string name="stream_menu_row_android_keyboard">Androidキーボードを開く</string>
+    <string name="stream_menu_row_steam_keyboard">Steamキーボードを開く</string>
+    <string name="stream_menu_row_onscreen_keyboard">オンスクリーンキーボードを開く</string>
+    <string name="stream_menu_keyboard_shortcut">キーボードでは %1$s でストリームメニューが開きます。</string>
     <string name="stream_menu_row_touch_sensitivity">タッチ感度</string>
     <string name="stream_menu_row_rumble_feel">振動の感触</string>
     <string name="stream_menu_row_gyro_smoothing">ジャイロスムージング</string>

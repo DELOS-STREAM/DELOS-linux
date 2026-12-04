@@ -86,8 +86,17 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Shows or hides the statistics (the menu's Overlay tile; the panel follows [PreferenceConfiguration.enablePerfOverlay]). */
     abstract fun toggleHUD()
 
-    /** Shows or hides the device's own on-screen keyboard (the menu's Keyboard tile). */
+    /** Opens or closes the platform's own keyboard (the menu's More row, [systemKeyboard]; Android's toggleKeyboard opens its system one). */
     abstract fun toggleKeyboard()
+
+    /** Which keyboard [toggleKeyboard] opens: Steam's when Steam started DELOS, else the Delos keyboard ([SystemKeyboard]). */
+    abstract val systemKeyboard: SystemKeyboard
+
+    /** The Delos keyboard over the stream is up (the menu's Keyboard tile, DelosStreamActivity.isFullKeyboardShown). */
+    abstract val isFullKeyboardShown: Boolean
+
+    /** Shows or hides the Delos keyboard over the stream (the menu's Keyboard tile, DelosStreamActivity.toggleFullKeyboard). */
+    abstract fun toggleFullKeyboard()
 
     /** Saves the stream picture: [onPicture] with the copied frame and where the video sits in the window, then [onResult]. */
     abstract fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit)
@@ -130,8 +139,9 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     private val overlays = mutableStateListOf<Overlay>()
 
     /**
-     * Puts [content] over the video, in front of every overlay of a lower [z] (the order of Android's windows: [Z_MENU] under
-     * [Z_STATS], which moves into the menu's window, then [Z_LOADER], [Z_EXIT] and [Z_TOAST]). Returns what takes it off again.
+     * Puts [content] over the video, in front of every overlay of a lower [z] (the order of Android's windows: the Delos keyboard
+     * [Z_KEYBOARD] in the stream's own window, [Z_MENU] under [Z_STATS], which moves into the menu's window, then [Z_LOADER], [Z_EXIT]
+     * and [Z_TOAST]). Returns what takes it off again.
      */
     fun addOverlay(z: Int, content: @Composable () -> Unit): () -> Unit {
         val overlay = Overlay(z, content)
@@ -150,6 +160,7 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     var videoBlur by mutableFloatStateOf(0f)
 
     companion object {
+        const val Z_KEYBOARD = -1
         const val Z_MENU = 0
         const val Z_STATS = 1
         const val Z_LOADER = 2

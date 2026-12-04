@@ -219,6 +219,8 @@
     <string name="stream_help_local_mouse_cursor">Zobrazí nebo skryje ukazatel Androidu pro fyzickou myš; zůstane i příště. Nejde o kurzor PC ve videu.</string>
     <string name="stream_help_on_screen_controls">Zobrazí nebo skryje virtuální gamepad; zůstane i příště. Neprůhlednost a rozložení se nastavují na záložce Ovládání.</string>
     <string name="stream_help_open_android_keyboard">Po zavření tohoto menu otevře nebo zavře systémovou klávesnici Androidu. Ne klávesnici aplikace Delos (dlaždice Klávesnice).</string>
+    <string name="stream_help_open_steam_keyboard">Po zavření tohoto menu otevře klávesnici na obrazovce ze Steamu. Co na ní napíšeš, dostane PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Po zavření tohoto menu otevře nebo zavře klávesnici na obrazovce aplikace Delos, stejně jako dlaždice Klávesnice.</string>
     <string name="stream_help_touch_sensitivity">Zapne či vypne vlastní citlivost dotyku; uloží se. Viz Nastavení.</string>
     <string name="stream_help_gyro_smoothing">Hned stabilizuje míření gyrem a uloží se. 0 je vypnuto. Víc vyhlazení lehce zpozdí pomalý pohyb.</string>
     <string name="stream_help_gyro_smoothing_disabled">Vyžaduje zapnutou volbu „Gyroskop externího gamepadu“ nebo „Vestavěný gyroskop zařízení“ v Nastavení; platí od příštího streamu.</string>

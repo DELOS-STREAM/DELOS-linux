@@ -214,6 +214,8 @@
     <string name="stream_help_local_mouse_cursor">物理マウスのAndroidのポインターを表示または非表示にし、保存します。映像内のPCのカーソルではありません。</string>
     <string name="stream_help_on_screen_controls">仮想コントローラーを表示または非表示にし、次回も保持します。不透明度とレイアウトは「操作」で設定します。</string>
     <string name="stream_help_open_android_keyboard">このメニューを閉じた後に、Androidのシステムキーボードを開閉します。 Delos のキーボード（キーボードタイル）ではありません。</string>
+    <string name="stream_help_open_steam_keyboard">このメニューを閉じた後に、Steamのオンスクリーンキーボードを開きます。入力した内容はPCに送られます。</string>
+    <string name="stream_help_open_onscreen_keyboard">このメニューを閉じた後に、Delos のオンスクリーンキーボードを開閉します。キーボードタイルと同じです。</string>
     <string name="stream_help_touch_sensitivity">「カスタムタッチ感度」をオン/オフ（保存）。調整は設定で。</string>
     <string name="stream_help_gyro_smoothing">ジャイロ照準をすぐに安定させ、保存します。0でオフ。スムージングを強めると、ゆっくりした動きにわずかな遅れが出ます。</string>
     <string name="stream_help_gyro_smoothing_disabled">設定で「外部コントローラーのジャイロ」または「端末内蔵のジャイロ」をオンにする必要があります。次回のストリームから適用されます。</string>

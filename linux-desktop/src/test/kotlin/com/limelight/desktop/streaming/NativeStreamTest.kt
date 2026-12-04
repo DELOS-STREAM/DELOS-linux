@@ -103,4 +103,25 @@ class NativeStreamTest {
         assertFalse(combos.onKey(ShellKeys.KEYCODE_Q, true, 0))
         assertEquals(1, actions.size)
     }
+
+    /** A PC player with only a keyboard opens the stream menu with Ctrl+Alt+Shift+M (DELOS-STREAM/DELOS-linux#8, B1). */
+    @Test fun ctrlAltShiftMOpensTheMenuAndThePcNeverSeesM() {
+        val actions = mutableListOf<Int>()
+        val combos = StreamKeyCombos { actions += it }
+        for (code in listOf(ShellKeys.KEYCODE_CTRL_LEFT, ShellKeys.KEYCODE_ALT_LEFT, ShellKeys.KEYCODE_SHIFT_RIGHT)) {
+            assertFalse(combos.onKey(code, true, StreamKeyCombos.modifierMaskOf(code)))
+        }
+        assertEquals(StreamKeyCombos.MODIFIER_CTRL or StreamKeyCombos.MODIFIER_ALT or StreamKeyCombos.MODIFIER_SHIFT, combos.modifiers)
+        assertTrue(combos.onKey(com.limelight.shell.settings.StreamMenuKeyboard.KEY, true, 0))
+        assertTrue(combos.onKey(com.limelight.shell.settings.StreamMenuKeyboard.KEY, false, 0))
+        for (code in listOf(ShellKeys.KEYCODE_CTRL_LEFT, ShellKeys.KEYCODE_ALT_LEFT, ShellKeys.KEYCODE_SHIFT_RIGHT)) {
+            assertFalse(combos.onKey(code, false, StreamKeyCombos.modifierMaskOf(code)))
+        }
+        assertEquals(listOf(ShellKeys.KEYCODE_M), actions)
+        assertEquals(0, combos.modifiers)
+        // The Delos keyboard's latched Ctrl holds for the keys after it, as StreamKeyHandler's modifier flags do
+        assertFalse(combos.onKey(ShellKeys.KEYCODE_CTRL_LEFT, true, StreamKeyCombos.modifierMaskOf(ShellKeys.KEYCODE_CTRL_LEFT)))
+        assertFalse(combos.onKey(ShellKeys.KEYCODE_C, true, StreamKeyCombos.modifierMaskOf(ShellKeys.KEYCODE_C)))
+        assertEquals(StreamKeyCombos.MODIFIER_CTRL, combos.modifiers)
+    }
 }

@@ -231,6 +231,8 @@
     <string name="stream_help_local_mouse_cursor">Android-Zeiger für physische Maus umschalten; gespeichert. Nicht der PC-Cursor im Video.</string>
     <string name="stream_help_on_screen_controls">Virtuelles Gamepad umschalten; gespeichert. Deckkraft und Layout unter Steuerung.</string>
     <string name="stream_help_open_android_keyboard">Schließt das Menü und schaltet die Android-Tastatur um. Nicht die Delos-Tastatur.</string>
+    <string name="stream_help_open_steam_keyboard">Öffnet nach dem Schließen dieses Menüs die Bildschirmtastatur von Steam. Was du dort tippst, geht an den PC.</string>
+    <string name="stream_help_open_onscreen_keyboard">Öffnet oder schließt nach dem Schließen dieses Menüs die Bildschirmtastatur von Delos, wie die Kachel Tastatur.</string>
     <string name="stream_help_touch_sensitivity">Eigene Touch-Empfindlichkeit umschalten; gespeichert. Einrichtung in Einstellungen.</string>
     <string name="stream_help_gyro_smoothing">Glättet Gyro-Zielen sofort; gespeichert. 0 ist aus. Mehr verzögert langsame Bewegung etwas.</string>
     <string name="stream_help_gyro_smoothing_disabled">Externes Gamepad-Gyroskop oder Geräte-Gyroskop in Einstellungen aktivieren. Gilt ab nächstem Stream.</string>
