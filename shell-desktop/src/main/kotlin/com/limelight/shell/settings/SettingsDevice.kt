@@ -38,13 +38,16 @@ data class DeviceFacts(
 )
 
 /**
- * The video formats this computer decodes, as the platform's stream decoder reports them (DELOS for Linux: FFmpeg with VA-API or in
- * software, set once at start). They offer the Force HEVC and Force AV1 choices as Android's decoder list does; nothing set offers
- * neither.
+ * The video formats this computer decodes and shows, as the platform's stream decoder and presenter report them (DELOS for Linux:
+ * FFmpeg with VA-API or in software, set once at start). They offer the Force HEVC and Force AV1 choices as Android's decoder list
+ * does, and the HDR setting as Android's display and decoder do: [hdr10] when the platform's HDR presenter shows HDR10 here (its
+ * window's surface lists the HDR10 colour space), [main10] when the decoder has a 10-bit profile. Nothing set offers none of them.
  */
 object DesktopDecoders {
     @Volatile var hevc: Boolean = false
     @Volatile var av1: Boolean = false
+    @Volatile var hdr10: Boolean = false
+    @Volatile var main10: Boolean = false
 }
 
 /** The platform's API level: 0 on DELOS for Linux, so the rows of Android-only features (by API level) stay hidden. */
@@ -57,7 +60,8 @@ val DECODER_WIDTHS = listOf(1280, 1920, 3840)
  * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors, vibrator or
  * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
  * decodes 4K in software where the GPU cannot), so the resolutions run from HD to 4K as on a 4K Android device; HEVC and AV1 as
- * [DesktopDecoders] reports them; no HDR, because the window draws SDR; API level 0, so the rows of Android-only features stay hidden.
+ * [DesktopDecoders] reports them; HDR where [DesktopDecoders] reports an HDR10 presenter and a Main10 decoder; API level 0, so the rows
+ * of Android-only features stay hidden.
  */
 @Suppress("UNUSED_PARAMETER")
 fun deviceFacts(activity: Activity): DeviceFacts {
@@ -76,12 +80,12 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         fireOs = false,
         vibrator = false,
         amplitudeControl = false,
-        hdr10 = false,
+        hdr10 = DesktopDecoders.hdr10,
         sdk = 0,
         decoderWidths = listOf(DECODER_WIDTHS.toSet()),
         hevc = DesktopDecoders.hevc,
         av1 = DesktopDecoders.av1,
-        main10 = false,
+        main10 = DesktopDecoders.main10,
         pyroWave = false,
         sgsr = false,
         brokenHdr = false,
