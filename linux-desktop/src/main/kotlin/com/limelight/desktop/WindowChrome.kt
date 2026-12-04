@@ -4,6 +4,7 @@ package com.limelight.desktop
 import androidx.compose.foundation.background
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
+import com.limelight.shell.ui.WindowControls
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,7 +125,10 @@ object WindowChrome {
     private fun FrameWindowScope.actions(fullscreen: Boolean, canLeaveFullscreen: Boolean, onToggleFullscreen: () -> Unit, onClose: () -> Unit) =
         Actions(fullscreen, canLeaveFullscreen, { window.extendedState = window.extendedState or Frame.ICONIFIED }, onToggleFullscreen, onClose)
 
-    /** The window's buttons for the shell's status bar (LocalWindowControls): the back button's size and glass, after the clock. */
+    /**
+     * The window's buttons for the shell's status bar (LocalWindowControls): the shared size ([WindowControls.BUTTON]) and the back
+     * button's glass, its arrow's share of the button for the icon. The bar's own gaps separate them from the clock or the back button.
+     */
     @Composable
     fun StatusBarButtons(actions: Actions) {
         androidx.compose.runtime.DisposableEffect(Unit) {
@@ -132,10 +136,9 @@ object WindowChrome {
             onDispose { inStatusBar.intValue-- }
         }
         val colors = com.limelight.shell.ui.LocalDelosColors.current
-        val layout = remember { buttonLayout() }
-        Row(Modifier.padding(start = if (layout.atStart) 0.px else 6.px), horizontalArrangement = Arrangement.spacedBy(12.px)) {
-            Buttons(actions, colors, (com.limelight.shell.ui.StatusBarLayout.BACK_SIZE * .82f).px,
-                (com.limelight.shell.ui.StatusBarLayout.BACK_ARROW * .82f).tpx)
+        val bar = com.limelight.shell.ui.StatusBarLayout
+        Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Buttons(actions, colors, WindowControls.BUTTON.px, (bar.BACK_ARROW * WindowControls.BUTTON / bar.BACK_SIZE).tpx)
         }
     }
 
