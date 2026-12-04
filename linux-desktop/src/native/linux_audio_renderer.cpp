@@ -27,6 +27,7 @@ struct LinuxAudioRenderer::Impl {
     int channels = 0;
     std::string backend = "closed";
     std::mutex submitMutex;
+    std::vector<std::int16_t> pcm;
     std::atomic_bool ready{false};
     std::atomic_bool streamFailed{false};
     std::atomic_bool started{false};
@@ -39,6 +40,25 @@ constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
 constexpr std::uint32_t kTargetBufferUsec = 30000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
 constexpr auto kConnectTimeout = std::chrono::seconds(5);
+
+pa_channel_map channelMap(int channels) {
+    pa_channel_map map;
+    pa_channel_map_init(&map);
+    if (channels != 6 && channels != 8) {
+        pa_channel_map_init_auto(&map, channels, PA_CHANNEL_MAP_DEFAULT);
+        return map;
+    }
+    // Opus output uses WAVE order, including rear before side in 7.1.
+    constexpr pa_channel_position_t wave[] = {
+        PA_CHANNEL_POSITION_FRONT_LEFT, PA_CHANNEL_POSITION_FRONT_RIGHT,
+        PA_CHANNEL_POSITION_FRONT_CENTER, PA_CHANNEL_POSITION_LFE,
+        PA_CHANNEL_POSITION_REAR_LEFT, PA_CHANNEL_POSITION_REAR_RIGHT,
+        PA_CHANNEL_POSITION_SIDE_LEFT, PA_CHANNEL_POSITION_SIDE_RIGHT,
+    };
+    map.channels = static_cast<std::uint8_t>(channels);
+    for (int i = 0; i < channels; ++i) map.map[i] = wave[i];
+    return map;
+}
 
 void signalMainloop(pa_context*, void* userdata) {
     auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
@@ -134,7 +154,9 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
         pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
         if (!pa_sample_spec_valid(&spec)) ok = false;
         else {
-            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec, nullptr);
+            const auto map = channelMap(channels);
+            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec,
+                pa_channel_map_valid(&map) ? &map : nullptr);
             if (impl->stream == nullptr) ok = false;
         }
     }
@@ -226,7 +248,8 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     if (impl == nullptr || !impl->started || impl->streamFailed || length < 0 ||
         (length > 0 && packet == nullptr) || length > 65536) return;
     std::lock_guard<std::mutex> guard(impl->submitMutex);
-    std::vector<std::int16_t> pcm;
+    if (!impl->started || impl->streamFailed) return;
+    auto& pcm = impl->pcm;
     int frames = 0;
     if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames) || frames == 0) return;
     pa_threaded_mainloop_lock(impl->mainloop);
@@ -236,10 +259,10 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
         // If the server queue backs up, discard stale queued audio to restore interactivity.
         pa_usec_t queuedUsec = 0;
         int negativeLatency = 0;
-        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 && queuedUsec > kMaximumBufferUsec) {
+        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 &&
+                !negativeLatency && queuedUsec > kMaximumBufferUsec) {
             if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
-        }
-        if (writable == static_cast<size_t>(-1) || writable >= bytes) {
+        } else if (writable != static_cast<size_t>(-1) && writable >= bytes) {
             pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE);
         }
     }

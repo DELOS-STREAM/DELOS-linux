@@ -40,6 +40,12 @@ jobject g_owner = nullptr;
 bool g_is_connected = false;
 std::atomic<bool> g_cancel_requested{false};
 std::mutex g_refs_mutex;
+// Serialize native start/stop across owners. Callback refs stay installed
+// until common-c has stopped and joined its callback threads.
+std::mutex g_lifecycle_mutex;
+bool g_core_started = false;
+bool g_host_terminated = false;
+std::vector<uint8_t> g_decode_buffer;
 jmethodID g_stage_starting = nullptr;
 jmethodID g_stage_complete = nullptr;
 jmethodID g_stage_failed = nullptr;
@@ -188,12 +194,29 @@ void cbConnectionStarted() {
     finishCallback(env, detach);
 }
 void cbConnectionTerminated(int error) {
+    bool detach;
+    JNIEnv* env = callbackEnv(detach);
+    if (env == nullptr) return;
+    jobject listener = nullptr;
+    jmethodID terminated = nullptr;
     {
+        // Common-c dispatches termination on a detached thread. Pin the
+        // listener before stop can release its global references.
+        std::lock_guard<std::mutex> refs(g_refs_mutex);
+        if (g_listener != nullptr) {
+            listener = env->NewLocalRef(g_listener);
+            terminated = g_connection_terminated;
+        }
         std::lock_guard<std::mutex> guard(g_input_mutex);
         if (g_is_connected) releaseForwardedInput();
         g_is_connected = false;
+        g_host_terminated = true;
     }
-    listenerVoid(g_connection_terminated, error);
+    if (listener != nullptr) {
+        env->CallVoidMethod(listener, terminated, error);
+        env->DeleteLocalRef(listener);
+    }
+    finishCallback(env, detach);
 }
 // Keep only this non-sensitive Moonlight diagnostic. Forwarding every upstream
 // debug line can expose RTSP/session URLs, while this specific line explains
@@ -395,24 +418,18 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
         g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
     }
-    int result;
-    if (unit->bufferList != nullptr && unit->bufferList->next == nullptr && unit->bufferList->data != nullptr &&
-        unit->bufferList->length == unit->fullLength) {
-        result = g_video_decoder->submit(reinterpret_cast<const uint8_t*>(unit->bufferList->data),
-            static_cast<size_t>(unit->fullLength), unit->frameNumber, unit->frameType,
-            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
-    } else {
-        std::vector<uint8_t> bytes(static_cast<size_t>(unit->fullLength));
-        size_t copied = 0;
-        for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
-            if (entry->data == nullptr || entry->length <= 0 || copied + static_cast<size_t>(entry->length) > bytes.size()) return DR_NEED_IDR;
-            std::memcpy(bytes.data() + copied, entry->data, static_cast<size_t>(entry->length));
-            copied += static_cast<size_t>(entry->length);
-        }
-        if (copied != bytes.size()) return DR_NEED_IDR;
-        result = g_video_decoder->submit(bytes.data(), bytes.size(), unit->frameNumber, unit->frameType,
-            static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
+    const auto length = static_cast<size_t>(unit->fullLength);
+    g_decode_buffer.resize(length + AV_INPUT_BUFFER_PADDING_SIZE);
+    size_t copied = 0;
+    for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
+        if (entry->data == nullptr || entry->length <= 0 || static_cast<size_t>(entry->length) > length - copied) return DR_NEED_IDR;
+        std::memcpy(g_decode_buffer.data() + copied, entry->data, static_cast<size_t>(entry->length));
+        copied += static_cast<size_t>(entry->length);
     }
+    if (copied != length) return DR_NEED_IDR;
+    std::memset(g_decode_buffer.data() + length, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    const int result = g_video_decoder->submit(g_decode_buffer.data(), length, unit->frameNumber, unit->frameType,
+        static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
     reportDecoderStatusIfChanged();
     if (g_video_decoder->decodedFrameCount() > 0 && !g_first_video_frame_logged.exchange(true)) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s\n",
@@ -462,6 +479,8 @@ void cbAudioSubmit(char* data, int length) {
     std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
     if (g_audio_renderer == nullptr) return;
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
+    // Keep the playout queue bounded like Android's audio renderer.
+    if (LiGetPendingAudioDuration() > 40) return;
     g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);
 }
 
@@ -488,7 +507,6 @@ void releaseRefs(JNIEnv* env) {
     g_listener = nullptr;
     g_renderer = nullptr;
     g_owner = nullptr;
-    g_is_connected = false;
     g_cancel_requested.store(false);
 }
 
@@ -584,6 +602,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeConnectionSmoke(JNIEnv* env, jobject) { return smokeDescription(env); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNIEnv* env, jobject owner, jobject listener, jobject renderer) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (!installRefs(env, owner, listener, renderer)) return JNI_FALSE;
     cbStageStarting(STAGE_RTSP_HANDSHAKE);
     cbStageComplete(STAGE_RTSP_HANDSHAKE);
@@ -734,6 +753,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     jstring selectedRendererImplementation,
     jbyteArray inputKey, jbyteArray inputIv,
     jobject listener, jobject renderer, jboolean preferHardwareDecoder) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
         width < 640 || height < 360 || width > 8192 || height > 8192 || (width & 1) || (height & 1) ||
@@ -742,6 +762,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         return -1;
     }
     if (!installRefs(env, owner, listener, renderer)) return -2;
+    {
+        std::lock_guard<std::mutex> input(g_input_mutex);
+        g_host_terminated = false;
+    }
     if (g_cancel_requested.exchange(false)) {
         releaseRefs(env);
         return -5;
@@ -821,7 +845,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);
     if (rendererChoice) env->ReleaseStringUTFChars(selectedRenderer, rendererChoice);
     if (rendererImplementation) env->ReleaseStringUTFChars(selectedRendererImplementation, rendererImplementation);
-    { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = result == 0; }
+    g_core_started = result == 0;
+    { std::lock_guard<std::mutex> guard(g_input_mutex); g_is_connected = g_core_started && !g_host_terminated; }
     if (result != 0) {
         cbVideoCleanup();
         cbAudioCleanup();
@@ -978,20 +1003,22 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeInterrupt(J
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStop(JNIEnv* env, jobject owner) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     {
         std::lock_guard<std::mutex> guard(g_refs_mutex);
         if (g_owner == nullptr || !env->IsSameObject(g_owner, owner)) return;
     }
-    bool stopConnection = false;
     {
         std::lock_guard<std::mutex> guard(g_input_mutex);
         if (g_is_connected) {
             releaseForwardedInput();
             g_is_connected = false;
-            stopConnection = true;
         }
     }
-    if (stopConnection) LiStopConnection();
+    if (g_core_started) {
+        LiStopConnection();
+        g_core_started = false;
+    }
     cbVideoCleanup();
     cbAudioCleanup();
     releaseRefs(env);
