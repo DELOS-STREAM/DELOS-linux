@@ -79,6 +79,12 @@ fun main(args: Array<String>) {
         println(LinuxGraphicsDiagnostics.report(width = width, height = height, fps = fps))
         return
     }
+    if (args.firstOrNull() == "--trailer-smoke") {
+        require(args.size in 2..3) { "Usage: --trailer-smoke URL [SECONDS]" }
+        val seconds = args.getOrNull(2)?.toDoubleOrNull() ?: 10.0
+        println("PASS: Steam trailer played through FFmpeg ${com.limelight.desktop.nativeapi.TrailerSmoke.run(args[1], seconds)}")
+        return
+    }
     if ("--audio-smoke" in args) {
         require(args.size == 1) { "Usage: --audio-smoke" }
         println("PASS: generated Opus decoder smoke ${NativeMoonlightCore.audioSmoke()}")
@@ -140,7 +146,7 @@ fun main(args: Array<String>) {
         return
     }
     if ("--help" in args) {
-        println("DELOS for Linux: --size WIDTHxHEIGHT --fullscreen --smoke-window --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --discovery-smoke --graphics-diagnostics [--size WIDTHxHEIGHT --fps N] --graphics-benchmark --transport-diagnostics COUNT")
+        println("DELOS for Linux: --size WIDTHxHEIGHT --fullscreen --smoke-window --controller-smoke --core-smoke --bundle-smoke --connection-smoke --video-smoke h264|hevc FILE [--software] --audio-smoke --trailer-smoke URL [SECONDS] --discovery-smoke --graphics-diagnostics [--size WIDTHxHEIGHT --fps N] --graphics-benchmark --transport-diagnostics COUNT")
         return
     }
     runLinuxShell(args)

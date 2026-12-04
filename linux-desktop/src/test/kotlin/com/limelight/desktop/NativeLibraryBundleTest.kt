@@ -15,8 +15,10 @@ class NativeLibraryBundleTest {
             val core = checkNotNull(NativeLibraryBundle.extract("libmoonlight-common-c.so", cache))
             val bridge = checkNotNull(NativeLibraryBundle.extract("libdelos-core-bridge.so", cache))
             val controller = checkNotNull(NativeLibraryBundle.extract("libdelos-sdl-controller.so", cache))
+            val trailer = checkNotNull(NativeLibraryBundle.extract("libdelos-trailer.so", cache))
             assertEquals(core.parent, bridge.parent)
             assertEquals(core.parent, controller.parent)
+            assertEquals(core.parent, trailer.parent)
             assertTrue(Files.size(core) > 0)
             assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE),
                 Files.getPosixFilePermissions(core.parent))

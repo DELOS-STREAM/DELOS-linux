@@ -93,7 +93,7 @@ Wayland display before it can be treated as a supported streaming path.
 
 On CachyOS/Arch, development builds need JDK 17, CMake, a C/C++ toolchain,
 pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
-`libswscale`), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers.
+`libswscale`, and `libavformat` and `libswresample` for game trailers), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers.
 From the repository root, build and run the Linux client with:
 
 ```sh
@@ -140,7 +140,8 @@ the 1080p60 graphics inventory and renderer benchmark, run
 Logs are stored in `${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs`.
 
 At runtime, the host needs SDL2, FFmpeg (`libavcodec`, `libavutil`,
-`libswscale`), Opus, the PulseAudio client library and OpenSSL. A compatible
+`libswscale`; Steam trailers in a game's overview also need `libavformat` and
+`libswresample` and keep their thumbnails without them), Opus, the PulseAudio client library and OpenSSL. A compatible
 VA-API driver is optional; software decoding is the fallback. PipeWire-Pulse is supported through its Pulse-compatible
 server. The JRE and DELOS native libraries are in the archive; distro multimedia
 libraries are system dependencies. This is still a development preview, not a

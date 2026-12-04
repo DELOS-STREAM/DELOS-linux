@@ -13,6 +13,7 @@ object NativeLibraryBundle {
         "libmoonlight-common-c.so",
         "libdelos-core-bridge.so",
         "libdelos-sdl-controller.so",
+        "libdelos-trailer.so",
     )
 
     @Synchronized

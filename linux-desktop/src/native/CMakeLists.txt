@@ -5,6 +5,7 @@ find_package(JNI REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscale)
+pkg_check_modules(FFMPEG_TRAILER REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale libswresample)
 pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
 pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl glesv2 libdrm libva libva-drm)
@@ -40,6 +41,24 @@ set_target_properties(delos-core-bridge PROPERTIES
     BUILD_RPATH "$ORIGIN"
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
+
+# Steam trailers in the game overview (shell-desktop's TrailerEngine): a library of its own, so a system without
+# libavformat or libswresample loses the trailers and nothing else.
+add_library(delos-trailer SHARED trailer_decoder.cpp trailer_jni.cpp)
+target_compile_features(delos-trailer PRIVATE cxx_std_17)
+target_include_directories(delos-trailer PRIVATE ${JNI_INCLUDE_DIRS})
+target_link_libraries(delos-trailer PRIVATE PkgConfig::FFMPEG_TRAILER)
+target_link_options(delos-trailer PRIVATE -Wl,--no-undefined)
+set_target_properties(delos-trailer PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE)
+
+# Real-trailer smoke program: delos-trailer-smoke SECONDS URL [SOUND_URL] (network). Not part of the user package.
+add_executable(delos-trailer-smoke trailer_smoke.cpp trailer_decoder.cpp)
+target_compile_features(delos-trailer-smoke PRIVATE cxx_std_17)
+target_link_libraries(delos-trailer-smoke PRIVATE PkgConfig::FFMPEG_TRAILER)
 
 # Explicit SDL video renderer smoke program; run with SDL_VIDEODRIVER=dummy
 # for a headless lifecycle/queue check. It is not part of the user package.

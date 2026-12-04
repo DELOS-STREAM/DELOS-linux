@@ -75,6 +75,8 @@ fun runLinuxShell(args: Array<String>) {
     val settingsStore = LinuxDesktopSettingsStore()
     val desktopSettings = DesktopSettingsModel(runCatching { settingsStore.load() }.getOrDefault(com.limelight.desktop.storage.LinuxDesktopSettings()), settingsStore::save)
     if (options.fullscreen && !desktopSettings.settings.fullscreen) desktopSettings.toggleFullscreen()
+    // Steam trailers in a game's overview play through the system FFmpeg; without it they keep their thumbnails
+    com.limelight.desktop.nativeapi.TrailerNative.register()
     application {
         val shell = remember { LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale) }
         // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen).
