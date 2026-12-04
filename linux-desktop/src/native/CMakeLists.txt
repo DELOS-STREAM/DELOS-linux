@@ -32,6 +32,8 @@ set(MOONBRIDGE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core")
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
     "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
+# Android's NDK headers bring NULL in through jni.h; glibc's do not, and controller_list.h (minisdl.c) uses it.
+set_source_files_properties("${MOONBRIDGE_SOURCE}/minisdl.c" PROPERTIES COMPILE_OPTIONS "-include;stddef.h")
 target_compile_definitions(delos-core-bridge PRIVATE DELOS_LINUX_NATIVE HAS_SOCKLEN_T)
 target_include_directories(delos-core-bridge PRIVATE
     ${JNI_INCLUDE_DIRS}
