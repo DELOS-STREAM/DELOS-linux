@@ -1,9 +1,9 @@
 package com.limelight.shell.ui
 
-import android.graphics.Canvas
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Drawable
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -62,21 +62,20 @@ class HeroLoopTimeline private constructor(val loopMillis: Long, val fadeMillis:
  */
 @Stable
 class LoopedAnimation internal constructor(
-    first: AnimatedImageDrawable,
+    first: AnimatedImage,
     private val timeline: HeroLoopTimeline?,
-    // Held strongly here: a drawable only keeps a weak reference to its callback
-    private val callback: Drawable.Callback,
-    private val decode: suspend () -> AnimatedImageDrawable?,
+    private val onFrame: () -> Unit,
+    private val decode: suspend () -> AnimatedImage?,
 ) {
-    var bottom by mutableStateOf(first.also { it.callback = callback })
+    var bottom by mutableStateOf(first.also { it.onFrame = onFrame })
         private set
-    var top by mutableStateOf<AnimatedImageDrawable?>(null)
+    var top by mutableStateOf<AnimatedImage?>(null)
         private set
     var mix by mutableFloatStateOf(0f)
         private set
 
     /** The pass that starts next, decoded and not started yet. */
-    private var next: AnimatedImageDrawable? = null
+    private var next: AnimatedImage? = null
 
     /** Without a [timeline], or once a next pass could not be decoded, the first drawable repeats forever by itself. */
     private var plain = timeline == null
@@ -86,17 +85,18 @@ class LoopedAnimation internal constructor(
 
     /** Draws the pass(es) into the bounds, the incoming one over the other at [mix]. Allocation-free. */
     fun draw(canvas: Canvas, left: Int, top: Int, right: Int, bottom: Int) {
-        val below = this.bottom
-        below.setBounds(left, top, right, bottom)
-        below.draw(canvas)
+        this.bottom.draw(canvas, left, top, right, bottom)
         val above = this.top ?: return
         val alpha = (mix * 255f).roundToInt()
         if (alpha <= 0) return
-        val saved = canvas.saveLayerAlpha(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), alpha)
-        above.setBounds(left, top, right, bottom)
-        above.draw(canvas)
-        canvas.restoreToCount(saved)
+        layer.alpha = alpha / 255f
+        canvas.saveLayer(Rect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat()), layer)
+        above.draw(canvas, left, top, right, bottom)
+        canvas.restore()
     }
+
+    /** The incoming pass's layer: only its alpha changes. */
+    private val layer = Paint()
 
     private fun elapsedNanos(now: Long) = now - anchor
 
@@ -140,10 +140,10 @@ class LoopedAnimation internal constructor(
                         if (pass == null) {
                             // No second drawable: let the first one loop on its own
                             plain = true
-                            bottom.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                            bottom.repeatCount = AnimatedImage.REPEAT_INFINITE
                             awaitCancellation()
                         }
-                        pass.callback = callback
+                        pass.onFrame = onFrame
                         next = pass
                     }
                     continue
@@ -175,9 +175,9 @@ class LoopedAnimation internal constructor(
         next = null
     }
 
-    private fun drop(drawable: AnimatedImageDrawable) {
+    private fun drop(drawable: AnimatedImage) {
         drawable.stop()
-        drawable.callback = null
+        drawable.onFrame = null
     }
 }
 
@@ -188,26 +188,19 @@ class LoopedAnimation internal constructor(
  */
 @Composable
 fun rememberLoopedAnimation(source: AnimatedSource.OfFile, maxWidth: Int, ticker: AnimationTicker): LoopedAnimation? {
-    val callback = remember(ticker) {
-        object : Drawable.Callback {
-            override fun invalidateDrawable(who: Drawable) = ticker.invalidate()
-            override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) = Unit
-            override fun unscheduleDrawable(who: Drawable, what: Runnable) = Unit
-        }
-    }
-    val animation by produceState<LoopedAnimation?>(null, source, maxWidth, callback) {
-        value = loadLoopedAnimation(source, maxWidth, callback)
+    val animation by produceState<LoopedAnimation?>(null, source, maxWidth, ticker) {
+        value = loadLoopedAnimation(source, maxWidth, ticker::invalidate)
         awaitDispose { value?.release() }
     }
     return animation
 }
 
-private suspend fun loadLoopedAnimation(source: AnimatedSource.OfFile, maxWidth: Int, callback: Drawable.Callback): LoopedAnimation? {
+private suspend fun loadLoopedAnimation(source: AnimatedSource.OfFile, maxWidth: Int, onFrame: () -> Unit): LoopedAnimation? {
     val loopMillis = withContext(Dispatchers.IO) { runCatching { source.file.inputStream().use(AnimatedWebp::loopMillis) }.getOrDefault(0L) }
     val timeline = HeroLoopTimeline.of(loopMillis)
-    val repeat = if (timeline == null) AnimatedImageDrawable.REPEAT_INFINITE else 0
+    val repeat = if (timeline == null) AnimatedImage.REPEAT_INFINITE else 0
     val first = decodeAnimation(source, maxWidth, Int.MAX_VALUE, false, repeat) ?: return null
-    return LoopedAnimation(first, timeline, callback) { decodeAnimation(source, maxWidth, Int.MAX_VALUE, false, repeat) }
+    return LoopedAnimation(first, timeline, onFrame) { decodeAnimation(source, maxWidth, Int.MAX_VALUE, false, repeat) }
 }
 
 /** Plays [animation] while [play] and the window is resumed (from where it stopped, or from its start when it never ran). */

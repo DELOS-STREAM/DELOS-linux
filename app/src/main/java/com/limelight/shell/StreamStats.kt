@@ -3,9 +3,6 @@ package com.limelight.shell
 import androidx.annotation.StringRes
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
-import com.limelight.shell.platform.Activity
-import android.view.ViewGroup
-import android.widget.LinearLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -169,41 +165,15 @@ internal fun renderLatencyText(stage: StageSummary): String =
  * The statistics panel of streams started from the new UI (the prototype's `.perf`), with everything the
  * classic overlay shows. Full: a dark glass box in a corner (top left unless chosen otherwise) with the
  * picture (resolution, FPS, codec) and a list of the details. Compact (the classic Lite mode): one line
- * at the top center. It lives in the stream's performance overlay container, so showing and hiding it
- * with the overlay setting or the stream menu's Overlay works as before.
+ * at the top center. This is what the panel draws; the platform's StreamStatsPanel hosts it over the stream
+ * (Android: in the stream's performance overlay container, so showing and hiding it with the overlay setting or the stream
+ * menu's Overlay works as before).
  */
-class StreamStatsPanel internal constructor(
-    private val view: ComposeView,
-    private val container: ViewGroup,
-    private val position: StatsPosition,
-    compact: Boolean,
-) {
-    private val stats = mutableStateOf<StreamStats?>(null)
-    private val compactState = mutableStateOf(compact)
-
-    /** Called from the decoder's thread. */
-    fun update(next: StreamStats) {
-        view.post { stats.value = next }
-    }
-
-    /** Debug previews: sets the numbers without the post to the view. */
-    internal fun show(next: StreamStats) {
-        stats.value = next
-    }
-
-    /** Switches between the full panel and the compact line (the stream menu's Overlay). */
-    fun setCompact(compact: Boolean) {
-        compactState.value = compact
-        applyGravity()
-    }
-
-    /** Compact statistics stay at the top, independently of the full panel position. */
-    private fun applyGravity() {
-        (container.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
-            it.gravity = if (position.top || compactState.value) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
-            container.layoutParams = it
-        }
-    }
+internal class StreamStatsContent(private val position: StatsPosition, compact: Boolean) {
+    /** The numbers shown; null until the first arrive. */
+    val stats = mutableStateOf<StreamStats?>(null)
+    /** The compact line instead of the full panel. */
+    val compactState = mutableStateOf(compact)
 
     @Composable
     internal fun Content() {
@@ -350,27 +320,6 @@ class StreamStatsPanel internal constructor(
     }
 
     companion object {
-        @JvmStatic
-        fun attach(activity: Activity, container: ViewGroup, compact: Boolean): StreamStatsPanel {
-            val view = ComposeView(activity)
-            val settings = ProfileStore.currentSettings(activity)
-            val appearance = AppearanceStore { settings }.appearance.value
-            // The corner is a per-game setting: this game's launch values over the profile
-            val panel = StreamStatsPanel(view, container, StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)), compact)
-            panel.applyGravity()
-            val metrics = activity.resources.displayMetrics
-            // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
-            // size and place relative to the menu on every window shape
-            val plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
-            view.setContent {
-                CompositionLocalProvider(LocalStage provides StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape)) {
-                    panel.Content()
-                }
-            }
-            container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            return panel
-        }
-
         private fun format(value: Float, decimals: Int = 1) = String.format(Locale.US, "%.${decimals}f", value)
 
         // Bytes like the classic overlay, and bits like bitrate settings (the KB are KiB)

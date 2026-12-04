@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.ComposeView;
 import com.limelight.binding.input.ActiveKeyboardInput;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.shell.keyboard.FullKeyboardHost;
-import com.limelight.shell.keyboard.FullKeyboardInputKt;
+import com.limelight.shell.keyboard.KeyboardPlatform;
 import com.limelight.shell.keyboard.FullKeyboardState;
 import com.limelight.shell.keyboard.FullKeyboardView;
 import com.limelight.shell.keyboard.KeyHaptic;
@@ -107,7 +107,7 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
 
     /** Whether [event] comes from a controller, which the open keyboard owns (the touch screen, a mouse and a physical keyboard keep their ways). */
     public boolean ownsInputFrom(InputEvent event) {
-        return FullKeyboardInputKt.isControllerEvent(event);
+        return KeyboardPlatform.isControllerEvent(event);
     }
 
     /** A controller button while the keyboard is up: moves the focus, presses, closes. Always consumed. */

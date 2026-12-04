@@ -1,11 +1,7 @@
 package com.limelight.shell
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.Rect
-import android.graphics.RuntimeShader
-import android.graphics.Shader
-import android.os.Build
+import com.limelight.shell.platform.StreamBitmap as Bitmap
+import com.limelight.shell.platform.StreamRect as Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -22,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.shell.ui.LocalReducedMotion
@@ -36,7 +31,7 @@ import kotlin.math.sin
  * shockwave. From the camera a lens wave runs over the game picture to every corner in 1.3 s, a bright core flashes at the button
  * with a faint veil over the screen, and 26 motes ride the front out and fade. Nothing is revealed: the bent picture is the copy of
  * the same frame the PNG is made from, drawn only inside the wave's band (outside it the live video shows), so an HDR stream keeps
- * its brightness everywhere else. Android 13+ bends the picture (RuntimeShader); older devices get the flash and the motes.
+ * its brightness everywhere else. Android 13+ bends the picture (RuntimeShader; DELOS for Linux: Skia); older devices get the flash and the motes.
  * Reduced motion: none of it.
  */
 internal class ScreenshotEffect {
@@ -92,9 +87,10 @@ internal class ScreenshotEffect {
  */
 @Composable
 internal fun ScreenshotWarp(fx: ScreenshotEffect, blurPx: () -> Float) {
-    if (LocalReducedMotion.current || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (LocalReducedMotion.current) return
+    // Android 13+ (RuntimeShader) and DELOS for Linux (Skia); null below Android 13
+    val lens = remember { screenshotLens() } ?: return
     val k = stageScale()
-    val shader = remember { RuntimeShader(WARP) }
     val p = fx.progress.value
     val shot = fx.picture ?: return
     if (p !in 0f..1f) return
@@ -107,16 +103,14 @@ internal fun ScreenshotWarp(fx: ScreenshotEffect, blurPx: () -> Float) {
         val reach = hypot(maxOf(o.x, size.width - o.x), maxOf(o.y, size.height - o.y)) + ScreenshotEffect.OVERSHOOT * k
         val start = ScreenshotEffect.START * k
         val fade = (1f - p).pow(1.4f)
-        shader.setInputShader("picture", BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
-        shader.setFloatUniform("center", o.x, o.y)
-        shader.setFloatUniform("radius", start + (reach - start) * ScreenshotEffect.front(p))
-        shader.setFloatUniform("width", (ScreenshotEffect.WIDTH_START + (ScreenshotEffect.WIDTH_END - ScreenshotEffect.WIDTH_START) * p) * k)
-        shader.setFloatUniform("strength", ScreenshotEffect.STRENGTH * k * fade)
-        shader.setFloatUniform("light", ScreenshotEffect.LIGHT * fade)
-        shader.setFloatUniform("video", rect.left.toFloat(), rect.top.toFloat(), rect.width().toFloat(), rect.height().toFloat())
-        shader.setFloatUniform("pictureSize", bitmap.width.toFloat(), bitmap.height.toFloat())
-        shader.setFloatUniform("appear", fx.appear(p))
-        drawRect(ShaderBrush(shader))
+        drawRect(lens.brush(
+            bitmap, rect, o,
+            radius = start + (reach - start) * ScreenshotEffect.front(p),
+            width = (ScreenshotEffect.WIDTH_START + (ScreenshotEffect.WIDTH_END - ScreenshotEffect.WIDTH_START) * p) * k,
+            strength = ScreenshotEffect.STRENGTH * k * fade,
+            light = ScreenshotEffect.LIGHT * fade,
+            appear = fx.appear(p),
+        ))
     }
 }
 
@@ -173,8 +167,9 @@ private fun motes(seed: Int): List<Mote> {
 }
 
 // The intro's lens profile (Shockwave.kt): pushes outward just ahead of the front, pulls inward behind it. The copy shows only in
-// the band around the front (mask), only where the video is, and fades in when it arrives (appear).
-private const val WARP = """
+// the band around the front (mask), only where the video is, and fades in when it arrives (appear). Run by the platform's
+// ScreenshotLens (ScreenshotWarp.android.kt: RuntimeShader; DELOS for Linux: Skia).
+internal const val SCREENSHOT_WARP = """
     uniform shader picture;
     uniform float2 center;
     uniform float radius;

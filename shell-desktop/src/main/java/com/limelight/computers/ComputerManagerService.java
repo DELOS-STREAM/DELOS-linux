@@ -1,0 +1,930 @@
+package com.limelight.computers;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.StringReader;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+
+import com.limelight.LimeLog;
+import com.limelight.binding.PlatformBinding;
+import com.limelight.nvstream.http.ComputerDetails;
+import com.limelight.nvstream.http.NvApp;
+import com.limelight.nvstream.http.NvHTTP;
+import com.limelight.nvstream.http.PairingManager;
+import com.limelight.nvstream.mdns.JmDNSDiscoveryAgent;
+import com.limelight.nvstream.mdns.MdnsComputer;
+import com.limelight.nvstream.mdns.MdnsDiscoveryAgent;
+import com.limelight.nvstream.mdns.MdnsDiscoveryListener;
+import com.limelight.utils.CacheHelper;
+import com.limelight.utils.ServerHelper;
+
+import com.limelight.shell.platform.Context;
+import com.limelight.shell.platform.SystemClock;
+
+import org.xmlpull.v1.XmlPullParserException;
+
+/**
+ * DELOS for Linux twin of app/src/main/java/com/limelight/computers/ComputerManagerService.java: the same polling, app list
+ * polling, mDNS discovery (jmDNS) and stored PCs, as a plain object of the app instead of an Android Service (PcServiceLink
+ * creates one and hands out its binder). What only Android has is left out where it is marked.
+ */
+public class ComputerManagerService {
+    private static final int SERVERINFO_POLLING_PERIOD_MS = 1500;
+    private static final int APPLIST_POLLING_PERIOD_MS = 30000;
+    private static final int APPLIST_FAILED_POLLING_RETRY_MS = 2000;
+    private static final int MDNS_QUERY_PERIOD_MS = 1000;
+    private static final int OFFLINE_POLL_TRIES = 3;
+    private static final int INITIAL_POLL_TRIES = 2;
+    private static final int EMPTY_LIST_THRESHOLD = 3;
+    private static final int POLL_DATA_TTL_MS = 30000;
+
+    private final ComputerManagerBinder binder = new ComputerManagerBinder();
+
+    private ComputerDatabaseManager dbManager;
+    private final AtomicInteger dbRefCount = new AtomicInteger(0);
+
+    private IdentityManager idManager;
+    private final LinkedList<PollingTuple> pollingTuples = new LinkedList<>();
+    private ComputerManagerListener listener = null;
+    private final AtomicInteger activePolls = new AtomicInteger(0);
+    private boolean pollingActive = false;
+    private final Lock defaultNetworkLock = new ReentrantLock();
+
+    private final Context context;
+
+    /** Android binds a DiscoveryService for this; here the jmDNS agent is the service's own. */
+    private final MdnsDiscoveryAgent discoveryBinder;
+
+    // Returns true if the details object was modified
+    private boolean runPoll(ComputerDetails details, boolean newPc, int offlineCount) throws InterruptedException {
+        if (!getLocalDatabaseReference()) {
+            return false;
+        }
+
+        final int pollTriesBeforeOffline = details.state == ComputerDetails.State.UNKNOWN ?
+                INITIAL_POLL_TRIES : OFFLINE_POLL_TRIES;
+
+        activePolls.incrementAndGet();
+
+        // Poll the machine
+        try {
+            if (!pollComputer(details)) {
+                if (!newPc && offlineCount < pollTriesBeforeOffline) {
+                    // Return without calling the listener
+                    releaseLocalDatabaseReference();
+                    return false;
+                }
+
+                details.state = ComputerDetails.State.OFFLINE;
+            }
+        } catch (InterruptedException e) {
+            releaseLocalDatabaseReference();
+            throw e;
+        } finally {
+            activePolls.decrementAndGet();
+        }
+
+        // If it's online, update our persistent state. A reply that could not be authenticated
+        // for a PC with a pinned certificate changes nothing that is stored.
+        if (details.state == ComputerDetails.State.ONLINE && !details.identityUnverified) {
+            ComputerDetails existingComputer = dbManager.getComputerByUUID(details.uuid);
+
+            // Check if it's in the database because it could have been
+            // removed after this was issued
+            if (!newPc && existingComputer == null) {
+                // It's gone
+                releaseLocalDatabaseReference();
+                return false;
+            }
+
+            // If we already have an entry for this computer in the DB, we must
+            // combine the existing data with this new data (which may be partially available
+            // due to detecting the PC via mDNS) without the saved external address. If we
+            // write to the DB without doing this first, we can overwrite our existing data.
+            if (existingComputer != null) {
+                existingComputer.update(details);
+                dbManager.updateComputer(existingComputer);
+            }
+            else {
+                try {
+                    // If the active address is a site-local address (RFC 1918),
+                    // then use STUN to populate the external address field if
+                    // it's not set already.
+                    if (details.remoteAddress == null) {
+                        InetAddress addr = InetAddress.getByName(details.activeAddress.address);
+                        if (addr.isSiteLocalAddress()) {
+                            populateExternalAddress(details);
+                        }
+                    }
+                } catch (UnknownHostException ignored) {}
+
+                dbManager.updateComputer(details);
+            }
+        }
+
+        // Don't call the listener if this is a failed lookup of a new PC. A PC that was looked up
+        // by address and could not be authenticated is reported by addComputerBlocking() instead,
+        // from the stored entry rather than from the unauthenticated details.
+        if ((!newPc || (details.state == ComputerDetails.State.ONLINE && !details.identityUnverified)) && listener != null) {
+            listener.notifyComputerUpdated(details);
+        }
+
+        releaseLocalDatabaseReference();
+        return true;
+    }
+
+    private Thread createPollingThread(final PollingTuple tuple) {
+        Thread t = new Thread() {
+            @Override
+            public void run() {
+
+                int offlineCount = 0;
+                while (!isInterrupted() && pollingActive && tuple.thread == this) {
+                    try {
+                        // Only allow one request to the machine at a time
+                        synchronized (tuple.networkLock) {
+                            // Check if this poll has modified the details
+                            if (!runPoll(tuple.computer, false, offlineCount)) {
+                                LimeLog.warning(tuple.computer.name + " is offline (try " + offlineCount + ")");
+                                offlineCount++;
+                            } else {
+                                tuple.lastSuccessfulPollMs = SystemClock.INSTANCE.elapsedRealtime();
+                                offlineCount = 0;
+                            }
+                        }
+
+                        // Wait until the next polling interval
+                        Thread.sleep(SERVERINFO_POLLING_PERIOD_MS);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+            }
+        };
+        t.setName("Polling thread for " + tuple.computer.name);
+        return t;
+    }
+
+    public class ComputerManagerBinder {
+        public void startPolling(ComputerManagerListener listener) {
+            // Polling is active
+            pollingActive = true;
+
+            // Set the listener
+            ComputerManagerService.this.listener = listener;
+
+            // Start mDNS autodiscovery too
+            discoveryBinder.startDiscovery(MDNS_QUERY_PERIOD_MS);
+
+            synchronized (pollingTuples) {
+                for (PollingTuple tuple : pollingTuples) {
+                    // Enforce the poll data TTL
+                    if (SystemClock.INSTANCE.elapsedRealtime() - tuple.lastSuccessfulPollMs > POLL_DATA_TTL_MS) {
+                        LimeLog.info("Timing out polled state for "+tuple.computer.name);
+                        tuple.computer.state = ComputerDetails.State.UNKNOWN;
+                    }
+
+                    // Report this computer initially
+                    listener.notifyComputerUpdated(tuple.computer);
+
+                    // This polling thread might already be there
+                    if (tuple.thread == null) {
+                        tuple.thread = createPollingThread(tuple);
+                        tuple.thread.start();
+                    }
+                }
+            }
+        }
+
+        /** Android waits for its discovery service here; the desktop's agent is ready once the service exists. */
+        public void waitForReady() {
+        }
+
+        public void waitForPollingStopped() {
+            while (activePolls.get() != 0) {
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+
+                    // InterruptedException clears the thread's interrupt status. Since we can't
+                    // handle that here, we will re-interrupt the thread to set the interrupt
+                    // status back to true.
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        public boolean addComputerBlocking(ComputerDetails fakeDetails) throws InterruptedException {
+            return ComputerManagerService.this.addComputerBlocking(fakeDetails);
+        }
+
+        public void removeComputer(ComputerDetails computer) {
+            ComputerManagerService.this.removeComputer(computer);
+        }
+
+        public void stopPolling() {
+            // Just call the unbind handler to cleanup
+            ComputerManagerService.this.onUnbind();
+        }
+
+        public ApplistPoller createAppListPoller(ComputerDetails computer) {
+            return new ApplistPoller(computer);
+        }
+
+        public String getUniqueId() {
+            return idManager.getUniqueId();
+        }
+
+        public ComputerDetails getComputer(String uuid) {
+            PollingTuple tuple = findTuple(uuid);
+            return tuple != null ? tuple.computer : null;
+        }
+
+        public void invalidateStateForComputer(String uuid) {
+            // Look the PC up first: the lock of the polling tuples must not be held while waiting for a
+            // poll in flight (stopPolling and the polling threads' callbacks need it)
+            PollingTuple tuple = findTuple(uuid);
+            if (tuple != null) {
+                // We need the network lock to prevent a concurrent poll
+                // from wiping this change out
+                synchronized (tuple.networkLock) {
+                    tuple.computer.state = ComputerDetails.State.UNKNOWN;
+                }
+            }
+        }
+
+        /**
+         * The state of the PC as of now, for a caller that cannot wait for the polling thread's next round
+         * (a shortcut or link that starts a game). Blocks, so never call it on the main thread. Independent of
+         * startPolling/stopPolling: it works while nothing is polling and is not cut short when another
+         * client stops the polling.
+         *
+         * @param maxCachedAgeMs a state that is ONLINE and was polled at most this long ago is returned without
+         *                       a poll; negative always polls
+         * @return the service's live details of the PC, or null when the PC is unknown (or was removed meanwhile)
+         */
+        public ComputerDetails pollComputerNow(String uuid, long maxCachedAgeMs) throws InterruptedException {
+            PollingTuple tuple = findTuple(uuid);
+            if (tuple == null) {
+                return null;
+            }
+
+            // The lock of the polling thread: one request to the PC at a time. A poll in flight is waited for,
+            // and what it learned may already be enough.
+            synchronized (tuple.networkLock) {
+                long ageMs = tuple.lastSuccessfulPollMs == 0 ? -1 : SystemClock.INSTANCE.elapsedRealtime() - tuple.lastSuccessfulPollMs;
+                if (ShortcutPcPlan.canUseCachedState(tuple.computer.state, ageMs, maxCachedAgeMs)) {
+                    return tuple.computer;
+                }
+
+                // An offline count that ends the retries: a failed poll is reported as offline right away
+                if (!runPoll(tuple.computer, false, Integer.MAX_VALUE)) {
+                    return null;
+                }
+                tuple.lastSuccessfulPollMs = SystemClock.INSTANCE.elapsedRealtime();
+            }
+            return tuple.computer;
+        }
+
+        /** Looks for PCs on the local network (mDNS), for a PC that changed its address; stopDiscovery ends it. */
+        public void startDiscovery() {
+            discoveryBinder.startDiscovery(MDNS_QUERY_PERIOD_MS);
+        }
+
+        public void stopDiscovery() {
+            discoveryBinder.stopDiscovery();
+        }
+    }
+
+    private PollingTuple findTuple(String uuid) {
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                if (uuid.equals(tuple.computer.uuid)) {
+                    return tuple;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean onUnbind() {
+        if (discoveryBinder != null) {
+            // Stop mDNS autodiscovery
+            discoveryBinder.stopDiscovery();
+        }
+
+        // Stop polling
+        pollingActive = false;
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                if (tuple.thread != null) {
+                    // Interrupt and remove the thread
+                    tuple.thread.interrupt();
+                    tuple.thread = null;
+                }
+            }
+        }
+
+        // Remove the listener
+        listener = null;
+
+        return false;
+    }
+
+    /**
+     * Android asks STUN for the WAN address only behind a VPN, after binding the process to the network underneath it; a
+     * JVM cannot bind itself to one network, so like Android without that binding nothing is asked here.
+     */
+    @SuppressWarnings("unused")
+    private void populateExternalAddress(ComputerDetails details) {
+    }
+
+    private MdnsDiscoveryListener createDiscoveryListener() {
+        return new MdnsDiscoveryListener() {
+            @Override
+            public void notifyComputerAdded(MdnsComputer computer) {
+                ComputerDetails details = new ComputerDetails();
+
+                // Populate the computer template with mDNS info
+                if (computer.getLocalAddress() != null) {
+                    details.localAddress = new ComputerDetails.AddressTuple(computer.getLocalAddress().getHostAddress(), computer.getPort());
+
+                    // Since we're on the same network, we can use STUN to find
+                    // our WAN address, which is also very likely the WAN address
+                    // of the PC. We can use this later to connect remotely.
+                    if (computer.getLocalAddress() instanceof Inet4Address) {
+                        populateExternalAddress(details);
+                    }
+                }
+                if (computer.getIpv6Address() != null) {
+                    details.ipv6Address = new ComputerDetails.AddressTuple(computer.getIpv6Address().getHostAddress(), computer.getPort());
+                }
+
+                try {
+                    // Kick off a blocking serverinfo poll on this machine
+                    if (!addComputerBlocking(details)) {
+                        LimeLog.warning("Auto-discovered PC failed to respond: "+details);
+                    }
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+
+                    // InterruptedException clears the thread's interrupt status. Since we can't
+                    // handle that here, we will re-interrupt the thread to set the interrupt
+                    // status back to true.
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            @Override
+            public void notifyDiscoveryFailure(Exception e) {
+                LimeLog.severe("mDNS discovery failed");
+                e.printStackTrace();
+            }
+        };
+    }
+
+    private void addTuple(ComputerDetails details) {
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                // Check if this is the same computer
+                if (tuple.computer.uuid.equals(details.uuid)) {
+                    // Update the saved computer with potentially new details
+                    tuple.computer.update(details);
+
+                    // Start a polling thread if polling is active
+                    if (pollingActive && tuple.thread == null) {
+                        tuple.thread = createPollingThread(tuple);
+                        tuple.thread.start();
+                    }
+
+                    // Found an entry so we're done
+                    return;
+                }
+            }
+
+            // If we got here, we didn't find an entry
+            PollingTuple tuple = new PollingTuple(details, null);
+            if (pollingActive) {
+                tuple.thread = createPollingThread(tuple);
+            }
+            pollingTuples.add(tuple);
+            if (tuple.thread != null) {
+                tuple.thread.start();
+            }
+        }
+    }
+
+    public boolean addComputerBlocking(ComputerDetails fakeDetails) throws InterruptedException {
+        // Block while we try to fill the details
+
+        // We cannot use runPoll() here because it will attempt to persist the state of the machine
+        // in the database, which would be bad because we don't have our pinned cert loaded yet.
+        if (pollComputer(fakeDetails)) {
+            // See if we have record of this PC to pull its pinned cert
+            synchronized (pollingTuples) {
+                for (PollingTuple tuple : pollingTuples) {
+                    if (tuple.computer.uuid.equals(fakeDetails.uuid)) {
+                        fakeDetails.serverCert = tuple.computer.serverCert;
+                        break;
+                    }
+                }
+            }
+
+            // Poll again, possibly with the pinned cert, to get accurate pairing information.
+            // This will insert the host into the database too.
+            runPoll(fakeDetails, true, 0);
+        }
+
+        if (fakeDetails.identityUnverified) {
+            return reportUnverifiedHost(fakeDetails);
+        }
+
+        // If the machine is reachable, it was successful
+        if (fakeDetails.state == ComputerDetails.State.ONLINE) {
+            LimeLog.info("New PC ("+fakeDetails.name+") is UUID "+fakeDetails.uuid);
+
+            // Start a polling thread for this machine
+            addTuple(fakeDetails);
+            return true;
+        }
+        else {
+            return false;
+        }
+    }
+
+    /**
+     * Something answered at a looked-up address (mDNS or typed in) with the id of a PC whose
+     * certificate is pinned, but without that certificate. The stored PC keeps its name and
+     * addresses; it only learns that it has to be paired again and where that can be done, and
+     * only when the real PC is not answering right now.
+     */
+    private boolean reportUnverifiedHost(ComputerDetails unverified) {
+        ComputerDetails known = null;
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                if (tuple.computer.uuid.equals(unverified.uuid)) {
+                    known = tuple.computer;
+                    break;
+                }
+            }
+        }
+        if (known == null || unverified.state != ComputerDetails.State.ONLINE) {
+            return false;
+        }
+        if (known.state == ComputerDetails.State.ONLINE && !known.identityUnverified) {
+            LimeLog.warning("Ignoring an unauthenticated reply for a paired PC that is online");
+            return false;
+        }
+
+        LimeLog.warning("A paired PC answered without its pinned certificate: it has to be paired again");
+        known.update(unverified);
+        if (listener != null) {
+            listener.notifyComputerUpdated(known);
+        }
+        return true;
+    }
+
+    public void removeComputer(ComputerDetails computer) {
+        if (!getLocalDatabaseReference()) {
+            return;
+        }
+
+        // Remove it from the database
+        dbManager.deleteComputer(computer);
+
+        synchronized (pollingTuples) {
+            // Remove the computer from the computer list
+            for (PollingTuple tuple : pollingTuples) {
+                if (tuple.computer.uuid.equals(computer.uuid)) {
+                    if (tuple.thread != null) {
+                        // Interrupt the thread on this entry
+                        tuple.thread.interrupt();
+                        tuple.thread = null;
+                    }
+                    pollingTuples.remove(tuple);
+                    break;
+                }
+            }
+        }
+
+        releaseLocalDatabaseReference();
+    }
+
+    private boolean getLocalDatabaseReference() {
+        if (dbRefCount.get() == 0) {
+            return false;
+        }
+
+        dbRefCount.incrementAndGet();
+        return true;
+    }
+
+    private void releaseLocalDatabaseReference() {
+        if (dbRefCount.decrementAndGet() == 0) {
+            dbManager.close();
+        }
+    }
+
+    private ComputerDetails tryPollIp(ComputerDetails details, ComputerDetails.AddressTuple address) {
+        try {
+            // If the current address's port number matches the active address's port number, we can also assume
+            // the HTTPS port will also match. This assumption is currently safe because Sunshine sets all ports
+            // as offsets from the base HTTP port and doesn't allow custom HttpsPort responses for WAN vs LAN.
+            boolean portMatchesActiveAddress = details.state == ComputerDetails.State.ONLINE &&
+                    details.activeAddress != null && address.port == details.activeAddress.port;
+
+            NvHTTP http = new NvHTTP(address, portMatchesActiveAddress ? details.httpsPort : 0, idManager.getUniqueId(), details.serverCert,
+                    PlatformBinding.getCryptoProvider(context));
+
+            // If this PC is currently online at this address, extend the timeouts to allow more time for the PC to respond.
+            boolean isLikelyOnline = details.state == ComputerDetails.State.ONLINE && address.equals(details.activeAddress);
+
+            ComputerDetails newDetails = http.getComputerDetails(isLikelyOnline);
+
+            // Check if this is the PC we expected
+            if (newDetails.uuid == null) {
+                LimeLog.severe("Polling returned no UUID!");
+                return null;
+            }
+            // details.uuid can be null on initial PC add
+            else if (details.uuid != null && !details.uuid.equals(newDetails.uuid)) {
+                // We got the wrong PC!
+                LimeLog.info("Polling returned the wrong PC!");
+                return null;
+            }
+
+            return newDetails;
+        } catch (XmlPullParserException e) {
+            e.printStackTrace();
+            return null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static class ParallelPollTuple {
+        public ComputerDetails.AddressTuple address;
+        public ComputerDetails existingDetails;
+
+        public boolean complete;
+        public Thread pollingThread;
+        public ComputerDetails returnedDetails;
+
+        public ParallelPollTuple(ComputerDetails.AddressTuple address, ComputerDetails existingDetails) {
+            this.address = address;
+            this.existingDetails = existingDetails;
+        }
+
+        public void interrupt() {
+            if (pollingThread != null) {
+                pollingThread.interrupt();
+            }
+        }
+    }
+
+    private void startParallelPollThread(ParallelPollTuple tuple, HashSet<ComputerDetails.AddressTuple> uniqueAddresses) {
+        // Don't bother starting a polling thread for an address that doesn't exist
+        // or if the address has already been polled with an earlier tuple
+        if (tuple.address == null || !uniqueAddresses.add(tuple.address)) {
+            tuple.complete = true;
+            tuple.returnedDetails = null;
+            return;
+        }
+
+        tuple.pollingThread = new Thread() {
+            @Override
+            public void run() {
+                ComputerDetails details = tryPollIp(tuple.existingDetails, tuple.address);
+
+                synchronized (tuple) {
+                    tuple.complete = true; // Done
+                    tuple.returnedDetails = details; // Polling result
+
+                    tuple.notify();
+                }
+            }
+        };
+        tuple.pollingThread.setName("Parallel Poll - "+tuple.address+" - "+tuple.existingDetails.name);
+        tuple.pollingThread.start();
+    }
+
+    private ComputerDetails parallelPollPc(ComputerDetails details) throws InterruptedException {
+        ParallelPollTuple localInfo = new ParallelPollTuple(details.localAddress, details);
+        ParallelPollTuple manualInfo = new ParallelPollTuple(details.manualAddress, details);
+        ParallelPollTuple remoteInfo = new ParallelPollTuple(details.remoteAddress, details);
+        ParallelPollTuple ipv6Info = new ParallelPollTuple(details.ipv6Address, details);
+        // Where an unauthenticated reply for this paired PC came from (it is not stored): asked
+        // last, so the PC is found there once it has been paired again
+        ParallelPollTuple unverifiedInfo = new ParallelPollTuple(details.identityUnverified ? details.activeAddress : null, details);
+
+        // These must be started in order of precedence for the deduplication algorithm
+        // to result in the correct behavior.
+        HashSet<ComputerDetails.AddressTuple> uniqueAddresses = new HashSet<>();
+        startParallelPollThread(localInfo, uniqueAddresses);
+        startParallelPollThread(manualInfo, uniqueAddresses);
+        startParallelPollThread(remoteInfo, uniqueAddresses);
+        startParallelPollThread(ipv6Info, uniqueAddresses);
+        startParallelPollThread(unverifiedInfo, uniqueAddresses);
+
+        try {
+            // Check local first
+            synchronized (localInfo) {
+                while (!localInfo.complete) {
+                    localInfo.wait();
+                }
+
+                if (localInfo.returnedDetails != null) {
+                    localInfo.returnedDetails.activeAddress = localInfo.address;
+                    return localInfo.returnedDetails;
+                }
+            }
+
+            // Now manual
+            synchronized (manualInfo) {
+                while (!manualInfo.complete) {
+                    manualInfo.wait();
+                }
+
+                if (manualInfo.returnedDetails != null) {
+                    manualInfo.returnedDetails.activeAddress = manualInfo.address;
+                    return manualInfo.returnedDetails;
+                }
+            }
+
+            // Now remote IPv4
+            synchronized (remoteInfo) {
+                while (!remoteInfo.complete) {
+                    remoteInfo.wait();
+                }
+
+                if (remoteInfo.returnedDetails != null) {
+                    remoteInfo.returnedDetails.activeAddress = remoteInfo.address;
+                    return remoteInfo.returnedDetails;
+                }
+            }
+
+            // Now global IPv6
+            synchronized (ipv6Info) {
+                while (!ipv6Info.complete) {
+                    ipv6Info.wait();
+                }
+
+                if (ipv6Info.returnedDetails != null) {
+                    ipv6Info.returnedDetails.activeAddress = ipv6Info.address;
+                    return ipv6Info.returnedDetails;
+                }
+            }
+
+            synchronized (unverifiedInfo) {
+                while (!unverifiedInfo.complete) {
+                    unverifiedInfo.wait();
+                }
+
+                if (unverifiedInfo.returnedDetails != null) {
+                    unverifiedInfo.returnedDetails.activeAddress = unverifiedInfo.address;
+                    return unverifiedInfo.returnedDetails;
+                }
+            }
+        } finally {
+            // Stop any further polling if we've found a working address or we've been
+            // interrupted by an attempt to stop polling.
+            localInfo.interrupt();
+            manualInfo.interrupt();
+            remoteInfo.interrupt();
+            ipv6Info.interrupt();
+            unverifiedInfo.interrupt();
+        }
+
+        return null;
+    }
+
+    private boolean pollComputer(ComputerDetails details) throws InterruptedException {
+        // Poll all addresses in parallel to speed up the process
+        LimeLog.info("Starting parallel poll for "+details.name+" ("+details.localAddress +", "+details.remoteAddress +", "+details.manualAddress+", "+details.ipv6Address+")");
+        ComputerDetails polledDetails = parallelPollPc(details);
+        LimeLog.info("Parallel poll for "+details.name+" returned address: "+details.activeAddress);
+
+        if (polledDetails != null) {
+            details.update(polledDetails);
+            return true;
+        }
+        else {
+            return false;
+        }
+    }
+
+    public ComputerManagerService(Context context) {
+        this.context = context.getApplicationContext();
+
+        // Android's DiscoveryService picks jmDNS before Android 14; a PC uses it always
+        discoveryBinder = new JmDNSDiscoveryAgent(createDiscoveryListener());
+
+        // Lookup or generate this device's UID
+        idManager = new IdentityManager(this.context);
+
+        // Initialize the DB
+        dbManager = new ComputerDatabaseManager(this.context);
+        dbRefCount.set(1);
+
+        // Grab known machines into our computer list
+        if (!getLocalDatabaseReference()) {
+            return;
+        }
+
+        for (ComputerDetails computer : dbManager.getAllComputers()) {
+            // Add tuples for each computer
+            addTuple(computer);
+        }
+
+        releaseLocalDatabaseReference();
+
+        // Android also resets the PCs' state when the default network changes (ConnectivityManager); the polling
+        // threads notice a changed network on their own within OFFLINE_POLL_TRIES polls.
+    }
+
+    /** The binder PcServiceLink hands to the shell (Android's onBind). */
+    public ComputerManagerBinder getBinder() {
+        return binder;
+    }
+
+    public class ApplistPoller {
+        private Thread thread;
+        private final ComputerDetails computer;
+        private final Object pollEvent = new Object();
+        private boolean receivedAppList = false;
+
+        public ApplistPoller(ComputerDetails computer) {
+            this.computer = computer;
+        }
+
+        public void pollNow() {
+            synchronized (pollEvent) {
+                pollEvent.notify();
+            }
+        }
+
+        private boolean waitPollingDelay() {
+            try {
+                synchronized (pollEvent) {
+                    if (receivedAppList) {
+                        // If we've already reported an app list successfully,
+                        // wait the full polling period
+                        pollEvent.wait(APPLIST_POLLING_PERIOD_MS);
+                    }
+                    else {
+                        // If we've failed to get an app list so far, retry much earlier
+                        pollEvent.wait(APPLIST_FAILED_POLLING_RETRY_MS);
+                    }
+                }
+            } catch (InterruptedException e) {
+                return false;
+            }
+
+            return thread != null && !thread.isInterrupted();
+        }
+
+        private PollingTuple getPollingTuple(ComputerDetails details) {
+            synchronized (pollingTuples) {
+                for (PollingTuple tuple : pollingTuples) {
+                    if (details.uuid.equals(tuple.computer.uuid)) {
+                        return tuple;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        public void start() {
+            thread = new Thread() {
+                @Override
+                public void run() {
+                    int emptyAppListResponses = 0;
+                    do {
+                        // Can't poll if it's not online or paired
+                        if (computer.state != ComputerDetails.State.ONLINE ||
+                                computer.pairState != PairingManager.PairState.PAIRED) {
+                            if (listener != null) {
+                                listener.notifyComputerUpdated(computer);
+                            }
+                            continue;
+                        }
+
+                        // Can't poll if there's no UUID yet
+                        if (computer.uuid == null) {
+                            continue;
+                        }
+
+                        PollingTuple tuple = getPollingTuple(computer);
+
+                        try {
+                            NvHTTP http = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(computer), computer.httpsPort, idManager.getUniqueId(),
+                                    computer.serverCert, PlatformBinding.getCryptoProvider(context));
+
+                            String appList;
+                            if (tuple != null) {
+                                // If we're polling this machine too, grab the network lock
+                                // while doing the app list request to prevent other requests
+                                // from being issued in the meantime.
+                                synchronized (tuple.networkLock) {
+                                    appList = http.getAppListRaw();
+                                }
+                            }
+                            else {
+                                // No polling is happening now, so we just call it directly
+                                appList = http.getAppListRaw();
+                            }
+
+                            List<NvApp> list = NvHTTP.getAppListByReader(new StringReader(appList));
+                            if (list.isEmpty()) {
+                                LimeLog.warning("Empty app list received from "+computer.uuid);
+
+                                // The app list might actually be empty, so if we get an empty response a few times
+                                // in a row, we'll go ahead and believe it.
+                                emptyAppListResponses++;
+                            }
+                            if (!appList.isEmpty() &&
+                                    (!list.isEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
+                                // Open the cache file
+                                try (final OutputStream cacheOut = CacheHelper.openCacheFileForOutput(
+                                        context.getCacheDir(), "applist", computer.uuid)
+                                ) {
+                                    CacheHelper.writeStringToOutputStream(cacheOut, appList);
+                                } catch (IOException | IllegalArgumentException e) {
+                                    // IllegalArgumentException: CacheHelper refused the path component
+                                    e.printStackTrace();
+                                }
+
+                                // Reset empty count if it wasn't empty this time
+                                if (!list.isEmpty()) {
+                                    emptyAppListResponses = 0;
+                                }
+
+                                // Update the computer
+                                computer.rawAppList = appList;
+                                receivedAppList = true;
+
+                                // Notify that the app list has been updated
+                                // and ensure that the thread is still active
+                                if (listener != null && thread != null) {
+                                    listener.notifyComputerUpdated(computer);
+                                }
+                            }
+                            else if (appList.isEmpty()) {
+                                LimeLog.warning("Null app list received from "+computer.uuid);
+                            }
+                        } catch (IOException e) {
+                            e.printStackTrace();
+                        } catch (XmlPullParserException e) {
+                            e.printStackTrace();
+                        }
+                    } while (waitPollingDelay());
+                }
+            };
+            thread.setName("App list polling thread for " + computer.name);
+            thread.start();
+        }
+
+        public void stop() {
+            if (thread != null) {
+                thread.interrupt();
+
+                // Don't join here because we might be blocked on network I/O
+
+                thread = null;
+            }
+        }
+    }
+}
+
+class PollingTuple {
+    public Thread thread;
+    public final ComputerDetails computer;
+    public final Object networkLock;
+    public volatile long lastSuccessfulPollMs;
+
+    public PollingTuple(ComputerDetails computer, Thread thread) {
+        this.computer = computer;
+        this.thread = thread;
+        this.networkLock = new Object();
+    }
+}
+
+class ReachabilityTuple {
+    public final String reachableAddress;
+    public final ComputerDetails computer;
+
+    public ReachabilityTuple(ComputerDetails computer, String reachableAddress) {
+        this.computer = computer;
+        this.reachableAddress = reachableAddress;
+    }
+}

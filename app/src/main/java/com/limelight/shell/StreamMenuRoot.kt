@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.BackHandler
 import androidx.annotation.StringRes
 import com.limelight.shell.platform.stringResource
@@ -431,7 +432,7 @@ internal fun StreamMenuRoot(
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
             val from = focusedItem
             if (page == MenuPage.MAIN && !popPresent && picker == null && from != null && it.key == Key.DirectionUp) {
-                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+                if (it.type == KeyEventType.KeyDown && it.shellKeyEvent.repeatCount == 0) {
                     cameraReturn = from
                     cameraFocus.requestFocus()
                 }

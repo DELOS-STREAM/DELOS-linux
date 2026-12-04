@@ -2,8 +2,6 @@ package com.limelight.shell.link
 
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -20,17 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** The kind of network the device is on right now. */
-internal fun currentTransport(context: Context): LinkTransport {
-    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return LinkTransport.OTHER
-    val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return LinkTransport.OTHER
-    return when {
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> LinkTransport.ETHERNET
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> LinkTransport.WIFI
-        else -> LinkTransport.OTHER
-    }
-}
 
 /**
  * The last confirmed link test per PC and kind of network, with its date. A result is only ever shown and used for the

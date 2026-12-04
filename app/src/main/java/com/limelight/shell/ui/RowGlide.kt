@@ -25,17 +25,10 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.modifier.modifierLocalConsumer
@@ -95,13 +88,9 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
 
     internal fun refresh() { update() }
 
-    private var glowClip: Path? = null
-    private var glowPaint: android.graphics.Paint? = null
-    private var shadowBlur = Float.NaN
-    private var shadowOffset = Float.NaN
+    private val glowPainter = PlateShadow()
     private var ringStroke: Stroke? = null
     private var gapStroke: Stroke? = null
-    private var shadowColor = 0
 
     internal fun attach(coordinates: LayoutCoordinates) {
         host = coordinates
@@ -268,35 +257,13 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     /** The existing CSS-style shadow, clipped outside the plate so its translucent tint is not darkened. */
     private fun DrawScope.drawGlow(glow: FocusGlow, radius: Float, alpha: Float, colors: DelosColors, stage: StageMetrics, focusScale: Float) {
         if (TvLook.on) return
-        val paint = glowPaint ?: android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.BLACK
-            glowPaint = this
-        }
-        val clip = glowClip ?: Path().also { glowClip = it }
         val k = stagePx(1f, stage) * focusScale
         val blur = shadowRadius(glow.blur * k)
         val offset = glow.offsetY * k
-        val color = colors.glow.copy(alpha = colors.glow.alpha * alpha).toArgb()
-        if (blur != shadowBlur || offset != shadowOffset || color != shadowColor) {
-            paint.setShadowLayer(blur, 0f, offset, color)
-            shadowBlur = blur
-            shadowOffset = offset
-            shadowColor = color
-        }
+        val color = colors.glow.copy(alpha = colors.glow.alpha * alpha)
         val spread = (glow.spread * k).coerceAtLeast(-size.minDimension / 2f)
         val innerRadius = (radius + spread).coerceAtLeast(0f)
-        clip.asAndroidPath().apply {
-            rewind()
-            addRoundRect(0f, 0f, size.width, size.height, radius, radius, android.graphics.Path.Direction.CW)
-        }
-        clipPath(clip, ClipOp.Difference) {
-            drawIntoCanvas {
-                it.nativeCanvas.drawRoundRect(
-                    -spread, -spread, size.width + spread, size.height + spread,
-                    innerRadius, innerRadius, paint,
-                )
-            }
-        }
+        glowPainter.draw(this, radius, innerRadius, spread, blur, offset, color)
     }
 }
 

@@ -1,6 +1,5 @@
 package com.limelight.shell.ui
 
-import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -183,7 +182,7 @@ fun LaunchScene(
                     drawRect(colors.bg)
                     drawRect(calm)
                 }
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                supportsHyperspaceTunnel() ->
                     HyperspaceTunnel(progress, opening, clock, Modifier.fillMaxSize(), symbols = card.playStation)
                 else -> LegacyLaunchScene(card, stage, progress, opening, clock)
             }

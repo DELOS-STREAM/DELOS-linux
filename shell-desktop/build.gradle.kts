@@ -48,12 +48,11 @@ val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
     from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
     from("../app/src/main/assets") { into("assets") }
 }
-// Stand-ins (src/standin/kotlin) for shared files whose real version needs most of the shell (Stage, Backdrop): they
-// keep the shared screens that use them building until the real files do. -PwholeShell (desktop_errors.py) builds
-// the whole shell with the real files instead.
-if (!project.hasProperty("wholeShell")) sourceSets.main { kotlin.srcDir("src/standin/kotlin") }
-// Twins whose shared counterparts do not build for the desktop yet (pending-twins.txt).
-sourceSets.main { kotlin.exclude(listed("pending-twins.txt")) }
+// Twins (src/main/kotlin and src/main/java) whose shared counterparts do not build for the desktop yet (pending-twins.txt).
+sourceSets.main {
+    kotlin.exclude(listed("pending-twins.txt"))
+    java.exclude(listed("pending-twins.txt"))
+}
 sourceSets.main {
     resources.srcDir(syncAndroidResources.map { it.destinationDir.parentFile })
     kotlin.srcDir(generateBuildConfig.map { generatedBuildConfig.get() })
@@ -76,6 +75,10 @@ dependencies {
     implementation("com.google.code.gson:gson:2.15.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
     implementation("com.google.zxing:core:3.5.4")
+    // mDNS discovery of hosts (JmDNSDiscoveryAgent), as in app/build.gradle.
+    implementation("org.jmdns:jmdns:3.6.5")
+    // The XmlPull parser Android ships in the platform (kXML 2), which NvHTTP and PairingManager read host replies with.
+    implementation("net.sf.kxml:kxml2:2.3.0")
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,7 +1,6 @@
 package com.limelight.shell.link
 
 import com.limelight.shell.platform.ShellText
-import android.os.Process
 import com.limelight.shell.platform.Log
 import com.limelight.BuildConfig
 import com.limelight.R
@@ -231,11 +230,7 @@ internal class LinkProbeClient(
         // Nothing in the loop allocates, logs or takes a lock: the buffer, the packet and the score array exist before
         // the first datagram, and arrival is stamped right after receive() returns. Scoring happens after the loop.
         override fun run() {
-            try {
-                Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            } catch (_: RuntimeException) {
-                // Keep the default priority
-            }
+            raiseReceiverPriority()
             val payload = packetSize + LinkPolicy.PAYLOAD_EXTRA_BYTES
             val buffer = ByteArray(payload + 64)
             val packet = DatagramPacket(buffer, buffer.size)

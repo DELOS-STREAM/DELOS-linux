@@ -11,6 +11,7 @@ class MotionEvent(
     val actionIndex: Int = 0,
     private val toolTypes: IntArray = intArrayOf(TOOL_TYPE_UNKNOWN),
     private val axes: Map<Int, Float> = emptyMap(),
+    val eventTime: Long = SystemClock.uptimeMillis(),
 ) {
     val action: Int get() = actionMasked or (actionIndex shl 8)
     val pointerCount: Int get() = toolTypes.size

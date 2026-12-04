@@ -1,11 +1,7 @@
 package com.limelight.diag
 
-import android.app.ActivityManager
-import android.app.ApplicationExitInfo
 import com.limelight.shell.platform.Context
-import android.os.Build
-import android.os.Process
-import androidx.annotation.RequiresApi
+import com.limelight.shell.platform.Process
 
 /**
  * Reads what the last run left and decides, once per problem, whether to offer a report (the state machine itself is
@@ -22,7 +18,7 @@ object ProblemMonitor {
         checked = true
         val app = context.applicationContext
         val signals = StartSignals(
-            nowMs = System.currentTimeMillis(), sdk = Build.VERSION.SDK_INT, currentPid = Process.myPid(),
+            nowMs = System.currentTimeMillis(), sdk = systemSdk(), currentPid = Process.myPid(),
             crash = CrashReporter.readCrash(), exits = exitRecords(app), previousSession = CrashReporter.previousSession,
         )
         val detection = ProblemDetector.atStart(signals, readLedger(app))
@@ -44,29 +40,6 @@ object ProblemMonitor {
     fun resolve(problem: Problem) {
         DiagLog.i("Problem", "Handled: ${problem.kind} ${problem.id}")
         if (problem.kind == ProblemKind.JAVA_CRASH) CrashReporter.clearCrash()
-    }
-
-    private fun exitRecords(context: Context): List<ExitRecord> {
-        if (Build.VERSION.SDK_INT < ProblemDetector.EXIT_REASONS_SDK) return emptyList()
-        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return emptyList()
-        return runCatching { manager.getHistoricalProcessExitReasons(context.packageName, 0, 16) }.getOrDefault(emptyList())
-            .filter { it.processName == context.packageName }
-            .map { ExitRecord(it.timestamp, it.pid, exitKind(it.reason), describe(it)) }
-    }
-
-    private fun exitKind(reason: Int) = when (reason) {
-        ApplicationExitInfo.REASON_CRASH -> ExitKind.CRASH
-        ApplicationExitInfo.REASON_CRASH_NATIVE -> ExitKind.NATIVE_CRASH
-        ApplicationExitInfo.REASON_ANR -> ExitKind.ANR
-        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> ExitKind.INITIALIZATION_FAILURE
-        else -> ExitKind.OTHER
-    }
-
-    /** The system's own words for the exit ("signal 11 (SIGSEGV)", "user request after error: Input dispatching timed out"). */
-    @RequiresApi(ProblemDetector.EXIT_REASONS_SDK)
-    private fun describe(info: ApplicationExitInfo): String {
-        val text = info.description?.toString().orEmpty()
-        return if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && !text.contains("signal")) "signal ${info.status} $text".trim() else text
     }
 
     private fun readLedger(context: Context): ProblemLedger {

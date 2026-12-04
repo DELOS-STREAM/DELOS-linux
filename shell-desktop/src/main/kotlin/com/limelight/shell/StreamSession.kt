@@ -1,0 +1,170 @@
+package com.limelight.shell
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.platform.StreamBitmap
+import com.limelight.shell.platform.StreamRect
+import java.awt.EventQueue
+
+/**
+ * A running stream as DELOS for Linux's host hands it to the shell's in-stream UI (the loader, the stream menu, the statistics, the
+ * exit portal and the toasts): the desktop counterpart of Android's DelosStreamActivity, and the platform name StreamActivity on the
+ * desktop. Its members carry DelosStreamActivity's names, so the shared files (StreamLoader) and the desktop twins of the Android
+ * windows (StreamMenu, StreamExit.play, StreamStatsPanel, DelosToastOverlay, StreamOutcome) read it the way Android reads the activity.
+ *
+ * How a host uses it:
+ * - [Context.startActivity] of an Intent whose className is com.limelight.DelosStreamActivity starts a stream, with the same extras as
+ *   Android ([intent]). The host makes one StreamSession for it (it is a [Context], the app's files and texts), sets [instance] while it
+ *   runs and clears it when it ends.
+ * - It draws the video and, above it in the same Box, [Overlays]; it applies [videoScale] and [videoBlur] to the video layer only (the
+ *   exit zooms into the stream, the menu and the exit blur it behind them; the overlays stay sharp).
+ * - It shows the loader ([StreamLoader.show]) and the statistics ([StreamStatsPanel.attach]), makes a [StreamMenu] and gives it every key
+ *   ([StreamMenu.onExternalKey]) and pad motion before the stream sees them, and ends the stream with [StreamOutcome].
+ * Everything a stream does on its own (connecting, decoding, input) stays in the host; this class is only what the UI needs of it.
+ */
+abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dataDir, app.cacheDir, app.resources, app.packageName) {
+    init {
+        // The shell is the app's other half: a request from the stream (back to the shell) goes where the app's requests go
+        activityStarter = { app.startActivity(it) }
+    }
+
+    /** The stream is ending (the host stops it): the overlays stop waiting for it. */
+    abstract val isFinishing: Boolean
+
+    /** Ends the stream's part of the window: the host stops the stream and shows the shell again. */
+    abstract fun finish()
+
+    /** Runs [action] on the UI thread (AWT's event thread, where Compose for Desktop runs): now when already there. */
+    fun runOnUiThread(action: Runnable) {
+        if (EventQueue.isDispatchThread()) action.run() else EventQueue.invokeLater(action)
+    }
+
+    /** The stream's settings as it started with them (the profile with this game's own values). */
+    abstract val prefConfig: PreferenceConfiguration
+
+    /** The connection is established (the host's flag of the same name on Android). */
+    abstract val connected: Boolean
+
+    /** Asks the PC for [kbps] during the stream and returns the bitrate it accepted. Blocking; throws when the PC refuses or fails. */
+    abstract fun setRuntimeBitrate(kbps: Int): Int
+
+    /** Leaves the stream with the game running on the PC; [quitWithoutAsking] quits the game too. Both end the session. */
+    abstract fun disconnect()
+    abstract fun quitWithoutAsking()
+
+    /** Stops sending input to the PC: the stream is being left. */
+    abstract fun blockInput()
+
+    // The loader
+
+    /** The decoder side of the launch arrival (the opening of the tunnel into the first picture). */
+    abstract val surfaceController: StreamSurface
+
+    /** The stream's real parameters once it runs ("2560 × 1440 · HEVC · 120 FPS"), shown as the loader opens. */
+    abstract val launchStreamParameters: String
+
+    /** Whether the loader can still be cancelled, and cancelling it (the loader's Cancel, B, Escape). */
+    abstract val isLoaderCancellable: Boolean
+    abstract fun cancelLoader()
+
+    /** The loader is gone (the stream shows). */
+    abstract fun onStreamLoaderGone()
+
+    // The stream menu
+
+    /** Shows or hides the statistics (the menu's Overlay tile; the panel follows [PreferenceConfiguration.enablePerfOverlay]). */
+    abstract fun toggleHUD()
+
+    /** Shows or hides the device's own on-screen keyboard (the menu's Keyboard tile). */
+    abstract fun toggleKeyboard()
+
+    /** Saves the stream picture: [onPicture] with the copied frame and where the video sits in the window, then [onResult]. */
+    abstract fun captureScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onResult: (Boolean) -> Unit)
+
+    /** Sends this device's clipboard to the PC ([force]: even when it did not change) and takes the PC's ([delay] in ms). */
+    abstract fun sendClipboard(force: Boolean): Boolean
+    abstract fun getClipboard(delay: Int): Boolean
+
+    /** Presses and releases the keys [keys] (Windows virtual-key codes) on the PC together. */
+    abstract fun sendKeys(keys: ShortArray)
+
+    /** The key combinations the menu offers (their names) and sending one. */
+    abstract val specialKeys: List<String>
+    abstract fun sendSpecialKey(index: Int)
+
+    /** The PC's commands (Apollo's server commands) and running one. */
+    abstract val serverCmds: List<String>?
+    abstract fun sendExecServerCmd(cmdId: Int)
+
+    /** Whether the device draws its own mouse cursor over the stream, and switching it. */
+    abstract val isLocalMouseCursorVisible: Boolean
+    abstract fun toggleMouseLocalCursor()
+
+    /** Applies a controller rumble strength in percent to the running stream. */
+    abstract fun setControllerRumbleIntensity(percent: Int)
+
+    // What the host draws
+
+    private class Overlay(val z: Int, val content: @Composable () -> Unit)
+
+    private val overlays = mutableStateListOf<Overlay>()
+
+    /**
+     * Puts [content] over the video, in front of every overlay of a lower [z] (the order of Android's windows: [Z_MENU] under
+     * [Z_STATS], which moves into the menu's window, then [Z_LOADER], [Z_EXIT] and [Z_TOAST]). Returns what takes it off again.
+     */
+    fun addOverlay(z: Int, content: @Composable () -> Unit): () -> Unit {
+        val overlay = Overlay(z, content)
+        runOnUiThread { overlays.add(overlays.indexOfFirst { it.z > z }.takeIf { it >= 0 } ?: overlays.size, overlay) }
+        return { runOnUiThread { overlays.remove(overlay) } }
+    }
+
+    /** The overlays, each over the whole stream; the host draws them above its video. */
+    @Composable
+    fun Overlays() {
+        for (overlay in overlays) key(overlay) { Box(Modifier.fillMaxSize()) { overlay.content() } }
+    }
+
+    /** The video's zoom (1 = none) and the blur over it in window pixels (0 = none); the host applies both to its video layer. */
+    val videoScale = Animatable(1f)
+    var videoBlur by mutableFloatStateOf(0f)
+
+    companion object {
+        const val Z_MENU = 0
+        const val Z_STATS = 1
+        const val Z_LOADER = 2
+        const val Z_EXIT = 3
+        const val Z_TOAST = 4
+
+        /** The running stream, null when none runs (Android: DelosStreamActivity.instance). */
+        @Volatile
+        @JvmStatic
+        var instance: StreamSession? = null
+    }
+}
+
+/** The decoder side of the launch arrival, as Android's StreamSurfaceController offers it to the loader. */
+interface StreamSurface {
+    /** A first decoded frame has been presented. */
+    val isLaunchFrameReady: Boolean
+
+    /** The arrival effect is prepared, and done; [launchArrivalError] says why it cannot run (then the loader opens without it). */
+    val isLaunchArrivalReady: Boolean
+    val isLaunchArrivalComplete: Boolean
+    val launchArrivalError: String?
+
+    /** How far the arrival is, 0 to 1 (-1: none). */
+    fun setLaunchArrivalProgress(progress: Float)
+    fun reportLaunchArrivalError(error: String)
+}

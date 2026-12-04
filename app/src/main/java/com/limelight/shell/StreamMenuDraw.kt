@@ -11,12 +11,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
@@ -68,15 +64,7 @@ internal fun DrawScope.drawBoxShadow(box: Rect, corner: Float, offsetY: Float, b
     val shape = Path().apply {
         addRoundRect(RoundRect(box.left - s, box.top - s, box.right + s, box.bottom + s, CornerRadius((corner + s).coerceAtLeast(0f))))
     }
-    clipPath(hole, ClipOp.Difference) {
-        drawIntoCanvas { canvas ->
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = android.graphics.Color.BLACK
-                setShadowLayer(shadowRadius(blur), 0f, offsetY, color.toArgb())
-            }
-            canvas.nativeCanvas.drawPath(shape.asAndroidPath(), paint)
-        }
-    }
+    clipPath(hole, ClipOp.Difference) { drawShadowLayer(shape, shadowRadius(blur), offsetY, color) }
 }
 
 /**
@@ -94,15 +82,7 @@ internal fun DrawScope.drawInsetShadow(box: Rect, corner: Float, blur: Float, sp
         addRect(Rect(box.left - m, box.top - m, box.right + m, box.bottom + m))
         addRoundRect(RoundRect(box.left - s, box.top - s, box.right + s, box.bottom + s, CornerRadius(corner + s)))
     }
-    clipPath(inner) {
-        drawIntoCanvas { canvas ->
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = android.graphics.Color.BLACK
-                setShadowLayer(shadowRadius(blur), 0f, 0f, color.toArgb())
-            }
-            canvas.nativeCanvas.drawPath(frame.asAndroidPath(), paint)
-        }
-    }
+    clipPath(inner) { drawShadowLayer(frame, shadowRadius(blur), 0f, color) }
 }
 
 private val white = Color.White

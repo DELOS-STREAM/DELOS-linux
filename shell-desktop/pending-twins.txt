@@ -1,11 +1,1 @@
-# Desktop twins (src/main/kotlin, relative paths) left out of the build until the shared files they need are in
-# shared-sources.txt. desktop_errors-style whole-shell builds include them. Remove a line once its twin builds.
-com/limelight/shell/ShellLinkIntent.kt
-com/limelight/shell/screens/DockGlyphs.kt
-com/limelight/shell/screens/OverviewNativeVideo.kt
-com/limelight/shell/screens/OverviewPlayerWindow.kt
-com/limelight/shell/system/DeviceSensors.kt
-com/limelight/shell/system/LinuxNetwork.kt
-com/limelight/shell/system/NetworkSignalMonitor.kt
-com/limelight/shell/ui/HeroDraw.kt
-com/limelight/shell/screens/OverviewCanvas.kt
+# Desktop twins omitted from the gate until their shared dependencies compile.

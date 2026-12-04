@@ -26,7 +26,6 @@ import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.limelight.BuildConfig
@@ -95,11 +94,10 @@ fun PlayStationBackground(reducedMotion: Boolean, modifier: Modifier = Modifier)
             val motes = (if (still) null else dust) ?: return@scale
             val began = System.nanoTime()
             drawIntoCanvas { canvas ->
-                val native = canvas.nativeCanvas
-                native.save()
-                native.scale(1f / PICTURE, 1f / PICTURE)
-                motes.draw(native, seconds)
-                native.restore()
+                canvas.save()
+                canvas.scale(1f / PICTURE, 1f / PICTURE)
+                motes.draw(canvas, seconds)
+                canvas.restore()
             }
             if (BuildConfig.DEBUG) logCost(cost, motes, began, System.nanoTime())
         }

@@ -1,17 +1,17 @@
 package com.limelight.diag
 
-import com.limelight.shell.platform.Activity
-import android.app.Application
-import android.os.Bundle
-import android.os.Process
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Process
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Leaves the markers the next start reads (docs/DIAGNOSTICS.md): the uncaught-exception handler writes the stack trace
- * and the newest log lines to `crash.txt` and then `crash.marker`, and the lifecycle callbacks keep `session.marker` up
- * to date (the only signal on API 29). Everything stays in the app's private files; nothing is sent.
+ * and the newest log lines to `crash.txt` and then `crash.marker`, and the app's activities starting and stopping
+ * ([watchActivities]) keep `session.marker` up to date (the only signal on API 29 and on Linux). Everything stays in the
+ * app's private files; nothing is sent.
  */
 object CrashReporter {
     private const val CRASH_FILE = "crash.txt"
@@ -29,7 +29,7 @@ object CrashReporter {
         private set
 
     /** Installs the handler (chained to the previous one, which still ends the process) and starts the session marker. */
-    fun install(app: Application) {
+    fun install(app: Context) {
         val files = File(app.filesDir, "diagnostics").apply { mkdirs() }
         dir = files
         startedAtMs = System.currentTimeMillis()
@@ -43,15 +43,15 @@ object CrashReporter {
             previous?.uncaughtException(thread, error)
         }
 
-        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) { if (started++ == 0) writeSession(foreground = true) }
-            override fun onActivityStopped(activity: Activity) { if (--started <= 0) { started = 0; writeSession(foreground = false) } }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
-        })
+        watchActivities(app) { start ->
+            if (start) { if (started++ == 0) writeSession(foreground = true) }
+            else if (--started <= 0) { started = 0; writeSession(foreground = false) }
+        }
+    }
+
+    /** Waits (at most a second) until the session marker's last write is on disk: for a process that is about to end. */
+    fun awaitSessionWrite() {
+        runCatching { writer.submit {}.get(1, TimeUnit.SECONDS) }
     }
 
     private fun record(thread: Thread, error: Throwable) {

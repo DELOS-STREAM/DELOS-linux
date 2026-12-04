@@ -57,7 +57,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -460,7 +459,7 @@ private fun legendStyle(size: Float, color: Color, weight: FontWeight, spacing: 
     letterSpacing = spacing,
     lineHeight = size.tpx,
     lineHeightStyle = LegendLineHeight,
-    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    platformStyle = keyboardPlatformTextStyle(),
 )
 
 /** The arrows are strokes (the icon font has no up and down arrows): 24-unit paths drawn with a 2.4 unit round line. */

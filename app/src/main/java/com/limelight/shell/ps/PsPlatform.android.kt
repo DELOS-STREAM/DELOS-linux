@@ -1,0 +1,59 @@
+package com.limelight.shell.ps
+
+import android.app.ActivityOptions
+import android.content.ContextWrapper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.Composable
+import com.limelight.DelosStreamActivity
+import com.limelight.display.DualScreen
+import com.limelight.ps.PsConnection
+import com.limelight.shell.platform.Activity
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.ui.Cue
+import com.limelight.shell.ui.Feedback
+
+@Composable
+internal fun rememberPsSignIn(result: (PsSignInOutcome?) -> Unit): () -> Unit {
+    val launcher = rememberLauncherForActivityResult(PsSignInActivity.Contract) { outcome ->
+        result(when (outcome) {
+            is PsSignInActivity.Outcome.Account -> PsSignInOutcome.Account(outcome.id)
+            is PsSignInActivity.Outcome.Failed -> PsSignInOutcome.Failed(outcome.message)
+            null -> null
+        })
+    }
+    return { launcher.launch(Unit) }
+}
+
+internal fun prefetchPsStream(context: Context, consoleId: String) {
+    PsConnection.prefetch(context, consoleId)
+}
+
+internal fun launchPsStream(context: Context, consoleId: String, name: String, feedback: Feedback?, resumed: Boolean) {
+    feedback?.play(Cue.STREAM_START)
+    val intent = Intent(context, DelosStreamActivity::class.java)
+        .putExtra(PsConnection.EXTRA_CONSOLE, consoleId)
+        .putExtra(DelosStreamActivity.EXTRA_PC_NAME, name)
+        .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "PlayStation") // l10n-ignore
+        .putExtra(DelosStreamActivity.EXTRA_RESUMED, resumed)
+    var base: Context? = context
+    while (base is ContextWrapper && base !is Activity) base = base.baseContext
+    val root = (base as? Activity)?.window?.decorView
+    val options = root?.let {
+        DualScreen.placeOnMain(it.context, ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height)).toBundle()
+    }
+    context.startActivity(intent, options)
+}
+
+@Composable
+internal fun rememberPsMicrophone(enable: () -> Unit): () -> Unit {
+    val context = com.limelight.shell.platform.LocalContext.current
+    val permission = android.Manifest.permission.RECORD_AUDIO
+    val launcher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) enable() }
+    return {
+        if (context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) enable()
+        else launcher.launch(permission)
+    }
+}

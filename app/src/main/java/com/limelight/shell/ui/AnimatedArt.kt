@@ -1,8 +1,5 @@
 package com.limelight.shell.ui
 
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.graphics.drawable.Drawable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -15,6 +12,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.contentDescription
@@ -22,10 +20,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
-import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -34,8 +30,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
-import java.nio.ByteBuffer
 
 /**
  * When animated artwork plays and how much of it plays at once. The animation of a hero, a tile or a logo follows the
@@ -129,29 +123,36 @@ sealed interface AnimatedSource {
 }
 
 /**
- * The animation of [source] decoded at the size [AnimatedPlayback.decodeSize] gives, or null when it is not an animation or cannot be decoded.
- * It repeats [repeat] times after the first pass (forever by default).
+ * A decoded animation on the platform's decoder (Android: AnimatedImageDrawable, AnimatedArtPlayer.android.kt; DELOS for Linux:
+ * Skia's codec). Frames are decoded on demand while it runs; each new one is reported to [onFrame].
  */
-internal suspend fun decodeAnimation(
-    source: AnimatedSource, maxWidth: Int, maxHeight: Int, fit: Boolean, repeat: Int = AnimatedImageDrawable.REPEAT_INFINITE,
-): AnimatedImageDrawable? = withContext(Dispatchers.Default) {
-    runCatching {
-        val decoderSource = when (source) {
-            is AnimatedSource.OfFile -> ImageDecoder.createSource(source.file)
-            is AnimatedSource.OfBytes -> ImageDecoder.createSource(ByteBuffer.wrap(source.bytes))
-        }
-        val drawable = ImageDecoder.decodeDrawable(decoderSource) { decoder, info, _ ->
-            if (info.size.width.toLong() * info.size.height > com.limelight.shell.data.AnimatedWebp.MAX_PIXELS) throw IOException("canvas too big")
-            val (w, h) = AnimatedPlayback.decodeSize(info.size.width, info.size.height, maxWidth, maxHeight, fit)
-            decoder.setTargetSize(w, h)
-        }
-        (drawable as? AnimatedImageDrawable)?.apply { repeatCount = repeat }
-    }.getOrNull()
+interface AnimatedImage {
+    val intrinsicWidth: Int
+    val intrinsicHeight: Int
+
+    /** How many times it repeats after the first pass; [REPEAT_INFINITE] forever. */
+    var repeatCount: Int
+
+    /** Told on every new frame (the screen's [AnimationTicker]); null stops the reports. */
+    var onFrame: (() -> Unit)?
+
+    /** Plays from the first frame (a stopped animation that is started again starts over). */
+    fun start()
+
+    /** Stops on the frame it shows. */
+    fun stop()
+
+    /** Draws the frame it shows into the bounds, with [colorFilter]. */
+    fun draw(canvas: Canvas, left: Int, top: Int, right: Int, bottom: Int, colorFilter: ColorFilter? = null)
+
+    companion object {
+        const val REPEAT_INFINITE = -1
+    }
 }
 
 /**
  * The decoded animation of [source], running while [playing] and the window is resumed, null while it is not loaded or
- * [playing] is false (the drawable is released then: a paused tile costs no memory). Frames are decoded on demand by the
+ * [playing] is false (it is released then: a paused tile costs no memory). Frames are decoded on demand by the
  * platform, one at a time, at the size [AnimatedPlayback.decodeSize] gives for [maxWidth] (and [maxHeight], [fit]); every
  * new frame is reported to [ticker].
  */
@@ -159,24 +160,16 @@ internal suspend fun decodeAnimation(
 fun rememberAnimatedDrawable(
     source: AnimatedSource?, playing: Boolean, maxWidth: Int, ticker: AnimationTicker,
     maxHeight: Int = Int.MAX_VALUE, fit: Boolean = false,
-): AnimatedImageDrawable? {
+): AnimatedImage? {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // Held strongly here: a drawable only keeps a weak reference to its callback
-    val callback = remember(ticker) {
-        object : Drawable.Callback {
-            override fun invalidateDrawable(who: Drawable) = ticker.invalidate()
-            override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) = Unit
-            override fun unscheduleDrawable(who: Drawable, what: Runnable) = Unit
-        }
-    }
-    val drawable by produceState<AnimatedImageDrawable?>(null, source, playing, maxWidth, maxHeight, fit) {
+    val drawable by produceState<AnimatedImage?>(null, source, playing, maxWidth, maxHeight, fit) {
         value = if (source != null && playing) decodeAnimation(source, maxWidth, maxHeight, fit) else null
-        awaitDispose { value?.let { it.stop(); it.callback = null } }
+        awaitDispose { value?.let { it.stop(); it.onFrame = null } }
     }
     val current = drawable
     LaunchedEffect(current, lifecycle) {
         if (current == null) return@LaunchedEffect
-        current.callback = callback
+        current.onFrame = ticker::invalidate
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             current.start()
             try {
@@ -217,14 +210,11 @@ fun CoverImage(image: ImageBitmap, contentDescription: String?, modifier: Modifi
  */
 @Composable
 fun AnimatedDrawableView(
-    drawable: AnimatedImageDrawable, ticker: AnimationTicker, modifier: Modifier = Modifier, fit: Boolean = false,
+    drawable: AnimatedImage, ticker: AnimationTicker, modifier: Modifier = Modifier, fit: Boolean = false,
     colorFilter: (() -> ColorFilter?)? = null, alignX: Float = .5f,
 ) {
     val shown = remember(drawable) { Animatable(0f) }
     LaunchedEffect(shown) { shown.animateTo(1f, tween(Motion.FADE, easing = Motion.Ease)) }
-    // The android filter of the last compose filter: the idle one is the same object every frame
-    var lastFilter: ColorFilter? = remember { null }
-    var lastNative: android.graphics.ColorFilter? = remember { null }
     Canvas(modifier.graphicsLayer { alpha = shown.value }) {
         // Reading the frame is what redraws this view for the next image
         if (ticker.frame.intValue == Int.MIN_VALUE) return@Canvas
@@ -236,18 +226,11 @@ fun AnimatedDrawableView(
         val left = ((size.width - w) * alignX).toInt()
         val top = ((size.height - h) / 2f).toInt()
         val wanted = colorFilter?.invoke()
-        if (wanted !== lastFilter) {
-            lastFilter = wanted
-            lastNative = wanted?.asAndroidColorFilter()
-        }
         drawIntoCanvas { canvas ->
-            val c = canvas.nativeCanvas
-            c.save()
-            c.clipRect(0f, 0f, size.width, size.height)
-            drawable.setBounds(left, top, left + w.toInt(), top + h.toInt())
-            drawable.colorFilter = lastNative
-            drawable.draw(c)
-            c.restore()
+            canvas.save()
+            canvas.clipRect(0f, 0f, size.width, size.height)
+            drawable.draw(canvas, left, top, left + w.toInt(), top + h.toInt(), wanted)
+            canvas.restore()
         }
     }
 }

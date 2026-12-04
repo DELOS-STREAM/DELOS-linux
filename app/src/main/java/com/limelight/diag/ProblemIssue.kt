@@ -35,7 +35,7 @@ object ProblemIssue {
     private fun common(info: DeviceInfo, attachment: ReportAttachment, title: String, what: String, logs: String, area: String?) = IssueDraft(
         title = title,
         whatHappened = what,
-        device = "${info.manufacturer} ${info.model}, Android ${info.androidRelease} (API ${info.sdk})",
+        device = "${info.manufacturer} ${info.model}, ${info.systemLine()}",
         build = "Delos ${info.delosVersion} (${info.buildType})",
         streamSettings = info.settings.joinToString(", ") { (label, value) -> "$label $value" },
         logs = logs,

@@ -25,11 +25,22 @@ class Intent(var action: String? = null) {
     fun putExtra(name: String, value: Int): Intent = apply { extras[name] = value }
     fun putExtra(name: String, value: Long): Intent = apply { extras[name] = value }
     fun putExtra(name: String, value: Boolean): Intent = apply { extras[name] = value }
+    fun putExtra(name: String, value: ByteArray?): Intent = apply { extras[name] = value }
+    fun putExtra(name: String, value: Intent?): Intent = apply { extras[name] = value }
+    fun putExtra(name: String, value: java.io.Serializable?): Intent = apply { extras[name] = value }
+    fun putStringArrayListExtra(name: String, value: ArrayList<String>?): Intent = apply { extras[name] = value }
     fun hasExtra(name: String): Boolean = extras.containsKey(name)
+    fun getSerializableExtra(name: String): java.io.Serializable? = extras[name] as? java.io.Serializable
+    fun getByteArrayExtra(name: String): ByteArray? = extras[name] as? ByteArray
+    /** The [Intent] extra [name] (Android's getParcelableExtra for a nested intent). */
+    fun getIntentExtra(name: String): Intent? = extras[name] as? Intent
+    @Suppress("UNCHECKED_CAST")
+    fun getStringArrayListExtra(name: String): ArrayList<String>? = extras[name] as? ArrayList<String>
     fun getStringExtra(name: String): String? = extras[name] as? String
     fun getIntExtra(name: String, def: Int): Int = extras[name] as? Int ?: def
     fun getLongExtra(name: String, def: Long): Long = extras[name] as? Long ?: def
     fun getBooleanExtra(name: String, def: Boolean): Boolean = extras[name] as? Boolean ?: def
+    fun removeExtra(name: String) { extras.remove(name) }
 
     companion object {
         const val ACTION_VIEW = "android.intent.action.VIEW"

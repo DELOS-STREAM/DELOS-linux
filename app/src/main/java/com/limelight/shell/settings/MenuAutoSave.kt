@@ -2,7 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
-import com.limelight.DelosStreamActivity
+import com.limelight.shell.platform.StreamActivity
 import com.limelight.shell.data.ProfileStore
 
 /** The stream menu's settings that are kept as the user sets them (their last value wins). */
@@ -32,7 +32,7 @@ object MenuSaveRule {
 
     /** [save] for the running stream [context] (the stream Activity): its user's profile and its game's store. */
     @JvmStatic fun save(context: Context, values: Map<String, Any>) =
-        save(ProfileStore.currentSettings(context), (context as? DelosStreamActivity)?.let(GameSettingsStore::forLaunch), values)
+        save(ProfileStore.currentSettings(context), (context as? StreamActivity)?.let(GameSettingsStore::forLaunch), values)
 }
 
 /**

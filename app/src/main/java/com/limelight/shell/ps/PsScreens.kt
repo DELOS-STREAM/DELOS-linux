@@ -1,8 +1,7 @@
 package com.limelight.shell.ps
 
 import com.limelight.shell.platform.ShellKeys
-import com.limelight.shell.platform.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
+import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import com.limelight.shell.ui.Motion
@@ -129,7 +128,7 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
     val consoles by store.consoles.collectAsStateWithLifecycle()
     // Faster start (F6): the paired consoles are searched for while this screen shows, so a tap skips the search
     LaunchedEffect(consoles.map { it.id }) {
-        withContext(Dispatchers.IO) { for (c in consoles) com.limelight.ps.PsConnection.prefetch(context, c.id) }
+        withContext(Dispatchers.IO) { for (c in consoles) prefetchPsStream(context, c.id) }
     }
     val first = remember { FocusRequester() }
     if (requestFocus) InitialFocus(first, consoles.size)
@@ -169,13 +168,6 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
     }
 }
 
-/** Starts the PlayStation stream in DelosStreamActivity; the loader and the companion show the console and "PlayStation". */
-private fun psStreamIntent(context: com.limelight.shell.platform.Context, consoleId: String, name: String): Intent =
-    Intent(context, com.limelight.DelosStreamActivity::class.java)
-        .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, consoleId)
-        .putExtra(com.limelight.DelosStreamActivity.EXTRA_PC_NAME, name)
-        .putExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME, "PlayStation") // l10n-ignore
-
 /**
  * Opens the stream window of console [consoleId] as a PC game does (Shell's launch): the stream runs in its own task, where the
  * system slides a new window in from the side; a scale-up from the whole screen fades it in over this one instead. Also Try again
@@ -183,15 +175,7 @@ private fun psStreamIntent(context: com.limelight.shell.platform.Context, consol
  * [feedback] plays the stream start cue (null: silent, a parked session coming back on its own).
  */
 internal fun startPsStream(context: com.limelight.shell.platform.Context, consoleId: String, name: String, feedback: com.limelight.shell.ui.Feedback?, resumed: Boolean = false) {
-    feedback?.play(com.limelight.shell.ui.Cue.STREAM_START)
-    val intent = psStreamIntent(context, consoleId, name).putExtra(com.limelight.DelosStreamActivity.EXTRA_RESUMED, resumed)
-    var base: com.limelight.shell.platform.Context? = context
-    while (base is android.content.ContextWrapper && base !is com.limelight.shell.platform.Activity) base = base.baseContext
-    val root = (base as? com.limelight.shell.platform.Activity)?.window?.decorView
-    val options = root?.let {
-        com.limelight.display.DualScreen.placeOnMain(it.context, android.app.ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height)).toBundle()
-    }
-    context.startActivity(intent, options)
+    launchPsStream(context, consoleId, name, feedback, resumed)
 }
 
 /** The three-step progress line of the pairing flow (variant A). */
@@ -276,13 +260,13 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val first = remember { FocusRequester() }
     InitialFocus(first)
     // Sony's page opens in its own full-screen activity; back there returns here
-    val signIn = rememberLauncherForActivityResult(PsSignInActivity.Contract) { outcome ->
+    val signIn = rememberPsSignIn { outcome ->
         when (outcome) {
-            is PsSignInActivity.Outcome.Account -> {
+            is PsSignInOutcome.Account -> {
                 store.accountId = outcome.id
                 shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, outcome.id), back = screen.back ?: Screen.Start))
             }
-            is PsSignInActivity.Outcome.Failed -> error = res.getString(R.string.ps_sign_in_failed, outcome.message)
+            is PsSignInOutcome.Failed -> error = res.getString(R.string.ps_sign_in_failed, outcome.message)
             null -> Unit
         }
     }
@@ -293,7 +277,7 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
             if (saved != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, {
                 shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = screen.back ?: Screen.Start))
             }, Modifier.focusRequester(first), primary = true)
-            PillButton(stringResource(R.string.ps_sign_in_button), Symbols.PLAYSTATION_MARK, { error = null; signIn.launch(Unit) },
+            PillButton(stringResource(R.string.ps_sign_in_button), Symbols.PLAYSTATION_MARK, { error = null; signIn() },
                 if (saved == null) Modifier.focusRequester(first) else Modifier, primary = saved == null)
         }
     }
@@ -334,7 +318,7 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
             .padding(start = (side + stage.safe.left).px, end = (side + stage.safe.right).px, top = (if (stage.compact) 120f else 150f).px, bottom = 110.px)
             // Digits typed on a keyboard go into the boxes too
             .onPreviewKeyEvent { e ->
-                val code = e.nativeKeyEvent.keyCode
+                val code = e.shellKeyEvent.keyCode
                 when {
                     e.type != KeyEventType.KeyDown -> false
                     code in ShellKeys.KEYCODE_0..ShellKeys.KEYCODE_9 -> { type('0' + (code - ShellKeys.KEYCODE_0)); true }

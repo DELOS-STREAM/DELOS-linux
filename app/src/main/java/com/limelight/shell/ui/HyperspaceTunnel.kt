@@ -1,8 +1,5 @@
 package com.limelight.shell.ui
 
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -19,7 +15,6 @@ import androidx.compose.ui.graphics.graphicsLayer
  * Tunnel only: the soft aperture exposes the real surface below, without sampling or deforming it.
  * The caller owns the shared clock (seconds), first-frame gating and reduced-motion/API fallback.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 internal fun HyperspaceTunnel(
     progress: () -> Float,
@@ -32,8 +27,7 @@ internal fun HyperspaceTunnel(
     val colors = LocalDelosColors.current
     // Composition-scoped ownership: no global shader/brush cache survives overlay disposal.
     // Deliberately let AGSL compilation errors surface instead of hiding a broken port.
-    val shader = remember { RuntimeShader(HYPERSPACE_SHADER) }
-    val brush = remember(shader) { ShaderBrush(shader) }
+    val shader = remember { TunnelShader(HYPERSPACE_SHADER) }
     // Draw-phase state (not Compose state): the travel integral and the smoothed progress, taken over from the other window
     val run = remember { TunnelRun(LaunchHandoff.travel, LaunchHandoff.speedProgress) }
     Box(modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
@@ -73,7 +67,7 @@ internal fun HyperspaceTunnel(
             shader.setFloatUniform("uGold", colors.accent.red * g1, colors.accent.green * g1, colors.accent.blue * g1)
             shader.setFloatUniform("uCyan", colors.accent2.red * g2, colors.accent2.green * g2, colors.accent2.blue * g2)
             shader.setFloatUniform("uIndigo", colors.accent3.red * g3, colors.accent3.green * g3, colors.accent3.blue * g3)
-            drawRect(brush)
+            drawRect(shader.brush())
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.Context
-import android.provider.Settings
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,7 +25,7 @@ internal object HeroMotion {
 
     /** The system's "remove animations" switch (animator duration scale 0) counts like reduced motion. */
     fun animatorsOff(context: Context): Boolean =
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        systemAnimatorsOff(context)
 
     fun pitch(turn: Float, reduced: Boolean): Float =
         if (reduced) 0f else DEGREES * sin(turn * (2.0 * PI)).toFloat()

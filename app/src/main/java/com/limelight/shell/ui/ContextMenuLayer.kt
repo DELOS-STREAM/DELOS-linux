@@ -55,16 +55,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -538,28 +534,15 @@ private fun MenuRow(item: MenuItem, index: Int, modifier: Modifier, onFocused: (
  */
 private class MenuPlate(private val k: Float) {
     private val stroke = Stroke(L.ROW_RING * k)
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.BLACK }
-    private val clip = Path()
-    private var shadowColor = 0
+    private val shadow = PlateShadow()
 
     fun draw(scope: DrawScope, color: Color, alpha: Float) = with(scope) {
         val radius = min(L.ROW_RADIUS * k, size.minDimension / 2f)
         val ring = L.ROW_RING * k
         // The glow (0 0 20px -6px): outside the plate only
-        val argb = color.copy(alpha = .45f * alpha).toArgb()
-        if (argb != shadowColor) {
-            shadowColor = argb
-            paint.setShadowLayer(shadowRadius(20f * k), 0f, 0f, argb)
-        }
-        val spread = 6f * k
-        clip.asAndroidPath().apply {
-            rewind()
-            addRoundRect(0f, 0f, size.width, size.height, radius, radius, android.graphics.Path.Direction.CW)
-        }
-        if (!TvLook.on) clipPath(clip, androidx.compose.ui.graphics.ClipOp.Difference) {
-            drawIntoCanvas {
-                it.nativeCanvas.drawRoundRect(spread, spread, size.width - spread, size.height - spread, (radius - spread).coerceAtLeast(0f), (radius - spread).coerceAtLeast(0f), paint)
-            }
+        if (!TvLook.on) {
+            val spread = -6f * k
+            shadow.draw(this, radius, (radius + spread).coerceAtLeast(0f), spread, shadowRadius(20f * k), 0f, color.copy(alpha = .45f * alpha))
         }
         drawRoundRect(color.copy(alpha = .17f * alpha), cornerRadius = CornerRadius(radius))
         drawRoundRect(

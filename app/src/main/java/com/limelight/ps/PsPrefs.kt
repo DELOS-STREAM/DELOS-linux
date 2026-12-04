@@ -1,8 +1,8 @@
 package com.limelight.ps
 
-import android.content.Context
-import android.content.SharedPreferences
-import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.psDefaultBitrate
 
 /**
  * The PlayStation stream settings, separate from every PC profile: their own preferences file. The classic stream keys
@@ -126,8 +126,7 @@ object PsPrefs {
                 .putString(RESOLUTION, "1920x1080")
                 .putString(FPS, "60")
                 .putString(FORMAT, "forceh265")
-                .putInt(BITRATE, PreferenceConfiguration.getDefaultBitrate("1920x1080", "60", "forceh265", false, false)
-                    .coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS))
+                .putInt(BITRATE, psDefaultBitrate().coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS))
                 .apply()
         }
         // A handheld's built-in controls may announce themselves as an external pad without a vibrator (the Odin in Xbox mode):

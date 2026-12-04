@@ -4,22 +4,18 @@ import com.limelight.shell.platform.ShellKeys
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.sideMenuWidthPx
-import android.app.ActivityOptions
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
-import com.limelight.display.DualScreen
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.platform.BackHandler
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import com.limelight.shell.platform.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -238,12 +234,7 @@ fun Shell(
     // from before the stream, the launch tunnel. The window no longer lets the system snapshot it (ShellActivity), and the system then
     // shows a plain starting window in the task's background color: the palette's own, so it blends into the exit scene.
     val taskBackground = colors.bg.toArgb()
-    LaunchedEffect(taskBackground) {
-        // Android 13+ (the same versions that can switch the snapshot off, see ShellActivity)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            activity?.setTaskDescription(android.app.ActivityManager.TaskDescription.Builder().setBackgroundColor(taskBackground).build())
-        }
-    }
+    LaunchedEffect(taskBackground) { activity?.setTaskBackground(taskBackground) }
     val actions = remember(launcher, res) { ShellGameActions(res, shell, launcher, feedback, scope) }
     val reducedMotion by rememberUpdatedState(appearance.reducedMotion)
     val activityContext = com.limelight.shell.platform.LocalContext.current
@@ -479,10 +470,7 @@ fun Shell(
         // activity animations and slides the new window in. A scale-up is honoured for new tasks; from the
         // whole screen it only fades the stream window in over this one (a clip reveal also shifts it up a
         // little), and that starts with the same scene.
-        val options = activity?.window?.decorView?.let { root ->
-            DualScreen.placeOnMain(root.context, ActivityOptions.makeScaleUpAnimation(root, 0, 0, root.width, root.height)).toBundle()
-        }
-        activity?.startActivity(launch.intent, options)
+        startStreamActivity(activity, launch.intent)
     }
     // Back from the stream: the overlay goes away, the focus stays on the game, the PC's state is refreshed.
     // Left through the stream menu, the portal's burst that began over the stream ends here.
@@ -841,7 +829,7 @@ fun Shell(
         Box(
             Modifier
                 .fillMaxSize()
-                .then(if (sideSwipeOpens()) Modifier.systemGestureExclusion { coordinates ->
+                .then(if (sideSwipeOpens()) Modifier.excludeSystemGestures { coordinates ->
                     val band = SideMenuSwipe.exclusion(coordinates.size.height.toFloat(), sideEdge, sideExclusionMax)
                     Rect(band.left, band.top, band.right, band.bottom)
                 } else Modifier)
@@ -938,8 +926,7 @@ fun Shell(
                 // The on-screen controls preview is full screen like a stream
                 if (shell.screen != Screen.OscPreview) ZoomedBar(uiScale) {
                     // The back button (no controller in use) does what B does: the same back dispatch, so a screen's own handler wins as for B
-                    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                    val goBack = remember(backDispatcher) { { backDispatcher?.onBackPressed(); Unit } }
+                    val goBack = rememberSystemBack()
                     // The game overview's screenshot viewer covers the whole screen, the status bar too; so do the intro film and the tutorial
                     val immersive = shell.overviewViewer != null || shell.screen is Screen.Boot || shell.screen is Screen.Tutorial
                     val barAlpha by androidx.compose.animation.core.animateFloatAsState(

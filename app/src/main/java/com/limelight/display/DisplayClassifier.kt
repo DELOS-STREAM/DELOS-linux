@@ -1,9 +1,9 @@
 package com.limelight.display
 
-import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import com.limelight.R
-import android.view.Display
+import com.limelight.shell.platform.Display
+import com.limelight.shell.platform.SharedPreferences
 
 /** What a display is for Delos (docs/DUAL_SCREEN.md). */
 enum class DisplayRole {

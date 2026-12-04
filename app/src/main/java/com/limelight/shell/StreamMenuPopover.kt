@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
@@ -127,62 +128,6 @@ private val CardBacking = Color(0xFF070A18)
 
 internal const val PopoverBackFocusKey = "popoverBack"
 private val LocalPopoverNavigation = staticCompositionLocalOf<FocusedListNavigation<String>?> { null }
-
-/** The popover's original inset ring/shadow, with reusable native paths and paint for moving plate frames. */
-private class PopoverRowFocusDecoration(k: Float) {
-    private val corner = L.ROW_RADIUS * k
-    private val stroke = L.ROW_RING * k
-    private val strokeStyle = Stroke(stroke)
-    private val blur = 36f * k
-    private val spread = 6f * k
-    private val margin = blur * 2f + 8f
-    private val inner = android.graphics.Path()
-    private val frame = android.graphics.Path().apply { fillType = android.graphics.Path.FillType.EVEN_ODD }
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.BLACK
-    }
-    private var width = Float.NaN
-    private var height = Float.NaN
-    private var shadowColor = 0
-    private var shadowReady = false
-
-    fun draw(scope: DrawScope, accent: Color, alpha: Float) = with(scope) {
-        drawRoundRect(
-            accent.copy(alpha = alpha), topLeft = Offset(stroke / 2f, stroke / 2f),
-            size = Size(size.width - stroke, size.height - stroke),
-            cornerRadius = CornerRadius(corner - stroke / 2f), style = strokeStyle,
-        )
-        // A TV draws only the ring: the inset glow is a shadow layer blurred again in every frame the plate moves (docs/gui/PERFORMANCE.md)
-        if (com.limelight.shell.ui.TvLook.on) return@with
-        if (width != size.width || height != size.height) {
-            width = size.width
-            height = size.height
-            val radius = corner - stroke
-            inner.rewind()
-            inner.addRoundRect(stroke, stroke, width - stroke, height - stroke, radius, radius, android.graphics.Path.Direction.CW)
-            frame.rewind()
-            frame.fillType = android.graphics.Path.FillType.EVEN_ODD // rewind() may reset it: with winding the whole frame (hole included) paints black
-            frame.addRect(stroke - margin, stroke - margin, width - stroke + margin, height - stroke + margin, android.graphics.Path.Direction.CW)
-            frame.addRoundRect(
-                stroke - spread, stroke - spread, width - stroke + spread, height - stroke + spread,
-                radius + spread, radius + spread, android.graphics.Path.Direction.CW,
-            )
-        }
-        val color = accent.copy(alpha = .22f * alpha).toArgb()
-        if (!shadowReady || shadowColor != color) {
-            shadowColor = color
-            shadowReady = true
-            paint.setShadowLayer(shadowRadius(blur), 0f, 0f, color)
-        }
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val save = native.save()
-            native.clipPath(inner)
-            native.drawPath(frame, paint)
-            native.restoreToCount(save)
-        }
-    }
-}
 
 /**
  * The geometry of the popover, stage pixels: the card's left edge [x], its [w]idth, the caret's center from the left
@@ -572,7 +517,7 @@ internal fun MenuRow(
                 if (dir == 0 || adjust == null || !enabled) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyDown) {
                     feedback.play(Cue.MOVE)
-                    adjust(dir * if (value is RowValue.Slider) com.limelight.shell.ui.sliderAcceleration(value, event.nativeKeyEvent.repeatCount) else 1)
+                    adjust(dir * if (value is RowValue.Slider) com.limelight.shell.ui.sliderAcceleration(value, event.shellKeyEvent.repeatCount) else 1)
                 }
                 true
             }

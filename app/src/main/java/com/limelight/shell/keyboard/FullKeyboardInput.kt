@@ -2,6 +2,7 @@ package com.limelight.shell.keyboard
 
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.MenuDirection
 import kotlin.math.abs
 import kotlin.math.min
@@ -322,16 +323,9 @@ internal fun analogDirection(x: Float, y: Float): MenuDirection? = when {
 
 /** Whether an input source is a controller (gamepad buttons, D-pad or sticks), as opposed to a keyboard, a mouse or the touch screen. */
 fun isControllerSource(source: Int): Boolean =
-    (source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
-        (source and android.view.InputDevice.SOURCE_DPAD) == android.view.InputDevice.SOURCE_DPAD ||
-        (source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK
-
-/**
- * Whether the open keyboard owns [event]: it comes from a controller source, or it is a gamepad button (A, B, X, ...) that a
- * handheld's built-in pad reports with a plain keyboard source. A physical keyboard's keys (arrows, Enter, Esc) stay its own.
- */
-fun isControllerEvent(event: android.view.InputEvent): Boolean =
-    isControllerSource(event.source) || (event is KeyEvent && KeyEvent.isGamepadButton(event.keyCode))
+    (source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+        (source and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD ||
+        (source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
 
 /** How the user's size settings lay the keyboard out: see [keyboardMetrics]. */
 data class KeyboardPrefs(

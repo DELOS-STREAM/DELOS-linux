@@ -1,13 +1,15 @@
 package com.limelight.diag
 
-import android.annotation.SuppressLint
 import com.limelight.shell.platform.Context
-import android.provider.Settings
 import com.limelight.shell.platform.PreferenceManager
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.shell.data.ProfileStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+
+/** The system's own identifiers and names of the device ([systemScrubValues]): the Android id and the device name on Android. */
+internal class ScrubSystemValues(val identifiers: List<String>, val names: List<String>)
 
 /**
  * Gathers the values [LogScrubber] must remove by value: the PCs in the stored list (their own names, the names
@@ -16,8 +18,6 @@ import org.json.JSONObject
  * export time, on a worker thread, so a PC added or renamed a minute ago is covered.
  */
 object ScrubContextCollector {
-    // The Android id is read only to be removed from reports (the scrubber replaces it), never stored or sent
-    @SuppressLint("HardwareIds")
     fun collect(context: Context): ScrubContext {
         val app = context.applicationContext
         val pcNames = LinkedHashSet<String>()
@@ -86,9 +86,10 @@ object ScrubContextCollector {
             }
         }
 
-        runCatching { app.openFileInput("uniqueid").bufferedReader().use { it.readText().trim() } }.getOrNull()?.let(identifiers::add)
-        Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID)?.let(identifiers::add)
-        runCatching { Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()?.let(names::add)
+        runCatching { File(app.filesDir, "uniqueid").bufferedReader().use { it.readText().trim() } }.getOrNull()?.let(identifiers::add)
+        val system = systemScrubValues(app)
+        identifiers += system.identifiers
+        names += system.names
 
         return ScrubContext(
             pcNames = pcNames.filter { it.isNotBlank() },

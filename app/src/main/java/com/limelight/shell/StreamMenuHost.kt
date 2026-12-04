@@ -85,7 +85,7 @@ internal interface StreamMenuHost {
      * Saves the stream picture. [onPicture]: the copied picture and where the video sits in the window (pixels), for the capture
      * effect; [onSaved]: whether it was written. Both on the main thread.
      */
-    fun takeScreenshot(onPicture: (android.graphics.Bitmap, android.graphics.Rect) -> Unit, onSaved: (Boolean) -> Unit)
+    fun takeScreenshot(onPicture: (com.limelight.shell.platform.StreamBitmap, com.limelight.shell.platform.StreamRect) -> Unit, onSaved: (Boolean) -> Unit)
 
     // Brightness
     val brightnessPercent: Int

@@ -1,12 +1,6 @@
 package com.limelight.shell.ps
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
-import java.nio.ByteBuffer
+import androidx.compose.ui.graphics.Canvas
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -99,16 +93,12 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
     private val glints = FloatArray(GLINT_LEVELS * GLINT_CAPACITY)
     private val glintCount = IntArray(GLINT_LEVELS)
 
-    private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
-    private val pointPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; xfermode = add }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = GLINT_WIDTH; xfermode = add }
-    private val spritePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = add }
-    private val rect = RectF()
-    private val soft: Bitmap = softSprite()
-    private val giant: Bitmap
+    private val renderer = PsDustRenderer(GLINT_WIDTH)
+    private val soft = softSprite()
+    private val giant: PsDustSprite
 
     // The twelve large lights and the five giant ones
-    private val lightBitmap = arrayOfNulls<Bitmap>(LIGHTS)
+    private val lightBitmap = arrayOfNulls<PsDustSprite>(LIGHTS)
     private val lightZ = FloatArray(LIGHTS)
     private val lightSpeed = FloatArray(LIGHTS)
     private val lightLane = FloatArray(LIGHTS)
@@ -360,23 +350,16 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val z = lightZ[i]
             val x = ((lightOffset[i] * spanX + t * lightSpeed[i]) % spanX - 340.0).toFloat()
             val y = lightLane[i] * (viewHeight + 220f) - 110f + wave(x * .004f / z + i - QUARTER) * 70f / z + wave(t * .4 + i * 1.7 - QUARTER) * 18f / z
-            spritePaint.color = lightGlow[i]
             val glow = lightGlowSigma[i] * SOFT_REACH
-            rect.set(x - glow, y - glow, x + glow, y + glow)
-            canvas.drawBitmap(soft, null, rect, spritePaint)
-            spritePaint.color = lightColour[i]
-            val extent = lightExtent[i]
-            rect.set(x - extent, y - extent, x + extent, y + extent)
-            canvas.drawBitmap(lightBitmap[i]!!, null, rect, spritePaint)
+            renderer.sprite(canvas, soft, x, y, glow, lightGlow[i])
+            renderer.sprite(canvas, lightBitmap[i]!!, x, y, lightExtent[i], lightColour[i])
         }
         val spanGiant = viewWidth + 980.0
         for (i in 0 until GIANTS) {
             val r = giantRadius[i]
             val x = ((giantOffset[i] * spanGiant + t * giantSpeed[i]) % spanGiant - 480.0).toFloat()
             val y = (140f + 800f * giantLane[i]) / 1080f * viewHeight + wave(t * .07 + i + 40.0 - QUARTER) * 60f
-            spritePaint.color = giantColour[i]
-            rect.set(x - r, y - r, x + r, y + r)
-            canvas.drawBitmap(giant, null, rect, spritePaint)
+            renderer.sprite(canvas, giant, x, y, r, giantColour[i])
         }
         drawnSprites += LIGHTS * 2 + GIANTS
     }
@@ -412,9 +395,8 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         for (b in 0 until BATCHES) {
             val count = batchCount[b]
             if (count == 0) continue
-            pointPaint.strokeWidth = SIZES[b / LEVELS % SIZES.size]
-            pointPaint.color = BATCH_COLOUR[b / (LEVELS * SIZES.size) * LEVELS + b % LEVELS]
-            canvas.drawPoints(sorted, from * 2, count * 2, pointPaint)
+            renderer.points(canvas, sorted, from * 2, count * 2, SIZES[b / LEVELS % SIZES.size],
+                BATCH_COLOUR[b / (LEVELS * SIZES.size) * LEVELS + b % LEVELS])
             from += count
         }
         drawnPoints = points
@@ -437,18 +419,15 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         for (level in 0 until GLINT_LEVELS) {
             val count = glintCount[level]
             if (count == 0) continue
-            linePaint.color = grey(0, 1f - (level + .5f) / GLINT_LEVELS)
-            canvas.drawLines(glints, level * GLINT_CAPACITY, count, linePaint)
+            renderer.lines(canvas, glints, level * GLINT_CAPACITY, count, grey(0, 1f - (level + .5f) / GLINT_LEVELS))
             lines += count / 4
         }
         drawnGlints = lines
     }
 
-    private fun sprite(canvas: Canvas, bitmap: Bitmap, x: Float, y: Float, half: Float, c: Int, light: Float) {
+    private fun sprite(canvas: Canvas, bitmap: PsDustSprite, x: Float, y: Float, half: Float, c: Int, light: Float) {
         if (light < LEAST) return
-        spritePaint.color = grey(c, light)
-        rect.set(x - half, y - half, x + half, y + half)
-        canvas.drawBitmap(bitmap, null, rect, spritePaint)
+        renderer.sprite(canvas, bitmap, x, y, half, grey(c, light))
         drawnSprites++
     }
 
@@ -587,7 +566,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         }
 
         /** A Gaussian that reaches zero at the bitmap's edge ([SOFT_REACH] σ), one channel: the paint's colour tints it. */
-        fun softSprite(): Bitmap {
+        fun softSprite(): PsDustSprite {
             val size = 128
             val bytes = ByteArray(size * size)
             val floor = exp(-SOFT_REACH * SOFT_REACH / 2f)
@@ -601,7 +580,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         }
 
         /** One large light at the device's resolution: the prototype's disc with its soft edge and brighter rim. */
-        fun lightSprite(r: Float, edge: Float, pxPerPicture: Float): Bitmap {
+        fun lightSprite(r: Float, edge: Float, pxPerPicture: Float): PsDustSprite {
             val extent = r + edge
             val size = max(8, ceil(extent * 2f * pxPerPicture).toInt())
             val bytes = ByteArray(size * size)
@@ -617,7 +596,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         }
 
         /** The giant lights' shared shape (it scales with their radius), at the largest one's resolution on the device. */
-        fun giantSprite(pxPerPicture: Float): Bitmap {
+        fun giantSprite(pxPerPicture: Float): PsDustSprite {
             val size = max(8, ceil(440f * pxPerPicture).toInt())
             val bytes = ByteArray(size * size)
             for (y in 0 until size) for (x in 0 until size) {
@@ -631,7 +610,6 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             return alphaBitmap(size, bytes)
         }
 
-        fun alphaBitmap(size: Int, bytes: ByteArray): Bitmap =
-            Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8).apply { copyPixelsFromBuffer(ByteBuffer.wrap(bytes)) }
+        fun alphaBitmap(size: Int, bytes: ByteArray): PsDustSprite = psDustSprite(size, bytes)
     }
 }

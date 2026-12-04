@@ -1,11 +1,6 @@
 package com.limelight.diag
 
-import android.content.ContentValues
 import com.limelight.shell.platform.Context
-import com.limelight.shell.platform.Intent
-import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
@@ -66,41 +61,14 @@ object ProblemReporter {
     }
 
     /**
-     * The whole report: [prepare], then [ReportSubmission.run] with the build's uploader and the MediaStore save. Returns what to
-     * tell the user and which address to open.
+     * The whole report: [prepare], then [ReportSubmission.run] with the build's uploader and the save to Downloads
+     * ([saveReportToDownloads]). Returns what to tell the user and which address to open.
      */
     suspend fun report(context: Context, problem: Problem?, mode: ReportMode): ReportResult {
         val prepared = prepare(context, problem)
-        return ReportSubmission.run(prepared, mode, ReportUploader.shared) { report, name -> saveToDownloads(context, report, name) != null }
-    }
-
-    /**
-     * Writes [report] to the Downloads folder through MediaStore (no permission needed on any supported Android version) and
-     * returns its address, or null when that failed.
-     */
-    suspend fun saveToDownloads(context: Context, report: DiagnosticReport, fileName: String): Uri? = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
-        val uri = runCatching { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }.getOrNull() ?: return@withContext null
-        val written = runCatching {
-            resolver.openOutputStream(uri)?.use { it.write(report.text.toByteArray(Charsets.UTF_8)) } != null
-        }.getOrDefault(false)
-        if (!written) {
-            runCatching { resolver.delete(uri, null, null) }
-            return@withContext null
-        }
-        values.clear()
-        values.put(MediaStore.Downloads.IS_PENDING, 0)
-        runCatching { resolver.update(uri, values, null, null) }
-        uri
+        return ReportSubmission.run(prepared, mode, ReportUploader.shared) { report, name -> saveReportToDownloads(context, report, name) }
     }
 
     /** The browser opening [url]; false when no app handles it. */
-    fun openIssue(context: Context, url: String): Boolean =
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    fun openIssue(context: Context, url: String): Boolean = openInBrowser(context, url)
 }

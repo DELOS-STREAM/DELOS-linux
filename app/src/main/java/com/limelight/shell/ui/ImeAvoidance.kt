@@ -1,13 +1,6 @@
 package com.limelight.shell.ui
 
-import com.limelight.shell.platform.Activity
-import com.limelight.shell.platform.Context
-import android.content.ContextWrapper
-import android.graphics.Rect as AndroidRect
 import com.limelight.shell.platform.Log
-import android.view.View
-import android.view.ViewTreeObserver
-import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,9 +27,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.limelight.BuildConfig
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -199,6 +189,19 @@ internal data class ImeMeasure(
     val shift: Float = 0f,
 )
 
+/** One reading of the window the keyboard covers ([ImeWindow.read]): pixels, window coordinates. */
+@Immutable
+internal class ImeWindowReading(
+    val windowHeight: Int,
+    val windowWidth: Int,
+    /** The bottom of the visible display frame, in window coordinates. */
+    val visibleBottom: Int,
+    /** The keyboard's height from the root window insets. */
+    val insetBottom: Int,
+    /** The system's own flag that the keyboard is up (root window insets). */
+    val insetVisible: Boolean,
+)
+
 /**
  * Keeps the focused text field above the on-screen keyboard, in one place for the whole shell. Only what is marked moves: a
  * container marked with [moveAboveIme] (the dialog card) glides up by [ImeMeasure.shift] while the
@@ -218,7 +221,8 @@ class ImeAvoidance {
     /** The latest reading; the movers follow it. */
     internal var current by mutableStateOf(ImeMeasure())
 
-    internal var view: View? = null
+    /** The window the keyboard covers; null where there is no on-screen keyboard ([rememberImeWindow]). */
+    internal var window: ImeWindow? = null
 
     private var focused by mutableStateOf<ImeAnchor?>(null)
     private var tick by mutableIntStateOf(0)
@@ -241,16 +245,13 @@ class ImeAvoidance {
     /** Reads every source for the keyboard and, with a field focused, where its mover should be; [margin] in pixels. */
     internal fun measure(composeBottom: Int, margin: Float, topMargin: Float): ImeMeasure {
         @Suppress("UNUSED_EXPRESSION") tick // read: the layout listener and the poll make this measure again
-        val view = view ?: return ImeMeasure(composeBottom = composeBottom)
-        val decor = view.rootView
-        val windowHeight = decor.height
-        val windowWidth = decor.width
-        val onScreen = IntArray(2).also { decor.getLocationOnScreen(it) }
-        val frame = AndroidRect().also { view.getWindowVisibleDisplayFrame(it) }
-        val visibleBottom = frame.bottom - onScreen[1]
-        val insets = ViewCompat.getRootWindowInsets(view)
-        val insetBottom = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-        val insetVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val window = window ?: return ImeMeasure(composeBottom = composeBottom)
+        val reading = window.read()
+        val windowHeight = reading.windowHeight
+        val windowWidth = reading.windowWidth
+        val visibleBottom = reading.visibleBottom
+        val insetBottom = reading.insetBottom
+        val insetVisible = reading.insetVisible
         val engaged = focused?.engaged == true
         val h = windowHeight.toFloat()
         val keyboard = ImeShift.keyboardHeight(h, insetBottom.toFloat(), composeBottom.toFloat(), visibleBottom.toFloat(), insetVisible)
@@ -288,18 +289,12 @@ fun rememberImeAvoidance(): ImeAvoidance {
     val avoidance = remember { ImeAvoidance() }
     val ime = WindowInsets.ime
     val density = LocalDensity.current
-    val view = LocalView.current
+    val window = rememberImeWindow { avoidance.poke() }
     val margin = ImeShift.MARGIN * stageUnit()
     val topMargin = ImeShift.TOP_MARGIN * stageUnit()
-    avoidance.view = view
-    DisposableEffect(avoidance, view) {
-        // A keyboard that is shown without an inset event still changes the layout or the visible frame
-        val listener = ViewTreeObserver.OnGlobalLayoutListener { avoidance.poke() }
-        view.viewTreeObserver.addOnGlobalLayoutListener(listener)
-        onDispose {
-            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalLayoutListener(listener)
-            avoidance.view = null
-        }
+    avoidance.window = window
+    DisposableEffect(avoidance, window) {
+        onDispose { avoidance.window = null }
     }
     // The poll: only while a text field has focus, which is the only time the keyboard can matter
     LaunchedEffect(avoidance) {
@@ -310,7 +305,7 @@ fun rememberImeAvoidance(): ImeAvoidance {
     }
     LaunchedEffect(avoidance, density, margin, topMargin) {
         snapshotFlow { avoidance.measure(ime.getBottom(density), margin, topMargin) }.collect { measure ->
-            if (BuildConfig.DEBUG) log(view, measure)
+            if (BuildConfig.DEBUG) log(avoidance.window?.softInputText() ?: "softInput=-", measure)
             avoidance.current = measure
         }
     }
@@ -321,34 +316,16 @@ private const val TAG = "DelosIme"
 private const val POLL_MS = 60L
 
 /** `DelosIme` (debug builds): `ime inset=… compose=… visibleBottom=… -> keyboard=… | engaged=… visible=… band=… | window WxH resized=… | field=… topNow=… region=… | shift=… | softInput=…`. */
-@Suppress("DEPRECATION") // the adjust flags are deprecated, and still what the window reports
-private fun log(view: View, m: ImeMeasure) {
+private fun log(softInput: String, m: ImeMeasure) {
     fun Rect?.text() = if (this == null) "-" else "[${left.toInt()},${top.toInt()},${right.toInt()},${bottom.toInt()}]"
-    val mode = activityOf(view.context)?.window?.attributes?.softInputMode
-    val adjust = when (mode?.and(WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST)) {
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE -> "resize"
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN -> "pan"
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING -> "nothing"
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED -> "unspecified"
-        else -> "?"
-    }
     Log.d(
         TAG,
         "ime inset=${m.insetBottom}(visible=${m.insetVisible}) compose=${m.composeBottom} visibleBottom=${m.visibleBottom} -> keyboard=${m.keyboard.toInt()}" +
             " | engaged=${m.engaged} visible=${m.visible} band=${m.band.toInt()}" +
             " | window ${m.windowWidth}x${m.windowHeight} resized=${m.resizedBy > 0}(by ${m.resizedBy})" +
             " | field(window, unshifted)=${m.field.text()} topNow=${m.fieldTopNow.takeIf { !it.isNaN() }?.toInt() ?: "-"} region=${m.region.text()}" +
-            " | shift=${m.shift.toInt()} | softInput=0x${(mode ?: 0).toString(16)} adjust=$adjust",
+            " | shift=${m.shift.toInt()} | $softInput",
     )
-}
-
-private fun activityOf(context: Context): Activity? {
-    var c: Context? = context
-    while (c is ContextWrapper) {
-        if (c is Activity) return c
-        c = c.baseContext
-    }
-    return null
 }
 
 /**

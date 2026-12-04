@@ -3,9 +3,6 @@ package com.limelight.shell
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
-import android.graphics.BitmapFactory
-import android.os.Build
-import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -25,9 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.ComposeView
 import com.limelight.DelosStreamActivity
+import com.limelight.shell.data.decodeImageFile
+import com.limelight.shell.data.imageBounds
+import com.limelight.shell.platform.StreamActivity
 import com.limelight.binding.video.LaunchArrival
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
@@ -58,10 +56,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.random.Random
 
-/** Continues the shell's tunnel and real stage queue, revealing only a presented video frame. */
+/**
+ * Continues the shell's tunnel and real stage queue, revealing only a presented video frame. It is drawn over the stream by the
+ * platform's [addStreamOverlay] (Android: a view of the stream activity; DELOS for Linux: an overlay of the host's StreamSession).
+ */
 class StreamLoader private constructor(
-    private val activity: DelosStreamActivity,
-    private val view: ComposeView,
+    private val activity: StreamActivity,
     private val pcName: String,
     initialParameters: String,
     val reducedMotion: Boolean,
@@ -82,6 +82,8 @@ class StreamLoader private constructor(
     private val origin = LaunchHandoff.startedAt
     private var removed = false
     private val cancel = LoaderCancel()
+    /** Takes the loader's view off the stream; set once it is shown. */
+    private var detach: () -> Unit = {}
 
     /** The loader view is still on screen (until the opening animation ends or the stream ends). */
     val showing: Boolean get() = !removed
@@ -130,7 +132,7 @@ class StreamLoader private constructor(
 
     private fun remove() {
         dispose()
-        (view.parent as? ViewGroup)?.removeView(view)
+        detach()
     }
 
     companion object {
@@ -140,7 +142,7 @@ class StreamLoader private constructor(
          */
         @JvmStatic fun cancelFromShell() {
             LaunchHandoff.cancelRequested = true
-            val game = DelosStreamActivity.instance ?: return
+            val game = StreamActivity.instance ?: return
             if (game.isLoaderCancellable) {
                 LaunchHandoff.takeCancelRequest()
                 game.cancelLoader()
@@ -226,35 +228,34 @@ class StreamLoader private constructor(
             return parameters(context.resources, config, 0, config.width, config.height)
         }
 
-        @JvmStatic fun show(activity: DelosStreamActivity, config: PreferenceConfiguration): StreamLoader {
+        @JvmStatic fun show(activity: StreamActivity, config: PreferenceConfiguration): StreamLoader {
             val intent = activity.intent
             // A PlayStation stream: the console's name as the title, the PlayStation theme and the face-button shapes in the tunnel
-            val playStation = intent.hasExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE)
+            val playStation = intent.hasExtra(playStationConsoleExtra)
             val pcName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: activity.getString(R.string.stream_result_default_pc)
             val title = if (playStation) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
             val pcUuid = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)
             val appId = intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, 0)
-            val cover = if (Build.VERSION.SDK_INT < 33 && !playStation) pcUuid?.let { loadCover(activity, it, appId) } else null
+            // Only the scene without the hyperspace tunnel (no AGSL shader, below Android 13) shows the cover
+            val cover = if (!com.limelight.shell.ui.shaderBackgroundsAvailable() && !playStation) pcUuid?.let { loadCover(activity, it, appId) } else null
             val logo = if (playStation) null else LaunchHandoff.logo
             val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
             val info = parameters(activity.resources, config, 0, config.width, config.height)
             val card = LaunchCard(0, title, greeting(activity.resources, pcName),
                 GameArt("$pcUuid/$appId", hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS, cover),
                 if (playStation) null else LaunchHandoff.background, logo, info, playStation = playStation)
-            val view = ComposeView(activity)
             val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
             val quiet = intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)
             // A quiet loader has no opening, so the decoder prepares none (reduced motion's path). A TV takes the same calm path: the
             // hyperspace tunnel (an AGSL shader every frame) and the warped video arrival are beyond its GPU (docs/gui/PERFORMANCE.md)
             val calm = appearance.reducedMotion || quiet || com.limelight.shell.ui.isTvDevice(activity)
-            val loader = StreamLoader(activity, view, pcName, info, calm, quiet)
+            val loader = StreamLoader(activity, pcName, info, calm, quiet)
             val colors = if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(activity))
-            view.setContent {
+            loader.detach = addStreamOverlay(activity) {
                 CompositionLocalProvider(LocalDelosColors provides colors) {
                     Stage(textScale = appearance.uiScale / 100f) { LoaderScene(loader, card, calm) }
                 }
             }
-            activity.addContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             return loader
         }
 
@@ -359,17 +360,16 @@ class StreamLoader private constructor(
         fun loadLogo(context: Context, pcUuid: String, appId: Int): ImageBitmap? = runCatching {
             val file = File(artworkDir(context, pcUuid, appId), "logo")
             if (!file.isFile || file.length() == 0L) return@runCatching null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
+            val width = imageBounds(file.path).width
             var sample = 1
-            while (bounds.outWidth / (sample * 2) >= 1000) sample *= 2
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+            while (width / (sample * 2) >= 1000) sample *= 2
+            decodeImageFile(file.path, sample)
         }.getOrNull()
 
         fun loadCover(context: Context, pcUuid: String, appId: Int): ImageBitmap? = runCatching {
             val sgdb = File(artworkDir(context, pcUuid, appId), "cover")
             val file = if (sgdb.exists() && sgdb.length() > 0) sgdb else CacheHelper.openPath(false, context.cacheDir, "boxart", pcUuid, "$appId.png")
-            if (file.exists()) BitmapFactory.decodeFile(file.path)?.asImageBitmap() else null
+            if (file.exists()) decodeImageFile(file.path) else null
         }.getOrNull()
 
         /** The ids arrive in an intent: an invalid one throws, and the callers then show no image. */

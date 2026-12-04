@@ -10,8 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.Screen
-import com.limelight.GameMenu
-import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
 import com.limelight.shell.DialogField
 import com.limelight.shell.DialogSpec
 import com.limelight.shell.Layer
@@ -73,8 +71,8 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
                         }.apply()
                     } else {
                         if (json.optJSONArray("data") == null) throw LayoutFileException(R.string.settings_actions_no_shortcut_data)
-                        ProfileLayouts.preferences(context, GameMenu.PREF_NAME).edit()
-                            .putString(GameMenu.KEY_NAME, json.toString()).apply()
+                        ProfileLayouts.preferences(context, shortcutPreferences).edit()
+                            .putString(shortcutDataKey, json.toString()).apply()
                     }
                 }
             }
@@ -95,7 +93,7 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
     return { spec ->
         when (spec.key) {
             "option_reset_osc_preference" -> {
-                ProfileLayouts.preferences(context, VirtualControllerConfigurationLoader.OSC_PREFERENCE).edit().clear().apply()
+                ProfileLayouts.preferences(context, oscPreferences).edit().clear().apply()
                 shell.showToast(res.getString(R.string.settings_actions_osc_reset), Symbols.RESET, kind = ToastKind.SUCCESS)
             }
             "option_reset_osc" -> {

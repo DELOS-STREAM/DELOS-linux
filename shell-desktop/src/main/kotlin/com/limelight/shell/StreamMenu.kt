@@ -1,0 +1,353 @@
+package com.limelight.shell
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.limelight.DelosStreamActivity
+import com.limelight.binding.video.UpscalerStatus
+import com.limelight.nvstream.http.HostHttpResponseException
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.platform.Handler
+import com.limelight.shell.platform.InputDevice
+import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.Looper
+import com.limelight.shell.platform.MotionEvent
+import com.limelight.shell.platform.StreamBitmap
+import com.limelight.shell.platform.StreamRect
+import com.limelight.shell.platform.SystemClock
+import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.settings.GameSettingsStore
+import com.limelight.shell.settings.MenuSaveRule
+import com.limelight.shell.settings.SettingChoice
+import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.settings.forLaunch
+import com.limelight.shell.ui.Cue
+import com.limelight.shell.ui.Feedback
+import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.LocalFeedback
+import com.limelight.shell.ui.LocalReducedMotion
+import com.limelight.shell.ui.Stage
+import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.systemAccentHue
+import com.limelight.utils.RumblePreferences
+import com.limelight.utils.RumblePresets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import java.io.FileNotFoundException
+
+/**
+ * The Delos stream menu on DELOS for Linux (Android: StreamMenu.android.kt, a dialog window of the stream activity): the same
+ * [StreamMenuRoot] over the stream, as an overlay of its [StreamSession], with the same shortcut, key and pad handling and the same
+ * answers to the menu's rows where the desktop stream has them. While it is open the stream behind it is blurred
+ * ([StreamSession.videoBlur]) and the host gives every key and pad motion to [onExternalKey] / [onExternalMotion] (the menu then owns
+ * them, as its focused window does on Android). What only an Android device has (the upscaler, frame generation, touch controls, the
+ * screen's brightness, PlayStation streams, Android's pointer modes) is not offered: the menu hides those rows itself.
+ */
+class StreamMenu(private val game: StreamSession) {
+    /**
+     * The shortcut is complete; the menu opens (or, when open, closes) once its buttons are let go (the
+     * game sees them released).
+     */
+    private val shortcut = ButtonShortcut(StreamMenuSettings.buttons(game)) {
+        if (!isOpen) show()
+        else if (menuReady) requestClose()
+    }
+    private var remove: (() -> Unit)? = null
+    private var menuReady = false
+    private val externalActions = MutableSharedFlow<ExternalMenuAction>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    private val closeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val analogNavigation = DirectionalRepeater()
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    var isOpen by mutableStateOf(false)
+        private set
+
+    /** Returns whether the stream (or the open menu) must not see [event] (the shortcut's final button). */
+    fun onKey(event: KeyEvent): Boolean = shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+
+    /**
+     * Every key from the host before the stream sees it: the shortcut, and while the menu is open its moves, Activate and Back
+     * (the menu owns every key then; nothing reaches the stream).
+     */
+    fun onExternalKey(event: KeyEvent): Boolean {
+        if (onKey(event)) return true
+        if (!isOpen) return false
+
+        externalMenuKeyAction(event.keyCode, event.action, event.repeatCount, event.isCanceled)
+            ?.let { externalActions.tryEmit(it) }
+        return true
+    }
+
+    /** Converts analog movement into focus actions at a controlled repeat rate, without fake keys. */
+    fun onExternalMotion(event: MotionEvent): Boolean {
+        if (!isOpen || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
+        if (event.actionMasked != MotionEvent.ACTION_MOVE) return true
+
+        val horizontal = strongestAxis(event, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_X)
+        val vertical = strongestAxis(event, MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_Y)
+        val direction = when {
+            kotlin.math.abs(horizontal) > kotlin.math.abs(vertical) && horizontal <= -ANALOG_THRESHOLD -> MenuDirection.LEFT
+            kotlin.math.abs(horizontal) > kotlin.math.abs(vertical) && horizontal >= ANALOG_THRESHOLD -> MenuDirection.RIGHT
+            vertical <= -ANALOG_THRESHOLD -> MenuDirection.UP
+            vertical >= ANALOG_THRESHOLD -> MenuDirection.DOWN
+            else -> null
+        }
+        // The host hands motion over as it happens: now is the event's time
+        if (analogNavigation.shouldMove(direction, SystemClock.uptimeMillis())) {
+            externalActions.tryEmit(ExternalMenuAction.Move(direction!!, analogNavigation.repeatCount))
+        }
+        return true
+    }
+
+    private fun strongestAxis(event: MotionEvent, primary: Int, fallback: Int): Float {
+        val primaryValue = event.getAxisValue(primary)
+        val fallbackValue = event.getAxisValue(fallback)
+        return if (kotlin.math.abs(primaryValue) >= kotlin.math.abs(fallbackValue)) primaryValue else fallbackValue
+    }
+
+    /** The menu's sounds, made once for the stream (as on Android: a set made anew for every opening cut cues short). */
+    private var feedbackOrNull: Feedback? = null
+    private val feedback: Feedback get() = feedbackOrNull ?: Feedback().also { feedbackOrNull = it }
+
+    /** Frees the menu's sounds: the stream is going away. */
+    fun release() {
+        hide()
+        feedbackOrNull?.release()
+        feedbackOrNull = null
+        scope.cancel()
+    }
+
+    fun show() {
+        if (isOpen || game.isFinishing) return
+        val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
+        val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.silenceNextFocus() }
+        val colors = delosColors(appearance, systemAccentHue(game))
+        val host = GameHost(menu = true)
+        menuReady = false
+        isOpen = true
+        remove = game.addOverlay(StreamSession.Z_MENU) {
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                menuReady = true
+            }
+            // The blur behind the menu follows the soft gradient behind the tiles, as far as Android's window blur goes
+            val window = LocalWindowInfo.current.containerSize
+            host.blurRadius = 50f * minOf(window.width / 1920f, window.height / 1080f)
+            CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalFocusTracker provides remember { FocusTracker() }, LocalReducedMotion provides appearance.reducedMotion,
+                com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !com.limelight.shell.ui.isTvDevice(game))) {
+                Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
+            }
+        }
+        feedback.play(Cue.OPEN)
+    }
+
+    fun hide() {
+        val close = remove ?: return
+        remove = null
+        close()
+        game.videoBlur = 0f
+        analogNavigation.reset()
+        menuReady = false
+        isOpen = false
+    }
+
+    /** Closes the open menu the way its own Resume does, with its exit (the shortcut's second press). */
+    private fun requestClose() {
+        if (closeRequests.subscriptionCount.value > 0) closeRequests.tryEmit(Unit) else hide()
+    }
+
+    private var bitrateBusy by mutableStateOf(false)
+    private var bitrateResult by mutableStateOf<BitrateResult?>(null)
+
+    /** Disconnect or Quit game: back into the new UI through the portal. */
+    private fun leave(quit: Boolean) {
+        val end = if (quit) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
+        game.blockInput()
+        StreamExit.play(game, quit, end)
+    }
+
+    /** Asks the host for [requested] kbps (the Bitrate popover's Apply) and reports what it accepted. */
+    private fun applyBitrate(requested: Int, accepted: (Int) -> Unit) {
+        if (bitrateBusy) return
+        if (!game.connected) {
+            bitrateResult = BitrateResult.Failed(BitrateFailure.NOT_CONNECTED)
+            return
+        }
+        bitrateBusy = true
+        bitrateResult = null
+        // The request blocks: off the UI thread, the answer back on it
+        scope.launch {
+            val answer = try { Result.success(game.setRuntimeBitrate(requested)) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { Result.failure(e) }
+            main.post {
+                answer.onSuccess { applied ->
+                    if (game.connected && !game.isFinishing) {
+                        game.prefConfig.bitrate = applied
+                        accepted(applied)
+                        bitrateResult = if (applied < requested) BitrateResult.Limited(applied) else BitrateResult.Accepted(applied)
+                    }
+                }.onFailure { e ->
+                    bitrateResult = BitrateResult.Failed(when (e) {
+                        is FileNotFoundException -> BitrateFailure.UNSUPPORTED
+                        is HostHttpResponseException -> if (e.errorCode == 403) BitrateFailure.DENIED else BitrateFailure.rejected(e.message)
+                        else -> BitrateFailure.UNCONFIRMED
+                    })
+                }
+                bitrateBusy = false
+            }
+        }
+    }
+
+    /** The game's per-game store, from the launch identity in its intent; null for a stream started without one. */
+    private val gameStore: GameSettingsStore? by lazy { GameSettingsStore.forLaunch(game) }
+
+    /** Keeps a menu change of a setting as this game's own value (MenuSaveRule); the profile only without a game. */
+    private fun keepSetting(values: Map<String, Any>) = MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+
+    /** The preferences a change of [key] is kept in (MenuSaveRule): this game's store, else the profile. */
+    private fun savedIn(key: String) = MenuSaveRule.target(ProfileStore.currentSettings(game), gameStore, key)
+
+    /**
+     * The same handlers without a menu overlay, for a companion screen: its tiles call exactly what the tiles of the menu call. There
+     * is nothing to dismiss or blur.
+     */
+    internal fun companionMenu(): StreamMenuHost = companionHost
+
+    private val companionHost by lazy { GameHost(menu = false) }
+
+    /** What the menu's composables read from and do to the stream: the live [StreamSession]; [menu]: the menu's own overlay (false: none). */
+    private inner class GameHost(private val menu: Boolean) : StreamMenuHost {
+        private val prefs get() = game.prefConfig
+
+        /** The blur at full strength, window pixels (set by the overlay from the window's size, as Android's from the display's). */
+        var blurRadius = 0f
+
+        override val gameName: String = game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
+
+        /** The desktop has no touchscreen controls in its stream: the on-screen controls, touch sensitivity and zoom rows are not offered. */
+        override val touchscreen = false
+
+        /** A desktop window cannot set the screen's brightness (as a TV's panel ignores a window's). */
+        override val screenBrightnessAvailable = false
+        override fun dismiss() { if (menu) hide() }
+
+        override val backdropBlurs get() = menu
+        override fun setBackdrop(amount: Float) {
+            if (menu) game.videoBlur = amount * blurRadius
+        }
+
+        /** The menu is part of the stream's window: the stream has the focus again as soon as the menu is gone. */
+        override fun runWhenStreamFocused(action: () -> Unit) {
+            if (game.isFinishing) return
+            main.post { action() }
+        }
+
+        override val overlayOn get() = prefs.enablePerfOverlay
+        override val overlayCompact get() = prefs.enablePerfOverlayLite
+        override fun toggleOverlay() { game.toggleHUD() }
+        override fun toggleSystemKeyboard() { game.toggleKeyboard() }
+        // A saved picture shows on the camera itself (a check and "Saved"); only a failure shows the usual toast
+        override fun takeScreenshot(onPicture: (StreamBitmap, StreamRect) -> Unit, onSaved: (Boolean) -> Unit) {
+            game.captureScreenshot(onPicture) { saved ->
+                onSaved(saved)
+                if (!saved) com.limelight.utils.DelosToast.show(game, com.limelight.R.string.stream_screenshot_failed,
+                    com.limelight.utils.DelosToast.SHORT, com.limelight.utils.ToastKind.ERROR)
+            }
+        }
+
+        override val brightnessPercent get() = 100
+        override fun setBrightness(percent: Int) = Unit
+
+        override val bitrateKbps get() = prefs.bitrate
+        override val bitrateBusy get() = this@StreamMenu.bitrateBusy
+        override val bitrateResult get() = this@StreamMenu.bitrateResult
+        override fun applyBitrate(requested: Int, accepted: (Int) -> Unit) = this@StreamMenu.applyBitrate(requested, accepted)
+
+        // The upscaler and frame generation are Android's GPU passes over the decoder's output: not on the desktop
+        override val upscalerAvailable get() = false
+        override val upscalerRequested get() = false
+        override val upscalerStatus: UpscalerStatus get() = UpscalerStatus.UNAVAILABLE
+        override val supersamplingMode get() = false
+        override val supersamplingLevel get() = 0
+        override val upscalerMode get() = 0
+        override val upscalerSharpness get() = 0
+        override fun setUpscalingEnabled(on: Boolean) = Unit
+        override fun setUpscalingMode(mode: Int) = Unit
+        override fun setUpscalingSharpness(percent: Int) = Unit
+        override fun setSupersamplingLevel(level: Int) = Unit
+
+        override fun sendClipboard() { game.sendClipboard(true) }
+        override fun getClipboard() { game.getClipboard(0) }
+        // Ctrl+Shift+Escape (KeyboardTranslator's VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)
+        override fun sendTaskManager() { game.sendKeys(shortArrayOf(VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)) }
+
+        // Touch rows: hidden ([touchscreen] is false)
+        override val zoomOn get() = false
+        override fun toggleZoom() = Unit
+        override val onscreenControlsOn get() = false
+        override fun toggleOnscreenControls() = Unit
+        override val oscOpacity get() = 0
+        override fun setOscOpacity(percent: Int) = Unit
+        override val fullKeyboardOn get() = false
+        override fun toggleFullKeyboard() = Unit
+        override val touchSensitivityOn get() = false
+        override fun toggleTouchSensitivity() = Unit
+
+        // The laboratory's preset logic, live, as on Android: saved as this game's own value (the profile without a game); the
+        // stream reads prefConfig at every rumble event, so the next event uses the new preset
+        override val rumblePreset get() = RumblePreferences.activePreset(gameStore?.preferences ?: ProfileStore.currentSettings(game))
+        override fun selectRumblePreset(preset: RumblePresets) {
+            if (rumbleUnavailable(preset) != null) return
+            RumblePreferences.applyPreset(savedIn(RumblePreferences.FEEL), preset)
+            prefs.rumbleProfile = preset.profile
+            prefs.rumblePreset = preset
+            prefs.rumbleTranslatorEnabled = preset.enabled
+        }
+        override val controllerRumbleIntensity get() = prefs.controllerRumbleIntensity
+        override fun setControllerRumbleIntensity(percent: Int) {
+            game.setControllerRumbleIntensity(RumblePreferences.saveIntensity(savedIn(RumblePreferences.INTENSITY), percent))
+        }
+        override val videoScaleMode: PreferenceConfiguration.ScaleMode get() = prefs.videoScaleMode
+
+        // Android's pointer modes (touchscreen as trackpad, direct touch, ...) do not exist on the desktop: the row is not offered
+        override val allowChangeMouseMode get() = false
+        override val mouseMode get() = 0
+        override fun mouseModes(): List<SettingChoice> = emptyList()
+        override fun setMouseMode(mode: Int) = Unit
+        override val localMouseCursorVisible get() = game.isLocalMouseCursorVisible
+        override fun toggleLocalMouseCursor() {
+            game.toggleMouseLocalCursor()
+            keepSetting(mapOf("checkbox_mouse_local_cursor" to game.isLocalMouseCursorVisible))
+        }
+
+        override val specialKeys get() = game.specialKeys
+        override fun sendSpecialKey(index: Int) = game.sendSpecialKey(index)
+        override val serverCommands get() = game.serverCmds.orEmpty()
+        override fun runServerCommand(index: Int) { game.sendExecServerCmd(index) }
+
+        override fun leave(quit: Boolean) = this@StreamMenu.leave(quit)
+    }
+
+    private companion object {
+        const val ANALOG_THRESHOLD = .55f
+        const val VK_LCONTROL: Short = 162
+        const val VK_LSHIFT: Short = 160
+        const val VK_ESCAPE: Short = 27
+    }
+}

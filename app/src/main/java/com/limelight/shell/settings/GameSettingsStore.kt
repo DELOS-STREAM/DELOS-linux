@@ -2,8 +2,6 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
-import com.limelight.DelosStreamActivity
-import com.limelight.nvstream.StreamConfiguration
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.data.ProfileStore
 import com.limelight.utils.RumblePreferences
@@ -172,18 +170,6 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
             val prefix = pcPrefix(pc)
             val stale = base.all.keys.filter { it.startsWith(prefix) }
             if (stale.isNotEmpty()) base.edit().apply { stale.forEach { remove(it) } }.apply()
-        }
-
-        /**
-         * The store of the game this stream Activity was launched for, from the identity its launch intent
-         * carries. Null when the intent has no launch snapshot or no PC and app id (an old or foreign intent).
-         */
-        @JvmStatic fun forLaunch(game: DelosStreamActivity): GameSettingsStore? {
-            val intent = game.intent ?: return null
-            val pc = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)?.takeIf { it.isNotEmpty() } ?: return null
-            val appId = intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID)
-            if (appId == StreamConfiguration.INVALID_APP_ID || !intent.hasExtra(EXTRA)) return null
-            return GameSettingsStore(ProfileStore.currentSettings(game), pc, appId)
         }
 
         /**

@@ -25,7 +25,6 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 
 /**
  * The row-first rule ([RowFirst]) for Compose's focus: every [focusEffects] element (and a [rowNavItem]) is registered here while it is
@@ -198,8 +197,6 @@ internal class RowNavItemNode(var requester: FocusRequester) :
     var skip = false
     private var isFocused = false
 
-    // The window's view stays the same while the node is attached: reading it once here is the intent
-    @android.annotation.SuppressLint("SuspiciousCompositionLocalModifierRead")
     override fun onAttach() {
         var inGrid = false
         var layer: Any? = null
@@ -213,7 +210,7 @@ internal class RowNavItemNode(var requester: FocusRequester) :
             }
         }
         grid = inGrid
-        scope = layer ?: currentValueOf(LocalView)
+        scope = layer ?: rowNavigationWindow()
         RowNav.attach(this)
     }
 

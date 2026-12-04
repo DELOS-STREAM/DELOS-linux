@@ -10,7 +10,7 @@ open class LruCache<K : Any, V : Any>(private var maxSize: Int) {
 
     init { require(maxSize > 0) { "maxSize <= 0" } }
 
-    fun get(key: K): V? {
+    operator fun get(key: K): V? {
         synchronized(this) { map[key]?.let { return it } }
         val created = create(key) ?: return null
         val previous = synchronized(this) {

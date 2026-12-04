@@ -215,9 +215,9 @@ fun DebugInfoScreen() {
     fun shareLog() {
         scope.launch {
             val ready = reportTask.await()
-            val uri = DiagExport.writeForSharing(context, ready)
-            runCatching { context.startActivity(DiagExport.shareIntent(uri, res.getString(R.string.debug_share_label))) }
-                .onFailure { shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR) }
+            if (!DiagExport.share(context, ready, res.getString(R.string.debug_share_label))) {
+                shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR)
+            }
         }
     }
 
