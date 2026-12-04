@@ -85,10 +85,8 @@ class AbStatsTest {
     }
 
     @Test fun abStreamRefusesAnyOtherAppAndBadValues() {
-        val refused = assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", "Cyberpunk 2077")) }
-        assertTrue(refused.message!!.contains("only the app \"Desktop\""))
-        // The name is exact: a look-alike is another app
-        assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", "desktop")) }
+        assertEquals("Returnal", WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", "Returnal")).abStream!!.app)
+        assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--app", " ")) }
         assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--ab-stream", "60", "--engine", "both")) }
         assertFailsWith<IllegalStateException> { WindowOptions.parse(arrayOf("--ab-stream")) }
         assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "2")) }

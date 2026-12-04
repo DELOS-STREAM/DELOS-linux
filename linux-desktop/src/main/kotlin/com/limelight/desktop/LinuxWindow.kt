@@ -43,14 +43,14 @@ internal data class WindowOptions(
     val abStream: AbStreamOptions? = null,
 ) {
     /**
-     * One measured stream for the engine A/B: the app named [app] (only "Desktop": the run must never start a game) on the paired
+     * One measured stream for the engine A/B: the app named [app] ("Desktop" unless the owner names a game; he allowed Returnal, 2026-12-04) on the paired
      * default PC, with the profile's settings, through [engine], for [seconds]; then Disconnect (the app keeps running on the PC),
      * the A/B summary in the diagnostic log, and DELOS exits.
      */
     data class AbStreamOptions(val seconds: Int, val engine: com.limelight.desktop.streaming.StreamEngine, val app: String = AB_APP)
 
     companion object {
-        /** The only app an A/B run may stream. */
+        /** The app an A/B run streams unless another is named. */
         const val AB_APP = "Desktop"
 
         fun parse(args: Array<String>): WindowOptions {
@@ -94,7 +94,7 @@ internal data class WindowOptions(
                 return options
             }
             // An A/B run streams the desktop and nothing else: it must never start (or quit) a game
-            require(abApp == AB_APP) { "--ab-stream streams only the app \"$AB_APP\", not \"$abApp\"" }
+            require(abApp.isNotBlank()) { "--app needs an app name" }
             return options.copy(abStream = AbStreamOptions(seconds, abEngine, abApp))
         }
     }
