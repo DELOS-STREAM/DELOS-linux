@@ -4,6 +4,15 @@
 
 - **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
   Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
+- **Stream menu from the keyboard**: Ctrl+Alt+Shift+M opens the stream menu, so you can reach Disconnect and Quit without a
+  controller. Settings and the tutorial mention it.
+- **On-screen keyboard**: The stream menu's Keyboard tile shows the DELOS keyboard over the game; use it with a controller, a
+  finger or the mouse. Under Steam, More → Open Steam keyboard opens Steam's keyboard instead. Text fields you open with a
+  controller or a finger show the DELOS keyboard too.
+- **Typing on other layouts**: Czech, German and other keyboards type on the PC what their keys say, when the PC uses the same
+  layout; characters without a key are sent as text. A held key no longer sends extra repeats to the PC.
+- **System keys**: While the mouse is captured or DELOS is full screen, keys like Super and Alt+Tab go to the PC.
+- **Closing during a stream**: Closing DELOS while you play ends the stream cleanly, so no key or button stays pressed on the PC.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)
