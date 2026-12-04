@@ -39,12 +39,17 @@ class MoonlightQtWorker(
     ) : AutoCloseable {
         fun isAlive(): Boolean = process.isAlive
         fun waitFor(): Int = process.waitFor()
+
+        /** Ends the worker in at most [STOP_GRACE_SECONDS] + [KILL_WAIT_SECONDS] and removes its profile; never blocks longer. */
         override fun close() {
             if (process.isAlive) {
                 process.destroy()
-                if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly().waitFor()
+                if (!process.waitFor(STOP_GRACE_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
+                    process.destroyForcibly().waitFor(KILL_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                }
             }
-            deleteTree(profileDirectory)
+            LIVE.remove(this)
+            runCatching { deleteTree(profileDirectory) }
         }
     }
 
@@ -57,13 +62,15 @@ class MoonlightQtWorker(
 
         Files.createDirectories(logDirectory)
         restrict(logDirectory, DIRECTORY_PERMISSIONS)
-        val profile = Files.createTempDirectory("delos-moonlight-profile-")
-        restrict(profile, DIRECTORY_PERMISSIONS)
+        sweepStaleProfilesOnce()
+        // The profile holds the client's private key: created owner-only (no window with wider rights), under the
+        // per-user runtime directory, which logout clears.
+        val profile = Files.createTempDirectory(profileRoot(), PROFILE_PREFIX, ownerOnly(DIRECTORY_PERMISSIONS))
         val configRoot = Files.createDirectories(profile.resolve("config/Moonlight Game Streaming Project"))
         restrict(configRoot, DIRECTORY_PERMISSIONS)
         val configPath = configRoot.resolve("Moonlight.conf")
+        Files.createFile(configPath, ownerOnly(FILE_PERMISSIONS))
         Files.writeString(configPath, createQSettingsProfile(request))
-        restrict(configPath, FILE_PERMISSIONS)
 
         val logFile = logDirectory.resolve("worker-${System.currentTimeMillis()}-${UUID.randomUUID()}.log")
         System.err.println("[DELOS selection] worker handoff profileAppId=${request.app.id} lookup=case-insensitive-title; HTTP appid is resolved by the unchanged worker")
@@ -76,7 +83,7 @@ class MoonlightQtWorker(
         builder.environment()["XDG_CACHE_HOME"] = profile.resolve("cache").toString()
         builder.environment()["XDG_DATA_HOME"] = profile.resolve("data").toString()
         return try {
-            Session(builder.start(), logFile, profile)
+            Session(builder.start(), logFile, profile).also(LIVE::add)
         } catch (failure: Throwable) {
             deleteTree(profile)
             throw failure
@@ -170,7 +177,41 @@ class MoonlightQtWorker(
         runCatching { Files.setPosixFilePermissions(path, permissions) }
     }
 
-    private companion object {
+    companion object {
+        private const val PROFILE_PREFIX = "delos-moonlight-profile-"
+        private const val STOP_GRACE_SECONDS = 2L
+        private const val KILL_WAIT_SECONDS = 2L
+        private val LIVE: MutableSet<Session> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        private val swept = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        init {
+            // A worker must not outlive DELOS: on exit every live session is stopped, each within its bounded close().
+            Runtime.getRuntime().addShutdownHook(Thread({ LIVE.toList().forEach { runCatching { it.close() } } }, "delos-worker-shutdown"))
+        }
+
+        /** `$XDG_RUNTIME_DIR/delos` (owner-only), or the JVM temporary directory where there is no runtime directory. */
+        internal fun profileRoot(runtimeDir: String? = System.getenv("XDG_RUNTIME_DIR")): Path {
+            val runtime = runtimeDir?.takeIf(String::isNotBlank)?.let(Path::of)?.takeIf(Files::isDirectory)
+                ?: return Path.of(System.getProperty("java.io.tmpdir"))
+            val root = runtime.resolve("delos")
+            if (!Files.isDirectory(root)) Files.createDirectories(root, ownerOnly(DIRECTORY_PERMISSIONS))
+            return root
+        }
+
+        /** Profiles left by a DELOS that crashed or was killed: removed once per run, before the first stream. */
+        internal fun sweepStaleProfiles(root: Path) {
+            Files.newDirectoryStream(root, "$PROFILE_PREFIX*").use { stale -> stale.forEach { runCatching { deleteTree(it) } } }
+        }
+
+        private fun sweepStaleProfilesOnce() {
+            if (!swept.compareAndSet(false, true)) return
+            runCatching { sweepStaleProfiles(profileRoot()) }
+            runCatching { sweepStaleProfiles(Path.of(System.getProperty("java.io.tmpdir"))) }
+        }
+
+        private fun ownerOnly(permissions: Set<PosixFilePermission>) =
+            java.nio.file.attribute.PosixFilePermissions.asFileAttribute(permissions)
+
         val DIRECTORY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
         val FILE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
         val EXECUTABLE_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)

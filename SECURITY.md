@@ -207,3 +207,11 @@ started by the user for each report. The service was exercised on Cloudflare wit
 The security rules of the project are in [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md), section 2. A change
 that adds a listener, an exported component, an outbound endpoint or stored secret data updates this document in
 the same commit.
+
+## DELOS for Linux: the stream worker's profile
+
+A stream on Linux runs in a separate Moonlight Qt worker process. DELOS hands it the paired client key and the pinned
+host certificate in a temporary Moonlight profile: a directory created owner-only (`0700`, file `0600`, set at creation,
+never widened) under `$XDG_RUNTIME_DIR/delos/` (the JVM temporary directory where there is none). The profile is
+deleted when the stream ends; profiles left by a DELOS that crashed are deleted before the next stream; the worker is
+stopped, within about four seconds, when DELOS exits. Code: `linux-desktop/.../streaming/MoonlightQtWorker.kt`.

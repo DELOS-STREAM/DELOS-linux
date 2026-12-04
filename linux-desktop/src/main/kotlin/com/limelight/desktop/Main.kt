@@ -497,7 +497,8 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
     fun exitDelos() {
         coroutineScope.launch(IO) {
             runCatching { activeHostTransport?.close() }
-            runCatching { nativeConnection.getAndSet(null)?.close("Exit DELOS confirmation") }
+            runCatching { nativeConnection.getAndSet(null)?.close("Exit DELOS") }
+            runCatching { moonlightWorkerSession.getAndSet(null)?.close() }
             streamJob?.cancel()
             SdlController.setStreamingForwarding(false)
             runCatching { streamRenderer?.cleanupVideo() }

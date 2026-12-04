@@ -71,6 +71,26 @@ class MoonlightQtWorkerTest {
         assertTrue(profile.contains("framepacing=true"))
     }
 
+    @Test
+    fun profilesLiveOwnerOnlyInTheRuntimeDirectory() {
+        val runtime = folder.newFolder("runtime").toPath()
+        val root = MoonlightQtWorker.profileRoot(runtime.toString())
+        assertEquals(runtime.resolve("delos"), root)
+        assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(java.nio.file.Files.getPosixFilePermissions(root)))
+        assertEquals(Path.of(System.getProperty("java.io.tmpdir")), MoonlightQtWorker.profileRoot(null))
+    }
+
+    @Test
+    fun staleProfilesAreSweptAndOtherFilesKept() {
+        val root = folder.newFolder("sweep").toPath()
+        val stale = java.nio.file.Files.createDirectories(root.resolve("delos-moonlight-profile-123/config"))
+        java.nio.file.Files.writeString(stale.resolve("Moonlight.conf"), "key")
+        val other = java.nio.file.Files.createDirectory(root.resolve("keep-me"))
+        MoonlightQtWorker.sweepStaleProfiles(root)
+        assertFalse(java.nio.file.Files.exists(root.resolve("delos-moonlight-profile-123")))
+        assertTrue(java.nio.file.Files.exists(other))
+    }
+
     private fun request(): MoonlightQtWorker.Request {
         val identity = LinuxClientIdentity(temp.resolve("identity"))
         val host = LinuxDiscoveredHost(
