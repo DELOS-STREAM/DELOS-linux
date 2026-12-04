@@ -81,19 +81,22 @@ class LinuxStreams(
     }
 
     private fun run(stream: WorkerStream, fullscreen: Boolean) {
+        var ab: com.limelight.desktop.streaming.WorkerAbRecorder? = null
         val outcome = try {
             val target = LinuxStreamLauncher.Target.from(stream.intent)
             val settings = LinuxStreamLauncher.settings(stream.prefConfig, fullscreen)
-            DiagLog.i("Stream", "Starting ${target.appName} on ${target.host.displayName} with the Moonlight worker: " + // l10n-ignore
+            DiagLog.i("Stream", "Starting ${target.appName} on ${target.host.displayName}, engine: worker (Moonlight Qt window): " + // l10n-ignore
                 "${settings.width}x${settings.height} ${settings.framesPerSecond} FPS ${settings.bitrateKbps} kbps ${settings.codec}") // l10n-ignore
             // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
             launcher.launch(target, settings, LinuxClientIdentity(app.filesDir.toPath()), LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH) { session ->
                 stream.worker = session
+                ab = com.limelight.desktop.streaming.WorkerAbRecorder(session.process.pid(), session.logFile).also { it.start(session::isAlive) }
                 EventQueue.invokeLater { window(false) }
             }
         } catch (failure: Exception) {
             LinuxStreamLauncher.Outcome.Failed(failure.message ?: failure.javaClass.simpleName)
         }
+        ab?.finish()
         EventQueue.invokeLater {
             StreamSession.instance = null
             window(true)

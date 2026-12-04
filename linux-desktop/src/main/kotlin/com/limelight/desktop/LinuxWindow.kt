@@ -32,11 +32,32 @@ internal object LinuxDataDirs {
     }
 }
 
-/** The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen). */
-internal data class WindowOptions(val size: Pair<Int, Int>? = null, val fullscreen: Boolean = false, val smokeWindow: Boolean = false) {
+/**
+ * The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen), and the engine
+ * A/B's measured run: --ab-stream SECONDS [--engine native|worker] [--app Desktop].
+ */
+internal data class WindowOptions(
+    val size: Pair<Int, Int>? = null,
+    val fullscreen: Boolean = false,
+    val smokeWindow: Boolean = false,
+    val abStream: AbStreamOptions? = null,
+) {
+    /**
+     * One measured stream for the engine A/B: the app named [app] (only "Desktop": the run must never start a game) on the paired
+     * default PC, with the profile's settings, through [engine], for [seconds]; then Disconnect (the app keeps running on the PC),
+     * the A/B summary in the diagnostic log, and DELOS exits.
+     */
+    data class AbStreamOptions(val seconds: Int, val engine: com.limelight.desktop.streaming.StreamEngine, val app: String = AB_APP)
+
     companion object {
+        /** The only app an A/B run may stream. */
+        const val AB_APP = "Desktop"
+
         fun parse(args: Array<String>): WindowOptions {
             var options = WindowOptions()
+            var abSeconds: Int? = null
+            var abEngine = com.limelight.desktop.streaming.StreamEngine.NATIVE
+            var abApp = AB_APP
             var i = 0
             while (i < args.size) {
                 when (val option = args[i]) {
@@ -52,11 +73,29 @@ internal data class WindowOptions(val size: Pair<Int, Int>? = null, val fullscre
                     }
                     "--fullscreen" -> options = options.copy(fullscreen = true)
                     "--smoke-window" -> options = options.copy(smokeWindow = true)
+                    "--ab-stream" -> {
+                        val seconds = args.getOrNull(++i)?.toIntOrNull() ?: error("--ab-stream needs the stream's length in seconds")
+                        require(seconds in 5..3600) { "--ab-stream runs between 5 and 3600 seconds" }
+                        abSeconds = seconds
+                    }
+                    "--engine" -> abEngine = when (args.getOrNull(++i)) {
+                        "native" -> com.limelight.desktop.streaming.StreamEngine.NATIVE
+                        "worker" -> com.limelight.desktop.streaming.StreamEngine.WORKER
+                        else -> error("--engine must be native or worker")
+                    }
+                    "--app" -> abApp = args.getOrNull(++i) ?: error("Missing value after --app")
                     else -> error("Unknown option: $option")
                 }
                 i++
             }
-            return options
+            val seconds = abSeconds
+            if (seconds == null) {
+                require(args.none { it == "--engine" || it == "--app" }) { "--engine and --app belong to --ab-stream" }
+                return options
+            }
+            // An A/B run streams the desktop and nothing else: it must never start (or quit) a game
+            require(abApp == AB_APP) { "--ab-stream streams only the app \"$AB_APP\", not \"$abApp\"" }
+            return options.copy(abStream = AbStreamOptions(seconds, abEngine, abApp))
         }
     }
 }
@@ -77,6 +116,8 @@ fun runLinuxShell(args: Array<String>) {
     if (options.fullscreen && !desktopSettings.settings.fullscreen) desktopSettings.toggleFullscreen()
     // Steam trailers in a game's overview play through the system FFmpeg; without it they keep their thumbnails
     com.limelight.desktop.nativeapi.TrailerNative.register()
+    // An A/B run streams with the engine it names, whatever the environment chooses
+    options.abStream?.let { System.setProperty("delos.stream.engine", it.engine.name.lowercase()) }
     application {
         val shell = remember { LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale) }
         // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen).
@@ -130,6 +171,13 @@ fun runLinuxShell(args: Array<String>) {
                     onToggleFullscreen = { desktopSettings.toggleFullscreen() },
                     onClose = ::exit,
                 ) { shell.Content() }
+            }
+            options.abStream?.let { run ->
+                LaunchedEffect(Unit) {
+                    val streamed = shell.abStream(run)
+                    if (streamed) println("PASS: the A/B stream ran; its [A/B] lines are in the diagnostic log") else System.err.println("FAIL: the A/B stream did not run")
+                    exit()
+                }
             }
             if (options.smokeWindow) LaunchedEffect(Unit) {
                 val shown = kotlinx.coroutines.withTimeoutOrNull(12_000) {

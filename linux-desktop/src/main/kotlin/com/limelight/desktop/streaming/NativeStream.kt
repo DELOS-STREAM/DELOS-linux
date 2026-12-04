@@ -117,7 +117,7 @@ internal class NativeStream(
             // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
             val session = transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
                 LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
-            DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName} with the in-process engine: " + // l10n-ignore
+            DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
             val started = NativeMoonlightConnection(
                 session, request, supportedVideoFormats(prefConfig), preferHardwareDecoder = true,
@@ -236,6 +236,7 @@ internal class NativeStream(
             transport = null
         }
         connectedFlag = false
+        logAbSummary()
         input.stop()
         val quit = quitOnStop
         val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
@@ -391,7 +392,6 @@ internal class NativeStream(
 
     /** The statistics panel's numbers of the last second (the decoder's, the drawing's and the network's). UI thread, once a second. */
     fun updateStats() {
-        val panel = stats ?: return
         val live = liveConnection ?: return
         val frame = renderer.frame.value ?: return
         val counters = renderer.renderCounters()
@@ -399,15 +399,62 @@ internal class NativeStream(
         val rtt = runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
         val window = statsWindow.next(System.nanoTime(), counters.delivered, counters.composeDrawCallbacks, video)
         val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
-        panel.update(StreamStats(
+        val onePercentLow = renderer.drawnFrameTimes.onePercentLowFps()
+        val rttMs = if (rtt < 0) 0 else (rtt shr 32).toInt()
+        val rttVarianceMs = if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt()
+        recordAb(window, latency, onePercentLow, rttMs, rttVarianceMs, video.lostFrames + (counters.delivered - counters.composeDrawCallbacks))
+        stats?.update(StreamStats(
             frame.width, frame.height, prefConfig.fps,
             window.incomingFps, window.renderingFps, codecName(renderer.videoFormat), false, renderer.decoderStatus.value, null,
-            window.lossPercent,
-            if (rtt < 0) 0 else (rtt shr 32).toInt(), if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt(),
+            window.lossPercent, rttMs, rttVarianceMs,
             window.decodeMs, 0f, -1f, -1f, -1f, -1f,
-            renderer.drawnFrameTimes.onePercentLowFps(),
+            onePercentLow,
             renderLatency = latency,
         ))
+    }
+
+    // The engine A/B's log (AbStats): a sample every 5 s and a summary at the end, whether the statistics panel shows or not
+    private val abWindows by lazy { AbWindows(prefConfig.fps.toDouble()) }
+    private val abSummary = AbSummary()
+    private val abCpu = ProcessCpu(ProcessHandle.current().pid())
+    @Volatile private var abStartedNanos = 0L
+    @Volatile private var abDrops = 0L
+
+    private fun recordAb(window: StatsWindow.Window, latency: com.limelight.binding.video.StageSummary?, onePercentLow: Float,
+                         rttMs: Int, rttVarianceMs: Int, drops: Long) {
+        if (abStartedNanos == 0L) {
+            abStartedNanos = System.nanoTime()
+            abCpu.sample()
+        }
+        abDrops = drops
+        val values = LinkedHashMap<String, Double>()
+        values["receivedFps"] = window.receivedFps.toDouble()
+        values["decodedFps"] = window.incomingFps.toDouble()
+        values["drawnFps"] = window.renderingFps.toDouble()
+        if (onePercentLow >= 0f) values["onePercentLowFps"] = onePercentLow.toDouble()
+        values["decodeMs"] = window.decodeMs.toDouble()
+        // The engine's frame wait: a decoded frame until the window drew it (avail->draw)
+        if (latency != null) {
+            values["frameWaitMs"] = latency.avgMs.toDouble()
+            values["frameWaitP95Ms"] = latency.p95Ms.toDouble()
+        }
+        values["lossPct"] = window.lossPercent.toDouble()
+        if (rttMs > 0) {
+            values["rttMs"] = rttMs.toDouble()
+            values["rttVarMs"] = rttVarianceMs.toDouble()
+        }
+        val sample = abWindows.add(values) ?: return
+        val cpu = abCpu.sample()
+        val full = if (cpu != null) sample + ("cpuPct" to cpu) else sample
+        abSummary.add(full)
+        AbMetrics.log(AB_ENGINE, "sample " + AbMetrics.format(full))
+    }
+
+    /** The A/B summary of this stream, once it ran. */
+    private fun logAbSummary() {
+        val started = abStartedNanos
+        if (started == 0L) return
+        AbMetrics.log(AB_ENGINE, abSummary.line((System.nanoTime() - started) / 1e9, abDrops, abWindows.stalls))
     }
 
     companion object {
@@ -418,6 +465,9 @@ internal class NativeStream(
         const val RUMBLE_MS = 30_000
 
         const val QUIT_ATTEMPTS = 12
+
+        /** This engine's name in the A/B log lines. */
+        const val AB_ENGINE = "native"
 
         /** The request the PC gets (the worker's settings, plus the audio channels and the virtual display Android sends). */
         fun streamRequest(prefs: PreferenceConfiguration): LinuxStreamRequest {
@@ -449,7 +499,7 @@ internal class NativeStream(
 
 /** The per-second rates of the statistics panel, from the running counters. */
 internal class StatsWindow {
-    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float)
+    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float, val lossPercent: Float, val receivedFps: Float = 0f)
 
     private var atNanos = Long.MIN_VALUE
     private var delivered = 0L
@@ -463,6 +513,7 @@ internal class StatsWindow {
         val lost = video.lostFrames - this.video.lostFrames
         val window = Window(
             incomingFps = if (seconds > 0f) (delivered - this.delivered) / seconds else 0f,
+            receivedFps = if (seconds > 0f) (video.receivedUnits - this.video.receivedUnits) / seconds else 0f,
             renderingFps = if (seconds > 0f) (drawn - this.drawn) / seconds else 0f,
             decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else 0f,
             lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else 0f,

@@ -60,6 +60,7 @@ import com.limelight.shell.ui.isTvDevice
 import com.limelight.utils.DelosToast
 import com.limelight.utils.ToastKind
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.Locale
 
@@ -291,6 +292,46 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     }
 
     /**
+     * The engine A/B's measured run ([WindowOptions.AbStreamOptions]): the run's app on the paired default PC (the one Home shows),
+     * started exactly as the shell starts it (GameLauncher.startIntent: the current profile with that app's own values), streamed for
+     * its seconds, then left with Disconnect (the app keeps running on the PC). The engines write their `[A/B …]` lines on the way.
+     * Returns whether the stream ran.
+     */
+    internal suspend fun abStream(run: WindowOptions.AbStreamOptions): Boolean {
+        val tag = "[A/B ${run.engine.name.lowercase()}] run:" // l10n-ignore
+        val ready = kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
+            repo.library.first { it is com.limelight.shell.data.Library.Ready && it.pc.online && it.apps.any { app -> app.name == run.app } }
+        } as? com.limelight.shell.data.Library.Ready
+        val binder = repo.binder
+        if (ready == null || binder == null) {
+            DiagLog.e("Stream", "$tag no paired online default PC with the app ${run.app}") // l10n-ignore
+            return false
+        }
+        val target = ready.apps.first { it.name == run.app }
+        DiagLog.i("Stream", "$tag ${run.app} on ${ready.pc.name} for ${run.seconds} s") // l10n-ignore
+        app.startActivity(GameLauncher.startIntent(app, binder, ready.pc.details, target.nvApp).intent)
+        val connected = kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
+            while (com.limelight.shell.StreamSession.instance?.connected != true) kotlinx.coroutines.delay(200)
+            true
+        } == true
+        if (connected) kotlinx.coroutines.delay(run.seconds * 1000L)
+        else DiagLog.e("Stream", "$tag the stream did not connect") // l10n-ignore
+        when (val stream = com.limelight.shell.StreamSession.instance) {
+            null -> Unit
+            is com.limelight.desktop.streaming.NativeStream -> stream.quitShortcut()
+            else -> stream.disconnect()
+        }
+        kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
+            while (com.limelight.shell.StreamSession.instance != null) kotlinx.coroutines.delay(200)
+        }
+        // The worker's summary is written once its process ended; the log writer gets a moment before the app exits
+        kotlinx.coroutines.delay(AB_LOG_MS)
+        DiagLog.i("Stream", "$tag done") // l10n-ignore
+        kotlinx.coroutines.delay(AB_LOG_MS)
+        return connected
+    }
+
+    /**
      * The shell's own lifecycle (ShellActivity's): the window's, except that an in-process stream in front of it stops it, as Android's
      * stream activity stops the shell's. The shell's lifecycle effects run as there (the launch hands over to the stream, the
      * animated backgrounds and trailers pause, the exit portal's arrival plays on resume), and it is not drawn while it is stopped.
@@ -351,6 +392,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     companion object {
         const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
+        private const val AB_WAIT_MS = 60_000L
+        private const val AB_LOG_MS = 1_000L
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
         private const val APP_LANGUAGE_FILE = "app_language"
 
