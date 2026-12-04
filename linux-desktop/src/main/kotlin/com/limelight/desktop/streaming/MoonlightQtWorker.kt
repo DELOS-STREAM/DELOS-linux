@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import java.nio.file.StandardOpenOption.READ
+import java.nio.charset.StandardCharsets
+import java.nio.channels.FileChannel
+import java.nio.ByteBuffer
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
@@ -182,6 +186,25 @@ class MoonlightQtWorker(
     }
 
     companion object {
+        /** The last DELOS_STREAM_ERROR the worker wrote to [logFile] (its tail), cleaned and shortened; null when none. */
+        fun failureMessage(logFile: Path): String? = runCatching {
+    if (!Files.isRegularFile(logFile)) return@runCatching null
+    val size = Files.size(logFile)
+    val offset = (size - MAX_WORKER_LOG_TAIL_BYTES).coerceAtLeast(0)
+    val buffer = ByteBuffer.allocate((size - offset).toInt())
+    FileChannel.open(logFile, READ).use { channel ->
+        channel.position(offset)
+        while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
+    }
+    buffer.flip()
+    val text = StandardCharsets.UTF_8.decode(buffer).toString()
+    Regex("DELOS_STREAM_ERROR:([^\\r\\n\\\"]+)").findAll(text).lastOrNull()?.groupValues?.get(1)
+        ?.replace(Regex("[\\p{Cntrl}]+"), " ")?.trim()?.take(MAX_WORKER_ERROR_LENGTH)
+}.getOrNull()
+
+        private const val MAX_WORKER_LOG_TAIL_BYTES = 1024 * 1024L
+        private const val MAX_WORKER_ERROR_LENGTH = 500
+
         private const val PROFILE_PREFIX = "delos-moonlight-profile-"
         private const val STOP_GRACE_SECONDS = 2L
         private const val KILL_WAIT_SECONDS = 2L

@@ -79,23 +79,6 @@ import kotlinx.coroutines.TimeoutCancellationException
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 
-private fun workerFailureMessage(logFile: Path): String? = runCatching {
-    if (!Files.isRegularFile(logFile)) return@runCatching null
-    val size = Files.size(logFile)
-    val offset = (size - MAX_WORKER_LOG_TAIL_BYTES).coerceAtLeast(0)
-    val buffer = ByteBuffer.allocate((size - offset).toInt())
-    FileChannel.open(logFile, READ).use { channel ->
-        channel.position(offset)
-        while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
-    }
-    buffer.flip()
-    val text = StandardCharsets.UTF_8.decode(buffer).toString()
-    Regex("DELOS_STREAM_ERROR:([^\\r\\n\\\"]+)").findAll(text).lastOrNull()?.groupValues?.get(1)
-        ?.replace(Regex("[\\p{Cntrl}]+"), " ")?.trim()?.take(MAX_WORKER_ERROR_LENGTH)
-}.getOrNull()
-
-private const val MAX_WORKER_LOG_TAIL_BYTES = 1024 * 1024L
-private const val MAX_WORKER_ERROR_LENGTH = 500
 
 internal fun initialDesktopScreen(initiallyDevices: Boolean, pairedHostAvailable: Boolean): DesktopScreen =
     if (initiallyDevices || pairedHostAvailable) DesktopScreen.DEVICES else DesktopScreen.BOOT
@@ -987,7 +970,7 @@ fun DesktopPreview(options: DesktopOptions, animate: Boolean = true, onFrame: ()
                                     streamStatus.value = "Connecting to ${host.displayName}…"
                                     val exitCode = withContext(IO) { processSession.waitFor() }
                                     System.err.println("[DELOS stream] native session process exited with status $exitCode")
-                                    val workerError = workerFailureMessage(processSession.logFile)
+                                    val workerError = MoonlightQtWorker.failureMessage(processSession.logFile)
                                     if (workerError != null) appMessage = workerError
                                     else if (exitCode != 0) appMessage = "Moonlight streaming exited with status $exitCode. See ${processSession.logFile}."
                                     else runningAppId = null
