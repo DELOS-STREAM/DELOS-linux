@@ -24,6 +24,16 @@ val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
 }
 // Desktop twins of Android-only shell files, kept in the Android repository with the list.
 kotlin.sourceSets.main { kotlin.srcDir("../shell-desktop/src/main/kotlin") }
+// R and the text tables of the ten languages for ShellText, generated from the Android strings (as in shell-desktop).
+val generatedStrings = layout.buildDirectory.dir("generated/strings")
+val generateStrings = tasks.register<Exec>("generateStrings") {
+    inputs.dir("../app/src/main/res")
+    inputs.file("../shell-desktop/gen_strings.py")
+    outputs.dir(generatedStrings)
+    commandLine("python3", "../shell-desktop/gen_strings.py", "--res", "../app/src/main/res", "--out", generatedStrings.get().asFile.path)
+}
+kotlin.sourceSets.main { kotlin.srcDir(generateStrings.map { generatedStrings.get().dir("kotlin") }) }
+sourceSets.main { resources.srcDir(generateStrings.map { generatedStrings.get().dir("resources") }) }
 kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
 sourceSets.main { java.srcDir(syncDelosSources.map { it.destinationDir }) }
 tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
@@ -48,6 +58,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("xmlpull:xmlpull:1.1.3.1")
+    implementation("org.json:json:20250517")
     // Desktop window-manager requests only; reuse the pinned, cached JNA binding.
     implementation("net.java.dev.jna:jna-platform:5.6.0")
     testImplementation(kotlin("test-junit"))
