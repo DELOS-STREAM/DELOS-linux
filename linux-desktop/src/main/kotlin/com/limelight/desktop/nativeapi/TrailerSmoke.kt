@@ -29,10 +29,12 @@ internal object TrailerSmoke {
         val sink = CountingSink()
         val opened = AtomicReference<TrailerInfo?>()
         val failed = AtomicReference<Throwable?>()
-        val engine = TrailerEngine(url, NativeTrailerDecoder::open, object : TrailerEngine.Listener {
+        // The trailer's best variant, as the viewer starts it (TrailerQuality)
+        val variants = com.limelight.shell.trailer.TrailerVariants(url)
+        val engine = TrailerEngine({ variants.inputs(0) }, NativeTrailerDecoder::open, object : TrailerEngine.Listener {
             override fun onInfo(info: TrailerInfo) = opened.set(info)
             override fun onError(cause: Throwable) = failed.set(cause)
-        }, { 1280 to 800 }, { _, _ -> sink })
+        }, { _, _ -> sink })
         var pictures = 0
         var lit = 0
         val started = System.nanoTime()
