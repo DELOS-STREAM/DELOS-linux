@@ -33,6 +33,9 @@ import com.limelight.shell.data.IgdbImageCache
 import com.limelight.shell.data.PcRepository
 import com.limelight.shell.data.PcSetup
 import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.keyboard.FullKeyboardOverlay
+import com.limelight.shell.keyboard.TextKeyboard
+import com.limelight.shell.keyboard.TextKeyboardHost
 import com.limelight.shell.platform.BackDispatcher
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.InputDevice
@@ -101,6 +104,9 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     /** Streams the shell starts; the host sets [LinuxStreams.window] once the window exists. */
     val streams = LinuxStreams(app)
+
+    /** The Delos keyboard of the shell's text fields: a desktop has no system on-screen keyboard (Controls.kt opens Android's). */
+    val textKeyboard = TextKeyboard()
 
     /** Brings the window to the front (the shell's own request, a stream's result). */
     var toFront: () -> Unit = {}
@@ -214,6 +220,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
      */
     fun dispatchKey(event: KeyEvent, typing: Boolean): KeyEvent? {
         ControllerGlyphs.key(event)
+        // The text fields' keyboard owns the pad while it is up, as Android's system keyboard owns its window's keys
+        if (InputKinds.fromPad(event.source) && textKeyboard.onControllerKey(event)) return null
         // Any key shows the fullscreen viewer's overlay again, before a global shortcut may consume it
         shell.overviewViewerInput?.invoke()
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them
@@ -380,6 +388,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 LocalBackDispatcher provides back, LocalConfiguration provides shown.configuration,
                 androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
+                TextKeyboardHost(textKeyboard) {
                 Box {
                     CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
                         // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
@@ -387,7 +396,10 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                             ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
                         }
                     }
+                    // The text fields' keyboard, over the shell at the bottom of the window (ImeAvoidance moves the field above it)
+                    if (stream == null) FullKeyboardOverlay(app, textKeyboard.state) { textKeyboard.heightPx = it }
                     if (stream != null) com.limelight.desktop.streaming.StreamScreen(stream)
+                }
                 }
             }
         }
