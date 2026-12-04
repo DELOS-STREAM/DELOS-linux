@@ -21,6 +21,7 @@ extern "C" {
 #include <libavutil/hwcontext.h>
 #include <libavutil/hwcontext_vaapi.h>
 #include <va/va.h>
+#include <va/va_drmcommon.h>
 #include <va/va_vpp.h>
 }
 
@@ -89,7 +90,9 @@ bool process(const Ring& ring, VASurfaceID source, VASurfaceID target, const Vid
     pipeline.output_region = &region;
     pipeline.surface_color_standard = standardOf(colour.colorSpace);
     pipeline.input_color_properties.color_range = colour.fullRange ? VA_SOURCE_RANGE_FULL : VA_SOURCE_RANGE_REDUCED;
-    pipeline.output_color_standard = VAProcColorStandardSRGB;
+    // The same standard out as in: only the matrix and the range change. An sRGB output also changes the transfer curve
+    // (radeonsi turned limited luma 76 into 62 instead of 70; the import check caught it)
+    pipeline.output_color_standard = pipeline.surface_color_standard;
     pipeline.output_color_properties.color_range = VA_SOURCE_RANGE_FULL;
     VABufferID buffer = VA_INVALID_ID;
     if (vaCreateBuffer(ring.display, ring.context, VAProcPipelineParameterBufferType, sizeof(pipeline), 1, &pipeline, &buffer) != VA_STATUS_SUCCESS)
@@ -102,8 +105,11 @@ bool process(const Ring& ring, VASurfaceID source, VASurfaceID target, const Vid
     return status == VA_STATUS_SUCCESS && vaSyncSurface(ring.display, target) == VA_STATUS_SUCCESS;
 }
 
-/** The known picture of the import check: grey levels that change along both axes, so a wrong tiling reads wrong values. */
-uint8_t probeLuma(int x, int y) { return static_cast<uint8_t>(16 + (x * 5 + y * 3) % 220); }
+/**
+ * The known picture of the import check: 8x8 blocks of grey levels that change from block to block along both axes, so a wrong
+ * tiling reads wrong values; the check samples block centres, where the video engine's filtering cannot blur in a neighbour.
+ */
+uint8_t probeLuma(int x, int y) { return static_cast<uint8_t>(16 + ((x / 8) * 37 + (y / 8) * 23) % 220); }
 
 /** Fills the probe slot with the known picture, through the same video processing as the frames. */
 bool writeProbe(const Ring& ring) {
@@ -147,13 +153,20 @@ const char* createRing(Ring& ring, VADisplay display, AVBufferRef* device, int w
     ring.device = av_buffer_ref(device);
     ring.width = width;
     ring.height = height;
-    VASurfaceAttrib attribute{};
-    attribute.type = VASurfaceAttribPixelFormat;
-    attribute.flags = VA_SURFACE_ATTRIB_SETTABLE;
-    attribute.value.type = VAGenericValueTypeInteger;
-    attribute.value.value.i = VA_FOURCC_RGBX;
+    // Linear rows: GL imports a linear surface without guessing its tiling (the tiled layout read back wrong on radeonsi)
+    uint64_t linear = DRM_FORMAT_MOD_LINEAR;
+    VADRMFormatModifierList modifiers{1, &linear};
+    VASurfaceAttrib attributes[2]{};
+    attributes[0].type = VASurfaceAttribPixelFormat;
+    attributes[0].flags = VA_SURFACE_ATTRIB_SETTABLE;
+    attributes[0].value.type = VAGenericValueTypeInteger;
+    attributes[0].value.value.i = VA_FOURCC_RGBX;
+    attributes[1].type = VASurfaceAttribDRMFormatModifiers;
+    attributes[1].flags = VA_SURFACE_ATTRIB_SETTABLE;
+    attributes[1].value.type = VAGenericValueTypePointer;
+    attributes[1].value.value.p = &modifiers;
     if (ring.device == nullptr ||
-        vaCreateSurfaces(display, VA_RT_FORMAT_RGB32, width, height, ring.surfaces, kSlots + 1, &attribute, 1) != VA_STATUS_SUCCESS)
+        vaCreateSurfaces(display, VA_RT_FORMAT_RGB32, width, height, ring.surfaces, kSlots + 1, attributes, 2) != VA_STATUS_SUCCESS)
         return "the VA-API driver cannot make RGBX surfaces";
     ring.surfacesMade = true;
     if (vaCreateConfig(display, VAProfileNone, VAEntrypointVideoProc, nullptr, 0, &ring.config) != VA_STATUS_SUCCESS ||
@@ -232,7 +245,8 @@ GLuint importTexture(const AVDRMFrameDescriptor& exported, int width, int height
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
     GLuint memory = 0;
     g_gl.createMemoryObjects(1, &memory);
-    const GLint dedicated = GL_TRUE; // the surface's own layout (tiling) comes with its memory
+    // A linear surface is imported as plain rows; a tiled one takes its layout from the memory's own metadata
+    const GLint dedicated = exported.objects[0].format_modifier == DRM_FORMAT_MOD_LINEAR ? GL_FALSE : GL_TRUE;
     g_gl.memoryObjectParameteriv(memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &dedicated);
     const int fd = dup(exported.objects[0].fd); // GL owns the copy once the import succeeds
     g_gl.importMemoryFd(memory, exported.objects[0].size, GL_HANDLE_TYPE_OPAQUE_FD_EXT, fd);
@@ -280,8 +294,8 @@ bool importShowsThePicture(const Ring& ring) {
         glPixelStorei(GL_PACK_ROW_LENGTH, 0);
         for (int row = 0; row < 4 && matches; ++row) {
             for (int column = 0; column < 4 && matches; ++column) {
-                const int x = std::min(ring.width - 1, column * (ring.width - 1) / 3 + (row % 2) * 7);
-                const int y = std::min(ring.height - 1, row * (ring.height - 1) / 3 + (column % 2) * 5);
+                const int x = std::min(ring.width / 8 - 1, column * (ring.width / 8 - 1) / 3 + (row % 2)) * 8 + 4;
+                const int y = std::min(ring.height / 8 - 1, row * (ring.height / 8 - 1) / 3 + (column % 2)) * 8 + 4;
                 uint8_t pixel[4]{};
                 glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
                 // Limited-range grey to full range
