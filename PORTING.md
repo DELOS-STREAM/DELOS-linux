@@ -1,5 +1,84 @@
 # DELOS native Linux port
 
+## Native physical-output benchmark scope — 2026-12-04
+
+User clarified that KRDP is remote administration only, not a DELOS requirement,
+runtime dependency or performance target. Native CachyOS / physical KDE Wayland /
+Intel HD 630 decode / DP-1 output is the target. Product/media/pacing/GUI code,
+packages and RDP configuration are unchanged. Existing verified package source
+39ade46eb is reused; nothing pushed, published or installed.
+
+Read-only checks found the same active physical session 2 / wayland-1, one DP-1
+1920x1080@60 output and one connected KRDP client with an active PipeWire capture
+node. **DP-1 was DPMS off**, despite being enabled. This is a new confounder, not
+retrospective proof of DPMS state throughout older runs. A transient `kscreen-doctor
+--dpms on` succeeded without breaking the connection, but the first short native
+fullscreen trial returned to DPMS off within seconds. That trial was invalidated:
+5.94s wall / 3.23s after readiness, client status 143 from test cleanup; no performance
+or gameplay acceptance is inferred from it. It remains in the private evidence.
+
+Existing `kde-inhibit --power --screenSaver <benchmark-command>` then held temporary
+inhibitors only for the command's lifetime; no saved power, lock, output, service or
+RDP setting was changed. The valid short control used fullscreen native Wayland,
+DP-1 awake/unlocked at 1920x1080@60, the same Sunshine Desktop, requested 1080p60
+H264 / 20000 kbps / stereo / VAAPI / VSync/frame pacing. The RDP connection and
+capture stayed active. There was 15s settling followed by approximately 60s sampling.
+
+| Client | Seconds after readiness | Incoming | Decoded | Rendered | Pacing discards |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| delos | 76.73s | 21.67 FPS | 21.67 FPS | 21.67 FPS | 0.00% |
+| moonlight | 76.76s | 21.93 FPS | 21.93 FPS | 21.93 FPS | 0.00% |
+
+Both clients exited 0 after planned stops; DELOS API returned CANCELLED without
+failures. DPMS/lock/output and remote-capture conditions were sampled every five
+seconds. The earlier approximately 10-FPS symptom is not a fixed DELOS or RDP
+throughput ceiling. Awake output is an important comparison prerequisite. Since
+fullscreen and temporary inhibition also differ from the prior windowed runs,
+this is not a single-variable proof of DPMS causality. Source desktop motion was
+uncontrolled and delivered approximately 22 FPS, so this is not 60-FPS gameplay
+acceptance, an RDP optimization, or a native disconnected validation pass.
+
+Private evidence `/tmp/delos-native-physical-20261204`; valid control summary
+`awake-connected-inhibited-control/summary.json`, invalid sleep-transition trial
+`awake-connected-control`. Read-only DPMS observation uses `kscreen-doctor --dpms
+show`, not compositor enabled-output state alone. Screensaver was unlocked. Native
+worker logs confirm Wayland fullscreen state; no direct-scanout or panel observation
+is inferred from SDL/compositor facts.
+
+### Unattended disconnected comparison prepared and armed
+
+Transient unit `delos-native-disconnect-gate-20261204.service` waits up to 20 minutes
+for natural RDP disconnection, zero established server-port-3389 clients, inactive
+KRDP PipeWire capture and no other stream. It never closes a connection, stops or
+reconfigures the server, changes firewall/network settings, or changes saved power
+settings. Happy stays independent. The RDP server remains available for immediate
+reconnection. The unit has a hard 2000s lifetime ceiling including measurement.
+
+After a stable idle interval it runs existing DELOS then installed Moonlight, each
+with 15s settling and 300s measurement, fullscreen on awake/unlocked DP-1 at 1080p60.
+Command-scoped KDE inhibition releases on exit. Guards check client/capture and
+physical display state every five seconds; reconnection, active capture, lock,
+sleep or output/mode change invalidates and stops the trial. Native mapping is
+checked with a temporary read-only KWin inventory script (fullscreen, unminimized,
+DP-1, 1920x1080); it is unloaded afterwards. This still is not panel/gameplay proof.
+
+Runner `/tmp/delos-native-physical-runner.py`, gate
+`/tmp/delos-native-disconnect-gate.py`, summarizer
+`/tmp/summarize-delos-native-physical.py`. Current outcome is **waiting, not run**:
+an established RDP client and active capture remain. Monitor
+`/tmp/delos-native-physical-20261204/disconnected/gate-status.json`; completed
+measurements will write `disconnected/summary.json`. No disconnected result or
+native gameplay acceptance is claimed. If the gate expires, record that outcome;
+do not force remote-access loss to manufacture a native result. A future run may
+also require an unlocked physical session; the runner never unlocks it.
+
+Next action: maintainer may close the Windows RDP client for approximately twelve
+minutes while keeping Happy available, then request results; reconnecting is always
+allowed and aborts/invalidates measurement. Record the actual disconnected condition,
+DPMS/mapping and native incoming/decoded/rendered rates separately from all connected
+controls. Full physical gameplay, moving-scene, audio/controller and TV/Deck acceptance
+remain pending. No DELOS tuning for RDP was performed.
+
 ## Backend process ownership fix — 2026-12-04
 
 Local backend/phase1-interface, based on 560ed8133; no push, publication or install

@@ -5,6 +5,27 @@ CachyOS KDE Wayland machine. Refresh environment facts from
 [TESTING.md](../../TESTING.md); do not assume old driver/package versions persist.
 General runner/client instructions: [BENCHMARKS.md](BENCHMARKS.md).
 
+## Native target and remote administration
+
+Performance target: native CachyOS, the physical KDE Wayland session, Intel HD 630
+hardware decoding and physical display output. KRDP is an optional administration
+method; it is not a DELOS dependency or optimization target. Installed Moonlight
+is a comparison client only. Do not alter media/pacing behavior to accommodate RDP.
+
+Keep connected-RDP diagnostics, unattended native output with RDP/capture absent,
+and physically observed gameplay acceptance separate. Log actual connector, mode,
+DPMS on/off and lock state; an enabled output does not prove an awake display.
+For unattended trials an existing command-scoped KDE inhibitor may keep the
+physical output awake, releasing on exit without saved power-policy changes.
+Record that condition identically for both clients. Do not stop/reconfigure KRDP
+or disconnect an active administrator to obtain a clean sample. A gated job may
+wait for a natural disconnect and invalidate its result if the client returns.
+
+Latest controls, invalid trials, unattended gate/status and limits:
+[physical-output evidence](../../PORTING.md#native-physical-output-benchmark-scope--2026-12-04).
+The source scene must still be controlled for performance attribution; compositor
+mapping and decoder counters do not replace physical gameplay/input acceptance.
+
 ## Keep the comparison controlled
 
 | Path | Purpose | Required identity |

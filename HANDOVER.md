@@ -1,3 +1,29 @@
+# Physical-output benchmark clarification — 2026-12-04
+
+KRDP is administration only; DELOS targets native CachyOS/KDE Wayland, HD 630
+hardware decoding and physical output. No RDP-specific product changes. Existing
+package 39ade46eb reused; GUI/protected worker/source/configuration unchanged.
+
+Found DP-1 enabled but DPMS off. An uninhibited awake trial slept again and was
+invalidated. With command-scoped KDE inhibition, the short fullscreen awake-output
+control rendered all received frames: DELOS 21.67 FPS and Moonlight 21.93 FPS,
+zero pacing discards, while KRDP remained connected. These are connected controls,
+not native disconnected or 60-FPS gameplay acceptance. Source motion uncontrolled.
+
+`delos-native-disconnect-gate-20261204.service` is armed for a natural disconnect;
+it leaves KRDP available and does not disconnect the user. It waits up to 20min,
+then runs two 5min native-output trials only with zero RDP clients/inactive capture,
+awake unlocked DP-1 and no other stream. Reconnection invalidates/stops the trial.
+Overall ceiling 2000s. Status/evidence: newest
+[PORTING entry](PORTING.md#native-physical-output-benchmark-scope--2026-12-04),
+`/tmp/delos-native-physical-20261204/disconnected/gate-status.json`.
+
+Current disconnected outcome: waiting, not passed. Next action: user may close the
+Windows RDP client for ~12min while keeping Happy connected, then inspect results.
+If the gate expires, re-arm deliberately; never stop/configure KRDP to force a
+result. Keep this separate from the fixed lifetime defect and unresolved physical
+visibility/gameplay acceptance. No push, publish or install authorized.
+
 # Backend lifetime fix verified locally — 2026-12-04
 
 Implementation/package source `39ade46eb`, backend/phase1-interface. No push,

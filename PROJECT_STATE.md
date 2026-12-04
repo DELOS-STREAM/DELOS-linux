@@ -3,6 +3,16 @@
 Updated 2026-12-04 for local backend process ownership; Preview 32 is the rollback release. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
+## Native physical-output target
+
+KRDP is remote administration only, not a DELOS requirement/dependency. Target:
+native CachyOS / physical KDE Wayland / HD 630 hardware decode / physical output.
+Connected diagnostics, unattended disconnected output and physical gameplay
+acceptance are separate. A sleeping DP-1 was found; awake fullscreen connected
+controls now render all received frames, without product changes. Disconnected
+comparison is gated and currently pending user disconnect, not validated. Current
+measurements, gate status and limits belong in the newest PORTING entry/HANDOVER.
+
 ## Backend Phase 2 — local experimental implementation
 
 Current local work fixes confirmed BACKEND-R6: cached launch-thread retirement
