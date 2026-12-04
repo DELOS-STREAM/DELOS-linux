@@ -38,6 +38,7 @@ import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The in-process engine's stream on Linux: its single end, and its video path from decoder to the window's drawing. */
@@ -89,6 +90,27 @@ class NativeStreamLinuxTest {
             EventQueue.invokeAndWait { input.menuChanged(true) }
             assertEquals(1, releases.get())
             EventQueue.invokeAndWait { input.menuChanged(false) }
+            assertEquals(1, releases.get())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** A window in the background lets go of what the PC holds and its pads stop driving the PC until it has the focus again. */
+    @Test fun anUnfocusedWindowsPadsRestUntilItHasTheFocusAgain() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-focus").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) {}
+            val releases = AtomicInteger()
+            val input = StreamInput(stream) { releases.incrementAndGet() }
+            assertFalse(input.padsHeld)
+            EventQueue.invokeAndWait { input.focusChanged(false) }
+            assertTrue(input.padsHeld)
+            assertEquals(1, releases.get())
+            EventQueue.invokeAndWait { input.focusChanged(true) }
+            assertFalse(input.padsHeld)
             assertEquals(1, releases.get())
         } finally {
             root.deleteRecursively()

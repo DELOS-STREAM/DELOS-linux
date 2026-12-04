@@ -337,7 +337,7 @@ internal class NativeStream(
 
     /** The stream's window lost or gained the focus (DelosStreamActivity.handleFocusChange). UI thread. */
     fun handleFocusChange(hasFocus: Boolean): Boolean {
-        if (!hasFocus) input.focusLost()
+        input.focusChanged(hasFocus)
         return clipboardSync.handleFocusChange(hasFocus)
     }
 

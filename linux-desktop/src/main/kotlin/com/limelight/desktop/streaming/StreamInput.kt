@@ -98,8 +98,20 @@ internal class StreamInput(
         mouseEmulating.clear()
     }
 
-    /** The window lost the focus: every key and button the PC holds is let go (the stream keeps running). */
-    fun focusLost() {
+    /** The window has the focus: like Android's, an unfocused window's pads do not drive the PC. */
+    private var windowFocused = true
+
+    /**
+     * The window lost or gained the focus. Lost: every key and button the PC holds is let go and the pads go to rest (the stream keeps
+     * running); gained: the pads drive the PC again.
+     */
+    fun focusChanged(hasFocus: Boolean) {
+        windowFocused = hasFocus
+        if (!hasFocus) focusLost()
+        syncPad()
+    }
+
+    private fun focusLost() {
         releaseAll()
         combos.reset()
     }
@@ -120,11 +132,13 @@ internal class StreamInput(
         if (menuButtons.reset()) syncPad()
     }
 
-    /** The pad's state for SDL's forwarding: at rest while the menu owns it or input is blocked, Guide as PadMenuButtons decided. */
+    /** The pads are at rest for the PC: the menu owns them, input is blocked or the window is in the background (m4). */
+    internal val padsHeld: Boolean get() = blocked || !windowFocused || stream.menu?.isOpen == true
+
+    /** The pad's state for SDL's forwarding: at rest while [padsHeld], Guide as PadMenuButtons decided. */
     fun syncPad() {
         if (!forwarding) return
-        SdlController.setStreamInput(held = blocked || stream.menu?.isOpen == true, guide = menuButtons.guideDown,
-            guideInstance = menuButtons.guidePad)
+        SdlController.setStreamInput(held = padsHeld, guide = menuButtons.guideDown, guideInstance = menuButtons.guidePad)
     }
 
     private fun openMenu() {
