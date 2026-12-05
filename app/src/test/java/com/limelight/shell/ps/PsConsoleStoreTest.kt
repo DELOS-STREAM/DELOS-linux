@@ -55,6 +55,45 @@ class PsConsoleStoreTest {
         assertTrue(PsConsoleStore(context).consoles.value.isEmpty())
     }
 
+    @Test fun undoRestoresTheRegistrationInItsOriginalPositionAfterReopeningTheStore() {
+        val store = PsConsoleStore(context)
+        store.add("First", "192.0.2.1", console(0x10))
+        store.add("Den", "192.0.2.2", console(0x20, nickname = null))
+        store.add("Last", "192.0.2.3", console(0x30))
+        val before = store.consoles.value
+        val undo = requireNotNull(store.remove(before[1].id))
+        assertEquals(listOf("First", "Last"), PsConsoleStore(context).consoles.value.map { it.name })
+
+        undo()
+
+        val after = PsConsoleStore(context).consoles.value
+        assertEquals(before.map { it.id }, after.map { it.id })
+        val expected = before[1]
+        val restored = after[1]
+        assertEquals(expected.name, restored.name)
+        assertEquals(expected.address, restored.address)
+        assertEquals(expected.console.target, restored.console.target)
+        assertEquals(expected.console.nickname, restored.console.nickname)
+        assertEquals(expected.console.keyType, restored.console.keyType)
+        assertArrayEquals(expected.console.registKey, restored.console.registKey)
+        assertArrayEquals(expected.console.morning, restored.console.morning)
+        assertArrayEquals(expected.console.mac, restored.console.mac)
+    }
+
+    @Test fun undoDoesNotReplaceANewerPairingOfTheSameConsole() {
+        val store = PsConsoleStore(context)
+        store.add("Original", "192.0.2.1", console(0x20))
+        val undo = requireNotNull(store.remove(store.consoles.value.single().id))
+        val newer = console(0x20).copy(registKey = byteArrayOf(9))
+        store.add("New pairing", "192.0.2.2", newer)
+
+        undo()
+
+        val saved = PsConsoleStore(context).consoles.value.single()
+        assertEquals("New pairing", saved.name)
+        assertArrayEquals(newer.registKey, saved.console.registKey)
+    }
+
     @Test fun theAccountIdIsRememberedAndADebugBenchPairingIsPickedUp() {
         val store = PsConsoleStore(context)
         assertNull(store.accountId)

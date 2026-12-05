@@ -34,7 +34,7 @@ internal fun psDustSprite(size: Int, bytes: ByteArray): PsDustSprite = PsDustSpr
  *   canvas's scale, one texel to a device px; filtered, it moves smoothly between pixels as the anti-aliased shape does;
  * - a sprite is its bitmap with the sampling drawImageRect used.
  */
-internal class PsDustRenderer(private val glintWidth: Float) {
+internal class PsDustRenderer(private val glintWidth: Float, @Suppress("UNUSED_PARAMETER") pxPerPicture: Float) {
     /** The point discs by diameter, the glint bars by length (both in 1/16 device px), for [scale]. */
     private val discs = HashMap<Int, Quads>()
     private val bars = HashMap<Int, Quads>()

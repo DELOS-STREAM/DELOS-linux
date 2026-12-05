@@ -48,6 +48,7 @@ import com.limelight.ps.PsHost
 import com.limelight.ps.PsRegistrationClient
 import com.limelight.shell.ContextMenu
 import com.limelight.shell.LocalShell
+import com.limelight.shell.ToastAction
 import com.limelight.shell.MenuItem
 import com.limelight.shell.Screen
 import com.limelight.shell.ui.CenterColumn
@@ -147,8 +148,10 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
                         MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
-                            store.remove(c.id)
-                            shell.showToast(res.getString(R.string.ps_console_removed, c.name), Symbols.CHECK_CIRCLE)
+                            store.remove(c.id)?.let { undo ->
+                                shell.showToast(res.getString(R.string.ps_console_removed, c.name), Symbols.CHECK_CIRCLE,
+                                    ToastAction(res.getString(R.string.profile_undo), undo))
+                            }
                         },
                     )),
                 )
