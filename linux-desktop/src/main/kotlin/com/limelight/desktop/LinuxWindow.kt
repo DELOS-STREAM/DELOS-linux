@@ -146,6 +146,9 @@ fun runLinuxShell(args: Array<String>) {
     // has no "Open in full screen" row
     val forcedFullscreen = WindowChrome.forcedFullscreen()
     com.limelight.shell.settings.DesktopWindow.fullscreenChoice = !forcedFullscreen
+    // The stream window fills a fitted picture's bars with Ambient mode on both routes (AmbientPass): Settings → Appearance and the
+    // menu's More → Visuals offer it, as Android 7.0 and later do
+    com.limelight.shell.settings.DesktopDecoders.ambientFill = true
     // Lines from later starts, kept until the shell exists (on the window's thread)
     var linkTarget: LinuxShell? = null
     val waitingLinks = ArrayList<String>()

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.binding.video.AmbientSettings
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.PresentedVideoFrame
@@ -191,17 +192,19 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                 }
             }
         }) {
-        if (!hdr) StreamFrames(renderer, mode, Modifier.fillMaxSize())
+        if (!hdr) StreamFrames(renderer, mode, { stream.ambient }, Modifier.fillMaxSize())
     }
 }
 
 /**
  * The decoded frames: each new frame invalidates only this layer's drawing and is drawn as soon as the window can, the newest one
  * winning ([FfmpegVideoRenderer.publish]); [WindowFramePacer] keeps the window from waiting for vsync meanwhile, so that is at once.
- * [mode] is the video scale mode.
+ * [mode] is the video scale mode; [ambient] is Ambient mode as the stream has it now (read while drawing, so a change redraws), whose
+ * fill the bars of a fitted picture show ([FfmpegVideoRenderer.drawAmbient]).
  */
 @Composable
-internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, modifier: Modifier = Modifier) {
+internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, ambient: () -> AmbientSettings,
+                          modifier: Modifier = Modifier) {
     val frame = renderer.frame.collectAsState()
     val arrival = renderer.arrival.progress.collectAsState()
     val copy = renderer.copyRequested.collectAsState()
@@ -215,6 +218,7 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
             renderer.logRenderCounters()
             renderer.releaseGpuImages()
             renderer.arrival.release()
+            renderer.ambient.release()
             renderer.detachComposeSurface()
         }
     }
@@ -222,23 +226,31 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
         frame.value // a new frame redraws this layer
         arrival.value // and so does each step of the launch arrival
         copy.value // and a screenshot's copy, which a still picture would otherwise never get
+        val settings = ambient() // and a change of Ambient mode
         val current = renderer.frame.value ?: return@drawBehind // the newest one, even if the state has not caught up with it yet
         // The window draws the stream now: from here its frames are paced for it
         pacer.attach()
-        drawFrame(renderer, current, mode)
+        drawFrame(renderer, current, mode, settings)
     })
 }
 
-/** Draws [frame] where the picture belongs (the video scale mode): a GPU slot as it is, CPU planes with their colour made on the GPU. */
+/**
+ * Draws [frame] where the picture belongs (the video scale mode): a GPU slot as it is, CPU planes with their colour made on the GPU;
+ * the bars around it get Ambient mode's fill as [ambient] asks.
+ */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
-    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode,
+    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode, ambient: AmbientSettings,
 ) {
     val drawStart = System.nanoTime()
     val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
+    val destination = Rect.makeXYWH(area.left, area.top, area.width, area.height)
     renderer.beginComposeDraw(frame)
     try {
         var drawn = false
-        drawIntoCanvas { drawn = renderer.drawFrame(it.nativeCanvas, frame, Rect.makeXYWH(area.left, area.top, area.width, area.height)) }
+        drawIntoCanvas {
+            renderer.drawAmbient(it.nativeCanvas, frame, ambient, size.width, size.height, destination)
+            drawn = renderer.drawFrame(it.nativeCanvas, frame, destination)
+        }
         if (drawn) renderer.recordComposeDraw(frame, drawStart)
     } finally {
         renderer.endComposeDraw(frame)
