@@ -40,8 +40,9 @@ import kotlin.math.roundToInt
  * - Blur (AmbientRenderer.kt:252-260): the whole picture copied at [AmbientGeometry.blurCopySize], a Gaussian of standard deviation
  *   `blur × scale / 12` copy pixels, drawn with `saturate(1.15)` and the opacity.
  * - Glow (AmbientRenderer.kt:217-234, 262-275): the whole picture at [AmbientGeometry.glowCopySize], read back; its edge bands
- *   ([AmbientGeometry.bandProfiles]) step [AmbientGlow]; the light field at 1/4 of the screen ([GLOW], Android's glow shader) is
- *   blurred (0.35 × the blur value) and drawn with the opacity. A copy that equals the last one is no new frame: nothing moves.
+ *   ([AmbientGeometry.bandProfiles]) step [AmbientGlow] ([AmbientGlowFrames]); the light field at 1/4 of the screen (Android's glow
+ *   shader in SkSL) is blurred (0.35 × the blur value) and drawn with the opacity. A copy that equals the last one is no new frame:
+ *   nothing moves.
  *
  * Android's two-pass blur shader (AmbientRenderer.kt:542) is Skia's Gaussian here: the same standard deviation and clamped edges;
  * Android cuts its kernel at 64 texels, which only an 8K screen's largest blur would reach.
