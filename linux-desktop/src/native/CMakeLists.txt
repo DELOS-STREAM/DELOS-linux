@@ -38,18 +38,72 @@ set_target_properties(delos-sdl-controller PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
+# PyroWave (Vibepollo's GPU wavelet codec): the vendored codec and Granite, the same sources and defines as Android's
+# app/src/main/jni/pyrowave/Android.mk. Granite loads Vulkan at run time (volk), so no library here links a Vulkan loader.
+set(PYROWAVE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/pyrowave")
+set(PYROWAVE_DIR "${PYROWAVE_SOURCE}/pyrowave")
+add_library(delos-pyrowave STATIC
+    "${PYROWAVE_SOURCE}/pyrowave/pyrowave_c.cpp" "${PYROWAVE_SOURCE}/pyrowave/pyrowave_common.cpp" "${PYROWAVE_SOURCE}/pyrowave/pyrowave_decoder.cpp" "${PYROWAVE_SOURCE}/pyrowave/pyrowave_encoder.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/video/scaler.cpp" "${PYROWAVE_SOURCE}/volk_platform.c"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/math/aabb.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/math/frustum.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/math/interpolation.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/math/math.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/math/muglm/muglm.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/math/transforms.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/util/aligned_alloc.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/arena_allocator.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/cli_parser.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/util/dynamic_library.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/environment.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/logging.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/util/message_queue.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/slab_allocator.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/string_helpers.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/util/thread_id.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/thread_name.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/thread_priority.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/util/timeline_trace_file.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/util/timer.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/breadcrumbs.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/buffer.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/buffer_pool.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/command_buffer.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/command_pool.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/context.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/cookie.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/descriptor_set.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/device.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/event_manager.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/fence.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/fence_manager.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/image.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/indirect_layout.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/memory_allocator.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/pipeline_cache.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/pipeline_event.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/query_pool.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/render_pass.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/renderdoc_capture.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/rtas.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/sampler.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/semaphore.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/semaphore_manager.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/shader.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/texture/texture_format.cpp" "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/wsi.cpp"
+    "${PYROWAVE_SOURCE}/pyrowave/Granite/vulkan/wsi_pacer.cpp")
+target_compile_features(delos-pyrowave PRIVATE cxx_std_14)
+target_include_directories(delos-pyrowave PUBLIC
+    "${PYROWAVE_SOURCE}"
+    "${PYROWAVE_DIR}"
+    "${PYROWAVE_DIR}/Granite/third_party/khronos/vulkan-headers/include"
+    PRIVATE
+    "${PYROWAVE_DIR}/shaders"
+    "${PYROWAVE_DIR}/Granite/video"
+    "${PYROWAVE_DIR}/Granite/vulkan"
+    "${PYROWAVE_DIR}/Granite/util"
+    "${PYROWAVE_DIR}/Granite/math"
+    "${PYROWAVE_DIR}/Granite/application/global"
+    "${PYROWAVE_DIR}/Granite/third_party/volk"
+    "${PYROWAVE_DIR}/Granite/third_party/renderdoc")
+target_compile_definitions(delos-pyrowave PRIVATE GRANITE_SHIPPING GRANITE_RENDERDOC_CAPTURE PYROWAVE_PRECISION=1)
+target_compile_options(delos-pyrowave PRIVATE -O2 -Wno-unused-parameter -Wno-unused-variable)
+# Granite's math needs SSE3 on x86 (PyroWave's own CMakeLists.txt sets it too); every x86-64 CPU that runs Vulkan 1.3 has it
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)")
+    target_compile_options(delos-pyrowave PRIVATE -msse3)
+endif()
+set_target_properties(delos-pyrowave PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+find_package(Threads REQUIRED)
+target_link_libraries(delos-pyrowave PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+set(PYROWAVE_RENDERER_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/pyrowave-renderer")
+
 # ps_opus.c: the Opus decoder and microphone encoder of a PlayStation stream (com.limelight.ps.PsOpus, PsOpusEncoder), as on Android
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
-    video_gl_frames.cpp va_surface_export.cpp hdr_presenter_bridge.cpp
+    video_gl_frames.cpp va_surface_export.cpp hdr_presenter_bridge.cpp pyrowave_video.cpp "${PYROWAVE_RENDERER_SOURCE}/pyrowaveframing.cpp"
     "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c" "${MOONBRIDGE_SOURCE}/ps_opus.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
 target_compile_definitions(delos-core-bridge PRIVATE DELOS_LINUX_NATIVE HAS_SOCKLEN_T)
 target_include_directories(delos-core-bridge PRIVATE
     ${JNI_INCLUDE_DIRS}
     "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PYROWAVE_RENDERER_SOURCE}"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/src"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/enet/include")
-target_link_libraries(delos-core-bridge PRIVATE "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL PkgConfig::GLX
+target_link_libraries(delos-core-bridge PRIVATE delos-pyrowave "${MOONLIGHT_COMMON_C_LIBRARY}" PkgConfig::FFMPEG PkgConfig::OPUS PkgConfig::PULSE PkgConfig::SDL2 PkgConfig::EGL PkgConfig::GLX
     ${CMAKE_DL_LIBS})
 target_link_options(delos-core-bridge PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-core-bridge PROPERTIES
@@ -118,3 +172,4 @@ if(DELOS_HDR)
     target_link_libraries(delos-hdr-smoke PRIVATE delos-hdr PkgConfig::FFMPEG_HDR)
     set_target_properties(delos-hdr-smoke PROPERTIES BUILD_RPATH "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
 endif()
+

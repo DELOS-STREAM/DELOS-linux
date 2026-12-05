@@ -113,7 +113,8 @@ object NativeMoonlightCore {
     /**
      * Runs a local Annex-B [annexB] clip of [width]x[height] through the stream's own video path into [renderer] at [fps] frames per
      * second, as a connection delivers it (no host), with the hardware decoder when [preferHardware] and the machine has one.
-     * Blocks until the clip ends; returns the decode units submitted.
+     * Blocks until the clip ends; returns the decode units submitted. For a PyroWave [codec] the clip is a synthetic frame from the
+     * vendored encoder instead, sent [annexB]'s length times.
      */
     fun pipelineSmoke(listener: NativeConnectionListener, renderer: NativeStreamRenderer, codec: Int, annexB: ByteArray,
                       width: Int, height: Int, fps: Int, preferHardware: Boolean = true): Int {
@@ -123,6 +124,17 @@ object NativeMoonlightCore {
         return result
     }
 
+    /**
+     * PyroWave's native check (pyrowave_video.h): a synthetic [width]x[height] picture through the vendored encoder, the stream's framing,
+     * the Vulkan decode and colour conversion, read back and compared, then the CPU path. "PASS …", "FAIL …", or "SKIP …" without a
+     * Vulkan device that decodes PyroWave.
+     */
+    fun pyroWaveSmoke(width: Int, height: Int, chroma444: Boolean): String {
+        check(load()) { "The DELOS Moonlight native bridge could not be loaded" }
+        return checkNotNull(nativePyroWaveSmoke(width, height, chroma444))
+    }
+
+    private external fun nativePyroWaveSmoke(width: Int, height: Int, chroma444: Boolean): String?
     private external fun nativeStageName(stage: Int): String?
     private external fun nativeClockMillis(): Long
     private external fun nativeCanDecode(format: Int): Boolean

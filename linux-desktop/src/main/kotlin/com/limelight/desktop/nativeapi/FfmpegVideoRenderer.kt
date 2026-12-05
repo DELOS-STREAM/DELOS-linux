@@ -211,8 +211,10 @@ class FfmpegVideoRenderer(
     @Synchronized
     override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
         check(!cleanupRequested) { "Video renderer has already been cleaned up" }
-        require(format and (MoonBridge.VIDEO_FORMAT_MASK_H264 or MoonBridge.VIDEO_FORMAT_MASK_H265 or MoonBridge.VIDEO_FORMAT_MASK_AV1) != 0) {
-            "Linux FFmpeg renderer supports H.264, HEVC and AV1"
+        // PyroWave's frames come here when the window's GL cannot read its Vulkan images (pyrowave_video.h): 4:2:0 planes as well
+        require(format and (MoonBridge.VIDEO_FORMAT_MASK_H264 or MoonBridge.VIDEO_FORMAT_MASK_H265 or MoonBridge.VIDEO_FORMAT_MASK_AV1 or
+                MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE) != 0) {
+            "Linux renderer supports H.264, HEVC, AV1 and PyroWave"
         }
         require(width > 0 && height > 0 && frameRate > 0)
         streamWidth = width

@@ -62,6 +62,16 @@ as a blurred hero fallback. Focus colors follow the selected official DELOS
 palette. Real graphical comparison at 1080p, television distances, ultrawide
 windows and Steam Deck sizes remains necessary.
 
+PyroWave decodes on the computer's own Vulkan device (`linux-desktop/src/native/pyrowave_video.cpp`, Android's
+feature probe, decoder set-up, framing and `planar_csc` shader) and hands RGBA8 images to the window's GL without a copy
+(OPAQUE_FD memory, `GL_EXT_memory_object_fd`, the same import check as VA-API frames), or 4:2:0 planes to the CPU path
+where the GL cannot read them. Not ported yet:
+
+- PyroWave HDR10 (the 10-bit formats are not requested). The decoder only borrows a Vulkan 1.3 device, so the HDR route
+  can hand it the HDR presenter's device (libplacebo) and present its R16 planes there instead of exporting to GL.
+- PyroWave's upscaler (SGSR 1/2, Sharpen only); its settings rows are hidden on Linux (`platformUnportedKeys`).
+- Android's launch-arrival transition inside the PyroWave renderer.
+
 ## Validation
 
 The desktop test suite covers host selection, library activation, input focus,

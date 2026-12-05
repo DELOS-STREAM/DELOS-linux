@@ -313,10 +313,41 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /**
+     * The same measurement for a PyroWave stream (pyrowave_video.h): a synthetic frame from the vendored encoder at 90 fps through the
+     * native callbacks, the Vulkan decode and the window's draw, once as GPU slots the window's GL reads and once through the CPU planes.
+     * Skipped without a Vulkan device that decodes PyroWave.
+     */
+    @Test fun pyroWaveFramesAreDrawnAsTheyArrive() {
+        linux()
+        org.junit.Assume.assumeTrue(NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE))
+        val gl = NativeVideoFrames.makeOffscreenGlCurrent()
+        val context = if (gl) DirectContext.makeGL() else null
+        try {
+            for (gpuFrames in listOf(true, false)) {
+                NativeVideoFrames.setAllowed(gpuFrames)
+                // For PyroWave the clip's length is the number of frames (NativeMoonlightCore.pipelineSmoke)
+                val run = drawPipeline(ByteArray(FRAMES), context, hardware = true, codec = MoonBridge.VIDEO_FORMAT_PYROWAVE)
+                println(run.line)
+                assertEquals(FRAMES, run.submitted)
+                assertTrue(run.delivered >= FRAMES - 4, "every decoded frame becomes drawable: ${run.line}")
+                assertTrue(run.drawn >= run.delivered * 9 / 10, "nearly every frame is drawn: ${run.line}")
+                assertTrue(run.waitP95Ms < 2 * 1000f / FPS, "a frame waits about one refresh at most: ${run.line}")
+                if (gpuFrames && gl) assertTrue(run.gpuFrames >= FRAMES - 4, "the window's GL reads PyroWave's images: ${run.line}")
+                if (!gpuFrames) assertEquals(0L, run.gpuFrames, "DELOS_VIDEO_GPU_FRAMES=0 keeps every frame on the CPU path")
+            }
+        } finally {
+            NativeVideoFrames.setAllowed(true)
+            context?.close()
+            if (gl) NativeVideoFrames.releaseOffscreenGl()
+        }
+    }
+
     private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val gpuFrames: Long, val waitP95Ms: Float, val line: String)
 
     /** The clip through the video path into a scene drawn as the window paces the stream, on [context]'s GPU when there is one (else Skia's CPU raster). */
-    private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean): PipelineRun {
+    private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean,
+                             codec: Int = NativeMoonlightConnection.VIDEO_FORMAT_H264): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
         renderer.gpuContext = { context }
         val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
@@ -335,8 +366,7 @@ class NativeStreamLinuxTest {
         cpu.sample()
         val feeder = thread(name = "pipeline smoke") {
             try {
-                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, NativeMoonlightConnection.VIDEO_FORMAT_H264,
-                    clip, WIDTH, HEIGHT, FPS, hardware)
+                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, codec, clip, WIDTH, HEIGHT, FPS, hardware)
             } finally {
                 done.set(true)
             }
@@ -359,6 +389,8 @@ class NativeStreamLinuxTest {
         val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
         val counters = renderer.renderCounters()
         scene.close()
+        // The GPU slots' images belong to [context]: closed now, before the context, not later by Skia's cleaner after it has gone
+        renderer.releaseGpuImages()
         val line = String.format(Locale.US,
             "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
             if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", WIDTH, HEIGHT, FPS,

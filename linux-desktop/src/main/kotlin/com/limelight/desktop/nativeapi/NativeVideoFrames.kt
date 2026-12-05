@@ -29,6 +29,13 @@ internal object NativeVideoFrames {
 
     fun releaseOffscreenGl() = nativeReleaseOffscreenGl()
 
+    /**
+     * With an offscreen GL current ([makeOffscreenGlCurrent]): whether this GL reads PyroWave's Vulkan images, through the same import
+     * check as a stream's. Above 0 when it does, -1 when it cannot, -2 when no PyroWave decoder opens here.
+     */
+    fun pyroWaveImportSmoke(width: Int, height: Int): Int = nativePyroWaveImportSmoke(width, height)
+
+    private external fun nativePyroWaveImportSmoke(width: Int, height: Int): Int
     private external fun nativeImportSlot(generation: Long, slot: Int): Int
     private external fun nativeWaitSlot(generation: Long, slot: Int)
     private external fun nativeDisable(reason: String)

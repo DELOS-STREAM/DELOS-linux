@@ -5,6 +5,7 @@
 #include "linux_audio_renderer.h"
 #include "egl_dma_buf_renderer.h"
 #include "hdr_presenter_bridge.h"
+#include "pyrowave_video.h"
 #include "sdl_video_renderer.h"
 #include "video_gl_frames.h"
 #include <SDL.h>
@@ -85,6 +86,11 @@ std::mutex g_audio_renderer_mutex;
 std::atomic<uint64_t> g_audio_queue_drops{0};
 FfmpegVideoSurface g_video_surface{};
 int g_video_format = 0;
+// A PyroWave stream's frames (pyrowave_video.h): decoded, and of those how many went to the window's GL as GPU slots
+std::atomic<uint64_t> g_pyrowave_decoded{0};
+std::atomic<uint64_t> g_pyrowave_gpu_frames{0};
+int g_pyrowave_cpu_slot = 0;
+std::string g_pyrowave_status;
 int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
@@ -128,6 +134,8 @@ void logVideoCounters(const char* reason) {
     // Callers hold g_video_decoder_mutex, serializing this snapshot with the
     // decoder and its teardown without recursively locking the same mutex.
     if (g_video_decoder != nullptr) stats = g_video_decoder->diagnostics();
+    stats.framesDecoded += g_pyrowave_decoded.load();
+    stats.directFramesSubmitted += g_pyrowave_gpu_frames.load();
     const double intervalSeconds = std::max(0.001, static_cast<double>(intervalMs) / 1000.0);
     const uint64_t decodedDelta = stats.framesDecoded >= g_previous_decoded_frames ? stats.framesDecoded - g_previous_decoded_frames : stats.framesDecoded;
     const uint64_t delivered = g_video_frames_delivered.load();
@@ -426,8 +434,8 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
 }
 
 void reportDecoderStatusIfChanged() {
-    if (g_video_decoder == nullptr || g_video_decoder_status == nullptr || g_renderer == nullptr) return;
-    const std::string& current = g_video_decoder->backendName();
+    if ((g_video_decoder == nullptr && g_pyrowave_status.empty()) || g_video_decoder_status == nullptr || g_renderer == nullptr) return;
+    const std::string& current = g_video_decoder != nullptr ? g_video_decoder->backendName() : g_pyrowave_status;
     if (current == g_last_reported_decoder_status) return;
     g_last_reported_decoder_status = current;
     JNIEnv* env = callbackEnv();
@@ -438,12 +446,128 @@ void reportDecoderStatusIfChanged() {
     finishCallback(env);
 }
 
+/**
+ * A PyroWave stream (Android: MediaCodecDecoderRenderer.setup creating PyroWaveRenderer): the Vulkan decoder of pyrowave_video.h. The
+ * CPU slots [setupVideoSurface] made stay for the frames the window's GL cannot read. Its colour is what DelosLinuxStartConnection asks
+ * the host for (BT.709, limited range), as Android passes its requested range and colour space. 8-bit only: DELOS for Linux does not
+ * request PyroWave HDR10.
+ */
+int setupPyroWave(int format, int width, int height, int rate) {
+    if ((format & VIDEO_FORMAT_MASK_10BIT) != 0 ||
+        !DelosPyroWave::open(width, height, (format & VIDEO_FORMAT_MASK_YUV444) != 0, COLORSPACE_REC_709, false)) {
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] PyroWave decoder initialization failed: format=0x%x size=%dx%d\n",
+                     logTimestampMs(), g_session_id.c_str(), format, width, height);
+        return -1;
+    }
+    g_pyrowave_cpu_slot = 0;
+    g_pyrowave_status = DelosPyroWave::description();
+    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] PyroWave decoder initialized: format=0x%x size=%dx%d fps=%d %s\n",
+                 logTimestampMs(), g_session_id.c_str(), format, width, height, rate, g_pyrowave_status.c_str());
+    reportDecoderStatusIfChanged();
+    return 0;
+}
+
+/**
+ * One PyroWave frame (Android: PyroWave_SubmitDecodeUnit): one buffer per RTP packet, lost packets zero-filled and typed
+ * BUFFER_TYPE_LOST, record starts BUFFER_TYPE_RECORD_START. It goes to the window's GL as a GPU slot while the window can read
+ * them, else through the CPU slots. Every frame is independent: a host keyframe is never asked for. Caller holds g_video_decoder_mutex.
+ */
+int submitPyroWave(PDECODE_UNIT unit) {
+    static thread_local std::vector<uint8_t> frame;
+    static thread_local std::vector<PyroWaveFraming::Segment> segments;
+    frame.resize(static_cast<size_t>(unit->fullLength));
+    segments.clear();
+    size_t offset = 0;
+    for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
+        g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
+        if (entry->data == nullptr || entry->length < 0) continue;
+        if (offset + static_cast<size_t>(entry->length) > frame.size()) frame.resize(offset + static_cast<size_t>(entry->length));
+        std::memcpy(frame.data() + offset, entry->data, static_cast<size_t>(entry->length));
+        segments.push_back({offset, static_cast<size_t>(entry->length), entry->bufferType == BUFFER_TYPE_LOST,
+                            entry->bufferType == BUFFER_TYPE_RECORD_START});
+        offset += static_cast<size_t>(entry->length);
+    }
+    if (g_last_frame_number != 0 && unit->frameNumber > g_last_frame_number + 1) {
+        g_frames_lost.fetch_add(static_cast<uint64_t>(unit->frameNumber - g_last_frame_number - 1), std::memory_order_relaxed);
+    }
+    g_last_frame_number = unit->frameNumber;
+    const uint64_t nowUs = LiGetMicroseconds();
+    const uint64_t queuedNs = unit->enqueueTimeUs != 0 && unit->enqueueTimeUs <= nowUs ? (nowUs - unit->enqueueTimeUs) * 1000 : 0;
+    const auto started = std::chrono::steady_clock::now();
+    const auto pushed = DelosPyroWave::push(frame.data(), offset, segments, unit->pyrowaveCriticalPackets);
+    if (pushed != DelosPyroWave::Result::Decoded) {
+        g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
+        return DR_OK;
+    }
+    bool delivered = false;
+    bool decoded = false;
+    if (DelosGlFrames::enabled() && g_video_presentation == "compose" && g_renderer != nullptr && g_video_gpu_present != nullptr) {
+        const int preferred = g_video_surface.chooseSlot ? choosePacedSlot(-1, true) : -1;
+        if (g_video_surface.chooseSlot && preferred < 0) {
+            // The paced renderer's GPU slots are all queued: this frame gives way, as a VA-API frame does
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+            return DR_OK;
+        }
+        int slot = -1;
+        uint64_t generation = 0;
+        if (DelosPyroWave::decodeToSlot(preferred, slot, generation)) {
+            decoded = true;
+            g_pyrowave_gpu_frames.fetch_add(1, std::memory_order_relaxed);
+            JNIEnv* env = callbackEnv();
+            if (env != nullptr) {
+                const jboolean accepted = env->CallBooleanMethod(g_renderer, g_video_gpu_present, slot, static_cast<jlong>(generation),
+                    g_surface_width, g_surface_height, unit->frameNumber, static_cast<jlong>(unit->presentationTimeUs));
+                delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
+                finishCallback(env);
+            }
+            if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+            else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            DelosGlFrames::disable("PyroWave's Vulkan images cannot be handed to the window");
+        }
+    }
+    if (!decoded) {
+        const int preferred = g_pyrowave_cpu_slot;
+        g_pyrowave_cpu_slot = (g_pyrowave_cpu_slot + 1) % FfmpegVideoSurface::kSlots;
+        const int slot = g_video_surface.chooseSlot ? g_video_surface.chooseSlot(preferred) : preferred;
+        if (slot < 0 || slot >= FfmpegVideoSurface::kSlots) {
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+            return DR_OK;
+        }
+        if (!DelosPyroWave::decodeToPlanes(reinterpret_cast<uint8_t*>(g_video_surface.luma[slot]), g_video_surface.lumaRowBytes,
+                reinterpret_cast<uint8_t*>(g_video_surface.cb[slot]), reinterpret_cast<uint8_t*>(g_video_surface.cr[slot]),
+                g_video_surface.chromaRowBytes)) {
+            g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
+            return DR_OK;
+        }
+        decoded = true;
+        presentVideoFrame(slot, g_surface_width, g_surface_height, unit->frameNumber, static_cast<int64_t>(unit->presentationTimeUs),
+            false, COLORSPACE_REC_709, false);
+    }
+    g_pyrowave_decoded.fetch_add(1, std::memory_order_relaxed);
+    const auto submitNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - started).count());
+    g_decode_ns_total.fetch_add(queuedNs + submitNs, std::memory_order_relaxed);
+    g_decode_units_timed.fetch_add(1, std::memory_order_relaxed);
+    if (!g_first_video_frame_logged.exchange(true)) {
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s (%s)\n",
+                     logTimestampMs(), g_session_id.c_str(), g_surface_width, g_surface_height, g_pyrowave_status.c_str(),
+                     DelosGlFrames::enabled() ? "GPU frames" : "CPU frames");
+    }
+    if (std::chrono::steady_clock::now() - g_video_metrics_started >= std::chrono::seconds(5)) logVideoCounters("periodic");
+    return DR_OK;
+}
+
 int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
     g_video_accepting.store(false, std::memory_order_release);
     g_first_video_frame_logged.store(false);
     g_video_decoder.reset();
     DelosGlFrames::reset();
+    DelosPyroWave::close();
+    g_pyrowave_status.clear();
+    g_pyrowave_decoded.store(0);
+    g_pyrowave_gpu_frames.store(0);
     g_video_packets_received.store(0);
     g_video_decode_units_submitted.store(0);
     g_video_decode_units_dropped.store(0);
@@ -462,6 +586,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_last_reported_decoder_status.clear();
     FfmpegVideoSurface surface;
     if (!setupVideoSurface(width, height, surface)) return -1;
+    if ((format & VIDEO_FORMAT_MASK_PYROWAVE) != 0) return setupPyroWave(format, width, height, rate);
     g_video_decoder = std::make_unique<FfmpegVideoDecoder>(
         [](int frameWidth, int frameHeight, FfmpegVideoSurface& target) {
             return setupVideoSurface(frameWidth, frameHeight, target);
@@ -515,6 +640,8 @@ void cbVideoCleanup() {
         g_video_accepting.store(false, std::memory_order_release);
         g_video_decoder.reset();
         DelosGlFrames::reset();
+        DelosPyroWave::close();
+        g_pyrowave_status.clear();
         g_video_surface = {};
         g_surface_width = 0;
         g_surface_height = 0;
@@ -524,11 +651,14 @@ void cbVideoCleanup() {
 
 int cbVideoSubmit(PDECODE_UNIT unit) {
     std::lock_guard<std::mutex> decoderGuard(g_video_decoder_mutex);
-    if (!g_video_accepting.load(std::memory_order_acquire) || g_video_decoder == nullptr || unit == nullptr || unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) {
+    const bool pyroWave = (g_video_format & VIDEO_FORMAT_MASK_PYROWAVE) != 0;
+    if (!g_video_accepting.load(std::memory_order_acquire) || (g_video_decoder == nullptr && !pyroWave) || unit == nullptr ||
+        unit->fullLength <= 0 || unit->fullLength > 256 * 1024 * 1024) {
         g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
-        return DR_NEED_IDR;
+        return pyroWave ? DR_OK : DR_NEED_IDR;
     }
     g_video_decode_units_submitted.fetch_add(1, std::memory_order_relaxed);
+    if (pyroWave) return submitPyroWave(unit);
     for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
         g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
     }
@@ -770,7 +900,13 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeClockMillis(JNIEnv*, jobject) { return static_cast<jlong>(LiGetMillis()); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCanDecode(JNIEnv*, jobject, jint format) {
+    // PyroWave: a Vulkan 1.3 device with its features (Android: PyroWaveRenderer.isAvailable); its 10-bit formats are not offered here
+    if ((format & VIDEO_FORMAT_MASK_PYROWAVE) != 0) return (format & VIDEO_FORMAT_MASK_10BIT) == 0 && DelosPyroWave::available() ? JNI_TRUE : JNI_FALSE;
     return FfmpegVideoDecoder::canDecode(format) ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePyroWaveSmoke(JNIEnv* env, jobject, jint width, jint height, jboolean chroma444) {
+    return env->NewStringUTF(DelosPyroWave::smoke(width, height, chroma444 == JNI_TRUE).c_str());
 }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeLaunchQueryParameters(JNIEnv* env, jobject) {
@@ -946,6 +1082,47 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativePipelineSmoke(JNI
     DelosGlFrames::enable();
     g_prefer_hardware_decoder = preferHardware == JNI_TRUE;
     g_preferred_hardware_api.clear();
+    if ((codec & VIDEO_FORMAT_MASK_PYROWAVE) != 0) {
+        // PyroWave: one synthetic frame from the vendored encoder (the sample is not used), sent [frames] times as the host's packets
+        std::vector<uint8_t> source[3];
+        std::vector<uint8_t> frame;
+        std::vector<PyroWaveFraming::Segment> segments;
+        if (!DelosPyroWave::encodeSynthetic(width, height, (codec & VIDEO_FORMAT_MASK_YUV444) != 0, source, frame, segments).empty()) {
+            releaseRefs(env);
+            return -4;
+        }
+        if (cbVideoSetup(codec, width, height, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
+        cbVideoStart();
+        std::vector<LENTRY> entries(segments.size());
+        const auto interval = std::chrono::nanoseconds(1'000'000'000LL / fps);
+        auto due = std::chrono::steady_clock::now();
+        int submitted = 0;
+        const int frames = static_cast<int>(length);
+        while (submitted < frames) {
+            std::this_thread::sleep_until(due);
+            due += interval;
+            for (size_t i = 0; i < segments.size(); ++i) {
+                entries[i] = LENTRY{};
+                entries[i].data = reinterpret_cast<char*>(frame.data() + segments[i].offset);
+                entries[i].length = static_cast<int>(segments[i].size);
+                entries[i].bufferType = BUFFER_TYPE_RECORD_START;
+                entries[i].next = i + 1 < segments.size() ? &entries[i + 1] : nullptr;
+            }
+            DECODE_UNIT unit{};
+            unit.frameNumber = ++submitted;
+            unit.frameType = FRAME_TYPE_IDR;
+            unit.fullLength = static_cast<int>(frame.size());
+            unit.bufferList = entries.data();
+            unit.presentationTimeUs = static_cast<uint64_t>(submitted) * 1'000'000ULL / static_cast<uint64_t>(fps);
+            unit.colorspace = COLORSPACE_REC_709;
+            unit.enqueueTimeUs = LiGetMicroseconds();
+            cbVideoSubmit(&unit);
+        }
+        cbVideoStop();
+        cbVideoCleanup();
+        releaseRefs(env);
+        return submitted;
+    }
     if (cbVideoSetup(codec, width, height, fps, nullptr, 0) != 0) { releaseRefs(env); return -3; }
     cbVideoStart();
     const AVCodecID codecId = (codec & VIDEO_FORMAT_MASK_H264) != 0 ? AV_CODEC_ID_H264 : AV_CODEC_ID_HEVC;
