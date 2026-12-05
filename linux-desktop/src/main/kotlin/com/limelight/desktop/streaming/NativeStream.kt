@@ -373,6 +373,10 @@ internal class NativeStream(
             hdrWindow = window
         }
         DiagLog.i("Stream", "HDR: the stream window is open and takes over the launch (${support.report})") // l10n-ignore
+        // A desktop: while the HDR window is still clear (its reveal), the DELOS window under it shows the launch. Losing the
+        // activation to the HDR window would drop that full-screen window under the desktop's panel, which then showed through;
+        // kept above it for the stream (keepAboveForHdr)
+        runOnUiThread { keepAboveForHdr(true) }
         watchHdr(window)
         return support
     }
@@ -629,7 +633,12 @@ internal class NativeStream(
             onEnded(session)
             if (closingHdrWindow != null) {
                 showDelosWindow()
-                javax.swing.Timer(HDR_EXIT_HANDOVER_MS) { closingHdrWindow.hide() }.apply { isRepeats = false }.start()
+                javax.swing.Timer(HDR_EXIT_HANDOVER_MS) {
+                    closingHdrWindow.hide()
+                    keepAboveForHdr(false)
+                    // The HDR window had the focus: the DELOS window takes it back, or its keys, pads and volume dial stay dead
+                    host?.window?.let { it.toFront(); it.requestFocus() }
+                }.apply { isRepeats = false }.start()
             }
         }
     }
@@ -693,7 +702,8 @@ internal class NativeStream(
 
     private val hdrFocusCheck by lazy {
         javax.swing.Timer(FOCUS_SETTLE_MS) {
-            val focused = hdrWindow?.focused == true || host?.window?.isFocused == true
+            // gamescope sends input only to the app on screen: DELOS keeps it there whatever AWT or SDL report (LinuxInput)
+            val focused = NativeHdrPresentation.gamescope || hdrWindow?.focused == true || host?.window?.isFocused == true
             if (focused == hdrStreamFocused || hdrWindow == null) return@Timer
             hdrStreamFocused = focused
             DiagLog.i("Window", if (focused) "HDR stream: focus back in DELOS" else "HDR stream: focus left DELOS") // l10n-ignore
@@ -810,6 +820,13 @@ internal class NativeStream(
         if (!delosWindowHidden) return
         delosWindowHidden = false
         host?.window?.isVisible = true
+    }
+
+    /** The DELOS window above the desktop's panels while an HDR stream window is open (a desktop only; gamescope hides it). UI thread. */
+    private fun keepAboveForHdr(above: Boolean) {
+        if (NativeHdrPresentation.gamescope) return
+        val window = host?.window ?: return
+        if (window.isAlwaysOnTop != above) window.isAlwaysOnTop = above
     }
 
     /** The DELOS window is off the screen for the HDR stream window ([hideDelosWindow]). UI thread. */

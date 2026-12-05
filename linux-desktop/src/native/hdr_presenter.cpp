@@ -436,15 +436,41 @@ constexpr const char* kGaussianShader = R"(
 )";
 
 /**
+ * A cubic B-spline sample of [tex] ([texSize] texels) at [uv], in four bilinear reads: the blurred video is drawn small and scaled
+ * back up several times over, where bilinear filtering's creases showed as lines and segments in the menu's blur; the B-spline is
+ * smooth across texels.
+ */
+constexpr const char* kSmoothSample = R"(
+vec3 smoothSample(sampler2D tex, vec2 uv, vec2 texSize) {
+    vec2 p = uv * texSize - 0.5;
+    vec2 i = floor(p);
+    vec2 f = p - i;
+    vec2 f2 = f * f;
+    vec2 f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+    vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+    vec2 w3 = f3 / 6.0;
+    vec2 g0 = w0 + w1;
+    vec2 g1 = w2 + w3;
+    vec2 c0 = (i - 0.5 + w1 / g0) / texSize;
+    vec2 c1 = (i + 1.5 + w3 / g1) / texSize;
+    return g0.y * (g0.x * texture(tex, vec2(c0.x, c0.y)).rgb + g1.x * texture(tex, vec2(c1.x, c0.y)).rgb) +
+           g1.y * (g0.x * texture(tex, vec2(c0.x, c1.y)).rgb + g1.x * texture(tex, vec2(c1.x, c1.y)).rgb);
+}
+)";
+
+/**
  * The video in the window as the DELOS window's video layer draws it under the menu and the exit: [src] is the whole window (the
- * picture in its place, black bars, blurred when the menu blurs it), zoomed by [zoom] about the window's middle ([center]); outside
- * the window is black. [size] is the window's size.
+ * picture in its place, black bars, blurred when the menu blurs it; [srcSize] texels, smaller when blurred, then sampled with the
+ * B-spline when [smoothUp] is 1), zoomed by [zoom] about the window's middle ([center]); outside the window is black. [size] is the
+ * window's size.
  */
 constexpr const char* kZoomShader = R"(
     color = vec4(0.0, 0.0, 0.0, 1.0);
     vec2 q = (gl_FragCoord.xy - center) / zoom + center;
     if (q.x >= 0.0 && q.y >= 0.0 && q.x <= size.x && q.y <= size.y)
-        color.rgb = texture(src, q / size).rgb;
+        color.rgb = smoothUp > 0.5 ? smoothSample(src, q / size, srcSize) : texture(src, q / size).rgb;
 )";
 
 /**
@@ -481,7 +507,7 @@ constexpr const char* kArrivalShader = R"(
  */
 constexpr const char* kPillShader = R"(
     vec2 p = gl_FragCoord.xy + origin;
-    vec3 c = texture(src, p / size).rgb;
+    vec3 c = smoothSample(src, p / size, srcSize);
     vec2 halfSize = rect.zw * 0.5;
     vec2 r = max(radii, vec2(0.001));
     vec2 q = abs(p - (rect.xy + halfSize)) - (halfSize - r);
@@ -908,17 +934,19 @@ private:
         if (!pl_render_image(renderer, &video, &small, &videoParams)) return false;
         if (!blur(pillMid, pillSpare, smallWidth, smallHeight, sigma / scale, "DELOS capsule blur")) return false;
         const float size[2] = {width, height};
+        const float srcSize[2] = {static_cast<float>(smallWidth), static_cast<float>(smallHeight)};
         const float origin[2] = {static_cast<float>(x0), static_cast<float>(y0)};
         const float rect[4] = {effect.pill[0], effect.pill[1], effect.pill[2], effect.pill[3]};
         const float radii[2] = {effect.pillRadius[0], effect.pillRadius[1]};
         const pl_shader_var variables[] = {
             {pl_var_vec2("size"), size, true},
+            {pl_var_vec2("srcSize"), srcSize, true},
             {pl_var_vec2("origin"), origin, true},
             {pl_var_vec4("rect"), rect, true},
             {pl_var_vec2("radii"), radii, true},
             {pl_var_float("alpha"), &effect.pillAlpha, true},
         };
-        if (!runShader("DELOS capsule", nullptr, kPillShader, pillMid, pillTex, variables, static_cast<int>(std::size(variables))))
+        if (!runShader("DELOS capsule", kSmoothSample, kPillShader, pillMid, pillTex, variables, static_cast<int>(std::size(variables))))
             return false;
         part.src = {0, 0, static_cast<float>(x1 - x0), static_cast<float>(y1 - y0)};
         part.dst = {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1), static_cast<float>(y1)};
@@ -1081,14 +1109,19 @@ private:
         if (!pl_render_image(renderer, &image, &small, &videoParams)) return false;
         if (sigma > 0.0f && !blur(mid, blurred, smallWidth, smallHeight, sigma / scale, "DELOS menu blur")) return false;
         const float size[2] = {width, height};
+        const float srcSize[2] = {static_cast<float>(smallWidth), static_cast<float>(smallHeight)};
+        const float smoothUp = scale > 1.0f ? 1.0f : 0.0f;
         const float center[2] = {width / 2, height / 2};
         const float zoom = std::max(effect.zoom, 0.01f);
         const pl_shader_var variables[] = {
             {pl_var_vec2("size"), size, true},
+            {pl_var_vec2("srcSize"), srcSize, true},
+            {pl_var_float("smoothUp"), &smoothUp, true},
             {pl_var_vec2("center"), center, true},
             {pl_var_float("zoom"), &zoom, true},
         };
-        if (!runShader("DELOS video zoom", nullptr, kZoomShader, mid, posed, variables, static_cast<int>(std::size(variables)))) return false;
+        if (!runShader("DELOS video zoom", kSmoothSample, kZoomShader, mid, posed, variables, static_cast<int>(std::size(variables))))
+            return false;
         pl_frame whole = textureFrame(posed, target.color);
         target.crop = {0, 0, width, height};
         return pl_render_image(renderer, &whole, &target, &pl_render_fast_params);
@@ -2599,6 +2632,8 @@ bool openWindow(int width, int height, const int32_t display[4], char* report, i
         return false;
     }
     state.measure();
+    // No system cursor over the launch: the stream shows it only when its pointer mode wants it (setPointer)
+    SDL_ShowCursor(SDL_DISABLE);
     // KDE Plasma: out of the task bar and the window switcher, as the player sees one DELOS window
     DelosHdrSession::keepOutOfTaskbar(state.window);
     // gamescope shows PQ as it is: the interface's white is the brightness it shows SDR windows at
@@ -2622,6 +2657,9 @@ void setVisible(bool visible) {
     if (state.window == nullptr || state.visible.load() == visible) return;
     if (visible) {
         SDL_ShowWindow(state.window);
+        // The stream's keyboard: the desktop's shortcuts (the volume keys' popup, Meta, Alt+Tab) reach DELOS and the PC, as in the
+        // DELOS window while it streams full screen (X11KeyboardGrab); KWin inhibits them for this window
+        SDL_SetWindowKeyboardGrab(state.window, SDL_TRUE);
         SDL_RaiseWindow(state.window);
     } else {
         // A held window (the stream ended) goes clear first: the window manager's closing animation then shows nothing

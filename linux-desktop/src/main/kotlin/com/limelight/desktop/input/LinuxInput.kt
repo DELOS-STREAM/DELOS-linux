@@ -60,11 +60,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /**
      * The window lost or gained the focus: an in-process stream lets go of every key and button the PC holds when it loses it, and
      * smart clipboard sync takes the PC's clipboard then and sends this computer's when it comes back (handleFocusChange). Each
-     * change is logged: pads and keys reach DELOS only while it has the focus, which gamescope may not give a Java window.
+     * change is logged. gamescope shows and sends input only to the app it focuses, yet a Java window there can lose AWT's focus to
+     * another window of DELOS (the HDR probe's, made at start) and never get it back: there the pads and keys never depend on it
+     * ([inGamescope]), and the window takes the focus back when no HDR stream window has it.
      */
     private val focus = object : java.awt.event.WindowAdapter() {
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
             DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
+            if (inGamescope) {
+                if (shell.streams.active?.hdrStreamWindow == null) EventQueue.invokeLater { window.toFront(); window.requestFocus() }
+                return
+            }
             shell.streams.active?.handleFocusChange(false)
         }
 
@@ -73,6 +79,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             shell.streams.active?.handleFocusChange(true)
         }
     }
+
+    /** gamescope runs this session (Steam Deck Game Mode): DELOS is the app on screen whenever it runs. */
+    private val inGamescope = com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
 
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
@@ -365,13 +374,13 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             }
             // The Steam Deck's back buttons matter to a stream only (its menu): from the focused window as the other keys (the HDR
             // stream window's too, else R4 never opened its menu), and a release always reaches it so no press stays decided
-            is PadInput.Output.Paddle -> if (paddleReachesStream(output.down, window.isFocused, hdrWindowFocused())) {
+            is PadInput.Output.Paddle -> if (paddleReachesStream(output.down, window.isFocused || inGamescope, hdrWindowFocused())) {
                 shell.streams.active?.input?.onPaddle(output.deviceId, output.index, output.down)
             }
         }
     }
 
-    private fun focused() = window.isFocused || hdrWindowFocused()
+    private fun focused() = inGamescope || window.isFocused || hdrWindowFocused()
 
     private fun hdrWindowFocused() = shell.streams.active?.hdrStreamWindow?.focused == true
 

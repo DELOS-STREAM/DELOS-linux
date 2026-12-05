@@ -16,13 +16,16 @@ import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Locale
 
-/** Battery level and charging state from /sys/class/power_supply, read again every [SENSOR_POLL_MS]; null without a battery. */
+/**
+ * Battery level and charging state from /sys/class/power_supply, read again every [BATTERY_POLL_MS] (a charger plugged in shows
+ * at once, as Android's battery broadcast does); null without a battery.
+ */
 @Composable
 fun rememberBatteryStatus(): State<BatteryStatus?> {
     val state = remember { mutableStateOf(LinuxSystem.battery()) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(SENSOR_POLL_MS)
+            delay(BATTERY_POLL_MS)
             state.value = withContext(Dispatchers.IO) { LinuxSystem.battery() }
         }
     }
@@ -76,3 +79,6 @@ private val skeletonPattern by lazy {
 
 /** How often the desktop reads the battery and the network: the kernel reports no changes to an app. */
 internal const val SENSOR_POLL_MS = 10_000L
+
+/** How often the desktop reads the battery: a few small kernel files, read every second so a plugged charger shows at once. */
+internal const val BATTERY_POLL_MS = 1_000L

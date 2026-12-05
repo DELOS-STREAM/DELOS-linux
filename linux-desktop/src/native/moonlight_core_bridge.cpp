@@ -1640,7 +1640,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
 
 // The audio side of the stream's diagnostic log (LinuxAudioRenderer::Stats): sample rate, channels, packets submitted, packets Opus
 // refused, sample frames written and dropped, packets left out by the 40 ms queue bound, and the loudest sample since the last call
-// (0: the PC sends silence). Null before the audio renderer exists.
+// (0: the PC sends silence), and the sound server's underruns. Null before the audio renderer exists.
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioStats(JNIEnv* env, jobject) {
     LinuxAudioRenderer::Stats stats;
@@ -1649,11 +1649,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioStats(
         if (g_audio_renderer == nullptr) return nullptr;
         stats = g_audio_renderer->takeStats();
     }
-    const jlong values[8] = {stats.sampleRate, stats.channels, static_cast<jlong>(stats.packets), static_cast<jlong>(stats.decodeFailures),
+    const jlong values[9] = {stats.sampleRate, stats.channels, static_cast<jlong>(stats.packets), static_cast<jlong>(stats.decodeFailures),
         static_cast<jlong>(stats.framesWritten), static_cast<jlong>(stats.framesDropped),
-        static_cast<jlong>(g_audio_queue_drops.load(std::memory_order_relaxed)), stats.peak};
-    jlongArray result = env->NewLongArray(8);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 8, values);
+        static_cast<jlong>(g_audio_queue_drops.load(std::memory_order_relaxed)), stats.peak, static_cast<jlong>(stats.underruns)};
+    jlongArray result = env->NewLongArray(9);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 9, values);
     return result;
 }
 

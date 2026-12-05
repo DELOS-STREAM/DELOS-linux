@@ -49,7 +49,9 @@ struct LinuxAudioRenderer::Impl {
 
 namespace {
 constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
-constexpr std::uint32_t kTargetBufferUsec = 30000;
+// 40 ms: with 30 the sound crackled in gamescope (Steam Deck Game Mode), where the writes come less evenly; the renderer reported
+// no drops, so the server ran dry between them
+constexpr std::uint32_t kTargetBufferUsec = 40000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
 constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
 
@@ -249,7 +251,7 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
             .maxlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kMaximumBufferUsec, pa_stream_get_sample_spec(impl->stream))),
             .tlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kTargetBufferUsec, pa_stream_get_sample_spec(impl->stream))),
             .prebuf = 0,
-            .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(10000, pa_stream_get_sample_spec(impl->stream))),
+            .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(5000, pa_stream_get_sample_spec(impl->stream))),
             .fragsize = static_cast<std::uint32_t>(-1),
         };
         // A named device's stream stays on it (no move to the default sink when it goes away)
@@ -414,6 +416,7 @@ LinuxAudioRenderer::Stats LinuxAudioRenderer::takeStats() {
     stats.decodeFailures = impl->decodeFailures.load(std::memory_order_relaxed);
     stats.framesWritten = impl->framesWritten.load(std::memory_order_relaxed);
     stats.framesDropped = impl->framesDropped.load(std::memory_order_relaxed);
+    stats.underruns = impl->underruns.load(std::memory_order_relaxed);
     stats.peak = impl->peak.exchange(0, std::memory_order_relaxed);
     return stats;
 }

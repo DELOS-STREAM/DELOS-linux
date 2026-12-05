@@ -19,6 +19,7 @@ internal class AudioLog {
         val dropped = stats.framesDropped - (previous?.framesDropped ?: 0)
         val queueDrops = stats.queueDrops - (previous?.queueDrops ?: 0)
         val failures = stats.decodeFailures - (previous?.decodeFailures ?: 0)
+        val underruns = stats.underruns - (previous?.underruns ?: 0)
         val verdict = when {
             packets == 0L && queueDrops == 0L -> "; no audio packets from the PC"
             written == 0L -> "; nothing played"
@@ -27,6 +28,6 @@ internal class AudioLog {
         }
         return (if (previous == null) "Audio started: " else "Audio: ") +
             "${stats.sampleRate} Hz, ${stats.channels} channels; packets $packets, sample frames written $written, dropped $dropped, " +
-            "queue-bound drops $queueDrops, Opus failures $failures; peak ${stats.peak} of 32767$verdict" // l10n-ignore
+            "queue-bound drops $queueDrops, underruns $underruns, Opus failures $failures; peak ${stats.peak} of 32767$verdict" // l10n-ignore
     }
 }

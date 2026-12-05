@@ -44,6 +44,8 @@ public:
         std::uint64_t decodeFailures = 0;
         std::uint64_t framesWritten = 0;
         std::uint64_t framesDropped = 0;
+        /** Times the sound server ran out of samples to play (a gap: a crackle). */
+        std::uint64_t underruns = 0;
         int peak = 0;
     };
     Stats takeStats();

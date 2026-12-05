@@ -190,11 +190,11 @@ class NativeMoonlightConnection(
      */
     data class AudioStats(
         val sampleRate: Int, val channels: Int, val packets: Long, val decodeFailures: Long, val framesWritten: Long,
-        val framesDropped: Long, val queueDrops: Long, val peak: Int,
+        val framesDropped: Long, val queueDrops: Long, val peak: Int, val underruns: Long = 0,
     )
 
     fun audioStats(): AudioStats? = nativeAudioStats()?.let {
-        AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt())
+        AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt(), it.getOrElse(8) { 0L })
     }
 
     /** Releases every key and mouse button still held by the native stream input bridge. */
