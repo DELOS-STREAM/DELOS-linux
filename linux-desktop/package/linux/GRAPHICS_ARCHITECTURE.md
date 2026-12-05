@@ -118,6 +118,23 @@ full screen over the DELOS window, drawn by the HDR presenter
   probe (a hidden window at start); each HDR stream probes again before it
   starts. `DELOS_HDR=off` never offers HDR, `DELOS_HDR=force` takes a working
   presenter's surface as HDR10 (for tests where a hidden window lists less).
+- **EDR on the Steam Deck's desktop.** The Steam Deck OLED's panel EDID lists
+  only the SDR transfer function (its HDR static metadata block: traditional
+  gamma, 603.7 nits), so KWin offers no HDR mode for it, only EDR (extended
+  range): [ValveSoftware/SteamOS#2353](https://github.com/ValveSoftware/SteamOS/issues/2353).
+  gamescope (Game Mode) has its own Deck OLED profile and shows full HDR. KWin
+  still lists HDR10 for the window and maps the PQ picture into the screen's
+  range, which the owner judged richer than an SDR stream, so DELOS keeps HDR
+  available there and the HDR setting's help says that the desktop offers only
+  EDR and Game Mode full HDR. The window asks the compositor for its preferred
+  image description (`wp_color_management_v1`, re-read when it changes, e.g. the
+  brightness slider) and logs `the compositor's preferred colour for the stream
+  window: transfer=… reference=… targetMax=… headroom=…` (Deck at full
+  brightness: gamma 2.2, 200/200 nits, headroom 1.00). Capping the stream's
+  metadata at that range brought the menu to SDR white but made libplacebo
+  tone-map the picture about a fifth less saturated, so the metadata stays the
+  stream's; the interface is then shown dimmer than SDR white there (KWin's
+  mapping, 184 against 244 of 255 in a screenshot), an open item.
 - **Frames.** An HDR stream asks the PC for HEVC Main10 (or AV1 Main10 with AV1
   forced). The VA-API P010 frame goes to libplacebo as it is
   (`pl_map_avframe_ex`, its dma-buf), with the host's mastering and light-level
