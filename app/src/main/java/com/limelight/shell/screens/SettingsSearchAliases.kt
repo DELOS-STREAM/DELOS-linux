@@ -14,6 +14,7 @@ import com.limelight.R
 internal object SearchAliases {
     private val ENGLISH = mapOf(
         "checkbox_gamepad_motion_sensors" to "allow use of gamepad motion sensors motion sensor",
+        "checkbox_gamepad_motion_other_pads" to "gyro xbox steam deck controller playstation motion sensors",
         "checkbox_gamepad_motion_fallback" to "emulate gamepad motion sensor support motion sensors",
         "checkbox_force_device_motion" to "always use device's motion sensors motion sensors always use built-in device gyroscope",
         "seekbar_gyro_smoothing" to "gyroscope stabilisation stabilization motion sensors",
@@ -118,6 +119,7 @@ internal object SearchAliases {
 
     private val LOCALIZED = mapOf(
         "checkbox_gamepad_motion_sensors" to R.string.settings_search_alias_motion_sensors,
+        "checkbox_gamepad_motion_other_pads" to R.string.settings_search_alias_motion_sensors,
         "checkbox_gamepad_motion_fallback" to R.string.settings_search_alias_motion_sensors,
         "checkbox_force_device_motion" to R.string.settings_search_alias_motion_sensors,
         "seekbar_gyro_smoothing" to R.string.settings_search_alias_gyro_smoothing,

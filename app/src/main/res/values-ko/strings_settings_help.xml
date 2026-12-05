@@ -46,6 +46,7 @@
     <string name="help_checkbox_flip_face_buttons">게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. Delos 메뉴 탐색은 바뀌지 않아요.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">컨트롤러 터치패드를 항상 PC 마우스 움직임으로 변환해요. PC와 게임이 지원할 때 기본 터치패드 입력을 보내려면 끄세요.</string>
     <string name="help_checkbox_gamepad_motion_sensors">외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. Android 12 이상과 접근 가능한 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요.</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 Xbox 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요.</string>
     <string name="help_checkbox_gamepad_motion_fallback">연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 PC에 모션 입력을 보내며, PC에서는 PlayStation 컨트롤러로 인식될 수 있어요.</string>
     <string name="help_checkbox_force_device_motion">외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 기기 내장 자이로스코프도 켜세요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요.</string>
     <string name="help_seekbar_gyro_smoothing">작은 센서 떨림을 걸러 자이로 조준을 안정시켜요. 0으로 설정하면 스무딩이 꺼져요. 값이 높을수록 느린 움직임은 더 안정되지만 약간의 지연이 생기며, 빠른 플릭은 그대로 반응해요. 설정은 다음 스트림부터 적용되고, 스트림 메뉴의 더 보기에서는 바로 변경돼요.</string>

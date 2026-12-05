@@ -93,6 +93,7 @@ public class PreferenceConfiguration {
     private static final String FULL_RANGE_PREF_STRING = "checkbox_full_range";
     private static final String GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING = "checkbox_gamepad_touchpad_as_mouse";
     private static final String GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors";
+    private static final String GAMEPAD_MOTION_OTHER_PADS_PREF_STRING = "checkbox_gamepad_motion_other_pads";
     private static final String GAMEPAD_MOTION_FALLBACK_PREF_STRING = "checkbox_gamepad_motion_fallback";
     private static final String FORCE_MOTION_SENSORS_FALLBACK_PREF_STRING = "checkbox_force_device_motion";
     public static final String GYRO_SMOOTHING_PREF_STRING = "seekbar_gyro_smoothing";
@@ -177,6 +178,8 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_FULL_RANGE = false;
     private static final boolean DEFAULT_GAMEPAD_TOUCHPAD_AS_MOUSE = false;
     private static final boolean DEFAULT_GAMEPAD_MOTION_SENSORS = true;
+    // Off: a pad that is not a PlayStation pad and announced motion would be shown by the PC as a PlayStation pad (PadArrival)
+    private static final boolean DEFAULT_GAMEPAD_MOTION_OTHER_PADS = false;
     private static final boolean DEFAULT_GAMEPAD_MOTION_FALLBACK = false;
     private static final boolean DEFAULT_FORCE_MOTION_SENSORS_FALLBACK = false;
     public static final int DEFAULT_GYRO_SMOOTHING = 0;
@@ -362,6 +365,8 @@ public class PreferenceConfiguration {
     public boolean reduceRefreshRate;
     public boolean fullRange;
     public boolean gamepadMotionSensors;
+    /** "Gyroscope on other gamepads": a pad that is not a PlayStation pad uses its own sensors too (PadArrival.ownMotion). */
+    public boolean gamepadMotionOtherPads;
     public boolean gamepadTouchpadAsMouse;
     public boolean gamepadMotionSensorsFallbackToDevice;
     public boolean forceMotionSensorsFallbackToDevice;
@@ -988,6 +993,7 @@ public class PreferenceConfiguration {
         config.fullRange = prefs.getBoolean(FULL_RANGE_PREF_STRING, DEFAULT_FULL_RANGE);
         config.gamepadTouchpadAsMouse = prefs.getBoolean(GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING, DEFAULT_GAMEPAD_TOUCHPAD_AS_MOUSE);
         config.gamepadMotionSensors = prefs.getBoolean(GAMEPAD_MOTION_SENSORS_PREF_STRING, DEFAULT_GAMEPAD_MOTION_SENSORS);
+        config.gamepadMotionOtherPads = prefs.getBoolean(GAMEPAD_MOTION_OTHER_PADS_PREF_STRING, DEFAULT_GAMEPAD_MOTION_OTHER_PADS);
         config.gamepadMotionSensorsFallbackToDevice = prefs.getBoolean(GAMEPAD_MOTION_FALLBACK_PREF_STRING, DEFAULT_GAMEPAD_MOTION_FALLBACK);
         config.forceMotionSensorsFallbackToDevice = prefs.getBoolean(FORCE_MOTION_SENSORS_FALLBACK_PREF_STRING, DEFAULT_FORCE_MOTION_SENSORS_FALLBACK);
         config.gyroSmoothing = Math.max(0, Math.min(100, prefs.getInt(GYRO_SMOOTHING_PREF_STRING, DEFAULT_GYRO_SMOOTHING)));

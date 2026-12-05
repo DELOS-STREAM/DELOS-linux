@@ -167,7 +167,7 @@ data class SettingsCapabilities(
          * a sensor on the device, and Gyro smoothing needs at least one of the two sources.
          */
         internal fun motionHiddenKeys(sdk: Int, hasDeviceSensors: Boolean): Set<String> = buildSet {
-            if (sdk < 31) add("checkbox_gamepad_motion_sensors")
+            if (sdk < 31) addAll(setOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads"))
             if (!hasDeviceSensors) addAll(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"))
             if (sdk < 31 && !hasDeviceSensors) add("seekbar_gyro_smoothing")
         }

@@ -35,3 +35,4 @@ com/limelight/shell/screens/HomeStandardInfoTest.kt
 com/limelight/shell/ui/CircleRowFitTest.kt
 com/limelight/diag/StreamEventsTest.kt
 com/limelight/binding/input/touch/TouchContextsTest.kt
+com/limelight/binding/input/PadArrivalTest.kt

@@ -46,6 +46,7 @@
     <string name="help_checkbox_flip_face_buttons">ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 Delos のメニュー操作は変わりません。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">コントローラーのタッチパッドを常にPCのマウス移動に変換します。オフにすると、PCとゲームが対応している場合はタッチパッドの入力をそのまま送信します。</string>
     <string name="help_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。Android 12以降と、アクセス可能なコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXboxコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。</string>
     <string name="help_checkbox_gamepad_motion_fallback">接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとPCにモーション入力が送られ、PCからはPlayStationコントローラーとして認識されることがあります。</string>
     <string name="help_checkbox_force_device_motion">外部コントローラーのセンサーが動作していても、常にこのデバイスからモーション入力を取得します。「内蔵デバイスのジャイロスコープ」も有効にしてください。コントローラーではなく携帯機を動かして照準を合わせたい場合に使用します。</string>
     <string name="help_seekbar_gyro_smoothing">センサーの小さなぶれを除去し、ジャイロ照準を安定させます。0にするとスムージングは無効になります。値を大きくするとゆっくりした動きが安定しますが、多少遅延が増えます。素早いフリックの反応は保たれます。設定は次のストリームから適用され、ストリームメニューの「その他」ではリアルタイムに変更できます。</string>

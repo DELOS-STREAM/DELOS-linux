@@ -267,6 +267,8 @@ public class PreferenceMigrationTest {
         assertTrue(config.usbDriver);
         assertEquals(5, config.deadzonePercentage);
         assertTrue(config.gamepadMotionSensors);
+        // Other pads' gyroscope is off: the PC keeps an Xbox pad for them (PadArrival)
+        assertFalse(config.gamepadMotionOtherPads);
         assertEquals(0, config.gyroSmoothing);
         assertFalse(config.sgsrEnabled);
         assertEquals(UpscalerMode.STANDARD, config.sgsrMode);

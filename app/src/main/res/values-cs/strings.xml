@@ -117,6 +117,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Vstup z touchpadu gamepadu vždy ovládá myš v PC, i když se emuluje gamepad s touchpadem.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroskop externího gamepadu</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Umožní PC číst gyroskop a akcelerometr připojeného externího gamepadu, pokud je má. Vyžaduje Android 12 nebo novější. Pokud žádná aplikace pohyb nepoužívá, vypni to – ušetříš trochu energie a síťového provozu.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Gyroskop ostatních gamepadů</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Posílá i gyroskop gamepadu, který není ovladač PlayStation, třeba ovladače Xbox nebo Steam Decku. PC pak ten gamepad vidí jako ovladač PlayStation a hry ukazují tlačítka PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Vestavěný gyroskop zařízení</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Použije vlastní gyroskop a akcelerometr tohoto zařízení (vestavěné senzory handheldu), když připojený gamepad žádné nemá nebo je tvoje verze Androidu neumí číst.\nPoznámka: PC pak může tvůj gamepad vidět jako gamepad PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Upřednostnit vestavěný gyroskop</string>

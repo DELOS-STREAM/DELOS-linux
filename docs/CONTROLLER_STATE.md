@@ -18,6 +18,26 @@ With the sensors on, after a slingshot is fired in a game (hold RB or the trigge
 
 With the sensors off none of this happens.
 
+## The announced type (`PadArrival`, 2026-12-05)
+
+One rule on every platform (`binding/input/PadArrival.kt`, shared with DELOS for Linux; Apple follows in DELOS-android#176):
+
+* **Type:** by vendor (Microsoft Xbox, Sony PlayStation, Nintendo), a PlayStation name under another vendor id, else SDL's
+  controller list (`MoonBridge.guessControllerType`; the Steam Deck 28de:1205 is `LI_CTYPE_STEAM`, Steam's virtual pad 28de:11ff
+  `LI_CTYPE_UNKNOWN`).
+* **Own motion sensors:** a PlayStation pad announces them with *External gamepad gyroscope* on (the default); any other pad only
+  when *Gyroscope on other gamepads* (`checkbox_gamepad_motion_other_pads`, off by default) is on too. Such a pad is then announced
+  as `LI_CTYPE_UNKNOWN` and the player gets the "controller type changed" toast.
+* **Touchpad:** only a pad that has one as Android sees it (`SOURCE_TOUCHPAD`: DualShock 4, DualSense); never the Steam Deck's
+  trackpads.
+
+Why: Sunshine's automatic gamepad type turns a PlayStation type, or any other pad that announces motion or a touchpad, into a
+DualShock 4 or DualSense. Vibepollo's DualSense is a composite USB device with its own audio endpoint (Vibepollo
+`docs/windows-dualsense-haptics.md`). On the Steam Deck in Returnal (2026-12-05, Deck announced as `UNKNOWN` with motion and
+touchpad) the game showed PlayStation prompts, the stream's audio decoded to silence and no rumble arrived; the likely cause is
+that the game used the DualSense's audio endpoint for its sound and haptics. Without motion and touchpad the PC keeps an Xbox 360
+pad.
+
 ## The cause of (a): a host bug, found 2026-11-12
 
 The client was not at fault. The same slingshot shot gives these host rumble events (low/high, high byte) on the Odin:

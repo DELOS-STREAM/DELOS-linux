@@ -865,6 +865,15 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return context;
     }
 
+    /**
+     * The pad's type (PadArrival.type): some firmwares re-create a controller under their own vendor id and keep only its name (a
+     * Bluetooth DualSense as "DualSense Wireless Controller" 2020:0111 in the AYN Odin's TV mode, verified 2026-11-27); otherwise
+     * SDL's controller type list decides.
+     */
+    private static byte controllerType(InputDevice dev) {
+        return PadArrival.type(dev.getVendorId(), dev.getName(), () -> MoonBridge.guessControllerType(dev.getVendorId(), dev.getProductId()));
+    }
+
     private static boolean hasButtonUnderTouchpad(InputDevice dev, byte type) {
         // It has to have a touchpad to have a button under it
         if ((dev.getSources() & InputDevice.SOURCE_TOUCHPAD) != InputDevice.SOURCE_TOUCHPAD) {
@@ -1058,9 +1067,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         // created upon the first call to InputDevice.getSensorManager(), so we avoid calling this
         // on Android 12 unless we have a gamepad that could plausibly have motion sensors.
         // https://cs.android.com/android/_/android/platform/frameworks/base/+/8970010a5e9f3dc5c069f56b4147552accfcbbeb
+        // A pad that is not a PlayStation pad uses its sensors only with "Gyroscope on other gamepads" (PadArrival.ownMotion): its
+        // motion would make the PC show it as a PlayStation pad
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || context.vendorId == 0x054c || context.vendorId == 0x057e) && // Sony or Nintendo
-                    prefConfig.gamepadMotionSensors) {
+                    PadArrival.ownMotion(controllerType(dev), prefConfig.gamepadMotionSensors, prefConfig.gamepadMotionOtherPads)) {
                 if (dev.getSensorManager().getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null || dev.getSensorManager().getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null) {
                     context.sensorManager = dev.getSensorManager();
                 }
@@ -3877,29 +3888,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         @Override
         public void sendControllerArrival() {
-            byte type;
-            switch (inputDevice.getVendorId()) {
-                case 0x045e: // Microsoft
-                    type = MoonBridge.LI_CTYPE_XBOX;
-                    break;
-                case 0x054c: // Sony
-                    type = MoonBridge.LI_CTYPE_PS;
-                    break;
-                case 0x057e: // Nintendo
-                    type = MoonBridge.LI_CTYPE_NINTENDO;
-                    break;
-                default:
-                    // Some firmwares re-create a controller under their own vendor id and keep only its name (a Bluetooth
-                    // DualSense as "DualSense Wireless Controller" 2020:0111 in the AYN Odin's TV mode, verified 2026-11-27)
-                    if (inputDevice.getName().contains("DualSense") || inputDevice.getName().contains("DualShock")
-                            || inputDevice.getName().contains("DUALSHOCK")) {
-                        type = MoonBridge.LI_CTYPE_PS;
-                        break;
-                    }
-                    // Consult SDL's controller type list to see if it knows
-                    type = MoonBridge.guessControllerType(inputDevice.getVendorId(), inputDevice.getProductId());
-                    break;
-            }
+            byte type = controllerType(inputDevice);
 
             int supportedButtonFlags = 0;
             for (Map.Entry<Integer, Integer> entry : ANDROID_TO_LI_BUTTON_MAP.entrySet()) {

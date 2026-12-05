@@ -104,6 +104,7 @@ internal object SettingsLayout {
         )),
         Section(SettingsTab.CONTROLS, R.string.settings_section_motion, listOf(
             "checkbox_gamepad_motion_sensors",
+            "checkbox_gamepad_motion_other_pads",
             "checkbox_gamepad_motion_fallback",
             "checkbox_force_device_motion",
             "seekbar_gyro_smoothing",

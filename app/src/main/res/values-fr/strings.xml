@@ -110,6 +110,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Force le pavé tactile de la manette à contrôler la souris du PC, même en émulant une manette avec pavé tactile.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroscope de manette externe</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permet au PC de lire le gyroscope et l’accéléromètre d’une manette externe connectée qui en possède. Nécessite Android 12 ou plus récent. Désactive si aucune appli n’utilise le mouvement, pour économiser un peu d’énergie et de réseau.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope des autres manettes</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Envoie aussi le gyroscope d’une manette qui n’est pas une manette PlayStation, comme une manette Xbox ou un Steam Deck. Le PC voit alors cette manette comme une manette PlayStation et les jeux affichent les boutons PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Gyroscope intégré de l’appareil</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Utilise le gyroscope et l’accéléromètre de cet appareil (les capteurs intégrés d’une console portable) quand la manette connectée n’en a pas ou que ta version d’Android ne peut pas les lire.\nNote : le PC peut alors voir ta manette comme une manette PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Préférer le gyroscope intégré</string>

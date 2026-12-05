@@ -127,6 +127,7 @@ com/limelight/binding/input/GuideTapHold.java
 com/limelight/binding/input/GyroSmoother.java
 com/limelight/binding/input/JoyConRumble.java
 com/limelight/binding/input/MotionSendRate.java
+com/limelight/binding/input/PadArrival.kt
 com/limelight/binding/input/driver/AbstractController.java
 com/limelight/binding/input/driver/UsbDriverListener.java
 com/limelight/binding/input/evdev/EvdevListener.java

@@ -27,7 +27,8 @@ class GyroSmoothingSettingTest {
     private lateinit var context: Context
     private lateinit var catalog: SettingsCatalog
     private val key = "seekbar_gyro_smoothing"
-    private val motionKeys = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion", key)
+    private val motionKeys = listOf("checkbox_gamepad_motion_sensors", "checkbox_gamepad_motion_other_pads", "checkbox_gamepad_motion_fallback",
+        "checkbox_force_device_motion", key)
 
     @Before fun setUp() {
         context = ApplicationProvider.getApplicationContext()

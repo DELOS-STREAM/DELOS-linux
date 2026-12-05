@@ -108,6 +108,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Примусово спрямовує введення з тачпада контролера на мишу хоста, навіть коли емулюється контролер із тачпадом.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Гіроскоп зовнішнього контролера</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Дозволяє ПК читати гіроскоп і акселерометр підключеного зовнішнього контролера, якщо вони є. Потрібен Android 12 або новіший. Вимкни, якщо жоден застосунок не використовує рух, щоб трохи заощадити заряд і трафік.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Гіроскоп інших контролерів</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Надсилає також гіроскоп контролера, який не є контролером PlayStation, наприклад контролера Xbox або Steam Deck. Тоді ПК бачить цей контролер як контролер PlayStation, а ігри показують кнопки PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Вбудований гіроскоп пристрою</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Використовує власний гіроскоп і акселерометр пристрою (вбудовані датчики консолі), коли підключений контролер їх не має або твоя версія Android не може їх читати.\nУвага: тоді ПК може бачити контролер як PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Перевага вбудованому гіроскопу</string>

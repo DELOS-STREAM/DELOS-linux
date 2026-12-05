@@ -97,6 +97,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">터치패드가 있는 게임패드를 에뮬레이션하는 중에도 게임패드 터치패드 입력으로 호스트 마우스를 제어해요.</string>
     <string name="title_checkbox_gamepad_motion_sensors">외장 게임패드 자이로스코프</string>
     <string name="summary_checkbox_gamepad_motion_sensors">연결된 외장 게임패드에 자이로스코프와 가속도계가 있으면 PC가 읽을 수 있게 해요. Android 12 이상이 필요해요. 모션을 쓰는 앱이 없다면 꺼서 전력과 네트워크 트래픽을 조금 아낄 수 있어요.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">다른 게임패드의 자이로스코프</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Xbox 컨트롤러나 Steam Deck처럼 PlayStation 컨트롤러가 아닌 게임패드의 자이로스코프도 보내요. 그러면 PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 게임에 PlayStation 버튼이 표시돼요.</string>
     <string name="title_checkbox_gamepad_motion_fallback">기기 내장 자이로스코프</string>
     <string name="summary_checkbox_gamepad_motion_fallback">연결된 게임패드에 센서가 없거나 Android 버전에서 읽을 수 없을 때 이 기기 자체의 자이로스코프와 가속도계(휴대용 기기의 내장 센서)를 사용해요.\n참고: 이 경우 PC에서 게임패드가 PlayStation 컨트롤러로 보일 수 있어요.</string>
     <string name="title_checkbox_force_device_motion">내장 자이로스코프 우선</string>

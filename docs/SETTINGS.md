@@ -227,6 +227,7 @@ The motion rows of Controls → Motion sensors keep their preference keys (store
 | Key | Row |
 |---|---|
 | `checkbox_gamepad_motion_sensors` | External gamepad gyroscope (was *Allow use of gamepad motion sensors*; Android 12+) |
+| `checkbox_gamepad_motion_other_pads` | **Gyroscope on other gamepads**, default off: a pad that is not a PlayStation pad sends its motion sensors too, and the PC then sees it as a PlayStation pad ([CONTROLLER_STATE.md](CONTROLLER_STATE.md#the-announced-type-padarrival-2026-12-05)) |
 | `checkbox_gamepad_motion_fallback` | Built-in device gyroscope (was *Emulate gamepad motion sensor support*) |
 | `checkbox_force_device_motion` | Always use built-in device gyroscope (was *Always use device's motion sensors*) |
 | `seekbar_gyro_smoothing` | **Gyro smoothing**, 0 to 100 %, default 0 = off |

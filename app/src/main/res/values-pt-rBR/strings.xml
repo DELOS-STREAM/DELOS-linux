@@ -108,6 +108,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Força o touchpad do controle a controlar o mouse do PC, mesmo ao emular um controle com touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Giroscópio do controle externo</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permite que o PC leia o giroscópio e o acelerômetro de um controle externo conectado que os tenha. Requer Android 12 ou mais recente. Desative se nenhum app usar movimento, para economizar um pouco de energia e tráfego de rede.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Giroscópio de outros controles</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Também envia o giroscópio de um controle que não é PlayStation, como um controle Xbox ou um Steam Deck. O PC passa a ver esse controle como um controle PlayStation e os jogos mostram os botões do PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Giroscópio integrado do dispositivo</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Usa o giroscópio e o acelerômetro do próprio dispositivo (os sensores integrados de um portátil) quando o controle conectado não os tem ou sua versão do Android não consegue lê-los.\nObservação: o PC pode passar a ver seu controle como um controle PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Preferir o giroscópio integrado</string>

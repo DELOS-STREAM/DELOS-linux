@@ -110,6 +110,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">强制手柄触控板输入控制 PC 鼠标，即使在模拟带触控板的手柄时也是如此。</string>
     <string name="title_checkbox_gamepad_motion_sensors">外接手柄陀螺仪</string>
     <string name="summary_checkbox_gamepad_motion_sensors">允许 PC 读取已连接的外接手柄的陀螺仪和加速度计（如果有）。需要 Android 12 或更高版本。如果没有应用使用体感，可将其关闭，以略微节省电量和网络流量。</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">其他手柄的陀螺仪</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">也发送非 PlayStation 手柄（例如 Xbox 手柄或 Steam Deck）的陀螺仪。PC 会将该手柄识别为 PlayStation 手柄，游戏会显示 PlayStation 按键。</string>
     <string name="title_checkbox_gamepad_motion_fallback">设备内置陀螺仪</string>
     <string name="summary_checkbox_gamepad_motion_fallback">当已连接的手柄没有陀螺仪，或你的 Android 版本无法读取时，使用此设备自带的陀螺仪和加速度计（掌机的内置传感器）。\n注意：此时 PC 可能会将你的手柄识别为 PlayStation 手柄。</string>
     <string name="title_checkbox_force_device_motion">优先使用内置陀螺仪</string>

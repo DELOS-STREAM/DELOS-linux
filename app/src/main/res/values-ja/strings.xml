@@ -117,6 +117,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">タッチパッド付きコントローラーをエミュレートしている場合でも、コントローラーのタッチパッド入力でホストのマウスを操作します。</string>
     <string name="title_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロ</string>
     <string name="summary_checkbox_gamepad_motion_sensors">接続した外部コントローラーにジャイロスコープと加速度センサーがある場合、PCがそれを読み取れるようにします。Android 12以降が必要です。モーション操作を使うアプリがない場合は、オフにすると消費電力と通信量を少し節約できます。</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">ほかのコントローラーのジャイロ</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">XboxコントローラーやSteam Deckなど、PlayStationコントローラー以外のコントローラーのジャイロも送信します。PCはそのコントローラーをPlayStationコントローラーとして認識し、ゲームにはPlayStationのボタンが表示されます。</string>
     <string name="title_checkbox_gamepad_motion_fallback">端末内蔵のジャイロ</string>
     <string name="summary_checkbox_gamepad_motion_fallback">接続したコントローラーにセンサーがない場合や、お使いのAndroidのバージョンで読み取れない場合に、この端末自身のジャイロスコープと加速度センサー（携帯ゲーム機の内蔵センサー）を使います。\n注意：PCからコントローラーがPlayStationコントローラーとして認識される場合があります。</string>
     <string name="title_checkbox_force_device_motion">内蔵ジャイロを優先</string>

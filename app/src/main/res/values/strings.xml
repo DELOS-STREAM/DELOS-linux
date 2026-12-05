@@ -130,6 +130,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">External gamepad gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Lets the PC read the gyroscope and accelerometer of a connected external gamepad that has them. Needs Android 12 or newer. Turn it off if no app uses motion to save a little power and network traffic.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope on other gamepads</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Also sends the gyroscope of a gamepad that is not a PlayStation controller, such as an Xbox controller or a Steam Deck. The PC then sees that gamepad as a PlayStation controller and games show PlayStation buttons.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Built-in device gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Uses this device\'s own gyroscope and accelerometer (a handheld\'s built-in sensors) when the connected gamepad has none or your Android version cannot read them.\nNote: the PC may then see your gamepad as a PlayStation controller.</string>
     <string name="title_checkbox_force_device_motion">Prefer built-in gyroscope</string>

@@ -108,6 +108,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Obliga a que el panel táctil del mando controle el ratón del host, incluso al emular un mando con panel táctil.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Giroscopio del mando externo</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permite que el PC lea el giroscopio y el acelerómetro de un mando externo conectado que los tenga. Requiere Android 12 o posterior. Desactívalo si ninguna app usa el movimiento, para ahorrar un poco de batería y tráfico de red.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Giroscopio de otros mandos</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">También envía el giroscopio de un mando que no es de PlayStation, como un mando de Xbox o una Steam Deck. El PC verá entonces ese mando como un mando de PlayStation y los juegos mostrarán botones de PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Giroscopio integrado del dispositivo</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Usa el giroscopio y el acelerómetro del propio dispositivo (los sensores integrados de una consola portátil) cuando el mando conectado no los tiene o tu versión de Android no puede leerlos.\nNota: el PC puede entonces ver tu mando como un mando de PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Preferir el giroscopio integrado</string>

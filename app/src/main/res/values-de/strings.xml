@@ -128,6 +128,8 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Erzwingt, dass die Touchpad-Eingabe des Gamepads die Host-Maus steuert, auch wenn ein Gamepad mit Touchpad emuliert wird.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroskop des externen Gamepads</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Lässt den PC Gyroskop und Beschleunigungssensor eines angeschlossenen externen Gamepads lesen, falls es welche hat. Erfordert Android 12 oder neuer. Schalte es aus, wenn keine App Bewegung nutzt, um etwas Strom und Netzwerkverkehr zu sparen.</string>
+    <string name="title_checkbox_gamepad_motion_other_pads">Gyroskop anderer Gamepads</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Sendet auch das Gyroskop eines Gamepads, das kein PlayStation-Controller ist, etwa eines Xbox-Controllers oder des Steam Decks. Der PC erkennt dieses Gamepad dann als PlayStation-Controller und Spiele zeigen PlayStation-Tasten.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Eingebautes Gyroskop des Geräts</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Nutzt Gyroskop und Beschleunigungssensor dieses Geräts (die eingebauten Sensoren eines Handhelds), wenn das angeschlossene Gamepad keine hat oder deine Android-Version sie nicht lesen kann.\nHinweis: Der PC erkennt dein Gamepad dann evtl. als PlayStation-Controller.</string>
     <string name="title_checkbox_force_device_motion">Eingebautes Gyroskop bevorzugen</string>

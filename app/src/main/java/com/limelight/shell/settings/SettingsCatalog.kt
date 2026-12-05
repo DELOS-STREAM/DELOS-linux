@@ -129,6 +129,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_flip_face_buttons" -> Symbols.GAMEPAD_BUTTONS
     "checkbox_gamepad_touchpad_as_mouse" -> Symbols.TOUCHPAD
     "checkbox_gamepad_motion_sensors" -> Symbols.MOTION_SENSORS
+    "checkbox_gamepad_motion_other_pads" -> Symbols.PLAYSTATION_MARK
     "checkbox_gamepad_motion_fallback" -> Symbols.MOTION_FALLBACK
     "checkbox_force_device_motion" -> Symbols.DEVICE_MOTION
     "seekbar_gyro_smoothing" -> Symbols.SMOOTHING

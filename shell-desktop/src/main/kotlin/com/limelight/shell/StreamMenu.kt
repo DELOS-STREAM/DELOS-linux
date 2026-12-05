@@ -59,10 +59,7 @@ class StreamMenu(private val game: StreamSession) {
      * The shortcut is complete; the menu opens (or, when open, closes) once its buttons are let go (the
      * game sees them released).
      */
-    private val shortcut = ButtonShortcut(StreamMenuSettings.buttons(game)) {
-        if (!isOpen) show()
-        else if (menuReady) requestClose()
-    }
+    private val shortcut = ButtonShortcut(StreamMenuSettings.buttons(game)) { toggle() }
     private var remove: (() -> Unit)? = null
     private var menuReady = false
     private val externalActions = MutableSharedFlow<ExternalMenuAction>(
@@ -79,6 +76,15 @@ class StreamMenu(private val game: StreamSession) {
 
     /** Returns whether the stream (or the open menu) must not see [event] (the shortcut's final button). */
     fun onKey(event: KeyEvent): Boolean = shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+
+    /**
+     * Opens the menu, or closes the open one with its exit as its own Resume does: the shortcut's press, and a button that stands
+     * for it (the Steam Deck's back button for the menu). A close asked before the menu's first frame does nothing.
+     */
+    fun toggle() {
+        if (!isOpen) show()
+        else if (menuReady) requestClose()
+    }
 
     /**
      * Every key from the host before the stream sees it: the shortcut, and while the menu is open its moves, Activate and Back
