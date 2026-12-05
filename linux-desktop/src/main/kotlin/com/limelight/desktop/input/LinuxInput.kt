@@ -363,14 +363,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
             }
-            // The Steam Deck's back buttons matter to a stream only (its menu); a release always reaches it so no press stays decided
-            is PadInput.Output.Paddle -> if (window.isFocused || !output.down) {
+            // The Steam Deck's back buttons matter to a stream only (its menu): from the focused window as the other keys (the HDR
+            // stream window's too, else R4 never opened its menu), and a release always reaches it so no press stays decided
+            is PadInput.Output.Paddle -> if (paddleReachesStream(output.down, window.isFocused, hdrWindowFocused())) {
                 shell.streams.active?.input?.onPaddle(output.deviceId, output.index, output.down)
             }
         }
     }
 
-    private fun focused() = window.isFocused || shell.streams.active?.hdrStreamWindow?.focused == true
+    private fun focused() = window.isFocused || hdrWindowFocused()
+
+    private fun hdrWindowFocused() = shell.streams.active?.hdrStreamWindow?.focused == true
 
     private fun metaState(modifiers: Int): Int =
         (if (modifiers and InputEvent.SHIFT_DOWN_MASK != 0) KeyEvent.META_SHIFT_ON else 0) or
@@ -421,6 +424,13 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
          */
         internal fun keyTarget(owner: Component?, windowFocused: Boolean, recent: Component?): Component? =
             owner ?: recent?.takeIf { windowFocused }
+
+        /**
+         * Whether a Steam Deck back button's press or release reaches the stream: a press while a stream window has the focus (the
+         * DELOS window, or the HDR stream window over it), a release always.
+         */
+        internal fun paddleReachesStream(down: Boolean, delosWindowFocused: Boolean, hdrWindowFocused: Boolean): Boolean =
+            delosWindowFocused || hdrWindowFocused || !down
     }
 }
 

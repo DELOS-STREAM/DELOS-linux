@@ -20,6 +20,15 @@ class LinuxInputTest {
         assertNull("Another window has the focus", LinuxInput.keyTarget(owner = null, windowFocused = false, recent = JPanel()))
     }
 
+    /** R4 opened no menu in an HDR stream: its window, not the DELOS window, has the focus there (DELOS-linux#7). */
+    @Test fun aSteamDeckBackButtonReachesTheStreamFromTheHdrStreamWindow() {
+        org.junit.Assert.assertTrue(LinuxInput.paddleReachesStream(down = true, delosWindowFocused = false, hdrWindowFocused = true))
+        org.junit.Assert.assertTrue(LinuxInput.paddleReachesStream(down = true, delosWindowFocused = true, hdrWindowFocused = false))
+        org.junit.Assert.assertFalse("Another app has the focus",
+            LinuxInput.paddleReachesStream(down = true, delosWindowFocused = false, hdrWindowFocused = false))
+        org.junit.Assert.assertTrue("A release always arrives", LinuxInput.paddleReachesStream(down = false, delosWindowFocused = false, hdrWindowFocused = false))
+    }
+
     @Test fun aPointerStandingStillIsNoInput() {
         val moves = com.limelight.desktop.input.PointerMoves()
         org.junit.Assert.assertFalse("The window appeared under the pointer", moves.moved(400, 300))

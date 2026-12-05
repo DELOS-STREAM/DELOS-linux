@@ -104,9 +104,10 @@ bool offscreen(const char* name, const AVFrame* frame, const DelosHdrMetadata& m
 }
 
 /**
- * Shows [frame] in the stream window for two seconds, the second one under a translucent interface band and with the menu's blur;
- * false when the window opened with HDR10 and did not present it in PQ. This program's main thread is SDL's owner: it pumps the
- * events and makes every window call.
+ * The stream's start as DELOS makes it: the window opens hidden and the frames become SDR pictures for the DELOS window, then it
+ * shows [frame] for two seconds, the second one under a translucent interface band and with the menu's blur; false when no SDR
+ * picture came or the window opened with HDR10 and did not present it in PQ. This program's main thread is SDL's owner: it pumps
+ * the events and makes every window call.
  */
 bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
     if (std::getenv("WAYLAND_DISPLAY") == nullptr && std::getenv("DISPLAY") == nullptr) {
@@ -126,6 +127,20 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
         api->closeWindow();
         return false;
     }
+    // Hidden: the frames become SDR pictures (the DELOS window shows them until the launch tunnel has opened)
+    api->setPreview(kWidth, kHeight);
+    std::vector<uint8_t> picture(static_cast<size_t>(kWidth) * kHeight * 4, 0);
+    uint64_t pictureId = 0;
+    int pictureWidth = 0;
+    int pictureHeight = 0;
+    for (int i = 0; i < 20 && pictureId == 0; ++i) {
+        api->pumpEvents();
+        api->submit(frame, &metadata);
+        pictureId = api->waitPreview(0, picture.data(), kWidth * 4, kWidth, kHeight, &pictureWidth, &pictureHeight, 50);
+    }
+    uint64_t hidden[DELOS_HDR_STAT_COUNT]{};
+    api->stats(hidden, DELOS_HDR_STAT_COUNT);
+    api->setPreview(0, 0);
     api->setVisible(true);
     const auto start = std::chrono::steady_clock::now();
     bool interface = false;
@@ -141,7 +156,7 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
                 std::vector<uint8_t> band(static_cast<size_t>(width) * height * 4, 0);
                 for (int y = height / 3; y < 2 * height / 3; ++y) std::fill_n(&band[static_cast<size_t>(y) * width * 4], width * 4, uint8_t{160});
                 api->setOverlay(band.data(), width, height, width * 4, false);
-                const DelosHdrEffect blur{1.0f, 24.0f, {1.0f, 1.0f, 0.0f, 0.0f}, 0.0f};
+                const DelosHdrEffect blur{1.0f, 24.0f};
                 api->setEffect(&blur);
             }
             interface = true;
@@ -153,8 +168,11 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
     api->stats(stats, DELOS_HDR_STAT_COUNT);
     api->stop();
     api->closeWindow();
-    const bool ok = stats[DELOS_HDR_STAT_PRESENTED] > 0 && stats[DELOS_HDR_STAT_HDR_FRAMES] == stats[DELOS_HDR_STAT_PRESENTED];
-    std::printf("[hdr smoke] window: %s presented=%llu hdrFrames=%llu dropped=%llu drawable=%llux%llu (%s; %s)\n", ok ? "PASS" : "FAIL",
+    const bool ok = pictureId > 0 && pictureWidth == kWidth && pictureHeight == kHeight && hidden[DELOS_HDR_STAT_PRESENTED] == 0 &&
+        stats[DELOS_HDR_STAT_PRESENTED] > 0 && stats[DELOS_HDR_STAT_HDR_FRAMES] == stats[DELOS_HDR_STAT_PRESENTED];
+    std::printf("[hdr smoke] window: %s sdrPicture=%s %dx%d presentedHidden=%llu presented=%llu hdrFrames=%llu dropped=%llu "
+        "drawable=%llux%llu (%s; %s)\n", ok ? "PASS" : "FAIL", pictureId > 0 ? "yes" : "no", pictureWidth, pictureHeight,
+        static_cast<unsigned long long>(hidden[DELOS_HDR_STAT_PRESENTED]),
         static_cast<unsigned long long>(stats[DELOS_HDR_STAT_PRESENTED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_HDR_FRAMES]),
         static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DROPPED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_WIDTH]),
         static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_HEIGHT]), opened, report);

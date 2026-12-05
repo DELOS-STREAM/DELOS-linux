@@ -24,6 +24,7 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.ShellText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.swing.Swing
 import org.jetbrains.skia.DirectContext
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Surface
@@ -112,6 +113,57 @@ class NativeStreamLinuxTest {
             EventQueue.invokeAndWait { input.focusChanged(true) }
             assertFalse(input.padsHeld)
             assertEquals(1, releases.get())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /**
+     * The stream menu in the HDR stream window's interface (DELOS-STREAM/DELOS-linux#7): the stream's overlays composed off screen as
+     * [HdrOverlayScene] composes them show nothing until the menu opens, then the menu, drawn over most of the picture.
+     */
+    @Test fun theStreamMenuIsDrawnInTheOffScreenInterfaceOfTheHdrWindow() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-hdr-menu").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) {}
+            val menu = com.limelight.shell.StreamMenu(stream)
+            lateinit var scene: ImageComposeScene
+            EventQueue.invokeAndWait {
+                scene = ImageComposeScene(640, 400, androidx.compose.ui.unit.Density(1f), Dispatchers.Swing) {
+                    androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.platform.LocalContext provides app) { stream.Overlays() }
+                }
+            }
+            // The share of the picture the interface covers (not transparent), on a grid
+            fun covered(atNanos: Long): Float {
+                var lit = 0
+                EventQueue.invokeAndWait {
+                    scene.render(atNanos).use { image ->
+                        org.jetbrains.skia.Bitmap().use { bitmap ->
+                            bitmap.allocN32Pixels(640, 400)
+                            image.readPixels(bitmap)
+                            for (y in 0 until 400 step 10) for (x in 0 until 640 step 10) {
+                                if (org.jetbrains.skia.Color.getA(bitmap.getColor(x, y)) > 0) lit++
+                            }
+                        }
+                    }
+                }
+                return lit / (64f * 40f)
+            }
+            assertEquals(0f, covered(0), "no interface before the menu opens")
+            EventQueue.invokeAndWait { menu.show() }
+            var share = 0f
+            for (frame in 1..90) {
+                Thread.sleep(16)
+                share = covered(frame * 16_000_000L)
+            }
+            assertTrue(menu.isOpen)
+            assertTrue(share > 0.5f, "the open menu covers the picture: $share")
+            EventQueue.invokeAndWait {
+                menu.release()
+                scene.close()
+            }
         } finally {
             root.deleteRecursively()
         }

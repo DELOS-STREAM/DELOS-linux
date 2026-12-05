@@ -123,10 +123,30 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetOverlay(JNIE
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurBox, jfloat scaleX,
-                                                                         jfloat scaleY, jfloat skew, jfloat warp, jfloat chromatic) {
-    const DelosHdrEffect effect{zoom, blurBox, {scaleX, scaleY, skew, warp}, chromatic};
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurBox) {
+    const DelosHdrEffect effect{zoom, blurBox};
     if (const DelosHdrApi* api = attached()) api->setEffect(&effect);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetPreview(JNIEnv*, jobject, jint maxWidth, jint maxHeight) {
+    if (const DelosHdrApi* api = attached()) api->setPreview(maxWidth, maxHeight);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeWaitPreview(JNIEnv* env, jobject, jlong after, jlong pixels, jint rowBytes,
+                                                                           jint capacityWidth, jint capacityHeight, jintArray size,
+                                                                           jint timeoutMs) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr || size == nullptr || env->GetArrayLength(size) < 2) return 0;
+    int width = 0;
+    int height = 0;
+    const uint64_t id = api->waitPreview(static_cast<uint64_t>(after), reinterpret_cast<void*>(pixels), rowBytes, capacityWidth,
+        capacityHeight, &width, &height, timeoutMs);
+    if (id == 0) return 0;
+    const jint dimensions[2] = {width, height};
+    env->SetIntArrayRegion(size, 0, 2, dimensions);
+    return static_cast<jlong>(id);
 }
 
 extern "C" JNIEXPORT jint JNICALL

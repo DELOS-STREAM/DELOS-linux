@@ -51,17 +51,16 @@ import java.awt.event.MouseEvent
 import kotlin.math.roundToInt
 
 /**
- * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window). An SDR stream: its
- * [StreamLayer]. An HDR stream: black, while the HDR stream window over it shows the video and the very same [StreamLayer], composed
- * off screen with this window's composition locals ([HdrOverlayScene]). Until the stream knows which (an HDR stream opens its window
- * first) the screen stays black, so the loader never starts twice.
+ * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the stream's [StreamLayer],
+ * the launch of an HDR stream included (over the HDR stream window's SDR pictures). Once an HDR stream's launch tunnel has opened,
+ * the HDR stream window over it shows the video and the very same [StreamLayer], composed off screen with this window's composition
+ * locals ([HdrOverlayScene]); this window keeps the last SDR picture until that window is on screen, then shows black.
  */
 @Composable
 internal fun StreamScreen(stream: NativeStream) {
     when (stream.canvas) {
         StreamCanvas.DELOS_WINDOW -> StreamLayer(stream, hdr = false)
         StreamCanvas.HDR_WINDOW -> HdrStreamLayer(stream)
-        null -> Box(Modifier.fillMaxSize().background(Color.Black))
     }
 }
 
@@ -69,7 +68,12 @@ internal fun StreamScreen(stream: NativeStream) {
 @Composable
 private fun HdrStreamLayer(stream: NativeStream) {
     val window = stream.hdrStreamWindow
-    Box(Modifier.fillMaxSize().background(Color.Black))
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // No black between the two windows: the last SDR picture stays until the HDR stream window has presented
+        if (window != null && !window.onScreen) {
+            StreamFrames(stream.renderer, stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
+        }
+    }
     if (window == null) return
     // The locals the shell gives its stream screen (LinuxShell.Content) and the window's lifecycle, as the scene's content needs them
     val locals = arrayOf(

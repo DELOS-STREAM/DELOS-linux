@@ -15,10 +15,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
-import com.limelight.binding.video.LaunchArrival
-import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
-import com.limelight.preferences.PreferenceConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import org.jetbrains.skia.ColorType
@@ -28,10 +25,11 @@ import kotlin.math.sqrt
 
 /**
  * The stream's interface in the HDR stream window (DELOS-STREAM/DELOS-linux#7): the very [StreamLayer] the DELOS window shows in an
- * SDR stream (the loader, the menu, the statistics, the toasts, the exit portal and the video's pointer), composed off screen at the
- * HDR window's size and handed to the presenter as an overlay, as Moonlight Qt's Vulkan renderer draws its overlays. It is drawn again
- * only when it changed. What the interface does to the video in the DELOS window (the zoom and blur of its video layer, the launch
- * arrival) the presenter does to the HDR picture ([pushEffect]), so the picture behind the menu stays HDR and live.
+ * SDR stream (the menu, the statistics, the toasts, the exit portal and the video's pointer), composed off screen at the HDR window's
+ * size and handed to the presenter as an overlay, as Moonlight Qt's Vulkan renderer draws its overlays. It starts once the launch
+ * tunnel has opened in the DELOS window, and the window shows with its first picture ([HdrStreamWindow.show]). It is drawn again
+ * only when it changed. What the interface does to the video in the DELOS window (the zoom and blur of its video layer) the presenter
+ * does to the HDR picture ([pushEffect]), so the picture behind the menu stays HDR and live.
  *
  * The scene runs on the UI thread with the DELOS window's own composition locals ([locals]) and its layout in dp: its density is the
  * HDR window's pixels over the DELOS window's display width ([displayWidth], AWT units), so the interface has the size it would have
@@ -51,8 +49,8 @@ internal class HdrOverlayScene(
     private var pointer = Offset.Zero
     private val held = BooleanArray(StreamInput.BUTTON_X2 + 1)
     private val fingers = LinkedHashMap<Long, Offset>()
-    private val effect = FloatArray(7)
-    private val sent = FloatArray(7) { Float.NaN }
+    private val effect = FloatArray(2)
+    private val sent = FloatArray(2) { Float.NaN }
     private val source = java.awt.Canvas()
 
     init {
@@ -69,22 +67,27 @@ internal class HdrOverlayScene(
         NativeHdrPresentation.setOverlay(0L, 0, 0, 0, false)
     }
 
-    /** One turn of the UI thread's clock: the window's pointer mode, the video's effect, then the interface when it changed. */
+    /**
+     * One turn of the UI thread's clock: the window's pointer mode, the video's effect, then the interface when it changed. The
+     * window shows once its interface's first picture is in it (or at once while its size is unknown, so it is never left hidden).
+     */
     private fun tick() {
-        val drawable = window.drawableSize() ?: return
+        window.checkOnScreen()
+        val drawable = window.drawableSize() ?: return window.show()
         if (drawable != size || scene == null) build(drawable)
         val input = stream.input
         window.pointer(captured = input.captured && input.mouseToHost,
             cursorVisible = !input.captured && (input.localCursorVisible || !input.mouseToHost))
-        pushEffect(drawable)
+        pushEffect()
         val current = scene ?: return
-        if (!current.hasInvalidations()) return
-        current.render(System.nanoTime()).use { image ->
+        if (current.hasInvalidations()) current.render(System.nanoTime()).use { image ->
             val pixels = image.peekPixels() ?: return
             pixels.use {
                 NativeHdrPresentation.setOverlay(it.addr, it.info.width, it.info.height, it.rowBytes, it.info.colorType == ColorType.RGBA_8888)
+                window.interfacePictureSent()
             }
         }
+        window.show()
     }
 
     private fun build(drawable: IntSize) {
@@ -99,29 +102,14 @@ internal class HdrOverlayScene(
 
     /**
      * The video's zoom and blur as the DELOS window's video layer has them ([NativeStream.videoScale], [NativeStream.videoBlur]: a
-     * Compose BlurEffect, whose Gaussian is Skia's sigma 0.57735 r + 0.5, as the width of a box of the same variance), and the
-     * launch arrival's pose with its blur (source pixels at the picture's scale, Android's arrival.frag).
+     * Compose BlurEffect, whose Gaussian is Skia's sigma 0.57735 r + 0.5, as the width of a box of the same variance).
      */
-    private fun pushEffect(drawable: IntSize) {
-        var box = videoBlurBox(stream.videoBlur)
+    private fun pushEffect() {
         effect[0] = stream.videoScale.value
-        effect[2] = 1f; effect[3] = 1f; effect[4] = 0f; effect[5] = 0f; effect[6] = 0f
-        window.arrival.pose()?.let { pose ->
-            effect[2] = pose[LaunchArrival.SCALE_X]
-            effect[3] = pose[LaunchArrival.SCALE_Y]
-            effect[4] = pose[LaunchArrival.SKEW]
-            effect[5] = pose[LaunchArrival.WARP]
-            effect[6] = pose[LaunchArrival.CHROMATIC]
-            val picture = window.pictureSize()
-            val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
-            val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
-            val scale = if (area == null) 1f else maxOf(area.width / picture.width, area.height / picture.height)
-            box = maxOf(box, 1f + pose[LaunchArrival.BLUR] * scale)
-        }
-        effect[1] = box
+        effect[1] = videoBlurBox(stream.videoBlur)
         if (effect.contentEquals(sent)) return
         effect.copyInto(sent)
-        NativeHdrPresentation.setEffect(effect[0], effect[1], effect[2], effect[3], effect[4], effect[5], effect[6])
+        NativeHdrPresentation.setEffect(effect[0], effect[1])
     }
 
     // The window's pointer, in the scene's pixels (UI thread)

@@ -4,6 +4,7 @@ package com.limelight.desktop.streaming
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntSize
 import com.limelight.DelosStreamActivity
 import com.limelight.R
 import com.limelight.binding.video.LatencyStages
@@ -84,10 +85,10 @@ internal class NativeStream(
     val hdrStreamWindow: HdrStreamWindow? get() = hdrWindow
 
     /**
-     * Where the stream's interface and video are shown ([StreamScreen]): the DELOS window, or the HDR stream window; null until an
-     * HDR stream decided it (its window opens first, so the interface starts once, in its place). UI thread state.
+     * Where the stream's interface and video are shown ([StreamScreen]): the DELOS window, which runs the launch of every stream, then
+     * for an HDR stream its own window once the launch tunnel has opened ([handOffToHdrWindow]). UI thread state.
      */
-    var canvas by mutableStateOf<StreamCanvas?>(null)
+    var canvas by mutableStateOf(StreamCanvas.DELOS_WINDOW)
         private set
 
     /** The stream menu; null until the stream has started its interface ([start]). */
@@ -124,8 +125,6 @@ internal class NativeStream(
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite).also { it.visible = prefConfig.enablePerfOverlay }
         menu = StreamMenu(this)
-        // An SDR stream shows in the DELOS window at once; an HDR stream decides first whether its own window opens ([connect])
-        if (!prefConfig.enableHdr) canvas = StreamCanvas.DELOS_WINDOW
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
 
@@ -143,12 +142,11 @@ internal class NativeStream(
         try {
             val target = StreamTarget.from(intent)
             // HDR as DelosStreamActivity decides it: the display (here the presenter's window surface) shows HDR10 and the decoder
-            // has a Main10 profile; the stream window then opens before the launch asks the PC for HDR. A window that does not open
-            // counts as a display without HDR10.
+            // has a Main10 profile; the stream window then opens (hidden) before the launch asks the PC for HDR. A window that does
+            // not open counts as a display without HDR10.
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
             val hdr = if (probed.streamable && hdrCodecOffered(prefConfig, probed)) openHdrWindow(probed) else probed
             val hdrStream = hdrWindow != null
-            showCanvas()
             val request = streamRequest(prefConfig, hdr = hdrStream)
             loader?.setMessage(target.appName)
             val host = target.host
@@ -190,19 +188,14 @@ internal class NativeStream(
             if (result != 0) runOnUiThread { failToStart(null, result, null) }
         } catch (failure: Exception) {
             DiagLog.e("Stream", "The stream did not start", failure) // l10n-ignore
-            showCanvas()
             runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
         }
     }
 
-    /** The interface starts where the stream shows: the HDR stream window once it is open, else the DELOS window. */
-    private fun showCanvas() = runOnUiThread {
-        if (canvas == null) canvas = if (hdrWindow != null) StreamCanvas.HDR_WINDOW else StreamCanvas.DELOS_WINDOW
-    }
-
     /**
-     * Opens the HDR stream window for this stream on a computer with [support]; [HdrSupport.NONE] (an SDR stream) when it cannot
-     * open. Stream thread, before the launch: the PC is asked for HDR only once the window is there.
+     * Opens the HDR stream window for this stream on a computer with [support], hidden until the launch tunnel has opened
+     * ([handOffToHdrWindow]); [HdrSupport.NONE] (an SDR stream) when it cannot open. Stream thread, before the launch: the PC is
+     * asked for HDR only once the window is there.
      */
     private fun openHdrWindow(support: HdrSupport): HdrSupport {
         val window = HdrStreamWindow(this, prefConfig.width, prefConfig.height,
@@ -218,7 +211,7 @@ internal class NativeStream(
             }
             hdrWindow = window
         }
-        DiagLog.i("Stream", "HDR: the video shows in the HDR stream window (${support.report})") // l10n-ignore
+        DiagLog.i("Stream", "HDR: the stream window is open, hidden until the launch tunnel has opened (${support.report})") // l10n-ignore
         return support
     }
 
@@ -464,21 +457,22 @@ internal class NativeStream(
 
     // The loader
 
+    // The launch runs in the DELOS window, in an HDR stream as well (over the HDR stream window's SDR pictures, [HdrStreamWindow.open])
     override val surfaceController: StreamSurface = object : StreamSurface {
-        override val isLaunchFrameReady: Boolean get() = renderer.hasDrawnFrame || (hdrWindow?.presented ?: 0L) > 0L
-        // The end of the tunnel: Android's arrival pass over the video, in the window ([FfmpegVideoRenderer.arrival]) or, in an HDR
-        // stream, the HDR stream window's ([HdrArrival])
-        override val isLaunchArrivalReady: Boolean get() = hdrWindow?.arrival?.ready ?: (renderer.arrival.ready && renderer.arrival.error == null)
-        override val isLaunchArrivalComplete: Boolean get() = hdrWindow?.arrival?.complete ?: (renderer.arrival.complete && renderer.arrival.error == null)
-        override val launchArrivalError: String? get() = hdrWindow.let { if (it != null) it.arrival.error else renderer.arrival.error }
-        override fun setLaunchArrivalProgress(progress: Float) = hdrWindow?.arrival?.setProgress(progress) ?: renderer.arrival.setProgress(progress)
-        override fun reportLaunchArrivalError(error: String) = hdrWindow?.arrival?.reportError(error) ?: renderer.arrival.reportError(error)
+        override val isLaunchFrameReady: Boolean get() = renderer.hasDrawnFrame
+        // The end of the tunnel: Android's arrival pass over the video ([FfmpegVideoRenderer.arrival])
+        override val isLaunchArrivalReady: Boolean get() = renderer.arrival.ready && renderer.arrival.error == null
+        override val isLaunchArrivalComplete: Boolean get() = renderer.arrival.complete && renderer.arrival.error == null
+        override val launchArrivalError: String? get() = renderer.arrival.error
+        override fun setLaunchArrivalProgress(progress: Float) = renderer.arrival.setProgress(progress)
+        override fun reportLaunchArrivalError(error: String) = renderer.arrival.reportError(error)
     }
 
     override val launchStreamParameters: String
         get() {
-            val frame = renderer.frame.value
-            return StreamLoader.parameters(resources, prefConfig, renderer.videoFormat, frame?.width ?: prefConfig.width, frame?.height ?: prefConfig.height)
+            // An HDR stream's SDR pictures may be smaller than its frames: the frames' own size
+            val size = hdrWindow?.pictureSize() ?: renderer.frame.value?.let { IntSize(it.width, it.height) }
+            return StreamLoader.parameters(resources, prefConfig, renderer.videoFormat, size?.width ?: prefConfig.width, size?.height ?: prefConfig.height)
         }
 
     override val isLoaderCancellable: Boolean get() = loader?.cancellable == true && !endedWithResult
@@ -497,6 +491,19 @@ internal class NativeStream(
 
     override fun onStreamLoaderGone() {
         loader = null
+        handOffToHdrWindow()
+    }
+
+    /**
+     * The launch tunnel has opened onto the stream in the DELOS window: an HDR stream's own window takes over, with the stream's
+     * interface ([StreamCanvas.HDR_WINDOW]); it shows once the interface's first picture is in it ([HdrOverlayScene]), and the DELOS
+     * window keeps the last SDR picture under it until it is on screen. A stream that ends or never connected keeps the DELOS window.
+     * UI thread.
+     */
+    private fun handOffToHdrWindow() {
+        if (hdrWindow == null || !connectedFlag || finishing || canvas == StreamCanvas.HDR_WINDOW) return
+        DiagLog.i("Stream", "HDR: the stream window takes over (${hdrWindow?.received ?: 0} frames taken)") // l10n-ignore
+        canvas = StreamCanvas.HDR_WINDOW
     }
 
     // The stream menu
@@ -620,13 +627,15 @@ internal class NativeStream(
     /** The statistics panel's numbers of the last second (the decoder's, the drawing's and the network's). UI thread, once a second. */
     fun updateStats() {
         val live = liveConnection ?: return
-        // An HDR stream's frames are drawn by the HDR stream window: its counters and timings stand for the DELOS window's there
+        // An HDR stream's frames are drawn by the HDR stream window once it shows: its counters and timings stand for the DELOS
+        // window's there (until then the DELOS window draws its SDR pictures)
         val hdr = hdrWindow
+        hdr?.counterLine()?.let { DiagLog.i("Stream", it) }
         val width: Int
         val height: Int
         val delivered: Long
         val drawn: Long
-        if (hdr != null) {
+        if (hdr != null && hdr.shown) {
             val presenter = hdr.feedStats(renderer) ?: return
             width = presenter.width
             height = presenter.height
@@ -863,8 +872,8 @@ internal class StatsWindow {
 
 /** Where a stream is shown ([NativeStream.canvas]). */
 internal enum class StreamCanvas {
-    /** The DELOS window draws the video and the stream's interface (an SDR stream). */
+    /** The DELOS window draws the video and the stream's interface (an SDR stream, and every stream's launch). */
     DELOS_WINDOW,
-    /** The HDR stream window draws both ([HdrStreamWindow], [HdrOverlayScene]). */
+    /** The HDR stream window draws both ([HdrStreamWindow], [HdrOverlayScene]): an HDR stream after its launch. */
     HDR_WINDOW,
 }

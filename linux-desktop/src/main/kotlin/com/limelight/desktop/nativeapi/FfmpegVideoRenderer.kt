@@ -43,6 +43,15 @@ class Yuv420Slot internal constructor(val luma: Bitmap, val cb: Bitmap, val cr: 
 /** On the GPU, already in colour: [slot] of the video engine's RGB ring [generation] (`video_gl_frames.h`). */
 data class GpuSlot(val generation: Long, val slot: Int) : VideoPicture
 
+/**
+ * In CPU memory, already in colour: an HDR stream's SDR picture (RGBA8, the HDR presenter's tone mapping), which the DELOS window shows
+ * until the stream window takes over ([FfmpegVideoRenderer.publishSdrPicture]). The bitmap has the largest picture's size; a frame
+ * uses its top-left part.
+ */
+class RgbaSlot internal constructor(val bitmap: Bitmap) : VideoPicture {
+    internal fun close() = bitmap.close()
+}
+
 data class PresentedVideoFrame(
     val picture: VideoPicture,
     val width: Int,
@@ -95,6 +104,8 @@ class FfmpegVideoRenderer(
     val decoderStatus: StateFlow<String> = mutableDecoderStatus
     private var slots: List<Yuv420Slot> = emptyList()
     private val retiredSlots = mutableListOf<Yuv420Slot>()
+    private var sdrSlots: List<RgbaSlot> = emptyList()
+    private var sdrNext = 0
     private var lumaRowBytes = 0
     private var chromaRowBytes = 0
     private var streamWidth = 0
@@ -319,16 +330,17 @@ class FfmpegVideoRenderer(
                     if (!cleanupRequested || composeSurfaceAttachments != 0 || composeDrawsInFlight != 0) {
                         emptyList()
                     } else {
-                        (retiredSlots + slots).also {
+                        ((retiredSlots + slots).map { slot -> slot::close } + sdrSlots.map { slot -> slot::close }).also {
                             retiredSlots.clear()
                             slots = emptyList()
+                            sdrSlots = emptyList()
                             lumaRowBytes = 0
                             chromaRowBytes = 0
                             cleanupRequested = false
                         }
                     }
                 }
-                release.forEach { slot -> runCatching { slot.close() } }
+                release.forEach { close -> runCatching { close() } }
                 synchronized(this) { scheduleResourceReleaseIfDetached() }
             }
         }
@@ -364,6 +376,36 @@ class FfmpegVideoRenderer(
         gpuDeliveredFrames.incrementAndGet()
         pathLog.frame(true, mutableDecoderStatus.value)
         return true
+    }
+
+    /**
+     * An HDR stream's newest SDR picture becomes the frame the window draws next (the HDR stream window is hidden until the launch
+     * tunnel has opened): [copy] writes it at the address it gets, rows the given bytes apart, within [maxWidth] × [maxHeight], and
+     * returns its width and height, null when there is none. The copy runs under this renderer's lock, so the pictures' memory is
+     * never freed under it. False once the video has stopped.
+     */
+    @Synchronized
+    fun publishSdrPicture(maxWidth: Int, maxHeight: Int, copy: (address: Long, rowBytes: Int) -> IntArray?): Boolean {
+        if (!running) return false
+        if (sdrSlots.isEmpty()) sdrSlots = List(FRAME_SLOTS) { RgbaSlot(rgbaBitmap(maxWidth, maxHeight)) }
+        val slot = sdrSlots[sdrNext]
+        sdrNext = (sdrNext + 1) % sdrSlots.size
+        val size = copy(pixelAddress(slot.bitmap), slot.bitmap.rowBytes) ?: return false
+        slot.bitmap.notifyPixelsChanged()
+        publish(PresentedVideoFrame(slot, size[0], size[1], 0, 0L, false, 1, true, presentationSequence.incrementAndGet(), System.nanoTime()))
+        deliveredFrames.incrementAndGet()
+        return true
+    }
+
+    private fun rgbaBitmap(width: Int, height: Int): Bitmap {
+        val bitmap = Bitmap()
+        try {
+            check(bitmap.allocPixels(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE))) { "Could not allocate an SDR picture" }
+        } catch (failure: Throwable) {
+            bitmap.close()
+            throw failure
+        }
+        return bitmap
     }
 
     /**
@@ -480,6 +522,20 @@ class FfmpegVideoRenderer(
     private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
         is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)
         is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination)
+        is RgbaSlot -> drawRgba(canvas, frame, picture, destination)
+    }
+
+    /** An SDR picture: its top-left [frame]-sized part, uploaded as it is (a new image each time: the slot's memory changes underneath). */
+    private fun drawRgba(canvas: Canvas, frame: PresentedVideoFrame, slot: RgbaSlot, destination: Rect): Boolean {
+        val pixels = slot.bitmap.peekPixels() ?: return false
+        try {
+            Image.makeFromPixmap(pixels).use { image ->
+                canvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), destination, LINEAR, null, true)
+            }
+        } finally {
+            pixels.close()
+        }
+        return true
     }
 
     /** A GPU slot is a texture of the window's GL: drawn as an image, no upload. */

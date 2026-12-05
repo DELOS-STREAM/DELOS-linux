@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
 import com.limelight.binding.video.LatencyStages
 import com.limelight.desktop.input.SdlKeys
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
+import com.limelight.diag.DiagLog
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.StreamRect
 import java.awt.EventQueue
@@ -15,10 +19,12 @@ import kotlin.math.roundToInt
 /**
  * The HDR stream window of one stream (NativeHdrPresentation, DELOS-STREAM/DELOS-linux#7). An X11 window (the DELOS window is one)
  * cannot be HDR on a Wayland desktop, so an HDR stream is shown in a native window of the presenter's own, full screen on the display
- * the DELOS window is on, for the whole stream. The stream's interface is drawn into it as well ([HdrOverlayScene]): the window is
- * all the player sees. Its keys reach the stream as the DELOS window's ([StreamWindowHost.key], LinuxInput); its mouse and fingers go
- * to the interface's scene, where they reach the video's pointer as in the DELOS window, except the captured mouse's relative motion,
- * which goes to the stream directly; the controllers need no window.
+ * the DELOS window is on. It opens hidden before the launch and takes the frames from the first one on; until the launch tunnel has
+ * opened onto the stream, the DELOS window runs the launch as in an SDR stream and shows the frames as SDR pictures the presenter makes
+ * of them ([open]). Then the window shows ([show]) with the stream's interface drawn into it ([HdrOverlayScene]) and is all the player
+ * sees. Its keys reach the stream as the DELOS window's ([StreamWindowHost.key], LinuxInput); its mouse and fingers go to the
+ * interface's scene, where they reach the video's pointer as in the DELOS window, except the captured mouse's relative motion, which
+ * goes to the stream directly; the controllers need no window.
  */
 internal class HdrStreamWindow(
     private val stream: NativeStream,
@@ -28,38 +34,75 @@ internal class HdrStreamWindow(
     private val host: StreamWindowHost?,
 ) {
     @Volatile private var open = false
+    @Volatile private var picturing = false
     private var pump: Thread? = null
+    private var pictures: Thread? = null
     /** The interface's scene once it runs (UI thread): where the window's pointer goes. */
     var scene: HdrOverlayScene? = null
-    // What the window was last told (UI thread)
-    private var relative = false
-    private var cursor = true
+    // What the window was last told (UI thread); null: nothing yet
+    private var relative: Boolean? = null
+    private var cursor: Boolean? = null
     private val samples = LongArray(NativeHdrPresentation.SAMPLE_FIELDS * 256)
+    private val counters = HdrWindowCounters()
 
     /** Whether the window has the keyboard focus: the controllers' keys go to the stream's interface then, as in the DELOS window. UI thread. */
     var focused = false
         private set
 
-    /** The launch arrival in this window. */
-    val arrival = HdrArrival({ presented }) { System.err.println("[DELOS HDR] $it") }
+    /** The window was asked to show ([show]): from here it draws the stream and its interface. UI thread. */
+    var shown = false
+        private set
+    private var presentedAtShow = 0L
+
+    /** The window has presented a frame since it showed: the DELOS window under it need not draw the stream any more. UI thread. */
+    var onScreen by mutableStateOf(false)
+        private set
 
     /**
-     * Opens the window on the DELOS window's display and shows it (black until the first frame), for a stream at [fps]; waits until
-     * the window is on screen with its size, which the interface is drawn at. Stream thread; false when it cannot open.
+     * Opens the window hidden on the DELOS window's display and starts its presenter for a stream at [fps]; the frames it takes become
+     * SDR pictures for the DELOS window ([FfmpegVideoRenderer.publishSdrPicture]) until it shows. Stream thread; false when it cannot
+     * open.
      */
     fun open(fps: Int): Boolean {
-        val bounds = host?.window?.graphicsConfiguration?.bounds
+        val window = host?.window
+        val bounds = window?.graphicsConfiguration?.bounds
         val display = bounds?.let { intArrayOf(it.x, it.y, it.width, it.height) }
         NativeHdrPresentation.open(streamWidth, streamHeight, fps, scaleMode.ordinal, display) ?: return false
         open = true
-        NativeHdrPresentation.setVisible(true)
-        val end = System.nanoTime() + SHOW_WAIT_NS
-        while (drawableSize() == null && System.nanoTime() < end) Thread.sleep(10)
+        // The SDR pictures at most as large as the DELOS window's display in pixels: the window never draws them larger
+        val scale = window?.graphicsConfiguration?.defaultTransform
+        val maxWidth = bounds?.let { (it.width * (scale?.scaleX ?: 1.0)).roundToInt() }?.takeIf { it > 0 } ?: streamWidth
+        val maxHeight = bounds?.let { (it.height * (scale?.scaleY ?: 1.0)).roundToInt() }?.takeIf { it > 0 } ?: streamHeight
+        picturing = true
+        NativeHdrPresentation.setPreview(maxWidth, maxHeight)
+        pictures = Thread({ pumpPictures(maxWidth, maxHeight) }, "DELOS HDR pictures").apply { isDaemon = true; start() }
         pump = Thread(::pumpInput, "DELOS HDR input").apply { isDaemon = true; start() }
         return true
     }
 
-    /** The window's size in pixels; null before it is on screen. */
+    /**
+     * Shows the window (the launch tunnel has opened onto the stream, the interface's first picture is in it): the presenter stops
+     * making SDR pictures and draws the stream in HDR. UI thread, once.
+     */
+    fun show() {
+        if (!open || shown) return
+        shown = true
+        picturing = false
+        presentedAtShow = presented
+        NativeHdrPresentation.setPreview(0, 0)
+        NativeHdrPresentation.setVisible(true)
+        // The captured mouse needs a shown window: the pointer's mode is told again
+        relative = null
+        cursor = null
+        System.err.println("[DELOS HDR] the stream window takes over from the DELOS window")
+    }
+
+    /** Notes when the shown window has presented a frame ([onScreen]). UI thread. */
+    fun checkOnScreen() {
+        if (shown && !onScreen && presented > presentedAtShow) onScreen = true
+    }
+
+    /** The window's size in pixels; null before it is known. */
     fun drawableSize(): IntSize? {
         if (!open) return null
         val stats = NativeHdrPresentation.stats()
@@ -126,6 +169,14 @@ internal class HdrStreamWindow(
         return Numbers(width, height, stats[NativeHdrPresentation.STAT_RECEIVED], stats[NativeHdrPresentation.STAT_PRESENTED])
     }
 
+    /** The window's counters for the diagnostic log, every [HdrWindowCounters.INTERVAL_NANOS]; null between. */
+    fun counterLine(): String? = if (open) counters.next(System.nanoTime(), NativeHdrPresentation.stats(), shown) else null
+
+    /** The interface's scene handed the presenter a new picture ([HdrWindowCounters.interfacePictures]). UI thread. */
+    fun interfacePictureSent() {
+        counters.interfacePictures++
+    }
+
     /** Takes the window off the screen at once (the stream ends); [close] frees it later. */
     fun hide() {
         if (open) NativeHdrPresentation.setVisible(false)
@@ -135,8 +186,27 @@ internal class HdrStreamWindow(
     fun close() {
         if (!open) return
         open = false
+        picturing = false
         NativeHdrPresentation.close()
+        pictures?.join(PUMP_STOP_MS)
         pump?.join(PUMP_STOP_MS)
+    }
+
+    /** Hands each new SDR picture to the DELOS window's video while the window is hidden. */
+    private fun pumpPictures(maxWidth: Int, maxHeight: Int) {
+        val size = IntArray(2)
+        var last = 0L
+        while (picturing) {
+            // Waits for a new picture, then copies it into the renderer's next slot under its lock
+            if (NativeHdrPresentation.waitPreview(last, 0L, 0, maxWidth, maxHeight, size, WAIT_MS) <= last) continue
+            stream.renderer.publishSdrPicture(maxWidth, maxHeight) { address, rowBytes ->
+                val taken = NativeHdrPresentation.waitPreview(last, address, rowBytes, maxWidth, maxHeight, size, 0)
+                if (taken > last) {
+                    last = taken
+                    size.copyOf()
+                } else null
+            }
+        }
     }
 
     /** Hands the window's input to the UI thread as it comes (a key's way is as short as the DELOS window's own). */
@@ -157,33 +227,35 @@ internal class HdrStreamWindow(
     private fun handle(events: IntArray, count: Int) {
         if (!open) return
         val input = stream.input
-        val size = drawableSize() ?: return
+        val size = drawableSize()
         for (event in 0 until count) {
             val at = event * NativeHdrPresentation.INPUT_FIELDS
             // A position in the window's points as the scene's pixels
-            fun x(points: Int, width: Int) = if (width > 0) points * size.width / width.toFloat() else points.toFloat()
-            fun y(points: Int, height: Int) = if (height > 0) points * size.height / height.toFloat() else points.toFloat()
+            fun x(points: Int, width: Int) = if (size != null && width > 0) points * size.width / width.toFloat() else points.toFloat()
+            fun y(points: Int, height: Int) = if (size != null && height > 0) points * size.height / height.toFloat() else points.toFloat()
             when (events[at]) {
                 NativeHdrPresentation.INPUT_KEY -> SdlKeys.toAwt(events[at + 1], events[at + 2])?.let { key ->
                     host?.key(key, events[at + 3] == 1, SdlKeys.modifiersEx(events[at + 5]))
                 }
                 NativeHdrPresentation.INPUT_MOTION ->
-                    if (relative) input.pointerMoved(events[at + 3], events[at + 4])
+                    if (relative == true) input.pointerMoved(events[at + 3], events[at + 4])
                     else scene?.mouseMoved(x(events[at + 1], events[at + 5]), y(events[at + 2], events[at + 6]))
                 // SDL's buttons are Moonlight's: 1 left, 2 middle, 3 right, 4 X1, 5 X2
                 NativeHdrPresentation.INPUT_BUTTON -> {
                     val button = events[at + 1]
                     val down = events[at + 2] == 1
                     if (button !in StreamInput.BUTTON_LEFT..StreamInput.BUTTON_X2) continue
-                    if (relative) input.button(button, down)
+                    if (relative == true) input.button(button, down)
                     else scene?.mouseButton(button, down, x(events[at + 3], events[at + 5]), y(events[at + 4], events[at + 6]))
                 }
                 NativeHdrPresentation.INPUT_WHEEL ->
-                    if (relative) input.scroll(events[at + 1], events[at + 2]) else scene?.mouseWheel(events[at + 1], events[at + 2])
-                NativeHdrPresentation.INPUT_TOUCH -> scene?.touch(events[at + 1], events[at + 2].toLong(),
+                    if (relative == true) input.scroll(events[at + 1], events[at + 2]) else scene?.mouseWheel(events[at + 1], events[at + 2])
+                NativeHdrPresentation.INPUT_TOUCH -> if (size != null) scene?.touch(events[at + 1], events[at + 2].toLong(),
                     events[at + 3] / 1e6f * size.width, events[at + 4] / 1e6f * size.height)
                 NativeHdrPresentation.INPUT_FOCUS -> {
                     focused = events[at + 1] == 1
+                    // Next to the DELOS window's own focus lines: which window the pads' and keys' way follows
+                    DiagLog.i("Window", if (focused) "HDR stream window: focus gained" else "HDR stream window: focus lost") // l10n-ignore
                     if (!focused) input.focusLost()
                 }
                 // The window manager's close (Alt+F4, the title bar): the stream menu, which has Disconnect and Quit game
@@ -196,8 +268,43 @@ internal class HdrStreamWindow(
         const val BATCH = 64
         const val WAIT_MS = 100
         const val PUMP_STOP_MS = 500L
-        /** How long opening waits for the window to be on screen. */
-        const val SHOW_WAIT_NS = 2_000_000_000L
+    }
+}
+
+/**
+ * The HDR stream window's counters as the diagnostic log gets them (the presenter writes its own to stderr): every [INTERVAL_NANOS] a
+ * line with the frames it took, presented and dropped since the last line, their mean frame wait (taken until drawn) and render
+ * (drawn and submitted, the wait for the swapchain's image included), and the interface's pictures composed and uploaded
+ * ([interfacePictures], each a CPU drawing and a copy of the whole window).
+ */
+internal class HdrWindowCounters {
+    private var atNanos = -1L
+    private val last = LongArray(NativeHdrPresentation.STAT_COUNT)
+    private var lastPictures = 0L
+
+    /** Pictures of the interface handed to the presenter so far (UI thread). */
+    var interfacePictures = 0L
+
+    /** [stats] are the presenter's (NativeHdrPresentation.stats); null until [INTERVAL_NANOS] after the last line (or the first call). */
+    fun next(nowNanos: Long, stats: LongArray, shown: Boolean): String? {
+        if (atNanos >= 0 && nowNanos - atNanos < INTERVAL_NANOS) return null
+        val first = atNanos < 0
+        atNanos = nowNanos
+        val delta = LongArray(last.size) { stats[it] - last[it] }
+        stats.copyInto(last, endIndex = last.size)
+        val pictures = interfacePictures - lastPictures
+        lastPictures = interfacePictures
+        if (first) return null
+        val presented = delta[NativeHdrPresentation.STAT_PRESENTED]
+        fun meanMs(sum: Long) = if (presented > 0) "%.2f".format(java.util.Locale.ROOT, sum / presented / 1e6) else "-"
+        return "HDR window ${if (shown) "shown" else "hidden"}: received=+${delta[NativeHdrPresentation.STAT_RECEIVED]} " + // l10n-ignore
+            "presented=+$presented dropped=+${delta[NativeHdrPresentation.STAT_DROPPED]} " + // l10n-ignore
+            "hdrFrames=+${delta[NativeHdrPresentation.STAT_HDR_FRAMES]} frameWaitMs=${meanMs(delta[NativeHdrPresentation.STAT_WAIT_NANOS])} " + // l10n-ignore
+            "renderMs=${meanMs(delta[NativeHdrPresentation.STAT_RENDER_NANOS])} interfacePictures=+$pictures" // l10n-ignore
+    }
+
+    companion object {
+        const val INTERVAL_NANOS = 5_000_000_000L
     }
 }
 

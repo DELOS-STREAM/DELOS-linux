@@ -30,17 +30,13 @@ struct DelosHdrMetadata {
 
 /**
  * What the stream's interface does to the video (the DELOS window's video layer in an SDR stream: StreamSession.videoScale and
- * videoBlur, and the launch arrival's pose). The identity (zoom 1, blurBox 1, pose 1 1 0 0, chromatic 0) draws the video directly.
+ * videoBlur). The identity (zoom 1, blurBox 1) draws the video directly.
  */
 struct DelosHdrEffect {
     /** The video's zoom about the window's middle (the exit's zoom into the stream). */
     float zoom;
     /** The blur as the width of a box in window pixels (1: none); the picture is sampled at that scale, as a mip level is. */
     float blurBox;
-    /** The launch arrival's pose: scale x, scale y, skew, warp (LaunchArrival's SCALE_X, SCALE_Y, SKEW, WARP). */
-    float pose[4];
-    /** The arrival's RGB split in source pixels. */
-    float chromatic;
 };
 
 /** What [DelosHdrApi::probe] found. */
@@ -126,9 +122,9 @@ struct DelosHdrApi {
     /** A decoded frame (VA-API or software), referenced, newest wins; [metadata] is the host's when it sends HDR, else null. */
     bool (*submit)(const AVFrame* frame, const DelosHdrMetadata* metadata);
     /**
-     * The stream's interface over the video: premultiplied 8-bit sRGB, [rgba] true for RGBA, false for BGRA (Skia's N32 on a
-     * little-endian machine), drawn with SDR white at 203 nits (BT.2408) in an HDR picture. Copied; null clears it. The window
-     * redraws with it at once.
+     * The stream's interface over the video: premultiplied 8-bit SDR colour, [rgba] true for RGBA, false for BGRA (Skia's N32 on a
+     * little-endian machine), shown as the desktop shows an SDR window: gamma 2.2, true black, white at 203 nits (BT.2408) in an
+     * HDR picture. Copied; null clears it. The window redraws with it at once.
      */
     void (*setOverlay)(const void* pixels, int width, int height, int rowBytes, bool rgba);
     /** What the interface does to the video now; the window redraws when it changes. */
@@ -145,9 +141,22 @@ struct DelosHdrApi {
      */
     bool (*capture)(uint16_t** pixels, int* width, int* height);
     void (*freeCapture)(uint16_t* pixels);
+    /**
+     * While the window is hidden, each new frame is also drawn as an SDR picture (BT.709, gamma 2.2, the HDR highlights tone-mapped,
+     * at its own shape within [maxWidth] x [maxHeight]) for the DELOS window, which shows the stream until the window takes over (the
+     * launch tunnel's end). 0 stops it.
+     */
+    void (*setPreview)(int maxWidth, int maxHeight);
+    /**
+     * Waits up to [timeoutMs] for an SDR picture newer than [after]; copies it (RGBA8, opaque) into [pixels], rows [rowBytes] apart,
+     * when it fits [capacityWidth] x [capacityHeight] (null [pixels] only looks), and returns its number (rising), 0 when there is
+     * none.
+     */
+    uint64_t (*waitPreview)(uint64_t after, void* pixels, int rowBytes, int capacityWidth, int capacityHeight, int* width, int* height,
+                            int timeoutMs);
 };
 
-#define DELOS_HDR_API_VERSION 2
+#define DELOS_HDR_API_VERSION 3
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

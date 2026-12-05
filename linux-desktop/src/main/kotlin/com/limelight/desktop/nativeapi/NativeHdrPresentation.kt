@@ -104,9 +104,21 @@ object NativeHdrPresentation {
     /** The interface over the video: premultiplied 8-bit RGBA ([rgba]) or BGRA at native [address] (a raster Skia pixmap), copied; 0 takes it away. */
     fun setOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean) = nativeSetOverlay(address, width, height, rowBytes, rgba)
 
-    /** What the interface does to the video: [zoom], [blurBox] (window pixels, 1 none) and the launch arrival's pose. */
-    fun setEffect(zoom: Float, blurBox: Float, scaleX: Float, scaleY: Float, skew: Float, warp: Float, chromatic: Float) =
-        nativeSetEffect(zoom, blurBox, scaleX, scaleY, skew, warp, chromatic)
+    /** What the interface does to the video: [zoom] and [blurBox] (window pixels, 1 none). */
+    fun setEffect(zoom: Float, blurBox: Float) = nativeSetEffect(zoom, blurBox)
+
+    /**
+     * While the window is hidden, each new frame also becomes an SDR picture of at most [maxWidth] × [maxHeight] for the DELOS window
+     * ([waitPreview]); 0 stops it.
+     */
+    fun setPreview(maxWidth: Int, maxHeight: Int) = nativeSetPreview(maxWidth, maxHeight)
+
+    /**
+     * Waits up to [timeoutMs] for an SDR picture newer than [after]: copies it (RGBA8) to [address] ([rowBytes] apart) when it fits
+     * [capacityWidth] × [capacityHeight] (0 only looks), writes its size to [size] and returns its number; 0 when there is none.
+     */
+    fun waitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray, timeoutMs: Int): Long =
+        nativeWaitPreview(after, address, rowBytes, capacityWidth, capacityHeight, size, timeoutMs)
 
     /** Waits up to [timeoutMs] for the window's input; [INPUT_FIELDS] ints per event in [events]. -1 when no window runs. */
     fun waitInput(events: IntArray, timeoutMs: Int): Int = nativeWaitInput(events, timeoutMs)
@@ -142,6 +154,8 @@ object NativeHdrPresentation {
     const val STAT_DRAWABLE_HEIGHT = 7
     const val STAT_FRAME_WIDTH = 8
     const val STAT_FRAME_HEIGHT = 9
+    /** How many numbers [stats] returns (DELOS_HDR_STAT_COUNT). */
+    const val STAT_COUNT = 10
     const val SAMPLE_FIELDS = 3
     const val SAMPLE_PRESENTED_AT = 0
     const val SAMPLE_WAIT_NANOS = 1
@@ -158,7 +172,10 @@ object NativeHdrPresentation {
     private external fun nativeSetPointer(relative: Boolean, cursorVisible: Boolean)
     private external fun nativePumpEvents()
     private external fun nativeSetOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean)
-    private external fun nativeSetEffect(zoom: Float, blurBox: Float, scaleX: Float, scaleY: Float, skew: Float, warp: Float, chromatic: Float)
+    private external fun nativeSetEffect(zoom: Float, blurBox: Float)
+    private external fun nativeSetPreview(maxWidth: Int, maxHeight: Int)
+    private external fun nativeWaitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray,
+        timeoutMs: Int): Long
     private external fun nativeWaitInput(events: IntArray, timeoutMs: Int): Int
     private external fun nativeStats(): LongArray
     private external fun nativeDrainSamples(samples: LongArray): Int

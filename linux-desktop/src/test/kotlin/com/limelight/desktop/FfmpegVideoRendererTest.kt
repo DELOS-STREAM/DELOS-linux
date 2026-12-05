@@ -244,4 +244,50 @@ class FfmpegVideoRendererTest {
         assertEquals(0, renderer.renderCounters().retainedNativeBuffers)
         assertEquals(0, renderer.renderCounters().composeSurfaceAttachments)
     }
+
+    /**
+     * An HDR stream's launch runs in the DELOS window over its SDR pictures (DELOS-linux#7): a picture written into the renderer's slot
+     * is the frame drawn next, in its RGBA colours and only its own part of the larger slot, it lets the loader open onto the stream,
+     * and none is taken once the video stopped.
+     */
+    @Test fun anHdrStreamsSdrPictureIsTheFrameTheWindowDrawsUntilTheVideoStops() {
+        val renderer = FfmpegVideoRenderer("sdr-picture-test")
+        renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H265, 3840, 2160, 60)
+        renderer.startVideo()
+        try {
+            // A 40 × 20 picture in a 64 × 32 slot, written as the presenter writes it (RGBA bytes): red left, green right; the rest
+            // of the slot (blue) is never drawn
+            assertTrue(renderer.publishSdrPicture(64, 32) { address, rowBytes ->
+                val info = org.jetbrains.skia.ImageInfo(64, 32, org.jetbrains.skia.ColorType.RGBA_8888, org.jetbrains.skia.ColorAlphaType.OPAQUE)
+                org.jetbrains.skia.Pixmap.make(info, address, rowBytes).use { pixels ->
+                    pixels.erase(Color.makeRGB(0, 0, 255))
+                    pixels.erase(Color.makeRGB(255, 0, 0), org.jetbrains.skia.IRect.makeXYWH(0, 0, 20, 20))
+                    pixels.erase(Color.makeRGB(0, 255, 0), org.jetbrains.skia.IRect.makeXYWH(20, 0, 20, 20))
+                }
+                intArrayOf(40, 20)
+            })
+            val frame = checkNotNull(renderer.frame.value)
+            assertEquals(40, frame.width)
+            assertEquals(20, frame.height)
+            assertFalse(renderer.hasDrawnFrame)
+            Surface.makeRasterN32Premul(40, 20).use { surface ->
+                assertTrue(renderer.drawFrame(surface.canvas, frame, Rect.makeWH(40f, 20f)))
+                renderer.recordComposeDraw(frame)
+                surface.makeImageSnapshot().use { image ->
+                    org.jetbrains.skia.Bitmap().use { bitmap ->
+                        bitmap.allocN32Pixels(40, 20)
+                        image.readPixels(bitmap)
+                        assertEquals(Color.makeRGB(255, 0, 0), bitmap.getColor(5, 10))
+                        assertEquals(Color.makeRGB(0, 255, 0), bitmap.getColor(34, 10))
+                        assertEquals("the slot beyond the picture is not drawn", Color.makeRGB(0, 255, 0), bitmap.getColor(39, 19))
+                    }
+                }
+            }
+            assertTrue("the loader may open onto the stream", renderer.hasDrawnFrame)
+            renderer.stopVideo()
+            assertFalse(renderer.publishSdrPicture(64, 32) { _, _ -> intArrayOf(40, 20) })
+        } finally {
+            renderer.cleanupVideo()
+        }
+    }
 }
