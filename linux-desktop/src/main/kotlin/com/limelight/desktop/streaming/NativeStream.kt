@@ -171,6 +171,7 @@ internal class NativeStream(
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
             val hdr = if (probed.streamable && hdrCodecOffered(prefConfig, probed)) openHdrWindow(probed) else probed
             val hdrStream = hdrWindow != null
+            configureWindowPacing(hdrStream)
             val request = streamRequest(prefConfig, hdr = hdrStream)
             loader?.setMessage(target.appName)
             val host = target.host
@@ -216,6 +217,16 @@ internal class NativeStream(
         }
     }
 
+    private fun configureWindowPacing(hdr: Boolean) {
+        if (hdr || System.getenv("DELOS_VIDEO_PRESENTATION")?.let { it != PRESENTATION } == true ||
+            (System.getenv("DELOS_VIDEO_PACING") ?: System.getProperty("delos.video.pacing")) == "skiko") return
+        val refresh = com.limelight.desktop.nativeapi.WindowPacingMode.displayRefreshHz()
+        val (mode, fps) = com.limelight.desktop.nativeapi.WindowPacingMode.select(prefConfig.framePacing, prefConfig.fps, refresh)
+        // Android caps the PC request, but the PlayStation request still uses its discrete 30/60 FPS setting.
+        if (psConsoleId == null) prefConfig.fps = fps
+        renderer.configureWindowPacing(mode, refresh, prefConfig.fps.roundToInt().coerceAtLeast(1))
+    }
+
     /**
      * A PlayStation stream (DelosStreamActivity with PsConnection): the console decides the stream from the PlayStation settings, the
      * rest is the same. HDR only when this display and decoder can show it (the HDR stream window opens, hidden until the launch
@@ -229,6 +240,7 @@ internal class NativeStream(
             val offered = prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && probed.main10Hevc
             val hdr = if (probed.streamable && offered) openHdrWindow(probed) else probed
             val hdrStream = hdrWindow != null
+            configureWindowPacing(hdrStream)
             prefConfig.enableHdr = hdrStream
             if (prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && !NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_H265)) {
                 prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264

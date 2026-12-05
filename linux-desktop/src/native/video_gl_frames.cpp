@@ -334,7 +334,7 @@ void disable(const char* reason) {
 
 bool enabled() { return g_enabled.load(); }
 
-int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation) {
+int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation, int preferredSlot) {
     if (!g_enabled.load() || frame == nullptr || frame->format != AV_PIX_FMT_VAAPI || frame->hw_frames_ctx == nullptr) return -1;
     auto* frames = reinterpret_cast<AVHWFramesContext*>(frame->hw_frames_ctx->data);
     auto* va = reinterpret_cast<AVVAAPIDeviceContext*>(frames->device_ctx->hwctx);
@@ -347,7 +347,7 @@ int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation) {
             return -1;
         }
     }
-    const int slot = g_ring.next;
+    const int slot = preferredSlot >= 0 ? preferredSlot : g_ring.next;
     g_ring.next = (g_ring.next + 1) % kSlots;
     const auto source = static_cast<VASurfaceID>(reinterpret_cast<uintptr_t>(frame->data[3]));
     if (!process(g_ring, source, g_ring.surfaces[slot], frameColour(frame, streamColorSpace))) {

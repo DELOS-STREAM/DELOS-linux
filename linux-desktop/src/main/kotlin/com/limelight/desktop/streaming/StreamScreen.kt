@@ -233,10 +233,14 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
         arrival.value // and so does each step of the launch arrival
         copy.value // and a screenshot's copy, which a still picture would otherwise never get
         val settings = ambient() // and a change of Ambient mode
-        val current = renderer.frame.value ?: return@drawBehind // the newest one, even if the state has not caught up with it yet
+        if (renderer.frame.value == null) return@drawBehind
         // The window draws the stream now: from here its frames are paced for it
         pacer.attach()
-        drawFrame(renderer, current, mode, settings)
+        try {
+            pacer.drawableFrame()?.let { drawFrame(renderer, it, mode, settings) }
+        } finally {
+            pacer.pictureDrawn()
+        }
     })
 }
 

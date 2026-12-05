@@ -27,7 +27,7 @@ bool enabled();
  * frame is not a VA-API frame or the conversion failed (which turns the GPU path off). [streamColorSpace] is Moonlight's COLORSPACE_*
  * the stream asked for.
  */
-int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation);
+int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation, int preferredSlot = -1);
 
 /** Frees the slots (the decoder closes). */
 void reset();

@@ -8,8 +8,8 @@ import org.jetbrains.skiko.SkikoRenderDelegate
 import java.awt.Window
 
 /**
- * The stream's frame pacing in the DELOS window, after Moonlight Qt's (`Pacer`, `pacer.cpp`): a decoded frame is drawn as soon as
- * it arrives, the newest one wins, and the display's refresh is left to the compositor.
+ * The stream's frame pacing in the DELOS window. Lowest latency follows Moonlight Qt's Pacer: draw a decoded frame
+ * as soon as it arrives, let the newest win, and leave the display's refresh to the compositor.
  *
  * Skiko swaps the window with vsync: on Linux the UI thread then blocks in the swap until the compositor has taken the frame,
  * about 9 ms of each 11 ms refresh at 90 Hz (measured on the Steam Deck under KWin), and a frame decoded in that time waits for it.
@@ -29,20 +29,49 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
     private var periodNanos = 0L
     private var lastFrameStart = 0L
     private var tried = false
+    private var clockAnchor = 0L
+    private val scheduledRedraw = androidx.compose.runtime.mutableIntStateOf(0)
+    private val redrawTimer by lazy {
+        javax.swing.Timer(0) { scheduledRedraw.intValue++ }.apply { isRepeats = false }
+    }
+
+    internal fun drawableFrame(): PresentedVideoFrame? {
+        if (!renderer.usesPacedSlots()) return renderer.frame.value
+        scheduledRedraw.intValue // track the redraw requested at a queued frame's deadline
+        val now = System.nanoTime()
+        val measured = vblank?.takeIf { it.alive }
+        val period = measured?.periodNanos ?: periodNanos
+        val cutoff = now + SLACK_NANOS - 1
+        val present = measured?.nextAfter(cutoff)?.takeIf { it > 0 }
+            ?: (clockAnchor + (Math.floorDiv(cutoff - clockAnchor, period) + 1) * period)
+        return renderer.beginWindowDraw(now, present, period)
+    }
+
+    internal fun pictureDrawn() {
+        if (!renderer.usesPacedSlots()) return
+        renderer.endWindowDraw()
+        val next = renderer.nextWindowDraw()
+        if (next == null) {
+            redrawTimer.stop()
+        } else {
+            val remaining = next - System.nanoTime()
+            redrawTimer.initialDelay = ((remaining + 999_999L) / 1_000_000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+            redrawTimer.restart()
+        }
+    }
 
     /** On the UI thread, while the window draws the stream; once (later calls do nothing). */
     fun attach() {
         if (tried) return
         tried = true
+        val refresh = WindowPacingMode.displayRefreshHz()
+        periodNanos = 1_000_000_000L / refresh
+        clockAnchor = System.nanoTime()
         // DELOS_VIDEO_PACING=skiko keeps Skiko's own vsync swap and frame limiter, for comparison
         if ((System.getenv("DELOS_VIDEO_PACING") ?: System.getProperty("delos.video.pacing")) == "skiko") {
             log("Frame pacing: Skiko's vsync swap and frame limiter (DELOS_VIDEO_PACING=skiko)")
             return
         }
-        val refresh = runCatching {
-            java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
-        }.getOrDefault(0).takeIf { it > 0 } ?: 60
-        periodNanos = 1_000_000_000L / refresh
         val layers = Window.getWindows().filter { it.isShowing }.flatMap { SkikoGlContext.layers(it).toList() }
         attachments = layers.mapNotNull { layer ->
             val delegate = layer.renderDelegate ?: return@mapNotNull null
@@ -60,6 +89,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
 
     /** On the UI thread, when the stream's video leaves the window. */
     fun detach() {
+        if (renderer.usesPacedSlots()) redrawTimer.stop()
         for (attachment in attachments) {
             if (attachment.layer.renderDelegate is PacedDelegate) attachment.layer.renderDelegate = attachment.delegate
             if (attachment.glRenderer != null && attachment.properties != null) runCatching { propertiesField(attachment.glRenderer)?.set(attachment.glRenderer, attachment.properties) }

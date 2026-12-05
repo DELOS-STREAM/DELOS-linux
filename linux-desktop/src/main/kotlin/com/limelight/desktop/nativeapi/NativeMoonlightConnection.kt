@@ -27,6 +27,9 @@ interface NativeConnectionListener {
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
+    fun usesPacedSlots(): Boolean = false
+    fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
+
     /**
      * Returns the renderer-owned planar 4:2:0 slots the decoder writes into ([FfmpegVideoRenderer.FRAME_SLOTS] of them): every slot's
      * luma address, every slot's Cb address, every slot's Cr address, then the luma and the chroma row bytes.

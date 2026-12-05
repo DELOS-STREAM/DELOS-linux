@@ -111,6 +111,62 @@ class FfmpegVideoRenderer(
     private var streamWidth = 0
     private var streamHeight = 0
     private var streamFps = 60
+    private var refreshPacing: RefreshFramePacing? = null
+    private var nanoPacing: NanoFramePacing? = null
+    @Volatile private var pacedFrames: PacedFrameQueue<PresentedVideoFrame>? = null
+    private var nextGpuSlot = 0
+    private var queuedGpuGeneration = 0L
+    private var lastGridDraw = 0L
+    private var lastGridPeriod = 0L
+
+    @Synchronized
+    internal fun configureWindowPacing(mode: WindowPacingMode, refreshHz: Int, fps: Int) {
+        if (mode == WindowPacingMode.LATENCY) return
+        val now = System.nanoTime()
+        val period = 1_000_000_000L / refreshHz
+        pacedFrames = PacedFrameQueue(FRAME_SLOTS - 2)
+        if (mode == WindowPacingMode.FAST) nanoPacing = NanoFramePacing(fps, refreshHz)
+        else refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 800_000_000L / fps).apply {
+            publish(now + period, now + period - WindowFramePacer.SLACK_NANOS, period)
+        }
+    }
+
+    override fun usesPacedSlots(): Boolean = pacedFrames != null
+
+    @Synchronized
+    override fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int {
+        val queue = pacedFrames ?: return preferred
+        val first = if (gpu) FRAME_SLOTS else 0
+        val key = queue.writableSlot(first, FRAME_SLOTS, if (gpu) nextGpuSlot else preferred)
+        if (key < 0) return -1
+        return (key - first).also { if (gpu) nextGpuSlot = (it + 1) % FRAME_SLOTS }
+    }
+
+    @Synchronized
+    internal fun beginWindowDraw(now: Long, present: Long, period: Long): PresentedVideoFrame? {
+        val queue = pacedFrames ?: return mutableFrame.value
+        refreshPacing?.publish(present, present - WindowFramePacer.SLACK_NANOS, period)
+        val fast = nanoPacing != null
+        val limit = if (fast) now else if (present > lastGridDraw + period / 2) present else Long.MIN_VALUE
+        val next = queue.nextTarget
+        val picture = queue.beginDraw(limit)
+        if (next != null && next <= limit) {
+            if (fast) nanoPacing?.presented(next)
+            else {
+                lastGridDraw = present
+                lastGridPeriod = period
+            }
+        }
+        return picture
+    }
+
+    @Synchronized
+    internal fun endWindowDraw() { pacedFrames?.endDraw() }
+
+    @Synchronized
+    internal fun nextWindowDraw(): Long? = pacedFrames?.nextTarget?.let {
+        if (nanoPacing != null) it else maxOf(it, lastGridDraw + lastGridPeriod) - WindowFramePacer.SLACK_NANOS
+    }
     private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
     private var composeDrawsInFlight = 0
@@ -196,6 +252,8 @@ class FfmpegVideoRenderer(
         lumaRowBytes = width
         chromaRowBytes = chromaWidth
         mutableFrame.value = null
+        pacedFrames?.clear()
+        refreshPacing?.reset()
         return addresses()
     }
 
@@ -278,6 +336,7 @@ class FfmpegVideoRenderer(
     override fun cleanupVideo() {
         running = false
         mutableFrame.value = null
+        pacedFrames?.clear()
         cleanupRequested = true
         scheduleResourceReleaseIfDetached()
         EventQueue.invokeLater {
@@ -357,8 +416,8 @@ class FfmpegVideoRenderer(
         val target = slots[slot]
         target.planes.forEach { it.notifyPixelsChanged() }
         pathLog.frame(false, mutableDecoderStatus.value)
-        publish(PresentedVideoFrame(target, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, fullRange,
-            presentationSequence.incrementAndGet(), System.nanoTime()))
+        if (!publish(PresentedVideoFrame(target, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, fullRange,
+                presentationSequence.incrementAndGet(), System.nanoTime()), slot)) return false
         deliveredFrames.incrementAndGet()
         return true
     }
@@ -370,8 +429,15 @@ class FfmpegVideoRenderer(
             return false
         }
         // The picture is already in colour; the matrix and range fields do not apply to it
-        publish(PresentedVideoFrame(GpuSlot(generation, slot), width, height, frameNumber, presentationTimeUs, false, 1, true,
-            presentationSequence.incrementAndGet(), System.nanoTime()))
+        if (queuedGpuGeneration != generation) {
+            if (queuedGpuGeneration != 0L) {
+                pacedFrames?.clear()
+                refreshPacing?.reset()
+            }
+            queuedGpuGeneration = generation
+        }
+        if (!publish(PresentedVideoFrame(GpuSlot(generation, slot), width, height, frameNumber, presentationTimeUs, false, 1, true,
+                presentationSequence.incrementAndGet(), System.nanoTime()), FRAME_SLOTS + slot)) return false
         deliveredFrames.incrementAndGet()
         gpuDeliveredFrames.incrementAndGet()
         pathLog.frame(true, mutableDecoderStatus.value)
@@ -414,9 +480,20 @@ class FfmpegVideoRenderer(
      * [awaitFrame] wakes.
      */
     @Synchronized
-    private fun publish(frame: PresentedVideoFrame) {
+    private fun publish(frame: PresentedVideoFrame, slot: Int? = null): Boolean {
+        val queue = pacedFrames
+        if (queue != null && slot != null) {
+            val now = frame.availableNanos
+            val target = refreshPacing?.target(now) ?: checkNotNull(nanoPacing).target(now, frame.presentationTimeUs)
+            if (!queue.enqueue(target, slot, frame, replacePending = nanoPacing != null)) {
+                refreshPacing?.reject(checkNotNull(queue.lastTarget))
+                droppedFrames.incrementAndGet()
+                return false
+            }
+        }
         mutableFrame.value = frame
         frameLock.withLock { frameArrived.signalAll() }
+        return true
     }
 
     /** A frame newer than the last drawn one is there. */

@@ -74,6 +74,8 @@ jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
 jmethodID g_video_gpu_present = nullptr;
+jmethodID g_video_uses_paced_slots = nullptr;
+jmethodID g_video_choose_slot = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
@@ -194,6 +196,17 @@ void finishCallback(JNIEnv* env) {
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
+int choosePacedSlot(int preferred, bool gpu) {
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return -1;
+    const jint slot = env->CallIntMethod(g_renderer, g_video_choose_slot, preferred, gpu ? JNI_TRUE : JNI_FALSE);
+    if (!env->ExceptionCheck()) return slot;
+    finishCallback(env);
+    return -1;
+}
+
+int choosePacedCpuSlot(int preferred) { return choosePacedSlot(preferred, false); }
+
 /**
  * A VA-API frame as it is: to the HDR presenter's window during an HDR stream (hdr_presenter_bridge.h), to Lee's EGL window when
  * that presentation runs, else into a GPU slot the DELOS window's GL reads (video_gl_frames.h). False sends it through the CPU instead.
@@ -211,7 +224,9 @@ bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int
     }
     if ((g_video_presentation != "compose" && g_video_presentation != "hdr") || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
     uint64_t generation = 0;
-    const int slot = DelosGlFrames::convert(frame, colorSpace, generation);
+    const int preferredSlot = g_video_surface.chooseSlot ? choosePacedSlot(-1, true) : -1;
+    if (g_video_surface.chooseSlot && preferredSlot < 0) return false;
+    const int slot = DelosGlFrames::convert(frame, colorSpace, generation, preferredSlot);
     if (slot < 0) return false;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
@@ -221,7 +236,8 @@ bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int
     finishCallback(env);
     if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
     else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
-    return delivered;
+    // A paced renderer can decline a full queue. Do not copy the same decoded hardware frame again through the CPU path.
+    return delivered || g_video_surface.chooseSlot != nullptr;
 }
 
 void listenerVoid(jmethodID method, jint value) {
@@ -369,6 +385,10 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
             }
             g_video_surface.lumaRowBytes = static_cast<int>(values[3 * slots]);
             g_video_surface.chromaRowBytes = static_cast<int>(values[3 * slots + 1]);
+            if (g_video_presentation == "compose" && env->CallBooleanMethod(g_renderer, g_video_uses_paced_slots) == JNI_TRUE)
+                g_video_surface.chooseSlot = choosePacedCpuSlot;
+            else
+                g_video_surface.chooseSlot = nullptr;
             g_surface_width = width;
             g_surface_height = height;
             accepted = true;
@@ -663,6 +683,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_cleanup = env->GetMethodID(rendererClass, "cleanupVideo", "()V");
     g_video_present = env->GetMethodID(rendererClass, "onVideoFramePresented", "(IIIIJZIZ)Z");
     g_video_gpu_present = env->GetMethodID(rendererClass, "onGpuFramePresented", "(IJIIIJ)Z");
+    g_video_uses_paced_slots = env->GetMethodID(rendererClass, "usesPacedSlots", "()Z");
+    g_video_choose_slot = env->GetMethodID(rendererClass, "chooseVideoSlot", "(IZ)I");
     g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);
@@ -670,7 +692,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
         g_connection_started == nullptr || g_connection_terminated == nullptr || g_status_update == nullptr ||
         g_rumble == nullptr || g_rumble_triggers == nullptr ||
         g_video_setup == nullptr || g_video_start == nullptr || g_video_stop == nullptr || g_video_cleanup == nullptr ||
-        g_video_present == nullptr || g_video_gpu_present == nullptr || g_video_decoder_status == nullptr) {
+        g_video_present == nullptr || g_video_gpu_present == nullptr || g_video_decoder_status == nullptr ||
+        g_video_uses_paced_slots == nullptr || g_video_choose_slot == nullptr) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         return false;
     }

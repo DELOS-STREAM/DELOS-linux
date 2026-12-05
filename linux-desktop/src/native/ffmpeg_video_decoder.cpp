@@ -466,7 +466,12 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
         ++stats.droppedFrames;
         return false;
     }
-    const int slot = frameSlot++ % FfmpegVideoSurface::kSlots;
+    const int preferred = frameSlot++ % FfmpegVideoSurface::kSlots;
+    const int slot = surface.chooseSlot ? surface.chooseSlot(preferred) : preferred;
+    if (slot < 0 || slot >= FfmpegVideoSurface::kSlots) {
+        ++stats.droppedFrames;
+        return true;
+    }
     const Yuv420Target target{reinterpret_cast<uint8_t*>(surface.luma[slot]), reinterpret_cast<uint8_t*>(surface.cb[slot]),
         reinterpret_cast<uint8_t*>(surface.cr[slot]), surface.lumaRowBytes, surface.chromaRowBytes};
     if (target.luma == nullptr || target.cb == nullptr || target.cr == nullptr || !copyToYuv420(state, source, target)) {

@@ -19,6 +19,8 @@ struct FfmpegVideoSurface {
     uintptr_t cr[kSlots]{};
     int lumaRowBytes = 0;
     int chromaRowBytes = 0;
+    // Optional ownership-aware slot choice; -1 skips the picture without asking for an IDR.
+    int (*chooseSlot)(int preferred) = nullptr;
 };
 
 /** H.264/HEVC/AV1 decode with runtime-discovered VA-API and an automatic software fallback. */

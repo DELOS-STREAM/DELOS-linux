@@ -75,6 +75,18 @@ The frame-pacing help describes each mode in all ten app languages.
 These are selection hints, not measured promises of smoother video or lower latency on a particular device.
 The timing modes and their verification limits are described below.
 
+## Frame pacing on Linux
+
+The SDR window keeps Lowest latency as its default. Balanced targets the next available refresh and keeps Android's
+80% spacing and never-hold-twice rules. Smoothest video and Balanced with FPS limit select queued pictures in order;
+the latter applies Android's cap to PC stream requests without changing PlayStation's 30/60 FPS choices. Fast V-Sync
+uses the NanoPacer stability and stream timestamp rules, keeping only the newest picture while it waits.
+
+The SDR renderer has two pending picture slots in addition to the slot being displayed and the decoder's write slot.
+An ordered mode trims a persistent backlog after half a second and drops an incoming picture if its queue is already
+full. Waiting pictures do not block the decoder. The Linux HDR window keeps its existing presentation; Warp and
+host-timed Phase lock are not available in the Linux settings.
+
 ## Render-time release (#173)
 
 Ported from the Linux presentation (DELOS-linux #6): the newest decoded frame wins at each refresh, and no frame
