@@ -184,6 +184,7 @@
     <string name="help_note_not_with_pyrowave">Esta opción no tiene efecto mientras el códec PyroWave está seleccionado.</string>
     <string name="help_note_needs_pyrowave">Esta opción solo se aplica cuando el códec PyroWave está seleccionado.</string>
     <string name="help_note_hdr_420">HDR está activado, así que PyroWave usa color 4:2:0 en lugar de 4:4:4.</string>
+    <string name="help_note_hdr_edr">En el escritorio del Steam Deck, KDE solo ofrece EDR (rango ampliado), no HDR completo. El modo de juego tiene HDR completo.</string>
     <string name="help_note_pyrowave_modes">Con PyroWave están disponibles los cinco modos del escalador.</string>
     <string name="help_note_sharpen_only">Esta opción no tiene efecto en el modo Solo nitidez, que no escala la imagen.</string>
 

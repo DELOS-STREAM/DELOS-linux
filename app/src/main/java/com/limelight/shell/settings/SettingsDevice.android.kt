@@ -56,6 +56,9 @@ internal val platformSdk: Int get() = Build.VERSION.SDK_INT
 /** Rows whose feature this platform has not ported (DELOS for Linux lists them): none on Android. */
 internal val platformUnportedKeys: Set<String> get() = emptySet()
 
+/** The HDR setting's note that a desktop may offer only EDR (DELOS for Linux, [SettingsHelp]); none on Android. */
+internal val platformHdrEdrNote: Boolean get() = false
+
 /** Catalog categories whose feature this platform has not ported: none on Android. */
 internal val platformUnportedCategories: Set<String> get() = emptySet()
 

@@ -184,6 +184,7 @@
     <string name="help_note_not_with_pyrowave">Цей параметр не діє, коли вибрано кодек PyroWave.</string>
     <string name="help_note_needs_pyrowave">Цей параметр діє лише тоді, коли вибрано кодек PyroWave.</string>
     <string name="help_note_hdr_420">HDR увімкнено, тому PyroWave використовує колір 4:2:0 замість 4:4:4.</string>
+    <string name="help_note_hdr_edr">На робочому столі Steam Deck KDE пропонує лише EDR (розширений діапазон), а не повний HDR. Ігровий режим має повний HDR.</string>
     <string name="help_note_pyrowave_modes">З PyroWave доступні всі п’ять режимів апскейлера.</string>
     <string name="help_note_sharpen_only">Цей параметр не діє в режимі «Лише різкість», який не масштабує зображення.</string>
 

@@ -80,6 +80,7 @@ object SettingsHelp {
             key == "list_sgsr_quality" && pyro -> res.getString(R.string.help_note_pyrowave_modes)
             key == "list_sgsr_supersampling_level" && values["list_sgsr_quality"] == UpscalerMode.SHARPEN_ONLY.value() ->
                 res.getString(R.string.help_note_sharpen_only)
+            key == "checkbox_enable_hdr" && platformHdrEdrNote -> res.getString(R.string.help_note_hdr_edr)
             else -> ""
         }
     }

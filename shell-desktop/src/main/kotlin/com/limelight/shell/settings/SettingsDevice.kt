@@ -48,7 +48,8 @@ data class DeviceFacts(
  * window's surface lists the HDR10 colour space), [main10] when the decoder has a 10-bit profile; Ambient mode's rows (Settings →
  * Appearance, More → Visuals) as Android 7.0's do, [ambientFill] when the platform's stream presenter draws its fill. Nothing set
  * offers none of them. [pyroWave] offers PyroWave as Android's PyroWaveRenderer.isAvailable does: a Vulkan 1.3 device with the features
- * its decoder needs.
+ * its decoder needs. [hdrEdrNote]: the HDR setting's help says that a desktop may offer only EDR (the Steam Deck's KDE desktop: HDR
+ * streams are shown in its extended range there; Game Mode has full HDR).
  */
 object DesktopDecoders {
     @Volatile var hevc: Boolean = false
@@ -56,8 +57,12 @@ object DesktopDecoders {
     @Volatile var pyroWave: Boolean = false
     @Volatile var hdr10: Boolean = false
     @Volatile var main10: Boolean = false
+    @Volatile var hdrEdrNote: Boolean = false
     @Volatile var ambientFill: Boolean = false
 }
+
+/** The HDR setting's note about EDR ([DesktopDecoders.hdrEdrNote]). */
+internal val platformHdrEdrNote: Boolean get() = DesktopDecoders.hdrEdrNote
 
 /**
  * The desktop window: [fullscreenChoice] is whether the player may choose between a window and full screen ("Open in full screen"),

@@ -190,6 +190,7 @@
     <string name="help_note_not_with_pyrowave">选择PyroWave编解码器时，此选项无效。</string>
     <string name="help_note_needs_pyrowave">此选项仅在选择PyroWave编解码器时生效。</string>
     <string name="help_note_hdr_420">已启用HDR，因此PyroWave使用4:2:0色彩而非4:4:4。</string>
+    <string name="help_note_hdr_edr">在Steam Deck桌面上，KDE只提供EDR（扩展范围），不是完整的HDR。游戏模式提供完整的HDR。</string>
     <string name="help_note_pyrowave_modes">使用PyroWave时，五种超分模式均可用。</string>
     <!-- Sharpen only: an upscaler mode -->
     <string name="help_note_sharpen_only">在“仅锐化”模式下，此选项无效，因为该模式不会放大画面。</string>

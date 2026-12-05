@@ -185,6 +185,7 @@
     <string name="help_note_not_with_pyrowave">PyroWave 코덱을 선택한 동안에는 이 옵션이 적용되지 않아요.</string>
     <string name="help_note_needs_pyrowave">이 옵션은 PyroWave 코덱을 선택했을 때만 적용돼요.</string>
     <string name="help_note_hdr_420">HDR이 켜져 있어 PyroWave는 4:4:4 대신 4:2:0 색상을 사용해요.</string>
+    <string name="help_note_hdr_edr">Steam Deck 데스크톱에서 KDE는 완전한 HDR이 아닌 EDR(확장 범위)만 제공해요. 게임 모드에서는 완전한 HDR을 쓸 수 있어요.</string>
     <string name="help_note_pyrowave_modes">PyroWave에서는 다섯 가지 업스케일러 모드를 모두 사용할 수 있어요.</string>
     <string name="help_note_sharpen_only">선명화 전용 모드에서는 화면을 업스케일하지 않으므로 이 옵션이 적용되지 않아요.</string>
 
