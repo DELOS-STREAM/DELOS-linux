@@ -615,11 +615,18 @@ SurfaceView's hole is punched through it, so nothing lies over the picture), and
 | Blur | The whole picture copied at the size where its part that covers the screen and the margin (twice the blur plus 40 px) is 1/12 of the screen; a two-pass Gaussian (standard deviation = the blur value); drawn into the bars with `saturate(1.15)` and the opacity |
 | Glow | The picture at four pixels per slice along the two edges that face bars; each 2.5 % band averaged into 64 slices (top and bottom) or 36 (left and right); `AmbientGlow` smooths them (samples 300 ms, attack 150 ms, decay 700 ms, flare 120 / 600 ms, colour 250 ms; threshold `0.10 + 0.35 ×` the edge's mean luminance, contrast `min(1, 1.3 c^1.2)`, the edge's own hue and saturation at full value); a light field at 1/4 of the screen's size, one lobe per slice (reach `(bar + margin)(0.45 + 1.22 p^0.6)`, half-width `slice (1.8 + 1.4 p)`, intensity `min(1, 2.6 slice / half-width × p^0.6)`, flare and slow noise), each edge lighting only its own half, an exposure curve `1 − e^(−1.6 m)` on the brightest channel; blurred by 0.35 × the blur value, then the opacity |
 
-A copy equal to the last one is no new frame: nothing moves while the game is paused. The rows are hidden where the picture
-cannot be copied (`SettingsCapabilities.ambientHiddenKeys`: below Android 7.0, and DELOS for Linux). Limits: the fill follows
-the picture about 30 times a second; an HDR picture's fill uses its 8-bit encoded values; where the picture is presented
-through its own SurfaceControl layer (10-bit output of the upscaler and the arrival, PyroWave's HDR layer) the copy has no
-picture and the bars stay black. Tests: `AmbientGlowTest`, `AmbientGeometryTest`, `AmbientSettingTest`, `AmbientLayerTest`.
+A copy equal to the last one is no new frame: nothing moves while the game is paused. The rows are hidden where the stream
+cannot draw the fill (`SettingsCapabilities.ambientHiddenKeys` with `DeviceFacts.ambientFill`: below Android 7.0). Limits: the
+fill follows the picture about 30 times a second; an HDR picture's fill uses its 8-bit encoded values; where the picture is
+presented through its own SurfaceControl layer (10-bit output of the upscaler and the arrival, PyroWave's HDR layer) the copy has
+no picture and the bars stay black. Tests: `AmbientGlowTest`, `AmbientGeometryTest`, `AmbientSettingTest`, `AmbientLayerTest`.
+
+DELOS for Linux draws the same fill inside its stream window's own drawing (`AmbientPass` in `linux-desktop`, reporting
+`DesktopDecoders.ambientFill`): the frame being drawn is copied from either video route (a GPU slot on the window's GL, or the
+CPU's 4:2:0 planes), at most every 33 ms and only when it is a new frame, with the same sizes, constants and shaders in SkSL; the
+two-pass Gaussian is Skia's Gaussian of the same standard deviation. Its HDR stream window draws the fill in the presenter
+(libplacebo, from the picture tone-mapped to SDR, as an SDR layer under the interface) with Android's shaders; the details are in
+DELOS for Linux's graphics architecture.
 
 ## Frame generation
 
