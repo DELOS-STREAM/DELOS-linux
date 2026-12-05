@@ -197,7 +197,7 @@
     <string name="stream_help_supersampling">Renderiza o stream nativo maior e o reduz. Usa GPU; fica salvo.</string>
     <string name="stream_help_supersampling_on">Renderiza maior internamente. Usa GPU.</string>
     <string name="stream_help_supersampling_quality">Em 1080p: 1,33× usa 2560 × 1440; 2× usa 3840 × 2160, com mais GPU e memória.</string>
-    <string name="stream_help_mode">Aplica na hora. Trocar Apenas nitidez pode piscar.</string>
+    <string name="stream_help_mode">Aplica na hora.</string>
     <string name="stream_help_sharpness">Reforça contornos; 0 desliga. Em Apenas nitidez, é todo o efeito. Fica salvo.</string>
     <string name="stream_help_more">Área de transferência, comandos do PC, atalhos, zoom, toque e controles virtuais. Ações imediatas.</string>
     <string name="stream_help_more_no_touch">Área de transferência, comandos do PC e atalhos. Ações imediatas.</string>

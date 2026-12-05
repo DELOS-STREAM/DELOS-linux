@@ -1,28 +1,225 @@
 package com.limelight.shell
 
 import com.limelight.shell.platform.Activity
+import android.view.Choreographer
+import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnPreDraw
+import com.limelight.ps.PsConnection
+import com.limelight.shell.ps.playStationColors
+import com.limelight.shell.settings.Appearance
+import com.limelight.shell.ui.DelosColors
+import com.limelight.shell.ui.LocalReducedMotion
+import com.limelight.shell.ui.StageInsets
+import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.systemAccentHue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import com.limelight.shell.ui.LocalDelosColors
 import androidx.compose.ui.platform.ComposeView
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * The statistics panel ([StreamStatsContent]) in the stream's performance overlay container, so showing and hiding it with the
- * overlay setting or the stream menu's Overlay works as before.
+ * overlay setting or the stream menu's Overlay works as before. The stream menu's window blurs everything below it, so while the menu is
+ * open Full in the top-left corner is drawn by a second view in the menu's window ([menuOpening]). Both views read one [StatsRoll],
+ * animated on one clock, and each window lets go of the panel only once the other one shows it: no frame is without it and the roll-up
+ * never restarts.
  */
 class StreamStatsPanel internal constructor(
     private val view: ComposeView,
     private val container: ViewGroup,
     private val position: StatsPosition,
     compact: Boolean,
+    private val colors: DelosColors = delosColors(Appearance(), null),
+    initiallyEnabled: Boolean = true,
+    private val appearance: Appearance = Appearance(),
+    /** Whether the stream is on screen already (the debug previews); the stream's panel waits for [onStreamArrived]. */
+    arrivedAtStart: Boolean = true,
 ) {
-    private val content = StreamStatsContent(position, compact)
+    private val content = StreamStatsContent(position, compact, colors, hidden = !arrivedAtStart)
+    private val enabled = mutableStateOf(initiallyEnabled)
+    private val menuOpen = mutableStateOf(false)
+    private val arrived = mutableStateOf(arrivedAtStart)
+
+    /** The stage the rest of the new UI is laid out on, set by [attach]. */
+    private lateinit var plan: StagePlan
+
+    /** The stream window's safe-drawing insets as the stream's view last laid the panel out: the menu's copy keeps that place. */
+    private var streamSafe: StageInsets? = null
+
+    /** The copy in the stream menu's window while it is open. */
+    private var menuCopy: ComposeView? = null
+
+    /** The stream's view has handed the panel over to the menu's copy: it draws nothing (and a Compact capsule's own window is gone). */
+    private val streamHidden = mutableStateOf(false)
+
+    /** Counts the menu's openings and closings: a hand-over waiting for frames gives up once the next one started. */
+    private var menuStep = 0
+
+    private val rollScope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
+    private var rollJob: Job? = null
+    private var rollShown = true
+    private var presenceJob: Job? = null
+
+    init {
+        // The panel shows once the stream has arrived, while the overlay is on and, with the menu open, where it stays over the menu
+        // (owner, 2026-12-05); it appears and goes with its animation (StatsPresence), on the clock every view of it shares
+        rollScope.launch {
+            snapshotFlow { wanted() }.collect { show -> present(show) }
+        }
+    }
+
+    private fun wanted(): Boolean =
+        enabled.value && arrived.value && (!menuOpen.value || staysInMenu(streamSafe ?: StageInsets()))
+
+    private fun present(show: Boolean, replay: Boolean = false) {
+        presenceJob?.cancel()
+        presenceJob = rollScope.launch { content.presence.to(show, appearance.reducedMotion, replay) }
+    }
+
+    fun setEnabled(visible: Boolean) {
+        enabled.value = visible
+    }
+
+    /** The stream's picture is on screen: the launch arrival has handed over to the video (StreamLoader). The overlay fades in. */
+    fun onStreamArrived() {
+        arrived.value = true
+    }
+
+    /** Full in the top-left corner stays over the open menu, rolled up to its header (owner, 2026-12-05). */
+    private val fullStaysInMenu: Boolean get() = position.top && position.start
+
+    private fun stageFor(safe: StageInsets) =
+        StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+
+    /** Compact at the top edge stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
+    private fun compactStaysInMenu(safe: StageInsets): Boolean =
+        compactStatsClearOfMenu(position.top, safe.top, plan.stageHeight, DockGeometry.forStage(stageFor(safe)))
+
+    /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
+    private fun staysInMenu(safe: StageInsets): Boolean = if (content.compactState.value) compactStaysInMenu(safe) else fullStaysInMenu
+
+    /**
+     * Where the statistics that stay over the open menu lie, stage pixels; null while none do. The menu's Screenshot button keeps clear
+     * of them. Reads the overlay's state: call it while composing.
+     */
+    internal fun menuBox(): StageBox? {
+        if (!enabled.value || content.stats.value == null) return null
+        val safe = streamSafe ?: StageInsets()
+        return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth, appearance.uiScale / 100f) else null
+    }
+
+    /**
+     * The stream menu opens in [root], the content of its own window, at [index]. What stays over the menu (Full in the top-left corner,
+     * Compact at the top edge where it touches no part of the menu, [compactStatsClearOfMenu]) is drawn again there, in front of the
+     * blur; everything else hides (owner, 2026-12-05). Full rolls up to its header once that window has drawn; the stream's view lets go
+     * of the panel only after the menu's window has surely shown it.
+     */
+    fun menuOpening(root: ViewGroup, index: Int) {
+        val step = ++menuStep
+        menuOpen.value = true
+        if (!position.top) {
+            roll(false)
+            return
+        }
+        val copy = ComposeView(root.context).apply { setContent { Hosted(inMenu = true) } }
+        menuCopy = copy
+        root.addView(copy, index, FrameLayout.LayoutParams(view.width.takeIf { it > 0 } ?: ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+        // The copy lies exactly over the stream's view
+        copy.doOnPreDraw {
+            val at = IntArray(2)
+            val origin = IntArray(2)
+            view.getLocationOnScreen(at)
+            root.getLocationOnScreen(origin)
+            copy.translationX = (at[0] - origin[0]).toFloat()
+            copy.translationY = (at[1] - origin[1]).toFloat()
+        }
+        // The menu's first frame (its whole composition) is done on the next one: the roll-up starts there, on a free main thread
+        copy.doOnAttach {
+            afterFrames(0, 0) {
+                if (step != menuStep) return@afterFrames
+                roll(false)
+                afterFrames(OPEN_HANDOVER_FRAMES, OPEN_HANDOVER_MS) {
+                    // Nothing that stays over the menu: the stream's view lets its panel go with its own animation, under the blur
+                    if (step != menuStep || !(enabled.value && staysInMenu(streamSafe ?: StageInsets()))) return@afterFrames
+                    streamHidden.value = true
+                    view.visibility = View.INVISIBLE
+                }
+            }
+        }
+    }
+
+    /**
+     * The stream menu is about to close: the panel unrolls and the stream's view draws it again; [close] removes the menu's window (and
+     * its copy) once that view has surely reached the screen. A Compact capsule comes back in its own blurred window, which takes longer.
+     */
+    fun menuClosing(close: () -> Unit) {
+        ++menuStep
+        roll(true)
+        if (!streamHidden.value || !container.isShown) {
+            close()
+            return
+        }
+        streamHidden.value = false
+        view.visibility = View.VISIBLE
+        if (content.compactState.value) afterFrames(COMPACT_CLOSE_HANDOVER_FRAMES, COMPACT_CLOSE_HANDOVER_MS, close)
+        else afterFrames(CLOSE_HANDOVER_FRAMES, CLOSE_HANDOVER_MS, close)
+    }
+
+    /** The stream menu's window is gone. */
+    fun menuClosed() {
+        ++menuStep
+        menuOpen.value = false
+        menuCopy = null
+        streamHidden.value = false
+        view.visibility = View.VISIBLE
+        roll(true)
+    }
+
+    private fun roll(show: Boolean) {
+        if (rollShown == show) return
+        rollShown = show
+        rollJob?.cancel()
+        rollJob = rollScope.launch { content.roll.to(show, appearance.reducedMotion) }
+    }
+
+    /** Runs [action] in the first frame that is at least [frames] frames and [millis] ms after the next one. */
+    private fun afterFrames(frames: Int, millis: Long, action: () -> Unit) {
+        val choreographer = Choreographer.getInstance()
+        var first = -1L
+        var count = 0
+        choreographer.postFrameCallback(object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (first < 0) first = frameTimeNanos
+                if (count++ >= frames && frameTimeNanos - first >= millis * 1_000_000) action() else choreographer.postFrameCallback(this)
+            }
+        })
+    }
 
     /** Called from the decoder's thread. */
     fun update(next: StreamStats) {
@@ -34,16 +231,17 @@ class StreamStatsPanel internal constructor(
         content.stats.value = next
     }
 
-    /** Switches between the full panel and the compact line (the stream menu's Overlay). */
+    /** Switches between the full panel and the compact line (the stream menu's Overlay); Compact makes its entrance. */
     fun setCompact(compact: Boolean) {
-        content.compactState.value = compact
+        val became = compact && !content.compactState.value
+        content.setCompact(compact)
         applyGravity()
+        if (became && content.presence.shown) present(true, replay = true)
     }
 
-    /** Compact statistics stay at the top, independently of the full panel position. */
     private fun applyGravity() {
         (container.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
-            it.gravity = if (position.top || content.compactState.value) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
+            it.gravity = if (position.top) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
             container.layoutParams = it
         }
     }
@@ -51,24 +249,68 @@ class StreamStatsPanel internal constructor(
     @Composable
     internal fun Content() = content.Content()
 
+    /** The panel in the stream's view or, [inMenu], in the stream menu's copy. */
+    @Composable
+    private fun Hosted(inMenu: Boolean) {
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val insets = WindowInsets.safeDrawing
+        fun stage(pixels: Int) = StagePlanner.insetToStage(pixels, density.density, plan.dpPerPx)
+        val own = StageInsets(stage(insets.getLeft(density, direction)), stage(insets.getTop(density)),
+            stage(insets.getRight(density, direction)), stage(insets.getBottom(density)))
+        if (!inMenu) SideEffect { streamSafe = own }
+        val safe = if (inMenu) streamSafe ?: own else own
+        val stage = stageFor(safe)
+        // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
+        // size and place relative to the menu on every window shape; the menu's copy decides with the stream window's insets
+        CompositionLocalProvider(
+            LocalStage provides stage,
+            LocalReducedMotion provides appearance.reducedMotion,
+            LocalDelosColors provides colors,
+        ) {
+            val compact = content.compactState.value
+            // Composed while it shows and while it goes (StatsPresence)
+            val visible by remember { derivedStateOf { content.presence.visible } }
+            val staysInMenu = if (compact) compactStaysInMenu(safe) else fullStaysInMenu
+            when {
+                !visible -> Unit
+                // Compact as its plain plate: the menu's window has blurred everything under it already
+                inMenu -> if (staysInMenu) Content()
+                streamHidden.value -> Unit
+                compact && content.stats.value != null -> CompactStatsGlass(position.top, { content.presence.pill.value },
+                    fallback = { Content() }) { content.Content(windowGlass = true) }
+                else -> Content()
+            }
+        }
+    }
+
     companion object {
+        /** The menu's window shows within a few frames of its first one; the stream's view stays until then (an overlap is not seen). */
+        private const val OPEN_HANDOVER_FRAMES = 4
+        private const val OPEN_HANDOVER_MS = 150L
+
+        /** The stream's view is drawn and on the screen within two frames; only then does the menu's window go. */
+        private const val CLOSE_HANDOVER_FRAMES = 3
+        private const val CLOSE_HANDOVER_MS = 50L
+
+        /** A Compact capsule's blurred window is added, drawn and shown by the window manager before the menu's window goes. */
+        private const val COMPACT_CLOSE_HANDOVER_FRAMES = 8
+        private const val COMPACT_CLOSE_HANDOVER_MS = 150L
+
         @JvmStatic
-        fun attach(activity: Activity, container: ViewGroup, compact: Boolean): StreamStatsPanel {
+        fun attach(activity: Activity, container: ViewGroup, compact: Boolean, enabled: Boolean): StreamStatsPanel {
             val view = ComposeView(activity)
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
-            val panel = StreamStatsPanel(view, container, StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)), compact)
+            val colors = if (activity.intent.hasExtra(PsConnection.EXTRA_CONSOLE)) playStationColors()
+                else delosColors(appearance, systemAccentHue(activity))
+            val panel = StreamStatsPanel(view, container, StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
+                compact, colors, enabled, appearance, arrivedAtStart = false)
             panel.applyGravity()
             val metrics = activity.resources.displayMetrics
-            // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
-            // size and place relative to the menu on every window shape
-            val plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
-            view.setContent {
-                CompositionLocalProvider(LocalStage provides StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape)) {
-                    panel.Content()
-                }
-            }
+            panel.plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
+            view.setContent { panel.Hosted(inMenu = false) }
             container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             return panel
         }

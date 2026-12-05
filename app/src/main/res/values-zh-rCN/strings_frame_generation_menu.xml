@@ -3,7 +3,7 @@
     <string name="stream_menu_tile_frame_gen">帧生成</string>
     <string name="stream_menu_row_multiplier">倍数</string>
     <string name="stream_help_frame_generation">DELOS Tide，帧生成（测试版）。最适合 60 fps 的游戏；30 fps 时会有伪影。立即生效并保留。</string>
-    <string name="stream_help_frame_generation_on">开启或关闭 DELOS Tide 并保留；在放大器关闭时开启会重启一次解码器。</string>
+    <string name="stream_help_frame_generation_on">开启或关闭 DELOS Tide 并保留。</string>
     <string name="stream_help_multiplier">每个游戏帧显示的帧数：2× 让 30 fps 变成 60，4× 变成 120。</string>
     <string name="stream_help_create">按下主机的创建按钮：截图和片段。</string>
     <string name="stream_menu_row_microphone">麦克风</string>

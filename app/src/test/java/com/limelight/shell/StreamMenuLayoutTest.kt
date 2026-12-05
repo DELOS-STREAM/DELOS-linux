@@ -181,16 +181,6 @@ class StreamMenuLayoutTest {
     }
 
     @Test
-    fun theCardNeverReachesTheCompactStatisticsLineAtAnyTextScale() {
-        for (scale in listOf(1f, 1.15f, 1.3f)) {
-            val gap = popoverStatsGap(scale)
-            assertTrue("scale $scale gap $gap", gap >= c.STATS_GAP - .01f)
-        }
-        assertEquals(61.2f, compactStatsBottom(1f), .01f)
-        assertEquals(68.76f, compactStatsBottom(c.MAX_TEXT_SCALE), .01f)
-    }
-
-    @Test
     fun theCaretTipClearsTheRingOfTheSunkTile() {
         val cardBottom = c.STAGE_HEIGHT - c.POPOVER_BOTTOM - c.CARET_HEIGHT
         val tip = cardBottom + c.CARET_HEIGHT

@@ -45,10 +45,10 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
 7. `MediaCodecDecoderRenderer` requests a surface frame rate of the stream's target rate times the selected multiplier.
    This is a request, not a guarantee of a display mode or a measured output rate. The generation plan uses the display
    period and observed game-picture interval, so a repeated 30 fps game in a 60 fps stream does not become a 60 fps source.
-8. Tide needs the `SgsrRenderer` stage. With the upscaler off, enabling Tide creates a sharpen-only pass-through stage
-   at sharpness 0, with a local decoder reset if a stage does not already exist. With a stage running, a new multiplier
-   applies without that reset. Turning Tide off keeps a stage that was already created as a pass-through; it does not
-   imply that the SGSR surface is removed.
+8. Tide needs the `SgsrRenderer` stage. With the upscaler off, enabling Tide adds a sharpen-only pass-through stage
+   at sharpness 0 and turning it off removes that stage again, both as a live stage switch without a decoder reset or
+   IDR (`OutputStageSwitch`, see [STREAM_QUALITY.md](STREAM_QUALITY.md)): the picture stays on screen throughout. With
+   a stage running, a new multiplier applies to it directly.
 9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that PyroWave is inactive and `SgsrRenderer.isSupported` succeeds.
    This UI-level availability check does not prove driver-extension support. `FrameGenerator.create` checks the current
    GL context through native initialization: at least one of the two QCOM extension strings and its loaded entry point

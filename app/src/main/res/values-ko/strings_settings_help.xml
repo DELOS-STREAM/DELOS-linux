@@ -200,7 +200,7 @@
     <string name="stream_help_supersampling">기본 해상도 스트림을 더 큰 크기로 렌더링한 뒤 줄여요. GPU 시간을 쓰며 저장돼요.</string>
     <string name="stream_help_supersampling_on">더 큰 내부 크기로 렌더링해요. GPU 시간을 써요.</string>
     <string name="stream_help_supersampling_quality">1080p 기준: 1.33×는 2560 × 1440, 2×는 3840 × 2160으로 렌더링하며 GPU 시간과 메모리를 더 써요.</string>
-    <string name="stream_help_mode">실시간으로 적용돼요. 선명화만으로 또는 선명화만에서 전환할 때 깜빡일 수 있어요.</string>
+    <string name="stream_help_mode">실시간으로 적용돼요.</string>
     <string name="stream_help_sharpness">업스케일 후 추가로 선명하게 해요. 0이면 꺼져요. 선명화만 모드에서는 이것이 효과 전부예요. 저장돼요.</string>
     <string name="stream_help_more">더 많은 스트림 컨트롤: 클립보드, 호스트 명령, 키 조합, 확대, 터치, 화면 컨트롤. 동작은 바로 실행돼요.</string>
     <string name="stream_help_more_no_touch">더 많은 스트림 컨트롤: 클립보드, 호스트 명령, 키 조합. 동작은 바로 실행돼요.</string>

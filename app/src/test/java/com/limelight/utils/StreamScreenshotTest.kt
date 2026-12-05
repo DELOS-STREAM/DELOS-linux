@@ -50,6 +50,21 @@ class StreamScreenshotTest {
         }
     }
 
+    @Test fun `a frame read back from the video stage comes out upright and tone-mapped like a window copy`() {
+        // A 2 x 2 frame as GL reads it, the bottom row first: bottom red and green, top blue and PQ reference white
+        val white = pq(203.0)
+        val gl = floatArrayOf(
+            1f, 0f, 0f, 1f, 0f, 1f, 0f, 1f,
+            0f, 0f, 1f, 1f, white, white, white, 1f,
+        )
+        val sdr = StreamScreenshot.stageArgb(java.nio.FloatBuffer.wrap(gl), 2, 2, pq = false)
+        assertArrayEquals(intArrayOf(0xff0000ff.toInt(), ScreenshotPixels.argb(white, white, white, false), 0xffff0000.toInt(), 0xff00ff00.toInt()), sdr)
+        // An HDR stream's PQ code values get the same tone mapping as the window copy (an HDR stream's sharpen or upscaler layer)
+        val hdr = StreamScreenshot.stageArgb(java.nio.FloatBuffer.wrap(gl), 2, 2, pq = true)
+        assertEquals(ScreenshotPixels.argb(white, white, white, true), hdr[1])
+        assertEquals(ScreenshotPixels.argb(1f, 0f, 0f, true), hdr[2])
+    }
+
     @Test fun `PNG metadata uses the DELOS pictures folder and stays pending until published`() {
         val values = screenshotValues(1_234_567_890L)
         assertEquals("DELOS_1234567890.png", values.getAsString(MediaStore.Images.Media.DISPLAY_NAME))

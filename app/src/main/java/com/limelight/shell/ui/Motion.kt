@@ -149,6 +149,19 @@ object Motion {
     const val GEO_STIFFNESS = 190f
     const val GEO_DAMPING = .8f
 
+    /**
+     * A box that rolls up to its header and unrolls again (the Full statistics under the stream menu, #162): its second part (the box
+     * after the readings sank, or the readings after the box grew) starts this long after the first. The box takes [POP_IN], the readings
+     * [ROW_IN] [STAGGER_ROW] apart, all on [EaseSpring].
+     */
+    const val ROLL_STEP = 260
+
+    /** Stage pixels a rolling box springs past its end height: taller when it unrolls, shorter when it rolls up. */
+    const val ROLL_BOUNCE = 8f
+
+    /** The most [EaseSpring] overshoots, as a share of its distance (about .098); a rolling box is [ROLL_BOUNCE] past its end there. */
+    val SPRING_PEAK: Float = (1 until 200).maxOf { EaseSpring.transform(it / 200f) } - 1f
+
     /** [easing] of how far an animation that starts at [delay] and lasts [duration] has come at [time]: 0 before it, 1 after it (the easing may overshoot between). */
     fun progress(time: Float, delay: Int, duration: Int, easing: Easing): Float {
         val linear = ((time - delay) / duration).coerceIn(0f, 1f)

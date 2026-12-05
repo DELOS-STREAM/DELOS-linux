@@ -94,33 +94,8 @@
     <string name="stream_menu_bitrate_rejected">PC změnu nemohlo použít.</string>
     <string name="stream_menu_bitrate_rejected_detail">PC změnu nemohlo použít: %1$s</string>
 
-    <!-- Statistics panel -->
-    <string name="stream_stats_compact_low">1%% low %1$d</string>
-    <string name="stream_stats_compact_tail">Síť %1$d ms  ·  Dekódování %2$s ms  ·  Celkem %3$s ms  ·  Ztraceno %4$s %%</string>
-    <string name="stream_stats_decoder">Dekodér</string>
-    <string name="stream_stats_incoming">Příchozí</string>
-    <string name="stream_stats_rendering">Vykreslování</string>
-    <string name="stream_stats_one_percent_low">%1$d%% low</string>
     <string name="stream_stats_network">Síť</string>
-    <string name="stream_stats_pc_processing">Zpracování v PC</string>
     <string name="stream_stats_decoding">Dekódování</string>
-    <string name="stream_stats_upscaling">Upscaling</string>
-    <string name="stream_stats_frame_queue">Fronta snímků</string>
-    <string name="stream_stats_sharpen_pass">Zostření</string>
-    <string name="stream_stats_render_latency">Latence vykreslení</string>
-    <string name="stream_stats_total_latency">Celková latence</string>
-    <string name="stream_stats_bandwidth">Šířka pásma</string>
-    <string name="stream_stats_lost_frames">Ztracené snímky</string>
-    <string name="stream_stats_backlog">Nahromaděno</string>
-    <string name="stream_stats_stall">Zaseknutí (vlákno příjmu)</string>
-    <string name="stream_stats_frame_age">Stáří snímku při odeslání</string>
-    <string name="stream_stats_receive_to_present">Od příjmu po zobrazení</string>
-    <string name="stream_stats_partial_frames">Částečné snímky</string>
-    <string name="stream_stats_skipped">Přeskočeno</string>
-    <string name="stream_stats_link">Spojení</string>
-    <string name="stream_stats_receiving">Příjem</string>
-    <string name="stream_stats_partial_lost">Částečné / ztracené</string>
-    <string name="stream_stats_verdict">Verdikt</string>
 
     <!-- Loader shown while the stream connects -->
     <string name="stream_loader_greeting">Volám %1$s</string>

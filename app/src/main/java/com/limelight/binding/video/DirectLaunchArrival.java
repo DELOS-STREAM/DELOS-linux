@@ -23,7 +23,6 @@ final class DirectLaunchArrival {
     private final Runnable releaseTask = this::release;
     private volatile SgsrRenderer renderer;
     private volatile boolean hdrActive;
-    private volatile byte[] hdrMetadata;
     private volatile float progress = -1f;
     private volatile boolean cancelled, decoderReleased, redirected, awaitingDirectFrame;
     private volatile boolean detachedForCodecRecovery;
@@ -36,7 +35,7 @@ final class DirectLaunchArrival {
     private boolean handoverRecoveryRequested;
 
     DirectLaunchArrival(MediaCodecDecoderRenderer owner, Context context, Surface output,
-                        int width, int height, boolean tenBit, boolean hdrActive, byte[] hdrMetadata) {
+                        int width, int height, boolean tenBit, boolean hdrActive) {
         this.owner = owner;
         this.context = context.getApplicationContext();
         this.output = output;
@@ -44,7 +43,6 @@ final class DirectLaunchArrival {
         this.height = height;
         this.tenBit = tenBit;
         this.hdrActive = hdrActive;
-        this.hdrMetadata = hdrMetadata;
         executor.setRemoveOnCancelPolicy(true);
     }
 
@@ -54,16 +52,14 @@ final class DirectLaunchArrival {
         if (cancelled || decoderReleased) { release(); return; }
         try {
             boolean initialHdr;
-            byte[] initialMetadata;
             synchronized (submissionLock) {
                 initialHdr = hdrActive;
-                initialMetadata = hdrMetadata;
             }
             SgsrRenderer created = SgsrRenderer.createArrival(context, output, width, height,
-                    tenBit, initialHdr, initialMetadata, this::onRendererFailure);
+                    tenBit, initialHdr, this::onRendererFailure);
             synchronized (submissionLock) {
                 renderer = created;
-                created.setHdrMode(hdrActive, hdrMetadata);
+                created.setHdrMode(hdrActive);
             }
             created.setLaunchArrivalCompletionListener(() -> enqueue(restoreTask));
             created.prepareLaunchArrival();
@@ -169,12 +165,11 @@ final class DirectLaunchArrival {
         }
     }
 
-    void setHdrMode(boolean active, byte[] metadata) {
+    void setHdrMode(boolean active) {
         synchronized (submissionLock) {
             hdrActive = active;
-            hdrMetadata = metadata;
             SgsrRenderer current = renderer;
-            if (current != null) current.setHdrMode(active, metadata);
+            if (current != null) current.setHdrMode(active);
         }
     }
 

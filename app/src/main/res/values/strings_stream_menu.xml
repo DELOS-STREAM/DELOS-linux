@@ -106,36 +106,8 @@
     <!-- %1$s: the host's own error text, cut to fit -->
     <string name="stream_menu_bitrate_rejected_detail">The host could not apply the change: %1$s</string>
 
-    <!-- The compact one-line panel. %1$d: the frame rate of the slowest 1% of frames -->
-    <string name="stream_stats_compact_low">1%% low %1$d</string>
-    <!-- %1$d: network delay in ms, %2$s: decode time in ms, %3$s: total latency in ms, %4$s: lost frames in percent (numbers formatted in code) -->
-    <string name="stream_stats_compact_tail">Network %1$d ms  ·  Decode %2$s ms  ·  Total %3$s ms  ·  Lost %4$s %%</string>
-    <!-- Row labels of the full panel -->
-    <string name="stream_stats_decoder">Decoder</string>
-    <string name="stream_stats_incoming">Incoming</string>
-    <string name="stream_stats_rendering">Rendering</string>
-    <!-- %1$d: 1 (the slowest percent of frames) -->
-    <string name="stream_stats_one_percent_low">%1$d%% low</string>
     <string name="stream_stats_network">Network</string>
-    <string name="stream_stats_pc_processing">PC processing</string>
     <string name="stream_stats_decoding">Decoding</string>
-    <string name="stream_stats_upscaling">Upscaling</string>
-    <string name="stream_stats_frame_queue">Frame queue</string>
-    <string name="stream_stats_sharpen_pass">Sharpen pass</string>
-    <string name="stream_stats_render_latency">Render latency</string>
-    <string name="stream_stats_total_latency">Total latency</string>
-    <string name="stream_stats_bandwidth">Bandwidth</string>
-    <string name="stream_stats_lost_frames">Lost frames</string>
-    <string name="stream_stats_backlog">Backlog</string>
-    <string name="stream_stats_stall">Stall (recv thread)</string>
-    <string name="stream_stats_frame_age">Frame age at submit</string>
-    <string name="stream_stats_receive_to_present">Receive to present</string>
-    <string name="stream_stats_partial_frames">Partial frames</string>
-    <string name="stream_stats_skipped">Skipped</string>
-    <string name="stream_stats_link">Link</string>
-    <string name="stream_stats_receiving">Receiving</string>
-    <string name="stream_stats_partial_lost">Partial / lost</string>
-    <string name="stream_stats_verdict">Verdict</string>
 
     <!-- Loader shown while the stream connects -->
     <!-- %1$s: PC name -->

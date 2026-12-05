@@ -86,32 +86,8 @@
     <string name="stream_menu_bitrate_rejected">ホストが変更を適用できませんでした。</string>
     <string name="stream_menu_bitrate_rejected_detail">ホストが変更を適用できませんでした：%1$s</string>
 
-    <string name="stream_stats_compact_low">下位1%% %1$d</string>
-    <string name="stream_stats_compact_tail">ネットワーク %1$d ms  ·  デコード %2$s ms  ·  合計 %3$s ms  ·  欠落 %4$s %%</string>
-    <string name="stream_stats_decoder">デコーダー</string>
-    <string name="stream_stats_incoming">受信</string>
-    <string name="stream_stats_rendering">レンダリング</string>
-    <string name="stream_stats_one_percent_low">下位%1$d%%</string>
     <string name="stream_stats_network">ネットワーク</string>
-    <string name="stream_stats_pc_processing">PC処理</string>
     <string name="stream_stats_decoding">デコード</string>
-    <string name="stream_stats_upscaling">アップスケーリング</string>
-    <string name="stream_stats_frame_queue">フレームキュー</string>
-    <string name="stream_stats_sharpen_pass">シャープ処理</string>
-    <string name="stream_stats_render_latency">レンダリング遅延</string>
-    <string name="stream_stats_total_latency">合計遅延</string>
-    <string name="stream_stats_bandwidth">帯域</string>
-    <string name="stream_stats_lost_frames">欠落フレーム</string>
-    <string name="stream_stats_backlog">滞留</string>
-    <string name="stream_stats_stall">停滞（受信スレッド）</string>
-    <string name="stream_stats_frame_age">送信時のフレーム経過時間</string>
-    <string name="stream_stats_receive_to_present">受信から表示まで</string>
-    <string name="stream_stats_partial_frames">部分フレーム</string>
-    <string name="stream_stats_skipped">スキップ</string>
-    <string name="stream_stats_link">回線</string>
-    <string name="stream_stats_receiving">受信中</string>
-    <string name="stream_stats_partial_lost">部分 / 欠落</string>
-    <string name="stream_stats_verdict">判定</string>
 
     <string name="stream_loader_greeting">%1$sを呼び出し中</string>
     <string name="stream_loader_codec_auto">自動</string>

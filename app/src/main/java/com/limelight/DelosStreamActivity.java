@@ -518,7 +518,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         performanceOverlayLite = findViewById(R.id.performanceOverlayLite);
 
         performanceOverlayBig = findViewById(R.id.performanceOverlayBig);
-        statsPanel = com.limelight.shell.StreamStatsPanel.attach(this, (android.view.ViewGroup) performanceOverlayView, prefConfig.enablePerfOverlayLite);
+        statsPanel = com.limelight.shell.StreamStatsPanel.attach(this, (android.view.ViewGroup) performanceOverlayView,
+                prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay);
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this);
 
@@ -1712,9 +1713,13 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (companionHost != null) companionHost.onLaunchAccepted();
     }
 
-    /** The loader scene is gone (the first frame is shown): the companion screen switches from its loader page to the stream tiles. */
+    /**
+     * The loader scene is gone (the arrival has handed over to the stream's picture): the companion screen switches from its loader page
+     * to the stream tiles, and the statistics overlay appears.
+     */
     public void onStreamLoaderGone() {
         if (companionHost != null) companionHost.onLoaderDone();
+        if (statsPanel != null) statsPanel.onStreamArrived();
     }
 
     /** The loader is on screen and can be cancelled (by B, Back or its Cancel pill). */
@@ -2140,9 +2145,23 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         keyHandler.keyboardEvent(buttonDown, keyCode);
     }
 
+    private long statsLastConsoleMs;
+    private long statsLastRepaired;
+
     @Override
     public void onPerfStats(com.limelight.shell.StreamStats stats) {
-        if (conn instanceof PsConnection) stats.setConsole(((PsConnection) conn).consoleStats());
+        if (conn instanceof PsConnection) {
+            com.limelight.shell.ConsoleStats console = ((PsConnection) conn).consoleStats();
+            long nowMs = SystemClock.elapsedRealtime();
+            long repaired = console.getRepairedFrames();
+            long elapsed = nowMs - statsLastConsoleMs;
+            if (statsLastConsoleMs != 0 && elapsed > 0 && repaired >= statsLastRepaired) {
+                stats.setConsoleRepairedPerSecond((repaired - statsLastRepaired) * 1000f / elapsed);
+            }
+            statsLastConsoleMs = nowMs;
+            statsLastRepaired = repaired;
+            stats.setConsole(console);
+        }
         if (statsPanel != null) {
             statsPanel.update(stats);
         }
@@ -2224,9 +2243,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (controllerHandler != null) controllerHandler.refreshRumbleIntensity();
     }
 
-    /** Delos: the statistics overlay container, which the stream menu lifts above its blurred backdrop while it is open. */
-    public android.view.ViewGroup getPerformanceOverlayContainer() {
-        return (android.view.ViewGroup) performanceOverlayView;
+    /** Delos: the statistics panel, which the stream menu keeps in front of its blurred backdrop while it is open; null without the new UI. */
+    public com.limelight.shell.StreamStatsPanel getStatsPanel() {
+        return statsPanel;
     }
 
     public void toggleHUD() {
@@ -2241,6 +2260,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 prefConfig.enablePerfOverlay = false;
             }
             statsPanel.setCompact(prefConfig.enablePerfOverlayLite);
+            statsPanel.setEnabled(prefConfig.enablePerfOverlay);
+            if (decoderRenderer != null) decoderRenderer.setLiveStatsEnabled(prefConfig.enablePerfOverlay);
             performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
             // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC
             // stream as this game's own value, the profile only without a game (MenuSaveRule)
@@ -2317,11 +2338,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public void captureScreenshot(java.util.function.BiConsumer<android.graphics.Bitmap, android.graphics.Rect> onPicture,
                                   java.util.function.Consumer<Boolean> onResult) {
         android.view.SurfaceView view = streamContainer == null ? null : streamContainer.getSurfaceView();
-        com.limelight.utils.StreamScreenshot.capture(this, view, hdrActive, bitmap -> {
+        java.util.function.Consumer<android.graphics.Bitmap> picture = bitmap -> {
             int[] at = new int[2];
             view.getLocationInWindow(at);
             onPicture.accept(bitmap, new android.graphics.Rect(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight()));
-        }, onResult);
+        };
+        // An HDR stream through the upscaler or sharpen stage (a PS5's) shows on that stage's own layer: its frame, not the window
+        if (view != null && decoderRenderer != null && decoderRenderer.screenshotFromStage()) {
+            com.limelight.utils.StreamScreenshot.captureStage(this, decoderRenderer::readScreenshot, hdrActive, picture, onResult);
+            return;
+        }
+        com.limelight.utils.StreamScreenshot.capture(this, view, hdrActive, picture, onResult);
     }
 
     /** A recognized menu swipe takes over the gesture from its current Android touch targets. */

@@ -196,7 +196,7 @@
     <string name="stream_help_supersampling">Calcule le stream natif plus grand, puis le réduit. Coût GPU ; gardé.</string>
     <string name="stream_help_supersampling_on">Calcul interne plus grand. Coût GPU.</string>
     <string name="stream_help_supersampling_quality">1080p : 1,33× = 2560 × 1440 ; 2× = 3840 × 2160, plus de GPU et de mémoire.</string>
-    <string name="stream_help_mode">Effet direct. Netteté seule peut clignoter au changement.</string>
+    <string name="stream_help_mode">Effet direct.</string>
     <string name="stream_help_sharpness">Netteté après agrandissement ; 0 = arrêt. Tout l’effet de Netteté seule. Gardé.</string>
     <string name="stream_help_more">Presse-papiers, commandes PC, raccourcis, zoom, tactile et commandes à l’écran. Actions immédiates.</string>
     <string name="stream_help_more_no_touch">Presse-papiers, commandes PC et raccourcis. Actions immédiates.</string>

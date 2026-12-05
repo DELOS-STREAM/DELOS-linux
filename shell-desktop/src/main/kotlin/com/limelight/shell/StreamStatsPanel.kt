@@ -24,8 +24,12 @@ import com.limelight.shell.ui.StagePlanner
  * StreamStatsPanel.android.kt, in the stream's performance overlay container): the same panel, corner and compact line, on the stage
  * the stream menu plans for the window.
  */
-class StreamStatsPanel internal constructor(private val position: StatsPosition, compact: Boolean) {
-    private val content = StreamStatsContent(position, compact)
+class StreamStatsPanel internal constructor(
+    private val position: StatsPosition,
+    compact: Boolean,
+    colors: com.limelight.shell.ui.DelosColors = com.limelight.shell.ui.delosColors(com.limelight.shell.settings.Appearance(), null),
+) {
+    private val content = StreamStatsContent(position, compact, colors)
     private val main = Handler(Looper.getMainLooper())
 
     /** Whether the panel shows (Android hides its container): the host follows the overlay setting and the menu's Overlay tile. */
@@ -43,14 +47,13 @@ class StreamStatsPanel internal constructor(private val position: StatsPosition,
 
     /** Switches between the full panel and the compact line (the stream menu's Overlay). */
     fun setCompact(compact: Boolean) {
-        content.compactState.value = compact
+        content.setCompact(compact)
     }
 
-    /** Compact statistics stay at the top, independently of the full panel position. */
     @Composable
     internal fun Content() {
         if (!visible) return
-        val top = position.top || content.compactState.value
+        val top = position.top
         Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopStart else Alignment.BottomStart) { content.Content() }
     }
 
@@ -61,14 +64,19 @@ class StreamStatsPanel internal constructor(private val position: StatsPosition,
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
-            val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)), compact)
+            val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationColors()
+                else com.limelight.shell.ui.delosColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
+            val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)), compact, colors)
             activity.addOverlay(StreamSession.Z_STATS) {
                 // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
                 // size and place relative to the menu on every window shape
                 val window = LocalWindowInfo.current.containerSize
                 val density = LocalDensity.current.density
                 val plan = StagePlanner.plan(window.width / density, window.height / density)
-                CompositionLocalProvider(LocalStage provides StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape)) {
+                CompositionLocalProvider(
+                    LocalStage provides StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape),
+                    com.limelight.shell.ui.LocalReducedMotion provides appearance.reducedMotion,
+                ) {
                     panel.Content()
                 }
             }

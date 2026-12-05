@@ -73,17 +73,13 @@ In **Sharpen only**:
   connecting. The host refuses probes during a stream, so there is no Test link here.
 - An ordinary codec without a test shows only the slider and Apply.
 
-The compact statistics line stays at the top center with its normal border. In it and in the full statistics panel (the FPS in the heading and the Rendering, 1% low, Network and Lost frames rows), network delay warns at 60 ms and shows an error at 100 ms; loss warns at 1.5% and shows an error at 5%. The FPS figure warns when the rendered rate falls below 85% of the sent rate and shows an error below 60%; the 1% low warns below 60% of the sent rate. Rate comparisons require a positive sent rate. Only the figures change color.
+### 1.4 Statistics overlay
 
-### 1.4 Statistics panel, Link block
+The statistics overlay cycles **Full → Compact → Off**. Full keeps its configured corner, uses a translucent plate with no backdrop blur, and shows the latest 42 validated presentation intervals when available. Compact follows the configured vertical edge, reserves fixed space for drawn FPS, network RTT and frame loss, and cross-fades the other readings every five seconds. Both keep 46 stage pixels plus the effective safe inset from the screen edges next to them: Full from its corner's two edges, the Compact capsule from both sides and the selected vertical edge. The Full panel is 660 stage pixels wide (16 px side padding, 12 px between its columns, 8 px between a label and its reading slot) and grows with the interface scale together with its text; every label of every language fits without being cut. The Compact capsule has one fixed size (64 stage pixels high) with a 20 px backdrop blur. Both use fixed right-aligned JetBrains Mono value slots; an unavailable reading is a dash, not a measured zero. While the stream menu is open, Full in the top-left corner stays in front of the menu's blur, rolled up to its header row (title and drawn FPS) so the player sees it is on: when the menu opens, the readings sink away band by band from the bottom and then the box springs up to the header; when it closes, the box springs down and the readings rise back in band by band (the menu's spring and stagger, `Motion.ROLL_STEP`, `ROLL_BOUNCE`; at once with reduced motion). Compact at the top edge stays too, on the same page, as its plain plate over the already blurred backdrop, wherever it touches no part of the menu (`compactStatsClearOfMenu`): it ends 110 stage pixels below the safe top, above the tallest popover card (120 from the top) and the dock's name and hints. On a compact stage, where the tallest card reaches 48 from the top, under a cutout deeper than 9 px, and at the bottom edge, where the dock is, Compact hides. The Screenshot button above the tile row keeps clear of both (see Screenshot capture). The panel never blinks while the menu's window comes and goes: the menu's window draws its own copy of it and the stream's window lets go only once that copy is on the screen. Full in any other corner hides so nothing touches the menu. Turning the overlay on mid-stream starts every measurement.
 
-The Link block is shown in the full panel, for PyroWave only, after Backlog.
+The overlay appears only once the stream has arrived: when the launch arrival has handed over to the stream's picture (the loader is gone), never in the tunnel. It appears and goes with an animation on one clock for every view that draws it (`StatsPresence`): Compact grows out of its centre on the popover spring (`POP_IN`, `EaseSpring`, from `POP_FROM_PILL` wide and `POP_FROM_SCALE` high, so it overshoots a little), fading in, and its readings fade in `ROLL_STEP` later; going, its readings fade first and the pill shrinks back `ROLL_STEP` later. In its own blurred window that window fades with the pill, so the blur never lies outside it. Full fades in and out on the same clock. This plays on the stream's arrival, when the Overlay tile turns it on or off or turns Full into Compact, and where it hides or comes back with the stream menu; at once with reduced motion.
 
-| Row | Example | Meaning |
-|---|---|---|
-| **Receiving** | `212 of 225 Mb/s` | The app's whole received rate against the bitrate in force. |
-| **Partial / lost** | | Frames per second. |
-| **Verdict** | `Link keeps up at 225 Mbps`, `Link drops frames at 225 Mbps, try 135 Mbps`, `Device skips frames; the link is fine`, `Measuring` | |
+Network RTT warns at 60 ms and shows an error at 100 ms; frame loss warns at 1.5% and shows an error at 5%. Drawn FPS warns below 85% of the target and shows an error below 60%; the 1% low warns below 60%. Rate comparisons require a positive target. Only the readings change color.
 
 ### 1.5 Statistics panel, SGSR output rows
 
@@ -185,8 +181,11 @@ intro synchronization require hardware verification; a browser prototype does no
 
 ### Screenshot capture
 
-The dock has a camera pill at its top right, outside the tile order: 96 px high, the tiles' glass, the camera and the label
-"Screenshot", with the tile row's 109 px inset from the top and from the right. It enters and leaves with the dock's head, takes the
+The dock has a camera pill outside the tile order: 96 px high, the tiles' glass, the camera and the label "Screenshot". It sits just
+above the tile row, 52 px above the tiles (`CAMERA_GAP`), with its round right end on the last tile's right edge (a scrolling row's at
+its end) and 6 px past it, so the semicircle reads as flush with the tile's straight side (`CAMERA_OPTICAL_OVERHANG`), and sinks with the dock (owner, 2026-12-05; `screenshotButtonBox`). It fades and shrinks away (the
+anchored pop) while it would come within its focus ring's 10 px of anything else: an open card and its caret, the name and hints, the
+focused tile's ring, or the statistics over the menu (`screenshotButtonShows`), and while a picker is open. It enters and leaves with the dock's head, takes the
 app's focus ring, glow, 1.04 lift and press and fills its icon while focused. It has no hint under it (owner, 2026-11-27: A, Cross or a
 tap is obvious). Up from a dock tile focuses the camera; Down returns to that tile.
 A or touch captures without closing the menu (prototype `screenshot-fx` A, owner 2026-11-27):
@@ -201,6 +200,10 @@ A or touch captures without closing the menu (prototype `screenshot-fx` A, owner
 - When the PNG is written, the camera turns into a check drawn in the accent colour and the label into "Saved"; the old word rises
   out blurred while the new one rises in, for about 2 s, then both return the same way. The pill keeps its width. A failure shows
   the usual error toast instead. Reduced motion: no pulse, wave, flash or motes; the check and the word switch at once.
+- The picture holds only the video, never the menu, the overlay or the toasts: a copy of the stream window's video surface, or, when
+  an HDR (ten-bit) stream runs through the sharpen or upscaler stage, whose picture is a SurfaceControl layer of its own above a
+  black window, that stage's newest frame read back on its GL thread at the stream's size before sharpening (`captureStage`; a PS5
+  stream's screenshot failed before, owner 2026-12-05). Both are tone-mapped the same way.
 
 PixelCopy reads only the video surface at its buffer size into an extended-range bitmap, so an HDR picture is converted
 instead of written as washed-out code values; highlights above SDR white roll off softly into an 8-bit sRGB PNG in
@@ -390,8 +393,8 @@ Margin and height:
   view). The header and the help stay fixed.
 - More and long lists of keys scroll when content exceeds the available height.
 - The Upscaler page with Supersampling (601.6 tall) scrolls only at interface scale above 1.15.
-- The card stays clear of the compact statistics line (bottom edge 61.2, at interface scale 1.3 68.8, by
-  `compactStatsBottom`).
+- The card stays clear of the Compact statistics pill at the top (bottom edge 110, `compactStatsBottom`) by 10; on a compact stage the
+  pill hides instead (`compactStatsClearOfMenu`).
 - The focused row's help uses `AutoScrollingHelp` in a fixed-height box. Overflow scrolls automatically and a finger
   can scroll at any time. After release it pauses and resumes; reduced motion permits touch scrolling only.
 - A card pushed against the right edge keeps M there too (the top gap and the side gap are equal) and the caret still

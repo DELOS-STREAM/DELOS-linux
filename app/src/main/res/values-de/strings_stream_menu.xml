@@ -102,37 +102,8 @@
     <!-- %1$s: the host's own error text, cut to fit -->
     <string name="stream_menu_bitrate_rejected_detail">Der Host konnte die Änderung nicht anwenden: %1$s</string>
 
-    <!-- Statistics panel: where it sits (Settings → Display) -->
-    <!-- The compact one-line panel. %1$d: the frame rate of the slowest 1% of frames -->
-    <string name="stream_stats_compact_low">1%% Low %1$d</string>
-    <!-- %1$d: network delay in ms, %2$s: decode time in ms, %3$s: total latency in ms, %4$s: lost frames in percent (numbers formatted in code) -->
-    <string name="stream_stats_compact_tail">Netzwerk %1$d ms  ·  Decode %2$s ms  ·  Gesamt %3$s ms  ·  Verloren %4$s %%</string>
-    <!-- Row labels of the full panel -->
-    <string name="stream_stats_decoder">Decoder</string>
-    <string name="stream_stats_incoming">Eingehend</string>
-    <string name="stream_stats_rendering">Rendering</string>
-    <!-- %1$d: 1 (the slowest percent of frames) -->
-    <string name="stream_stats_one_percent_low">%1$d%% Low</string>
     <string name="stream_stats_network">Netzwerk</string>
-    <string name="stream_stats_pc_processing">PC-Verarbeitung</string>
     <string name="stream_stats_decoding">Decodierung</string>
-    <string name="stream_stats_upscaling">Upscaling</string>
-    <string name="stream_stats_frame_queue">Frame-Warteschlange</string>
-    <string name="stream_stats_sharpen_pass">Schärfe-Pass</string>
-    <string name="stream_stats_render_latency">Render-Latenz</string>
-    <string name="stream_stats_total_latency">Gesamtlatenz</string>
-    <string name="stream_stats_bandwidth">Bandbreite</string>
-    <string name="stream_stats_lost_frames">Verlorene Frames</string>
-    <string name="stream_stats_backlog">Rückstau</string>
-    <string name="stream_stats_stall">Stillstand (Recv-Thread)</string>
-    <string name="stream_stats_frame_age">Frame-Alter bei Übergabe</string>
-    <string name="stream_stats_receive_to_present">Empfang bis Anzeige</string>
-    <string name="stream_stats_partial_frames">Teil-Frames</string>
-    <string name="stream_stats_skipped">Übersprungen</string>
-    <string name="stream_stats_link">Verbindung</string>
-    <string name="stream_stats_receiving">Empfang</string>
-    <string name="stream_stats_partial_lost">Teilweise / verloren</string>
-    <string name="stream_stats_verdict">Bewertung</string>
 
     <!-- Loader shown while the stream connects -->
     <!-- %1$s: PC name -->

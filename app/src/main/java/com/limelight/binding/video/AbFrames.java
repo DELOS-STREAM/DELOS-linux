@@ -35,6 +35,8 @@ public final class AbFrames {
         final long durationNs;
         final int decoded, released, skipped, presented, unshown;
         final StageSummary decode, handOff, frameWait, present, toPresent;
+        StageSummary completeToPresent;
+        StageSummary queue, renderSync;
 
         Window(long durationNs, int decoded, int released, int skipped, int presented, int unshown,
                StageSummary decode, StageSummary handOff, StageSummary frameWait, StageSummary present, StageSummary toPresent) {
@@ -49,6 +51,38 @@ public final class AbFrames {
             this.frameWait = frameWait;
             this.present = present;
             this.toPresent = toPresent;
+        }
+    }
+
+    private final Samples completeToPresent = new Samples(), queue = new Samples(), renderSync = new Samples();
+    private final long[] pendingRenderStart = new long[PENDING];
+    private final float[] intervals = new float[42];
+    private int intervalHead, intervalCount;
+    private long previousPresentNs;
+
+    synchronized float[] presentIntervals() {
+        float[] result = new float[intervalCount];
+        for (int i = 0; i < result.length; i++) result[i] = intervals[(intervalHead - intervalCount + i + intervals.length) % intervals.length];
+        return result;
+    }
+
+    /** Expected presentation of a frame handed to the display at the given time (PresentTimeline); null: no estimate. */
+    volatile java.util.function.LongUnaryOperator presentEstimate;
+
+    /** The overlay's figures of one presented frame: complete to present, render and sync, the present cadence. */
+    private void recordShown(long ptsUs, long presentNs, int slot) {
+        long completeNs = ptsUs * 1000L;
+        if (completeNs > 0 && completeNs <= pendingDecoded[slot] && presentNs >= completeNs) completeToPresent.add(presentNs - completeNs);
+        if (presentNs >= pendingRenderStart[slot]) renderSync.add(presentNs - pendingRenderStart[slot]);
+        long interval = presentNs - previousPresentNs;
+        if (previousPresentNs > 0 && interval > 0 && interval < MAX_DECODE_NS) {
+            intervals[intervalHead] = interval / 1e6f;
+            intervalHead = (intervalHead + 1) % intervals.length;
+            intervalCount = Math.min(intervalCount + 1, intervals.length);
+        }
+        if (presentNs > previousPresentNs) {
+            previousPresentNs = presentNs;
+            presentTimes.add(presentNs);
         }
     }
 
@@ -120,6 +154,8 @@ public final class AbFrames {
         pendingPts[tail] = ptsUs;
         pendingDecoded[tail] = dequeueNs;
         pendingHanded[tail] = handedNs;
+        pendingRenderStart[tail] = releaseStartNs;
+        if (releaseStartNs >= dequeueNs) queue.add(releaseStartNs - dequeueNs);
         pending++;
     }
 
@@ -138,8 +174,13 @@ public final class AbFrames {
             if (presentNs - handedNs >= MIN_PRESENT_NS) {
                 present.add(presentNs - handedNs);
                 toPresent.add(presentNs - pendingDecoded[slot]);
-                presentTimes.add(presentNs);
+            } else {
+                // The render callback only echoed the requested time (some vendors' MediaCodec): the overlay takes the
+                // compositor's expected presentation of that vsync instead, or leaves its present figures out without one
+                java.util.function.LongUnaryOperator estimate = presentEstimate;
+                presentNs = estimate != null ? estimate.applyAsLong(handedNs) : -1;
             }
+            if (presentNs > 0) recordShown(ptsUs, presentNs, slot);
             head = (slot + 1) % PENDING;
             pending -= i + 1;
             return;
@@ -149,6 +190,8 @@ public final class AbFrames {
     /** The output changed (upscaler, recovery): frames released before can no longer be matched to a presentation. */
     synchronized void forgetPending() {
         pending = 0;
+        previousPresentNs = 0;
+        intervalCount = 0;
     }
 
     /** The window since the last call, then a new one; null on the first call (no window yet). */
@@ -163,6 +206,13 @@ public final class AbFrames {
             frameWait.drain(scratch);
             present.drain(scratch);
             toPresent.drain(scratch);
+        }
+        StageSummary completion = completeToPresent.drain(scratch);
+        if (window != null) window.completeToPresent = completion;
+        StageSummary queueStage = queue.drain(scratch), renderStage = renderSync.drain(scratch);
+        if (window != null) {
+            window.queue = queueStage;
+            window.renderSync = renderStage;
         }
         decoded = released = skipped = presented = unshown = 0;
         return window;

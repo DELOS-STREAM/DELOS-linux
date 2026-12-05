@@ -3,7 +3,7 @@
     <string name="stream_menu_tile_frame_gen">Bildgen.</string>
     <string name="stream_menu_row_multiplier">Faktor</string>
     <string name="stream_help_frame_generation">DELOS Tide, Bildgenerierung (Beta). Am besten mit einem Spiel mit 60 fps; bei 30 fps zeigt sie Artefakte. Gilt sofort, wird gemerkt.</string>
-    <string name="stream_help_frame_generation_on">Schaltet DELOS Tide dauerhaft ein oder aus; bei ausgeschaltetem Upscaler startet das Einschalten den Decoder einmal neu.</string>
+    <string name="stream_help_frame_generation_on">Schaltet DELOS Tide dauerhaft ein oder aus.</string>
     <string name="stream_help_multiplier">Wie viele Bilder pro Spielbild gezeigt werden: 2× macht aus 30 fps 60, 4× 120.</string>
     <string name="stream_help_create">Drückt die Erstellen-Taste der Konsole: Screenshots und Clips.</string>
     <string name="stream_menu_row_microphone">Mikrofon</string>

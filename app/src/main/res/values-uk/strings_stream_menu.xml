@@ -86,32 +86,8 @@
     <string name="stream_menu_bitrate_rejected">Хост не зміг застосувати зміну.</string>
     <string name="stream_menu_bitrate_rejected_detail">Хост не зміг застосувати зміну: %1$s</string>
 
-    <string name="stream_stats_compact_low">1%% найгірших %1$d</string>
-    <string name="stream_stats_compact_tail">Мережа %1$d ms  ·  Декодування %2$s ms  ·  Усього %3$s ms  ·  Втрачено %4$s %%</string>
-    <string name="stream_stats_decoder">Декодер</string>
-    <string name="stream_stats_incoming">Вхідний</string>
-    <string name="stream_stats_rendering">Рендеринг</string>
-    <string name="stream_stats_one_percent_low">%1$d%% найгірших</string>
     <string name="stream_stats_network">Мережа</string>
-    <string name="stream_stats_pc_processing">Обробка на ПК</string>
     <string name="stream_stats_decoding">Декодування</string>
-    <string name="stream_stats_upscaling">Апскейлінг</string>
-    <string name="stream_stats_frame_queue">Черга кадрів</string>
-    <string name="stream_stats_sharpen_pass">Прохід різкості</string>
-    <string name="stream_stats_render_latency">Затримка рендерингу</string>
-    <string name="stream_stats_total_latency">Загальна затримка</string>
-    <string name="stream_stats_bandwidth">Пропускна здатність</string>
-    <string name="stream_stats_lost_frames">Втрачені кадри</string>
-    <string name="stream_stats_backlog">Черга</string>
-    <string name="stream_stats_stall">Зависання (recv thread)</string>
-    <string name="stream_stats_frame_age">Вік кадру при поданні</string>
-    <string name="stream_stats_receive_to_present">Від отримання до показу</string>
-    <string name="stream_stats_partial_frames">Часткові кадри</string>
-    <string name="stream_stats_skipped">Пропущено</string>
-    <string name="stream_stats_link">Зв’язок</string>
-    <string name="stream_stats_receiving">Отримання</string>
-    <string name="stream_stats_partial_lost">Часткові / втрачені</string>
-    <string name="stream_stats_verdict">Висновок</string>
 
     <string name="stream_loader_greeting">Набираємо %1$s</string>
     <string name="stream_loader_codec_auto">Авто</string>

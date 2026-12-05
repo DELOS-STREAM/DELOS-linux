@@ -21,6 +21,20 @@ data class StreamEncryption(val video: Boolean?, val audio: Boolean?, val contro
     fun text(res: ShellText): String =
         res.getString(R.string.stream_encryption_value, word(res, video), word(res, audio), word(res, control))
 
+    /**
+     * The statistics overlay's fixed-width reading: On or Off when every known stream agrees, otherwise how many of the
+     * known streams are encrypted ("2/3 On"); the full line stays in Debug info.
+     */
+    fun shortText(res: ShellText): String {
+        val known = listOfNotNull(video, audio, control)
+        val on = known.count { it }
+        return when (on) {
+            known.size -> res.getString(R.string.common_on)
+            0 -> res.getString(R.string.common_off)
+            else -> "$on/${known.size} ${res.getString(R.string.common_on)}" // l10n-ignore: count of encrypted streams
+        }
+    }
+
     private fun word(value: Boolean?) = when (value) {
         true -> "on"
         false -> "off"

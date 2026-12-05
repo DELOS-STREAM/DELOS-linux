@@ -200,7 +200,7 @@
     <string name="stream_help_supersampling">ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。保存されます。</string>
     <string name="stream_help_supersampling_on">より大きな内部サイズでレンダリングします。GPU時間を消費します。</string>
     <string name="stream_help_supersampling_quality">1080pの場合：1.33×は2560 × 1440、2×は3840 × 2160でレンダリングし、GPU時間とメモリをより多く消費します。</string>
-    <string name="stream_help_mode">リアルタイムに適用されます。「シャープのみ」との切り替え時に、ちらつくことがあります。</string>
+    <string name="stream_help_mode">リアルタイムに適用されます。</string>
     <string name="stream_help_sharpness">アップスケール後の追加のシャープ化です。0でオフになります。「シャープのみ」では、これが効果のすべてです。保存されます。</string>
     <string name="stream_help_more">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ、ズーム、タッチ、画面上のコントロール。操作はすぐに実行されます。</string>
     <string name="stream_help_more_no_touch">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ。操作はすぐに実行されます。</string>

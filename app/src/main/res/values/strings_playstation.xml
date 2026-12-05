@@ -83,9 +83,6 @@
     <string name="ps_settings_microphone_description">Sends the device microphone to the console for voice chat. Asks for microphone access the first time; mute it in the stream menu.</string>
     <string name="ps_settings_visible_loss_title">Ignore repaired packet loss</string>
     <string name="ps_settings_visible_loss_description">Automatic bitrate drops only for loss that error correction could not repair, so a few lost packets on Wi-Fi do not cost picture quality.</string>
-    <string name="stream_stats_console_bitrate">Console bitrate</string>
-    <string name="stream_stats_console_frames">Frames repaired / lost</string>
-    <string name="stream_stats_console_keyframes">Keyframe waits</string>
     <string name="ps_settings_gyro_aim_title">Gyro aiming</string>
     <string name="ps_settings_gyro_aim_description">Turning the device moves the right stick, for aiming in any game. While L2: only while L2 is held.</string>
     <string name="ps_settings_gyro_aim_off">Off</string>

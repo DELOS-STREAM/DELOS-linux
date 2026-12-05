@@ -27,5 +27,7 @@ val Unbounded = variableFamily(R.font.unbounded, listOf(400, 500, 600, 700))
 /** Body font (everything else); up to ExtraBold for the hint bar's button letters. */
 val Figtree = variableFamily(R.font.figtree, listOf(400, 500, 600, 700, 800))
 
+internal val JetBrainsMono = variableFamily(R.font.jetbrains_mono, listOf(400, 450, 550, 650))
+
 internal val symbolsRegular = FontFamily(Font(R.font.phosphor_regular))
 internal val symbolsFill = FontFamily(Font(R.font.phosphor_fill))

@@ -702,14 +702,28 @@ video, the decoder asks `DelosStreamActivity` to give the surface its layout siz
 Ten-bit video uses an RGBA16F intermediate and **P010 AHardwareBuffer** output, via a child
 SurfaceControl. This is required on the Odin: labeling an RGB layer as HDR is insufficient on its
 display stack. The SGSR fragment output converts encoded RGB into limited-range BT.2020 YCbCr for
-HDR (BT.709 when the host switches to SDR). Surface transactions carry BT.2020 PQ dataspace and the
-host's SMPTE 2086 / CTA-861.3 metadata. The four-buffer pool honors SurfaceFlinger release fences;
+HDR (BT.709 when the host switches to SDR). Surface transactions carry the BT.2020 PQ dataspace and no
+static metadata: the decoder's own output on the window carries none (the Odin's Qualcomm decoders; a
+PlayStation stream has none at all), and a layer with different metadata is tone-mapped differently, a
+brightness step whenever the stage comes or goes. A stage made by a live switch stores its picture in
+the panel's orientation (`HdrOutputOrientation`): the output passes draw it turned and the layer
+transform undoes the display's rotation. On the Odin's portrait panel a linear P010 layer that needs
+rotating makes the composer set up a helper engine (IWE) first, and SurfaceFlinger composes the screen
+on the GPU, with its own tone mapping, for about half a second: a brightness flash at every switch.
+The stream arrival's output stays drawn unturned (its pass does not turn). The four-buffer pool honors SurfaceFlinger release fences;
 when none is available it drops a frame rather than overwriting a held buffer. GPU completion is
 currently synchronized with `glFinish()` before submitting the buffer; there is no CPU pixel copy.
 This extra GPU synchronization must be measured on the device, not assumed free.
 
 **Stream menu → Upscaler** contains live On/Off, mode and sharpness controls. MediaCodec toggling
-requests a local decoder reset/IDR to change its output surface, preserving the network session.
+switches the output stage live, without a decoder reset or IDR (`OutputStageSwitch`): the stage is built
+off the codec's threads, then the stage's EGL output leaves the window, `MediaCodec.setOutputSurface` moves
+the codec (into the new stage's SurfaceTexture or onto the window) and the new stage's output connects last,
+so the window has one producer at a time and keeps its last picture until the new output draws the next
+frame; the stream picture never goes black. The replaced stage closes once the new output has shown a
+picture (the new stage's first present, or the codec's first frame queued after the switch), because an
+HDR stage's child layer covers the window until then; a new HDR stage clears the window under its layer
+after its second picture. A failed switch falls back to the decoder reset.
 PyroWave applies changes at a frame boundary without resetting its decoder. Sharpness updates
 presentation parameters without restarting either decoder. Live changes are session-only; initial
 defaults remain in Display settings and may be overridden per game. Initialization/runtime failures
@@ -804,7 +818,7 @@ asks for the layout size, Sharpen only and turning the upscaler off for the stre
 stream's size, not the display's; SurfaceFlinger scales the result to the view as it does for direct output.
 PyroWave presents at the stream's size in this mode (`sgsrPresentationWidth/Height` = stream size, no supersampling
 candidate). Because these sizes differ from the scaling modes', switching Mode to or from Sharpen only (or enabling
-with a stored Sharpen only) rebuilds the output stage: a MediaCodec decoder reset like the Enabled toggle, and for
+with a stored Sharpen only) rebuilds the output stage: a live stage switch like the Enabled toggle, and for
 PyroWave the existing upscaler recreate at a frame boundary. Switching among the other four modes is as before.
 
 **Measuring the cost.** Both pipelines publish what the mode costs, for the next stream test:

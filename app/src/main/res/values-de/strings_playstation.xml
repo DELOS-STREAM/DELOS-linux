@@ -82,9 +82,6 @@
     <string name="ps_settings_microphone_description">Sendet das Mikrofon des Geräts für den Sprachchat an die Konsole. Fragt beim ersten Mal nach Mikrofonzugriff; stummschalten im Stream-Menü.</string>
     <string name="ps_settings_visible_loss_title">Reparierte Paketverluste ignorieren</string>
     <string name="ps_settings_visible_loss_description">Die automatische Bitrate sinkt nur bei Verlusten, die die Fehlerkorrektur nicht beheben konnte; ein paar verlorene Pakete im WLAN kosten keine Bildqualität.</string>
-    <string name="stream_stats_console_bitrate">Bitrate der Konsole</string>
-    <string name="stream_stats_console_frames">Bilder repariert / verloren</string>
-    <string name="stream_stats_console_keyframes">Warten auf Keyframe</string>
     <string name="ps_settings_gyro_aim_title">Gyro-Zielen</string>
     <string name="ps_settings_gyro_aim_description">Das Drehen des Geräts bewegt den rechten Stick, zum Zielen in jedem Spiel. Bei L2: nur solange L2 gedrückt ist.</string>
     <string name="ps_settings_gyro_aim_off">Aus</string>

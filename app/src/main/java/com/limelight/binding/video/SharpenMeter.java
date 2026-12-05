@@ -27,6 +27,8 @@ final class SharpenMeter {
     private final boolean gpuTimer;
     private final Span copy = new Span();
     private final Span pass = new Span();
+    private final Span generation = new Span();
+    private volatile float generationMs = -1f;
     private final int[] value = new int[1];
     private long windowStartNs;
     private volatile SharpenCost snapshot;
@@ -55,6 +57,7 @@ final class SharpenMeter {
         if (gpuTimer) {
             GLES30.glGenQueries(RING, copy.ids, 0);
             GLES30.glGenQueries(RING, pass.ids, 0);
+            GLES30.glGenQueries(RING, generation.ids, 0);
         }
     }
 
@@ -83,6 +86,9 @@ final class SharpenMeter {
     void endCopy() { end(copy); }
     void beginPass() { begin(pass); }
     void endPass() { end(pass); }
+    void beginGeneration() { begin(generation); }
+    void endGeneration() { end(generation); }
+    float generationMs() { return generationMs; }
 
     private void begin(Span span) {
         span.cpuStartNs = System.nanoTime();
@@ -130,11 +136,13 @@ final class SharpenMeter {
         if (gpuTimer) {
             poll(copy);
             poll(pass);
+            poll(generation);
             // A disjoint event (power state change, context loss) invalidates the timings gathered since the last check
             GLES31.glGetIntegerv(GPU_DISJOINT_EXT, value, 0);
             if (value[0] == 0) {
                 accept(copy);
                 accept(pass);
+                accept(generation);
             }
         }
         if (windowStartNs == 0) windowStartNs = nowNs;
@@ -144,6 +152,8 @@ final class SharpenMeter {
         else snapshot = null;
         copy.clearWindow();
         pass.clearWindow();
+        generationMs = generation.gpuCount == 0 ? -1f : (float) (generation.gpuSumMs / generation.gpuCount);
+        generation.clearWindow();
     }
 
     private static void accept(Span span) {
@@ -189,6 +199,7 @@ final class SharpenMeter {
         if (gpuTimer) {
             GLES30.glDeleteQueries(RING, copy.ids, 0);
             GLES30.glDeleteQueries(RING, pass.ids, 0);
+            GLES30.glDeleteQueries(RING, generation.ids, 0);
         }
         snapshot = null;
     }

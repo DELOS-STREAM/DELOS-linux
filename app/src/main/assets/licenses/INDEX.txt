@@ -44,6 +44,7 @@ desugar_jdk_libs (core library desugaring) | 2.1.5 | GPL-2.0 with Classpath exce
 Fonts and icons
 Unbounded | google/fonts e7db6ca6 | OFL-1.1 | Unbounded-OFL.txt
 Figtree | google/fonts e7db6ca6 | OFL-1.1 | Figtree-OFL.txt
+JetBrains Mono | google/fonts ofl/jetbrainsmono | OFL-1.1 | JetBrainsMono-OFL.txt
 Phosphor Icons | 2.1.2 | MIT | Phosphor-LICENSE.txt
 Figtree Medium lettering in controller and Mac input glyphs | google/fonts e7db6ca6 | OFL-1.1 | Figtree-OFL.txt
 Simple Icons Xbox and PlayStation Guide marks (trademark rights retained) | 11.0.0 | CC0-1.0 | Simple-Icons-CC0.txt

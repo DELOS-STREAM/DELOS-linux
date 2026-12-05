@@ -16,6 +16,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
 
 ### Changed
+- **Stream statistics:** Full groups your readings around a frame-timing chart, while Compact keeps frame rate, network delay and frame loss visible as it cycles through the other readings. Both appear once the game is on screen and animate in and out; they stay visible in the stream menu where they fit, Full rolled up to its header.
+- **Screenshot button**: It now sits just above the last tile of the stream menu and steps aside whenever something else needs the space.
 - **Balanced and Smoothest video**: Balanced shows each new frame at the next screen refresh instead of holding it back in a queue, so the picture reacts sooner, on PCs and PlayStation alike. Smoothest video and Balanced with FPS limit no longer let a delay build up for good.
 - **Android TV banner**: The DELOS tile on Android TV and NVIDIA Shield home screens shows the new artwork: the island at sunset with the lyre in the sea.
 - **Game trailers**: Games show only their Steam trailers; YouTube videos are gone, so a game without Steam trailers shows just its screenshots.
@@ -27,6 +29,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Screenshots in HDR streams**: Taking a screenshot no longer fails in an HDR stream with sharpening or the upscaler on, such as a PS5 stream.
+- **Switching the upscaler or frame generation**: Turning them on or off in the stream menu no longer makes the picture go black, or an HDR picture flash brighter, for a moment; the game stays on screen and the change shows at once.
 - **Video resolution on 16:10 screens**: On a Steam Deck or a 16:10 tablet the resolution no longer shows "360p (unavailable)" at first; it starts at the screen's own HD size (1280 × 800).
 - **Starting a game right after Quit game**: A game started while the previous one is still being quit waits on its loader until the quit is done, so the late quit can no longer close the new game. (by [@waspsoton](https://github.com/waspsoton))
 - **Black stream**: A stream that connects but never shows a picture now ends after 10 seconds with "This device couldn't start the video decoder" instead of staying black. (by [@waspsoton](https://github.com/waspsoton))

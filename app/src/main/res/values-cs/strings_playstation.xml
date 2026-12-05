@@ -82,9 +82,6 @@
     <string name="ps_settings_microphone_description">Posílá mikrofon zařízení do konzole pro hlasový chat. Poprvé požádá o přístup k mikrofonu; ztlumit jde ve stream menu.</string>
     <string name="ps_settings_visible_loss_title">Ignorovat opravené ztráty paketů</string>
     <string name="ps_settings_visible_loss_description">Automatický bitrate se sníží jen kvůli ztrátám, které oprava chyb nedokázala opravit, takže pár ztracených paketů na Wi-Fi nesníží kvalitu obrazu.</string>
-    <string name="stream_stats_console_bitrate">Bitrate konzole</string>
-    <string name="stream_stats_console_frames">Snímky opravené / ztracené</string>
-    <string name="stream_stats_console_keyframes">Čekání na klíčový snímek</string>
     <string name="ps_settings_gyro_aim_title">Míření gyroskopem</string>
     <string name="ps_settings_gyro_aim_description">Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při L2: jen když držíš L2.</string>
     <string name="ps_settings_gyro_aim_off">Vypnuto</string>

@@ -86,32 +86,8 @@
     <string name="stream_menu_bitrate_rejected">호스트가 변경을 적용하지 못했어요.</string>
     <string name="stream_menu_bitrate_rejected_detail">호스트가 변경을 적용하지 못했어요: %1$s</string>
 
-    <string name="stream_stats_compact_low">하위 1%% %1$d</string>
-    <string name="stream_stats_compact_tail">네트워크 %1$d ms  ·  디코딩 %2$s ms  ·  전체 %3$s ms  ·  손실 %4$s %%</string>
-    <string name="stream_stats_decoder">디코더</string>
-    <string name="stream_stats_incoming">수신</string>
-    <string name="stream_stats_rendering">렌더링</string>
-    <string name="stream_stats_one_percent_low">하위 %1$d%%</string>
     <string name="stream_stats_network">네트워크</string>
-    <string name="stream_stats_pc_processing">PC 처리</string>
     <string name="stream_stats_decoding">디코딩</string>
-    <string name="stream_stats_upscaling">업스케일링</string>
-    <string name="stream_stats_frame_queue">프레임 큐</string>
-    <string name="stream_stats_sharpen_pass">선명화 패스</string>
-    <string name="stream_stats_render_latency">렌더 지연</string>
-    <string name="stream_stats_total_latency">전체 지연</string>
-    <string name="stream_stats_bandwidth">대역폭</string>
-    <string name="stream_stats_lost_frames">손실 프레임</string>
-    <string name="stream_stats_backlog">적체</string>
-    <string name="stream_stats_stall">정체 (수신 스레드)</string>
-    <string name="stream_stats_frame_age">제출 시 프레임 경과</string>
-    <string name="stream_stats_receive_to_present">수신부터 표시까지</string>
-    <string name="stream_stats_partial_frames">불완전 프레임</string>
-    <string name="stream_stats_skipped">건너뜀</string>
-    <string name="stream_stats_link">연결</string>
-    <string name="stream_stats_receiving">수신 중</string>
-    <string name="stream_stats_partial_lost">불완전 / 손실</string>
-    <string name="stream_stats_verdict">판정</string>
 
     <string name="stream_loader_greeting">%1$s에 전화 거는 중</string>
     <string name="stream_loader_codec_auto">자동</string>

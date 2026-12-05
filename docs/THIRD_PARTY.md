@@ -159,6 +159,7 @@ hold precompiled SPIR-V of the PyroWave codec as C++ arrays. They run on the dev
 |---|---|---|---|---|
 | `app/src/main/res/font/unbounded.ttf` | [google/fonts](https://github.com/google/fonts) `ofl/unbounded` | commit `e7db6ca603fd4862010383ff17ffd6cc4ffac1c0` | OFL-1.1 | `Unbounded-OFL.txt` |
 | `app/src/main/res/font/figtree.ttf` | google/fonts `ofl/figtree` | same commit | OFL-1.1 | `Figtree-OFL.txt` |
+| `app/src/main/res/font/jetbrains_mono.ttf` | [google/fonts](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) `ofl/jetbrainsmono`, unmodified variable font | SHA-256 in `third_party/CHECKSUMS.sha256` | OFL-1.1 | `JetBrainsMono-OFL.txt` |
 | `app/src/main/assets/phone-key/unbounded.woff2`, `figtree.woff2` | the two fonts above, subset with fontTools (Latin, Latin Extended, Cyrillic; Unbounded instanced at weight 600) for the phone key page | same commit | OFL-1.1 | `Unbounded-OFL.txt`, `Figtree-OFL.txt` |
 | `app/src/main/res/font/phosphor_regular.ttf`, `phosphor_fill.ttf` | [phosphor-icons/web](https://github.com/phosphor-icons/web) plus approved input artwork below | `v2.1.2` plus local SVGs | MIT base; OFL-1.1 lettering; CC0-1.0 brand paths | `Phosphor-LICENSE.txt`, `Figtree-OFL.txt`, `Simple-Icons-CC0.txt` |
 | `app/src/main/res/raw/ui_<cue>.wav`, `ui_<cue>_v2..v4.wav` (20 cues, 4 takes each) | synthesized for Delos by `tools/sounds/make_ui_sounds.py` and `csound_family.py` (Csound 7 physical models; no recordings or third-party audio), chosen by the owner | 2026-11-27 | original to Delos, project licence | n/a |

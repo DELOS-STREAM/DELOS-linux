@@ -41,7 +41,8 @@ import com.limelight.shell.StreamMenuMotion as M
 
 /**
  * The stream menu's camera (docs/gui/STREAM_MENU.md §2, prototype screenshot-B): a pill of the dock's glass with the camera and its
- * label, 96 px high, at the top right with the tile row's inset (109 px from the top and from the right). It enters and leaves with
+ * label, 96 px high, just above the tile row with its right edge on the last tile's ([screenshotButtonBox]); it fades and shrinks away
+ * while it would touch anything else ([screenshotButtonShows]). It enters and leaves with
  * the dock's head on the [enter] and [exit] clocks, and takes the app's focus ring, glow, lift and press like every focusable element.
  * No hint under it (owner, 2026-11-27: A, Cross or a tap is obvious). Down returns to the tile it came from; left, right and up stay
  * on it.
@@ -68,7 +69,7 @@ internal fun StreamCamera(
     val focusFill by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "cameraFill")
     val label = stringResource(R.string.stream_menu_screenshot)
     val savedLabel = stringResource(R.string.stream_menu_screenshot_saved)
-    val side = 96f
+    val side = StreamMenuLayout.CAMERA_HEIGHT
     val k = stageScale()
 
     // The press pulse: down to .93, over to 1.07, back to 1 in 520 ms (prototype fxpulse)
@@ -183,6 +184,19 @@ internal fun StreamCamera(
                 }, style = style)
             }
         }
+    }
+}
+
+/** The camera pill's width in stage pixels: its padding, symbol and gap, and the wider of its two words (the pill keeps that width). */
+@Composable
+internal fun streamCameraWidth(): Float {
+    val label = stringResource(R.string.stream_menu_screenshot)
+    val savedLabel = stringResource(R.string.stream_menu_screenshot_saved)
+    val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val k = stageScale()
+    return androidx.compose.runtime.remember(label, savedLabel, style, measurer, k) {
+        StreamMenuLayout.CAMERA_CHROME_WIDTH + maxOf(measurer.measure(label, style).size.width, measurer.measure(savedLabel, style).size.width) / k
     }
 }
 

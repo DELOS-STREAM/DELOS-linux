@@ -16,5 +16,7 @@ val Unbounded = variableFamily("unbounded.ttf", listOf(400, 500, 600, 700))
 /** Body font (everything else); up to ExtraBold for the hint bar's button letters. */
 val Figtree = variableFamily("figtree.ttf", listOf(400, 500, 600, 700, 800))
 
+internal val JetBrainsMono = FontFamily(Font("delos/fonts/jetbrains_mono.ttf"))
+
 internal val symbolsRegular = FontFamily(Font("fonts/phosphor_regular.ttf"))
 internal val symbolsFill = FontFamily(Font("fonts/phosphor_fill.ttf"))

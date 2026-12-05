@@ -205,7 +205,7 @@
     <string name="stream_help_supersampling">以更大的尺寸渲染原生分辨率的串流，然后缩小。会占用 GPU 时间；设置会保留。</string>
     <string name="stream_help_supersampling_on">以更大的内部尺寸渲染。会占用 GPU 时间。</string>
     <string name="stream_help_supersampling_quality">对于 1080p：1.33× 渲染为 2560 × 1440，2× 渲染为 3840 × 2160，并占用更多 GPU 时间和显存。</string>
-    <string name="stream_help_mode">实时生效。切换到或离开仅锐化模式时可能闪烁。</string>
+    <string name="stream_help_mode">实时生效。</string>
     <string name="stream_help_sharpness">超分后的额外锐化；0 为关闭。在仅锐化模式下，它就是全部效果。设置会保留。</string>
     <string name="stream_help_more">更多串流控制：剪贴板、电脑端命令、组合键、缩放、触摸和屏幕按键。操作会立即执行。</string>
     <string name="stream_help_more_no_touch">更多串流控制：剪贴板、电脑端命令和组合键。操作会立即执行。</string>

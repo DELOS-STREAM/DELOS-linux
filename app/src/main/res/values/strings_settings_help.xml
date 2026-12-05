@@ -215,7 +215,7 @@
     <string name="stream_help_supersampling">Renders a native-resolution stream at a larger size, then reduces it. Costs GPU time; kept.</string>
     <string name="stream_help_supersampling_on">Renders at a larger internal size. Costs GPU time.</string>
     <string name="stream_help_supersampling_quality">For 1080p: 1.33× renders at 2560 × 1440, 2× at 3840 × 2160 and costs more GPU time and memory.</string>
-    <string name="stream_help_mode">Applies live. Switching to or from Sharpen only may flicker.</string>
+    <string name="stream_help_mode">Applies live.</string>
     <string name="stream_help_sharpness">Extra sharpening after upscaling; 0 turns it off. In Sharpen only it is the whole effect. Kept.</string>
     <string name="stream_help_more">More stream controls: clipboard, host commands, key combinations, zoom, touch and on-screen controls. Actions run at once.</string>
     <string name="stream_help_more_no_touch">More stream controls: clipboard, host commands and key combinations. Actions run at once.</string>

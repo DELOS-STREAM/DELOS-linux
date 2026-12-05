@@ -120,7 +120,9 @@ struct Output {
     EGLDisplay display=eglGetCurrentDisplay();
     EGLImageKHR images[4]={};
     GLuint textures[4]={}, framebuffers[4]={};
-    int width=0,height=0,parentWidth=0,parentHeight=0,current=-1,previous=-1;
+    // width/height: the picture (upright, as the parent shows it); bufferWidth/Height and transform: how it is stored, see
+    // HdrOutputOrientation (a picture stored in the panel's own orientation needs no rotation in the display hardware)
+    int width=0,height=0,bufferWidth=0,bufferHeight=0,transform=0,parentWidth=0,parentHeight=0,current=-1,previous=-1;
     PFNEGLDESTROYIMAGEKHRPROC destroyImage=nullptr;
     // Native fence hand-over (EGL_ANDROID_native_fence_sync); without it the frame is finished with glFinish
     PFNEGLCREATESYNCKHRPROC createSync=nullptr;
@@ -139,7 +141,7 @@ struct Output {
         if(destroyImage)for(auto image:images)if(image)destroyImage(display,image);
         if(window)ANativeWindow_release(window);
     }
-    bool create(JNIEnv *env,jobject surface,int targetWidth,int targetHeight) {
+    bool create(JNIEnv *env,jobject surface,int targetWidth,int targetHeight,bool swapped,int bufferTransform) {
         auto &api=pool->api;
         if(!api.load()) return false;
         window=ANativeWindow_fromSurface(env,surface); if(!window)return false;
@@ -150,6 +152,7 @@ struct Output {
         width=targetWidth>0?targetWidth:parentWidth;
         height=targetHeight>0?targetHeight:parentHeight;
         if(width<1||height<1) return false;
+        bufferWidth=swapped?height:width; bufferHeight=swapped?width:height; transform=bufferTransform;
         pool->control=api.create(window,"Delos SGSR HDR");if(!pool->control)return false;
         auto nativeBuffer=reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
         auto createImage=reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
@@ -162,7 +165,7 @@ struct Output {
         dupFence=reinterpret_cast<PFNEGLDUPNATIVEFENCEFDANDROIDPROC>(eglGetProcAddress("eglDupNativeFenceFDANDROID"));
         nativeFence=eglExtensions&&strstr(eglExtensions,"EGL_ANDROID_native_fence_sync")&&strstr(eglExtensions,"EGL_KHR_fence_sync")
                 &&createSync&&destroySync&&dupFence;
-        AHardwareBuffer_Desc desc={};desc.width=width;desc.height=height;desc.layers=1;
+        AHardwareBuffer_Desc desc={};desc.width=bufferWidth;desc.height=bufferHeight;desc.layers=1;
         desc.format=AHARDWAREBUFFER_FORMAT_YCbCr_P010;
         desc.usage=AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT|AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE|AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY;
         glGenTextures(4,textures);glGenFramebuffers(4,framebuffers);
@@ -177,7 +180,8 @@ struct Output {
             if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return false;
         }
         glBindFramebuffer(GL_FRAMEBUFFER,0);
-        __android_log_print(ANDROID_LOG_INFO,"SGSR","P010 output ready: %dx%d, parent: %dx%d, flip-V",width,height,parentWidth,parentHeight);
+        __android_log_print(ANDROID_LOG_INFO,"SGSR","P010 output ready: %dx%d (stored %dx%d, transform %d), parent: %dx%d",
+                width,height,bufferWidth,bufferHeight,transform,parentWidth,parentHeight);
         return glGetError()==GL_NO_ERROR;
     }
     int acquire() {
@@ -212,7 +216,7 @@ struct Output {
     }
     // Returns the sequence number of the presented frame, 0 when there was nothing to present. [desiredNs] (CLOCK_MONOTONIC, 0 for
     // as soon as possible) is the earliest time SurfaceFlinger shows it: the frame's refresh, as eglPresentationTimeANDROID for SDR.
-    uint32_t present(JNIEnv *env,jboolean hdr,jbyteArray metadata,jlong desiredNs) {
+    uint32_t present(jboolean hdr,jlong desiredNs) {
         if(current<0)return 0;
         // The buffer goes to SurfaceFlinger with the fence of this frame's GPU work, so it reads the picture only
         // once it is complete and the GL thread does not wait for the GPU. Release fences separately protect the
@@ -238,23 +242,12 @@ struct Output {
         // The transaction owns the fence descriptor from here on
         api.buffer(t,pool->control,pool->buffers[current],fence);
         api.dataspace(t,pool->control,hdr?ADATASPACE_BT2020_ITU_PQ:ADATASPACE_BT709);
-        const ARect source={0,0,width,height};
+        const ARect source={0,0,bufferWidth,bufferHeight};
         const ARect dest={0,0,parentWidth,parentHeight};
-        // EGL window presentation supplies the GL-to-Android vertical flip for SDR. This raw
-        // P010 framebuffer bypasses EGL presentation, so apply it explicitly on the child layer.
-        api.geometry(t,pool->control,source,dest,ANATIVEWINDOW_TRANSFORM_MIRROR_VERTICAL);api.z(t,pool->control,1);api.visible(t,pool->control,ASURFACE_TRANSACTION_VISIBILITY_SHOW);
-        AHdrMetadata_smpte2086 mastering={};AHdrMetadata_cta861_3 light={};
-        if(hdr&&metadata&&env->GetArrayLength(metadata)>=24){
-            unsigned char data[24];env->GetByteArrayRegion(metadata,0,24,reinterpret_cast<jbyte *>(data));
-            auto value=[&](int offset){return unsigned(data[offset])|(unsigned(data[offset+1])<<8);};
-            mastering.displayPrimaryRed={value(0)/50000.f,value(2)/50000.f};
-            mastering.displayPrimaryGreen={value(4)/50000.f,value(6)/50000.f};
-            mastering.displayPrimaryBlue={value(8)/50000.f,value(10)/50000.f};
-            mastering.whitePoint={value(12)/50000.f,value(14)/50000.f};
-            mastering.maxLuminance=value(16);mastering.minLuminance=value(18)/10000.f;
-            light.maxContentLightLevel=value(20);light.maxFrameAverageLightLevel=value(22);
-            api.smpte(t,pool->control,&mastering);api.cta(t,pool->control,&light);
-        }else{api.smpte(t,pool->control,nullptr);api.cta(t,pool->control,nullptr);}
+        api.geometry(t,pool->control,source,dest,transform);api.z(t,pool->control,1);api.visible(t,pool->control,ASURFACE_TRANSACTION_VISIBILITY_SHOW);
+        // No static HDR metadata: the decoder's own output on the window carries none (Odin, Qualcomm AV1/HEVC; PlayStation streams
+        // have none at all), and a layer with different metadata is tone-mapped differently, a brightness step at every switch
+        api.smpte(t,pool->control,nullptr);api.cta(t,pool->control,nullptr);
         if(desiredNs>0&&api.desiredPresentTime) api.desiredPresentTime(t,desiredNs);
         api.complete(t,new Completion{pool,previous,seq},completed);api.apply(t);api.destroy(t);
         previous=current;current=-1;
@@ -263,8 +256,8 @@ struct Output {
 };
 }
 // A C++ exception (out of memory) must not reach the Java caller's frames
-extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeCreateHdr(JNIEnv *env,jclass,jobject surface,jint width,jint height) try {
-    auto output=std::make_unique<Output>();if(!output->create(env,surface,width,height))return 0;return reinterpret_cast<jlong>(output.release());
+extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeCreateHdr(JNIEnv *env,jclass,jobject surface,jint width,jint height,jboolean swapped,jint transform) try {
+    auto output=std::make_unique<Output>();if(!output->create(env,surface,width,height,swapped,transform))return 0;return reinterpret_cast<jlong>(output.release());
 } catch(...) {
     __android_log_print(ANDROID_LOG_ERROR,"SGSR","P010 output could not be created: native exception");
     return 0;
@@ -272,7 +265,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer
 extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeAcquireHdr(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->acquire();}
 extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrWidth(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->width;}
 extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrHeight(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->height;}
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativePresentHdr(JNIEnv *env,jclass,jlong handle,jboolean hdr,jbyteArray metadata,jlong desiredNs){return jint(reinterpret_cast<Output *>(handle)->present(env,hdr,metadata,desiredNs));}
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativePresentHdr(JNIEnv *,jclass,jlong handle,jboolean hdr,jlong desiredNs){return jint(reinterpret_cast<Output *>(handle)->present(hdr,desiredNs));}
 extern "C" JNIEXPORT void JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeDestroyHdr(JNIEnv *,jclass,jlong handle){delete reinterpret_cast<Output *>(handle);}
 // Whether the GPU work of presented frame {seq} has finished: -1 while it is still running, otherwise the signal time
 // of its fence (CLOCK_MONOTONIC ns), 0 when it finished but the kernel gives no time or the frame is no longer remembered.

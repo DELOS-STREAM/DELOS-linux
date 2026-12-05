@@ -192,7 +192,17 @@ class StreamMenu(private val game: DelosStreamActivity) {
         if (isOpen || game.isFinishing) return
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.silenceNextFocus() }
-        val d = ComponentDialog(game, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
+        val stats = game.statsPanel
+        val d = object : ComponentDialog(game, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen) {
+            private var closing = false
+
+            // The statistics overlay is drawn by the stream's window again before this one goes (StreamStatsPanel.menuClosing)
+            override fun dismiss() {
+                if (closing) return
+                closing = true
+                if (stats == null || game.isFinishing) super.dismiss() else stats.menuClosing { super.dismiss() }
+            }
+        }
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -217,18 +227,11 @@ class StreamMenu(private val game: DelosStreamActivity) {
                 }
             }
         }
-        // The stream behind the menu is blurred, so the statistics overlay moves into the menu's window while it is open: it
-        // stays in front of the blur, sharp (and goes back to the stream's layout when the menu closes)
-        val overlay = game.performanceOverlayContainer
-        val overlayHome = overlay.parent as? ViewGroup
-        val overlayIndex = overlayHome?.indexOfChild(overlay) ?: -1
-        val overlayParams = overlay.layoutParams
         val root = FrameLayout(d.context)
         root.addView(composeView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        if (overlayHome != null) {
-            overlayHome.removeView(overlay)
-            root.addView(overlay, overlayParams)
-        }
+        // The stream behind the menu is blurred, so the statistics overlay is drawn in the menu's window too while it is open, in front of
+        // the blur, sharp (StreamStatsPanel)
+        stats?.menuOpening(root, root.childCount)
         // The same goes for a toast: the window's own host draws it, the topmost layer of the window (above the tiles, the popover and the
         // statistics), sharp; the stream window's host stops while this one is up and carries on where it was when the window is gone
         val toastCover = DelosToastOverlay.coverView(game, d.context, appearance, colors)
@@ -240,10 +243,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         d.setOnKeyListener { _, _, event -> VolumeHud.dispatch(game, event) || onKey(event) }
         d.setOnDismissListener {
             toastCover?.release?.invoke()
-            if (overlayHome != null) {
-                (overlay.parent as? ViewGroup)?.removeView(overlay)
-                overlayHome.addView(overlay, overlayIndex.coerceIn(0, overlayHome.childCount), overlayParams)
-            }
+            stats?.menuClosed()
             analogNavigation.reset()
             menuReady = false
             dialog = null
@@ -463,6 +463,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
         private val blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && game.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
         override val backdropBlurs get() = blurOn
+        override val statsInMenu get() = if (menu != null) game.statsPanel?.menuBox() else null
         init {
             if (blurOn) menu?.window?.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         }

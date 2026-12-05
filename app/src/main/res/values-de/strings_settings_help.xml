@@ -217,7 +217,7 @@
     <string name="stream_help_supersampling">Verarbeitet native Streams größer und verkleinert sie. Kostet GPU-Zeit; wird gespeichert.</string>
     <string name="stream_help_supersampling_on">Intern größer rendern; kostet GPU-Zeit.</string>
     <string name="stream_help_supersampling_quality">1080p: 1,33× nutzt 2560 × 1440, 2× nutzt 3840 × 2160 und mehr GPU-Zeit und Speicher.</string>
-    <string name="stream_help_mode">Gilt sofort. Wechsel zu/von „Nur schärfen“ kann flackern.</string>
+    <string name="stream_help_mode">Gilt sofort.</string>
     <string name="stream_help_sharpness">Extra-Schärfung; 0 ist aus. Bei „Nur schärfen“ der gesamte Effekt. Wird gespeichert.</string>
     <string name="stream_help_more">Weitere Steuerung: Zwischenablage, Host-Befehle, Tastenkürzel, Zoom, Touch, Bildschirmsteuerung. Wirkt sofort.</string>
     <string name="stream_help_more_no_touch">Zwischenablage, Host-Befehle und Tastenkürzel. Aktionen wirken sofort.</string>

@@ -171,11 +171,8 @@ class DockGeometryTest {
             val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM
             if (textScale <= 1.15f) assertTrue("$name at $textScale rows ${popoverMaxHeight(s.stageHeight, g) - chrome}", popoverMaxHeight(s.stageHeight, g) - chrome >= 2.5f * 72f + 16f)
             assertEquals("$name caption ends 48 above the bottom", g.dockHeight - g.margin, captionTop(textScale, g) + captionHeight(textScale), .01f)
-            // The game's name and the hints above the dock stay on the stage (the compact statistics line ends at about 69)
-            // (a stage under 800 high sets the two hints side by side for that)
+            // (a stage under 800 high sets the two hints side by side)
             assertEquals("$name hints", s.stageHeight < 800f, g.hintsInRow)
-            val headTop = s.stageHeight - g.dockHeight - c.HEAD_BOTTOM - headHeight(g)
-            assertTrue("$name at $textScale head top $headTop", headTop >= compactStatsBottom(textScale) + 16f)
         }
     }
 

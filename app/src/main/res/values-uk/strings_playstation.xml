@@ -82,9 +82,6 @@
     <string name="ps_settings_microphone_description">Надсилає мікрофон пристрою на консоль для голосового чату. Уперше просить доступ до мікрофона; вимкнути звук можна в меню трансляції.</string>
     <string name="ps_settings_visible_loss_title">Ігнорувати виправлені втрати пакетів</string>
     <string name="ps_settings_visible_loss_description">Автоматичний бітрейт знижується лише через втрати, які корекція помилок не змогла виправити, тож кілька втрачених пакетів у Wi-Fi не погіршують якість.</string>
-    <string name="stream_stats_console_bitrate">Бітрейт консолі</string>
-    <string name="stream_stats_console_frames">Кадри відновлені / втрачені</string>
-    <string name="stream_stats_console_keyframes">Очікування ключового кадру</string>
     <string name="ps_settings_gyro_aim_title">Прицілювання гіроскопом</string>
     <string name="ps_settings_gyro_aim_description">Поворот пристрою рухає правий стік для прицілювання в будь-якій грі. З L2: лише поки тримаєте L2.</string>
     <string name="ps_settings_gyro_aim_off">Вимкнено</string>

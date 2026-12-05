@@ -20,7 +20,6 @@
 
     <!-- What the last stream negotiated with the PC: Debug info and the full statistics panel. The three values are the common On / Off words -->
     <string name="stream_encryption_label">Chiffrement du stream</string>
-    <string name="stream_stats_encryption">Chiffrement</string>
     <!-- %1$s, %2$s, %3$s: On, Off or unknown -->
     <string name="stream_encryption_value">Vidéo : %1$s · Audio : %2$s · Contrôle : %3$s</string>
     <string name="stream_encryption_unknown">inconnu</string>

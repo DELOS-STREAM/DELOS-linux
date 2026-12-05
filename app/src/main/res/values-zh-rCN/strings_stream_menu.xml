@@ -86,32 +86,8 @@
     <string name="stream_menu_bitrate_rejected">电脑无法应用此更改。</string>
     <string name="stream_menu_bitrate_rejected_detail">电脑无法应用此更改：%1$s</string>
 
-    <string name="stream_stats_compact_low">1%% 低帧 %1$d</string>
-    <string name="stream_stats_compact_tail">网络 %1$d ms  ·  解码 %2$s ms  ·  总计 %3$s ms  ·  丢失 %4$s %%</string>
-    <string name="stream_stats_decoder">解码器</string>
-    <string name="stream_stats_incoming">接收</string>
-    <string name="stream_stats_rendering">渲染</string>
-    <string name="stream_stats_one_percent_low">%1$d%% 低帧</string>
     <string name="stream_stats_network">网络</string>
-    <string name="stream_stats_pc_processing">PC 处理</string>
     <string name="stream_stats_decoding">解码</string>
-    <string name="stream_stats_upscaling">超分</string>
-    <string name="stream_stats_frame_queue">帧队列</string>
-    <string name="stream_stats_sharpen_pass">锐化处理</string>
-    <string name="stream_stats_render_latency">渲染延迟</string>
-    <string name="stream_stats_total_latency">总延迟</string>
-    <string name="stream_stats_bandwidth">带宽</string>
-    <string name="stream_stats_lost_frames">丢帧</string>
-    <string name="stream_stats_backlog">积压</string>
-    <string name="stream_stats_stall">卡顿（接收线程）</string>
-    <string name="stream_stats_frame_age">提交时帧龄</string>
-    <string name="stream_stats_receive_to_present">接收到显示</string>
-    <string name="stream_stats_partial_frames">不完整帧</string>
-    <string name="stream_stats_skipped">已跳过</string>
-    <string name="stream_stats_link">链路</string>
-    <string name="stream_stats_receiving">接收中</string>
-    <string name="stream_stats_partial_lost">不完整 / 丢失</string>
-    <string name="stream_stats_verdict">结论</string>
 
     <string name="stream_loader_greeting">正在呼叫 %1$s</string>
     <string name="stream_loader_codec_auto">自动</string>

@@ -3,7 +3,7 @@
     <string name="stream_menu_tile_frame_gen">フレーム生成</string>
     <string name="stream_menu_row_multiplier">倍率</string>
     <string name="stream_help_frame_generation">DELOS Tide（フレーム生成、ベータ版）。60 fps のゲームで最適です。30 fps ではアーティファクトが出ます。すぐに適用され、保存されます。</string>
-    <string name="stream_help_frame_generation_on">DELOS Tide をオン／オフし、保存します。アップスケーラーがオフのときにオンにするとデコーダーを一度再起動します。</string>
+    <string name="stream_help_frame_generation_on">DELOS Tide をオン／オフし、保存します。</string>
     <string name="stream_help_multiplier">ゲームの 1 フレームあたりに表示するフレーム数：2× で 30 fps が 60、4× で 120 になります。</string>
     <string name="stream_help_create">本体のクリエイトボタンを押します：スクリーンショットとクリップ。</string>
     <string name="stream_menu_row_microphone">マイク</string>

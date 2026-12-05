@@ -86,32 +86,8 @@
     <string name="stream_menu_bitrate_rejected">El host no ha podido aplicar el cambio.</string>
     <string name="stream_menu_bitrate_rejected_detail">El host no ha podido aplicar el cambio: %1$s</string>
 
-    <string name="stream_stats_compact_low">1%% bajo %1$d</string>
-    <string name="stream_stats_compact_tail">Red %1$d ms  ·  Decodif. %2$s ms  ·  Total %3$s ms  ·  Perdidos %4$s %%</string>
-    <string name="stream_stats_decoder">Decodificador</string>
-    <string name="stream_stats_incoming">Entrada</string>
-    <string name="stream_stats_rendering">Renderizado</string>
-    <string name="stream_stats_one_percent_low">%1$d%% bajo</string>
     <string name="stream_stats_network">Red</string>
-    <string name="stream_stats_pc_processing">Procesado en el PC</string>
     <string name="stream_stats_decoding">Decodificación</string>
-    <string name="stream_stats_upscaling">Escalado</string>
-    <string name="stream_stats_frame_queue">Cola de fotogramas</string>
-    <string name="stream_stats_sharpen_pass">Paso de nitidez</string>
-    <string name="stream_stats_render_latency">Latencia de renderizado</string>
-    <string name="stream_stats_total_latency">Latencia total</string>
-    <string name="stream_stats_bandwidth">Ancho de banda</string>
-    <string name="stream_stats_lost_frames">Fotogramas perdidos</string>
-    <string name="stream_stats_backlog">Acumulado</string>
-    <string name="stream_stats_stall">Bloqueo (hilo de recepción)</string>
-    <string name="stream_stats_frame_age">Antigüedad al enviar</string>
-    <string name="stream_stats_receive_to_present">De recepción a pantalla</string>
-    <string name="stream_stats_partial_frames">Fotogramas parciales</string>
-    <string name="stream_stats_skipped">Omitidos</string>
-    <string name="stream_stats_link">Enlace</string>
-    <string name="stream_stats_receiving">Recepción</string>
-    <string name="stream_stats_partial_lost">Parciales / perdidos</string>
-    <string name="stream_stats_verdict">Veredicto</string>
 
     <string name="stream_loader_greeting">Llamando a %1$s</string>
     <string name="stream_loader_codec_auto">Auto</string>

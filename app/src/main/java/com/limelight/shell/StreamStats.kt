@@ -16,6 +16,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import com.limelight.shell.ui.EaseSpring
+import com.limelight.shell.ui.Motion
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,7 +119,31 @@ class StreamStats @JvmOverloads constructor(
 
     /** A PlayStation stream's own figures (F9), set by the stream activity; null for a PC stream. */
     var console: ConsoleStats? = null
+    var consoleRepairedPerSecond: Float? = null
+
+    /** Optional precise measurement window; unpublished timings remain negative. */
+    var measurements: StreamMeasurements? = null
 }
+
+data class StreamMeasurements @JvmOverloads constructor(
+    val decodedFps: Float,
+    val decodeMs: Float,
+    val frameWaitMs: Float,
+    val handOffMs: Float,
+    val completeToPresentMs: Float,
+    val presentedOnePercentLowFps: Float,
+    val receiveMbps: Float,
+    val jitterMs: Float,
+    val refreshHz: Float,
+    val presentIntervalsMs: FloatArray? = null,
+    val judderPerSecond: Float? = null,
+    val queueMs: Float? = null,
+    val renderSyncMs: Float? = null,
+    val generationMs: Float? = null,
+    val colourMs: Float? = null,
+    val targetKbps: Int? = null,
+    val repairedPerSecond: Float? = null,
+)
 
 /**
  * A console stream's figures since it started: the bitrate the console aims at (CONNECTIONQUALITY, -1 before the first),
@@ -169,175 +201,108 @@ internal fun renderLatencyText(stage: StageSummary): String =
  * (Android: in the stream's performance overlay container, so showing and hiding it with the overlay setting or the stream
  * menu's Overlay works as before).
  */
-internal class StreamStatsContent(private val position: StatsPosition, compact: Boolean) {
-    /** The numbers shown; null until the first arrive. */
+internal class StreamStatsContent(
+    private val position: StatsPosition,
+    compact: Boolean,
+    private val colors: com.limelight.shell.ui.DelosColors = com.limelight.shell.ui.delosColors(com.limelight.shell.settings.Appearance(), null),
+    /** Whether it starts hidden, to appear with [presence] (the stream's panel: once the stream has arrived). */
+    hidden: Boolean = false,
+) {
     val stats = mutableStateOf<StreamStats?>(null)
-    /** The compact line instead of the full panel. */
     val compactState = mutableStateOf(compact)
+    /** Full's roll-up while the stream menu is open (owner, 2026-12-05). */
+    val roll = StatsRoll()
+
+    /** The panel appearing and going (owner, 2026-12-05). */
+    val presence = StatsPresence(shown = !hidden)
+
+    /** When Compact was turned on: its page clock starts there (every view of the capsule shows the same page). */
+    private var pageEpoch = System.nanoTime()
+
+    /** Full or Compact; Compact starts again on its first page. */
+    fun setCompact(compact: Boolean) {
+        if (compact && !compactState.value) pageEpoch = System.nanoTime()
+        compactState.value = compact
+    }
 
     @Composable
-    internal fun Content() {
-        val s = stats.value ?: return
-        val compact = compactState.value
-        Box(
-            Modifier.fillMaxWidth().padding(horizontal = 40.px, vertical = if (compact) StreamMenuLayout.STATS_COMPACT_TOP.px else 32.px),
-            contentAlignment = when {
-                compact -> Alignment.TopCenter
-                position.start -> Alignment.TopStart
-                else -> Alignment.TopEnd
-            },
-        ) {
-            // Over the stream's video (a SurfaceView) nothing can blur it: the documented fallback is a darker tint (docs/GUI.md, "Glass")
-            val shape = RoundedCornerShape(if (compact) 999.px else 18.px)
-            val glass = Modifier.clip(shape)
-                .background(Color.Black.copy(alpha = .7f))
-                .border(1.px, Color.White.copy(alpha = .10f), shape)
-            if (compact) CompactLine(s, glass) else FullPanel(s, glass)
+    internal fun Content(windowGlass: Boolean = false) {
+        val snapshot = stats.value ?: return
+        CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
+            StatsOverlay(snapshot, compactState.value, position, colors, windowGlass, roll, pageEpoch, presence)
         }
     }
+}
 
-    /** The compact Mini-HUD line: FPS, 1% low, bandwidth, network/decode/total delay, and color-coded packet loss. */
-    @Composable
-    private fun CompactLine(s: StreamStats, modifier: Modifier) {
-        // A compact stage narrower than the line breaks it in two: only after a separator, never inside a figure ("Network 11 ms" stays whole)
-        val wraps = LocalStage.current.compact
-        fun figures(text: String) = if (wraps) keepFigures(text) else text
-        val fpsColor = healthColor(CompactStatsHealth.fps(s.renderingFps, s.fps), FPS_GREEN)
-        val lowColor = healthColor(CompactStatsHealth.low(s.onePercentLowFps, s.fps))
-        val netColor = healthColor(CompactStatsHealth.network(s.networkMs))
-        val lossColor = healthColor(CompactStatsHealth.loss(s.lossPercent))
-        val lowTemplate = stringResource(R.string.stream_stats_compact_low)
-        val tailTemplate = stringResource(R.string.stream_stats_compact_tail)
-        BasicText(
-            buildAnnotatedString {
-                fun appendValues(template: String, vararg values: Pair<String, Color>) {
-                    var start = 0
-                    for (token in FORMAT_TOKEN.findAll(template)) {
-                        append(figures(template.substring(start, token.range.first)))
-                        if (token.value == "%%") append("%")
-                        else {
-                            val (value, color) = values[token.groupValues[1].toInt() - 1]
-                            withStyle(SpanStyle(color = color)) { append(value) }
-                        }
-                        start = token.range.last + 1
-                    }
-                    append(figures(template.substring(start)))
-                }
-                withStyle(SpanStyle(color = fpsColor, fontWeight = FontWeight.SemiBold)) { append(figures(fpsText(s) { it.toInt().toString() } + if (s.vrr) " VRR" else "")) } // l10n-ignore
-                if (s.onePercentLowFps >= 0f) {
-                    append("  ·  ")
-                    appendValues(lowTemplate, s.onePercentLowFps.toInt().toString() to lowColor)
-                }
-                if (s.bandwidthKb >= 0f) append(figures("  ·  ${bandwidth(s.bandwidthKb)}"))
-                append("  ·  ")
-                appendValues(tailTemplate, s.networkMs.toString() to netColor, format(s.decodeMs) to PANEL_TEXT,
-                    format(s.totalMs) to PANEL_TEXT, format(s.lossPercent) to lossColor)
-            },
-            modifier.padding(horizontal = 24.px, vertical = StreamMenuLayout.STATS_COMPACT_PADDING_Y.px),
-            // two balanced, centred lines there, not one figure alone on the second
-            style = TextStyle(color = PANEL_TEXT, fontFamily = Figtree, fontSize = StreamMenuLayout.STATS_COMPACT_TEXT_SIZE.tpx, lineHeight = StreamMenuLayout.STATS_COMPACT_LINE_HEIGHT.em, fontFeatureSettings = "tnum")
-                .let { if (wraps) it.copy(textAlign = TextAlign.Center, lineBreak = LineBreak.Heading) else it },
-        )
+/**
+ * The overlay appearing and going (owner, 2026-12-05): [pill] is the panel itself (Compact grows out of its centre on the popover spring,
+ * scaling and fading in; Full fades), [readings] Compact's readings, which fade in once the pill has grown and out before it shrinks
+ * back. Like [StatsRoll], one clock for every view that draws the panel.
+ */
+internal class StatsPresence(shown: Boolean) {
+    val pill = Animatable(if (shown) 1f else 0f)
+    val readings = Animatable(if (shown) 1f else 0f)
+
+    /** Whether the panel is wanted on screen. */
+    var shown by mutableStateOf(shown)
+        private set
+
+    /** Whether anything of the panel is on screen: wanted, or still going. */
+    val visible: Boolean get() = shown || pill.value != 0f
+
+    /** Shows or hides the panel from wherever it is; [replay] starts the entrance again from nothing (Full became Compact). At once with [reduced] motion. */
+    suspend fun to(show: Boolean, reduced: Boolean, replay: Boolean = false) = coroutineScope {
+        if (replay) {
+            pill.snapTo(0f)
+            readings.snapTo(0f)
+        }
+        shown = show
+        val target = if (show) 1f else 0f
+        if (reduced) {
+            pill.snapTo(target)
+            readings.snapTo(target)
+            return@coroutineScope
+        }
+        launch { pill.animateTo(target, tween(Motion.POP_IN, if (show) 0 else Motion.ROLL_STEP, EaseSpring)) }
+        launch { readings.animateTo(target, tween(Motion.FADE, if (show) Motion.ROLL_STEP else 0, Motion.Ease)) }
     }
+}
 
-    /** "60 FPS", or with frame generation the game's rate and the shown one: "60.0 / 120.0 FPS". */
-    private fun fpsText(s: StreamStats, figure: (Float) -> String): String = // l10n-ignore
-        if (s.shownFps >= 0f) "${figure(s.gameFps)} / ${figure(s.shownFps)} FPS" else "${figure(s.fps)} FPS" // l10n-ignore
+/**
+ * Full's body under its header while the stream menu is open (owner, 2026-12-05): [box] is how far the body is unrolled (1 whole, 0 the
+ * header alone; it springs a little past both ends), [bands] how far each band of readings has risen into it (the trace, Cadence with
+ * Client path, Link, Format and output). Kept outside every composition and animated on one clock, so each window that draws the panel
+ * (the stream's, and the stream menu's above its blur) shows the same frame, and a composition that starts mid-way joins in.
+ */
+internal class StatsRoll {
+    val box = Animatable(1f)
+    val bands = List(BANDS) { Animatable(1f) }
 
-    @Composable
-    private fun FullPanel(s: StreamStats, modifier: Modifier) {
-        // The same health colours as the compact line (owner, 2026-11-27: in both)
-        val fpsColor = healthColor(CompactStatsHealth.fps(s.renderingFps, s.fps), FPS_GREEN)
-        Column(modifier.padding(horizontal = 22.px, vertical = 16.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
-            BasicText(
-                buildAnnotatedString {
-                    append("${s.width} × ${s.height} · ")
-                    withStyle(SpanStyle(color = fpsColor, fontWeight = FontWeight.SemiBold)) { append(fpsText(s) { format(it) } + if (s.vrr) " VRR" else "") } // l10n-ignore
-                    append(" · ${s.codec}${if (s.hdr) " HDR" else ""}")
-                },
-                style = TextStyle(color = PANEL_TEXT, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, fontFeatureSettings = "tnum"),
-            )
-            if (s.scaleDescription != null) {
-                BasicText(
-                    s.scaleDescription,
-                    style = TextStyle(color = PANEL_TEXT.copy(alpha = .75f), fontFamily = Figtree,
-                        fontSize = 17.tpx, fontFeatureSettings = "tnum"),
-                )
-            }
-            val res = textResources()
-            // Rows whose value is coloured by its health, by index
-            val tints = HashMap<Int, Color>()
-            val renderingLabel = stringResource(R.string.stream_stats_rendering)
-            val lowLabel = stringResource(R.string.stream_stats_one_percent_low, 1)
-            val networkLabel = stringResource(R.string.stream_stats_network)
-            val lostLabel = stringResource(R.string.stream_stats_lost_frames)
-            val rows = buildList {
-                fun tinted(row: Pair<String, String>, color: Color) { tints[size] = color; add(row) }
-                add(stringResource(R.string.stream_stats_decoder) to s.decoder)
-                add(stringResource(R.string.stream_stats_incoming) to "${format(s.incomingFps)} FPS") // l10n-ignore
-                tinted(renderingLabel to "${format(s.renderingFps)} FPS", fpsColor) // l10n-ignore
-                if (s.onePercentLowFps >= 0f) tinted(lowLabel to "${format(s.onePercentLowFps)} FPS", healthColor(CompactStatsHealth.low(s.onePercentLowFps, s.fps))) // l10n-ignore
-                tinted(networkLabel to "${s.networkMs} ms ± ${s.networkVarianceMs} ms", healthColor(CompactStatsHealth.network(s.networkMs))) // l10n-ignore
-                if (s.hostMs >= 0f) add(stringResource(R.string.stream_stats_pc_processing) to "${format(s.hostMs)} ms (${format(s.hostMinMs)}–${format(s.hostMaxMs)})") // l10n-ignore
-                add(stringResource(R.string.stream_stats_decoding) to "${format(s.decodeMs, 2)} ms") // l10n-ignore
-                s.console?.let { c ->
-                    if (c.targetKbps > 0) add(stringResource(R.string.stream_stats_console_bitrate) to "${format(c.targetKbps / 1000f)} Mb/s") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_console_frames) to "${c.repairedFrames} / ${c.lostFrames}") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_console_keyframes) to c.keyframeWaits.toString())
-                }
-                if (s.processingMs > 0f) add(stringResource(R.string.stream_stats_upscaling) to "${format(s.processingMs, 2)} ms") // l10n-ignore
-                s.frameQueue?.let { add(stringResource(R.string.stream_stats_frame_queue) to frameQueueText(it)) }
-                // PyroWave shows the pass with its backlog, the others next to the other post-processing
-                if (s.backlog == null) s.sharpen?.let { add(stringResource(R.string.stream_stats_sharpen_pass) to sharpenPassText(it)) }
-                s.renderLatency?.let { add(stringResource(R.string.stream_stats_render_latency) to renderLatencyText(it)) }
-                add(stringResource(R.string.stream_stats_total_latency) to "${format(s.totalMs)} ms") // l10n-ignore
-                if (s.bandwidthKb >= 0f) add(stringResource(R.string.stream_stats_bandwidth) to bandwidth(s.bandwidthKb))
-                tinted(lostLabel to "${format(s.lossPercent, 2)} %", healthColor(CompactStatsHealth.loss(s.lossPercent)))
-                com.limelight.diag.StreamEncryption.last?.let { add(stringResource(R.string.stream_stats_encryption) to it.text(res)) }
-                s.backlog?.let { b ->
-                    add(stringResource(R.string.stream_stats_backlog) to "")
-                    add(stringResource(R.string.stream_stats_stall) to "${format(b.stallAvgMs)} / ${format(b.stallMaxMs)} ms avg/max") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_frame_age) to "${format(b.submitAgeAvgMs)} / ${format(b.submitAgeMaxMs)} ms avg/max") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_receive_to_present) to "${format(b.presentAgeAvgMs)} / ${format(b.presentAgeMaxMs)} ms avg/max") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_partial_frames) to "${format(b.partialPerSecond)} /s") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_skipped) to "${format(b.skippedPerSecond)} /s") // l10n-ignore
-                    s.sharpen?.let { add(stringResource(R.string.stream_stats_sharpen_pass) to sharpenPassText(it)) }
-                }
-                s.link?.let { l ->
-                    add(stringResource(R.string.stream_stats_link) to "")
-                    add(stringResource(R.string.stream_stats_receiving) to linkReceivingText(l))
-                    add(stringResource(R.string.stream_stats_partial_lost) to "${oneDecimal(l.partialPerSecond)} / ${oneDecimal(l.lostPerSecond)} frames/s") // l10n-ignore
-                    add(stringResource(R.string.stream_stats_verdict) to l.text(res))
-                }
-            }
-            val label = TextStyle(color = PANEL_TEXT.copy(alpha = .6f), fontFamily = Figtree, fontSize = 17.tpx, lineHeight = 1.5.em)
-            val value = label.copy(color = PANEL_TEXT, fontFeatureSettings = "tnum")
-            Row(horizontalArrangement = Arrangement.spacedBy(24.px)) {
-                Column { rows.forEach { BasicText(it.first, style = label) } }
-                Column { rows.forEachIndexed { i, row -> BasicText(row.second, style = tints[i]?.let { value.copy(color = it) } ?: value) } }
-            }
+    /** Whether the body is wanted: the menu is closed. */
+    var shown by mutableStateOf(true)
+        private set
+
+    /**
+     * Menu closes ([show]): the box springs down, then the readings rise into it one band after the other. Menu opens: the readings sink
+     * away from the bottom band up, then the box springs up to the header. From wherever it is; at once with [reduced] motion.
+     */
+    suspend fun to(show: Boolean, reduced: Boolean) = coroutineScope {
+        shown = show
+        val target = if (show) 1f else 0f
+        if (reduced) {
+            box.snapTo(target)
+            bands.forEach { it.snapTo(target) }
+            return@coroutineScope
+        }
+        launch { box.animateTo(target, tween(Motion.POP_IN, if (show) 0 else Motion.ROLL_STEP, EaseSpring)) }
+        bands.forEachIndexed { i, band ->
+            val order = if (show) i else BANDS - 1 - i
+            launch { band.animateTo(target, tween(Motion.ROW_IN, (if (show) Motion.ROLL_STEP else 0) + order * Motion.STAGGER_ROW, EaseSpring)) }
         }
     }
 
     companion object {
-        private fun format(value: Float, decimals: Int = 1) = String.format(Locale.US, "%.${decimals}f", value)
-
-        // Bytes like the classic overlay, and bits like bitrate settings (the KB are KiB)
-        private fun bandwidth(kb: Float): String {
-            val megabits = kb * 1024f * 8f / 1_000_000f
-            val bytes = if (kb >= 1000f) "${format(kb / 1024f)} MB/s" else "${kb.toInt()} KB/s" // l10n-ignore
-            val bits = if (megabits >= 100f) "${megabits.toInt()} Mb/s" else "${format(megabits)} Mb/s" // l10n-ignore
-            return "$bytes · $bits"
-        }
-
-        private val PANEL_TEXT = Color(0xFFE8F0FF)
-        private val FPS_GREEN = Color(0xFF7EE2A8)
-        private val FORMAT_TOKEN = Regex("""%(?:([1-9])\$[ds]|%)""")
-        private fun healthColor(health: CompactStatsHealth.Level, good: Color = PANEL_TEXT) = when (health) {
-            CompactStatsHealth.Level.GOOD -> good
-            CompactStatsHealth.Level.WARNING -> com.limelight.shell.ui.StatusColors.warn
-            CompactStatsHealth.Level.ERROR -> com.limelight.shell.ui.StatusColors.bad
-        }
+        const val BANDS = 4
     }
 }
 

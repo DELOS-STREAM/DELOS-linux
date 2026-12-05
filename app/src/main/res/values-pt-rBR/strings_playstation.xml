@@ -82,9 +82,6 @@
     <string name="ps_settings_microphone_description">Envia o microfone do dispositivo ao console para o chat de voz. Pede acesso na primeira vez; silencie no menu do stream.</string>
     <string name="ps_settings_visible_loss_title">Ignorar perda de pacotes reparada</string>
     <string name="ps_settings_visible_loss_description">A taxa automática só cai por perdas que a correção de erros não reparou, então poucos pacotes perdidos no Wi-Fi não custam qualidade.</string>
-    <string name="stream_stats_console_bitrate">Taxa do console</string>
-    <string name="stream_stats_console_frames">Quadros reparados / perdidos</string>
-    <string name="stream_stats_console_keyframes">Esperas de quadro-chave</string>
     <string name="ps_settings_gyro_aim_title">Mira por giroscópio</string>
     <string name="ps_settings_gyro_aim_description">Girar o dispositivo move o analógico direito, para mirar em qualquer jogo. Com L2: só enquanto segura L2.</string>
     <string name="ps_settings_gyro_aim_off">Desligada</string>

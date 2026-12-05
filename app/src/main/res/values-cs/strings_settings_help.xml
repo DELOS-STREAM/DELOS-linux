@@ -205,7 +205,7 @@
     <string name="stream_help_supersampling">Vykreslí stream v nativním rozlišení větší a pak ho zmenší. Stojí výkon GPU; uloží se.</string>
     <string name="stream_help_supersampling_on">Vykresluje ve větší vnitřní velikosti. Stojí výkon GPU.</string>
     <string name="stream_help_supersampling_quality">Pro 1080p: 1,33× vykresluje v 2560 × 1440, 2× v 3840 × 2160 a stojí víc času GPU a paměti.</string>
-    <string name="stream_help_mode">Projeví se hned. Přepnutí na Jen zostření nebo z něj může způsobit blikání.</string>
+    <string name="stream_help_mode">Projeví se hned.</string>
     <string name="stream_help_sharpness">Doostření po zvětšení; 0 ho vypne. V režimu Jen zostření je to celý efekt. Uloží se.</string>
     <string name="stream_help_more">Další ovládání streamu: schránka, příkazy PC, kombinace kláves, přiblížení, dotyk a ovládání na obrazovce. Akce se provedou hned.</string>
     <string name="stream_help_more_no_touch">Další ovládání streamu: schránka, příkazy PC a kombinace kláves. Akce se provedou hned.</string>

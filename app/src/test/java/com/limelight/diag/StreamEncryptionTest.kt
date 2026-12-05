@@ -41,6 +41,14 @@ class StreamEncryptionTest {
     }
 
     @Test
+    fun theOverlayReadingFitsItsSlotAndCountsOnlyKnownStreams() {
+        assertEquals("On", StreamEncryption(video = true, audio = true, control = true).shortText(res))
+        assertEquals("Off", StreamEncryption(video = false, audio = false, control = false).shortText(res))
+        assertEquals("2/3 On", StreamEncryption(video = false, audio = true, control = true).shortText(res))
+        assertEquals("On", StreamEncryption(video = null, audio = null, control = true).shortText(res))
+    }
+
+    @Test
     @Config(sdk = [33], shadows = [com.limelight.shadows.ShadowMoonBridge::class])
     fun whatTheConnectionNegotiatedIsRememberedForDebugInfo() {
         // The test's native bridge reports no encrypted stream (flags 0)
