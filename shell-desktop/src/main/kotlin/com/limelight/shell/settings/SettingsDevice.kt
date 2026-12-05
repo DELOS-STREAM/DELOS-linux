@@ -90,7 +90,6 @@ internal val platformUnportedKeys: Set<String> = setOf(
     OscOpacity.KEY,
 
     // The native stream owns presentation, decoding and audio buffering; it does not apply these Android controls.
-    "frame_pacing",
     "pref_low_latency_frame_balance",
     "checkbox_ultra_low_latency",
     "checkbox_async_decode",
@@ -101,6 +100,9 @@ internal val platformUnportedKeys: Set<String> = setOf(
 
 /** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */
 internal val platformUnportedCategories: Set<String> = TouchOnlySettings.CATEGORIES
+
+/** Warp and host-timed Phase lock are not implemented by desktop presentation. */
+internal val platformUnportedFramePacing: Set<String> = setOf("warp", "warp2", "phase-lock")
 
 /** The API level that decides the external gamepad's motion rows: SDL forwards a pad's gyroscope and accelerometer, as Android 13 does. */
 internal val gamepadSensorSdk: Int get() = 33

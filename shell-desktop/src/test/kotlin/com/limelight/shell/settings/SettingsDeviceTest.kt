@@ -53,11 +53,17 @@ class SettingsDeviceTest {
         val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
         val hidden = SettingsCapabilities.read(context).hidden
         val unsupported = setOf(
-            "frame_pacing", "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
+            "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
             "list_frame_generation", "checkbox_enable_audiofx", "checkbox_low_latency_audio",
         )
-        val available = setOf("list_resolution", "list_audio_config", "checkbox_host_audio", "video_format", "checkbox_prevent_packet_loss")
+        val available = setOf("list_resolution", "list_audio_config", "checkbox_host_audio", "video_format",
+            "checkbox_prevent_packet_loss", "frame_pacing")
         assertEquals(unsupported, hidden.intersect(unsupported))
         assertEquals(emptySet(), hidden.intersect(available))
+        val pacing = SettingsCatalog(context).all.first { it.key == "frame_pacing" }
+        assertEquals(
+            setOf("latency", "balanced", "cap-fps", "smoothness", "fast-vsync"),
+            SettingsCapabilities.read(context).choices(context.resources, pacing, emptyMap<String, Any>()).map { it.value }.toSet(),
+        )
     }
 }
