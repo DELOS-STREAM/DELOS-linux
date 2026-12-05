@@ -31,6 +31,17 @@ class NativeStreamTest {
         assertEquals(0b11, request.controllerMask)
     }
 
+    @Test fun aConsoleStreamNeverRunsPhaseLock() {
+        val phaseLock = PreferenceConfiguration().apply { framePacing = PreferenceConfiguration.FRAME_PACING_PHASE_LOCK }
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, NativeStream.consolePreferences(phaseLock).framePacing)
+        // Every other mode, Fast V-Sync included, stays as the PlayStation settings have it
+        for (mode in listOf(PreferenceConfiguration.FRAME_PACING_BALANCED, PreferenceConfiguration.FRAME_PACING_CAP_FPS,
+            PreferenceConfiguration.FRAME_PACING_MAX_SMOOTHNESS, PreferenceConfiguration.FRAME_PACING_FAST_VSYNC)) {
+            val prefs = PreferenceConfiguration().apply { framePacing = mode }
+            assertEquals(mode, NativeStream.consolePreferences(prefs).framePacing)
+        }
+    }
+
     @Test fun hevcIsOfferedUnlessH264IsForced() {
         val prefs = PreferenceConfiguration().apply { videoFormat = PreferenceConfiguration.FormatOption.AUTO }
         val both = NativeMoonlightConnection.VIDEO_FORMAT_H264 or NativeMoonlightConnection.VIDEO_FORMAT_H265

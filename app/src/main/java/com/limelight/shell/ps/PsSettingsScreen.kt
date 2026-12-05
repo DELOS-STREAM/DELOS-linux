@@ -395,6 +395,7 @@ internal object PsSettingsLogic {
         "list_resolution" to setOf("640x360", "1280x720", "1920x1080"),
         "list_fps" to setOf("30", "60"),
         "video_format" to setOf("neverh265", "forceh265"),
+        "frame_pacing" to PsPrefs.FRAME_PACING,
     )
     val help = mapOf(
         "list_resolution" to R.string.ps_help_list_resolution,

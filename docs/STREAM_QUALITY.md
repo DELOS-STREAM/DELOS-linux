@@ -69,8 +69,8 @@ The frame-pacing help describes each mode in all ten app languages.
 | Balanced with FPS limit | Requests fewer frames near display refresh; frames are shown in order, as Smoothest video. |
 | Smoothest video | Shows every frame in order, which adds buffering and latency for steadier delivery; a queue that persists half a second is cut by one frame. |
 | Warp Drive / Warp 2 | Request 2× / 4× FPS. Both need spare PC GPU capacity; device support varies. |
-| Phase lock | Experimental. Briefly waits for late frames; needs frame timing (a pacing timer) set up on the host as well. Not available for PyroWave. |
-| Fast V-Sync (Nano Pacer) | Paces at the lower of stream FPS and display refresh. Not available for PyroWave. |
+| Phase lock | Experimental. Briefly waits for late frames; needs frame timing (a pacing timer) set up on the host as well. Not available for PyroWave or PlayStation streams. |
+| Fast V-Sync (Nano Pacer) | Paces at the lower of stream FPS and display refresh. Not available for PyroWave; available for PlayStation streams. |
 
 These are selection hints, not measured promises of smoother video or lower latency on a particular device.
 The timing modes and their verification limits are described below.
@@ -129,7 +129,10 @@ last summaries side by side.
 **Phase lock** (`frame_pacing=phase-lock`, persisted mode ID 5) precedes Fast V-Sync in the
 settings, per-app settings and stream-menu lists. The default remains Latency; existing mode IDs
 and stored values are unchanged. Phase lock and Fast V-Sync take precedence over Balanced LFR.
-Neither choice is offered for PyroWave's separate native Vulkan path.
+Neither choice is offered for PyroWave's separate native Vulkan path. PlayStation streams do not offer Phase lock
+(owner, 2026-12-05): it needs frame timing on the host, which a console has not. The PS settings leave it out
+(`PsPrefs.FRAME_PACING`), a stored Phase lock is reset to the default, Lowest latency (`PsPrefs.prefs`), and a debug
+A/B Phase lock streams with Lowest latency (`PsPrefs.framePacing`).
 
 `PhaseLockPacer` is an allocation-free timing model, not a codec or presentation implementation.
 Its consumer supplies monotonic presentation and CPU deadlines, the refresh period, measured
@@ -203,6 +206,18 @@ maps PTS to monotonic time and drains stale output while waiting. Delos bounds t
 100 microseconds and makes the wait interruptible. Existing Balanced/LFR/Cap FPS/Smoothness/Warp paths
 remain separate; Fast V-Sync takes precedence over the optional Balanced LFR switch. A frame that
 arrives a full period or more late is presented at once instead of waiting another period.
+
+**Presentation times.** On Android the timestamp a frame enters MediaCodec with, which Nano Pacer maps to monotonic time,
+is the frame's local completion time on this device's monotonic clock for both sources: delos-common-c's `enqueueTimeUs`
+(`PltGetMicroseconds()` when the reassembled frame is queued, `VideoDepacketizer.c`) for a PC, `PsConnection`'s
+`completeUs` (`System.nanoTime() / 1000` when the reassembled frame is queued) for a console
+(`MediaCodecDecoderRenderer.submitDecodeUnit` adds one fixed base to both). Neither carries the host's capture clock,
+so the network's jitter is in both and Nano Pacer absorbs it the same way: it locks only on a steady 1:1 cadence of
+decoder output (smoothed interval within 15 % of the target, 10 % at 90 Hz and above), keeps each target at least a
+period after the previous one and slews the PTS-to-clock mapping slowly. A console stream whose cadence is not steady
+(loss, a reconnect) leaves the pacer unlocked, and its frames are released at once as in Lowest latency. Fast V-Sync
+therefore stays available for PlayStation streams; it has not been measured in a console stream (no `DelosPacing`
+record of one).
 
 Decode time and total latency in the statistics are stamped when a frame leaves the codec, before any
 pacer wait, so they do not include time spent pacing. The 1% low FPS is measured when frames are handed

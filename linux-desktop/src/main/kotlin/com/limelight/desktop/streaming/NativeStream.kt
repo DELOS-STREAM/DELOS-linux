@@ -80,7 +80,8 @@ internal class NativeStream(
 
     // A console stream reads the PlayStation settings (DelosStreamActivity), a PC stream the profile with this game's own values
     override val prefConfig: PreferenceConfiguration by lazy {
-        if (psConsoleId != null) PreferenceConfiguration.readPreferences(this, PsPrefs.prefs(this)) else PreferenceConfiguration.readPreferences(this)
+        if (psConsoleId != null) consolePreferences(PreferenceConfiguration.readPreferences(this, PsPrefs.prefs(this)))
+        else PreferenceConfiguration.readPreferences(this)
     }
 
     /** The decoder's frames; the window draws them ([StreamVideo]). */
@@ -874,6 +875,13 @@ internal class NativeStream(
 
         /** An HDR stream's video goes to the HDR stream window ([HdrStreamWindow]), not into the shell's window. */
         const val HDR_PRESENTATION = "hdr"
+
+        /**
+         * A console stream's settings as DelosStreamActivity adjusts them: a console has no host-side frame timing for Phase lock,
+         * so that mode streams with the default, Lowest latency ([PsPrefs.framePacing]).
+         */
+        internal fun consolePreferences(prefs: PreferenceConfiguration): PreferenceConfiguration =
+            prefs.apply { framePacing = PsPrefs.framePacing(framePacing) }
 
         /** How long a rumble lasts unless the PC changes it (Moonlight Qt's SDL rumble duration). */
         const val RUMBLE_MS = 30_000

@@ -2,6 +2,7 @@ package com.limelight.ps
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.limelight.preferences.PreferenceConfiguration
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,6 +132,22 @@ class PsSmallPartsTest {
         p.edit().putString(PsPrefs.AUDIO_BUFFER, "normal").putString(PsPrefs.VIDEO_QUEUE, "normal").commit()
         assertEquals(3 to 8, PsPrefs.audioBuffer(p))
         assertEquals(4, PsPrefs.videoQueue(p))
+    }
+
+    @Test fun aStoredPhaseLockStreamsWithTheDefaultPacing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        fun streamed(mode: String): Int {
+            prefs().edit().putString("frame_pacing", mode).commit()
+            // The settings screen and the stream open the file the same way; the stream parses it as readPreferences does
+            val stored = PsPrefs.prefs(context).getString("frame_pacing", "latency")!!
+            return PsPrefs.framePacing(PreferenceConfiguration.parseFramePacing(stored))
+        }
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, streamed("phase-lock"))
+        assertNull(PsPrefs.prefs(context).getString("frame_pacing", null))
+        assertEquals(PreferenceConfiguration.FRAME_PACING_FAST_VSYNC, streamed("fast-vsync"))
+        assertEquals(PreferenceConfiguration.FRAME_PACING_BALANCED, streamed("balanced"))
+        // A debug A/B override is not stored: the stream itself replaces it
+        assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, PsPrefs.framePacing(PreferenceConfiguration.FRAME_PACING_PHASE_LOCK))
     }
 
     @Test fun bitrateCeilingsGrowWithTheSize() {

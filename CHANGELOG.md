@@ -21,6 +21,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation consoles**: PS4 and PS5 now have distinct icons in the console picker.
 - **TV remote**: The tutorial shows a remote control icon when you use a TV remote.
 - **Xbox and other gamepads stay Xbox pads**: A gamepad that is not a PlayStation controller no longer sends its gyroscope by default, so the PC keeps it as an Xbox controller with Xbox button prompts, the game's sound and rumble. To use its gyroscope, turn on Settings → Controls → Gyroscope on other gamepads; the PC then sees it as a PlayStation controller.
+- **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
 - **Video resolution on 16:10 screens**: On a Steam Deck or a 16:10 tablet the resolution no longer shows "360p (unavailable)" at first; it starts at the screen's own HD size (1280 × 800).

@@ -345,6 +345,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 : PreferenceConfiguration.readPreferences(this);
         // Debug builds: the A/B measurement may stream with another frame pacing mode, without touching the stored settings
         if (StreamAb.getFramePacing() >= 0) prefConfig.framePacing = StreamAb.getFramePacing();
+        // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the default (PsPrefs.prefs
+        // already reset a stored one)
+        if (psConsoleId != null) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());

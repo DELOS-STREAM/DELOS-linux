@@ -1,5 +1,6 @@
 package com.limelight.ps
 
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.psDefaultBitrate
@@ -140,8 +141,27 @@ object PsPrefs {
                 .putInt(GYRO_AIM_V, (GYRO_AIM_V_DEFAULT * factor).toInt().coerceIn(GYRO_AIM_MIN, GYRO_AIM_MAX))
                 .apply()
         }
+        // A pacing mode the console does not offer (Phase lock, FRAME_PACING) goes back to the default, so the settings show
+        // what the stream uses
+        if (prefs.getString(PACING, null)?.let { it !in FRAME_PACING } == true) prefs.edit().remove(PACING).apply()
         return prefs
     }
+
+    /**
+     * The `frame_pacing` modes a console stream offers: every mode but Phase lock, which needs frame timing (a pacing timer) on
+     * the host as well, and a console has none (owner, 2026-12-05). Fast V-Sync stays: it paces from the frames' arrival on this
+     * device, the same clock a PC stream gives it (docs/PS_REMOTE_PLAY.md, Frame pacing).
+     */
+    val FRAME_PACING = setOf("fast-vsync", "latency", "balanced", "cap-fps", "smoothness", "warp", "warp2")
+
+    /**
+     * The mode (PreferenceConfiguration.FRAME_PACING_*) a console stream uses for [mode], the stored one or a debug A/B
+     * override: Phase lock streams with the default, Lowest latency.
+     */
+    fun framePacing(mode: Int): Int =
+        if (mode == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK) PreferenceConfiguration.FRAME_PACING_MIN_LATENCY else mode
+
+    private const val PACING = "frame_pacing"
 
     private const val VIBRATE_FALLBACK = "checkbox_vibrate_fallback"
 

@@ -152,6 +152,13 @@ class SettingsCapabilitiesChoicesTest {
         assertEquals(spec("frame_pacing").choices.map { it.value }, values(caps(), "frame_pacing", "video_format" to "forceh265"))
     }
 
+    @Test fun aConsoleOffersEveryPacingButPhaseLock() {
+        // The PS settings narrow the device's choices to PsPrefs.FRAME_PACING (PsSettingsScreen): Phase lock needs the host's frame
+        // timing, which a console lacks; a new PC mode fails here until it is decided for consoles
+        val pc = values(caps(), "frame_pacing")
+        assertEquals(pc - "phase-lock", pc.filter { it in com.limelight.ps.PsPrefs.FRAME_PACING })
+    }
+
     @Test fun aCustomRumbleShowsAndLayoutsAreNumbered() {
         assertTrue("CUSTOM" in values(caps(), "list_rumble_feel", "list_rumble_feel" to "CUSTOM"))
         assertFalse("CUSTOM" in values(caps(), "list_rumble_feel"))
