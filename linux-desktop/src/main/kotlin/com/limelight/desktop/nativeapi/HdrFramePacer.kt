@@ -8,7 +8,7 @@ package com.limelight.desktop.nativeapi
  * here ([published]), on the decoder's thread; the presenter's own thread asks at each draw which slot to show, tells when the draw
  * is over and learns when to draw again ([pace], hdr_presenter_api.h's DelosHdrPacing). [close] after the presenter stopped.
  */
-class HdrFramePacer internal constructor(mode: WindowPacingMode, private val refreshHz: Int, fps: Int) {
+class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: Int, fps: Int) {
     internal class Picture(val slot: Int, val id: Long)
 
     private val pacing = StreamPacing<Picture> { it.id }
@@ -64,6 +64,9 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, private val ref
 
     /** After the presenter stopped: the display's vblanks are no longer read. */
     fun close() = draws.stop()
+
+    /** The refresh a frame the presenter submitted at [submitted] (System.nanoTime) shows in: MAILBOX takes it at the next one. */
+    fun presentAfter(submitted: Long): Long = draws.presentAfter(submitted)
 
     companion object {
         /** hdr_presenter_api.h's DELOS_HDR_FRAME_SLOTS. */

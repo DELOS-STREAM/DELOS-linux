@@ -29,11 +29,19 @@ class LinuxPresentTimes {
     @Volatile var refreshHz = -1f
 
     /** The window drew the video frame [frameId] (available at [availableNs]) from [drawStartNs] and swapped it at [swappedNs]. */
-    @Synchronized
     fun swapped(frameId: Long, availableNs: Long, drawStartNs: Long, swappedNs: Long) {
         val expected = estimate?.applyAsLong(swappedNs) ?: return
-        if (expected <= 0L) return
-        present[0] = expected
+        presented(frameId, availableNs, drawStartNs, expected)
+    }
+
+    /**
+     * The video frame [frameId] (available at [availableNs], drawn from [drawStartNs]) is expected on screen at [presentNs]: the HDR
+     * stream window's frames come here with its own pacer's estimate.
+     */
+    @Synchronized
+    fun presented(frameId: Long, availableNs: Long, drawStartNs: Long, presentNs: Long) {
+        if (presentNs <= 0L) return
+        present[0] = presentNs
         tracker.add(frameId, availableNs, drawStartNs)
         tracker.poll(source, stages)
     }

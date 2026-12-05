@@ -978,8 +978,8 @@ internal class NativeStream(
         val rttVarianceMs = if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt()
         recordAb(window, latency, stages.stage(LatencyStages.DRAW), onePercentLow, rttMs, rttVarianceMs,
             video.lostFrames + (delivered - drawn))
-        // The DELOS window's estimated presents (LinuxPresentTimes); the HDR stream window presents on its own and reports none yet
-        val presents = if (hdr != null && hdr.shown) null else renderer.presents.take()
+        // The window's estimated presents (LinuxPresentTimes): the DELOS window's, or in an HDR stream its HDR window's (feedStats)
+        val presents = renderer.presents.take()
         val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
         stats?.update(StreamStats(
             width, height, prefConfig.fps,

@@ -205,10 +205,11 @@ object NativeHdrPresentation {
     const val STAT_INTERFACE_NANOS = 14
     /** How many numbers [stats] returns (DELOS_HDR_STAT_COUNT). */
     const val STAT_COUNT = 15
-    const val SAMPLE_FIELDS = 3
+    const val SAMPLE_FIELDS = 4
     const val SAMPLE_PRESENTED_AT = 0
     const val SAMPLE_WAIT_NANOS = 1
     const val SAMPLE_RENDER_NANOS = 2
+    const val SAMPLE_FRAME_ID = 3
     // DelosHdrEffect (its floats): the video's zoom and blur, then the launch's arrival (on or off, LaunchArrival's pose)
     const val EFFECT_FLOATS = 9
     const val EFFECT_ZOOM = 0

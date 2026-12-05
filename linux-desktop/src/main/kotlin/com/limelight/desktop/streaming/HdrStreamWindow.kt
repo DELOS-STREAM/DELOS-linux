@@ -184,18 +184,27 @@ internal class HdrStreamWindow(
 
     /**
      * Hands the frames presented since the last call to [renderer]'s timings as the DELOS window's drawing records its own (the
-     * wait from a frame's arrival to its drawing, the drawing, the presented frame's time), and returns the counters; null before
-     * the first frame. UI thread.
+     * wait from a frame's arrival to its drawing, the drawing, the presented frame's time, and its present at the refresh after its
+     * submit, the statistics' trace: LinuxPresentTimes), and returns the counters; null before the first frame. UI thread.
      */
     fun feedStats(renderer: FfmpegVideoRenderer): Numbers? {
         if (!open) return null
+        val estimate = pacer
         while (true) {
             val count = NativeHdrPresentation.drainSamples(samples)
             for (i in 0 until count) {
                 val at = i * NativeHdrPresentation.SAMPLE_FIELDS
-                renderer.latency.record(LatencyStages.AVAILABLE_TO_DRAW, samples[at + NativeHdrPresentation.SAMPLE_WAIT_NANOS])
-                renderer.latency.record(LatencyStages.DRAW, samples[at + NativeHdrPresentation.SAMPLE_RENDER_NANOS])
-                renderer.drawnFrameTimes.add(samples[at + NativeHdrPresentation.SAMPLE_PRESENTED_AT])
+                val submitted = samples[at + NativeHdrPresentation.SAMPLE_PRESENTED_AT]
+                val wait = samples[at + NativeHdrPresentation.SAMPLE_WAIT_NANOS]
+                val render = samples[at + NativeHdrPresentation.SAMPLE_RENDER_NANOS]
+                renderer.latency.record(LatencyStages.AVAILABLE_TO_DRAW, wait)
+                renderer.latency.record(LatencyStages.DRAW, render)
+                renderer.drawnFrameTimes.add(submitted)
+                if (estimate != null) {
+                    val started = submitted - render
+                    renderer.presents.presented(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID], started - wait, started,
+                        estimate.presentAfter(submitted))
+                }
             }
             if (count * NativeHdrPresentation.SAMPLE_FIELDS < samples.size) break
         }
@@ -242,6 +251,8 @@ internal class HdrStreamWindow(
         pacer = next
         NativeHdrPresentation.setFramePacer(next)
         stream.renderer.hdrPacer = next
+        // The statistics' present trace runs at the display's refresh (the DELOS window's pacer sets it for an SDR stream)
+        stream.renderer.presents.refreshHz = next.refreshHz.toFloat()
     }
 
     /**
