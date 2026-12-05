@@ -84,8 +84,8 @@ class AmbientSettingTest {
     }
 
     @Test fun aPlatformWithoutTheFillHidesTheRowsAndTheConsolesAppearanceTab() {
-        assertEquals(emptySet<String>(), SettingsCapabilities.ambientHiddenKeys(29))
-        val hidden = SettingsCapabilities.ambientHiddenKeys(0)
+        assertEquals(emptySet<String>(), SettingsCapabilities.ambientHiddenKeys(true))
+        val hidden = SettingsCapabilities.ambientHiddenKeys(false)
         assertEquals(AmbientSettings.KEYS.toSet(), hidden)
         assertTrue(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(emptySet()))
         assertFalse(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(hidden))

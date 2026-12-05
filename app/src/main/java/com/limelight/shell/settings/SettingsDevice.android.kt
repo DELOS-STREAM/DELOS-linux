@@ -46,6 +46,8 @@ data class DeviceFacts(
     val brokenHdr: Boolean,
     /** Whether the app has a window the user can open full screen or not ("Open in full screen"; DELOS for Linux). */
     val windowFullscreen: Boolean,
+    /** Whether the stream draws Ambient mode's fill: from Android 7.0, which copies the picture ([AmbientSettings.MIN_SDK]). */
+    val ambientFill: Boolean,
 )
 
 /** The platform's API level: Android's SDK_INT. */
@@ -81,6 +83,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         DECODER_WIDTHS.filterTo(HashSet()) { widths?.contains(it) == true }
     }
     val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    val sdk = Build.VERSION.SDK_INT
     return DeviceFacts(
         modes = display.supportedModes.map { DisplayModeFacts(it.physicalWidth, it.physicalHeight, it.refreshRate) },
         cutoutSafe = cutoutSafe,
@@ -94,7 +97,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         vibrator = vibrator?.hasVibrator() == true,
         amplitudeControl = vibrator?.hasAmplitudeControl() == true,
         hdr10 = display.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true,
-        sdk = Build.VERSION.SDK_INT,
+        sdk = sdk,
         decoderWidths = decoderWidths,
         hevc = hevc != null,
         av1 = av1 != null,
@@ -103,5 +106,6 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         sgsr = SgsrRenderer.isSupported(activity),
         brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(),
         windowFullscreen = false,
+        ambientFill = sdk >= com.limelight.binding.video.AmbientSettings.MIN_SDK,
     )
 }

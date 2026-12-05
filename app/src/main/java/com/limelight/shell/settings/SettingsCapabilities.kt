@@ -134,7 +134,7 @@ data class SettingsCapabilities(
             val main10 = device.main10
             if (!hdr10 || !main10) hidden += "checkbox_enable_hdr"
             hidden += vrrHiddenKeys(device.sdk)
-            hidden += ambientHiddenKeys(device.sdk)
+            hidden += ambientHiddenKeys(device.ambientFill)
             hidden += platformUnportedKeys
             if (platformUnportedCategories.isNotEmpty()) {
                 hidden += SettingsCatalog(activity).all.filter { it.category in platformUnportedCategories }.map { it.key }
@@ -158,9 +158,9 @@ data class SettingsCapabilities(
         /** The "Open in full screen" row's key (preferences.xml). */
         const val WINDOW_FULLSCREEN_KEY = "checkbox_window_fullscreen"
 
-        /** Ambient mode copies the stream's picture (AmbientSettings.MIN_SDK); DELOS for Linux (API level 0) has no fill yet. */
-        internal fun ambientHiddenKeys(sdk: Int): Set<String> =
-            if (sdk < com.limelight.binding.video.AmbientSettings.MIN_SDK) com.limelight.binding.video.AmbientSettings.KEYS.toSet() else emptySet()
+        /** Ambient mode needs the stream to draw its fill ([DeviceFacts.ambientFill]); without it its rows are hidden. */
+        internal fun ambientHiddenKeys(fill: Boolean): Set<String> =
+            if (fill) emptySet() else com.limelight.binding.video.AmbientSettings.KEYS.toSet()
 
         /**
          * The motion rows that do not apply: an external gamepad's sensors need Android 12, the built-in sensors need

@@ -412,8 +412,9 @@ Open Android keyboard still closes the menu and toggles Android's keyboard.
 Visuals (sparkle icon, #174) holds Ambient mode: its switch, then style (Blur / Glow), opacity (5–100 %) and blur (20–100 px),
 greyed while the switch is off. Each change applies to the running stream at once and is kept like the upscaler
 (`MenuSavedSetting.AMBIENT`: the profile on a PC, the PlayStation settings on a console). While Visuals is open the stream
-behind the menu shows sharp, as on the Upscaler page (`MenuPage.showsStreamSharp`). DELOS for Linux has no fill yet, so its
-host leaves the category out (`StreamMenuHost.ambientAvailable`).
+behind the menu shows sharp, as on the Upscaler page (`MenuPage.showsStreamSharp`). DELOS for Linux draws the fill in its own
+stream window; a host whose stream cannot draw it leaves the category out (`StreamMenuHost.ambientAvailable`, on the desktop
+`DesktopDecoders.ambientFill`).
 
 Frame generation opens from its dock tile, not from More. `MoreRow.FRAME_GEN` is defined in
 `StreamMenuLayout.kt`, but `StreamMenuRoot.PageRows` does not render it as a More row.

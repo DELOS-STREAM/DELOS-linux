@@ -68,8 +68,8 @@ class AmbientSettings @JvmOverloads constructor(
         const val BLUR_SATURATION = 1.15f
 
         /**
-         * The fill copies the stream's picture with `PixelCopy` from its surface (Android 7.0). DELOS for Linux reports API level
-         * 0 (settings/SettingsDevice.kt) and has no fill yet, so its rows stay hidden there.
+         * The fill copies the stream's picture with `PixelCopy` from its surface (Android 7.0). DELOS for Linux draws it in its own
+         * stream window and reports it through DesktopDecoders.ambientFill (settings/SettingsDevice.kt), not by API level.
          */
         const val MIN_SDK = 24
 
