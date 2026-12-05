@@ -129,6 +129,40 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEn
     if (const DelosHdrApi* api = attached()) api->setEffect(&effect);
 }
 
+static_assert(sizeof(DelosHdrAmbient) == DELOS_HDR_AMBIENT_FLOATS * sizeof(float), "DelosHdrAmbient is DELOS_HDR_AMBIENT_FLOATS floats");
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetAmbient(JNIEnv* env, jobject, jfloatArray values) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr) return;
+    if (values == nullptr || env->GetArrayLength(values) != DELOS_HDR_AMBIENT_FLOATS) {
+        api->setAmbient(nullptr);
+        return;
+    }
+    DelosHdrAmbient ambient{};
+    env->GetFloatArrayRegion(values, 0, DELOS_HDR_AMBIENT_FLOATS, reinterpret_cast<jfloat*>(&ambient));
+    api->setAmbient(&ambient);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAmbientCopy(JNIEnv* env, jobject, jlong after, jintArray pixels,
+                                                                           jintArray size) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr || pixels == nullptr || size == nullptr || env->GetArrayLength(size) < 2) return 0;
+    const jsize capacity = env->GetArrayLength(pixels);
+    int width = 0;
+    int height = 0;
+    // Written in place: the copy is small and the presenter only holds its lock while copying it
+    void* target = env->GetPrimitiveArrayCritical(pixels, nullptr);
+    if (target == nullptr) return 0;
+    const uint64_t serial = api->ambientCopy(static_cast<uint64_t>(after), static_cast<uint32_t*>(target), capacity, &width, &height);
+    env->ReleasePrimitiveArrayCritical(pixels, target, serial == 0 ? JNI_ABORT : 0);
+    if (serial == 0) return 0;
+    const jint dimensions[2] = {width, height};
+    env->SetIntArrayRegion(size, 0, 2, dimensions);
+    return static_cast<jlong>(serial);
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeDrainSamples(JNIEnv* env, jobject, jlongArray samples) {
     const DelosHdrApi* api = attached();

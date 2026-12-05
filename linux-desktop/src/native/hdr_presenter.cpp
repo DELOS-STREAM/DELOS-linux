@@ -403,6 +403,106 @@ constexpr const char* kPoseShader = R"(
 )";
 
 /**
+ * Ambient mode's shaders: Android's AmbientRenderer.kt BLUR, GLOW and COMPOSITE in libplacebo's custom shaders, with the same maths
+ * (the Glow tune of DELOS-android 79b69ede0). Each runs over its whole target; `uv` is the target's pixel, 0–1, rows from the top.
+ */
+/** One direction of a Gaussian blur (CSS blur(): the radius is the standard deviation), clamped at the texture's edges. */
+constexpr const char* kAmbientBlurShader = R"(
+    vec2 uv = gl_FragCoord.xy / targetSize;
+    vec3 sum = texture(src, uv).rgb;
+    float total = 1.0;
+    float k = -0.5 / (sigma * sigma);
+    for (int i = 1; i <= radius; i += 2) {
+        float w0 = exp(float(i * i) * k);
+        float w1 = exp(float((i + 1) * (i + 1)) * k);
+        float w = w0 + w1;
+        vec2 offset = stepUv * (float(i) + w1 / w);
+        sum += (texture(src, uv + offset).rgb + texture(src, uv - offset).rgb) * w;
+        total += 2.0 * w;
+    }
+    color = vec4(sum / total, 1.0);
+)";
+
+/** AmbientGlow.noise and AmbientGlow.falloff (FALLOFF_STOPS: 0 → 1, 0.25 → 0.75, 0.6 → 0.35, 1 → 0). */
+constexpr const char* kAmbientGlowHeader = R"(
+float ambientNoise(float x, float t, float seed) {
+    return 0.5 * sin(x * 0.9 + t * 0.23 + seed) + 0.3 * sin(x * 2.3 - t * 0.41 + seed * 1.7)
+        + 0.2 * sin(x * 4.1 + t * 0.67 + seed * 2.9);
+}
+float ambientFalloff(float r) {
+    if (r <= 0.25) return 1.0 - 0.25 * r / 0.25;
+    if (r <= 0.6) return 0.75 - 0.4 * (r - 0.25) / 0.35;
+    if (r < 1.0) return 0.35 * (1.0 - (r - 0.6) / 0.4);
+    return 0.0;
+}
+)";
+
+/**
+ * Glow, step 6: each slice of each edge that faces a bar draws one soft elliptical lobe anchored at its own place on the edge; only
+ * the ±8 slices around the pixel's place along the edge can reach it; each edge lights only its own half of the window; the
+ * brightest channel m becomes 1 − e^(−1.6 m). `sliceData`: AmbientGeometry.sliceData.
+ */
+constexpr const char* kAmbientGlowShader = R"(
+    vec2 p = gl_FragCoord.xy / targetSize * screenSize;
+    bool tb = topAndBottom > 0.5;
+    float slice = (tb ? picture.z : picture.w) / float(sliceCount);
+    float start = tb ? picture.x : picture.y;
+    float along = tb ? p.x : p.y;
+    int centre = int(floor((along - start) / slice));
+    vec3 light = vec3(0.0);
+    bool firstHalf = (tb ? p.y : p.x) < (tb ? picture.y + 0.5 * picture.w : picture.x + 0.5 * picture.z);
+    for (int e = 0; e < 2; e++) {
+        float bar = e == 0 ? barSizes.x : barSizes.y;
+        if (bar <= 0.0 || (e == 0) != firstHalf) continue;
+        float reachBase = bar + lightMargin;
+        float seed = e == 0 ? edgeSeeds.x : edgeSeeds.y;
+        float edgeLine = tb ? (e == 0 ? picture.y : picture.y + picture.w) : (e == 0 ? picture.x : picture.x + picture.z);
+        for (int i = max(0, centre - 8); i <= min(sliceCount - 1, centre + 8); i++) {
+            vec4 s = sliceData[e * sliceCount + i];
+            float strength = s.a;
+            if (strength < 0.01) continue;
+            int k = e * sliceCount + i;
+            vec4 f = sliceData[2 * sliceCount + k / 4];
+            int c = k - 4 * (k / 4);
+            float flare = c == 0 ? f.x : c == 1 ? f.y : c == 2 ? f.z : f.w;
+            float x = float(i);
+            float pulse = 1.0 + 0.05 * sin(glowTime * 2.1 + x * 0.7);
+            float reach = reachBase * (0.45 + 1.22 * pow(strength, 0.6))
+                * (1.0 + 0.25 * ambientNoise(x * 0.21, glowTime, seed) + 0.35 * flare) * pulse;
+            float halfWidth = slice * (1.8 + 1.4 * strength) * (1.0 + 0.25 * ambientNoise(x * 0.3, glowTime * 0.8, seed + 5.0));
+            float intensity = min(1.0, 2.6 * (slice / halfWidth) * pow(strength, 0.6) * (1.0 + 0.3 * flare));
+            float tilt = 0.25 * ambientNoise(x * 0.25, glowTime * 0.6, seed + 3.0);
+            float position = start + (x + 0.5) * slice;
+            vec2 anchor = tb ? vec2(position, edgeLine) : vec2(edgeLine, position);
+            vec2 d = p - anchor;
+            float co = cos(tilt);
+            float sn = sin(tilt);
+            vec2 local = vec2(co * d.x + sn * d.y, -sn * d.x + co * d.y);
+            vec2 axes = tb ? vec2(halfWidth, reach) : vec2(reach, halfWidth);
+            light += s.rgb * intensity * ambientFalloff(length(local / axes));
+        }
+    }
+    float m = max(light.r, max(light.g, light.b));
+    color = vec4(m > 0.0 ? light * ((1.0 - exp(-1.6 * m)) / m) : light, 1.0);
+)";
+
+/** The layer with Blur's colour lift (CSS saturate(), away from the colour's luminance) and the opacity, over black. */
+constexpr const char* kAmbientCompositeShader = R"(
+    vec3 rgb = texture(src, gl_FragCoord.xy / targetSize).rgb;
+    float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+    rgb = clamp(mix(vec3(luma), rgb, saturation), 0.0, 1.0);
+    color = vec4(rgb * opacity, 1.0);
+)";
+
+/** Glow's copy, read back for the caller's edge sampling. */
+struct AmbientRead {
+    bool copied = false;
+    std::vector<uint32_t> pixels;
+    int width = 0;
+    int height = 0;
+};
+
+/**
  * Composes a window's picture: the video placed by the scale mode, its effects, and the interface over it as an overlay (sRGB,
  * premultiplied, SDR white at PL_COLOR_SDR_WHITE = 203 nits in an HDR target, as BT.2408 places it). Owned by one thread.
  */
@@ -411,7 +511,8 @@ public:
     Compositor(pl_log log, pl_gpu gpu) : gpu(gpu), renderer(pl_renderer_create(log, gpu)), dispatch(pl_dispatch_create(log, gpu)) {}
 
     ~Compositor() {
-        for (pl_tex* texture : {&overlay, &mid, &posed}) pl_tex_destroy(gpu, texture);
+        for (pl_tex* texture : {&overlay, &mid, &posed, &ambientCopy, &ambientRead, &ambientField, &ambientSpare, &ambientBlurred, &ambientLayer})
+            pl_tex_destroy(gpu, texture);
         for (pl_tex& texture : frameTextures) pl_tex_destroy(gpu, &texture);
         if (dispatch != nullptr) pl_dispatch_destroy(&dispatch);
         if (renderer != nullptr) pl_renderer_destroy(&renderer);
@@ -445,30 +546,47 @@ public:
     }
 
     /**
-     * Draws [image] (null: none yet, black) into [output] with the scale mode, [effect] and the overlay. [image]'s crop is changed
-     * to the part shown.
+     * Draws [image] (null: none yet, black) into [output] with the scale mode, [effect], Ambient mode's fill in the bars ([ambient];
+     * a new copy of the picture when [copyNow], Glow's read back into [read]) and the interface over all of it. [image]'s crop is
+     * changed to the part shown.
      */
-    bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode) {
+    bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode, const DelosHdrAmbient& ambient,
+                 bool copyNow, AmbientRead& read) {
         pl_overlay_part part{};
-        pl_overlay layer{};
+        pl_overlay_part ambientParts[2]{};
+        pl_overlay layers[2]{};
+        int layerCount = 0;
         pl_frame target = output;
         const float width = static_cast<float>(output.planes[0].texture->params.w);
         const float height = static_cast<float>(output.planes[0].texture->params.h);
+        // The fill follows the picture's place: not while the exit zooms the picture or the launch arrival poses it
+        const bool placed = effect.zoom == 1.0f && effect.pose[0] == 1.0f && effect.pose[1] == 1.0f && effect.pose[2] == 0.0f &&
+            effect.pose[3] == 0.0f;
+        if (image != nullptr && ambient.enabled > 0.5f && placed && makeAmbient(*image, ambient, copyNow, read)) {
+            const float layerWidth = static_cast<float>(ambientLayer->params.w);
+            const float layerHeight = static_cast<float>(ambientLayer->params.h);
+            int parts = 0;
+            for (int i = 0; i < std::min(static_cast<int>(ambient.barCount), 2); ++i) {
+                const float* bar = &ambient.bars[4 * i];
+                if (bar[2] <= 0 || bar[3] <= 0) continue;
+                // The layer's [crop] lies under the whole window (AmbientRenderer.draw's composite)
+                ambientParts[parts].src = {(ambient.crop[0] + bar[0] / width * ambient.crop[2]) * layerWidth,
+                    (ambient.crop[1] + bar[1] / height * ambient.crop[3]) * layerHeight,
+                    (ambient.crop[0] + (bar[0] + bar[2]) / width * ambient.crop[2]) * layerWidth,
+                    (ambient.crop[1] + (bar[1] + bar[3]) / height * ambient.crop[3]) * layerHeight};
+                ambientParts[parts].dst = {bar[0], bar[1], bar[0] + bar[2], bar[1] + bar[3]};
+                ++parts;
+            }
+            if (parts > 0) layers[layerCount++] = sdrLayer(ambientLayer, ambientParts, parts);
+        }
         if (overlay != nullptr) {
             part.src = {0, 0, static_cast<float>(overlay->params.w), static_cast<float>(overlay->params.h)};
             part.dst = {0, 0, width, height};
-            layer.tex = overlay;
-            layer.mode = PL_OVERLAY_NORMAL;
-            layer.coords = PL_OVERLAY_COORDS_DST_FRAME;
-            layer.repr = pl_color_repr_rgb;
-            layer.repr.alpha = PL_ALPHA_PREMULTIPLIED;
-            layer.color = pl_color_space_srgb;
-            // The interface's white is SDR reference white, 203 nits (ITU-R BT.2408) in an HDR picture
-            layer.color.hdr.max_luma = PL_COLOR_SDR_WHITE;
-            layer.parts = &part;
-            layer.num_parts = 1;
-            target.overlays = &layer;
-            target.num_overlays = 1;
+            layers[layerCount++] = sdrLayer(overlay, &part, 1);
+        }
+        if (layerCount > 0) {
+            target.overlays = layers;
+            target.num_overlays = layerCount;
         }
         if (image == nullptr) return pl_render_image(renderer, nullptr, &target, &pl_render_fast_params);
         pl_rect2df area = target.crop;
@@ -514,6 +632,17 @@ private:
     pl_tex overlay = nullptr;
     pl_tex mid = nullptr;
     pl_tex posed = nullptr;
+    // Ambient mode: Blur's copy, Glow's readable copy and light field, and the layer's blur and composite
+    pl_tex ambientCopy = nullptr;
+    pl_tex ambientRead = nullptr;
+    pl_tex ambientField = nullptr;
+    pl_tex ambientSpare = nullptr;
+    pl_tex ambientBlurred = nullptr;
+    pl_tex ambientLayer = nullptr;
+    bool ambientCopied = false;
+    bool ambientCopiedGlow = false;
+    int ambientCopiedWidth = 0;
+    int ambientCopiedHeight = 0;
 
     bool texture(pl_tex& tex, int width, int height) {
         pl_fmt format = pl_find_named_fmt(gpu, "rgba16f");
@@ -525,6 +654,158 @@ private:
         params.renderable = true;
         params.sampleable = true;
         return pl_tex_recreate(gpu, &tex, &params);
+    }
+
+    /** An 8-bit texture to render into and read back (Glow's copy, as Android's PixelCopy bitmap). */
+    bool readable(pl_tex& tex, int width, int height) {
+        pl_fmt format = pl_find_named_fmt(gpu, "rgba8");
+        if (format == nullptr) return false;
+        pl_tex_params params{};
+        params.w = std::max(width, 1);
+        params.h = std::max(height, 1);
+        params.format = format;
+        params.renderable = true;
+        params.host_readable = true;
+        return pl_tex_recreate(gpu, &tex, &params);
+    }
+
+    /** An SDR overlay of [texture] (sRGB, premultiplied, white at 203 nits as BT.2408 places it in an HDR picture). */
+    static pl_overlay sdrLayer(pl_tex texture, const pl_overlay_part* parts, int count) {
+        pl_overlay layer{};
+        layer.tex = texture;
+        layer.mode = PL_OVERLAY_NORMAL;
+        layer.coords = PL_OVERLAY_COORDS_DST_FRAME;
+        layer.repr = pl_color_repr_rgb;
+        layer.repr.alpha = PL_ALPHA_PREMULTIPLIED;
+        layer.color = pl_color_space_srgb;
+        // The interface's white is SDR reference white, 203 nits (ITU-R BT.2408) in an HDR picture
+        layer.color.hdr.max_luma = PL_COLOR_SDR_WHITE;
+        layer.parts = parts;
+        layer.num_parts = count;
+        return layer;
+    }
+
+    /** Runs [body] over the whole of [target], with [source] as `src` (none when null) and [variables]. */
+    bool runShader(const char* description, const char* header, const char* body, pl_tex source, pl_tex target,
+                   const pl_shader_var* variables, int count) {
+        pl_shader_desc descriptor{};
+        descriptor.desc.name = "src";
+        descriptor.desc.type = PL_DESC_SAMPLED_TEX;
+        descriptor.binding.object = source;
+        descriptor.binding.sample_mode = PL_TEX_SAMPLE_LINEAR;
+        descriptor.binding.address_mode = PL_TEX_ADDRESS_CLAMP;
+        pl_custom_shader custom{};
+        custom.description = description;
+        custom.header = header;
+        custom.body = body;
+        custom.input = PL_SHADER_SIG_NONE;
+        custom.output = PL_SHADER_SIG_COLOR;
+        custom.descriptors = source != nullptr ? &descriptor : nullptr;
+        custom.num_descriptors = source != nullptr ? 1 : 0;
+        custom.variables = variables;
+        custom.num_variables = count;
+        pl_shader shader = pl_dispatch_begin(dispatch);
+        if (!pl_shader_custom(shader, &custom)) {
+            pl_dispatch_abort(dispatch, &shader);
+            return false;
+        }
+        pl_dispatch_params params{};
+        params.shader = &shader;
+        params.target = target;
+        return pl_dispatch_finish(dispatch, &params);
+    }
+
+    /**
+     * Ambient mode's layer from [image] (Android's AmbientRenderer.copy, onCopy and draw): the picture copied tone-mapped to SDR when
+     * [copyNow] (or the copy no longer fits), Glow's read back into [read]; then Blur's copy or Glow's light field blurred, with the
+     * colour lift and the opacity, in [ambientLayer]. False when there is nothing to draw yet.
+     */
+    bool makeAmbient(const pl_frame& image, const DelosHdrAmbient& ambient, bool copyNow, AmbientRead& read) {
+        const bool glow = ambient.style > 0.5f;
+        const int copyWidth = std::max(1, static_cast<int>(std::lround(ambient.copySize[0])));
+        const int copyHeight = std::max(1, static_cast<int>(std::lround(ambient.copySize[1])));
+        const bool stale = !ambientCopied || ambientCopiedGlow != glow || ambientCopiedWidth != copyWidth ||
+            ambientCopiedHeight != copyHeight;
+        if (copyNow || stale) {
+            ambientCopied = false;
+            pl_tex& into = glow ? ambientRead : ambientCopy;
+            if (!(glow ? readable(into, copyWidth, copyHeight) : texture(into, copyWidth, copyHeight))) return false;
+            pl_frame copy = textureFrame(into, pl_color_space_srgb);
+            if (!pl_render_image(renderer, &image, &copy, &pl_render_default_params)) return false;
+            if (glow) {
+                std::vector<uint8_t> bytes(static_cast<size_t>(copyWidth) * copyHeight * 4);
+                pl_tex_transfer_params transfer{};
+                transfer.tex = ambientRead;
+                transfer.ptr = bytes.data();
+                if (!pl_tex_download(gpu, &transfer)) return false;
+                // R, G, B, A in memory; the edge sampling reads 0xAARRGGBB
+                read.pixels.resize(static_cast<size_t>(copyWidth) * copyHeight);
+                for (size_t i = 0; i < read.pixels.size(); ++i) {
+                    read.pixels[i] = 0xFF000000u | static_cast<uint32_t>(bytes[4 * i]) << 16 | static_cast<uint32_t>(bytes[4 * i + 1]) << 8 |
+                        bytes[4 * i + 2];
+                }
+                read.width = copyWidth;
+                read.height = copyHeight;
+                read.copied = true;
+            }
+            ambientCopied = true;
+            ambientCopiedGlow = glow;
+            ambientCopiedWidth = copyWidth;
+            ambientCopiedHeight = copyHeight;
+        }
+        pl_tex source = ambientCopy;
+        if (glow) {
+            const int fieldWidth = std::max(1, static_cast<int>(std::lround(ambient.fieldSize[0])));
+            const int fieldHeight = std::max(1, static_cast<int>(std::lround(ambient.fieldSize[1])));
+            if (!texture(ambientField, fieldWidth, fieldHeight)) return false;
+            const float targetSize[2] = {static_cast<float>(fieldWidth), static_cast<float>(fieldHeight)};
+            const int sliceCount = std::clamp(static_cast<int>(ambient.count), 1, 64);
+            pl_var sliceData = pl_var_vec4("sliceData");
+            sliceData.dim_a = 160;
+            const pl_shader_var variables[] = {
+                {pl_var_vec2("targetSize"), targetSize, true},
+                {pl_var_vec2("screenSize"), ambient.size, true},
+                {pl_var_vec4("picture"), ambient.viewport, true},
+                {pl_var_float("topAndBottom"), &ambient.topAndBottom, true},
+                {pl_var_int("sliceCount"), &sliceCount, true},
+                {pl_var_float("glowTime"), &ambient.time, true},
+                {pl_var_float("lightMargin"), &ambient.margin, true},
+                {pl_var_vec2("barSizes"), ambient.barSizes, true},
+                {pl_var_vec2("edgeSeeds"), ambient.seeds, true},
+                {sliceData, ambient.slices, true},
+            };
+            if (!runShader("DELOS Ambient glow", kAmbientGlowHeader, kAmbientGlowShader, nullptr, ambientField, variables,
+                           static_cast<int>(std::size(variables)))) return false;
+            source = ambientField;
+        } else if (!ambientCopied || ambientCopiedGlow) {
+            return false;
+        }
+        const int layerWidth = source->params.w;
+        const int layerHeight = source->params.h;
+        if (!texture(ambientSpare, layerWidth, layerHeight) || !texture(ambientBlurred, layerWidth, layerHeight) ||
+            !texture(ambientLayer, layerWidth, layerHeight)) return false;
+        const float layerSize[2] = {static_cast<float>(layerWidth), static_cast<float>(layerHeight)};
+        const float sigma = ambient.sigma;
+        const int radius = static_cast<int>(ambient.radius);
+        // Two directions: across through the spare, then down into the blurred layer
+        for (int pass = 0; pass < 2; ++pass) {
+            const float step[2] = {pass == 0 ? 1.0f / layerSize[0] : 0.0f, pass == 0 ? 0.0f : 1.0f / layerSize[1]};
+            const pl_shader_var variables[] = {
+                {pl_var_vec2("targetSize"), layerSize, true},
+                {pl_var_vec2("stepUv"), step, true},
+                {pl_var_float("sigma"), &sigma, true},
+                {pl_var_int("radius"), &radius, true},
+            };
+            if (!runShader("DELOS Ambient blur", nullptr, kAmbientBlurShader, pass == 0 ? source : ambientSpare,
+                           pass == 0 ? ambientSpare : ambientBlurred, variables, static_cast<int>(std::size(variables)))) return false;
+        }
+        const pl_shader_var variables[] = {
+            {pl_var_vec2("targetSize"), layerSize, true},
+            {pl_var_float("saturation"), &ambient.saturation, true},
+            {pl_var_float("opacity"), &ambient.opacity, true},
+        };
+        return runShader("DELOS Ambient composite", nullptr, kAmbientCompositeShader, ambientBlurred, ambientLayer, variables,
+                         static_cast<int>(std::size(variables)));
     }
 
     /**
@@ -690,6 +971,9 @@ public:
         for (auto& counter : counters) counter.store(0);
         samples.clear();
         effect = kIdentityEffect;
+        ambient = DelosHdrAmbient{};
+        ambientDirty = true;
+        glowPixels.clear();
         this->scaleMode = scaleMode;
         this->fps = std::max(fps, 1);
         thread = std::thread(&Presenter::run, this);
@@ -772,6 +1056,27 @@ public:
         changed.notify_all();
     }
 
+    void setAmbient(const DelosHdrAmbient* value) {
+        const DelosHdrAmbient next = value != nullptr ? *value : DelosHdrAmbient{};
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (std::memcmp(&next, &ambient, sizeof(next)) == 0) return;
+            ambient = next;
+            ambientDirty = true;
+            redraw = true;
+        }
+        changed.notify_all();
+    }
+
+    uint64_t ambientCopy(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (glowSerial <= after || glowPixels.empty() || static_cast<size_t>(capacity) < glowPixels.size()) return 0;
+        std::copy(glowPixels.begin(), glowPixels.end(), pixels);
+        *width = glowWidth;
+        *height = glowHeight;
+        return glowSerial;
+    }
+
     /** The window was shown, exposed or resized: its picture is drawn again. */
     void invalidate() {
         { std::lock_guard<std::mutex> lock(mutex); redraw = true; }
@@ -830,6 +1135,13 @@ private:
     AVFrame* pending = nullptr;
     uint64_t pendingAt = 0;
     DelosHdrEffect effect = kIdentityEffect;
+    DelosHdrAmbient ambient{};
+    bool ambientDirty = false;
+    // Glow's newest copy of the picture, read back for the caller, and its number
+    std::vector<uint32_t> glowPixels;
+    int glowWidth = 0;
+    int glowHeight = 0;
+    uint64_t glowSerial = 0;
     std::vector<uint8_t> overlayPixels;
     int overlayWidth = 0;
     int overlayHeight = 0;
@@ -906,6 +1218,10 @@ private:
         pl_color_transfer lastSwapchainTransfer = PL_COLOR_TRC_UNKNOWN;
         auto reportAt = Clock::now() + std::chrono::seconds(5);
         uint64_t reportedPresented = 0;
+        // Ambient mode: the state the loop draws with, and when the picture was last copied
+        DelosHdrAmbient ambientNow{};
+        AmbientRead read;
+        auto lastAmbientCopy = Clock::now() - std::chrono::seconds(1);
         for (;;) {
             {
                 std::lock_guard<std::mutex> lock(mutex);
@@ -942,6 +1258,10 @@ private:
                 again = redraw;
                 redraw = false;
                 now = effect;
+                if (ambientDirty) {
+                    ambientNow = ambient;
+                    ambientDirty = false;
+                }
                 takeOverlay = overlayDirty;
                 if (takeOverlay) {
                     overlay.swap(overlayPixels);
@@ -997,7 +1317,20 @@ private:
                 lastSwapchainTransfer = swapchainFrame.color_space.transfer;
                 logLine("swapchain colour: transfer=%s", transferName(lastSwapchainTransfer));
             }
-            if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode)) logLine("drawing the window failed");
+            // A new frame is copied for Ambient mode at most every DELOS_HDR_AMBIENT_INTERVAL_MS (Android's pace)
+            const bool copyNow = mapped && arrived != nullptr && ambientNow.enabled > 0.5f &&
+                Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
+            read.copied = false;
+            if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode, ambientNow, copyNow, read))
+                logLine("drawing the window failed");
+            if (copyNow) lastAmbientCopy = Clock::now();
+            if (read.copied) {
+                std::lock_guard<std::mutex> lock(mutex);
+                glowPixels.swap(read.pixels);
+                glowWidth = read.width;
+                glowHeight = read.height;
+                ++glowSerial;
+            }
             const bool submitted = pl_swapchain_submit_frame(swapchain);
             // pl_unmap_avframe clears the frame: its colour is read first
             const bool pq = mapped && image.color.transfer == PL_COLOR_TRC_PQ;
@@ -1264,6 +1597,10 @@ const DelosHdrApi api = {
     [](int64_t* samples, int capacity) { return presenter.drainSamples(samples, capacity); },
     [](uint16_t** pixels, int* width, int* height) { return presenter.capture(pixels, width, height); },
     [](uint16_t* pixels) { std::free(pixels); },
+    [](const DelosHdrAmbient* ambient) { presenter.setAmbient(ambient); },
+    [](uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
+        return presenter.ambientCopy(after, pixels, capacity, width, height);
+    },
 };
 
 std::string deviceName(pl_vk_inst instance, VkPhysicalDevice device) {
@@ -1285,6 +1622,8 @@ bool renderAndRead(pl_gpu gpu, int width, int height, const pl_color_space& colo
     params.format = format;
     params.renderable = true;
     params.host_readable = true;
+    // A target larger than the picture has bars, which the renderer clears as the swapchain's are
+    params.blit_dst = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
     pl_tex texture = pl_tex_create(gpu, &params);
     if (texture == nullptr) return false;
     pl_frame output = textureFrame(texture, colour);
@@ -1350,13 +1689,15 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const int width = static_cast<int>(image.crop.x1 - image.crop.x0);
             const int height = static_cast<int>(image.crop.y1 - image.crop.y0);
             const pl_rect2df full = image.crop;
+            const DelosHdrAmbient off{};
+            AmbientRead read;
             const auto plain = [&](const pl_color_space& colour, std::vector<uint16_t>& pixels, const DelosHdrEffect& effect) {
                 return renderAndRead(gpu, width, height, colour, pixels, [&](const pl_frame& output) {
                     image.crop = full;
-                    return compositor->compose(&image, output, effect, 0);
+                    return compositor->compose(&image, output, effect, 0, off, false, read);
                 });
             };
-            std::vector<uint16_t> hdr, sdr, blurred, interface, shot;
+            std::vector<uint16_t> hdr, sdr, blurred, interface, shot, ambientPixels;
             // 1. The PQ code values come through an HDR10 target unchanged; an SDR target keeps the bright patch brighter
             const bool hdrDrawn = plain(pl_color_space_hdr10, hdr, kIdentityEffect);
             const bool sdrDrawn = plain(pl_color_space_srgb, sdr, kIdentityEffect);
@@ -1377,8 +1718,58 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             int shotHeight = 0;
             image.crop = full;
             const bool shotTaken = compositor->capturePq(image, shot, shotWidth, shotHeight);
+            // 5. Ambient mode (Blur at full opacity): a window twice the picture's height has bars above and below it, filled with the
+            //    picture tone-mapped to SDR (SDR white at most) and blurred; the picture between them is untouched
+            DelosHdrAmbient ambient{};
+            ambient.enabled = 1;
+            ambient.copySize[0] = static_cast<float>(std::max(1, width / 12));
+            ambient.copySize[1] = static_cast<float>(std::max(1, height / 12));
+            ambient.sigma = 1.5f;
+            ambient.radius = 5;
+            ambient.crop[2] = 1;
+            ambient.crop[3] = 1;
+            ambient.saturation = 1;
+            ambient.opacity = 1;
+            ambient.barCount = 2;
+            const float bars[8] = {0, 0, static_cast<float>(width), height / 2.0f, 0, 1.5f * height, static_cast<float>(width), height / 2.0f};
+            std::copy(std::begin(bars), std::end(bars), ambient.bars);
+            const bool ambientDrawn = renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, ambientPixels, [&](const pl_frame& output) {
+                image.crop = full;
+                return compositor->compose(&image, output, kIdentityEffect, 0, ambient, true, read);
+            });
+            // 6. Glow: every slice of the top edge lit green lights the top bar beside the picture; the bottom edge has no light,
+            //    so its bar stays black; the copy for the edge sampling comes back at its size
+            DelosHdrAmbient glow = ambient;
+            glow.style = 1;
+            glow.copySize[0] = 256;
+            glow.copySize[1] = std::round(256.0f * height / width);
+            glow.fieldSize[0] = std::ceil(width / 4.0f);
+            glow.fieldSize[1] = std::ceil(2.0f * height / 4.0f);
+            glow.sigma = 1.0f;
+            glow.radius = 3;
+            glow.size[0] = static_cast<float>(width);
+            glow.size[1] = 2.0f * height;
+            const float viewport[4] = {0, height / 2.0f, static_cast<float>(width), static_cast<float>(height)};
+            std::copy(std::begin(viewport), std::end(viewport), glow.viewport);
+            glow.topAndBottom = 1;
+            glow.count = 64;
+            glow.margin = 20;
+            glow.barSizes[0] = height / 2.0f;
+            glow.barSizes[1] = height / 2.0f;
+            glow.seeds[0] = 1.3f;
+            glow.seeds[1] = 4.7f;
+            for (int i = 0; i < 64; ++i) {
+                glow.slices[4 * i + 1] = 1.0f;
+                glow.slices[4 * i + 3] = 0.8f;
+            }
+            std::vector<uint16_t> glowPixels;
+            AmbientRead glowRead;
+            const bool glowDrawn = renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, glowPixels, [&](const pl_frame& output) {
+                image.crop = full;
+                return compositor->compose(&image, output, kIdentityEffect, 0, glow, true, glowRead);
+            });
             const int y = height / 2;
-            char text[768];
+            char text[1024];
             const auto hl = hdrDrawn ? pixelAt(hdr, width, width / 4, y) : std::array<float, 3>{};
             const auto hr = hdrDrawn ? pixelAt(hdr, width, 3 * width / 4, y) : std::array<float, 3>{};
             const auto sl = sdrDrawn ? pixelAt(sdr, width, width / 4, y) : std::array<float, 3>{};
@@ -1387,17 +1778,29 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const auto ui = overlaid ? pixelAt(interface, width, 7 * width / 8, y) : std::array<float, 3>{};
             const auto under = overlaid ? pixelAt(interface, width, 5 * width / 8, y) : std::array<float, 3>{};
             const auto sh = shotTaken ? pixelAt(shot, shotWidth, 3 * shotWidth / 4, shotHeight / 2) : std::array<float, 3>{};
+            const auto barTop = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, height / 4) : std::array<float, 3>{};
+            const auto barBottom = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, 7 * height / 4) : std::array<float, 3>{};
+            const auto between = ambientDrawn ? pixelAt(ambientPixels, width, width / 4, height) : std::array<float, 3>{};
+            const auto lit = glowDrawn ? pixelAt(glowPixels, width, width / 2, height / 2 - 3) : std::array<float, 3>{};
+            const auto dark = glowDrawn ? pixelAt(glowPixels, width, width / 2, 3 * height / 2 + 3) : std::array<float, 3>{};
             std::snprintf(text, sizeof(text),
                 "device=%s format=%s dmabuf=%s stream=%s peak=%.0f hdr10=%.3f|%.3f srgb=%.3f|%.3f blurred=%.3f interfaceWhite=%.4f "
-                "besideInterface=%.3f capture=%dx%d:%.3f",
+                "besideInterface=%.3f capture=%dx%d:%.3f ambientBars=%.3f|%.3f ambientPicture=%.3f glowLit=%.3f,%.3f,%.3f glowDark=%.3f "
+                "glowCopy=%dx%d",
                 deviceName(instance, vulkan->phys_device).c_str(), av_get_pix_fmt_name(static_cast<AVPixelFormat>(frame->format)),
                 (gpu->import_caps.tex & PL_HANDLE_DMA_BUF) != 0 ? "yes" : "no", transferName(image.color.transfer),
-                image.color.hdr.max_luma, hl[1], hr[1], sl[1], sr[1], bl[1], ui[1], under[1], shotWidth, shotHeight, sh[1]);
+                image.color.hdr.max_luma, hl[1], hr[1], sl[1], sr[1], bl[1], ui[1], under[1], shotWidth, shotHeight, sh[1], barTop[1],
+                barBottom[1], between[1], lit[0], lit[1], lit[2], dark[1], glowRead.width, glowRead.height);
             line = text;
-            const bool ok = hdrDrawn && sdrDrawn && blurDrawn && overlaid && shotTaken &&
+            const bool ok = hdrDrawn && sdrDrawn && blurDrawn && overlaid && shotTaken && ambientDrawn && glowDrawn &&
                 near(hl, kSmokeGreyPq) && near(hr, kSmokeBrightPq) && sr[1] > sl[1] && sl[1] > 0.1f &&
                 near(bl, kSmokeGreyPq) && near(ui, kSmokeSdrWhitePq, 0.01f) && near(under, kSmokeBrightPq) &&
-                shotWidth == width && shotHeight == height && near(sh, kSmokeBrightPq);
+                shotWidth == width && shotHeight == height && near(sh, kSmokeBrightPq) &&
+                barTop[1] > 0.1f && barTop[1] < kSmokeSdrWhitePq + 0.01f && std::fabs(barBottom[1] - barTop[1]) < 0.05f &&
+                near(between, kSmokeGreyPq) &&
+                lit[1] > 0.2f && lit[1] > lit[0] + 0.1f && lit[1] > lit[2] + 0.1f && dark[1] < 0.05f &&
+                glowRead.copied && glowRead.width == 256 && glowRead.height == static_cast<int>(glow.copySize[1]) &&
+                glowRead.pixels.size() == static_cast<size_t>(glowRead.width) * glowRead.height;
             result = ok ? 1 : -1;
             pl_unmap_avframe(gpu, &image);
         }

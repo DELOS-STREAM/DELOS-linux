@@ -28,7 +28,6 @@ import org.jetbrains.skia.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.ceil
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -60,9 +59,6 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
     private var copiedStyle: AmbientSettings.Style? = null
     private var copiedFrame = Long.MIN_VALUE
     private var lastCopy = 0L
-    private var lastHash = 0
-    private var copyWidth = 0
-    private var copyHeight = 0
     private var bitmap: Bitmap? = null
     private var pixels = IntArray(0)
 
@@ -77,10 +73,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
     private var layer: Image? = null
     private var layerKey: LayerKey? = null
 
-    private var glow: AmbientGlow? = null
-    private var lastStep = 0L
-    private var lastFrame = 0L
-    private var time = 0f
+    private val glowFrames = AmbientGlowFrames()
     private val colours = FloatArray(4 * 2 * MAXIMUM_SLICES)
     private val flares = FloatArray(2 * MAXIMUM_SLICES)
 
@@ -107,7 +100,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         if (settings.style != style) {
             style = settings.style
             copiedStyle = null
-            glow = null
+            glowFrames.reset()
             closeLayer()
         }
         try {
@@ -149,16 +142,8 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         val h = size[1]
         when (style) {
             AmbientSettings.Style.BLUR -> copy = surface.makeImageSnapshot()
-            AmbientSettings.Style.GLOW -> {
-                if (!readPixels(surface, w, h)) return
-                val hash = pixels.contentHashCode()
-                if (copiedStyle == style && hash == lastHash && w == copyWidth && h == copyHeight) return
-                lastHash = hash
-                stepGlow(bars, w, h, now)
-            }
+            AmbientSettings.Style.GLOW -> if (!readPixels(surface, w, h) || !glowFrames.copied(pixels, w, h, bars.topAndBottom, now)) return
         }
-        copyWidth = w
-        copyHeight = h
         copiedStyle = style
         layerKey = null
     }
@@ -179,23 +164,6 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         return true
     }
 
-    /** Glow, steps 1–5 for a new frame: the bands' colours into [AmbientGlow]; its own time moves with the frames. */
-    private fun stepGlow(bars: AmbientBars, w: Int, h: Int, now: Long) {
-        val slices = AmbientGlow.slices(bars.topAndBottom)
-        var glow = glow
-        if (glow == null || glow.slices != slices) {
-            glow = AmbientGlow(slices)
-            this.glow = glow
-            lastStep = 0
-            lastFrame = 0
-        }
-        if (lastFrame != 0L) time += min(AmbientGlow.MAXIMUM_STEP, (now - lastFrame) / 1000f)
-        lastFrame = now
-        glow.step(AmbientGeometry.bandProfiles(pixels, w, h, slices, bars.topAndBottom),
-            if (lastStep == 0L) 0f else (now - lastStep) / 1000f)
-        lastStep = now
-    }
-
     private fun blurCrop(settings: AmbientSettings, width: Float, height: Float, picture: AmbientRect): AmbientRect =
         AmbientGeometry.blurCrop(picture.width, picture.height, width, height,
             AmbientGlow.margin(settings.blur, AmbientGeometry.scale(width, height)))
@@ -210,7 +178,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
                 layer = blurred(source, settings.blur * scale / AmbientGeometry.BLUR_DIVISOR)
             }
             AmbientSettings.Style.GLOW -> {
-                val glow = glow ?: return
+                val glow = glowFrames.glow ?: return
                 val fw = ceil(width / AmbientGeometry.GLOW_DIVISOR).toInt()
                 val fh = ceil(height / AmbientGeometry.GLOW_DIVISOR).toInt()
                 val field = fieldTarget.surface(fw, fh, context)
@@ -256,7 +224,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
             builder.uniform("viewport", picture.x, picture.y, picture.width, picture.height)
             builder.uniform("topAndBottom", if (bars.topAndBottom) 1f else 0f)
             builder.uniform("count", glow.slices)
-            builder.uniform("time", time)
+            builder.uniform("time", glowFrames.time)
             builder.uniform("margin", margin)
             builder.uniform("bars", bars.first, bars.second)
             builder.uniform("seeds", AmbientGlow.SEED_FIRST, AmbientGlow.SEED_SECOND)
@@ -321,7 +289,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         bitmap = null
         copiedStyle = null
         copiedFrame = Long.MIN_VALUE
-        glow = null
+        glowFrames.reset()
         context = null
     }
 

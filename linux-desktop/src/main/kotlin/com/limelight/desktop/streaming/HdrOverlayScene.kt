@@ -54,6 +54,7 @@ internal class HdrOverlayScene(
     private val effect = FloatArray(7)
     private val sent = FloatArray(7) { Float.NaN }
     private val source = java.awt.Canvas()
+    private val ambient = HdrAmbient()
 
     init {
         window.scene = this
@@ -69,7 +70,7 @@ internal class HdrOverlayScene(
         NativeHdrPresentation.setOverlay(0L, 0, 0, 0, false)
     }
 
-    /** One turn of the UI thread's clock: the window's pointer mode, the video's effect, then the interface when it changed. */
+    /** One turn of the UI thread's clock: the window's pointer mode, the video's effect and Ambient mode, then the interface when it changed. */
     private fun tick() {
         val drawable = window.drawableSize() ?: return
         if (drawable != size || scene == null) build(drawable)
@@ -77,6 +78,7 @@ internal class HdrOverlayScene(
         window.pointer(captured = input.captured && input.mouseToHost,
             cursorVisible = !input.captured && (input.localCursorVisible || !input.mouseToHost))
         pushEffect(drawable)
+        pushAmbient(drawable)
         val current = scene ?: return
         if (!current.hasInvalidations()) return
         current.render(System.nanoTime()).use { image ->
@@ -122,6 +124,15 @@ internal class HdrOverlayScene(
         if (effect.contentEquals(sent)) return
         effect.copyInto(sent)
         NativeHdrPresentation.setEffect(effect[0], effect[1], effect[2], effect[3], effect[4], effect[5], effect[6])
+    }
+
+    /** Ambient mode in the bars of the picture as the window places it (the presenter's `place`, VideoPointerMapper.area). */
+    private fun pushAmbient(drawable: IntSize) {
+        val picture = window.pictureSize()
+        val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
+        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
+        ambient.update(stream.ambient, drawable.width.toFloat(), drawable.height.toFloat(),
+            area?.let { com.limelight.binding.video.AmbientRect(it.left, it.top, it.width, it.height) })
     }
 
     // The window's pointer, in the scene's pixels (UI thread)
