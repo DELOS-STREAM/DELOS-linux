@@ -33,6 +33,12 @@ struct LinuxAudioRenderer::Impl {
     std::atomic_bool started{false};
     std::atomic<std::uint64_t> underruns{0};
     std::atomic<std::uint64_t> deviceMoves{0};
+    // LinuxAudioRenderer::Stats: what playback did, and the loudest sample since the last takeStats
+    std::atomic<std::uint64_t> packets{0};
+    std::atomic<std::uint64_t> decodeFailures{0};
+    std::atomic<std::uint64_t> framesWritten{0};
+    std::atomic<std::uint64_t> framesDropped{0};
+    std::atomic<int> peak{0};
 };
 
 namespace {
@@ -265,9 +271,18 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
         (length > 0 && packet == nullptr) || length > 65536) return;
     std::lock_guard<std::mutex> guard(impl->submitMutex);
     if (!impl->started || impl->streamFailed) return;
+    impl->packets.fetch_add(1, std::memory_order_relaxed);
     auto& pcm = impl->pcm;
     int frames = 0;
-    if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames) || frames == 0) return;
+    if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames)) {
+        impl->decodeFailures.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    if (frames == 0) return;
+    int loudest = 0;
+    for (const std::int16_t sample : pcm) loudest = std::max(loudest, std::abs(static_cast<int>(sample)));
+    if (loudest > impl->peak.load(std::memory_order_relaxed)) impl->peak.store(loudest, std::memory_order_relaxed);
+    bool written = false;
     pa_threaded_mainloop_lock(impl->mainloop);
     if (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
         const size_t bytes = pcm.size() * sizeof(std::int16_t);
@@ -279,10 +294,24 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
                 !negativeLatency && queuedUsec > kMaximumBufferUsec) {
             if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
         } else if (writable != static_cast<size_t>(-1) && writable >= bytes) {
-            pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE);
+            written = pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
         }
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
+    (written ? impl->framesWritten : impl->framesDropped).fetch_add(static_cast<std::uint64_t>(frames), std::memory_order_relaxed);
+}
+
+LinuxAudioRenderer::Stats LinuxAudioRenderer::takeStats() {
+    Stats stats;
+    if (impl == nullptr) return stats;
+    stats.sampleRate = impl->sampleRate;
+    stats.channels = impl->channels;
+    stats.packets = impl->packets.load(std::memory_order_relaxed);
+    stats.decodeFailures = impl->decodeFailures.load(std::memory_order_relaxed);
+    stats.framesWritten = impl->framesWritten.load(std::memory_order_relaxed);
+    stats.framesDropped = impl->framesDropped.load(std::memory_order_relaxed);
+    stats.peak = impl->peak.exchange(0, std::memory_order_relaxed);
+    return stats;
 }
 
 std::string LinuxAudioRenderer::backendName() const {

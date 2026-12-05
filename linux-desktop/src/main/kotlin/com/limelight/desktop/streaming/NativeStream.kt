@@ -664,6 +664,8 @@ internal class NativeStream(
     private val abCpu = ProcessCpu(ProcessHandle.current().pid())
     @Volatile private var abStartedNanos = 0L
     @Volatile private var abDrops = 0L
+    /** The audio line next to each A/B sample: the format, packets, samples written and the peak (a silent PC shows as peak 0). */
+    private val audioLog = AudioLog()
 
     private fun recordAb(window: StatsWindow.Window, latency: com.limelight.binding.video.StageSummary?,
                          draw: com.limelight.binding.video.StageSummary?, onePercentLow: Float,
@@ -695,6 +697,7 @@ internal class NativeStream(
             values["rttVarMs"] = rttVarianceMs.toDouble()
         }
         val sample = abWindows.add(values) ?: return
+        liveConnection?.audioStats()?.let { DiagLog.i("Stream", audioLog.line(it)) }
         val cpu = abCpu.sample()
         val full = if (cpu != null) sample + ("cpuPct" to cpu) else sample
         abSummary.add(full)

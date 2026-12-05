@@ -14,6 +14,8 @@ class PadMenuButtonsTest {
     private var now = 0L
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private var menus = 0
+    /** The stream menu as StreamMenu.toggle leaves it. */
+    private var menuOpen = false
     private var taskViews = 0
     private val mouseToggles = mutableListOf<Int>()
     private val buttons = PadMenuButtons(
@@ -24,6 +26,7 @@ class PadMenuButtonsTest {
             { timers.remove(timer) }
         },
         openMenu = { menus++ },
+        toggleMenu = { menuOpen = !menuOpen },
         toggleMouseEmulation = { mouseToggles += it },
         taskView = { taskViews++ },
         changed = {},
@@ -39,34 +42,55 @@ class PadMenuButtonsTest {
 
     // The Steam Deck's back buttons: R4 PADDLE1, L4 PADDLE2, R5 PADDLE3, L5 PADDLE4
 
-    @Test fun deckR4OpensTheMenuOnPress() {
-        buttons.onPaddle(0, true, pad = 2)
-        assertEquals(1, menus)
-        buttons.onPaddle(0, false, pad = 2)
-        assertEquals(1, menus)
+    private fun paddle(index: Int, down: Boolean) = buttons.onPaddle(index, down, pad = 2, menuOpen = menuOpen)
+
+    @Test fun deckR4OpensTheMenuOnPressAndASecondPressClosesIt() {
+        paddle(0, true)
+        assertTrue(menuOpen)
+        paddle(0, false)
+        assertTrue(menuOpen)
+        // The open menu owns the pads, yet R4 is its own button: the second press closes it, as a Guide or shortcut press does
+        paddle(0, true)
+        assertFalse(menuOpen)
+        paddle(0, false)
+        assertFalse(menuOpen)
         assertFalse(buttons.guideDown)
+    }
+
+    @Test fun theOtherBackButtonsRestWhileTheMenuIsOpen() {
+        paddle(0, true)
+        paddle(0, false)
+        paddle(1, true)
+        paddle(2, true)
+        paddle(3, true)
+        assertFalse(buttons.guideDown)
+        assertEquals(emptyList(), mouseToggles)
+        assertEquals(0, taskViews)
+        assertTrue(menuOpen)
     }
 
     @Test fun deckL4IsGuideOnThePcWhileHeld() {
-        buttons.onPaddle(1, true, pad = 2)
+        paddle(1, true)
         assertTrue(buttons.guideDown)
         assertEquals(2, buttons.guidePad)
-        buttons.onPaddle(1, false, pad = 2)
+        paddle(1, false)
         assertFalse(buttons.guideDown)
         assertEquals(0, menus)
+        assertFalse(menuOpen)
     }
 
     @Test fun deckR5TogglesMouseEmulationOnPress() {
-        buttons.onPaddle(2, true, pad = 2)
-        buttons.onPaddle(2, false, pad = 2)
+        paddle(2, true)
+        paddle(2, false)
         assertEquals(listOf(2), mouseToggles)
     }
 
     @Test fun deckL5IsTaskView() {
-        buttons.onPaddle(3, true, pad = 2)
-        buttons.onPaddle(3, false, pad = 2)
+        paddle(3, true)
+        paddle(3, false)
         assertEquals(1, taskViews)
         assertEquals(0, menus)
+        assertFalse(menuOpen)
     }
 
     @Test fun selectIsNeverTaken() {
@@ -147,7 +171,7 @@ class PadMenuButtonsTest {
     }
 
     @Test fun aResetLetsGoOfGuide() {
-        buttons.onPaddle(1, true, pad = 2)
+        paddle(1, true)
         key(ShellKeys.KEYCODE_BUTTON_MODE, true)
         assertTrue(buttons.reset())
         assertFalse(buttons.guideDown)

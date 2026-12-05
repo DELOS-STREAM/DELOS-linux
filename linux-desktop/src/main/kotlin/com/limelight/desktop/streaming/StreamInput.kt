@@ -66,6 +66,10 @@ internal class StreamInput(
         clock = SystemClock::uptimeMillis,
         schedule = { delay, action -> Timer(delay) { action() }.apply { isRepeats = false; start() }.let { timer -> { timer.stop() } } },
         openMenu = ::openMenu,
+        toggleMenu = {
+            stream.menu?.toggle()
+            syncPad()
+        },
         toggleMouseEmulation = ::toggleMouseEmulation,
         taskView = { stream.sendKeys(TASK_VIEW_KEYS) },
         changed = ::syncPad,
@@ -128,8 +132,9 @@ internal class StreamInput(
         localCursorVisible = prefs.enableMouseLocalCursor
         captured = !prefs.absoluteMouseMode
         forwarding = true
-        // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only with the setting on
-        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadTouchpadAsMouse, prefs.deadzonePercentage, prefs.flipFaceButtons)
+        // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only as the settings allow
+        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadMotionOtherPads, prefs.gamepadTouchpadAsMouse,
+            prefs.deadzonePercentage, prefs.flipFaceButtons)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         touchScreen.applyMouseMode(StreamTouch.savedMouseMode(
             com.limelight.profiles.ProfilesManager.getInstance().getOverlayingSharedPreferences(stream).getString("mouse_mode_list", "0")))
@@ -292,8 +297,8 @@ internal class StreamInput(
 
     /** A Steam Deck back button ([index] 0..3) of the pad [deviceId] (PadInput): a press runs its shortcut ([PadMenuButtons.DECK_BACK_BUTTONS]). */
     fun onPaddle(deviceId: Int, index: Int, down: Boolean) {
-        if (blocked || stream.liveConnection == null || (down && stream.menu?.isOpen == true)) return
-        menuButtons.onPaddle(index, down, deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE)
+        if (blocked || stream.liveConnection == null) return
+        menuButtons.onPaddle(index, down, deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, stream.menu?.isOpen == true)
     }
 
     /**

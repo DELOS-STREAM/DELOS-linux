@@ -24,6 +24,22 @@ public:
     void submit(const unsigned char* packet, int length);
     std::string backendName() const;
 
+    /**
+     * What playback did so far, for the stream's diagnostic log: the packets handed to [submit], those Opus refused, the sample frames
+     * written to the sound server and those dropped (no room, or a backed-up queue flushed), and the loudest sample since the last
+     * call (0: silence).
+     */
+    struct Stats {
+        int sampleRate = 0;
+        int channels = 0;
+        std::uint64_t packets = 0;
+        std::uint64_t decodeFailures = 0;
+        std::uint64_t framesWritten = 0;
+        std::uint64_t framesDropped = 0;
+        int peak = 0;
+    };
+    Stats takeStats();
+
     /** Host-independent generated-sample exercise of the real Opus decoder. */
     static bool decoderSmoke(int& decodedFrames, int& concealedFrames, std::uint64_t& checksum);
 

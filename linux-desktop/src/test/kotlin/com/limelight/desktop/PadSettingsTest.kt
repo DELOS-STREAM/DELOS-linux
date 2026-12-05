@@ -3,7 +3,12 @@ package com.limelight.desktop
 
 import com.limelight.desktop.input.PadRumble
 import com.limelight.desktop.input.RightAltAsMeta
+import com.limelight.shell.platform.JsonSharedPreferences
+import com.limelight.utils.RumblePreferences
+import com.limelight.utils.RumblePresets
 import com.limelight.utils.RumbleTranslator
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,6 +24,24 @@ class PadSettingsTest {
         assertEquals(0x43 to 0x04, alt.map(0x43, true, 0x04))
         enabled = false
         assertEquals(0xA5 to 0x04, alt.map(0xA5, true, 0x04))
+    }
+
+    @Test fun aHostRumbleMovesTheDeckMotorsWithTheDefaultFeelAndEveryPreset() {
+        val prefs = JsonSharedPreferences(File(Files.createTempDirectory("rumble").toFile(), "profile.json"))
+        // As NativeStream reads them (PreferenceConfiguration: the translator's switch, its profile, the intensity)
+        fun firstMotors(): List<Int> {
+            val motors = Motors()
+            val profile = if (RumblePreferences.isEnabled(prefs)) RumblePreferences.readProfile(prefs) else RumbleTranslator.ORIGINAL
+            rumble(motors, profile, RumblePreferences.intensity(prefs)).rumble(0, 0x8000, 0x4000)
+            return motors.sent.first()
+        }
+        // A new profile: the original feel at the default intensity
+        assertEquals(listOf(0, 128 * 257, 64 * 257, 0, 0), firstMotors())
+        for (preset in RumblePresets.entries) {
+            RumblePreferences.applyPreset(prefs, preset)
+            val sent = firstMotors()
+            assertTrue(sent[1] > 0 && sent[2] > 0, "$preset: $sent")
+        }
     }
 
     private class Motors {

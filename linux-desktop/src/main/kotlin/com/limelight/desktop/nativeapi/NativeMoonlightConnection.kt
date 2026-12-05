@@ -161,6 +161,19 @@ class NativeMoonlightConnection(
         return VideoStats(values[0], values[1], values[2], values[3], values[4])
     }
 
+    /**
+     * The audio playback's numbers since the audio started, for the diagnostic log ([com.limelight.desktop.streaming.AudioLog]); the
+     * peak is the loudest sample since the last call. Null before the audio renderer exists.
+     */
+    data class AudioStats(
+        val sampleRate: Int, val channels: Int, val packets: Long, val decodeFailures: Long, val framesWritten: Long,
+        val framesDropped: Long, val queueDrops: Long, val peak: Int,
+    )
+
+    fun audioStats(): AudioStats? = nativeAudioStats()?.let {
+        AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt())
+    }
+
     /** Releases every key and mouse button still held by the native stream input bridge. */
     fun releaseForwardedInput() = nativeReleaseForwardedInput()
 
@@ -211,6 +224,7 @@ class NativeMoonlightConnection(
     private external fun nativeSendMouseMove(dx: Int, dy: Int)
     private external fun nativeSendMouseHScroll(amount: Int)
     private external fun nativeVideoStats(): LongArray?
+    private external fun nativeAudioStats(): LongArray?
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001

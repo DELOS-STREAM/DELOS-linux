@@ -4,11 +4,14 @@
 
 - **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
   Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
-- **Stream menu on the Steam Deck**: the back buttons are the controller shortcuts: R4 opens the stream menu, L4 is Guide,
-  R5 turns mouse emulation on or off and L5 is Task View. A swipe up from near the bottom of the touch screen opens the menu too.
+- **Stream menu on the Steam Deck**: the back buttons are the controller shortcuts: R4 opens the stream menu and closes it
+  again, L4 is Guide, R5 turns mouse emulation on or off and L5 is Task View. A swipe up from near the bottom of the touch
+  screen opens the menu too.
 - **Controller shortcuts like on Android**: double Start opens the stream menu, holding Start turns mouse emulation on or off,
   and Start+Select is Guide on a pad without a Guide button.
-- **Gyro aiming**: controllers with motion sensors send them to the PC, with the same Gyro smoothing as on Android.
+- **Gyro aiming**: PlayStation controllers send their motion sensors to the PC, with the same Gyro smoothing as on Android.
+  Other controllers, the Steam Deck too, stay Xbox controllers on the PC with Xbox buttons, sound and rumble; turn on
+  "Gyroscope on other gamepads" to use their gyro, and the PC then sees a PlayStation controller.
 - **PlayStation touchpad**: the touchpad click and touches reach the game, or move the mouse with "Touchpad as mouse".
 - **Controller settings work in the stream**: dead zone, swapped face buttons, rumble feel and strength, controller battery,
   Right Alt as Command and the mouse's back and forward buttons now do what they say.

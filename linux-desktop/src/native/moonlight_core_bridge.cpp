@@ -79,6 +79,8 @@ std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
 std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
 std::mutex g_audio_renderer_mutex;
+// Audio packets left out because Moonlight's playout queue held more than 40 ms (cbAudioSubmit), for the diagnostic log
+std::atomic<uint64_t> g_audio_queue_drops{0};
 FfmpegVideoSurface g_video_surface{};
 int g_video_format = 0;
 int g_video_rate = 60;
@@ -570,10 +572,21 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
 }
 void cbAudioStart() {
     bool started = true;
+    std::string backend = "none";
+    int rate = 0, channels = 0;
     {
         std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-        if (g_audio_renderer != nullptr) started = g_audio_renderer->start();
+        g_audio_queue_drops.store(0, std::memory_order_relaxed);
+        if (g_audio_renderer != nullptr) {
+            started = g_audio_renderer->start();
+            backend = g_audio_renderer->backendName();
+            const auto stats = g_audio_renderer->takeStats();
+            rate = stats.sampleRate;
+            channels = stats.channels;
+        }
     }
+    std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] audio renderer start: rate=%d channels=%d backend=%s started=%s\n",
+                 logTimestampMs(), g_session_id.c_str(), rate, channels, backend.c_str(), started ? "yes" : "no");
     if (!started) LiInterruptConnection();
 }
 void cbAudioStop() {
@@ -589,7 +602,10 @@ void cbAudioSubmit(char* data, int length) {
     if (g_audio_renderer == nullptr) return;
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
     // Keep the playout queue bounded like Android's audio renderer.
-    if (LiGetPendingAudioDuration() > 40) return;
+    if (LiGetPendingAudioDuration() > 40) {
+        g_audio_queue_drops.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
     g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);
 }
 
@@ -1323,5 +1339,24 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
     };
     jlongArray result = env->NewLongArray(5);
     if (result != nullptr) env->SetLongArrayRegion(result, 0, 5, values);
+    return result;
+}
+
+// The audio side of the stream's diagnostic log (LinuxAudioRenderer::Stats): sample rate, channels, packets submitted, packets Opus
+// refused, sample frames written and dropped, packets left out by the 40 ms queue bound, and the loudest sample since the last call
+// (0: the PC sends silence). Null before the audio renderer exists.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioStats(JNIEnv* env, jobject) {
+    LinuxAudioRenderer::Stats stats;
+    {
+        std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
+        if (g_audio_renderer == nullptr) return nullptr;
+        stats = g_audio_renderer->takeStats();
+    }
+    const jlong values[8] = {stats.sampleRate, stats.channels, static_cast<jlong>(stats.packets), static_cast<jlong>(stats.decodeFailures),
+        static_cast<jlong>(stats.framesWritten), static_cast<jlong>(stats.framesDropped),
+        static_cast<jlong>(g_audio_queue_drops.load(std::memory_order_relaxed)), stats.peak};
+    jlongArray result = env->NewLongArray(8);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 8, values);
     return result;
 }

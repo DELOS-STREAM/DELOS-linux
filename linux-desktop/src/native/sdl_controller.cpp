@@ -2,6 +2,9 @@
 #include <jni.h>
 #include <SDL.h>
 #include "Limelight.h"
+extern "C" {
+#include "controller_type.h"
+}
 
 #include <algorithm>
 #include <chrono>
@@ -9,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -21,6 +25,9 @@ std::vector<jint> pendingEvents;
 std::vector<jfloat> pendingMotion;
 // Settings: "Gamepad motion sensors" (PreferenceConfiguration.gamepadMotionSensors): announce and forward a pad's sensors
 bool gamepadMotion = true;
+// Settings: "Gyroscope on other gamepads" (gamepadMotionOtherPads): a pad that is not a PlayStation pad announces and forwards its
+// sensors too, and the PC then shows it as a PlayStation pad (PadArrival.ownMotion)
+bool otherPadMotion = false;
 // Settings: "Touchpad as mouse" (PreferenceConfiguration.gamepadTouchpadAsMouse): a pad's touchpad moves the PC's mouse and its click
 // is also the left button, instead of touch contacts for the pad (ControllerHandler.tryHandleTouchpadEvent)
 bool touchpadAsMouse = false;
@@ -101,6 +108,9 @@ struct Pad {
     short number = 0;
     // The PC was told of it (its arrival was queued), and when that was last tried
     bool announced = false;
+    // What its arrival announced (PadArrival): its own motion sensors and its touchpad, the only ones the PC gets
+    bool motionAnnounced = false;
+    bool touchpadAnnounced = false;
     int lastArrivalResult = 0;
     std::chrono::steady_clock::time_point lastArrivalAttemptAt{};
     ControllerState previous{};
@@ -274,19 +284,65 @@ int mapButtonState(Uint8 button, bool isDown) {
     return isDown ? static_cast<int>(buttonFlag(button)) : 0;
 }
 
-uint8_t moonlightControllerType(SDL_GameControllerType type) {
-    switch (type) {
-        case SDL_CONTROLLER_TYPE_XBOX360:
-        case SDL_CONTROLLER_TYPE_XBOXONE: return LI_CTYPE_XBOX;
-        case SDL_CONTROLLER_TYPE_PS3:
-        case SDL_CONTROLLER_TYPE_PS4:
-#if SDL_VERSION_ATLEAST(2, 0, 14)
-        case SDL_CONTROLLER_TYPE_PS5:
-#endif
-            return LI_CTYPE_PS;
-        case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO: return LI_CTYPE_NINTENDO;
-        default: return LI_CTYPE_UNKNOWN;
+/**
+ * PadArrival.type: by vendor, a PlayStation name under another vendor id, else SDL's controller list as
+ * MoonBridge.guessControllerType (simplejni.c) maps it; the Steam Deck (28de:1205) is LI_CTYPE_STEAM.
+ */
+uint8_t arrivalType(Uint16 vendor, Uint16 product, const char* name) {
+    switch (vendor) {
+        case 0x045e: return LI_CTYPE_XBOX; // Microsoft
+        case 0x054c: return LI_CTYPE_PS; // Sony
+        case 0x057e: return LI_CTYPE_NINTENDO; // Nintendo
+        default: break;
     }
+    if (name != nullptr && (std::strstr(name, "DualSense") != nullptr || std::strstr(name, "DualShock") != nullptr ||
+                            std::strstr(name, "DUALSHOCK") != nullptr)) return LI_CTYPE_PS;
+    switch (GuessControllerType(vendor, product)) {
+        case k_eControllerType_XBox360Controller:
+        case k_eControllerType_XBoxOneController:
+        case k_eControllerType_XBoxEliteController:
+            return LI_CTYPE_XBOX;
+        case k_eControllerType_PS3Controller:
+        case k_eControllerType_PS4Controller:
+        case k_eControllerType_PS5Controller:
+        case k_eControllerType_PS5EdgeController:
+            return LI_CTYPE_PS;
+        case k_eControllerType_WiiController:
+        case k_eControllerType_SwitchProController:
+        case k_eControllerType_SwitchJoyConLeft:
+        case k_eControllerType_SwitchJoyConRight:
+        case k_eControllerType_SwitchJoyConPair:
+        case k_eControllerType_SwitchInputOnlyController:
+        case k_eControllerType_Switch2ProController:
+        case k_eControllerType_Switch2InputOnlyController:
+            return LI_CTYPE_NINTENDO;
+        case k_eControllerType_SteamController:
+        case k_eControllerType_SteamControllerV2:
+        case k_eControllerType_SteamControllerNeptune:
+        case k_eControllerType_SteamControllerTriton:
+        case k_eControllerType_HoriSteamController:
+        case k_eControllerType_UnknownSteamController:
+            return LI_CTYPE_STEAM;
+        default:
+            return LI_CTYPE_UNKNOWN;
+    }
+}
+
+/** What a pad's arrival announces besides its buttons (PadArrival): the type the PC is told, its own motion and its touchpad. */
+struct Arrival {
+    uint8_t type;
+    bool motion;
+    bool touchpad;
+};
+
+/**
+ * PadArrival for a pad of [type] with motion sensors ([hasMotion]) and a touchpad ([hasTouchpad]): its own motion only for a
+ * PlayStation pad, or for any other with "Gyroscope on other gamepads" (then it is announced as LI_CTYPE_UNKNOWN); the touchpad only
+ * for a PlayStation pad, as Android announces only a SOURCE_TOUCHPAD (DualShock 4, DualSense), never the Steam Deck's trackpads.
+ */
+Arrival arrivalFor(uint8_t type, bool hasMotion, bool hasTouchpad) {
+    const bool motion = hasMotion && gamepadMotion && (type == LI_CTYPE_PS || otherPadMotion);
+    return {static_cast<uint8_t>(type != LI_CTYPE_PS && motion ? LI_CTYPE_UNKNOWN : type), motion, hasTouchpad && type == LI_CTYPE_PS};
 }
 
 const char* moonlightControllerTypeName(uint8_t type) {
@@ -294,6 +350,7 @@ const char* moonlightControllerTypeName(uint8_t type) {
         case LI_CTYPE_XBOX: return "XBOX";
         case LI_CTYPE_PS: return "PLAYSTATION";
         case LI_CTYPE_NINTENDO: return "NINTENDO";
+        case LI_CTYPE_STEAM: return "STEAM";
         default: return "UNKNOWN";
     }
 }
@@ -497,11 +554,19 @@ void announce(Pad& pad) {
     if (pad.lastArrivalResult != 0 && now - pad.lastArrivalAttemptAt < std::chrono::seconds(1)) return;
     pad.lastArrivalAttemptAt = now;
     SDL_GameController* controller = pad.controller;
+    const char* name = SDL_GameControllerName(controller);
+    const uint8_t detected = arrivalType(SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller), name);
+    bool hasMotion = false, hasTouchpad = false;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    hasMotion = SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL) || SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO);
+    hasTouchpad = SDL_GameControllerGetNumTouchpads(controller) > 0;
+#endif
+    const Arrival arrival = arrivalFor(detected, hasMotion, hasTouchpad);
     uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-    if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL)) capabilities |= LI_CCAP_ACCEL;
-    if (gamepadMotion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
-    if (SDL_GameControllerGetNumTouchpads(controller) > 0) capabilities |= LI_CCAP_TOUCHPAD;
+    if (arrival.motion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL)) capabilities |= LI_CCAP_ACCEL;
+    if (arrival.motion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
+    if (arrival.touchpad) capabilities |= LI_CCAP_TOUCHPAD;
 #endif
     int batteryState = 0, batteryPercent = 0;
     if (batteryOf(controller, batteryState, batteryPercent)) capabilities |= LI_CCAP_BATTERY_STATE;
@@ -515,19 +580,20 @@ void announce(Pad& pad) {
     const uint32_t flags = supportedButtons(controller);
     const uint16_t activeMask = activeControllerMask();
     ++controllerArrivalAttempts;
-    const uint8_t type = moonlightControllerType(SDL_GameControllerGetType(controller));
+    const uint8_t type = arrival.type;
     pad.lastArrivalResult = lastArrivalReturnCode = LiSendControllerArrivalEvent(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
+    pad.motionAnnounced = arrival.motion;
+    pad.touchpadAnnounced = arrival.touchpad;
     if (pad.lastArrivalResult == 0) {
         ++controllerArrivalAccepted;
         pad.announced = true;
         pad.previousValid = false;
     }
-    const char* name = SDL_GameControllerName(controller);
-    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=%d type=%s activeMask=0x%04x supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
+    std::fprintf(stderr, "[DELOS input ts=%lld session=%s] controller arrival queued: device=%s vid=0x%04x pid=0x%04x SDL instance=%d controllerIndex=%d detected=%s type=%s activeMask=0x%04x supportedButtons=0x%06x capabilities=0x%04x apiResult=%d (queue acceptance; Sunshine receipt is not acknowledged by this API)\n",
         static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()),
         streamSessionId.c_str(), name != nullptr ? name : "unknown", SDL_GameControllerGetVendor(controller),
-        SDL_GameControllerGetProduct(controller), static_cast<int>(pad.instance), pad.number, moonlightControllerTypeName(type),
-        static_cast<unsigned>(activeMask), flags, capabilities, pad.lastArrivalResult);
+        SDL_GameControllerGetProduct(controller), static_cast<int>(pad.instance), pad.number, moonlightControllerTypeName(detected),
+        moonlightControllerTypeName(type), static_cast<unsigned>(activeMask), flags, capabilities, pad.lastArrivalResult);
 }
 
 /**
@@ -632,7 +698,7 @@ void closeController(SDL_JoystickID which) {
 void queueMotion(const SDL_ControllerSensorEvent& sensor) {
     if (!streamForwarding || streamHeld || !gamepadMotion) return;
     for (Pad& pad : pads) {
-        if (pad.instance != sensor.which || !pad.announced) continue;
+        if (pad.instance != sensor.which || !pad.announced || !pad.motionAnnounced) continue;
         const bool gyro = sensor.sensor == SDL_SENSOR_GYRO;
         if (!gyro && sensor.sensor != SDL_SENSOR_ACCEL) return;
         const int rate = gyro ? pad.gyroRateHz : pad.accelRateHz;
@@ -660,6 +726,8 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
     for (Pad& pad : pads) {
         if (pad.instance != touch.which || !pad.announced) continue;
         if (!touchpadAsMouse) {
+            // Touch contacts only for a touchpad the PC was told of (a PlayStation pad's)
+            if (!pad.touchpadAnnounced) return;
             const uint8_t kind = type == SDL_CONTROLLERTOUCHPADDOWN ? LI_TOUCH_EVENT_DOWN
                 : type == SDL_CONTROLLERTOUCHPADUP ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_MOVE;
             LiSendControllerTouchEvent(static_cast<uint8_t>(pad.number), kind, static_cast<uint32_t>(touch.finger), touch.x, touch.y, touch.pressure);
@@ -779,16 +847,27 @@ Java_com_limelight_desktop_input_SdlController_nativeControllerName(JNIEnv* env,
     return env->NewStringUTF("");
 }
 
+// Whether this stream's first non-zero rumble was logged (its controller number, the pads it reached and the motor values)
+bool firstRumbleLogged = false;
+
 // The PC's rumble for controller [number] goes to the pads it knows by that number (ControllerHandler.handleRumble); before a
 // stream numbers them, to the first pad.
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeRumble(JNIEnv*, jobject, jint number, jint low, jint high, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     bool rumbled = false;
+    std::string instances;
     for (const Pad& pad : pads) {
         if (!(pad.assigned ? pad.number == number : (!streamForwarding && &pad == &pads.front()))) continue;
-        rumbled |= SDL_GameControllerRumble(pad.controller, static_cast<Uint16>(std::clamp(low, 0, 65535)),
+        const bool accepted = SDL_GameControllerRumble(pad.controller, static_cast<Uint16>(std::clamp(low, 0, 65535)),
             static_cast<Uint16>(std::clamp(high, 0, 65535)), static_cast<Uint32>(std::max(milliseconds, 0))) == 0;
+        rumbled |= accepted;
+        instances += (instances.empty() ? "" : ",") + std::to_string(pad.instance) + (accepted ? "" : "(refused)");
+    }
+    if (streamForwarding && !firstRumbleLogged && (low > 0 || high > 0)) {
+        firstRumbleLogged = true;
+        std::fprintf(stderr, "[DELOS input session=%s] first rumble: controller=%d SDL instance=%s low=%d high=%d (SDL's 0-65535 after the rumble feel and intensity)\n",
+            streamSessionId.c_str(), number, instances.empty() ? "none (no pad has that number)" : instances.c_str(), low, high);
     }
     return rumbled ? JNI_TRUE : JNI_FALSE;
 }
@@ -826,6 +905,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
     if (streamForwarding && !shouldForward) releaseForwardedPads(); // Release held remote buttons and axes before teardown.
     if (!shouldForward) stopRumble();
+    firstRumbleLogged = false;
     streamForwarding = shouldForward;
     streamHeld = false;
     guideDown = false;
@@ -909,13 +989,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
     }
 }
 
-// The pad settings for the next stream: "Gamepad motion sensors", "Touchpad as mouse", the stick dead zone in percent and "Swap face
-// buttons".
+// The pad settings for the next stream: "Gamepad motion sensors", "Gyroscope on other gamepads", "Touchpad as mouse", the stick dead
+// zone in percent and "Swap face buttons".
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean touchpadMouse,
-                                                                   jint deadzonePercent, jboolean flipFace) {
+Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean otherPads,
+                                                                   jboolean touchpadMouse, jint deadzonePercent, jboolean flipFace) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     gamepadMotion = motion == JNI_TRUE;
+    otherPadMotion = otherPads == JNI_TRUE;
     touchpadAsMouse = touchpadMouse == JNI_TRUE;
     stickDeadzone = std::clamp(deadzonePercent, 0, 100) / 100.0;
     flipFaceButtons = flipFace == JNI_TRUE;
@@ -1018,10 +1099,39 @@ Java_com_limelight_desktop_input_SdlController_nativeMappingSmoke(JNIEnv* env, j
     const jint values[] = {
         static_cast<jint>(sampleButtons),
         normalizeTrigger(32767), normalizeTrigger(-32768),
-        normalizeStick(-32768), normalizeStick(-32768, true), moonlightControllerType(SDL_CONTROLLER_TYPE_XBOXONE), 0x0001,
+        normalizeStick(-32768), normalizeStick(-32768, true), arrivalType(0x045e, 0x0b12, "Xbox Series X Controller"), 0x0001,
     };
     jintArray result = env->NewIntArray(static_cast<jsize>(sizeof(values) / sizeof(values[0])));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(sizeof(values) / sizeof(values[0])), values);
+    return result;
+}
+
+// The arrival rule (PadArrival) without devices, in order: the type of the Steam Deck (28de:1205), Steam's virtual pad (28de:11ff),
+// an Xbox pad, a DualSense, a DualSense under another vendor id by its name; then for the Deck with motion and trackpads and for a
+// DualSense: type, motion and touchpad (1/0) with the default settings, then the Deck's with "Gyroscope on other gamepads". The
+// settings are kept aside.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeArrivalSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const bool savedMotion = gamepadMotion;
+    const bool savedOther = otherPadMotion;
+    gamepadMotion = true;
+    otherPadMotion = false;
+    const uint8_t deck = arrivalType(0x28de, 0x1205, "Steam Deck Controller");
+    std::vector<jint> values = {deck, arrivalType(0x28de, 0x11ff, "Steam Virtual Gamepad"),
+        arrivalType(0x045e, 0x0b12, "Xbox Series X Controller"), arrivalType(0x054c, 0x0ce6, "PS5 Controller"),
+        arrivalType(0x2020, 0x0111, "DualSense Wireless Controller")};
+    const auto add = [&values](const Arrival& arrival) {
+        values.insert(values.end(), {arrival.type, arrival.motion ? 1 : 0, arrival.touchpad ? 1 : 0});
+    };
+    add(arrivalFor(deck, true, true));
+    add(arrivalFor(LI_CTYPE_PS, true, true));
+    otherPadMotion = true;
+    add(arrivalFor(deck, true, true));
+    gamepadMotion = savedMotion;
+    otherPadMotion = savedOther;
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
 }
 

@@ -134,12 +134,13 @@ object SdlController {
     }
 
     /**
-     * The pad settings for the next stream: [motion] ("Gamepad motion sensors": pads announce and forward their gyroscope and
-     * accelerometer), [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts), the sticks' dead
+     * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
+     * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
+     * one; PadArrival), [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts), the sticks' dead
      * zone [deadzonePercent] and [flipFaceButtons] ("Swap face buttons").
      */
-    fun setPadOptions(motion: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean) {
-        if (initialized) runCatching { nativeSetPadOptions(motion, touchpadAsMouse, deadzonePercent, flipFaceButtons) }
+    fun setPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean) {
+        if (initialized) runCatching { nativeSetPadOptions(motion, otherPads, touchpadAsMouse, deadzonePercent, flipFaceButtons) }
     }
 
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
@@ -177,6 +178,12 @@ object SdlController {
     internal fun numberingSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativeNumberingSmoke() else null
+    }
+
+    /** The native arrival rule (PadArrival: type, motion, touchpad) run without devices (see sdl_controller.cpp); null without the bridge. */
+    internal fun arrivalSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeArrivalSmoke() else null
     }
 
     /** The native pad rules (touchpad flag, Deck paddles, Start+Select as Guide) run without devices; null without the native bridge. */
@@ -224,7 +231,7 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
-    private external fun nativeSetPadOptions(motion: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean)
+    private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean)
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)
@@ -239,6 +246,7 @@ object SdlController {
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
     private external fun nativePadRulesSmoke(): IntArray
+    private external fun nativeArrivalSmoke(): IntArray
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

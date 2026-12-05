@@ -12,7 +12,8 @@ import com.limelight.shell.platform.ShellKeys
  * - Start: a quick second Start ([QUICK_MENU_FIRST_STAGE_MS]) held past [START_DOWN_TIME_MOUSE_MODE_MS] opens the menu; a single
  *   Start held that long toggles mouse emulation (when the setting allows it). Start itself reaches the PC as it is.
  * - The Steam Deck's back buttons (built-in controller only): each press is one of the shortcuts above whose buttons the Deck lacks
- *   or Steam takes ([DECK_BACK_BUTTONS]); nothing else reaches the PC.
+ *   or Steam takes ([DECK_BACK_BUTTONS]); nothing else reaches the PC. The menu's own (R4) toggles it like the menu shortcut: a second
+ *   press closes the open menu ([toggleMenu]); the others rest while the menu is open (it owns the pads).
  * Start+Select as Guide on a pad without Guide is the native bridge's (sdl_controller.cpp forwardedState).
  * Pure state with injected time: [schedule] runs its action after the delay unless the returned cancel runs first; [changed] tells
  * the caller that the PC's Guide changed.
@@ -21,6 +22,8 @@ internal class PadMenuButtons(
     private val clock: () -> Long,
     private val schedule: (delayMs: Int, action: () -> Unit) -> () -> Unit,
     private val openMenu: () -> Unit,
+    /** Opens the stream menu, or closes the open one as the menu shortcut's second press does (StreamMenu.toggle). */
+    private val toggleMenu: () -> Unit,
     /** Mouse emulation goes on or off for the pad (ControllerHandler.toggleMouseEmulation). */
     private val toggleMouseEmulation: (pad: Int) -> Unit,
     private val taskView: () -> Unit,
@@ -105,10 +108,15 @@ internal class PadMenuButtons(
         start.down = false
     }
 
-    /** A Steam Deck back button ([index] 0..3: SDL's PADDLE1..4) of the pad [pad]: a press runs its [DeckShortcut]. */
-    fun onPaddle(index: Int, down: Boolean, pad: Int) {
-        when (DECK_BACK_BUTTONS[index] ?: return) {
-            DeckShortcut.MENU -> if (down) openMenu()
+    /**
+     * A Steam Deck back button ([index] 0..3: SDL's PADDLE1..4) of the pad [pad]: a press runs its [DeckShortcut]. While the menu is
+     * open ([menuOpen]) only the menu's own button acts.
+     */
+    fun onPaddle(index: Int, down: Boolean, pad: Int, menuOpen: Boolean) {
+        val shortcut = DECK_BACK_BUTTONS[index] ?: return
+        if (down && menuOpen && shortcut != DeckShortcut.MENU) return
+        when (shortcut) {
+            DeckShortcut.MENU -> if (down) toggleMenu()
             DeckShortcut.GUIDE -> {
                 val held = if (down) pad else -1
                 if (held == deckGuidePad) return

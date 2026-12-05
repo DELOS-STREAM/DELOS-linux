@@ -19,25 +19,29 @@ find_library(MOONLIGHT_COMMON_C_LIBRARY
     NO_DEFAULT_PATH
     REQUIRED)
 
-add_library(delos-sdl-controller SHARED sdl_controller.cpp)
-target_compile_features(delos-sdl-controller PRIVATE cxx_std_17)
+set(MOONBRIDGE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core")
+# Android's NDK headers bring NULL in through jni.h; glibc's do not, and controller_list.h (minisdl.c) uses it.
+set_source_files_properties("${MOONBRIDGE_SOURCE}/minisdl.c" PROPERTIES COMPILE_OPTIONS "-include;stddef.h")
+
+# minisdl.c: SDL's controller list (GuessControllerType), the pad's type as Android's MoonBridge.guessControllerType finds it
+add_library(delos-sdl-controller SHARED sdl_controller.cpp "${MOONBRIDGE_SOURCE}/minisdl.c")
+target_compile_features(delos-sdl-controller PRIVATE c_std_11 cxx_std_17)
 target_include_directories(delos-sdl-controller PRIVATE
     ${JNI_INCLUDE_DIRS}
-    "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core/moonlight-common-c/src")
+    "${MOONBRIDGE_SOURCE}"
+    "${MOONBRIDGE_SOURCE}/moonlight-common-c/src")
 target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2 "${MOONLIGHT_COMMON_C_LIBRARY}")
 set_target_properties(delos-sdl-controller PROPERTIES
+    C_VISIBILITY_PRESET hidden
     CXX_VISIBILITY_PRESET hidden
     BUILD_RPATH "$ORIGIN"
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
-set(MOONBRIDGE_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/moonlight-core")
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
     video_gl_frames.cpp va_surface_export.cpp hdr_presenter_bridge.cpp
     "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
-# Android's NDK headers bring NULL in through jni.h; glibc's do not, and controller_list.h (minisdl.c) uses it.
-set_source_files_properties("${MOONBRIDGE_SOURCE}/minisdl.c" PROPERTIES COMPILE_OPTIONS "-include;stddef.h")
 target_compile_definitions(delos-core-bridge PRIVATE DELOS_LINUX_NATIVE HAS_SOCKLEN_T)
 target_include_directories(delos-core-bridge PRIVATE
     ${JNI_INCLUDE_DIRS}

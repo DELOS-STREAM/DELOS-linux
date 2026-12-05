@@ -45,6 +45,15 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0, 0x04, 0x21, 1, 10, 0), result)
     }
 
+    @Test fun theSteamDeckAndSteamsVirtualPadArriveAsXboxPadsForThePc() {
+        val result = SdlController.arrivalSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // Types (PadArrival.type): the Deck (28de:1205) LI_CTYPE_STEAM, Steam's virtual pad (28de:11ff) unknown, Xbox, a DualSense by
+        // vendor and by name. The Deck with its gyroscope and trackpads announces neither (the PC keeps an Xbox 360 pad), a DualSense
+        // both; with "Gyroscope on other gamepads" the Deck sends motion as an unknown pad, still without its trackpads
+        assertArrayEquals(intArrayOf(4, 0, 1, 2, 2, 4, 0, 0, 2, 1, 1, 0, 1, 0), result)
+    }
+
     @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {
         // The native bridge exists on Linux only; elsewhere there is nothing to check
         val result = SdlController.numberingSmoke()
