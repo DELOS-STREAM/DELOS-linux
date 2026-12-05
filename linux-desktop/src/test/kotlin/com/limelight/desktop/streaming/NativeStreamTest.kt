@@ -31,6 +31,23 @@ class NativeStreamTest {
         assertEquals(0b11, request.controllerMask)
     }
 
+    @Test fun theSurroundSettingAsksThePcForItsChannels() {
+        // list_audio_config as on Android: 7.1 asks for eight channels with the 7.1 speaker mask, 5.1 for six, stereo for two
+        val directory = java.nio.file.Files.createTempDirectory("delos-surround").toFile()
+        try {
+            val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+            val cases = mapOf("71" to (8 to 0x63F), "51" to (6 to 0x3F), "2" to (2 to 0x3))
+            for ((value, expected) in cases) {
+                val prefs = com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs-$value.json"))
+                prefs.edit().putString("list_audio_config", value).apply()
+                val request = NativeStream.streamRequest(PreferenceConfiguration.readPreferences(context, prefs), attachedPads = 0)
+                assertEquals(expected, request.audioChannels to request.audioChannelMask, "list_audio_config=$value")
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun aConsoleStreamNeverRunsPhaseLock() {
         val phaseLock = PreferenceConfiguration().apply { framePacing = PreferenceConfiguration.FRAME_PACING_PHASE_LOCK }
         assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, NativeStream.consolePreferences(phaseLock).framePacing)
