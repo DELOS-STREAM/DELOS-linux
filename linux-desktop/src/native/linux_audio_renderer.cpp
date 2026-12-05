@@ -11,6 +11,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -135,6 +137,105 @@ bool decodeOpus(OpusMSDecoder* decoder, int channels, const unsigned char* packe
     pcm.resize(static_cast<size_t>(frames) * static_cast<size_t>(channels));
     return true;
 }
+
+/** Looks for a sink whose name or description contains [match] (any case) and that has [channels] channels, and takes its channel map. */
+struct SinkSearch {
+    LinuxAudioRenderer::Impl* state;
+    std::string match;
+    int channels;
+    std::string found;
+    pa_channel_map map{};
+    bool done = false;
+};
+
+bool containsIgnoringCase(const char* text, const std::string& part) {
+    if (text == nullptr) return false;
+    std::string lower(text);
+    std::string wanted(part);
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::transform(wanted.begin(), wanted.end(), wanted.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return lower.find(wanted) != std::string::npos;
+}
+
+void sinkListed(pa_context*, const pa_sink_info* info, int eol, void* userdata) {
+    auto& search = *static_cast<SinkSearch*>(userdata);
+    if (eol != 0 || info == nullptr) {
+        search.done = true;
+        pa_threaded_mainloop_signal(search.state->mainloop, 0);
+        return;
+    }
+    if (search.found.empty() && info->channel_map.channels == search.channels &&
+        (containsIgnoringCase(info->description, search.match) || containsIgnoringCase(info->name, search.match))) {
+        search.found = info->name;
+        search.map = info->channel_map;
+    }
+}
+
+void streamWritable(pa_stream*, size_t, void* userdata) {
+    auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
+    if (state->mainloop != nullptr) pa_threaded_mainloop_signal(state->mainloop, 0);
+}
+
+/**
+ * Connects to the PulseAudio-protocol server and opens a corked playback stream of 16-bit [channels] at [sampleRate] on the default
+ * sink, or on the sink [sinkMatch] names (empty: the default). The caller holds the renderer's lifecycle lock and cleans up on false.
+ */
+bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, const std::string& sinkMatch, const char* streamName) {
+    impl->sampleRate = sampleRate;
+    impl->channels = channels;
+    impl->mainloop = pa_threaded_mainloop_new();
+    if (impl->mainloop == nullptr) return false;
+    impl->context = pa_context_new(pa_threaded_mainloop_get_api(impl->mainloop), "DELOS Linux");
+    if (impl->context == nullptr) return false;
+    pa_context_set_state_callback(impl->context, contextStateChanged, impl);
+    if (pa_threaded_mainloop_start(impl->mainloop) < 0) return false;
+    impl->mainloopStarted = true;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl);
+    std::string device;
+    pa_channel_map map = channelMap(channels);
+    if (ok && !sinkMatch.empty()) {
+        SinkSearch search{impl, sinkMatch, channels};
+        pa_operation* listing = pa_context_get_sink_info_list(impl->context, sinkListed, &search);
+        ok = listing != nullptr && waitForPulse(impl, [&] { return !search.done; }, [&] { return !search.found.empty(); });
+        if (listing != nullptr) pa_operation_unref(listing);
+        device = search.found;
+        // The device's own channels in its order (a DualSense: speaker left and right, then its two actuators), so nothing is remixed
+        map = search.map;
+    }
+    if (ok) {
+        pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
+        if (!pa_sample_spec_valid(&spec)) ok = false;
+        else {
+            impl->stream = pa_stream_new(impl->context, streamName, &spec, pa_channel_map_valid(&map) ? &map : nullptr);
+            if (impl->stream == nullptr) ok = false;
+        }
+    }
+    if (ok) {
+        pa_stream_set_state_callback(impl->stream, streamStateChanged, impl);
+        pa_stream_set_underflow_callback(impl->stream, streamUnderflow, impl);
+        pa_stream_set_moved_callback(impl->stream, streamMoved, impl);
+        pa_stream_set_write_callback(impl->stream, streamWritable, impl);
+        const pa_buffer_attr attributes{
+            .maxlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kMaximumBufferUsec, pa_stream_get_sample_spec(impl->stream))),
+            .tlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kTargetBufferUsec, pa_stream_get_sample_spec(impl->stream))),
+            .prebuf = 0,
+            .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(10000, pa_stream_get_sample_spec(impl->stream))),
+            .fragsize = static_cast<std::uint32_t>(-1),
+        };
+        // A named device's stream stays on it (no move to the default sink when it goes away)
+        const auto flags = static_cast<pa_stream_flags_t>(PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_START_CORKED |
+            (device.empty() ? 0 : PA_STREAM_DONT_MOVE));
+        ok = pa_stream_connect_playback(impl->stream, device.empty() ? nullptr : device.c_str(), &attributes, flags, nullptr, nullptr) >= 0 &&
+            waitForStream(impl);
+    }
+    if (ok) {
+        const char* server = pa_context_get_server(impl->context);
+        impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server) + (device.empty() ? "" : " sink=" + device);
+    }
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    return ok;
+}
 } // namespace
 
 LinuxAudioRenderer::LinuxAudioRenderer() : impl(std::make_unique<Impl>()) {}
@@ -150,52 +251,24 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
 
     int opusError = OPUS_OK;
     impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
-    if (opusError != OPUS_OK || impl->decoder == nullptr) {
+    if (opusError != OPUS_OK || impl->decoder == nullptr || !openPlayback(impl.get(), sampleRate, channels, "", "DELOS GameStream")) {
         lifecycle.unlock();
         cleanup();
         return false;
     }
-    impl->sampleRate = sampleRate;
-    impl->channels = channels;
-    impl->mainloop = pa_threaded_mainloop_new();
-    if (impl->mainloop == nullptr) { lifecycle.unlock(); cleanup(); return false; }
-    impl->context = pa_context_new(pa_threaded_mainloop_get_api(impl->mainloop), "DELOS Linux");
-    if (impl->context == nullptr) { lifecycle.unlock(); cleanup(); return false; }
-    pa_context_set_state_callback(impl->context, contextStateChanged, impl.get());
-    if (pa_threaded_mainloop_start(impl->mainloop) < 0) { lifecycle.unlock(); cleanup(); return false; }
-    impl->mainloopStarted = true;
-    pa_threaded_mainloop_lock(impl->mainloop);
-    bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl.get());
-    if (ok) {
-        pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
-        if (!pa_sample_spec_valid(&spec)) ok = false;
-        else {
-            const auto map = channelMap(channels);
-            impl->stream = pa_stream_new(impl->context, "DELOS GameStream", &spec,
-                pa_channel_map_valid(&map) ? &map : nullptr);
-            if (impl->stream == nullptr) ok = false;
-        }
+    impl->streamFailed = false;
+    return true;
+}
+
+bool LinuxAudioRenderer::initializePcm(int sampleRate, int channels, const std::string& sinkMatch) {
+    cleanup();
+    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
+    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8) return false;
+    if (!openPlayback(impl.get(), sampleRate, channels, sinkMatch, sinkMatch.empty() ? "DELOS PlayStation" : "DELOS DualSense haptics")) {
+        lifecycle.unlock();
+        cleanup();
+        return false;
     }
-    if (ok) {
-        pa_stream_set_state_callback(impl->stream, streamStateChanged, impl.get());
-        pa_stream_set_underflow_callback(impl->stream, streamUnderflow, impl.get());
-        pa_stream_set_moved_callback(impl->stream, streamMoved, impl.get());
-        const pa_buffer_attr attributes{
-            .maxlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kMaximumBufferUsec, pa_stream_get_sample_spec(impl->stream))),
-            .tlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kTargetBufferUsec, pa_stream_get_sample_spec(impl->stream))),
-            .prebuf = 0,
-            .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(10000, pa_stream_get_sample_spec(impl->stream))),
-            .fragsize = static_cast<std::uint32_t>(-1),
-        };
-        const auto flags = static_cast<pa_stream_flags_t>(PA_STREAM_ADJUST_LATENCY | PA_STREAM_AUTO_TIMING_UPDATE | PA_STREAM_START_CORKED);
-        ok = pa_stream_connect_playback(impl->stream, nullptr, &attributes, flags, nullptr, nullptr) >= 0 && waitForStream(impl.get());
-    }
-    if (ok) {
-        const char* server = pa_context_get_server(impl->context);
-        impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server);
-    }
-    pa_threaded_mainloop_unlock(impl->mainloop);
-    if (!ok) { lifecycle.unlock(); cleanup(); return false; }
     impl->streamFailed = false;
     return true;
 }
@@ -283,6 +356,29 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
         }
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
+}
+
+bool LinuxAudioRenderer::submitPcm(const std::int16_t* pcm, int frames, bool blocking) {
+    if (impl == nullptr || pcm == nullptr || frames <= 0 || !impl->started || impl->streamFailed) return false;
+    std::lock_guard<std::mutex> guard(impl->submitMutex);
+    if (!impl->started || impl->streamFailed || impl->decoder != nullptr) return false;
+    const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
+    bool written = false;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    // Blocking: waits for room as Android's AudioTrack write does, so the caller's playback loop is paced by the device; at most
+    // kMaximumBufferUsec, after which the frame is dropped rather than stall the caller
+    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::microseconds(kMaximumBufferUsec);
+    while (!impl->streamFailed && impl->started && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
+        const size_t writable = pa_stream_writable_size(impl->stream);
+        if (writable != static_cast<size_t>(-1) && writable >= bytes) {
+            written = pa_stream_write(impl->stream, pcm, bytes, nullptr, 0, PA_SEEK_RELATIVE) >= 0;
+            break;
+        }
+        if (!blocking || std::chrono::steady_clock::now() >= giveUp) break;
+        pa_threaded_mainloop_wait(impl->mainloop);
+    }
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    return written;
 }
 
 std::string LinuxAudioRenderer::backendName() const {

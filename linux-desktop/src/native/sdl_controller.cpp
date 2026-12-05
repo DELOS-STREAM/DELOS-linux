@@ -142,6 +142,64 @@ void pushEvent(jint kind, SDL_JoystickID instance, jint first, jint second) {
     pendingEvents.insert(pendingEvents.end(), {kind, static_cast<jint>(instance), first, second});
 }
 
+// A PlayStation stream (PsConnection, Kotlin) takes the pads instead of moonlight-common-c: while [padSink] is set, the pads' state,
+// arrivals, touchpad contacts and motion go to its methods (StreamConnection's controller calls), and nothing goes to the PC as a
+// mouse or a battery report (a console has neither). Every caller runs inside a JNI call, on a Java thread.
+JavaVM* padSinkVm = nullptr;
+jobject padSink = nullptr;
+jmethodID padSinkInput = nullptr;
+jmethodID padSinkArrival = nullptr;
+jmethodID padSinkTouch = nullptr;
+jmethodID padSinkMotion = nullptr;
+
+JNIEnv* padSinkEnv() {
+    JNIEnv* env = nullptr;
+    if (padSink == nullptr || padSinkVm == nullptr || padSinkVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return nullptr;
+    return env;
+}
+
+void finishSinkCall(JNIEnv* env) {
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
+int padInput(short number, uint16_t activeMask, int buttons, Uint8 leftTrigger, Uint8 rightTrigger, short leftX, short leftY,
+             short rightX, short rightY) {
+    if (padSink == nullptr) return LiSendMultiControllerEvent(number, activeMask, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY);
+    JNIEnv* env = padSinkEnv();
+    if (env == nullptr) return -1;
+    env->CallVoidMethod(padSink, padSinkInput, static_cast<jint>(number), static_cast<jint>(activeMask), static_cast<jint>(buttons),
+        static_cast<jint>(leftTrigger), static_cast<jint>(rightTrigger), static_cast<jint>(leftX), static_cast<jint>(leftY),
+        static_cast<jint>(rightX), static_cast<jint>(rightY));
+    finishSinkCall(env);
+    return 0;
+}
+
+int padArrival(uint8_t number, uint16_t activeMask, uint8_t type, uint32_t buttons, uint16_t capabilities) {
+    if (padSink == nullptr) return LiSendControllerArrivalEvent(number, activeMask, type, buttons, capabilities);
+    JNIEnv* env = padSinkEnv();
+    if (env == nullptr) return -1;
+    env->CallVoidMethod(padSink, padSinkArrival, static_cast<jint>(number), static_cast<jint>(activeMask), static_cast<jint>(type),
+        static_cast<jint>(buttons), static_cast<jint>(capabilities));
+    finishSinkCall(env);
+    return 0;
+}
+
+void padTouch(uint8_t number, uint8_t kind, uint32_t finger, float x, float y, float pressure) {
+    if (padSink == nullptr) { LiSendControllerTouchEvent(number, kind, finger, x, y, pressure); return; }
+    JNIEnv* env = padSinkEnv();
+    if (env == nullptr) return;
+    env->CallVoidMethod(padSink, padSinkTouch, static_cast<jint>(number), static_cast<jint>(kind), static_cast<jint>(finger), x, y, pressure);
+    finishSinkCall(env);
+}
+
+void padMotion(uint8_t number, uint8_t type, float x, float y, float z) {
+    if (padSink == nullptr) { LiSendControllerMotionEvent(number, type, x, y, z); return; }
+    JNIEnv* env = padSinkEnv();
+    if (env == nullptr) return;
+    env->CallVoidMethod(padSink, padSinkMotion, static_cast<jint>(number), static_cast<jint>(type), x, y, z);
+    finishSinkCall(env);
+}
+
 /** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off. */
 uint16_t activeControllerMask() {
     return multiController ? static_cast<uint16_t>(currentControllers | initialControllers) : 1;
@@ -356,7 +414,7 @@ void reportBattery(Pad& pad) {
     if (state == pad.batteryState && percent == pad.batteryPercent) return;
     pad.batteryState = state;
     pad.batteryPercent = percent;
-    LiSendControllerBatteryEvent(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(state), static_cast<uint8_t>(percent));
+    if (padSink == nullptr) LiSendControllerBatteryEvent(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(state), static_cast<uint8_t>(percent));
 }
 
 /**
@@ -461,7 +519,7 @@ void releaseEmulatedMouse(Pad& pad) {
 int sendControllerState(short number, const ControllerState& state) {
     const uint16_t activeMask = activeControllerMask();
     ++forwardedControllerEvents;
-    lastInputReturnCode = LiSendMultiControllerEvent(number, activeMask, state.buttons,
+    lastInputReturnCode = padInput(number, activeMask, state.buttons,
         state.leftTrigger, state.rightTrigger, state.leftX, state.leftY, state.rightX, state.rightY);
     if (lastInputReturnCode == 0) ++acceptedControllerEvents;
     else {
@@ -516,7 +574,7 @@ void announce(Pad& pad) {
     const uint16_t activeMask = activeControllerMask();
     ++controllerArrivalAttempts;
     const uint8_t type = moonlightControllerType(SDL_GameControllerGetType(controller));
-    pad.lastArrivalResult = lastArrivalReturnCode = LiSendControllerArrivalEvent(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
+    pad.lastArrivalResult = lastArrivalReturnCode = padArrival(static_cast<uint8_t>(pad.number), activeMask, type, flags, capabilities);
     if (pad.lastArrivalResult == 0) {
         ++controllerArrivalAccepted;
         pad.announced = true;
@@ -548,8 +606,9 @@ void forwardPads() {
         if (!pad.announced) continue;
         reportBattery(pad);
         ControllerState current = forwardedState(own, pad);
-        // Touchpad as mouse: the touchpad's click is the left mouse button too (Android leaves it to its mouse handling)
-        const bool click = touchpadAsMouse && !streamHeld && (own.buttons & TOUCHPAD_FLAG) != 0;
+        // Touchpad as mouse: the touchpad's click is the left mouse button too (Android leaves it to its mouse handling); a console has
+        // no mouse
+        const bool click = touchpadAsMouse && padSink == nullptr && !streamHeld && (own.buttons & TOUCHPAD_FLAG) != 0;
         if (click != pad.touchpadClick) {
             pad.touchpadClick = click;
             LiSendMouseButtonEvent(click ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
@@ -659,10 +718,10 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
     if (!streamForwarding || streamHeld || touch.touchpad != 0) return;
     for (Pad& pad : pads) {
         if (pad.instance != touch.which || !pad.announced) continue;
-        if (!touchpadAsMouse) {
+        if (!touchpadAsMouse || padSink != nullptr) {
             const uint8_t kind = type == SDL_CONTROLLERTOUCHPADDOWN ? LI_TOUCH_EVENT_DOWN
                 : type == SDL_CONTROLLERTOUCHPADUP ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_MOVE;
-            LiSendControllerTouchEvent(static_cast<uint8_t>(pad.number), kind, static_cast<uint32_t>(touch.finger), touch.x, touch.y, touch.pressure);
+            padTouch(static_cast<uint8_t>(pad.number), kind, static_cast<uint32_t>(touch.finger), touch.x, touch.y, touch.pressure);
             return;
         }
         if (type == SDL_CONTROLLERTOUCHPADDOWN) {
@@ -869,6 +928,28 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, job
     guideInstance = static_cast<SDL_JoystickID>(instance);
 }
 
+// A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetPadSink(JNIEnv* env, jobject, jobject sink) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (padSink != nullptr) env->DeleteGlobalRef(padSink);
+    padSink = nullptr;
+    if (sink == nullptr) return JNI_TRUE;
+    if (env->GetJavaVM(&padSinkVm) != JNI_OK) return JNI_FALSE;
+    jclass type = env->GetObjectClass(sink);
+    padSinkInput = env->GetMethodID(type, "controllerInput", "(IIIIIIIII)V");
+    padSinkArrival = env->GetMethodID(type, "controllerArrival", "(IIIII)V");
+    padSinkTouch = env->GetMethodID(type, "controllerTouch", "(IIIFFF)V");
+    padSinkMotion = env->GetMethodID(type, "controllerMotion", "(IIFFF)V");
+    env->DeleteLocalRef(type);
+    if (env->ExceptionCheck() || padSinkInput == nullptr || padSinkArrival == nullptr || padSinkTouch == nullptr || padSinkMotion == nullptr) {
+        env->ExceptionClear();
+        return JNI_FALSE;
+    }
+    padSink = env->NewGlobalRef(sink);
+    return padSink != nullptr ? JNI_TRUE : JNI_FALSE;
+}
+
 // ControllerHandler.toggleMouseEmulation for the pad [instance]: [on] or off, [scrollStick] the AnalogStickForScrolling ordinal.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetMouseEmulation(JNIEnv*, jobject, jint instance, jboolean on, jint scrollStick) {
@@ -938,7 +1019,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSendMotion(JNIEnv*, jobject
     if (!streamForwarding || streamHeld) return;
     for (const Pad& pad : pads) {
         if (pad.instance != instance || !pad.announced) continue;
-        LiSendControllerMotionEvent(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(type), x, y, z);
+        padMotion(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(type), x, y, z);
     }
 }
 

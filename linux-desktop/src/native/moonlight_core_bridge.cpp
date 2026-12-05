@@ -1325,3 +1325,112 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
     if (result != nullptr) env->SetLongArrayRegion(result, 0, 5, values);
     return result;
 }
+
+// A PlayStation stream (NativePsMedia, Kotlin): PsConnection speaks the console's protocol in Kotlin and hands over whole frames and
+// decoded PCM. Its frames take the PC stream's own video path from here on (the same callbacks into the same FfmpegVideoRenderer,
+// the VA-API GPU frames, the HDR presenter), with no moonlight-common-c connection behind them.
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoStart(JNIEnv* env, jobject owner, jobject listener, jobject renderer,
+                                                                   jint format, jint width, jint height, jint fps, jstring presentation,
+                                                                   jboolean preferHardware) {
+    if (listener == nullptr || renderer == nullptr || presentation == nullptr || width < 16 || height < 16 || width > 8192 ||
+        height > 8192 || fps < 1 || fps > 240) return -1;
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
+    if (!installRefs(env, owner, listener, renderer)) return -2;
+    const char* chosen = env->GetStringUTFChars(presentation, nullptr);
+    if (chosen == nullptr) { releaseRefs(env); return -3; }
+    const char* overridden = std::getenv("DELOS_VIDEO_PRESENTATION");
+    g_video_presentation = overridden != nullptr ? overridden : chosen;
+    env->ReleaseStringUTFChars(presentation, chosen);
+    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl" &&
+        g_video_presentation != "hdr") g_video_presentation = "compose";
+    g_session_id = "playstation";
+    g_egl_direct_active.store(false, std::memory_order_release);
+    DelosGlFrames::enable();
+    g_prefer_hardware_decoder = preferHardware == JNI_TRUE;
+    g_preferred_hardware_api.clear();
+    if (cbVideoSetup(format, width, height, fps, nullptr, 0) != 0) { releaseRefs(env); return -4; }
+    cbVideoStart();
+    return 0;
+}
+
+// One frame of the console (Annex-B: the parameter sets of a keyframe and the picture), as a decode unit of common-c's would be.
+// DR_OK, or DR_NEED_IDR when the decoder wants a keyframe.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoSubmit(JNIEnv* env, jobject, jbyteArray data, jint length, jint frameNumber,
+                                                                    jint frameType, jlong receiveTimeUs, jlong enqueueTimeUs) {
+    if (data == nullptr || length <= 0 || length > env->GetArrayLength(data)) return DR_NEED_IDR;
+    thread_local std::vector<uint8_t> frame;
+    frame.resize(static_cast<size_t>(length));
+    env->GetByteArrayRegion(data, 0, length, reinterpret_cast<jbyte*>(frame.data()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return DR_NEED_IDR; }
+    LENTRY entry{};
+    entry.data = reinterpret_cast<char*>(frame.data());
+    entry.length = length;
+    entry.bufferType = BUFFER_TYPE_PICDATA;
+    DECODE_UNIT unit{};
+    unit.frameNumber = frameNumber;
+    unit.frameType = frameType;
+    unit.fullLength = length;
+    unit.bufferList = &entry;
+    unit.receiveTimeUs = static_cast<uint64_t>(receiveTimeUs);
+    unit.enqueueTimeUs = static_cast<uint64_t>(enqueueTimeUs);
+    unit.presentationTimeUs = static_cast<uint64_t>(enqueueTimeUs);
+    // The console's HEVC Main10 stream is HDR10 (BT.2020, PQ); its other streams BT.709
+    unit.hdrActive = (g_video_format & VIDEO_FORMAT_MASK_10BIT) != 0;
+    unit.colorspace = unit.hdrActive ? COLORSPACE_REC_2020 : COLORSPACE_REC_709;
+    return cbVideoSubmit(&unit);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoStop(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
+    cbVideoStop();
+    cbVideoCleanup();
+    releaseRefs(env);
+}
+
+// The statistics panel's numbers of the console's video, as NativeMoonlightConnection.nativeVideoStats.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoStats(JNIEnv* env, jobject owner) {
+    return Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(env, owner);
+}
+
+// 16-bit PCM playback through the PulseAudio-protocol output (LinuxAudioRenderer): the console's sound on the default sink, or a
+// DualSense's voice coils on its own four-channel sink ([sinkMatch]). A handle, 0 when it did not open.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmOpen(JNIEnv* env, jobject, jint sampleRate, jint channels, jstring sinkMatch) {
+    std::string match;
+    if (sinkMatch != nullptr) {
+        const char* utf = env->GetStringUTFChars(sinkMatch, nullptr);
+        if (utf == nullptr) return 0;
+        match = utf;
+        env->ReleaseStringUTFChars(sinkMatch, utf);
+    }
+    auto renderer = std::make_unique<LinuxAudioRenderer>();
+    if (!renderer->initializePcm(sampleRate, channels, match) || !renderer->start()) return 0;
+    std::fprintf(stderr, "[DELOS PlayStation] PCM output: rate=%d channels=%d backend=%s\n", sampleRate, channels, renderer->backendName().c_str());
+    return static_cast<jlong>(reinterpret_cast<intptr_t>(renderer.release()));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmPlay(JNIEnv* env, jobject, jlong handle, jshortArray pcm, jint frames, jint channels,
+                                                                jboolean blocking) {
+    auto* renderer = reinterpret_cast<LinuxAudioRenderer*>(static_cast<intptr_t>(handle));
+    if (renderer == nullptr || pcm == nullptr || frames <= 0 || channels <= 0 || frames * channels > env->GetArrayLength(pcm)) return JNI_FALSE;
+    thread_local std::vector<std::int16_t> samples;
+    samples.resize(static_cast<size_t>(frames) * static_cast<size_t>(channels));
+    env->GetShortArrayRegion(pcm, 0, frames * channels, reinterpret_cast<jshort*>(samples.data()));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
+    return renderer->submitPcm(samples.data(), frames, blocking == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmClose(JNIEnv*, jobject, jlong handle) {
+    auto* renderer = reinterpret_cast<LinuxAudioRenderer*>(static_cast<intptr_t>(handle));
+    if (renderer == nullptr) return;
+    renderer->stop();
+    renderer->cleanup();
+    delete renderer;
+}

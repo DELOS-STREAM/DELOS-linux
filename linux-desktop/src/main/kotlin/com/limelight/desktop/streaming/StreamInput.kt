@@ -90,12 +90,18 @@ internal class StreamInput(
         override fun sendMouseHighResHScroll(scrollAmount: Short) = scroll(0, scrollAmount.toInt())
     }
 
-    /** The touch screen over the stream in its touchscreen mode (Android's StreamPointerHandler and MouseModeController). */
+    /**
+     * The touch screen over the stream in its touchscreen mode (Android's StreamPointerHandler and MouseModeController). On a
+     * PlayStation stream the fingers are the DualSense touchpad's touches (PsConnection.sendTouchEvent), as on Android.
+     */
     val touchScreen = StreamTouch(stream.prefConfig, touchMouse,
         sendTouch = { type, id, x, y, pressure ->
-            if (mouseToHost && stream.liveConnection != null) {
-                MoonBridge.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
-            } else 0
+            val console = stream.playStation
+            when {
+                !touchToHost -> 0
+                console != null -> console.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
+                else -> MoonBridge.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
+            }
         },
         newTimer = ::SwingTouchTimer,
         gestures = object : StreamTouch.Gestures {
@@ -122,16 +128,20 @@ internal class StreamInput(
 
     private val pressedButtons = HashSet<Int>()
 
-    /** The connection runs: the pad is forwarded and the mouse mode of the settings applies. */
-    fun connectionStarted(sessionId: String) {
+    /**
+     * The connection runs: the pad is forwarded and the mouse mode of the settings applies. A PlayStation stream takes the pads itself
+     * ([padSink]) and has no mouse: the touch screen is the touchpad ([touchMode] 0, multi-touch) or off (4), as on Android.
+     */
+    fun connectionStarted(sessionId: String, padSink: SdlController.PadSink? = null, touchMode: Int? = null) {
         val prefs = stream.prefConfig
         localCursorVisible = prefs.enableMouseLocalCursor
-        captured = !prefs.absoluteMouseMode
+        captured = padSink == null && !prefs.absoluteMouseMode
         forwarding = true
         // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only with the setting on
         SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadTouchpadAsMouse, prefs.deadzonePercentage, prefs.flipFaceButtons)
+        if (padSink != null) SdlController.setPadSink(padSink)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
-        touchScreen.applyMouseMode(StreamTouch.savedMouseMode(
+        touchScreen.applyMouseMode(touchMode ?: StreamTouch.savedMouseMode(
             com.limelight.profiles.ProfilesManager.getInstance().getOverlayingSharedPreferences(stream).getString("mouse_mode_list", "0")))
         syncPad()
     }
@@ -153,7 +163,11 @@ internal class StreamInput(
     fun stop() {
         block()
         keyboard.release()
-        if (forwarding) SdlController.setStreamingForwarding(false)
+        if (forwarding) {
+            SdlController.setStreamingForwarding(false)
+            // A PlayStation stream's pads were released to it above; the PC's core takes them again
+            if (stream.playStation != null) SdlController.setPadSink(null)
+        }
         forwarding = false
         captured = false
         // The native bridge ends every pad's mouse emulation with the forwarding
@@ -210,6 +224,9 @@ internal class StreamInput(
 
     /** Whether the PC gets the mouse now (not while the loader, the menu or an exit is on screen). */
     val mouseToHost: Boolean get() = !blocked && stream.liveConnection != null && stream.menu?.isOpen != true && !stream.isLoaderCancellable
+
+    /** Whether the stream gets the touch screen's fingers now: the PC's touches or mouse, a console's touchpad. */
+    val touchToHost: Boolean get() = !blocked && stream.streaming && stream.menu?.isOpen != true && !stream.isLoaderCancellable
 
     // Keys
 
@@ -270,13 +287,15 @@ internal class StreamInput(
             syncPad()
             return
         }
-        if (menuWasOpen || stream.liveConnection == null) return
+        if (menuWasOpen || !stream.streaming) return
         // The Delos keyboard owns the pad while it is up (StreamKeyHandler: before the controller handler)
         if (keyboard.shown && keyboard.onControllerKey(event)) return
         // ControllerHandler: Back's Windows mode (backGameBar) is captured per press, for PC streams (all of Linux's)
         val prefs = stream.prefConfig
+        // A console has no mouse and no Windows: holding Start never turns mouse emulation on, Back is the console's (ControllerHandler)
+        val console = stream.playStation != null
         menuButtons.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled,
-            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, prefs.backGameBar, prefs.mouseEmulation)
+            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, prefs.backGameBar && !console, prefs.mouseEmulation && !console)
     }
 
     /** SDL instances of the pads in mouse emulation. */
@@ -284,6 +303,8 @@ internal class StreamInput(
 
     /** ControllerHandler.toggleMouseEmulation: the pad [pad] becomes a mouse for the PC, or a pad again, with a toast. */
     private fun toggleMouseEmulation(pad: Int) {
+        // A console has no mouse (ControllerHandler: never on a PS stream)
+        if (stream.playStation != null) return
         val on = mouseEmulating.add(pad) || !mouseEmulating.remove(pad)
         SdlController.setMouseEmulation(pad, on, stream.prefConfig.analogStickForScrolling.ordinal)
         com.limelight.utils.DelosToast.show(stream, if (on) com.limelight.R.string.stream_mouse_emulation_on
@@ -292,7 +313,7 @@ internal class StreamInput(
 
     /** A Steam Deck back button ([index] 0..3) of the pad [deviceId] (PadInput): a press runs its shortcut ([PadMenuButtons.DECK_BACK_BUTTONS]). */
     fun onPaddle(deviceId: Int, index: Int, down: Boolean) {
-        if (blocked || stream.liveConnection == null || (down && stream.menu?.isOpen == true)) return
+        if (blocked || !stream.streaming || (down && stream.menu?.isOpen == true)) return
         menuButtons.onPaddle(index, down, deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE)
     }
 
@@ -316,7 +337,7 @@ internal class StreamInput(
      * [index] the finger of [action], at [time] ms. Nothing reaches the PC while it does not get the mouse.
      */
     fun finger(action: StreamTouch.Action, fingers: List<StreamTouch.Finger>, index: Int, time: Long, area: VideoPointerMapper.Area) {
-        if (!mouseToHost) return
+        if (!touchToHost) return
         touchScreen.area.widthPx = area.width.toInt()
         touchScreen.area.heightPx = area.height.toInt()
         touchScreen.onTouch(action, fingers, index, time)

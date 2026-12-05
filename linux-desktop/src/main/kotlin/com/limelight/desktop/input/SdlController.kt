@@ -134,6 +134,21 @@ object SdlController {
     }
 
     /**
+     * Where a PlayStation stream takes the forwarded pads (StreamConnection's controller calls of PsConnection) instead of the PC's
+     * moonlight-common-c. Called on the pad thread, inside SDL's poll; the values are the ones the PC would get.
+     */
+    interface PadSink {
+        fun controllerInput(number: Int, activeMask: Int, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int,
+                            rightX: Int, rightY: Int)
+        fun controllerArrival(number: Int, activeMask: Int, type: Int, buttons: Int, capabilities: Int)
+        fun controllerTouch(number: Int, eventType: Int, pointerId: Int, x: Float, y: Float, pressure: Float)
+        fun controllerMotion(number: Int, type: Int, x: Float, y: Float, z: Float)
+    }
+
+    /** The forwarded pads go to [sink] (a PlayStation stream) from now on, or to the PC again (null). Whether it took. */
+    fun setPadSink(sink: PadSink?): Boolean = initialized && runCatching { nativeSetPadSink(sink) }.getOrDefault(false)
+
+    /**
      * The pad settings for the next stream: [motion] ("Gamepad motion sensors": pads announce and forward their gyroscope and
      * accelerometer), [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts), the sticks' dead
      * zone [deadzonePercent] and [flipFaceButtons] ("Swap face buttons").
@@ -235,6 +250,7 @@ object SdlController {
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
     private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
+    private external fun nativeSetPadSink(sink: PadSink?): Boolean
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray

@@ -149,6 +149,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             DelosToast.show(app, com.limelight.R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR)
         }
         app.activityStarter = ::startActivity
+        // PlayStation Remote Play: the console's stream through the same in-process stream window (shell/ps/PsPlatform.kt)
+        com.limelight.desktop.streaming.PsStreams.install(app)
 
         // ShellActivity.onCreate; the window's devices are listed first, as Android lists them before the activity starts
         LinuxInput.registerDevices()
