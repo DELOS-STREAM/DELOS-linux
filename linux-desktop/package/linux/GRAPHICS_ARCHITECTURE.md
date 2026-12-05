@@ -45,33 +45,65 @@ time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 
 An X11 window is never HDR on a Wayland desktop, and the DELOS window is one
 (AWT on XWayland). An HDR stream therefore shows in a native window of its own,
-full screen over the DELOS window once the stream has started, drawn by the HDR
-presenter (`libdelos-hdr.so`, `hdr_presenter.cpp`; Moonlight Qt's Vulkan
-renderer `plvk.cpp`, ported):
+full screen over the DELOS window, drawn by the HDR presenter
+(`libdelos-hdr.so`, `hdr_presenter.cpp`; Moonlight Qt's Vulkan renderer
+`plvk.cpp`, ported):
 
-- **Start: the launch in the DELOS window, then the hand-off.** The window opens
-  hidden before the launch (the PC is asked for HDR only once it exists) and
-  its presenter takes the frames from the first one on. While it is hidden it
-  draws each new frame as an SDR picture (BT.709, gamma 2.2, reference white at
-  SDR white and brighter light clipped, at most the display's pixel size), read
-  back into the renderer's RGBA slots (`FfmpegVideoRenderer.publishSdrPicture`):
-  the DELOS window runs the whole launch as in an SDR stream, the tunnel in its
-  own GL window and the arrival (`LaunchArrivalPass`) over those pictures. When
-  the loader is gone, the interface moves into the HDR window
-  (`NativeStream.handOffToHdrWindow`); the window shows once the interface's
-  first picture is in it, and the DELOS window keeps the last SDR picture under
-  it until it has presented (no black between the two). The window's first
-  frames clip the light at SDR white as the SDR picture does, then the limit
-  rises along a smooth curve to the picture's own peak over 0.7 s
-  (`handOffPeak`): the switch shows no jump and the highlights come in. A
-  stream that fails or is cancelled before never shows the window. (Stage 2
-  showed the window before the connection, so the tunnel was composed on the
-  CPU: it stuttered, flashed black and looked washed out.)
+- **Start: the whole launch in the HDR window, one entrance.** With HDR on, the
+  shell's own launch (its tunnel) stays in front of the DELOS window while the
+  stream decides whether its window opens (the probe and the window, about
+  0.2 s; `HdrEntrance`, `NativeStream.holdsShell`). The window opens at the
+  display's full size before the launch asks the PC for HDR, with an HDR10
+  swapchain from its first picture, and runs the stream's whole interface from
+  then on: the loader and its tunnel (which go on from the shell's), the
+  arrival, the menu. It shows at once but stays fully transparent (the
+  swapchain is premultiplied) while the window manager opens it, so KWin's
+  scale-in (200 ms times its animation speed, `HdrReveal`; GNOME about 350 ms;
+  none in gamescope, where no clear frame is drawn either) runs on nothing
+  visible; then it shows its content at once (`stream window shows its
+  content … ms after it was shown`). Only then does the DELOS window turn
+  black under it, and only then does the loader open onto the stream: the
+  arrival (`LaunchArrival`'s pose, `kArrivalShader`) is drawn over the HDR
+  picture, so the game appears once, already in HDR. The DELOS window never
+  draws the game in an HDR stream, and no SDR copy of the frames is made. The
+  entrance is bounded (`HdrEntrance`): a window that does not show its content
+  within 2 s of the connection is taken as shown, and `HdrWatchdog` (its own
+  timer thread, not the UI thread) ends a stream whose HDR window takes no
+  frame or stops presenting, with a message. (Earlier previews ran the launch
+  in the DELOS window over SDR copies and handed over: the game appeared
+  twice.)
+- **No compile on the screen.** libplacebo compiles a pass the first time it
+  draws it (about 200 ms for the first picture on the Steam Deck, the same for
+  the menu's first blur: 17 to 22 dropped frames). The `Warmer` draws, on a
+  thread of its own and off the screen into a texture like the swapchain's,
+  what the window is about to draw: the window without a picture while it is
+  still clear (the reveal waits for it), and with the stream's first frame the
+  picture plain, in the arrival, the exit's zoom, the menu's blur at every
+  strength it animates through and Ambient mode. The window shows frames once
+  that frame's warm-up is drawn (at most 1 s; until then the interface over
+  black, as before the first frame). The compiled passes are kept in
+  `$XDG_CACHE_HOME/delos/hdr-shaders.cache` (libplacebo's `pl_cache`), so a
+  later stream finds them at once. The log shows `warm-up … done in … ms` and
+  `its first picture went to the screen … ms after that (map, acquire,
+  compose, submit)`.
+- **Exit.** When the stream ends the HDR window keeps its last picture; once
+  the DELOS window under it shows the shell again, it presents one fully
+  transparent frame and hides, so KWin's close animation runs on nothing
+  (gamescope has none). The exit's zoom and portal play in the HDR window
+  before that.
+- **The second window stays unseen.** KDE Plasma: the window asks the Plasma
+  shell (`org_kde_plasma_surface`) to stay out of the task bar and the window
+  switcher (`hdr_session.cpp`). gamescope shows one window of an app: while the
+  HDR window shows, the DELOS window is hidden, and it comes back before the
+  HDR window leaves. The stream counts as focused while either window has
+  focus (150 ms settle), and clipboard sync follows that.
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,
-  through gamescope's Vulkan layer; its Wayland path has no HDR yet).
-  `DELOS_HDR_VIDEO_DRIVER` overrides the choice. It opens on the display the
+  through gamescope's Vulkan layer; its Wayland path has no HDR yet). The layer
+  is active only with `ENABLE_GAMESCOPE_WSI=1`: Steam sets it for what it
+  starts, and DELOS sets it itself in gamescope where a launcher did not pass
+  it on. `DELOS_HDR_VIDEO_DRIVER` overrides the choice. It opens on the display the
   DELOS window is on (the SDL display with the same bounds, else the one that
   holds the DELOS window's display's middle, else the first).
 - **One SDL thread.** Every SDL call (the window, its events, the probe) runs on
@@ -94,44 +126,65 @@ renderer `plvk.cpp`, ported):
   follows the stream's (the host switching HDR on or off mid-stream): every
   frame of an HDR stream goes to the presenter, 8-bit and software-decoded ones
   too.
-- **Pacing.** MAILBOX swapchain where the surface offers it (Wayland
-  compositors, gamescope): the newest frame is drawn as it arrives and the
-  compositor shows the newest at its refresh, as the DELOS window's frames are;
-  FIFO made every frame wait for the display and for a free image (about 12 ms
-  on the Steam Deck). Elsewhere, or with `DELOS_HDR_PRESENT_MODE=fifo`, FIFO
-  with one queued image (plvk.cpp's order). Every 5 s it logs
-  `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…` to
-  stderr, and the diagnostic log gets `HDR window shown|hidden: received=+…
-  presented=+… dropped=+… frameWaitMs=… renderMs=… interfaceRenders=+…
-  interfacePictures=+… causes: …` for the last 5 s (the interface's drawings,
-  the changed pictures among them, and the three snapshot states that changed
-  before the most drawings, with their values now), with the HDR window's focus
-  changes. Each presented frame's wait and render time and its
-  present time feed the statistics panel and the A/B numbers as the DELOS
-  window's drawing does (`avail->draw`, `draw`, 1 % low), with the presenter's
-  received and presented counts as the incoming and rendering rates.
+- **Pacing.** The Frame pacing setting paces an HDR stream exactly as an SDR
+  one: `StreamPacing` (Lowest latency, Balanced, Smoothest, Fast V-Sync, Phase
+  lock; consoles without Phase lock) is one implementation for both windows.
+  The presenter keeps the decoded frames in four slots and asks it through the
+  stream bridge (`HdrFramePacer`) which frame each draw shows and when the
+  next draw is due. MAILBOX swapchain where the surface offers it (Wayland
+  compositors, gamescope): the compositor shows the newest at its refresh, as
+  the DELOS window's frames are; FIFO made every frame wait for the display
+  and for a free image (about 12 ms on the Steam Deck). Elsewhere, or with
+  `DELOS_HDR_PRESENT_MODE=fifo`, FIFO with one queued image (plvk.cpp's
+  order). Every 5 s it logs
+  `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…
+  interfacePictures=…` to stderr, and the diagnostic log gets `HDR window
+  shown|hidden: received=+… presented=+… dropped=+… frameWaitMs=… renderMs=…
+  interfaceFps=… interfaceAnimFps=… interfaceMs=… interfacePictures=+… causes:
+  …` for the last 5 s (the interface's drawings per second overall and while
+  it animates, their mean time, the pictures the window took, and the three
+  snapshot states that changed before the most drawings, with their values
+  now), with the HDR window's focus changes and, at the stream's end, how many
+  stream pictures the DELOS window drew (0 in an HDR stream). Each presented
+  frame's wait and render time and its present time feed the statistics panel
+  and the A/B numbers as the DELOS window's drawing does (`avail->draw`,
+  `draw`, 1 % low), with the presenter's received and presented counts as the
+  incoming and rendering rates.
 - **The stream's interface.** The very same stream layer as in an SDR stream
-  (menu, statistics, toasts, result, exit portal, the video's pointer) is
-  composed off screen at the HDR window's pixel size (`HdrOverlayScene`,
-  Compose `ImageComposeScene` with the DELOS window's composition locals and its
-  dp size) and handed to the presenter as a premultiplied overlay, blended over
-  the video as plvk.cpp draws its overlays, in the colour the desktop shows SDR
-  windows in: gamma 2.2 (KWin blends and shows sRGB content as gamma 2.2; the
-  piecewise sRGB curve made the dark greys about half again as bright, a
-  washed-out menu) with SDR white at 203 nits (BT.2408). KWin maps PQ's 203 nits
-  to its own SDR brightness, where it shows SDR windows' white, so the
-  interface matches the desktop; HDR content above it follows the same slider
-  (KWin's design), so a game can look brighter than on another device when the
-  SDR brightness is above 203 nits. It is composed again only when Compose has
-  invalidations, and the presenter takes a picture only when its pixels differ
-  from the last one (nothing is copied or drawn again otherwise); the picture
-  keeps running behind it. What the interface does to the
-  video in the DELOS window the presenter does on the GPU, keeping the picture
-  HDR: the menu's blur (the Gaussian Skia draws for the Compose blur, sigma
-  0.57735 r + 0.5: the whole window drawn at the size where the sigma is at most
-  2.5 pixels with libplacebo's anti-aliasing downscaler, blurred there by a
-  separable Gaussian, then scaled back up; below sigma 0.75 none, so the menu's
-  end leaves the exact picture) and the exit's zoom. The
+  (the loader and tunnel, menu, statistics, toasts, result, exit portal, the
+  video's pointer) is composed with the DELOS window's composition locals and
+  its dp size (`HdrOverlayScene`, `InterfaceScene`: Compose's canvas-layers
+  scene drawn into any canvas) and drawn on the GPU: Skia's Vulkan backend on
+  the presenter's own device and queue (`HdrInterfaceRenderer`,
+  `DirectContext.makeVulkan`) draws straight into one of two interface
+  pictures (libplacebo textures handed over with `pl_vulkan_hold_ex` and
+  `pl_vulkan_release_ex`, timeline semaphores both ways). Only the presenter's
+  thread uses the device: the interface's thread only says that a new picture
+  waits, and the presenter calls the renderer between its frames, so the two
+  threads never wait on each other's locks (they did, and froze). Nothing is
+  drawn on the CPU, read back or uploaded.
+  The window blends the newest picture over the video as plvk.cpp draws its
+  overlays, in the colour the desktop shows SDR windows in: gamma 2.2 (KWin
+  blends and shows sRGB content as gamma 2.2; the piecewise sRGB curve made the
+  dark greys about half again as bright, a washed-out menu) with SDR white at
+  203 nits (BT.2408). KWin maps PQ's 203 nits to its own SDR brightness, where
+  it shows SDR windows' white, so the interface matches the desktop; HDR
+  content above it follows the same slider (KWin's design), so a game can look
+  brighter than on another device when the SDR brightness is above 203 nits.
+  In gamescope the interface's white is the brightness gamescope shows SDR
+  windows at (Steam's SDR content brightness on an external display, a third
+  of 1000 nits on the Steam Deck OLED), as SDL reads it.
+  The interface's clock (`InterfaceClock`) turns at the display's refresh rate
+  and draws only when Compose has invalidations; the picture keeps running
+  behind it. What the interface does to the video in the DELOS window the
+  presenter does on the GPU, keeping the picture HDR: the menu's blur (the
+  Gaussian Skia draws for the Compose blur, sigma 0.57735 r + 0.5: the whole
+  window drawn at the size where the sigma is at most 2.5 pixels with
+  libplacebo's anti-aliasing downscaler, blurred there by a separable
+  Gaussian, then scaled back up; below sigma 0.75 none, so the menu's end
+  leaves the exact picture), the exit's zoom and the launch's arrival (each
+  change has a serial; the window reports the last one drawn over a picture,
+  which makes the arrival ready and complete for the loader, `HdrArrival`). The
   window's keys take the DELOS window's way (the menu, the client's combos, the
   PC); its mouse and fingers go to the scene, except the captured mouse's
   relative motion, which goes straight to the stream; the controllers' buttons
@@ -143,25 +196,27 @@ renderer `plvk.cpp`, ported):
 - **SDR streams** are unchanged: the window is not opened, no frame takes it.
 - **Ambient mode.** The presenter draws the fill of the bars itself (see Ambient
   mode below) as an SDR layer under the interface, in the interface's colour
-  (gamma 2.2, white at 203 nits), from the picture mapped to SDR as the
-  hand-off's SDR picture is (reference white at SDR white, brighter light
-  clipped), so the bars sit at SDR white's brightness next to the HDR picture.
-  During the hand-off the DELOS window's SDR pictures get the DELOS window's own
-  fill (`AmbientPass`); the HDR window's bars show the same, and its Glow goes
-  on from the DELOS window's (`AmbientGlowFrames.continueFrom`), so the bars do
-  not change when the HDR window takes over.
+  (gamma 2.2, white at 203 nits), from the picture mapped to SDR (reference
+  white at SDR white, brighter light clipped), so the bars sit at SDR white's
+  brightness next to the HDR picture.
 
 Check: `./linux-desktop/gradlew hdrSmoke` (part of `test`) renders a P010 BT.2020
 PQ test picture through the presenter's mapping and renderer without a window,
 as uploaded planes and through a VA-API surface's dma-buf, and reads the values
 back: PQ through an HDR10 target, the interface's white, black and a dark grey
-(gamma 2.2) over it, the SDR picture, the menu's blur (a smooth Gaussian over
-1-pixel stripes, the right value a sigma from an edge, the exact picture after
-it), the hand-off's clipped light and its rise, and Ambient mode's Blur (SDR
-white, as the SDR picture) and Glow in the bars of a window twice the picture's
-height; `-PhdrSmokeWindow` also starts the
-window hidden with SDR pictures, then shows it in the HDR10 swapchain for two
-seconds. `delos-hdr-smoke --probe` prints what this session
+(gamma 2.2) over it, the menu's blur (a smooth Gaussian over 1-pixel stripes,
+the right value a sigma from an edge, the exact picture after it), the launch's
+arrival in a window with bars (the picture in its place and in HDR, black bars,
+its blur keeping a flat patch, no libplacebo errors), and Ambient mode's Blur
+(SDR white) and Glow in the bars of a window twice the picture's height;
+`-PhdrSmokeWindow` also shows the window: it must stay clear without an
+interface picture and before its reveal time, then show its first picture
+within a few milliseconds of the reveal (the warm-up), and present every frame
+in PQ under a published interface picture and the menu's blur.
+With `-PhdrSmokeWindow` the tests also run `HdrInterfacePacingTest`, which draws a
+menu-like animation on the GPU into the HDR window by the interface's clock
+and checks it keeps the display's pace (printing the old CPU raster path's
+cost next to it). `delos-hdr-smoke --probe` prints what this session
 offers. Build dependencies: libplacebo and the Vulkan headers and loader
 (Ubuntu/Debian `libplacebo-dev libvulkan-dev`, Arch `libplacebo vulkan-headers`).
 

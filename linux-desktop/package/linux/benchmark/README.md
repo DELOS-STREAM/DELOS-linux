@@ -42,7 +42,9 @@ The fixture and its rules are Lee's ([@waspsoton](https://github.com/waspsoton))
    It writes the manifest (with the kernel, the session and a fingerprint of the DELOS build), every run's settings, exit
    status and A/B summary to a private results directory, and prints each run and the mean over the runs.
    `../delos-ab-report.sh runs RESULTS_DIR` prints them again. A single run by hand is
-   `delos --fullscreen --ab-stream 300`; `../delos-ab-report.sh` then shows its summary.
+   `delos --fullscreen --ab-stream 300`; `../delos-ab-report.sh` then shows its summary. With `--ab-menu` the stream menu
+   opens and closes every 1.5 s in the run's second half; an HDR stream's `HDR window shown` lines then show the
+   interface's pace (`interfaceFps`, `interfaceMs`).
 6. **The reference**: stream the same clip with the same settings in the Moonlight Flatpak with its statistics overlay
    on (Ctrl+Alt+Shift+S) and note its numbers next to DELOS's.
 7. **Keep the evidence together**: the gate's output, the results directory and the clip's `SOURCE.json`. The frame counter
