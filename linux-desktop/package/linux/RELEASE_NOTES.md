@@ -2,6 +2,8 @@
 
 ## Next preview (unreleased)
 
+- **Surround sound**: 5.1 and 7.1 from the Audio setting reach the right speakers. On headphones or stereo speakers DELOS mixes
+  surround down to stereo, as Android does.
 - **One way to stream**: DELOS always streams in its own window with its own stream menu and overlay. The separate
   Moonlight window that earlier previews could use is gone, so the download is smaller and no Qt libraries are needed.
 - **Stream menu on the Steam Deck**: the back buttons are the controller shortcuts: R4 opens the stream menu and closes it

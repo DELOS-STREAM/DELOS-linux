@@ -184,6 +184,18 @@ val sdlVideoSmoke = tasks.register<Exec>("sdlVideoSmoke") {
 }
 tasks.named("test") { dependsOn(sdlVideoSmoke) }
 
+// The surround layouts and the stereo fold (DELOS-STREAM/DELOS-android#176), no sound server. `-PsurroundSink=NAME -PsurroundSinkChannels=N`
+// also plays a 5.1 and a 7.1 test signal into that (null) sink and checks each speaker's tone on its monitor.
+val surroundSmoke = tasks.register<Exec>("surroundSmoke") {
+    dependsOn(buildNativeAdapters)
+    val program = nativeBuildDirectory.get().file("delos-surround-smoke").asFile
+    onlyIf { program.isFile }
+    val sink = providers.gradleProperty("surroundSink").orNull
+    val sinkChannels = providers.gradleProperty("surroundSinkChannels").getOrElse("8")
+    commandLine(listOf(program.absolutePath) + (if (sink != null) listOf("--sink", sink, "--sink-channels", sinkChannels) else emptyList()))
+}
+tasks.named("test") { dependsOn(surroundSmoke) }
+
 // The HDR presenter's check (DELOS-STREAM/DELOS-linux#7): a P010 HDR10 test picture through its mapping and renderer without a window,
 // skipped where there is no Vulkan device. `-PhdrSmokeWindow` also shows it in the stream window's HDR10 swapchain for two seconds
 // (in a desktop or gamescope session); without it the tests never open a window.

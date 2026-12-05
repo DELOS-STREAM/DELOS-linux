@@ -89,6 +89,12 @@ add_executable(delos-trailer-smoke trailer_smoke.cpp trailer_decoder.cpp)
 target_compile_features(delos-trailer-smoke PRIVATE cxx_std_17)
 target_link_libraries(delos-trailer-smoke PRIVATE PkgConfig::FFMPEG_TRAILER)
 
+# Surround check (DELOS-STREAM/DELOS-android#176): delos-surround-smoke [--sink NULL_SINK --sink-channels N]. Not part of the user package.
+pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)
+add_executable(delos-surround-smoke surround_smoke.cpp linux_audio_renderer.cpp)
+target_compile_features(delos-surround-smoke PRIVATE cxx_std_17)
+target_link_libraries(delos-surround-smoke PRIVATE PkgConfig::OPUS PkgConfig::PULSE PkgConfig::PULSE_SIMPLE)
+
 # Explicit SDL video renderer smoke program; run with SDL_VIDEODRIVER=dummy
 # for a headless lifecycle/queue check. It is not part of the user package.
 add_executable(delos-sdl-video-smoke sdl_video_renderer_smoke.cpp sdl_video_renderer.cpp)

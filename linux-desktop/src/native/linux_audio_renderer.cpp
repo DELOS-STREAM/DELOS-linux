@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "linux_audio_renderer.h"
+#include "surround_layout.h"
 
 #include <opus/opus.h>
 #include <opus/opus_multistream.h>
@@ -26,7 +27,10 @@ struct LinuxAudioRenderer::Impl {
     pa_stream* stream = nullptr;
     bool mainloopStarted = false;
     int sampleRate = 0;
+    /** The sound server's channels, and the decoder's: more when a surround stream folds to stereo for a stereo output. */
     int channels = 0;
+    int sourceChannels = 0;
+    std::vector<std::int16_t> folded;
     std::string backend = "closed";
     std::mutex submitMutex;
     std::vector<std::int16_t> pcm;
@@ -48,25 +52,6 @@ constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
 constexpr std::uint32_t kTargetBufferUsec = 30000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
 constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
-
-pa_channel_map channelMap(int channels) {
-    pa_channel_map map;
-    pa_channel_map_init(&map);
-    if (channels != 6 && channels != 8) {
-        pa_channel_map_init_auto(&map, channels, PA_CHANNEL_MAP_DEFAULT);
-        return map;
-    }
-    // Opus output uses WAVE order, including rear before side in 7.1.
-    constexpr pa_channel_position_t wave[] = {
-        PA_CHANNEL_POSITION_FRONT_LEFT, PA_CHANNEL_POSITION_FRONT_RIGHT,
-        PA_CHANNEL_POSITION_FRONT_CENTER, PA_CHANNEL_POSITION_LFE,
-        PA_CHANNEL_POSITION_REAR_LEFT, PA_CHANNEL_POSITION_REAR_RIGHT,
-        PA_CHANNEL_POSITION_SIDE_LEFT, PA_CHANNEL_POSITION_SIDE_RIGHT,
-    };
-    map.channels = static_cast<std::uint8_t>(channels);
-    for (int i = 0; i < channels; ++i) map.map[i] = wave[i];
-    return map;
-}
 
 void signalMainloop(pa_context*, void* userdata) {
     auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
@@ -177,6 +162,35 @@ void sinkListed(pa_context*, const pa_sink_info* info, int eol, void* userdata) 
     }
 }
 
+/** The channel count of the default sink (0: unknown), so a surround stream for a stereo output folds to stereo in DELOS. */
+struct SinkChannels {
+    LinuxAudioRenderer::Impl* state;
+    int channels = 0;
+    bool done = false;
+};
+
+void defaultSinkListed(pa_context*, const pa_sink_info* info, int eol, void* userdata) {
+    auto& query = *static_cast<SinkChannels*>(userdata);
+    if (eol != 0 || info == nullptr) {
+        query.done = true;
+        pa_threaded_mainloop_signal(query.state->mainloop, 0);
+        return;
+    }
+    query.channels = info->channel_map.channels;
+}
+
+int defaultSinkChannels(LinuxAudioRenderer::Impl* impl) {
+    SinkChannels query{impl};
+    // libpulse plays a stream without a device on $PULSE_SINK when it is set, else on the server's default
+    const char* chosen = std::getenv("PULSE_SINK");
+    pa_operation* operation = pa_context_get_sink_info_by_name(impl->context, chosen != nullptr && *chosen != 0 ? chosen : "@DEFAULT_SINK@",
+                                                               defaultSinkListed, &query);
+    if (operation == nullptr) return 0;
+    waitForPulse(impl, [&] { return !query.done; }, [] { return true; });
+    pa_operation_unref(operation);
+    return query.channels;
+}
+
 void streamWritable(pa_stream*, size_t, void* userdata) {
     auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
     if (state->mainloop != nullptr) pa_threaded_mainloop_signal(state->mainloop, 0);
@@ -184,10 +198,14 @@ void streamWritable(pa_stream*, size_t, void* userdata) {
 
 /**
  * Connects to the PulseAudio-protocol server and opens a corked playback stream of 16-bit [channels] at [sampleRate] on the default
- * sink, or on the sink [sinkMatch] names (empty: the default). The caller holds the renderer's lifecycle lock and cleans up on false.
+ * sink, or on the sink [sinkMatch] names (empty: the default). [foldable]: a surround stream that the default sink cannot play
+ * (stereo or mono) opens as stereo and [LinuxAudioRenderer::submit] folds it, as Android's audio framework downmixes. The caller
+ * holds the renderer's lifecycle lock and cleans up on false.
  */
-bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, const std::string& sinkMatch, const char* streamName) {
+bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, const std::string& sinkMatch, const char* streamName,
+                  bool foldable = false) {
     impl->sampleRate = sampleRate;
+    impl->sourceChannels = channels;
     impl->channels = channels;
     impl->mainloop = pa_threaded_mainloop_new();
     if (impl->mainloop == nullptr) return false;
@@ -199,7 +217,12 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
     pa_threaded_mainloop_lock(impl->mainloop);
     bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl);
     std::string device;
-    pa_channel_map map = channelMap(channels);
+    if (ok && foldable && sinkMatch.empty()) {
+        const int sinkChannels = defaultSinkChannels(impl);
+        if (surround::foldsToStereo(channels, sinkChannels)) channels = impl->channels = 2;
+    }
+    pa_channel_map map;
+    if (!surround::channelMap(channels, map)) pa_channel_map_init_auto(&map, channels, PA_CHANNEL_MAP_DEFAULT);
     if (ok && !sinkMatch.empty()) {
         SinkSearch search{impl, sinkMatch, channels};
         pa_operation* listing = pa_context_get_sink_info_list(impl->context, sinkListed, &search);
@@ -237,7 +260,8 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
     }
     if (ok) {
         const char* server = pa_context_get_server(impl->context);
-        impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server) + (device.empty() ? "" : " sink=" + device);
+        impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server) + (device.empty() ? "" : " sink=" + device) +
+            (impl->sourceChannels != impl->channels ? " downmix=" + std::to_string(impl->sourceChannels) + "to" + std::to_string(impl->channels) : "");
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
     return ok;
@@ -257,7 +281,7 @@ bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, i
 
     int opusError = OPUS_OK;
     impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
-    if (opusError != OPUS_OK || impl->decoder == nullptr || !openPlayback(impl.get(), sampleRate, channels, "", "DELOS GameStream")) {
+    if (opusError != OPUS_OK || impl->decoder == nullptr || !openPlayback(impl.get(), sampleRate, channels, "", "DELOS GameStream", true)) {
         lifecycle.unlock();
         cleanup();
         return false;
@@ -336,6 +360,7 @@ void LinuxAudioRenderer::cleanup() {
     impl->started = false;
     impl->sampleRate = 0;
     impl->channels = 0;
+    impl->sourceChannels = 0;
     impl->backend = "closed";
 }
 
@@ -347,7 +372,7 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     impl->packets.fetch_add(1, std::memory_order_relaxed);
     auto& pcm = impl->pcm;
     int frames = 0;
-    if (!decodeOpus(impl->decoder, impl->channels, packet, length, pcm, frames)) {
+    if (!decodeOpus(impl->decoder, impl->sourceChannels, packet, length, pcm, frames)) {
         impl->decodeFailures.fetch_add(1, std::memory_order_relaxed);
         return;
     }
@@ -355,10 +380,16 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     int loudest = 0;
     for (const std::int16_t sample : pcm) loudest = std::max(loudest, std::abs(static_cast<int>(sample)));
     if (loudest > impl->peak.load(std::memory_order_relaxed)) impl->peak.store(loudest, std::memory_order_relaxed);
+    const std::int16_t* out = pcm.data();
+    if (impl->sourceChannels != impl->channels) {
+        impl->folded.resize(static_cast<size_t>(frames) * 2);
+        surround::downmixToStereo(pcm.data(), frames, impl->sourceChannels, impl->folded.data());
+        out = impl->folded.data();
+    }
     bool written = false;
     pa_threaded_mainloop_lock(impl->mainloop);
     if (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
-        const size_t bytes = pcm.size() * sizeof(std::int16_t);
+        const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
         const size_t writable = pa_stream_writable_size(impl->stream);
         // If the server queue backs up, discard stale queued audio to restore interactivity.
         pa_usec_t queuedUsec = 0;
@@ -367,7 +398,7 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
                 !negativeLatency && queuedUsec > kMaximumBufferUsec) {
             if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
         } else if (writable != static_cast<size_t>(-1) && writable >= bytes) {
-            written = pa_stream_write(impl->stream, pcm.data(), bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
+            written = pa_stream_write(impl->stream, out, bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
         }
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
