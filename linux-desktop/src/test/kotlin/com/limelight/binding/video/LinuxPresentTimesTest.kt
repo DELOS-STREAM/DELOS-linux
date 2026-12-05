@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.binding.video
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.util.function.LongUnaryOperator
+
+/** The statistics overlay's present readings from the compositor's estimate (#162): trace, Render + sync and judder. */
+class LinuxPresentTimesTest {
+    private val ms = 1_000_000L
+
+    /** The compositor shows a frame at the next 10 ms refresh after its swap. */
+    private fun refreshEvery10Ms() = LongUnaryOperator { swapped -> (swapped / (10 * ms) + 1) * 10 * ms }
+
+    @Test fun withoutAnEstimateNothingIsMeasured() {
+        val presents = LinuxPresentTimes()
+        presents.swapped(1, 0, 1 * ms, 2 * ms)
+        assertNull(presents.take())
+    }
+
+    @Test fun eachSwapIsShownAtTheNextRefreshAndTimedFromItsDrawStart() {
+        val presents = LinuxPresentTimes().apply { estimate = refreshEvery10Ms() }
+        // Drawn at 1, 11 and 31 ms (the refresh at 30 ms was missed), each swapped 2 ms later: shown at 10, 20 and 40 ms
+        presents.swapped(1, 0, 1 * ms, 3 * ms)
+        presents.swapped(2, 0, 11 * ms, 13 * ms)
+        presents.swapped(3, 0, 31 * ms, 33 * ms)
+        val window = presents.take()!!
+        assertArrayEquals(floatArrayOf(10f, 20f), window.intervalsMs, 1e-4f)
+        // Draw start to present: 9 ms each
+        assertEquals(9f, window.renderMs, 1e-4f)
+        // The render time is the window's: the next window without frames has none, the trace stays
+        val next = presents.take()!!
+        assertEquals(-1f, next.renderMs)
+        assertArrayEquals(floatArrayOf(10f, 20f), next.intervalsMs, 1e-4f)
+    }
+
+    @Test fun judderCountsTheMissedRefreshesPerSecond() {
+        // At 100 fps: 10 + 20 + 10 ms holds one missed frame in 40 ms, 25 per second
+        assertEquals(25f, LinuxPresentTimes.judderPerSecond(floatArrayOf(10f, 20f, 10f), 100)!!, 1e-4f)
+        assertEquals(0f, LinuxPresentTimes.judderPerSecond(floatArrayOf(10f, 10f), 100)!!, 1e-4f)
+        assertNull(LinuxPresentTimes.judderPerSecond(floatArrayOf(10f), 100))
+        assertNull(LinuxPresentTimes.judderPerSecond(floatArrayOf(10f, 10f), 0))
+    }
+}

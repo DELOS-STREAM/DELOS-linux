@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.IntSize
 import com.limelight.DelosStreamActivity
 import com.limelight.R
 import com.limelight.binding.video.LatencyStages
+import com.limelight.binding.video.LinuxPresentTimes
 import com.limelight.binding.video.PyroWaveFormats
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
@@ -24,6 +25,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.nvstream.NvConnectionListener
 import com.limelight.desktop.nativeapi.NativePsMedia
+import com.limelight.desktop.nativeapi.WindowPacingMode
 import com.limelight.ps.PsConnection
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.describePlayStationStreamFailure
@@ -36,6 +38,7 @@ import com.limelight.shell.StreamMenu
 import com.limelight.shell.StreamOutcome
 import com.limelight.shell.StreamResultKind
 import com.limelight.shell.StreamSession
+import com.limelight.shell.StreamMeasurements
 import com.limelight.shell.StreamStats
 import com.limelight.shell.StreamStatsPanel
 import com.limelight.shell.NO_FRAME_MS
@@ -129,6 +132,9 @@ internal class NativeStream(
     private var endedWithResult = false
     @Volatile private var loader: StreamLoader? = null
     private var stats: StreamStatsPanel? = null
+    override val statsPanel: StreamStatsPanel? get() = stats
+    /** The PC's app version of this stream's session, for what the connection encrypts (StreamEncryption). */
+    @Volatile private var serverAppVersion: String? = null
     private val connectionWarning = ConnectionWarning()
     private val statsWindow = StatsWindow()
 
@@ -155,7 +161,7 @@ internal class NativeStream(
         VolumeHud.attach(this)
         connectionWarning.attach(this)
         loader = StreamLoader.show(this, prefConfig)
-        stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite).also { it.visible = prefConfig.enablePerfOverlay }
+        stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
@@ -206,6 +212,7 @@ internal class NativeStream(
             // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
             val session = transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
                 LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
+            serverAppVersion = session.serverAppVersion
             DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
             val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
@@ -384,6 +391,8 @@ internal class NativeStream(
     override fun onConnectionStarted() {
         connectedFlag = true
         DiagLog.i("Stream", "Connection started") // l10n-ignore
+        // What the connection encrypts, for the log and the statistics overlay (DelosStreamActivity.connectionStarted)
+        if (console == null) serverAppVersion?.let { DiagLog.i("Stream", com.limelight.diag.StreamEncryption.read(it).logLine()) }
         runOnUiThread {
             if (finishing) return@runOnUiThread
             loader?.dismiss()
@@ -653,6 +662,8 @@ internal class NativeStream(
 
     override fun onStreamLoaderGone() {
         loader = null
+        // The arrival has handed over to the stream's picture: the statistics overlay appears (DelosStreamActivity.onStreamLoaderGone)
+        stats?.onStreamArrived()
         handOffToHdrWindow()
     }
 
@@ -682,7 +693,7 @@ internal class NativeStream(
             prefConfig.enablePerfOverlay = false
         }
         panel.setCompact(prefConfig.enablePerfOverlayLite)
-        panel.visible = prefConfig.enablePerfOverlay
+        panel.setEnabled(prefConfig.enablePerfOverlay)
         // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC stream as this
         // game's own value, the profile only without a game (MenuSaveRule)
         if (psConsoleId != null) {
@@ -832,14 +843,28 @@ internal class NativeStream(
         val rttVarianceMs = if (rtt < 0) 0 else (rtt and 0xFFFFFFFFL).toInt()
         recordAb(window, latency, stages.stage(LatencyStages.DRAW), onePercentLow, rttMs, rttVarianceMs,
             video.lostFrames + (delivered - drawn))
+        // The DELOS window's estimated presents (LinuxPresentTimes); the HDR stream window presents on its own and reports none yet
+        val presents = if (hdr != null && hdr.shown) null else renderer.presents.take()
+        val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
         stats?.update(StreamStats(
             width, height, prefConfig.fps,
-            window.incomingFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, renderer.decoderStatus.value, null,
-            window.lossPercent ?: 0f, rttMs, rttVarianceMs,
-            window.decodeMs ?: 0f, 0f, -1f, -1f, -1f, -1f,
+            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, renderer.decoderStatus.value, null,
+            window.lossPercent ?: -1f, rttMs, rttVarianceMs,
+            window.decodeMs ?: 0f, 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
             renderLatency = latency,
-        ).also { it.console = ps?.consoleStats() })
+        ).also {
+            it.console = ps?.consoleStats()
+            // The overlay's readings as MediaCodecDecoderRenderer.java:3243 fills them: Moonlight Qt's decode time, its frame queue delay
+            // (decoded and handed over until the window began drawing it), the engine's hand-off, and from the presents the trace,
+            // the presented 1 % low, judder and Render + sync; what Linux does not measure stays unavailable
+            it.measurements = StreamMeasurements(
+                window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, -1f, presents?.lowFps ?: -1f,
+                window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
+                LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, Math.round(prefConfig.fps)), latency?.avgMs,
+                presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, prefConfig.bitrate, null,
+            )
+        })
     }
 
     // The engine A/B's log (AbStats): a sample every 5 s and a summary at the end, whether the statistics panel shows or not
@@ -1032,7 +1057,7 @@ internal class NativeStream(
  */
 internal class StatsWindow {
     class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float?, val lossPercent: Float?, val receivedFps: Float,
-                 val handOffMs: Float?)
+                 val handOffMs: Float?, val receiveMbps: Float? = null, val jitterMs: Float? = null, val hostMs: Float? = null)
 
     private var atNanos = Long.MIN_VALUE
     private var delivered = 0L
@@ -1045,6 +1070,8 @@ internal class StatsWindow {
         val decodedUnits = video.decodedUnits - this.video.decodedUnits
         val received = video.receivedUnits - this.video.receivedUnits
         val lost = video.lostFrames - this.video.lostFrames
+        val gaps = video.arrivalGaps - this.video.arrivalGaps
+        val hostFrames = video.hostLatencyFrames - this.video.hostLatencyFrames
         val window = if (seconds <= 0f) null else Window(
             incomingFps = (delivered - this.delivered) / seconds,
             receivedFps = received / seconds,
@@ -1052,6 +1079,12 @@ internal class StatsWindow {
             decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else null,
             handOffMs = if (decodedUnits > 0) (video.handOffNanos - this.video.handOffNanos) / decodedUnits / 1e6f else null,
             lossPercent = if (received + lost > 0) lost * 100f / (received + lost) else null,
+            // StreamReceiveWindow.drain: the video bytes as Mb/s over a window with frames, the population deviation of the gaps
+            receiveMbps = if (received > 0) (video.receivedBytes - this.video.receivedBytes) * 8f / 1e6f / seconds else null,
+            jitterMs = if (gaps >= 2) arrivalDeviationMs(gaps, video.arrivalGapMicros - this.video.arrivalGapMicros,
+                video.arrivalGapSquares - this.video.arrivalGapSquares) else null,
+            // The PC's processing time in its tenths of a millisecond (MediaCodecDecoderRenderer's host latency)
+            hostMs = if (hostFrames > 0) (video.hostLatencyTenthsMs - this.video.hostLatencyTenthsMs) / 10f / hostFrames else null,
         )
         if (seconds < 0f) return null
         atNanos = nowNanos
@@ -1059,6 +1092,12 @@ internal class StatsWindow {
         this.drawn = drawn
         this.video = video
         return window
+    }
+
+    /** The standard deviation in ms of [count] gaps whose sum and sum of squares in µs are [total] and [squares]. */
+    private fun arrivalDeviationMs(count: Long, total: Long, squares: Long): Float {
+        val mean = total.toDouble() / count
+        return (kotlin.math.sqrt((squares.toDouble() / count - mean * mean).coerceAtLeast(0.0)) / 1000.0).toFloat()
     }
 }
 

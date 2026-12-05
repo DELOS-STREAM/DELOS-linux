@@ -22,10 +22,7 @@ object NativePsMedia {
     fun stopVideo() = nativeVideoStop()
 
     /** The statistics of the video since it started, as [NativeMoonlightConnection.videoStats]. */
-    fun videoStats(): NativeMoonlightConnection.VideoStats {
-        val values = nativeVideoStats() ?: return NativeMoonlightConnection.VideoStats(0, 0, 0, 0)
-        return NativeMoonlightConnection.VideoStats(values[0], values[1], values[2], values[3], values[4])
-    }
+    fun videoStats(): NativeMoonlightConnection.VideoStats = NativeMoonlightConnection.VideoStats.of(nativeVideoStats())
 
     /**
      * A 16-bit PCM output of [channels] at [sampleRate]: the default sink, or the sink whose name or description contains [sinkMatch]

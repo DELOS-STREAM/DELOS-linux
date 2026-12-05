@@ -157,14 +157,26 @@ class NativeMoonlightConnection(
     /**
      * The decoder's numbers since the video started (for the statistics panel): [decodeNanos] as Moonlight Qt counts its decoding
      * time (from the decode unit's queueing until FFmpeg returned the frame), [handOffNanos] what follows until the window has the
-     * frame (the GPU conversion or the CPU plane copy).
+     * frame (the GPU conversion or the CPU plane copy); the video bytes received, the gaps between complete frames ([arrivalGaps],
+     * their sum and sum of squares in µs, StreamReceiveWindow's jitter) and the PC's processing time of the frames that report it
+     * ([hostLatencyFrames], [hostLatencyTenthsMs] in tenths of a millisecond).
      */
-    data class VideoStats(val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long, val handOffNanos: Long = 0)
-
-    fun videoStats(): VideoStats {
-        val values = nativeVideoStats() ?: return VideoStats(0, 0, 0, 0)
-        return VideoStats(values[0], values[1], values[2], values[3], values[4])
+    data class VideoStats(
+        val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long, val handOffNanos: Long = 0,
+        val receivedBytes: Long = 0, val arrivalGaps: Long = 0, val arrivalGapMicros: Long = 0, val arrivalGapSquares: Long = 0,
+        val hostLatencyFrames: Long = 0, val hostLatencyTenthsMs: Long = 0,
+    ) {
+        companion object {
+            /** The numbers in nativeVideoStats' order. */
+            fun of(values: LongArray?): VideoStats {
+                if (values == null) return VideoStats(0, 0, 0, 0)
+                return VideoStats(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8],
+                    values[9], values[10])
+            }
+        }
     }
+
+    fun videoStats(): VideoStats = VideoStats.of(nativeVideoStats())
 
     /**
      * The audio playback's numbers since the audio started, for the diagnostic log ([com.limelight.desktop.streaming.AudioLog]); the

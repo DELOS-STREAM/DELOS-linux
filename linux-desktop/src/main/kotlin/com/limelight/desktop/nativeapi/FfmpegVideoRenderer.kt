@@ -570,6 +570,7 @@ class FfmpegVideoRenderer(
                     val swapped = System.nanoTime()
                     latency.record(LatencyStages.DRAW, swapped - drawStartNanos)
                     drawTrace?.invoke(frame, drawStartNanos, swapped)
+                    presents.swapped(frame.presentationId, frame.availableNanos, drawStartNanos, swapped)
                 }
                 if (previous < 0) {
                     System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
@@ -756,6 +757,9 @@ class FfmpegVideoRenderer(
 
     /** The drawn frames' times, for the panel's 1 % low. */
     val drawnFrameTimes = FrameTimes()
+
+    /** The drawn frames' estimated presents, for the panel's frame time trace, 1 % low, judder and Render + sync ([WindowFramePacer]). */
+    val presents = com.limelight.binding.video.LinuxPresentTimes()
 
     @Synchronized
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(

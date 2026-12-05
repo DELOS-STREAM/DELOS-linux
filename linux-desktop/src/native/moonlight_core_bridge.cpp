@@ -113,6 +113,16 @@ std::atomic<uint64_t> g_decode_units_timed{0};
 // Decoded frame to the window's hand (GPU conversion or CPU plane copy and the renderer's callback), outside the decode time
 std::atomic<uint64_t> g_hand_off_ns_total{0};
 std::atomic<uint64_t> g_frames_lost{0};
+// The overlay's receive figures (Android: StreamReceiveWindow, fed with each decode unit's enqueue time and length): the video bytes
+// received, and the spacing of complete frames (count, sum and sum of squares in µs, gaps under a second) for its jitter
+std::atomic<uint64_t> g_video_bytes_received{0};
+std::atomic<uint64_t> g_arrival_gaps{0};
+std::atomic<uint64_t> g_arrival_gap_us_total{0};
+std::atomic<uint64_t> g_arrival_gap_us_squares{0};
+uint64_t g_previous_enqueue_us = 0;
+// The PC's own processing time of the frames that report it, in its tenths of a millisecond (frameHostProcessingLatency)
+std::atomic<uint64_t> g_host_latency_frames{0};
+std::atomic<uint64_t> g_host_latency_total{0};
 int g_last_frame_number = 0;
 std::chrono::steady_clock::time_point g_video_metrics_started;
 uint64_t g_previous_decoded_frames = 0;
@@ -468,6 +478,29 @@ int setupPyroWave(int format, int width, int height, int rate) {
 }
 
 /**
+ * The overlay's receive figures of one complete frame (Android: MediaCodecDecoderRenderer's statsReceive.record(enqueueTimeUs,
+ * decodeUnitLength) and its host processing latency). Caller holds g_video_decoder_mutex.
+ */
+void recordReceived(PDECODE_UNIT unit) {
+    g_video_bytes_received.fetch_add(static_cast<uint64_t>(unit->fullLength), std::memory_order_relaxed);
+    const uint64_t enqueued = unit->enqueueTimeUs;
+    if (enqueued != 0) {
+        // StreamReceiveWindow.record: a gap counts when it is positive and under a second
+        if (g_previous_enqueue_us != 0 && enqueued > g_previous_enqueue_us && enqueued - g_previous_enqueue_us < 1000000) {
+            const uint64_t gap = enqueued - g_previous_enqueue_us;
+            g_arrival_gaps.fetch_add(1, std::memory_order_relaxed);
+            g_arrival_gap_us_total.fetch_add(gap, std::memory_order_relaxed);
+            g_arrival_gap_us_squares.fetch_add(gap * gap, std::memory_order_relaxed);
+        }
+        g_previous_enqueue_us = enqueued;
+    }
+    if (unit->frameHostProcessingLatency != 0) {
+        g_host_latency_frames.fetch_add(1, std::memory_order_relaxed);
+        g_host_latency_total.fetch_add(unit->frameHostProcessingLatency, std::memory_order_relaxed);
+    }
+}
+
+/**
  * One PyroWave frame (Android: PyroWave_SubmitDecodeUnit): one buffer per RTP packet, lost packets zero-filled and typed
  * BUFFER_TYPE_LOST, record starts BUFFER_TYPE_RECORD_START. It goes to the window's GL as a GPU slot while the window can read
  * them, else through the CPU slots. Every frame is independent: a host keyframe is never asked for. Caller holds g_video_decoder_mutex.
@@ -577,6 +610,13 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_decode_units_timed.store(0);
     g_hand_off_ns_total.store(0);
     g_frames_lost.store(0);
+    g_video_bytes_received.store(0);
+    g_arrival_gaps.store(0);
+    g_arrival_gap_us_total.store(0);
+    g_arrival_gap_us_squares.store(0);
+    g_previous_enqueue_us = 0;
+    g_host_latency_frames.store(0);
+    g_host_latency_total.store(0);
     g_last_frame_number = 0;
     g_video_metrics_started = std::chrono::steady_clock::now();
     g_previous_decoded_frames = 0;
@@ -658,6 +698,7 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         return pyroWave ? DR_OK : DR_NEED_IDR;
     }
     g_video_decode_units_submitted.fetch_add(1, std::memory_order_relaxed);
+    recordReceived(unit);
     if (pyroWave) return submitPyroWave(unit);
     for (PLENTRY entry = unit->bufferList; entry != nullptr; entry = entry->next) {
         g_video_packets_received.fetch_add(1, std::memory_order_relaxed);
@@ -1532,19 +1573,26 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseHS
     if (g_is_connected) LiSendHighResHScrollEvent(static_cast<short>(amount));
 }
 
-// The statistics panel's numbers since the stream's video started: decode time in ns, decode units timed, decode units received
-// and frames the network lost.
+// The statistics panel's numbers since the stream's video started: decode time in ns, decode units timed, decode units received,
+// frames the network lost, the hand-off time in ns, video bytes received, the gaps between complete frames (count, sum and sum of
+// squares in µs) and the PC's processing time (frames reporting it, total in tenths of a millisecond).
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(JNIEnv* env, jobject) {
-    const jlong values[5] = {
+    const jlong values[11] = {
         static_cast<jlong>(g_decode_ns_total.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_decode_units_timed.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_video_decode_units_submitted.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_frames_lost.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_hand_off_ns_total.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_video_bytes_received.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_arrival_gaps.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_arrival_gap_us_total.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_arrival_gap_us_squares.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_host_latency_frames.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_host_latency_total.load(std::memory_order_relaxed)),
     };
-    jlongArray result = env->NewLongArray(5);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 5, values);
+    jlongArray result = env->NewLongArray(11);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 11, values);
     return result;
 }
 

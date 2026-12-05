@@ -186,6 +186,26 @@ class NativeStreamTest {
         assertNull(idle.lossPercent)
     }
 
+    @Test fun theReceiveRateJitterAndHostTimeAreThoseOfTheLastWindow() {
+        val window = StatsWindow()
+        window.next(0L, 0, 0, NativeMoonlightConnection.VideoStats(0, 0, 0, 0))
+        // One second: 60 frames of 50 000 bytes (24 Mb/s); 58 gaps alternating 15 and 18 ms around 16.5 (σ 1.5 ms); 30 frames whose
+        // PC took 4.5 ms each (45 tenths)
+        val gaps = (0 until 58).map { if (it % 2 == 0) 15_000L else 18_000L }
+        val stats = NativeMoonlightConnection.VideoStats(0, 0, 60, 0, receivedBytes = 3_000_000, arrivalGaps = 58,
+            arrivalGapMicros = gaps.sum(), arrivalGapSquares = gaps.sumOf { it * it },
+            hostLatencyFrames = 30, hostLatencyTenthsMs = 30 * 45)
+        val second = window.next(1_000_000_000L, 60, 60, stats)!!
+        assertEquals(24f, second.receiveMbps!!, 1e-4f)
+        assertEquals(1.5f, second.jitterMs!!, 1e-4f)
+        assertEquals(4.5f, second.hostMs!!, 1e-4f)
+        // A window without frames: no rate, no jitter, no PC time (unavailable, not zero)
+        val idle = window.next(2_000_000_000L, 60, 60, stats)!!
+        assertNull(idle.receiveMbps)
+        assertNull(idle.jitterMs)
+        assertNull(idle.hostMs)
+    }
+
     @Test fun ctrlAltShiftQLeavesOnceTheModifiersAreUpAndThePcNeverSeesQ() {
         val actions = mutableListOf<Int>()
         val combos = StreamKeyCombos { actions += it }

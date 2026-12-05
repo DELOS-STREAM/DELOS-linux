@@ -89,6 +89,12 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
         if (attachments.isEmpty()) return
         vblank = DisplayVBlank.start(refresh)
         val swapping = attachments.any { it.properties != null }
+        // The statistics' present times (LinuxPresentTimes): a window that swaps without vsync is shown by the compositor at the next
+        // refresh after its swap, by the kernel's vblanks or else this refresh's timer; a vsync swap leaves no estimate
+        if (swapping) {
+            renderer.presents.refreshHz = refresh.toFloat()
+            renderer.presents.estimate = java.util.function.LongUnaryOperator { swapped -> presentAfter(swapped) }
+        }
         log("Frame pacing: ${if (swapping) "the window swaps without waiting for vsync while the stream shows (the compositor shows the newest frame at its refresh)" else "the window keeps Skiko's swap (no Linux OpenGL renderer found)"}; " +
             "a frame without new video waits for one, at most until ${SLACK_NANOS / 1_000_000} ms before the end of the next refresh (${if (vblank != null) "the display's DRM vblank" else "a $refresh Hz timer"})")
     }
@@ -101,6 +107,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
             if (attachment.glRenderer != null && attachment.properties != null) runCatching { propertiesField(attachment.glRenderer)?.set(attachment.glRenderer, attachment.properties) }
         }
         attachments = emptyList()
+        renderer.presents.estimate = null
         vblank?.stop()
         vblank = null
     }
@@ -114,6 +121,14 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
             if (deadline > now) renderer.awaitFrame(deadline)
         }
         return System.nanoTime().also { lastFrameStart = it }
+    }
+
+    /** The refresh the compositor shows a frame swapped at [swapped] in: the next vblank, else the next tick of the refresh timer. */
+    private fun presentAfter(swapped: Long): Long {
+        val clock = vblank?.takeIf { it.alive }
+        val period = clock?.periodNanos ?: periodNanos
+        return clock?.nextAfter(swapped)?.takeIf { it > 0L }
+            ?: (clockAnchor + (Math.floorDiv(swapped - clockAnchor, period) + 1) * period)
     }
 
     private inner class PacedDelegate(private val delegate: SkikoRenderDelegate) : SkikoRenderDelegate {
