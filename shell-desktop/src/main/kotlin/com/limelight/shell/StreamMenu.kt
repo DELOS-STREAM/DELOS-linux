@@ -356,6 +356,16 @@ class StreamMenu(private val game: StreamSession) {
             keepSetting(mapOf("seekbar_gyro_smoothing" to prefs.gyroSmoothing))
         }
 
+        // Ambient mode (More → Visuals): the stream's fill follows at once (StreamSession.ambient); kept in the profile like a menu
+        // change of any other setting here (Ambient mode is never a game's own value, MenuSaveRule)
+        override val ambientAvailable get() = com.limelight.shell.settings.DesktopDecoders.ambientFill
+        override val ambient get() = game.ambient
+        override fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {
+            if (settings == game.ambient) return
+            game.ambient = settings
+            keepSetting(settings.values())
+        }
+
         override val localMouseCursorVisible get() = game.isLocalMouseCursorVisible
         override fun toggleLocalMouseCursor() {
             game.toggleMouseLocalCursor()

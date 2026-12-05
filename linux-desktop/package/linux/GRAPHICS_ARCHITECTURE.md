@@ -126,16 +126,57 @@ renderer `plvk.cpp`, ported):
   HDR10 RGBA16 target; Android's screenshot tone mapping (`ScreenshotPixels`,
   shared source) makes the SDR PNG.
 - **SDR streams** are unchanged: the window is not opened, no frame takes it.
+- **Ambient mode.** The presenter draws the fill of the bars itself (see Ambient
+  mode below) as an SDR layer under the interface, in the interface's colour
+  (gamma 2.2, white at 203 nits), from the picture tone-mapped to SDR, so the
+  bars sit at SDR white's brightness next to the HDR picture. During the
+  hand-off the DELOS window's SDR pictures get the DELOS window's own fill
+  (`AmbientPass`), so the bars do not change when the HDR window takes over.
 
 Check: `./linux-desktop/gradlew hdrSmoke` (part of `test`) renders a P010 BT.2020
 PQ test picture through the presenter's mapping and renderer without a window,
 as uploaded planes and through a VA-API surface's dma-buf, and reads the values
 back: PQ through an HDR10 target, the interface's white, black and a dark grey
-(gamma 2.2) over it, and the SDR picture; `-PhdrSmokeWindow` also starts the
+(gamma 2.2) over it, the SDR picture, and Ambient mode's Blur and Glow in the
+bars of a window twice the picture's height; `-PhdrSmokeWindow` also starts the
 window hidden with SDR pictures, then shows it in the HDR10 swapchain for two
 seconds. `delos-hdr-smoke --probe` prints what this session
 offers. Build dependencies: libplacebo and the Vulkan headers and loader
 (Ubuntu/Debian `libplacebo-dev libvulkan-dev`, Arch `libplacebo vulkan-headers`).
+
+## Ambient mode (DELOS-android#174)
+
+The bars around a fitted picture show a soft background made from the picture
+(Settings → Appearance, More → Visuals), ported from Android's `AmbientRenderer`
+with the shared `AmbientGeometry`, `AmbientGlow` and `AmbientSettings`, the same
+constants and Android's shaders:
+
+- **The DELOS window** (`AmbientPass`): in the video layer's own drawing, before
+  the picture. The frame being drawn is drawn again into a small surface (either
+  route: a GPU slot on the window's GL, or the 4:2:0 planes; without GL in Skia's
+  CPU raster), at most every 33 ms and only a new frame, as Android's
+  `PixelCopy` runs. Blur blurs that copy (Skia's Gaussian of Android's standard
+  deviation) and draws it with `saturate(1.15)` and the opacity; Glow reads its
+  copy back, steps `AmbientGlow` (`AmbientGlowFrames`; a copy equal to the last
+  one moves nothing) and draws the light field at 1/4 of the window with
+  Android's glow shader in SkSL, then blurs it. The menu's blur and the exit's
+  zoom apply to the bars as to the picture.
+- **The HDR stream window** (`HdrAmbient`, `hdr_presenter.cpp`, presenter API
+  version 4 with the SDR pictures of the hand-off): the UI thread works out
+  everything with the shared maths and hands it over as `DelosHdrAmbient` when
+  it changed; the presenter copies the picture tone-mapped to SDR in the
+  interface's colour (libplacebo) at the same pace, runs Android's blur, glow and
+  composite shaders as libplacebo custom shaders and draws the result as an SDR
+  overlay in the bars, under the interface. Glow's copy is read back for the UI
+  thread's `AmbientGlowFrames`. Differences: the colour lift is applied at the
+  layer's size before it is scaled into the bars (Android: after), and while the
+  exit zooms the picture the bars stay black; the menu's blur does not blur
+  them.
+
+The window reports the fill (`DesktopDecoders.ambientFill`), which shows the four
+rows. Checks: `AmbientPassTest` (Blur, Glow, the copy pace, in Skia's raster),
+`HdrAmbientTest` (what the presenter is told) and `hdrSmoke` (the presenter's
+Blur and Glow in the bars).
 
 ## Preview 24 streaming renderer ownership (history)
 

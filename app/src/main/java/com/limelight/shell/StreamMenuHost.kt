@@ -186,7 +186,7 @@ internal interface StreamMenuHost {
 
     // Ambient mode (More → Visuals, #174): applies at once and is kept like the upscaler (MenuAutoSave): in the profile on a PC,
     // in the PlayStation settings on a console
-    /** False where the stream cannot draw it (DELOS for Linux has no fill yet). */
+    /** False where the stream cannot draw it (SettingsCapabilities hides the Settings rows there too: DeviceFacts.ambientFill). */
     val ambientAvailable: Boolean get() = false
     val ambient: com.limelight.binding.video.AmbientSettings get() = com.limelight.binding.video.AmbientSettings()
     fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {}

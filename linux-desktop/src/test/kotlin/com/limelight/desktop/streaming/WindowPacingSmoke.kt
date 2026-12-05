@@ -74,7 +74,7 @@ fun main(args: Array<String>) {
     }.apply { isDaemon = true; start() }
     application {
         Window(onCloseRequest = ::exitApplication, title = "DELOS pacing smoke", state = rememberWindowState(width = WIDTH.dp, height = HEIGHT.dp)) {
-            StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
+            StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, { com.limelight.binding.video.AmbientSettings() }, Modifier.fillMaxSize())
             if (animate) {
                 val angle by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1000)))
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {

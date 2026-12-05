@@ -8,8 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.limelight.binding.video.AmbientSettings
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
@@ -159,6 +161,19 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** The video's zoom (1 = none) and the blur over it in window pixels (0 = none); the host applies both to its video layer. */
     val videoScale = Animatable(1f)
     var videoBlur by mutableFloatStateOf(0f)
+
+    /**
+     * Ambient mode as the stream draws it (Android: DelosStreamActivity.getAmbient / setAmbient): Settings → Appearance's
+     * ([PreferenceConfiguration.ambient]) until More → Visuals changes it. The host fills the bars of a fitted picture with it; a
+     * change redraws the video's layer, so a still picture shows it too.
+     */
+    var ambient: AmbientSettings
+        get() = ambientChange ?: prefConfig.ambient
+        set(value) {
+            prefConfig.ambient = value
+            ambientChange = value
+        }
+    private var ambientChange by mutableStateOf<AmbientSettings?>(null)
 
     companion object {
         const val Z_KEYBOARD = -1

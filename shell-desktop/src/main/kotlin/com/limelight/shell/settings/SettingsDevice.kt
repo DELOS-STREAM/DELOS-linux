@@ -37,19 +37,24 @@ data class DeviceFacts(
     val brokenHdr: Boolean,
     /** Whether the app has a window the user can open full screen or not ("Open in full screen"). */
     val windowFullscreen: Boolean,
+    /** Whether the stream draws Ambient mode's fill ([DesktopDecoders.ambientFill]). */
+    val ambientFill: Boolean,
 )
 
 /**
  * The video formats this computer decodes and shows, as the platform's stream decoder and presenter report them (DELOS for Linux:
  * FFmpeg with VA-API or in software, set once at start). They offer the Force HEVC and Force AV1 choices as Android's decoder list
  * does, and the HDR setting as Android's display and decoder do: [hdr10] when the platform's HDR presenter shows HDR10 here (its
- * window's surface lists the HDR10 colour space), [main10] when the decoder has a 10-bit profile. Nothing set offers none of them.
+ * window's surface lists the HDR10 colour space), [main10] when the decoder has a 10-bit profile; Ambient mode's rows (Settings →
+ * Appearance, More → Visuals) as Android 7.0's do, [ambientFill] when the platform's stream presenter draws its fill. Nothing set
+ * offers none of them.
  */
 object DesktopDecoders {
     @Volatile var hevc: Boolean = false
     @Volatile var av1: Boolean = false
     @Volatile var hdr10: Boolean = false
     @Volatile var main10: Boolean = false
+    @Volatile var ambientFill: Boolean = false
 }
 
 /**
@@ -98,8 +103,8 @@ val DECODER_WIDTHS = listOf(1280, 1920, 3840)
  * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors, vibrator or
  * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
  * decodes 4K in software where the GPU cannot), so the resolutions run from HD to 4K as on a 4K Android device; HEVC and AV1 as
- * [DesktopDecoders] reports them; HDR where [DesktopDecoders] reports an HDR10 presenter and a Main10 decoder; API level 0, so the rows
- * of Android-only features stay hidden.
+ * [DesktopDecoders] reports them; HDR where [DesktopDecoders] reports an HDR10 presenter and a Main10 decoder; Ambient mode where it
+ * reports the fill; API level 0, so the rows of Android-only features stay hidden.
  */
 @Suppress("UNUSED_PARAMETER")
 fun deviceFacts(activity: Activity): DeviceFacts {
@@ -128,6 +133,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         sgsr = false,
         brokenHdr = false,
         windowFullscreen = DesktopWindow.fullscreenChoice,
+        ambientFill = DesktopDecoders.ambientFill,
     )
 }
 

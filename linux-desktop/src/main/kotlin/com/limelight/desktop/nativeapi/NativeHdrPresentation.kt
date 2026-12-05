@@ -120,6 +120,15 @@ object NativeHdrPresentation {
     fun waitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray, timeoutMs: Int): Long =
         nativeWaitPreview(after, address, rowBytes, capacityWidth, capacityHeight, size, timeoutMs)
 
+    /** Ambient mode as the presenter draws it: [AMBIENT_FLOATS] values in hdr_presenter_api.h's DelosHdrAmbient order (AMBIENT_*). */
+    fun setAmbient(values: FloatArray) = nativeSetAmbient(values)
+
+    /**
+     * Glow's newest copy of the picture when it is newer than copy [after]: its pixels (0xAARRGGBB, rows from the top) into
+     * [pixels] and its width and height into [size]. Returns its number, 0 when there is none newer.
+     */
+    fun ambientCopy(after: Long, pixels: IntArray, size: IntArray): Long = nativeAmbientCopy(after, pixels, size)
+
     /** Waits up to [timeoutMs] for the window's input; [INPUT_FIELDS] ints per event in [events]. -1 when no window runs. */
     fun waitInput(events: IntArray, timeoutMs: Int): Int = nativeWaitInput(events, timeoutMs)
 
@@ -160,6 +169,28 @@ object NativeHdrPresentation {
     const val SAMPLE_PRESENTED_AT = 0
     const val SAMPLE_WAIT_NANOS = 1
     const val SAMPLE_RENDER_NANOS = 2
+    // DelosHdrAmbient, all floats: its fields' first index
+    const val AMBIENT_FLOATS = 677
+    const val AMBIENT_ENABLED = 0
+    const val AMBIENT_STYLE = 1
+    const val AMBIENT_COPY_SIZE = 2
+    const val AMBIENT_FIELD_SIZE = 4
+    const val AMBIENT_SIGMA = 6
+    const val AMBIENT_RADIUS = 7
+    const val AMBIENT_CROP = 8
+    const val AMBIENT_SATURATION = 12
+    const val AMBIENT_OPACITY = 13
+    const val AMBIENT_BAR_COUNT = 14
+    const val AMBIENT_BARS = 15
+    const val AMBIENT_SIZE = 23
+    const val AMBIENT_VIEWPORT = 25
+    const val AMBIENT_TOP_AND_BOTTOM = 29
+    const val AMBIENT_COUNT = 30
+    const val AMBIENT_TIME = 31
+    const val AMBIENT_MARGIN = 32
+    const val AMBIENT_BAR_SIZES = 33
+    const val AMBIENT_SEEDS = 35
+    const val AMBIENT_SLICES = 37
 
     private external fun nativeAttach(path: String): Boolean
     private external fun nativeProbe(): String?
@@ -180,4 +211,6 @@ object NativeHdrPresentation {
     private external fun nativeStats(): LongArray
     private external fun nativeDrainSamples(samples: LongArray): Int
     private external fun nativeCapture(size: IntArray): ShortArray?
+    private external fun nativeSetAmbient(values: FloatArray)
+    private external fun nativeAmbientCopy(after: Long, pixels: IntArray, size: IntArray): Long
 }

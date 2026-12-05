@@ -464,6 +464,20 @@ class FfmpegVideoRenderer(
     /** The end of the launch tunnel over the video ([LaunchArrivalPass]), driven by the loader through the stream's surface. */
     val arrival = LaunchArrivalPass { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
 
+    /** Ambient mode's fill of the bars around a fitted picture ([AmbientPass]), from the frame being drawn. */
+    val ambient = AmbientPass { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
+
+    /**
+     * Fills the bars around [destination] (the picture's place on a [width] × [height] [canvas]) with Ambient mode as [settings] ask,
+     * from [frame], on the drawing thread; nothing when it is off or the picture leaves no bars.
+     */
+    fun drawAmbient(canvas: Canvas, frame: PresentedVideoFrame, settings: com.limelight.binding.video.AmbientSettings, width: Float,
+                    height: Float, destination: Rect) {
+        ambient.draw(canvas, settings, width, height, destination, frame.presentationId, gpuContext()) { target, area ->
+            drawPicture(target, frame, area)
+        }
+    }
+
     /**
      * Draws [frame] into [destination] on [canvas], on the drawing thread, through the launch arrival while it runs. Returns whether
      * it drew. A copy asked for with [copyNextPicture] is taken once the frame is drawn.

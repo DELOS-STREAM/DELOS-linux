@@ -39,6 +39,52 @@ struct DelosHdrEffect {
     float blurBox;
 };
 
+/**
+ * Ambient mode in the bars of a fitted picture (DELOS-STREAM/DELOS-android#174; Android's AmbientRenderer, the DELOS window's
+ * AmbientPass), as the caller worked it out with the shared maths (HdrAmbient). The presenter copies the picture tone-mapped to SDR
+ * sRGB at [copySize], at most every DELOS_HDR_AMBIENT_INTERVAL_MS and only a new frame; Blur blurs that copy, Glow draws its light
+ * field at [fieldSize] from [slices] and blurs it; the layer gets the colour lift and the opacity and is drawn into [bars] as SDR
+ * (white at 203 nits), under the interface. All floats, so the JVM hands it over as one array of DELOS_HDR_AMBIENT_FLOATS.
+ */
+struct DelosHdrAmbient {
+    /** 1 to draw, 0 for nothing. */
+    float enabled;
+    /** 0 Blur, 1 Glow. */
+    float style;
+    /** The copy of the whole picture, pixels. */
+    float copySize[2];
+    /** Glow's light field (1/4 of the window), pixels. */
+    float fieldSize[2];
+    /** The Gaussian over the layer (Blur: the copy, Glow: the field): its standard deviation and radius in texels (AmbientGeometry.blurKernel). */
+    float sigma;
+    float radius;
+    /** The part of the layer that lies under the whole window (x, y, width, height, 0–1). */
+    float crop[4];
+    /** Blur's colour lift (CSS saturate()), 1 for Glow; the opacity, 0–1. */
+    float saturation;
+    float opacity;
+    /** The bars, whole window pixels: [barCount] rectangles of x, y, width, height. */
+    float barCount;
+    float bars[8];
+    /** Glow's shader (Android's): the window's size, the picture's rectangle, bars above and below (1) or beside it (0), slices per edge. */
+    float size[2];
+    float viewport[4];
+    float topAndBottom;
+    float count;
+    /** Glow's own time, seconds; how far the light reaches past a bar; the bars' thickness; the edges' noise seeds. */
+    float time;
+    float margin;
+    float barSizes[2];
+    float seeds[2];
+    /** AmbientGeometry.sliceData: colour and strength per slice of both edges, then the flares, four to an entry (64 slices at most). */
+    float slices[640];
+};
+
+#define DELOS_HDR_AMBIENT_FLOATS 677
+
+/** Glow's and Blur's copies are at least this far apart (Android's AmbientRenderer.SAMPLE_INTERVAL_MS). */
+#define DELOS_HDR_AMBIENT_INTERVAL_MS 33
+
 /** What [DelosHdrApi::probe] found. */
 enum DelosHdrProbe {
     /** No presenter here: no Vulkan device can present to a window, or the window system is missing. */
@@ -154,9 +200,16 @@ struct DelosHdrApi {
      */
     uint64_t (*waitPreview)(uint64_t after, void* pixels, int rowBytes, int capacityWidth, int capacityHeight, int* width, int* height,
                             int timeoutMs);
+    /** Ambient mode as it is now (null: off); the window redraws when it changes. */
+    void (*setAmbient)(const DelosHdrAmbient* ambient);
+    /**
+     * Glow's newest copy of the picture, when it is newer than the copy numbered [after]: its pixels as 0xAARRGGBB (rows from the
+     * top, at most [capacity]) and its size. Returns its number, 0 when there is none newer.
+     */
+    uint64_t (*ambientCopy)(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height);
 };
 
-#define DELOS_HDR_API_VERSION 3
+#define DELOS_HDR_API_VERSION 4
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

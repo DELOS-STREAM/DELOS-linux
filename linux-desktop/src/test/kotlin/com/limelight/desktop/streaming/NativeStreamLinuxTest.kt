@@ -320,7 +320,7 @@ class NativeStreamLinuxTest {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
         renderer.gpuContext = { context }
         val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
-            StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, Modifier.fillMaxSize())
+            StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, { com.limelight.binding.video.AmbientSettings() }, Modifier.fillMaxSize())
         }
         // The scene draws into a GPU render target instead of its raster surface, as the window's Skiko layer does
         val surface = context?.let { Surface.makeRenderTarget(it, false, ImageInfo.makeN32Premul(WIDTH, HEIGHT)) }

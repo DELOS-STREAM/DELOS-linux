@@ -15,7 +15,9 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
+import com.limelight.preferences.PreferenceConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import org.jetbrains.skia.ColorType
@@ -52,6 +54,7 @@ internal class HdrOverlayScene(
     private val effect = FloatArray(2)
     private val sent = FloatArray(2) { Float.NaN }
     private val source = java.awt.Canvas()
+    private val ambient = HdrAmbient()
 
     init {
         window.scene = this
@@ -68,8 +71,9 @@ internal class HdrOverlayScene(
     }
 
     /**
-     * One turn of the UI thread's clock: the window's pointer mode, the video's effect, then the interface when it changed. The
-     * window shows once its interface's first picture is in it (or at once while its size is unknown, so it is never left hidden).
+     * One turn of the UI thread's clock: the window's pointer mode, the video's effect and Ambient mode, then the interface when it
+     * changed. The window shows once its interface's first picture is in it (or at once while its size is unknown, so it is never
+     * left hidden).
      */
     private fun tick() {
         window.checkOnScreen()
@@ -79,6 +83,7 @@ internal class HdrOverlayScene(
         window.pointer(captured = input.captured && input.mouseToHost,
             cursorVisible = !input.captured && (input.localCursorVisible || !input.mouseToHost))
         pushEffect()
+        pushAmbient(drawable)
         val current = scene ?: return
         if (current.hasInvalidations()) current.render(System.nanoTime()).use { image ->
             val pixels = image.peekPixels() ?: return
@@ -110,6 +115,15 @@ internal class HdrOverlayScene(
         if (effect.contentEquals(sent)) return
         effect.copyInto(sent)
         NativeHdrPresentation.setEffect(effect[0], effect[1])
+    }
+
+    /** Ambient mode in the bars of the picture as the window places it (the presenter's `place`, VideoPointerMapper.area). */
+    private fun pushAmbient(drawable: IntSize) {
+        val picture = window.pictureSize()
+        val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
+        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
+        ambient.update(stream.ambient, drawable.width.toFloat(), drawable.height.toFloat(),
+            area?.let { com.limelight.binding.video.AmbientRect(it.left, it.top, it.width, it.height) })
     }
 
     // The window's pointer, in the scene's pixels (UI thread)

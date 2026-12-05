@@ -44,6 +44,9 @@
 - **Volume dial**: The volume keys show DELOS's own volume dial and change the computer's volume, as on Android. On a KDE
   desktop (also the Steam Deck's Desktop Mode) this works while a stream holds the keyboard (full screen or mouse captured);
   otherwise KDE keeps the keys. In Game Mode Steam always handles the volume buttons and shows its own display.
+- **Ambient mode**: the black bars around a game that does not fill the screen can show a soft background made from the game
+  itself: a blurred copy of the picture, or a glow from its bright edges, as on Android. Turn it on in Settings → Appearance or
+  in the stream menu under More → Visuals. It works in HDR streams too.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)

@@ -96,7 +96,7 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
     fun order(key: String): Int = positions.getValue(key)
 
     companion object {
-        /** The tabs with a row the device shows: a tab whose rows it hides all (Appearance on DELOS for Linux, no fill yet) is left out. */
+        /** The tabs with a row the device shows: a tab whose rows it hides all (Appearance where the stream draws no Ambient fill) is left out. */
         fun visible(hidden: Set<String>): List<PsSettingsTab> = entries.filter { tab -> tab.keys.any { it.startsWith("ps_") || it !in hidden } }
     }
 }
