@@ -149,6 +149,8 @@ class NativeMoonlightConnection(
     /** Relative pointer motion (the pointer is captured), in client pixels. */
     fun sendMouseMove(dx: Int, dy: Int) = nativeSendMouseMove(dx, dy)
 
+    fun sendKeepAlive() = nativeSendKeepAlive()
+
     /**
      * The decoder's numbers since the video started (for the statistics panel): [decodeNanos] as Moonlight Qt counts its decoding
      * time (from the decode unit's queueing until FFmpeg returned the frame), [handOffNanos] what follows until the window has the
@@ -222,6 +224,7 @@ class NativeMoonlightConnection(
     private external fun nativeSendMouseScroll(amount: Int)
     private external fun nativeReleaseForwardedInput()
     private external fun nativeSendMouseMove(dx: Int, dy: Int)
+    private external fun nativeSendKeepAlive()
     private external fun nativeSendMouseHScroll(amount: Int)
     private external fun nativeVideoStats(): LongArray?
     private external fun nativeAudioStats(): LongArray?
