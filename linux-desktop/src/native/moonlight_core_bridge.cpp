@@ -1309,6 +1309,12 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeReleaseForw
     if (g_is_connected) releaseForwardedInput();
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKeepAlive(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiSendEmptyPayload();
+}
+
 // Relative mouse motion (a captured pointer), in client pixels.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseMove(JNIEnv*, jobject, jint dx, jint dy) {
