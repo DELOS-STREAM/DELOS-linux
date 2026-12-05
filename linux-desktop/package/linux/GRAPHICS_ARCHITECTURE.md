@@ -60,10 +60,13 @@ renderer `plvk.cpp`, ported):
   the loader is gone, the interface moves into the HDR window
   (`NativeStream.handOffToHdrWindow`); the window shows once the interface's
   first picture is in it, and the DELOS window keeps the last SDR picture under
-  it until it has presented (no black between the two). A stream that fails or
-  is cancelled before never shows the window. (Stage 2 showed the window before
-  the connection, so the tunnel was composed on the CPU: it stuttered, flashed
-  black and looked washed out.)
+  it until it has presented (no black between the two). The window's first
+  frames clip the light at SDR white as the SDR picture does, then the limit
+  rises along a smooth curve to the picture's own peak over 0.7 s
+  (`handOffPeak`): the switch shows no jump and the highlights come in. A
+  stream that fails or is cancelled before never shows the window. (Stage 2
+  showed the window before the connection, so the tunnel was composed on the
+  CPU: it stuttered, flashed black and looked washed out.)
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,
@@ -91,12 +94,19 @@ renderer `plvk.cpp`, ported):
   follows the stream's (the host switching HDR on or off mid-stream): every
   frame of an HDR stream goes to the presenter, 8-bit and software-decoded ones
   too.
-- **Pacing.** FIFO swapchain, one queued image: the presenter waits for the
-  queued present, then takes the newest frame (plvk.cpp's order). Every 5 s it
-  logs `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…`
-  to stderr, and the diagnostic log gets `HDR window shown|hidden: received=+…
-  presented=+… dropped=+… frameWaitMs=… renderMs=…` for the last 5 s, with the
-  HDR window's focus changes. Each presented frame's wait and render time and its
+- **Pacing.** MAILBOX swapchain where the surface offers it (Wayland
+  compositors, gamescope): the newest frame is drawn as it arrives and the
+  compositor shows the newest at its refresh, as the DELOS window's frames are;
+  FIFO made every frame wait for the display and for a free image (about 12 ms
+  on the Steam Deck). Elsewhere, or with `DELOS_HDR_PRESENT_MODE=fifo`, FIFO
+  with one queued image (plvk.cpp's order). Every 5 s it logs
+  `[DELOS HDR] counters presented=… dropped=… frameWaitMs=… renderMs=…` to
+  stderr, and the diagnostic log gets `HDR window shown|hidden: received=+…
+  presented=+… dropped=+… frameWaitMs=… renderMs=… interfaceRenders=+…
+  interfacePictures=+… causes: …` for the last 5 s (the interface's drawings,
+  the changed pictures among them, and the three snapshot states that changed
+  before the most drawings, with their values now), with the HDR window's focus
+  changes. Each presented frame's wait and render time and its
   present time feed the statistics panel and the A/B numbers as the DELOS
   window's drawing does (`avail->draw`, `draw`, 1 % low), with the presenter's
   received and presented counts as the incoming and rendering rates.
@@ -112,11 +122,16 @@ renderer `plvk.cpp`, ported):
   to its own SDR brightness, where it shows SDR windows' white, so the
   interface matches the desktop; HDR content above it follows the same slider
   (KWin's design), so a game can look brighter than on another device when the
-  SDR brightness is above 203 nits. It is composed and uploaded only when it
-  changed; the picture keeps running behind it. What the interface does to the
+  SDR brightness is above 203 nits. It is composed again only when Compose has
+  invalidations, and the presenter takes a picture only when its pixels differ
+  from the last one (nothing is copied or drawn again otherwise); the picture
+  keeps running behind it. What the interface does to the
   video in the DELOS window the presenter does on the GPU, keeping the picture
-  HDR: the menu's blur (the Compose blur as a box of the same variance: the frame
-  is downscaled by the box width, then scaled back up) and the exit's zoom. The
+  HDR: the menu's blur (the Gaussian Skia draws for the Compose blur, sigma
+  0.57735 r + 0.5: the whole window drawn at the size where the sigma is at most
+  2.5 pixels with libplacebo's anti-aliasing downscaler, blurred there by a
+  separable Gaussian, then scaled back up; below sigma 0.75 none, so the menu's
+  end leaves the exact picture) and the exit's zoom. The
   window's keys take the DELOS window's way (the menu, the client's combos, the
   PC); its mouse and fingers go to the scene, except the captured mouse's
   relative motion, which goes straight to the stream; the controllers' buttons
@@ -128,17 +143,23 @@ renderer `plvk.cpp`, ported):
 - **SDR streams** are unchanged: the window is not opened, no frame takes it.
 - **Ambient mode.** The presenter draws the fill of the bars itself (see Ambient
   mode below) as an SDR layer under the interface, in the interface's colour
-  (gamma 2.2, white at 203 nits), from the picture tone-mapped to SDR, so the
-  bars sit at SDR white's brightness next to the HDR picture. During the
-  hand-off the DELOS window's SDR pictures get the DELOS window's own fill
-  (`AmbientPass`), so the bars do not change when the HDR window takes over.
+  (gamma 2.2, white at 203 nits), from the picture mapped to SDR as the
+  hand-off's SDR picture is (reference white at SDR white, brighter light
+  clipped), so the bars sit at SDR white's brightness next to the HDR picture.
+  During the hand-off the DELOS window's SDR pictures get the DELOS window's own
+  fill (`AmbientPass`); the HDR window's bars show the same, and its Glow goes
+  on from the DELOS window's (`AmbientGlowFrames.continueFrom`), so the bars do
+  not change when the HDR window takes over.
 
 Check: `./linux-desktop/gradlew hdrSmoke` (part of `test`) renders a P010 BT.2020
 PQ test picture through the presenter's mapping and renderer without a window,
 as uploaded planes and through a VA-API surface's dma-buf, and reads the values
 back: PQ through an HDR10 target, the interface's white, black and a dark grey
-(gamma 2.2) over it, the SDR picture, and Ambient mode's Blur and Glow in the
-bars of a window twice the picture's height; `-PhdrSmokeWindow` also starts the
+(gamma 2.2) over it, the SDR picture, the menu's blur (a smooth Gaussian over
+1-pixel stripes, the right value a sigma from an edge, the exact picture after
+it), the hand-off's clipped light and its rise, and Ambient mode's Blur (SDR
+white, as the SDR picture) and Glow in the bars of a window twice the picture's
+height; `-PhdrSmokeWindow` also starts the
 window hidden with SDR pictures, then shows it in the HDR10 swapchain for two
 seconds. `delos-hdr-smoke --probe` prints what this session
 offers. Build dependencies: libplacebo and the Vulkan headers and loader
@@ -162,13 +183,15 @@ constants and Android's shaders:
   Android's glow shader in SkSL, then blurs it. The menu's blur and the exit's
   zoom apply to the bars as to the picture.
 - **The HDR stream window** (`HdrAmbient`, `hdr_presenter.cpp`, presenter API
-  version 4 with the SDR pictures of the hand-off): the UI thread works out
+  version 5 with the SDR pictures of the hand-off): the UI thread works out
   everything with the shared maths and hands it over as `DelosHdrAmbient` when
-  it changed; the presenter copies the picture tone-mapped to SDR in the
-  interface's colour (libplacebo) at the same pace, runs Android's blur, glow and
-  composite shaders as libplacebo custom shaders and draws the result as an SDR
-  overlay in the bars, under the interface. Glow's copy is read back for the UI
-  thread's `AmbientGlowFrames`. Differences: the colour lift is applied at the
+  it changed; the presenter copies the picture mapped to SDR as the SDR picture
+  of the hand-off is, in the interface's colour (libplacebo), at the same pace,
+  runs Android's blur, glow and composite shaders as libplacebo custom shaders
+  and draws the result as an SDR overlay in the bars, under the interface.
+  Glow's copy is read back asynchronously for the UI thread's
+  `AmbientGlowFrames`, which starts from the DELOS window's glow at the
+  hand-off. Differences: the colour lift is applied at the
   layer's size before it is scaled into the bars (Android: after), and while the
   exit zooms the picture the bars stay black; the menu's blur does not blur
   them.

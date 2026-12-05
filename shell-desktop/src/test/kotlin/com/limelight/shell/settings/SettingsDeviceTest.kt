@@ -46,4 +46,18 @@ class SettingsDeviceTest {
         assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), hidden)
         assertEquals(true, gyroSourceEnabled(gamepadSensorSdk, emptyMap<String, Any>()))
     }
+
+    @Test
+    fun `desktop settings omit controls not applied by the native stream`() {
+        val directory = File(".")
+        val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+        val hidden = SettingsCapabilities.read(context).hidden
+        val unsupported = setOf(
+            "frame_pacing", "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
+            "list_frame_generation", "checkbox_enable_audiofx", "checkbox_low_latency_audio",
+        )
+        val available = setOf("list_resolution", "list_audio_config", "checkbox_host_audio", "video_format", "checkbox_prevent_packet_loss")
+        assertEquals(unsupported, hidden.intersect(unsupported))
+        assertEquals(emptySet(), hidden.intersect(available))
+    }
 }

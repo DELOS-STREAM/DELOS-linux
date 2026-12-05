@@ -81,7 +81,7 @@ internal class StreamInput(
 
     /** The PC's mouse as the touch contexts drive it: the same gate and held-button bookkeeping as the window's mouse. */
     private val touchMouse = object : MouseInput {
-        override fun sendMouseMove(deltaX: Short, deltaY: Short) = pointerMoved(deltaX.toInt(), deltaY.toInt())
+        override fun sendMouseMove(deltaX: Short, deltaY: Short) = moveToHost(deltaX.toInt(), deltaY.toInt())
         override fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
             if (mouseToHost) stream.liveConnection?.sendMousePosition(x.toInt(), y.toInt(), referenceWidth.toInt(), referenceHeight.toInt())
         }
@@ -90,8 +90,8 @@ internal class StreamInput(
         }
         override fun sendMouseButtonDown(mouseButton: Byte) = button(mouseButton.toInt(), true)
         override fun sendMouseButtonUp(mouseButton: Byte) = button(mouseButton.toInt(), false)
-        override fun sendMouseHighResScroll(scrollAmount: Short) = scroll(scrollAmount.toInt(), 0)
-        override fun sendMouseHighResHScroll(scrollAmount: Short) = scroll(0, scrollAmount.toInt())
+        override fun sendMouseHighResScroll(scrollAmount: Short) = scrollToHost(scrollAmount.toInt(), 0)
+        override fun sendMouseHighResHScroll(scrollAmount: Short) = scrollToHost(0, scrollAmount.toInt())
     }
 
     /**
@@ -376,18 +376,25 @@ internal class StreamInput(
         localCursorVisible = !localCursorVisible
     }
 
-    // The mouse and the touch screen (StreamVideo's pointer, in view pixels)
+    // The mouse and the touch screen (StreamVideo's pointer, in view pixels). While a pad's own trackpad drives the PC's mouse or wheel
+    // (the Steam Deck's, SdlController.trackpadOwner), the window's pointer motion and wheel are Steam's copy of the same finger (its
+    // desktop layout makes the trackpads a mouse too) and are dropped, so the PC never gets the finger twice.
 
     /** The pointer is at ([x], [y]) of a [viewWidth] × [viewHeight] video view showing a [frameWidth] × [frameHeight] picture. */
     fun pointerAt(x: Float, y: Float, viewWidth: Float, viewHeight: Float, frameWidth: Int, frameHeight: Int, mode: PreferenceConfiguration.ScaleMode) {
-        if (!mouseToHost) return
+        if (!mouseToHost || SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
         val live = stream.liveConnection ?: return
         val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode) ?: return
         live.sendMousePosition(point.x, point.y, frameWidth, frameHeight)
     }
 
-    /** Captured motion by ([dx], [dy]) client pixels. */
+    /** The window's captured motion by ([dx], [dy]) client pixels. */
     fun pointerMoved(dx: Int, dy: Int) {
+        if (SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
+        moveToHost(dx, dy)
+    }
+
+    private fun moveToHost(dx: Int, dy: Int) {
         if (!mouseToHost) return
         stream.liveConnection?.sendMouseMove(dx, dy)
     }
@@ -402,8 +409,13 @@ internal class StreamInput(
         live.sendMouseButton(button, down)
     }
 
-    /** The wheel, in 120ths of a notch: [vertical] positive up, [horizontal] positive right. */
+    /** The window's wheel, in 120ths of a notch: [vertical] positive up, [horizontal] positive right. */
     fun scroll(vertical: Int, horizontal: Int) {
+        if (SdlController.trackpadOwner() and SdlController.TRACKPAD_WHEEL != 0) return
+        scrollToHost(vertical, horizontal)
+    }
+
+    private fun scrollToHost(vertical: Int, horizontal: Int) {
         if (!mouseToHost) return
         val live = stream.liveConnection ?: return
         live.sendMouseScroll(vertical)

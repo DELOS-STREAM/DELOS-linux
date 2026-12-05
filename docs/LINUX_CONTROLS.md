@@ -36,11 +36,21 @@ With "Gamepad motion sensors" on, a pad with a gyroscope or accelerometer (DualS
 Input off) announces them to the PC, and SDL's readings go to the PC at the rate the PC asks for (at most 200 Hz), the gyroscope
 through the shared `GyroSmoother` at the "Gyro smoothing" strength (`PadMotion.kt`).
 
-## PlayStation touchpad
+## Touchpads and the Steam Deck's trackpads
 
-A pad's touchpad is announced to the PC; its click is the pad's touchpad button and each finger a touch contact on it. With
-"Touchpad as mouse" the first finger moves the PC's mouse instead (a full swipe across: 1200 pixels) and the click is also the left
-mouse button.
+Only a PlayStation pad's touchpad is announced to the PC (PadArrival); its click is the pad's touchpad button and each finger a
+touch contact on it. With "Touchpad as mouse" the first finger moves the PC's mouse instead (a full swipe across: 1200 pixels,
+half that up and down) and the click is also the left mouse button. Any other pad's touchpad has no touchpad on the PC to go to,
+so it always works as the mouse.
+
+The Steam Deck's trackpads (SDL 3's Steam Deck driver, so Steam Input off for DELOS; SteamOS runs SDL 3 under sdl2-compat) work
+as in Steam's desktop layout: the right trackpad is the mouse (a full swipe across: 1200 pixels each way, the pads are square)
+and its click the left mouse button; the left trackpad is the wheel (a full swipe: six notches, finger up scrolls up) and its
+click stays the pad's touchpad button. The Deck stays an Xbox pad on the PC. When Steam's desktop layout turns the same fingers
+into a mouse as well (DELOS started outside Steam in Desktop Mode), the window's pointer motion and wheel are dropped while a
+finger is on the trackpad and 100 ms after, so the PC gets each finger once. With Steam Input on, SDL sees only Steam's virtual
+pad (no trackpads) and the trackpads arrive as Steam's mouse in the window: captured, as relative motion; with "Remote desktop
+mouse" as positions.
 
 ## PlayStation stream
 
@@ -49,8 +59,9 @@ the shared `PsConnection` (`PsPadSink`) instead of moonlight-common-c, and nothi
 button mapping is Android's, from the same code (`ps/PsConnection.kt`): a PlayStation pad keeps its own buttons (Select is Create);
 any other pad, the Deck's built-in controller included, has Select as a touchpad click on a tap and Create while held (500 ms),
 and Guide as the PS button. On the Deck, R4 opens the stream menu and L4 is Guide (the PS button); R5 (mouse emulation) and L5
-(Task View) do nothing, as a console has no mouse and no Windows. The touch screen is the DualSense touchpad when the PlayStation
-setting says so, else off.
+(Task View) do nothing, as a console has no mouse and no Windows. Every pad's touchpad is the DualSense touchpad there, as on
+Android: the Deck's left trackpad its left half and the right trackpad its right half, and both trackpads' clicks its click. The
+touch screen is the DualSense touchpad when the PlayStation setting says so, else off.
 
 Limits on DELOS for Linux:
 - Senkusha cannot set "don't fragment" on a Java 17 runtime (the option needs Java 19), so the stream keeps the default packet

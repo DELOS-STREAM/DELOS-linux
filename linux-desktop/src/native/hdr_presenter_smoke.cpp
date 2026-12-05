@@ -162,7 +162,7 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
             interface = true;
         }
         api->submit(frame, &metadata);
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        std::this_thread::sleep_for(std::chrono::microseconds(11111));
     }
     uint64_t stats[DELOS_HDR_STAT_COUNT]{};
     api->stats(stats, DELOS_HDR_STAT_COUNT);

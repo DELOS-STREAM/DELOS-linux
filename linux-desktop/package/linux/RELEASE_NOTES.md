@@ -13,6 +13,8 @@
   Other controllers, the Steam Deck too, stay Xbox controllers on the PC with Xbox buttons, sound and rumble; turn on
   "Gyroscope on other gamepads" to use their gyro, and the PC then sees a PlayStation controller.
 - **PlayStation touchpad**: the touchpad click and touches reach the game, or move the mouse with "Touchpad as mouse".
+- **Steam Deck trackpads**: the right trackpad moves the PC's mouse and its click is a left click; the left trackpad scrolls,
+  as in Steam's desktop mode. The Deck stays an Xbox controller on the PC. On a PlayStation both trackpads are the touchpad.
 - **Controller settings work in the stream**: dead zone, swapped face buttons, rumble feel and strength, controller battery,
   Right Alt as Command and the mouse's back and forward buttons now do what they say.
 - **DualSense light and triggers**: games can set the light bar colour and the adaptive triggers.
@@ -45,8 +47,10 @@
 - **Closing during a stream**: Closing DELOS while you play ends the stream cleanly, so no key or button stays pressed on the PC.
 - **HDR streaming**: on an HDR screen (a KDE or GNOME desktop on Wayland, or the Steam Deck in Game Mode) the HDR switch
   now appears in the settings, and games stream in HDR. The launch tunnel plays smoothly as in any other stream, and the
-  HDR picture takes over once it opens. The stream menu (also with R4 on the Steam Deck), statistics and screenshots work
-  as in any other stream, with the menu as bright as the rest of the desktop, and the stream opens on the screen DELOS is on.
+  HDR picture takes over once it opens without a visible jump: the brightness and the Ambient bars carry on, and the
+  highlights fade in. The stream menu (also with R4 on the Steam Deck), statistics and screenshots work as in any other
+  stream, with the menu as bright as the rest of the desktop and the game softly blurred behind it, and the stream opens on
+  the screen DELOS is on.
 - **Volume dial**: The volume keys show DELOS's own volume dial and change the computer's volume, as on Android. On a KDE
   desktop (also the Steam Deck's Desktop Mode) this works while a stream holds the keyboard (full screen or mouse captured);
   otherwise KDE keeps the keys. In Game Mode Steam always handles the volume buttons and shows its own display.

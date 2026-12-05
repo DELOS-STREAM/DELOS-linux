@@ -54,6 +54,31 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(4, 0, 1, 2, 2, 4, 0, 0, 2, 1, 1, 0, 1, 0), result)
     }
 
+    @Test fun theDecksTrackpadsAreThePcsMouseAndWheelAndAConsolesTouchpad() {
+        val result = SdlController.trackpadSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        assertArrayEquals(intArrayOf(
+            // On a PC the Deck's right trackpad is the mouse and its left one the wheel; on a console both are the DualSense touchpad.
+            // A DualSense's touchpad sends touches to a PC, another pad's one touchpad (the PC was not told of it) is the mouse; no
+            // touchpad or a third does nothing. "Touchpad as mouse" makes a DualSense's the mouse too, but never on a console
+            2, 3, 1, 1, 2, 0, 0, 2, 1,
+            // The right trackpad moved by an eighth right and up: 150 pixels each way (its square pad); a second finger and a move
+            // after the lift send nothing
+            150, -150, 0, 0,
+            // The left trackpad moved the same: 90 of 120 per notch right and up (six notches a stroke)
+            90, 90,
+            // A DualSense's wide touchpad as the mouse: 150 sideways, half that per stroke up and down
+            150, 75,
+            // On a console the Deck's left trackpad is the left half of the touchpad, its right one the right half, each its own
+            // finger; a DualSense's finger stays where it is
+            0, 25, 8, 75, 1, 50,
+            // The window's pointer is Steam's copy while the finger is down and 100 ms after it lifts; then the wheel's
+            1, 1, 0, 2,
+            // The touchpad click is the left mouse button where the touchpad is the mouse, not where it sends touches
+            1, 0,
+        ), result)
+    }
+
     @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {
         // The native bridge exists on Linux only; elsewhere there is nothing to check
         val result = SdlController.numberingSmoke()

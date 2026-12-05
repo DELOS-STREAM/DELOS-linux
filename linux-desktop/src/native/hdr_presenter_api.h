@@ -30,13 +30,16 @@ struct DelosHdrMetadata {
 
 /**
  * What the stream's interface does to the video (the DELOS window's video layer in an SDR stream: StreamSession.videoScale and
- * videoBlur). The identity (zoom 1, blurBox 1) draws the video directly.
+ * videoBlur). The identity (zoom 1, blurSigma 0) draws the video directly.
  */
 struct DelosHdrEffect {
     /** The video's zoom about the window's middle (the exit's zoom into the stream). */
     float zoom;
-    /** The blur as the width of a box in window pixels (1: none); the picture is sampled at that scale, as a mip level is. */
-    float blurBox;
+    /**
+     * The blur behind the menu: the standard deviation of a Gaussian in window pixels, as Skia blurs the DELOS window's video layer
+     * (Compose BlurEffect radius r: sigma 0.57735 r + 0.5); 0 none. Over the whole window, its bars included, before the zoom.
+     */
+    float blurSigma;
 };
 
 /**
@@ -170,9 +173,10 @@ struct DelosHdrApi {
     /**
      * The stream's interface over the video: premultiplied 8-bit SDR colour, [rgba] true for RGBA, false for BGRA (Skia's N32 on a
      * little-endian machine), shown as the desktop shows an SDR window: gamma 2.2, true black, white at 203 nits (BT.2408) in an
-     * HDR picture. Copied; null clears it. The window redraws with it at once.
+     * HDR picture. Copied; null clears it. The window redraws with it at once. False when it is the same as the last one
+     * (nothing is uploaded or drawn again).
      */
-    void (*setOverlay)(const void* pixels, int width, int height, int rowBytes, bool rgba);
+    bool (*setOverlay)(const void* pixels, int width, int height, int rowBytes, bool rgba);
     /** What the interface does to the video now; the window redraws when it changes. */
     void (*setEffect)(const DelosHdrEffect* effect);
     /** Waits up to [timeoutMs] for input; copies whole events into [events] and returns how many; -1 when no window runs. */
@@ -209,7 +213,7 @@ struct DelosHdrApi {
     uint64_t (*ambientCopy)(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height);
 };
 
-#define DELOS_HDR_API_VERSION 4
+#define DELOS_HDR_API_VERSION 5
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

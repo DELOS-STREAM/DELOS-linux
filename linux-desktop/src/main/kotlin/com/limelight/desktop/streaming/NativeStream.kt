@@ -113,6 +113,14 @@ internal class NativeStream(
     @Volatile private var finishing = false
     @Volatile private var connecting = false
     @Volatile private var connectedFlag = false
+    // Same cadence as DelosStreamActivity.backgroundPing; the first tick waits for startup to settle.
+    private val packetLossKeepAlive = javax.swing.Timer(20) {
+        synchronized(lock) {
+            if (streaming) {
+                if (psConsoleId != null) console?.sendKeepAlive() else connection?.sendKeepAlive()
+            }
+        }
+    }.apply { initialDelay = 1_000 }
     @Volatile private var quitOnStop = false
     /** Disconnect with smart clipboard sync: the PC's clipboard is taken before the connection stops. */
     @Volatile private var clipboardOnStop = false
@@ -384,6 +392,9 @@ internal class NativeStream(
             }
         }
         watchFirstFrame()
+        synchronized(lock) {
+            if (streaming && prefConfig.preventPacketLoss && !packetLossKeepAlive.isRunning) packetLossKeepAlive.start()
+        }
     }
 
     /**
@@ -480,6 +491,7 @@ internal class NativeStream(
             transport = null
         }
         connectedFlag = false
+        packetLossKeepAlive.stop()
         logAbSummary()
         // The HDR stream window leaves the screen at once; it closes on the stop thread, after the connection (its frames stop)
         val closingHdrWindow = synchronized(lock) { hdrWindow.also { hdrWindow = null } }

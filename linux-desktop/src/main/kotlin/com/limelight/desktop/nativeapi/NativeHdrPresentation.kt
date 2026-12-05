@@ -101,11 +101,15 @@ object NativeHdrPresentation {
         if (attached == true) nativePumpEvents()
     }
 
-    /** The interface over the video: premultiplied 8-bit RGBA ([rgba]) or BGRA at native [address] (a raster Skia pixmap), copied; 0 takes it away. */
-    fun setOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean) = nativeSetOverlay(address, width, height, rowBytes, rgba)
+    /**
+     * The interface over the video: premultiplied 8-bit RGBA ([rgba]) or BGRA at native [address] (a raster Skia pixmap), [rowBytes]
+     * apart; 0 takes it away. The presenter compares it with the last one: false when it is the same (nothing is copied or drawn
+     * again), true when it was copied and the window draws it.
+     */
+    fun setOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean): Boolean = nativeSetOverlay(address, width, height, rowBytes, rgba)
 
-    /** What the interface does to the video: [zoom] and [blurBox] (window pixels, 1 none). */
-    fun setEffect(zoom: Float, blurBox: Float) = nativeSetEffect(zoom, blurBox)
+    /** What the interface does to the video: [zoom], and the blur as a Gaussian's [blurSigma] in window pixels (0 none). */
+    fun setEffect(zoom: Float, blurSigma: Float) = nativeSetEffect(zoom, blurSigma)
 
     /**
      * While the window is hidden, each new frame also becomes an SDR picture of at most [maxWidth] × [maxHeight] for the DELOS window
@@ -202,8 +206,8 @@ object NativeHdrPresentation {
     private external fun nativeSetVisible(visible: Boolean)
     private external fun nativeSetPointer(relative: Boolean, cursorVisible: Boolean)
     private external fun nativePumpEvents()
-    private external fun nativeSetOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean)
-    private external fun nativeSetEffect(zoom: Float, blurBox: Float)
+    private external fun nativeSetOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean): Boolean
+    private external fun nativeSetEffect(zoom: Float, blurSigma: Float)
     private external fun nativeSetPreview(maxWidth: Int, maxHeight: Int)
     private external fun nativeWaitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray,
         timeoutMs: Int): Long

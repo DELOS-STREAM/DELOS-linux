@@ -88,6 +88,15 @@ internal val platformUnportedKeys: Set<String> = setOf(
     "seekbar_touch_sensitivity_opacity_y",
     "checkbox_remember_zoom_pan",
     OscOpacity.KEY,
+
+    // The native stream owns presentation, decoding and audio buffering; it does not apply these Android controls.
+    "frame_pacing",
+    "pref_low_latency_frame_balance",
+    "checkbox_ultra_low_latency",
+    "checkbox_async_decode",
+    "list_frame_generation",
+    "checkbox_enable_audiofx",
+    "checkbox_low_latency_audio",
 )
 
 /** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */

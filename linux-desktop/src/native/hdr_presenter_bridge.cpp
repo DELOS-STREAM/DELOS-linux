@@ -116,15 +116,17 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, 
     return api != nullptr && api->start(fps, scaleMode) ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetOverlay(JNIEnv*, jobject, jlong pixels, jint width, jint height, jint rowBytes,
                                                                           jboolean rgba) {
-    if (const DelosHdrApi* api = attached()) api->setOverlay(reinterpret_cast<const void*>(pixels), width, height, rowBytes, rgba == JNI_TRUE);
+    const DelosHdrApi* api = attached();
+    return api != nullptr && api->setOverlay(reinterpret_cast<const void*>(pixels), width, height, rowBytes, rgba == JNI_TRUE) ? JNI_TRUE
+                                                                                                                           : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurBox) {
-    const DelosHdrEffect effect{zoom, blurBox};
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurSigma) {
+    const DelosHdrEffect effect{zoom, blurSigma};
     if (const DelosHdrApi* api = attached()) api->setEffect(&effect);
 }
 

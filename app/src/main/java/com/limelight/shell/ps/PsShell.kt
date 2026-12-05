@@ -81,7 +81,21 @@ class PsConsoleStore(context: Context) {
         save(next)
     }
 
-    fun remove(id: String) = save(flow.value.filter { it.id != id })
+    /** Removes the console immediately and returns the undo action for the toast. */
+    fun remove(id: String): (() -> Unit)? {
+        val before = flow.value
+        val index = before.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val removed = before[index]
+        save(before.toMutableList().apply { removeAt(index) })
+        return {
+            val current = flow.value
+            // A newly paired registration for the same console takes precedence.
+            if (current.none { it.id == id }) {
+                save(current.toMutableList().apply { add(index.coerceAtMost(size), removed) })
+            }
+        }
+    }
 
     /** Names the console [id] in DELOS; a blank name goes back to the console's own name (its nickname from pairing). */
     fun rename(id: String, name: String) = save(flow.value.map { c ->
@@ -99,7 +113,8 @@ class PsConsoleStore(context: Context) {
         val array = JSONArray()
         for (c in list) array.put(JSONObject().put("id", c.id).put("name", c.name).put("address", c.address).put("target", c.console.target.name)
             .put("regist", enc.encodeToString(c.console.registKey)).put("morning", enc.encodeToString(c.console.morning)).put("mac", enc.encodeToString(c.console.mac))
-            .put("nickname", c.console.nickname ?: c.name))
+            .put("nickname", c.console.nickname ?: JSONObject.NULL)
+            .put("keyType", c.console.keyType ?: JSONObject.NULL))
         prefs.edit().putString("list", array.toString()).apply()
         flow.value = list
     }
@@ -121,7 +136,9 @@ class PsConsoleStore(context: Context) {
                 val o = array.getJSONObject(i)
                 PsConsole(o.getString("id"), o.getString("name"), o.getString("address"), PsRegisteredConsole(
                     PsTarget.valueOf(o.getString("target")), dec.decode(o.getString("regist")), dec.decode(o.getString("morning")),
-                    dec.decode(o.getString("mac")), o.optString("nickname", o.getString("name")), null))
+                    dec.decode(o.getString("mac")),
+                    if (o.has("nickname") && o.isNull("nickname")) null else o.optString("nickname", o.getString("name")),
+                    if (o.isNull("keyType")) null else o.getInt("keyType")))
             }
         }.getOrDefault(emptyList())
     }

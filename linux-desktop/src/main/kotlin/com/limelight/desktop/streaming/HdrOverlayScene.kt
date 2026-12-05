@@ -23,7 +23,6 @@ import kotlinx.coroutines.swing.Swing
 import org.jetbrains.skia.ColorType
 import java.awt.event.MouseEvent
 import javax.swing.Timer
-import kotlin.math.sqrt
 
 /**
  * The stream's interface in the HDR stream window (DELOS-STREAM/DELOS-linux#7): the very [StreamLayer] the DELOS window shows in an
@@ -54,7 +53,12 @@ internal class HdrOverlayScene(
     private val effect = FloatArray(2)
     private val sent = FloatArray(2) { Float.NaN }
     private val source = java.awt.Canvas()
-    private val ambient = HdrAmbient()
+    private val ambient = HdrAmbient(handOff = stream.renderer.ambient.glowFrames)
+    /** The snapshot states that changed since the last turn (any thread): named in the log when the interface had to be drawn again. */
+    private val applied = java.util.concurrent.ConcurrentLinkedQueue<Any>()
+    private val observer = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { changed, _ ->
+        if (applied.size < MAX_CAUSES) applied.addAll(changed)
+    }
 
     init {
         window.scene = this
@@ -64,6 +68,7 @@ internal class HdrOverlayScene(
 
     fun close() {
         timer.stop()
+        observer.dispose()
         if (window.scene === this) window.scene = null
         scene?.close()
         scene = null
@@ -72,8 +77,9 @@ internal class HdrOverlayScene(
 
     /**
      * One turn of the UI thread's clock: the window's pointer mode, the video's effect and Ambient mode, then the interface when it
-     * changed. The window shows once its interface's first picture is in it (or at once while its size is unknown, so it is never
-     * left hidden).
+     * changed: drawn again when Compose has invalidations, handed to the presenter only when its pixels differ from the last picture
+     * (the presenter compares them). The window shows once its interface's first picture is in it (or at once while its size is
+     * unknown, so it is never left hidden).
      */
     private fun tick() {
         window.checkOnScreen()
@@ -85,12 +91,17 @@ internal class HdrOverlayScene(
         pushEffect()
         pushAmbient(drawable)
         val current = scene ?: return
-        if (current.hasInvalidations()) current.render(System.nanoTime()).use { image ->
-            val pixels = image.peekPixels() ?: return
-            pixels.use {
-                NativeHdrPresentation.setOverlay(it.addr, it.info.width, it.info.height, it.rowBytes, it.info.colorType == ColorType.RGBA_8888)
-                window.interfacePictureSent()
+        if (current.hasInvalidations()) {
+            window.interfaceRendered(generateSequence { applied.poll() }.toList())
+            current.render(System.nanoTime()).use { image ->
+                val pixels = image.peekPixels() ?: return
+                pixels.use {
+                    if (NativeHdrPresentation.setOverlay(it.addr, it.info.width, it.info.height, it.rowBytes, it.info.colorType == ColorType.RGBA_8888))
+                        window.interfacePictureSent()
+                }
             }
+        } else {
+            applied.clear()
         }
         window.show()
     }
@@ -107,11 +118,11 @@ internal class HdrOverlayScene(
 
     /**
      * The video's zoom and blur as the DELOS window's video layer has them ([NativeStream.videoScale], [NativeStream.videoBlur]: a
-     * Compose BlurEffect, whose Gaussian is Skia's sigma 0.57735 r + 0.5, as the width of a box of the same variance).
+     * Compose BlurEffect, whose Gaussian is Skia's, [videoBlurSigma]).
      */
     private fun pushEffect() {
         effect[0] = stream.videoScale.value
-        effect[1] = videoBlurBox(stream.videoBlur)
+        effect[1] = videoBlurSigma(stream.videoBlur)
         if (effect.contentEquals(sent)) return
         effect.copyInto(sent)
         NativeHdrPresentation.setEffect(effect[0], effect[1])
@@ -176,6 +187,9 @@ internal class HdrOverlayScene(
         /** The interface's clock: two turns per 120 Hz frame at most, nothing drawn while nothing changed. */
         const val TICK_MS = 8
 
+        /** At most this many changed snapshot states are kept between turns. */
+        const val MAX_CAUSES = 64
+
         fun awtButton(button: Int) = when (button) {
             StreamInput.BUTTON_LEFT -> MouseEvent.BUTTON1
             StreamInput.BUTTON_MIDDLE -> MouseEvent.BUTTON2
@@ -194,11 +208,8 @@ internal class HdrOverlayScene(
 }
 
 /**
- * The width in pixels of the box blur standing for a Compose BlurEffect of [radius] (the DELOS window's video blur): Skia's Gaussian
- * has sigma 0.57735 r + 0.5, and a box of width w has the variance (w² - 1) / 12. 1 is no blur.
+ * The standard deviation in pixels of the Gaussian Skia blurs with for a Compose BlurEffect of [radius] (the DELOS window's video
+ * blur, Compose's convertRadiusToSigma): 0.57735 r + 0.5, 0 for no blur. The presenter draws a sigma below 0.75 as none, as a blur
+ * that small shows nothing.
  */
-internal fun videoBlurBox(radius: Float): Float {
-    if (radius <= 0f) return 1f
-    val sigma = 0.57735f * radius + 0.5f
-    return sqrt(12f * sigma * sigma + 1f)
-}
+internal fun videoBlurSigma(radius: Float): Float = if (radius <= 0f) 0f else 0.57735f * radius + 0.5f
