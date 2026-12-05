@@ -23,6 +23,7 @@ extern "C" {
 // The helpers' code is in hdr_presenter_libav.c; here only their declarations (Moonlight Qt's plvk.cpp / plvk_c.c split)
 #define PL_LIBAV_IMPLEMENTATION 0
 #include <libplacebo/utils/libav.h>
+#include <libplacebo/cache.h>
 #include <libplacebo/dispatch.h>
 #include <libplacebo/log.h>
 #include <libplacebo/renderer.h>
@@ -32,6 +33,7 @@ extern "C" {
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include <dlfcn.h>
+#include <sys/stat.h>
 #include <strings.h>
 
 #include <algorithm>
@@ -42,9 +44,11 @@ extern "C" {
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
+#include <functional>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
@@ -1033,6 +1037,247 @@ private:
     }
 };
 
+/**
+ * libplacebo's compiled shaders, kept on disk ($XDG_CACHE_HOME/delos/hdr-shaders.cache): a pass libplacebo compiled once (about 200 ms
+ * for the stream's first picture on the Steam Deck) is loaded from it in every later stream. Lives while its device does.
+ */
+class ShaderCache {
+public:
+    ShaderCache(pl_log log, pl_gpu gpu) : gpu(gpu), path(location()) {
+        pl_cache_params params = pl_cache_default_params;
+        params.log = log;
+        params.max_total_size = kMaxBytes;
+        cache = pl_cache_create(&params);
+        if (!path.empty()) {
+            if (FILE* file = std::fopen(path.c_str(), "rb")) {
+                const int loaded = pl_cache_load_file(cache, file);
+                std::fclose(file);
+                // A damaged file is replaced by the next save
+                if (loaded < 0) pl_cache_reset(cache);
+            }
+        }
+        loadedSignature = pl_cache_signature(cache);
+        pl_gpu_set_cache(gpu, cache);
+    }
+
+    ~ShaderCache() {
+        pl_gpu_set_cache(gpu, nullptr);
+        if (!path.empty() && pl_cache_signature(cache) != loadedSignature) {
+            // Written beside it and renamed over it: a stream that ends mid-write leaves the old file whole
+            const std::string partial = path + ".partial";
+            if (FILE* file = std::fopen(partial.c_str(), "wb")) {
+                pl_cache_save_file(cache, file);
+                const bool written = std::fclose(file) == 0;
+                if (!written || std::rename(partial.c_str(), path.c_str()) != 0) std::remove(partial.c_str());
+            }
+        }
+        pl_cache_destroy(&cache);
+    }
+
+private:
+    static constexpr size_t kMaxBytes = 64u << 20;
+
+    /** LinuxDataDirs.cache's folder: $XDG_CACHE_HOME (absolute) or ~/.cache, then delos; empty where neither exists. */
+    static std::string location() {
+        const char* xdg = std::getenv("XDG_CACHE_HOME");
+        const char* home = std::getenv("HOME");
+        std::string root = xdg != nullptr && xdg[0] == '/' ? xdg : (home != nullptr && home[0] != '\0' ? std::string(home) + "/.cache" : "");
+        if (root.empty()) return {};
+        const std::string folder = root + "/delos";
+        mkdir(root.c_str(), 0700);
+        mkdir(folder.c_str(), 0700);
+        return folder + "/hdr-shaders.cache";
+    }
+
+    pl_gpu gpu;
+    std::string path;
+    pl_cache cache = nullptr;
+    uint64_t loadedSignature = 0;
+};
+
+/** What the window's swapchain frames are drawn into (their texture's parameters and the frame around it): the warm-up draws the same. */
+struct TargetShape {
+    pl_tex_params params{};
+    /** The swapchain's frame (pl_frame_from_swapchain): its colour, coding and plane layout; its texture is not kept. */
+    pl_frame frame{};
+    bool known = false;
+
+    void remember(const pl_swapchain_frame& swapchainFrame, const pl_frame& output) {
+        params = swapchainFrame.fbo->params;
+        params.import_handle = static_cast<pl_handle_type>(0);
+        params.export_handle = static_cast<pl_handle_type>(0);
+        params.shared_mem = {};
+        params.initial_data = nullptr;
+        params.user_data = nullptr;
+        params.debug_tag = "DELOS warm-up target";
+        frame = output;
+        frame.planes[0].texture = nullptr;
+        known = true;
+    }
+};
+
+/**
+ * Draws, on a thread of its own and off the screen, what the stream window is about to draw for the first time, so libplacebo compiles
+ * its passes there and not on the presenter's thread (a pass compiles once, then the presenter finds it in the [ShaderCache]): the
+ * window with the interface but no picture yet before the window shows its content; with the stream's first frame, the picture plain
+ * and in the launch's arrival, then the exit's zoom, the menu's blur at every strength it animates through and Ambient mode. The
+ * presenter waits for [emptyReady] before the reveal and for [videoReady] before it shows a frame, so neither ever stalls the screen.
+ */
+class Warmer {
+public:
+    Warmer(pl_log log, pl_gpu gpu, std::function<void()> ready) : gpu(gpu), compositor(log, gpu), onReady(std::move(ready)),
+        thread(&Warmer::run, this) {}
+
+    ~Warmer() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            stopping = true;
+        }
+        changed.notify_all();
+        thread.join();
+        for (Job& job : jobs) if (job.frame != nullptr) av_frame_free(&job.frame);
+        pl_tex_destroy(gpu, &target);
+        pl_tex_destroy(gpu, &overlay);
+    }
+
+    /** Warms the window without a picture ([frame] null) or with [frame] (a clone this takes over), drawn into [shape]. */
+    void request(const TargetShape& shape, AVFrame* frame, int scaleMode, const DelosHdrAmbient& ambient) {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            jobs.push_back({shape, frame, scaleMode, ambient});
+        }
+        changed.notify_all();
+    }
+
+    std::atomic<bool> emptyReady{false};
+    std::atomic<bool> videoReady{false};
+
+private:
+    struct Job {
+        TargetShape shape;
+        AVFrame* frame;
+        int scaleMode;
+        DelosHdrAmbient ambient;
+    };
+
+    void run() {
+        for (;;) {
+            Job job{};
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                changed.wait(lock, [this] { return stopping || !jobs.empty(); });
+                if (stopping) return;
+                job = jobs.front();
+                jobs.pop_front();
+            }
+            const uint64_t started = nowNanos();
+            const bool video = job.frame != nullptr;
+            const bool ok = prepare(job.shape) && (video ? warmVideo(job) : warmEmpty(job));
+            if (job.frame != nullptr) av_frame_free(&job.frame);
+            (video ? videoReady : emptyReady).store(true, std::memory_order_release);
+            logLine("warm-up %s %s in %.0f ms", video ? "with the stream's picture" : "without a picture", ok ? "done" : "failed",
+                (nowNanos() - started) / 1e6);
+            onReady();
+        }
+    }
+
+    bool prepare(const TargetShape& shape) {
+        if (!shape.known) return false;
+        if (target == nullptr || target->params.w != shape.params.w || target->params.h != shape.params.h ||
+            target->params.format != shape.params.format) {
+            pl_tex_destroy(gpu, &target);
+            target = pl_tex_create(gpu, &shape.params);
+        }
+        if (overlay == nullptr || overlay->params.w != shape.params.w || overlay->params.h != shape.params.h) {
+            pl_tex_destroy(gpu, &overlay);
+            // As the interface's pictures (drawInterface)
+            pl_fmt format = pl_find_named_fmt(gpu, "rgba8");
+            if (format == nullptr) return false;
+            pl_tex_params params{};
+            params.w = shape.params.w;
+            params.h = shape.params.h;
+            params.format = format;
+            params.renderable = true;
+            params.sampleable = true;
+            params.blit_src = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
+            params.blit_dst = params.blit_src;
+            overlay = pl_tex_create(gpu, &params);
+        }
+        return target != nullptr && overlay != nullptr;
+    }
+
+    pl_frame output(const TargetShape& shape) const {
+        pl_frame frame = shape.frame;
+        frame.planes[0].texture = target;
+        frame.overlays = nullptr;
+        frame.num_overlays = 0;
+        return frame;
+    }
+
+    bool warmEmpty(const Job& job) {
+        AmbientRead read;
+        return compositor.compose(nullptr, output(job.shape), kIdentityEffect, job.scaleMode, DelosHdrAmbient{}, false, read, overlay);
+    }
+
+    bool warmVideo(const Job& job) {
+        pl_frame image{};
+        if (!mapFrame(gpu, job.frame, compositor.frameTextures, image)) return false;
+        pl_frame into = output(job.shape);
+        // The swapchain follows the stream's colour (hintColour): its HDR metadata reaches the target
+        if (image.color.transfer == into.color.transfer) into.color.hdr = image.color.hdr;
+        const pl_rect2df crop = image.crop;
+        AmbientRead read;
+        const auto draw = [&](const DelosHdrEffect& effect, const DelosHdrAmbient& ambient) {
+            image.crop = crop;
+            return compositor.compose(&image, into, effect, job.scaleMode, ambient, ambient.enabled > 0.5f, read, overlay);
+        };
+        bool ok = draw(kIdentityEffect, DelosHdrAmbient{});
+        DelosHdrEffect arrival = kIdentityEffect;
+        arrival.arrival = 1.0f;
+        arrival.arrivalScale[0] = arrival.arrivalScale[1] = 0.9f;
+        arrival.arrivalSkew = 0.05f;
+        arrival.arrivalWarp = 0.1f;
+        arrival.arrivalBlurSigma = 4.0f;
+        arrival.arrivalChromatic = 0.01f;
+        ok = draw(arrival, DelosHdrAmbient{}) && ok;
+        // The stream's first picture can be shown: the rest is drawn later, if at all
+        videoReady.store(true, std::memory_order_release);
+        onReady();
+        DelosHdrEffect effect = kIdentityEffect;
+        effect.zoom = 1.1f;
+        ok = draw(effect, DelosHdrAmbient{}) && ok;
+        // The menu's blur animates its sigma: each reduced size it is drawn at has passes of its own
+        effect.zoom = 1.0f;
+        for (float sigma = kMinBlurSigma; sigma <= kWarmBlurSigmaMax && !stopRequested(); sigma += kWarmBlurSigmaStep) {
+            effect.blurSigma = sigma;
+            ok = draw(effect, DelosHdrAmbient{}) && ok;
+        }
+        if (job.ambient.enabled > 0.5f && !stopRequested()) ok = draw(kIdentityEffect, job.ambient) && ok;
+        pl_unmap_avframe(gpu, &image);
+        return ok;
+    }
+
+    bool stopRequested() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return stopping;
+    }
+
+    /** The menu's blur at full strength is sigma 16 window pixels (Compose's backdrop radius); a margin above it. */
+    static constexpr float kWarmBlurSigmaMax = 24.0f;
+    static constexpr float kWarmBlurSigmaStep = 0.5f;
+
+    pl_gpu gpu;
+    Compositor compositor;
+    std::function<void()> onReady;
+    pl_tex target = nullptr;
+    pl_tex overlay = nullptr;
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::deque<Job> jobs;
+    bool stopping = false;
+    std::thread thread;
+};
+
 /** The stream window's input, from SDL's event watch (owner thread) to [waitInput]'s reader. */
 class InputQueue {
 public:
@@ -1382,6 +1627,8 @@ private:
     /** The longest a hiding window waits for its clear last picture, and how long that picture is given to reach the screen. */
     static constexpr uint64_t kVanishWaitNanos = 200'000'000ULL;
     static constexpr int kVanishSettleMs = 25;
+    /** The longest the window waits for a warm-up (Warmer) before it draws anyway: a compile there then shows as a stall, once. */
+    static constexpr uint64_t kWarmWaitNanos = 1'000'000'000ULL;
 
     std::mutex mutex;
     std::condition_variable changed;
@@ -1683,12 +1930,14 @@ private:
         // Some drivers do not dither 10-bit SDR output correctly (plvk.cpp)
         swapchainParams.disable_10bit_sdr = true;
         pl_swapchain swapchain = pl_vulkan_create_swapchain(device.vulkan, &swapchainParams);
+        auto shaderCache = std::make_unique<ShaderCache>(window.surface.log, device.vulkan->gpu);
         auto* compositor = swapchain != nullptr ? new Compositor(window.surface.log, device.vulkan->gpu) : nullptr;
         if (compositor == nullptr || !compositor->ready() || !openInterface(device.vulkan)) {
             logLine("stream window unavailable: no swapchain, renderer or interface pictures");
             delete compositor;
             closeInterface(device.vulkan);
             if (swapchain != nullptr) pl_swapchain_destroy(&swapchain);
+            shaderCache.reset();
             device.close();
             finish(State::FAILED);
             return;
@@ -1705,6 +1954,7 @@ private:
         closeInterface(device.vulkan);
         delete compositor;
         pl_swapchain_destroy(&swapchain);
+        shaderCache.reset();
         device.close();
         finish(State::STOPPED);
         logLine("stream window presenter stopped");
@@ -1714,10 +1964,18 @@ private:
      * The presenter's loop (plvk.cpp's waitToRender and renderFrame): wait for the queued present, then draw the frame the stream's
      * pacing picks (the DELOS window's own pacing, StreamPacing: the Frame pacing setting decides as in an SDR stream), or the last
      * one again when the interface, the effect or the window changed. A shown window first gets one clear frame and keeps it until
-     * the reveal ([revealNanos] after it was shown, with an interface picture in it); a hidden window is not presented to.
+     * the reveal ([revealNanos] after it was shown, with an interface picture in it and the window warmed up); a hidden window is
+     * not presented to. The stream's frames are shown once the [Warmer] has drawn the first of them off the screen.
      */
     void present(pl_swapchain swapchain, Compositor& compositor, pl_vulkan device) {
         pl_gpu gpu = device->gpu;
+        Warmer warmer(window.surface.log, gpu, [this] { invalidate(); });
+        TargetShape shape;
+        bool emptyWarmAsked = false;
+        bool videoWarmAsked = false;
+        uint64_t videoWarmAskedAt = 0;
+        // The current frame was taken from the pacing while the warm-up ran: it is shown once that is done
+        bool held = false;
         AVFrame* current = nullptr;
         uint64_t currentAt = 0;
         // An HDR stream's window: the swapchain is HDR10 from its first picture, the launch's interface included
@@ -1769,7 +2027,7 @@ private:
                 if (vanishWanted && !vanished) {
                     lock.unlock();
                     bool ignored = true;
-                    if (visible && revealed && !inGamescope() && presentClear(swapchain, compositor, ignored)) {
+                    if (visible && revealed && !inGamescope() && presentClear(swapchain, compositor, ignored, shape)) {
                         // The compositor takes the clear picture at its next refresh, before the window goes
                         std::this_thread::sleep_for(std::chrono::milliseconds(kVanishSettleMs));
                     }
@@ -1781,7 +2039,10 @@ private:
                 continue;
             }
             bool revealing = false;
-            if (visible && !revealed && cleared && nowNanos() - shownAt >= revealNanos && interfaceDrawn) {
+            // The warm-up of the window without a picture is waited for (at most kWarmWaitNanos): the first picture then comes at once
+            const bool emptyWarm = warmer.emptyReady.load(std::memory_order_acquire) || !shape.known ||
+                nowNanos() - shownAt >= revealNanos + kWarmWaitNanos;
+            if (visible && !revealed && cleared && nowNanos() - shownAt >= revealNanos && interfaceDrawn && emptyWarm) {
                 revealed = true;
                 revealing = true;
                 revealedAt = nowNanos();
@@ -1829,7 +2090,19 @@ private:
             if (!visible) continue;
             if (!revealed) {
                 // gamescope opens a window without an animation (no reveal delay): no clear frame either, the content comes at once
-                if (!cleared) cleared = revealNanos == 0 && inGamescope() ? true : presentClear(swapchain, compositor, revealed);
+                if (!cleared) cleared = revealNanos == 0 && inGamescope() ? true : presentClear(swapchain, compositor, revealed, shape);
+                // While the window is clear: its first pictures are drawn off the screen, with a frame where one came already
+                if (cleared && shape.known && !emptyWarmAsked) {
+                    warmer.request(shape, nullptr, scaleMode, ambientNow);
+                    emptyWarmAsked = true;
+                }
+                if (cleared && shape.known && !videoWarmAsked) {
+                    if (AVFrame* newest = newestFrame()) {
+                        warmer.request(shape, newest, scaleMode, ambientNow);
+                        videoWarmAsked = true;
+                        videoWarmAskedAt = nowNanos();
+                    }
+                }
                 continue;
             }
             const bool due = drawAt != 0 && nowNanos() + 500'000ULL >= drawAt;
@@ -1859,7 +2132,23 @@ private:
                     currentAt = arrivedAt;
                 }
             }
-            if (arrived == nullptr && !again) continue;
+            if (arrived != nullptr && !videoWarmAsked && shape.known) {
+                warmer.request(shape, av_frame_clone(arrived), scaleMode, ambientNow);
+                videoWarmAsked = true;
+                videoWarmAskedAt = nowNanos();
+            }
+            // A frame is shown once the warm-up drew one (at most kWarmWaitNanos after it was asked for): until then the window draws
+            // the interface over black, as before the first frame, and the warm-up's end draws the frame taken meanwhile
+            const bool videoWarm = warmer.videoReady.load(std::memory_order_acquire) || !videoWarmAsked ||
+                nowNanos() - videoWarmAskedAt >= kWarmWaitNanos;
+            if (arrived != nullptr && !videoWarm) held = true;
+            const bool showsNew = videoWarm && (arrived != nullptr || held);
+            if (showsNew && held) {
+                // The wait for the warm-up is not the frame's wait for the pacing
+                currentAt = nowNanos();
+                held = false;
+            }
+            if (!showsNew && !again) continue;
             const int drawableWidth = window.drawableWidth.load(std::memory_order_relaxed);
             const int drawableHeight = window.drawableHeight.load(std::memory_order_relaxed);
             int width = drawableWidth;
@@ -1874,26 +2163,28 @@ private:
             const uint64_t started = nowNanos();
             // Mapped before the swapchain's frame: a new colour (the host switching HDR) reaches the swapchain for this very frame
             pl_frame image{};
-            const bool mapped = current != nullptr && mapFrame(gpu, current, compositor.frameTextures, image);
-            if (current != nullptr && !mapped) logLine("a decoded frame could not be mapped (pl_map_avframe_ex)");
+            const bool mapped = videoWarm && current != nullptr && mapFrame(gpu, current, compositor.frameTextures, image);
+            if (videoWarm && current != nullptr && !mapped) logLine("a decoded frame could not be mapped (pl_map_avframe_ex)");
             if (mapped) hintColour(swapchain, image.color, lastColour, current);
             const uint64_t acquireStarted = nowNanos();
             pl_swapchain_frame swapchainFrame{};
             if (!pl_swapchain_start_frame(swapchain, &swapchainFrame)) {
                 if (mapped) pl_unmap_avframe(gpu, &image);
-                if (arrived != nullptr) counters[DELOS_HDR_STAT_DROPPED].fetch_add(1, std::memory_order_relaxed);
+                if (showsNew) counters[DELOS_HDR_STAT_DROPPED].fetch_add(1, std::memory_order_relaxed);
                 invalidate();
                 continue;
             }
-            acquireNanos.fetch_add(nowNanos() - acquireStarted, std::memory_order_relaxed);
+            const uint64_t acquired = nowNanos();
+            acquireNanos.fetch_add(acquired - acquireStarted, std::memory_order_relaxed);
             pl_frame output{};
             pl_frame_from_swapchain(&output, &swapchainFrame);
+            shape.remember(swapchainFrame, output);
             if (swapchainFrame.color_space.transfer != lastSwapchainTransfer) {
                 lastSwapchainTransfer = swapchainFrame.color_space.transfer;
                 logLine("swapchain colour: transfer=%s", transferName(lastSwapchainTransfer));
             }
             // A new frame is copied for Ambient mode at most every DELOS_HDR_AMBIENT_INTERVAL_MS (Android's pace)
-            const bool copyNow = mapped && arrived != nullptr && ambientNow.enabled > 0.5f &&
+            const bool copyNow = mapped && showsNew && ambientNow.enabled > 0.5f &&
                 Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
             read.copied = false;
             if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode, ambientNow, copyNow, read,
@@ -1907,6 +2198,7 @@ private:
                 glowHeight = read.height;
                 ++glowSerial;
             }
+            const uint64_t composed = nowNanos();
             const bool submitted = pl_swapchain_submit_frame(swapchain);
             // pl_unmap_avframe clears the frame: its colour is read first
             const bool pq = mapped && image.color.transfer == PL_COLOR_TRC_PQ;
@@ -1914,10 +2206,12 @@ private:
             if (!submitted) logLine("pl_swapchain_submit_frame failed");
             if (submitted) {
                 if (counters[DELOS_HDR_STAT_REVEALED].fetch_add(1, std::memory_order_relaxed) == 0)
-                    logLine("its first picture went to the screen %.1f ms after that", (nowNanos() - revealedAt) / 1e6);
+                    logLine("its first picture went to the screen %.1f ms after that (map %.1f, acquire %.1f, compose %.1f, submit %.1f)",
+                        (nowNanos() - revealedAt) / 1e6, (acquireStarted - started) / 1e6, (acquired - acquireStarted) / 1e6,
+                        (composed - acquired) / 1e6, (nowNanos() - composed) / 1e6);
                 if (mapped) counters[DELOS_HDR_STAT_EFFECT_DRAWN].store(now.serial, std::memory_order_relaxed);
             }
-            if (arrived == nullptr) continue;
+            if (!showsNew) continue;
             if (!mapped || !submitted) {
                 counters[DELOS_HDR_STAT_DROPPED].fetch_add(1, std::memory_order_relaxed);
                 continue;
@@ -1941,7 +2235,7 @@ private:
      * The shown window's clear frame: fully transparent, so the window manager's opening animation (KWin's scale and fade) has nothing
      * to show. Without alpha in the swapchain it is black and the window is [revealed] at once. Whether the frame went in.
      */
-    bool presentClear(pl_swapchain swapchain, Compositor& compositor, bool& revealed) {
+    bool presentClear(pl_swapchain swapchain, Compositor& compositor, bool& revealed, TargetShape& shape) {
         int width = window.drawableWidth.load(std::memory_order_relaxed);
         int height = window.drawableHeight.load(std::memory_order_relaxed);
         if (width <= 0 || height <= 0 || !pl_swapchain_resize(swapchain, &width, &height)) return false;
@@ -1954,10 +2248,20 @@ private:
         }
         pl_frame output{};
         pl_frame_from_swapchain(&output, &frame);
+        shape.remember(frame, output);
         const bool drawn = compositor.clear(output);
         const bool submitted = pl_swapchain_submit_frame(swapchain);
         if (submitted) pl_swapchain_swap_buffers(swapchain);
         return drawn && submitted;
+    }
+
+    /** A clone of the newest frame the stream handed over, or null. Presenter thread. */
+    AVFrame* newestFrame() {
+        std::lock_guard<std::mutex> lock(mutex);
+        int newest = -1;
+        for (int slot = 0; slot < DELOS_HDR_FRAME_SLOTS; ++slot)
+            if (frames[slot] != nullptr && (newest < 0 || frameAt[slot] > frameAt[newest])) newest = slot;
+        return newest >= 0 ? av_frame_clone(frames[newest]) : nullptr;
     }
 
     /** The swapchain follows the stream's [colour]: the host switching HDR on or off mid-stream changes it (plvk.cpp). */
