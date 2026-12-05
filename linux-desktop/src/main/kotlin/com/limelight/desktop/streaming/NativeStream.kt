@@ -398,6 +398,8 @@ internal class NativeStream(
             while (!finishing && hdrWindow === window && !failed) {
                 runOnUiThread { uiTurnAtMs = System.currentTimeMillis() }
                 Thread.sleep(HdrWatchdog.PERIOD_MS)
+                // The stream ended while this slept: its window closes and its counters read 0, which is no missing frame
+                if (finishing || hdrWindow !== window) break
                 val now = System.currentTimeMillis()
                 if (now - uiTurnAtMs > HdrWatchdog.UI_STALL_MS && !uiStallLogged) {
                     uiStallLogged = true
