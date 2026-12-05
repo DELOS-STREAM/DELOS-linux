@@ -171,6 +171,7 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },
         nativeLibraryDirectory.map { it.file("libdelos-trailer.so") },
+        nativeLibraryDirectory.map { it.file("libdelos-volume.so") },
         nativeLibraryDirectory.map { it.file("libdelos-hdr.so") },
     )
 }
@@ -201,7 +202,7 @@ val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") 
     dependsOn(buildNativeAdapters)
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
-        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so", "libdelos-hdr.so")
+        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so", "libdelos-volume.so", "libdelos-hdr.so")
     }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
 }
@@ -218,6 +219,7 @@ tasks.withType<JavaExec>().configureEach {
     systemProperty("delos.sdl.library", nativeLibraryDirectory.get().file("libdelos-sdl-controller.so").asFile.absolutePath)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
     systemProperty("delos.trailer.library", nativeLibraryDirectory.get().file("libdelos-trailer.so").asFile.absolutePath)
+    systemProperty("delos.volume.library", nativeLibraryDirectory.get().file("libdelos-volume.so").asFile.absolutePath)
     systemProperty("delos.hdr.library", nativeLibraryDirectory.get().file("libdelos-hdr.so").asFile.absolutePath)
 }
 tasks.withType<Test>().configureEach {

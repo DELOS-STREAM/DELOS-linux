@@ -58,6 +58,23 @@ object ShellKeyMap {
     }
 
     /**
+     * Android's key code of a key AWT has no code for, by its X key code [xKeyCode] (the kernel's evdev code + 8,
+     * [LinuxKeyTranslator.xKeyCode]): the volume keys (XF86AudioRaiseVolume, XF86AudioLowerVolume, XF86AudioMute; the Steam Deck's
+     * volume buttons); UNKNOWN for any other.
+     */
+    fun fromXKeyCode(xKeyCode: Int): Int = when (xKeyCode - LinuxKeyTranslator.X_KEYCODE_OFFSET) {
+        EVDEV_MUTE -> ShellKeys.KEYCODE_VOLUME_MUTE
+        EVDEV_VOLUME_DOWN -> ShellKeys.KEYCODE_VOLUME_DOWN
+        EVDEV_VOLUME_UP -> ShellKeys.KEYCODE_VOLUME_UP
+        else -> ShellKeys.KEYCODE_UNKNOWN
+    }
+
+    // linux/input-event-codes.h
+    private const val EVDEV_MUTE = 113
+    private const val EVDEV_VOLUME_DOWN = 114
+    private const val EVDEV_VOLUME_UP = 115
+
+    /**
      * Android's key code of SDL game controller button [button] (SDL_GameControllerButton, SDL's standard Xbox layout), as Android
      * reports the same buttons of a pad; UNKNOWN for a button Android has no key for (the paddles, the touchpad).
      */

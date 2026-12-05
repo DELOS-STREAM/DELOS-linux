@@ -37,6 +37,7 @@ import com.limelight.shell.StreamStops
 import com.limelight.shell.slowStopWarning
 import com.limelight.shell.StreamSurface
 import com.limelight.shell.SystemKeyboard
+import com.limelight.shell.VolumeHud
 import com.limelight.shell.platform.SteamClient
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.platform.Context
@@ -118,6 +119,7 @@ internal class NativeStream(
     /** Shows the stream's interface and starts the stream (DelosStreamActivity.onCreate). UI thread. */
     fun start() {
         DelosToastOverlay.attach(this)
+        VolumeHud.attach(this)
         connectionWarning.attach(this)
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite).also { it.visible = prefConfig.enablePerfOverlay }
@@ -387,6 +389,7 @@ internal class NativeStream(
             loader = null
             stats = null
             DelosToastOverlay.detach(session)
+            VolumeHud.detach(session)
             onEnded(session)
         }
     }

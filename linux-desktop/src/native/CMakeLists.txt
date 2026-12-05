@@ -66,6 +66,19 @@ set_target_properties(delos-trailer PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
+# The system's output volume for the volume dial (SystemVolume.kt): a library of its own, so a system without libpulse loses the
+# DELOS dial (the volume keys stay the desktop's) and nothing else.
+add_library(delos-volume SHARED system_volume.cpp)
+target_compile_features(delos-volume PRIVATE cxx_std_17)
+target_include_directories(delos-volume PRIVATE ${JNI_INCLUDE_DIRS})
+target_link_libraries(delos-volume PRIVATE PkgConfig::PULSE)
+target_link_options(delos-volume PRIVATE -Wl,--no-undefined)
+set_target_properties(delos-volume PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE)
+
 # Real-trailer smoke program: delos-trailer-smoke SECONDS URL [SOUND_URL] (network). Not part of the user package.
 add_executable(delos-trailer-smoke trailer_smoke.cpp trailer_decoder.cpp)
 target_compile_features(delos-trailer-smoke PRIVATE cxx_std_17)

@@ -3,6 +3,7 @@ package com.limelight.desktop.input
 
 import com.limelight.desktop.LinuxShell
 import com.limelight.diag.DiagLog
+import com.limelight.shell.VolumeHud
 import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.MotionEvent
@@ -129,20 +130,23 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // Our own events, typed characters (text input) and other windows' keys pass as they are
         if (event is ShellAwtKeyEvent || event.id == AwtKeyEvent.KEY_TYPED) return false
         if (KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow !== window) return false
-        return dispatchKey(event)
+        // A key AWT has no code for (the volume keys) is known by its X key code
+        val keyCode = ShellKeyMap.fromAwt(event.keyCode, event.keyLocation).takeIf { it != ShellKeys.KEYCODE_UNKNOWN }
+            ?: ShellKeyMap.fromXKeyCode(LinuxKeyTranslator.xKeyCode(event))
+        return dispatchKey(event, keyCode)
     }
 
     /**
      * A key of the HDR stream window ([com.limelight.desktop.streaming.HdrStreamWindow]), which has the focus while it shows: it takes
-     * this window's way (the stream's menu, its combos, the PC). UI thread.
+     * this window's way (the volume dial, the stream's menu, its combos, the PC). UI thread.
      */
-    private fun hdrWindowKey(code: Int, location: Int, down: Boolean, modifiersEx: Int) {
+    private fun hdrWindowKey(key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int) {
         dispatchKey(AwtKeyEvent(window, if (down) AwtKeyEvent.KEY_PRESSED else AwtKeyEvent.KEY_RELEASED, System.currentTimeMillis(),
-            modifiersEx, code, AwtKeyEvent.CHAR_UNDEFINED, location))
+            modifiersEx, key.code, AwtKeyEvent.CHAR_UNDEFINED, key.location), key.keyCode ?: ShellKeyMap.fromAwt(key.code, key.location))
     }
 
-    private fun dispatchKey(event: AwtKeyEvent): Boolean {
-        val keyCode = ShellKeyMap.fromAwt(event.keyCode, event.keyLocation)
+    /** [event] as Android's key [keyCode] through the window's way. */
+    private fun dispatchKey(event: AwtKeyEvent, keyCode: Int): Boolean {
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()
         val repeat: Int
@@ -159,6 +163,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         }
         val platform = KeyEvent(downTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, repeat,
             metaState(event.modifiersEx), KEYBOARD_ID, source = InputDevice.SOURCE_KEYBOARD)
+        // The volume dial first, before the stream, its menu and the shell, as Android's windows hand it their keys (VolumeHud)
+        if (VolumeHud.dispatch(shell.streams.active ?: shell.context, platform)) return true
         // An in-process stream takes every key (its menu, its combos, the PC); F11 stays the window's full-screen key
         shell.streams.active?.let { stream -> return event.keyCode != AwtKeyEvent.VK_F11 && stream.input.onKeyboard(platform, event) }
         val forward = shell.dispatchKey(platform, typing()) ?: return true
