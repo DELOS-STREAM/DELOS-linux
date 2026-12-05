@@ -12,6 +12,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Added
 - **Linux frame pacing**: Choose how Delos presents frames in SDR streams from a PC or PlayStation. Lowest latency is still the default; Balanced, Balanced with FPS limit, Smoothest video and Fast V-Sync are available too.
+- **Phase lock on Linux**: SDR streams from a PC can use Phase lock to give late frames a short chance to make the next refresh. Turn on frame timing in Vibepollo first.
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
 
 ### Changed

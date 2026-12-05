@@ -84,8 +84,13 @@ uses the NanoPacer stability and stream timestamp rules, keeping only the newest
 
 The SDR renderer has two pending picture slots in addition to the slot being displayed and the decoder's write slot.
 An ordered mode trims a persistent backlog after half a second and drops an incoming picture if its queue is already
-full. Waiting pictures do not block the decoder. The Linux HDR window keeps its existing presentation; Warp and
-host-timed Phase lock are not available in the Linux settings.
+full. Waiting pictures do not block the decoder. The Linux HDR window keeps its existing presentation. Warp is not
+available in the Linux settings.
+
+Phase lock is available for SDR PC streams. Enable the frame timing timer on the Vibepollo host first. Linux reuses
+Android's `PhaseLockDriver` with the window's DRM vblank estimate (or a nominal refresh timer). It keeps the newest
+decoded picture, briefly waits for a predicted arrival when it can still make the refresh, and retries a missed
+refresh rather than queueing old pictures. PlayStation streams do not offer Phase lock.
 
 ## Render-time release (#173)
 

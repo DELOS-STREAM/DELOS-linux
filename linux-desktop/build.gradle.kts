@@ -80,6 +80,7 @@ val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
     into(layout.buildDirectory.dir("generated/delosTests"))
 }
 kotlin.sourceSets.test { kotlin.srcDir(syncDelosTests.map { it.destinationDir }) }
+sourceSets.test { java.srcDir(syncDelosTests.map { it.destinationDir }) }
 tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
 
 dependencies {
