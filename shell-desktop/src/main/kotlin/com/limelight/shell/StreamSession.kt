@@ -29,7 +29,8 @@ import java.awt.EventQueue
  *   runs and clears it when it ends.
  * - It draws the video and, above it in the same Box, [Overlays]; it applies [videoScale] and [videoBlur] to the video layer only (the
  *   exit zooms into the stream, the menu and the exit blur it behind them; the overlays stay sharp).
- * - It shows the loader ([StreamLoader.show]) and the statistics ([StreamStatsPanel.attach]), makes a [StreamMenu] and gives it every key
+ * - It shows the loader ([StreamLoader.show]), the statistics ([StreamStatsPanel.attach]) and the volume dial ([VolumeHud.attach]),
+ *   gives every key to the dial first ([VolumeHud.dispatch]), makes a [StreamMenu] and gives it every other key
  *   ([StreamMenu.onExternalKey]) and pad motion before the stream sees them, and ends the stream with [StreamOutcome].
  * Everything a stream does on its own (connecting, decoding, input) stays in the host; this class is only what the UI needs of it.
  */
@@ -140,8 +141,8 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
 
     /**
      * Puts [content] over the video, in front of every overlay of a lower [z] (the order of Android's windows: the Delos keyboard
-     * [Z_KEYBOARD] in the stream's own window, [Z_MENU] under [Z_STATS], which moves into the menu's window, then [Z_LOADER], [Z_EXIT]
-     * and [Z_TOAST]). Returns what takes it off again.
+     * [Z_KEYBOARD] in the stream's own window, [Z_MENU] under [Z_STATS], which moves into the menu's window, then [Z_LOADER], [Z_EXIT],
+     * [Z_TOAST] and the volume dial's window, [Z_VOLUME]). Returns what takes it off again.
      */
     fun addOverlay(z: Int, content: @Composable () -> Unit): () -> Unit {
         val overlay = Overlay(z, content)
@@ -166,6 +167,7 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
         const val Z_LOADER = 2
         const val Z_EXIT = 3
         const val Z_TOAST = 4
+        const val Z_VOLUME = 5
 
         /** The running stream, null when none runs (Android: DelosStreamActivity.instance). */
         @Volatile
