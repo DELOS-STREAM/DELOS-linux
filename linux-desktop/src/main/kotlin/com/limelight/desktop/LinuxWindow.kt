@@ -155,6 +155,9 @@ fun runLinuxShell(args: Array<String>) {
             val hdr = com.limelight.desktop.nativeapi.NativeHdrPresentation.probe()
             com.limelight.shell.settings.DesktopDecoders.hdr10 = hdr.hdr10
             com.limelight.shell.settings.DesktopDecoders.main10 = hdr.main10Hevc || hdr.main10Av1
+            // A desktop (not gamescope) may show HDR streams only in its extended range: the Steam Deck's KDE offers EDR, Game Mode HDR
+            com.limelight.shell.settings.DesktopDecoders.hdrEdrNote =
+                hdr.hdr10 && !com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
         }, "DELOS HDR probe").apply { isDaemon = true }.start()
     } else {
         com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
