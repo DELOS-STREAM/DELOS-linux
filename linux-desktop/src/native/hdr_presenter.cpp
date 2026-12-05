@@ -1125,7 +1125,10 @@ struct TargetShape {
  */
 class Warmer {
 public:
-    Warmer(pl_log log, pl_gpu gpu, std::function<void()> ready) : gpu(gpu), compositor(log, gpu), onReady(std::move(ready)),
+    // libplacebo's command pool (this version) asserts when two threads submit at once: the warm-up's GPU work takes [gpuLock], which
+    // the presenter holds while it draws (only the compiling runs beside the presenter's drawing)
+    Warmer(pl_log log, pl_gpu gpu, std::mutex& gpuLock, std::function<void()> ready) : gpu(gpu), gpuMutex(gpuLock), compositor(log, gpu),
+        onReady(std::move(ready)),
         thread(&Warmer::run, this) {}
 
     ~Warmer() {
@@ -1172,7 +1175,12 @@ private:
             }
             const uint64_t started = nowNanos();
             const bool video = job.frame != nullptr;
-            const bool ok = prepare(job.shape) && (video ? warmVideo(job) : warmEmpty(job));
+            bool ok = false;
+            {
+                std::lock_guard<std::mutex> lock(gpuMutex);
+                ok = prepare(job.shape);
+            }
+            ok = ok && (video ? warmVideo(job) : warmEmpty(job));
             if (job.frame != nullptr) av_frame_free(&job.frame);
             (video ? videoReady : emptyReady).store(true, std::memory_order_release);
             logLine("warm-up %s %s in %.0f ms", video ? "with the stream's picture" : "without a picture", ok ? "done" : "failed",
@@ -1216,12 +1224,16 @@ private:
 
     bool warmEmpty(const Job& job) {
         AmbientRead read;
+        std::lock_guard<std::mutex> lock(gpuMutex);
         return compositor.compose(nullptr, output(job.shape), kIdentityEffect, job.scaleMode, DelosHdrAmbient{}, false, read, overlay);
     }
 
     bool warmVideo(const Job& job) {
         pl_frame image{};
-        if (!mapFrame(gpu, job.frame, compositor.frameTextures, image)) return false;
+        {
+            std::lock_guard<std::mutex> lock(gpuMutex);
+            if (!mapFrame(gpu, job.frame, compositor.frameTextures, image)) return false;
+        }
         pl_frame into = output(job.shape);
         // The swapchain follows the stream's colour (hintColour): its HDR metadata reaches the target
         if (image.color.transfer == into.color.transfer) into.color.hdr = image.color.hdr;
@@ -1229,6 +1241,7 @@ private:
         AmbientRead read;
         const auto draw = [&](const DelosHdrEffect& effect, const DelosHdrAmbient& ambient) {
             image.crop = crop;
+            std::lock_guard<std::mutex> lock(gpuMutex);
             return compositor.compose(&image, into, effect, job.scaleMode, ambient, ambient.enabled > 0.5f, read, overlay);
         };
         bool ok = draw(kIdentityEffect, DelosHdrAmbient{});
@@ -1253,7 +1266,10 @@ private:
             ok = draw(effect, DelosHdrAmbient{}) && ok;
         }
         if (job.ambient.enabled > 0.5f && !stopRequested()) ok = draw(kIdentityEffect, job.ambient) && ok;
-        pl_unmap_avframe(gpu, &image);
+        {
+            std::lock_guard<std::mutex> lock(gpuMutex);
+            pl_unmap_avframe(gpu, &image);
+        }
         return ok;
     }
 
@@ -1267,6 +1283,7 @@ private:
     static constexpr float kWarmBlurSigmaStep = 0.5f;
 
     pl_gpu gpu;
+    std::mutex& gpuMutex;
     Compositor compositor;
     std::function<void()> onReady;
     pl_tex target = nullptr;
@@ -1670,6 +1687,8 @@ private:
     /** The part of the render time spent waiting for a swapchain image (pl_swapchain_start_frame), summed. */
     std::atomic<uint64_t> acquireNanos{0};
     std::mutex samplesMutex;
+    /** The presenter's and the warm-up's GPU work, one at a time (Warmer). */
+    std::mutex gpuMutex;
     std::deque<std::array<int64_t, DELOS_HDR_SAMPLE_FIELDS>> samples;
     // The interface's device (deviceMutex: for vulkanDevice only; the presenter's thread is its only other user)
     std::mutex deviceMutex;
@@ -1969,7 +1988,7 @@ private:
      */
     void present(pl_swapchain swapchain, Compositor& compositor, pl_vulkan device) {
         pl_gpu gpu = device->gpu;
-        Warmer warmer(window.surface.log, gpu, [this] { invalidate(); });
+        Warmer warmer(window.surface.log, gpu, gpuMutex, [this] { invalidate(); });
         TargetShape shape;
         bool emptyWarmAsked = false;
         bool videoWarmAsked = false;
@@ -2027,6 +2046,7 @@ private:
                 if (vanishWanted && !vanished) {
                     lock.unlock();
                     bool ignored = true;
+                    std::unique_lock<std::mutex> gpuLock(gpuMutex);
                     if (visible && revealed && !inGamescope() && presentClear(swapchain, compositor, ignored, shape)) {
                         // The compositor takes the clear picture at its next refresh, before the window goes
                         std::this_thread::sleep_for(std::chrono::milliseconds(kVanishSettleMs));
@@ -2056,6 +2076,7 @@ private:
             }
             if (visible && revealed) {
                 // Waits until the swapchain takes another frame (FIFO: the queued present; MAILBOX: at once)
+                std::lock_guard<std::mutex> gpuLock(gpuMutex);
                 pl_swapchain_swap_buffers(swapchain);
             }
             bool fresh = false;
@@ -2084,6 +2105,8 @@ private:
                 }
                 wantCapture = captureRequested && !captureDone;
             }
+            // The rest of the turn is GPU work: the warm-up's waits (Warmer)
+            std::unique_lock<std::mutex> gpuLock(gpuMutex);
             if (wantCapture) capture(compositor, gpu, current);
             // The interface's newest picture, drawn here whether or not the window shows anything yet (its reveal waits for one)
             drawInterface(device);
@@ -2225,7 +2248,7 @@ private:
             counters[DELOS_HDR_STAT_RENDER_NANOS].fetch_add(done - started, std::memory_order_relaxed);
             std::lock_guard<std::mutex> lock(samplesMutex);
             if (samples.size() >= kSampleLimit) samples.pop_front();
-            samples.push_back({static_cast<int64_t>(done), static_cast<int64_t>(wait), static_cast<int64_t>(done - started)});
+            samples.push_back({static_cast<int64_t>(done), static_cast<int64_t>(wait), static_cast<int64_t>(done - started), currentId});
         }
         if (current != nullptr) av_frame_free(&current);
         report(reportedPresented, lastColour, lastSwapchainTransfer);
@@ -2264,7 +2287,11 @@ private:
         return newest >= 0 ? av_frame_clone(frames[newest]) : nullptr;
     }
 
-    /** The swapchain follows the stream's [colour]: the host switching HDR on or off mid-stream changes it (plvk.cpp). */
+    /**
+     * The swapchain follows the stream's [colour]: the host switching HDR on or off mid-stream changes it (plvk.cpp). Its metadata is
+     * the stream's as it is: capping it at what the compositor shows (its preferred image description, logged by hdr_session) made libplacebo tone-map the picture
+     * on the Steam Deck's desktop, about a fifth less saturated than KWin's own mapping.
+     */
     static void hintColour(pl_swapchain swapchain, const pl_color_space& colour, pl_color_space& lastColour, const AVFrame* frame) {
         if (pl_color_space_equal(&colour, &lastColour)) return;
         lastColour = colour;
@@ -2510,6 +2537,7 @@ void closeWindow() {
  */
 void pumpEvents() {
     SDL_PumpEvents();
+    DelosHdrSession::pump();
     SDL_FlushEvents(SDL_QUIT, SDL_SYSWMEVENT);
     SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
     SDL_FlushEvents(SDL_FINGERDOWN, SDL_MULTIGESTURE);

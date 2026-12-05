@@ -15,6 +15,10 @@ constexpr float kSteamDeckOledPeakNits = 1000.0f;
 void keepOutOfTaskbar(SDL_Window* window);
 void release();
 
+/** Handles the compositor's news for the window (its preferred colour changed: the brightness slider, another output). Owner thread. */
+void pump();
+
+
 /**
  * gamescope: the brightness in nits it shows SDR windows at while it outputs HDR (Steam's SDR content brightness on an external
  * display, a third of the panel's maximum on the Steam Deck OLED), so the stream's interface is drawn as bright as the DELOS

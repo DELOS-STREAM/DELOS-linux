@@ -171,7 +171,16 @@ if(DELOS_HDR)
         COMMAND "${WAYLAND_SCANNER}" client-header "${PLASMA_SHELL_XML}" "${PLASMA_SHELL_HEADER}" DEPENDS "${PLASMA_SHELL_XML}")
     add_custom_command(OUTPUT "${PLASMA_SHELL_CODE}"
         COMMAND "${WAYLAND_SCANNER}" private-code "${PLASMA_SHELL_XML}" "${PLASMA_SHELL_CODE}" DEPENDS "${PLASMA_SHELL_XML}")
-    add_library(delos-hdr SHARED hdr_presenter.cpp hdr_presenter_libav.c hdr_session.cpp "${PLASMA_SHELL_CODE}" "${PLASMA_SHELL_HEADER}")
+    # The compositor's preferred image description for the stream window (its SDR reference and peak: hdr_session.cpp)
+    set(COLOR_MANAGEMENT_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/color-management-v1.xml")
+    set(COLOR_MANAGEMENT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/color-management-v1-client-protocol.h")
+    set(COLOR_MANAGEMENT_CODE "${CMAKE_CURRENT_BINARY_DIR}/color-management-v1-protocol.c")
+    add_custom_command(OUTPUT "${COLOR_MANAGEMENT_HEADER}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${COLOR_MANAGEMENT_XML}" "${COLOR_MANAGEMENT_HEADER}" DEPENDS "${COLOR_MANAGEMENT_XML}")
+    add_custom_command(OUTPUT "${COLOR_MANAGEMENT_CODE}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${COLOR_MANAGEMENT_XML}" "${COLOR_MANAGEMENT_CODE}" DEPENDS "${COLOR_MANAGEMENT_XML}")
+    add_library(delos-hdr SHARED hdr_presenter.cpp hdr_presenter_libav.c hdr_session.cpp "${PLASMA_SHELL_CODE}" "${PLASMA_SHELL_HEADER}"
+        "${COLOR_MANAGEMENT_CODE}" "${COLOR_MANAGEMENT_HEADER}")
     target_include_directories(delos-hdr PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_features(delos-hdr PRIVATE c_std_11 cxx_std_17)
     target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS})

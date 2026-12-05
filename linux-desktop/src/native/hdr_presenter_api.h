@@ -216,8 +216,10 @@ enum DelosHdrSample {
     DELOS_HDR_SAMPLE_PRESENTED_AT = 0,
     DELOS_HDR_SAMPLE_WAIT_NANOS,
     DELOS_HDR_SAMPLE_RENDER_NANOS,
+    /** The frame's presentation number (the stream pacing's id, rising by one per decoded frame). */
+    DELOS_HDR_SAMPLE_FRAME_ID,
 };
-#define DELOS_HDR_SAMPLE_FIELDS 3
+#define DELOS_HDR_SAMPLE_FIELDS 4
 
 struct DelosHdrApi {
     uint32_t version;

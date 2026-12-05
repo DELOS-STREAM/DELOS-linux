@@ -5,11 +5,13 @@
 #include "hdr_session.h"
 
 #include "plasma-shell-client-protocol.h"
+#include "color-management-v1-client-protocol.h"
 
 #include <SDL_syswm.h>
 #include <wayland-client.h>
 
 #include <dlfcn.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cstdarg>
@@ -29,8 +31,9 @@ void logLine(const char* format, ...) {
     va_end(args);
 }
 
-/** The window's Plasma surface, on a queue of its own (owner thread). */
+/** The window's Plasma surface and its preferred image description, on a queue of its own (owner thread). */
 struct PlasmaSurface {
+    wl_display* display = nullptr;
     wl_event_queue* queue = nullptr;
     wl_display* wrapper = nullptr;
     wl_registry* registry = nullptr;
@@ -38,18 +41,87 @@ struct PlasmaSurface {
     org_kde_plasma_surface* surface = nullptr;
     uint32_t shellName = 0;
     uint32_t shellVersion = 0;
+    wp_color_manager_v1* colourManager = nullptr;
+    wp_color_management_surface_feedback_v1* feedback = nullptr;
+    wp_image_description_v1* preferred = nullptr;
+    uint32_t colourName = 0;
+    uint32_t colourVersion = 0;
 } g_plasma;
+
+// The preferred image description being read (logged for EDR: its headroom above SDR white)
+struct Description {
+    uint32_t tf = 0;
+    float reference = 0.0f;
+    float targetMax = 0.0f;
+} g_reading;
 
 void global(void*, wl_registry*, uint32_t name, const char* interface, uint32_t version) {
     if (std::strcmp(interface, org_kde_plasma_shell_interface.name) == 0) {
         g_plasma.shellName = name;
         g_plasma.shellVersion = version;
+    } else if (std::strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
+        g_plasma.colourName = name;
+        g_plasma.colourVersion = version;
     }
 }
 
 void globalRemove(void*, wl_registry*, uint32_t) {}
 
 const wl_registry_listener kRegistry = {global, globalRemove};
+
+const char* transferName(uint32_t tf) {
+    switch (tf) {
+        case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ: return "pq";
+        case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_HLG: return "hlg";
+        case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22: return "gamma2.2";
+        case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_EXT_LINEAR: return "linear";
+        case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_SRGB: return "srgb";
+        default: return "other";
+    }
+}
+
+// wp_image_description_info_v1: only the transfer function and the luminances matter here
+void infoDone(void*, wp_image_description_info_v1* info) {
+    wp_image_description_info_v1_destroy(info);
+    // EDR: a desktop that shows SDR (gamma 2.2) with room above its SDR white has headroom = target max / reference
+    logLine("the compositor's preferred colour for the stream window: transfer=%s reference=%.0f nits targetMax=%.0f nits headroom=%.2f",
+        transferName(g_reading.tf), g_reading.reference, g_reading.targetMax,
+        g_reading.reference > 0.0f ? g_reading.targetMax / g_reading.reference : 0.0f);
+}
+void infoIcc(void*, wp_image_description_info_v1*, int32_t fd, uint32_t) { close(fd); }
+void infoPrimaries(void*, wp_image_description_info_v1*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) {}
+void infoPrimariesNamed(void*, wp_image_description_info_v1*, uint32_t) {}
+void infoTfPower(void*, wp_image_description_info_v1*, uint32_t) {}
+void infoTfNamed(void*, wp_image_description_info_v1*, uint32_t tf) { g_reading.tf = tf; }
+void infoLuminances(void*, wp_image_description_info_v1*, uint32_t, uint32_t, uint32_t reference) {
+    g_reading.reference = static_cast<float>(reference);
+}
+void infoTargetLuminance(void*, wp_image_description_info_v1*, uint32_t, uint32_t max) { g_reading.targetMax = static_cast<float>(max); }
+void infoMaxCll(void*, wp_image_description_info_v1*, uint32_t) {}
+void infoMaxFall(void*, wp_image_description_info_v1*, uint32_t) {}
+const wp_image_description_info_v1_listener kInfo = {infoDone, infoIcc, infoPrimaries, infoPrimariesNamed, infoTfPower, infoTfNamed,
+    infoLuminances, infoPrimaries, infoTargetLuminance, infoMaxCll, infoMaxFall};
+
+void readDescription(wp_image_description_v1* description) {
+    g_reading = Description{};
+    wp_image_description_info_v1_add_listener(wp_image_description_v1_get_information(description), &kInfo, nullptr);
+}
+void descriptionFailed(void*, wp_image_description_v1*, uint32_t, const char* message) {
+    logLine("the compositor gave no preferred colour for the stream window: %s", message != nullptr ? message : "");
+}
+void descriptionReady(void*, wp_image_description_v1* description, uint32_t) { readDescription(description); }
+void descriptionReady2(void*, wp_image_description_v1* description, uint32_t, uint32_t) { readDescription(description); }
+const wp_image_description_v1_listener kDescription = {descriptionFailed, descriptionReady, descriptionReady2};
+
+/** Asks for the window's preferred image description again (at the start, and whenever the compositor says it changed). */
+void askPreferred() {
+    if (g_plasma.preferred != nullptr) wp_image_description_v1_destroy(g_plasma.preferred);
+    g_plasma.preferred = wp_color_management_surface_feedback_v1_get_preferred(g_plasma.feedback);
+    wp_image_description_v1_add_listener(g_plasma.preferred, &kDescription, nullptr);
+}
+void preferredChanged(void*, wp_color_management_surface_feedback_v1*, uint32_t) { askPreferred(); }
+void preferredChanged2(void*, wp_color_management_surface_feedback_v1*, uint32_t, uint32_t) { askPreferred(); }
+const wp_color_management_surface_feedback_v1_listener kFeedback = {preferredChanged, preferredChanged2};
 } // namespace
 
 namespace DelosHdrSession {
@@ -61,12 +133,24 @@ void keepOutOfTaskbar(SDL_Window* window) {
     wl_surface* surface = info.info.wl.surface;
     if (display == nullptr || surface == nullptr) return;
     release();
+    g_plasma.display = display;
     g_plasma.queue = wl_display_create_queue(display);
     g_plasma.wrapper = static_cast<wl_display*>(wl_proxy_create_wrapper(display));
     wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(g_plasma.wrapper), g_plasma.queue);
     g_plasma.registry = wl_display_get_registry(g_plasma.wrapper);
     wl_registry_add_listener(g_plasma.registry, &kRegistry, nullptr);
     wl_display_roundtrip_queue(display, g_plasma.queue);
+    // The compositor's preferred colour for the window: its SDR white (reference) and how bright it shows (target max)
+    if (g_plasma.colourName != 0) {
+        g_plasma.colourManager = static_cast<wp_color_manager_v1*>(wl_registry_bind(g_plasma.registry, g_plasma.colourName,
+            &wp_color_manager_v1_interface, std::min<uint32_t>(g_plasma.colourVersion, 2)));
+        g_plasma.feedback = wp_color_manager_v1_get_surface_feedback(g_plasma.colourManager, surface);
+        wp_color_management_surface_feedback_v1_add_listener(g_plasma.feedback, &kFeedback, nullptr);
+        askPreferred();
+        // The description's ready, then its information
+        wl_display_roundtrip_queue(display, g_plasma.queue);
+        wl_display_roundtrip_queue(display, g_plasma.queue);
+    }
     // set_skip_taskbar came in version 2, set_skip_switcher in 5
     if (g_plasma.shellName == 0 || g_plasma.shellVersion < 2) {
         logLine("the compositor has no Plasma shell: the stream window may show in the task bar");
@@ -82,8 +166,15 @@ void keepOutOfTaskbar(SDL_Window* window) {
     logLine("the stream window stays out of the task bar%s (Plasma shell v%u)", version >= 5 ? " and the window switcher" : "", version);
 }
 
+void pump() {
+    if (g_plasma.queue != nullptr) wl_display_dispatch_queue_pending(g_plasma.display, g_plasma.queue);
+}
+
 void release() {
     if (g_plasma.surface != nullptr) org_kde_plasma_surface_destroy(g_plasma.surface);
+    if (g_plasma.preferred != nullptr) wp_image_description_v1_destroy(g_plasma.preferred);
+    if (g_plasma.feedback != nullptr) wp_color_management_surface_feedback_v1_destroy(g_plasma.feedback);
+    if (g_plasma.colourManager != nullptr) wp_color_manager_v1_destroy(g_plasma.colourManager);
     if (g_plasma.shell != nullptr) wl_proxy_destroy(reinterpret_cast<wl_proxy*>(g_plasma.shell));
     if (g_plasma.registry != nullptr) wl_registry_destroy(g_plasma.registry);
     if (g_plasma.wrapper != nullptr) wl_proxy_wrapper_destroy(g_plasma.wrapper);
