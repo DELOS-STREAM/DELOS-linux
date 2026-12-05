@@ -22,7 +22,13 @@
 - **Steam and Game Mode**: Links open in Steam's browser, and sharing the diagnostic log saves it to Downloads. Big Picture
   on a TV uses the TV look. The installer can add DELOS to Steam.
 - **Settings**: New "Open in full screen" row under Display (not shown when Steam keeps DELOS full screen). The Haptics row
-  and the PlayStation side are hidden, because DELOS for Linux has neither yet.
+  is hidden, because DELOS for Linux has no haptics of its own yet.
+- **PlayStation Remote Play**: swipe to the PlayStation side and play your PS5 or PS4 in DELOS's own window, with the same
+  loader, stream menu and statistics as a PC. Sign in to PlayStation Network in your browser, then copy the address of the page
+  you end on: DELOS picks it up from the clipboard. A DualSense keeps its light bar, adaptive triggers, touchpad and motion; on
+  USB its haptics play on its voice coils, otherwise they become rumble. On the Steam Deck, Select taps the touchpad and held is
+  Create, L4 is the PS button and R4 opens the stream menu. Gyro aiming, the microphone and rest mode from the menu work as on
+  Android.
 - **Fixes**: A controller's or mouse's battery no longer shows as the computer's battery. The file picker opens over the
   DELOS window. Game Mode gets a fix for keyboard and controller focus.
 - **Stream menu from the keyboard**: Ctrl+Alt+Shift+M opens the stream menu, so you can reach Disconnect and Quit without a
