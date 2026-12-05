@@ -3,6 +3,7 @@ package com.limelight.desktop.streaming
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
@@ -15,6 +16,8 @@ import androidx.compose.ui.unit.IntSize
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.BackdropBlur
+import com.limelight.shell.LocalBackdropBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import java.awt.EventQueue
@@ -119,7 +122,9 @@ internal class HdrOverlayScene(
     private fun build(drawable: IntSize): InterfaceScene {
         val density = if (displayWidth > 0) drawable.width / displayWidth.toFloat() else windowDensity.density
         return InterfaceScene(drawable, Density(density, windowDensity.fontScale), Dispatchers.Swing) {
-            CompositionLocalProvider(*locals) { StreamLayer(stream, hdr = true) }
+            // The video is the presenter's, under this transparent layer: it blurs the video under the Compact capsule
+            val capsule = remember { BackdropBlur(window::videoPill) }
+            CompositionLocalProvider(*locals, LocalBackdropBlur provides capsule) { StreamLayer(stream, hdr = true) }
         }.also { scene = it }
     }
 

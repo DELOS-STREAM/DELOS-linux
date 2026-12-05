@@ -170,9 +170,11 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
     run(kRevealMs);
     const uint64_t revealed = stat(DELOS_HDR_STAT_REVEALED);
     run(1000);
-    // The menu's blur behind it, while the interface's thread publishes picture after picture as an animation does and the frames keep
-    // coming: the presenter's thread draws them, and neither side ever waits on the other for good
-    const DelosHdrEffect blur{1.0f, 24.0f, 0.0f, {1.0f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.0f, 1};
+    // The menu's blur behind it, with the Compact capsule's blurred backdrop over it, while the interface's thread publishes picture
+    // after picture as an animation does and the frames keep coming: the presenter's thread draws them, and neither side ever waits
+    // on the other for good
+    const DelosHdrEffect blur{1.0f, 24.0f, 0.0f, {1.0f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.0f, {46.0f, 46.0f, 600.0f, 64.0f}, {32.0f, 32.0f},
+                              12.0f, 1.0f, 1};
     api->setEffect(&blur);
     const uint64_t picturesBefore = stat(DELOS_HDR_STAT_INTERFACE_PICTURES);
     std::atomic<bool> animating{true};

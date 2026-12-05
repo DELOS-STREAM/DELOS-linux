@@ -49,6 +49,16 @@ struct DelosHdrEffect {
     float arrivalWarp;
     float arrivalBlurSigma;
     float arrivalChromatic;
+    /**
+     * The Compact statistics capsule's backdrop (shell-desktop's CompactStatsGlass through LocalBackdropBlur): the video under the
+     * rounded rectangle [pill] (x, y, width, height, window pixels from the top left, corner radii [pillRadius]) blurred by a Gaussian
+     * of [pillSigma] window pixels and laid over the picture at [pillAlpha] under the interface, as the DELOS window's Skia backdrop
+     * filter blurs the video under the capsule. [pillAlpha] 0: none.
+     */
+    float pill[4];
+    float pillRadius[2];
+    float pillSigma;
+    float pillAlpha;
     /** Rises with every change: the window reports the last one it drew on a picture (DELOS_HDR_STAT_EFFECT_DRAWN). */
     uint64_t serial;
 };

@@ -133,8 +133,20 @@ full screen over the DELOS window, drawn by the HDR presenter
   brightness: gamma 2.2, 200/200 nits, headroom 1.00). Capping the stream's
   metadata at that range brought the menu to SDR white but made libplacebo
   tone-map the picture about a fifth less saturated, so the metadata stays the
-  stream's; the interface is then shown dimmer than SDR white there (KWin's
-  mapping, 184 against 244 of 255 in a screenshot), an open item.
+  stream's. KWin maps the PQ window's peak to the screen's brightest and
+  compresses below it, so the interface's white at 203 nits showed at 184 of
+  255 against SDR windows' 243. On such a desktop (an SDR preferred colour)
+  the interface's white is therefore 0.83 × the stream's peak × SDR white ÷
+  brightest, re-read each frame (`the interface's white on this EDR desktop:
+  … nits`); measured on the Deck it shows at 243–244, as in SDR, and the video
+  is unchanged. gamescope and real HDR outputs keep their own white.
+- **The Compact pill's backdrop.** The interface layer is transparent over the
+  presenter's video, so the pill's Skia backdrop filter would blur nothing.
+  shell-desktop's `LocalBackdropBlur` reports the pill's rounded rectangle,
+  blur and opacity instead (`DelosHdrEffect.pill*`), and the presenter draws
+  the video under it small, blurred (with the menu's blur, as one Gaussian),
+  cut to the rounded shape, as a layer under the interface, in the stream's
+  colour.
 - **Frames.** An HDR stream asks the PC for HEVC Main10 (or AV1 Main10 with AV1
   forced). The VA-API P010 frame goes to libplacebo as it is
   (`pl_map_avframe_ex`, its dma-buf), with the host's mastering and light-level

@@ -136,14 +136,18 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, 
     return api != nullptr && api->start(fps, scaleMode, revealMs) ? JNI_TRUE : JNI_FALSE;
 }
 
-/** [values]: zoom, blur sigma, arrival (0/1), the arrival's scale x and y, skew, warp, blur sigma and RGB split (DelosHdrEffect's order). */
+/**
+ * [values]: zoom, blur sigma, arrival (0/1), the arrival's scale x and y, skew, warp, blur sigma and RGB split, then the Compact
+ * capsule's backdrop: its x, y, width, height, corner radii x and y, blur sigma and opacity (DelosHdrEffect's order).
+ */
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv* env, jobject, jfloatArray values, jlong serial) {
     const DelosHdrApi* api = attached();
-    if (api == nullptr || values == nullptr || env->GetArrayLength(values) < 9) return;
-    jfloat v[9];
-    env->GetFloatArrayRegion(values, 0, 9, v);
-    const DelosHdrEffect effect{v[0], v[1], v[2], {v[3], v[4]}, v[5], v[6], v[7], v[8], static_cast<uint64_t>(serial)};
+    if (api == nullptr || values == nullptr || env->GetArrayLength(values) < 17) return;
+    jfloat v[17];
+    env->GetFloatArrayRegion(values, 0, 17, v);
+    const DelosHdrEffect effect{v[0], v[1], v[2], {v[3], v[4]}, v[5], v[6], v[7], v[8], {v[9], v[10], v[11], v[12]}, {v[13], v[14]},
+                               v[15], v[16], static_cast<uint64_t>(serial)};
     api->setEffect(&effect);
 }
 

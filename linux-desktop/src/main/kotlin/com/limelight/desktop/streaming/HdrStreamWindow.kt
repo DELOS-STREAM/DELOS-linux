@@ -161,6 +161,27 @@ internal class HdrStreamWindow(
         sendEffect()
     }
 
+    /**
+     * The Compact capsule's backdrop (shell-desktop's LocalBackdropBlur): the video under the rounded rectangle at [left], [top]
+     * ([width] × [height], corner radii [radiusX], [radiusY], window pixels) blurred by a Gaussian of [sigma] at [alpha]; [alpha] 0
+     * for none. UI thread.
+     */
+    fun videoPill(left: Float, top: Float, width: Float, height: Float, radiusX: Float, radiusY: Float, sigma: Float, alpha: Float) {
+        val on = alpha > 0f
+        val changed = pill(0, if (on) left else 0f) or pill(1, if (on) top else 0f) or pill(2, if (on) width else 0f) or
+            pill(3, if (on) height else 0f) or pill(4, if (on) radiusX else 0f) or pill(5, if (on) radiusY else 0f) or
+            pill(6, if (on) sigma else 0f) or pill(7, if (on) alpha else 0f)
+        if (changed) sendEffect()
+    }
+
+    /** Sets the capsule's [index]th value to [value]; whether it changed. */
+    private fun pill(index: Int, value: Float): Boolean {
+        val at = NativeHdrPresentation.EFFECT_PILL_X + index
+        if (effect[at] == value) return false
+        effect[at] = value
+        return true
+    }
+
     /** The arrival's pose over the picture (LaunchArrival's, the blur as a Gaussian's sigma), null for none; returns the change's serial. */
     private fun arrivalPose(pose: HdrArrival.Pose?): Long {
         effect[NativeHdrPresentation.EFFECT_ARRIVAL] = if (pose != null) 1f else 0f

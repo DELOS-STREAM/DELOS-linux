@@ -210,8 +210,9 @@ object NativeHdrPresentation {
     const val SAMPLE_WAIT_NANOS = 1
     const val SAMPLE_RENDER_NANOS = 2
     const val SAMPLE_FRAME_ID = 3
-    // DelosHdrEffect (its floats): the video's zoom and blur, then the launch's arrival (on or off, LaunchArrival's pose)
-    const val EFFECT_FLOATS = 9
+    // DelosHdrEffect (its floats): the video's zoom and blur, the launch's arrival (on or off, LaunchArrival's pose), then the Compact
+    // capsule's backdrop (its rounded rectangle, blur and opacity)
+    const val EFFECT_FLOATS = 17
     const val EFFECT_ZOOM = 0
     const val EFFECT_BLUR_SIGMA = 1
     const val EFFECT_ARRIVAL = 2
@@ -221,6 +222,14 @@ object NativeHdrPresentation {
     const val EFFECT_ARRIVAL_WARP = 6
     const val EFFECT_ARRIVAL_BLUR_SIGMA = 7
     const val EFFECT_ARRIVAL_CHROMATIC = 8
+    const val EFFECT_PILL_X = 9
+    const val EFFECT_PILL_Y = 10
+    const val EFFECT_PILL_WIDTH = 11
+    const val EFFECT_PILL_HEIGHT = 12
+    const val EFFECT_PILL_RADIUS_X = 13
+    const val EFFECT_PILL_RADIUS_Y = 14
+    const val EFFECT_PILL_SIGMA = 15
+    const val EFFECT_PILL_ALPHA = 16
     // DelosHdrAmbient, all floats: its fields' first index
     const val AMBIENT_FLOATS = 677
     const val AMBIENT_ENABLED = 0

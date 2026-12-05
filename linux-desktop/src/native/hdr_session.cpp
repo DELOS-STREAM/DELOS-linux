@@ -17,6 +17,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <atomic>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -55,6 +56,12 @@ struct Description {
     float targetMax = 0.0f;
 } g_reading;
 
+// The last description read in full, for preferredColour() on the presenter's thread
+std::atomic<bool> g_known{false};
+std::atomic<bool> g_sdr{false};
+std::atomic<float> g_reference{0.0f};
+std::atomic<float> g_targetMax{0.0f};
+
 void global(void*, wl_registry*, uint32_t name, const char* interface, uint32_t version) {
     if (std::strcmp(interface, org_kde_plasma_shell_interface.name) == 0) {
         g_plasma.shellName = name;
@@ -87,6 +94,10 @@ void infoDone(void*, wp_image_description_info_v1* info) {
     logLine("the compositor's preferred colour for the stream window: transfer=%s reference=%.0f nits targetMax=%.0f nits headroom=%.2f",
         transferName(g_reading.tf), g_reading.reference, g_reading.targetMax,
         g_reading.reference > 0.0f ? g_reading.targetMax / g_reading.reference : 0.0f);
+    g_sdr.store(g_reading.tf == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22 || g_reading.tf == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_SRGB);
+    g_reference.store(g_reading.reference);
+    g_targetMax.store(g_reading.targetMax);
+    g_known.store(true);
 }
 void infoIcc(void*, wp_image_description_info_v1*, int32_t fd, uint32_t) { close(fd); }
 void infoPrimaries(void*, wp_image_description_info_v1*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) {}
@@ -125,6 +136,10 @@ const wp_color_management_surface_feedback_v1_listener kFeedback = {preferredCha
 } // namespace
 
 namespace DelosHdrSession {
+PreferredColour preferredColour() {
+    return {g_known.load(), g_sdr.load(), g_reference.load(), g_targetMax.load()};
+}
+
 void keepOutOfTaskbar(SDL_Window* window) {
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);

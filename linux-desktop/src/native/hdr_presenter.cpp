@@ -410,7 +410,8 @@ bool isIdentity(const DelosHdrEffect& effect) {
     return !zoomed(effect) && effect.blurSigma < kMinBlurSigma;
 }
 
-constexpr DelosHdrEffect kIdentityEffect = {1.0f, 0.0f, 0.0f, {1.0f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.0f, 0};
+constexpr DelosHdrEffect kIdentityEffect = {1.0f, 0.0f, 0.0f, {1.0f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.0f, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f},
+                                            0.0f, 0.0f, 0};
 
 /**
  * The blur is drawn at a reduced size where its sigma is at most this many pixels (Skia's own large-sigma blur scales down the same
@@ -473,6 +474,27 @@ constexpr const char* kArrivalShader = R"(
     }
 )";
 
+/**
+ * The Compact capsule's backdrop ([DelosHdrEffect.pill]): [src] is the window's video blurred, at any size ([size] is the window's);
+ * this target covers the window pixels from [origin] on. Inside the rounded rectangle [rect] (x, y, width, height, corner radii
+ * [radii], window pixels) the blurred video at [alpha], premultiplied, edge anti-aliased over a pixel; outside it nothing.
+ */
+constexpr const char* kPillShader = R"(
+    vec2 p = gl_FragCoord.xy + origin;
+    vec3 c = texture(src, p / size).rgb;
+    vec2 halfSize = rect.zw * 0.5;
+    vec2 r = max(radii, vec2(0.001));
+    vec2 q = abs(p - (rect.xy + halfSize)) - (halfSize - r);
+    float outside = length(max(q, vec2(0.0)) / r);
+    float m = clamp(0.5 - (outside - 1.0) * min(r.x, r.y), 0.0, 1.0) * alpha;
+    color = vec4(c * m, m);
+)";
+
+/** Whether [effect] has the Compact capsule's backdrop to draw. */
+bool hasPill(const DelosHdrEffect& effect) {
+    return effect.pillAlpha > 0.0f && effect.pill[2] >= 1.0f && effect.pill[3] >= 1.0f;
+}
+
 /** Whether [effect] poses the picture for the launch's arrival. */
 bool arriving(const DelosHdrEffect& effect) {
     return effect.arrival > 0.5f;
@@ -482,9 +504,36 @@ bool arriving(const DelosHdrEffect& effect) {
  * The brightness the compositor shows SDR windows' white at, in the PQ the window presents: PL_COLOR_SDR_WHITE = 203 nits on a
  * desktop (BT.2408; KWin maps a PQ window's reference white, 203 nits, to its SDR brightness, where it shows SDR windows' white, so
  * the interface matches them whatever that setting is); in gamescope, which shows PQ as it is, the brightness it gives SDR windows
- * (DelosHdrSession::gamescopeSdrWhiteNits). Set when the window opens.
+ * (DelosHdrSession::gamescopeSdrWhiteNits). Set when the window opens; on a desktop showing EDR, [refreshInterfaceWhite].
  */
 std::atomic<float> g_sdrWhiteNits{PL_COLOR_SDR_WHITE};
+
+/**
+ * Measured on the Steam Deck OLED's KDE desktop (KWin 6.7, which shows its panel as EDR only, SteamOS#2353): KWin maps a PQ window's
+ * peak (its HDR metadata) to the brightest the screen shows and compresses everything below, so the interface's white at BT.2408's
+ * 203 nits showed at 184/255 against SDR windows' 243. White at this share of the stream's peak, scaled by the screen's SDR white
+ * over its brightest, shows at 243 (a 1000-nit stream: 400 nits → 213, 700 → 237, 1000 → 251). The video itself keeps KWin's
+ * own mapping, which looked richer than any other.
+ */
+constexpr float kEdrInterfaceWhiteShare = 0.83f;
+
+/** Whether the interface's white follows a desktop's EDR ([refreshInterfaceWhite]): not in gamescope, which shows PQ as it is. */
+std::atomic<bool> g_edrInterfaceWhite{false};
+
+/**
+ * On a desktop whose preferred colour for the window is SDR (EDR), the interface's white for a stream of [streamPeak] nits, so the
+ * menu, the toasts and the statistics are exactly as bright as SDR windows; elsewhere nothing changes. Presenter thread, per frame:
+ * the brightness slider changes the preferred colour mid-stream.
+ */
+void refreshInterfaceWhite(float streamPeak) {
+    if (!g_edrInterfaceWhite.load(std::memory_order_relaxed) || streamPeak <= 0.0f) return;
+    const DelosHdrSession::PreferredColour preferred = DelosHdrSession::preferredColour();
+    if (!preferred.known || !preferred.sdr || preferred.reference <= 0.0f || preferred.targetMax <= 0.0f) return;
+    const float white = std::max(PL_COLOR_SDR_WHITE, kEdrInterfaceWhiteShare * streamPeak * preferred.reference / preferred.targetMax);
+    if (std::fabs(g_sdrWhiteNits.exchange(white, std::memory_order_relaxed) - white) > 0.5f)
+        logLine("the interface's white on this EDR desktop: %.0f nits (stream peak %.0f, SDR white %.0f, brightest %.0f)", white,
+            streamPeak, preferred.reference, preferred.targetMax);
+}
 
 /**
  * The colour the interface is drawn in: BT.709 with the gamma 2.2 desktops show SDR windows with (KWin blends and shows sRGB content
@@ -626,7 +675,7 @@ public:
         // A Glow copy on its way back writes into this object: it lands first
         pl_gpu_finish(gpu);
         for (pl_tex* texture : {&mid, &blurred, &posed, &arrivalSource, &arrivalSpare, &ambientCopy, &ambientRead, &ambientField,
-                                &ambientSpare, &ambientBlurred, &ambientLayer})
+                                &ambientSpare, &ambientBlurred, &ambientLayer, &pillMid, &pillSpare, &pillTex})
             pl_tex_destroy(gpu, texture);
         for (pl_tex& texture : frameTextures) pl_tex_destroy(gpu, &texture);
         if (dispatch != nullptr) pl_dispatch_destroy(&dispatch);
@@ -640,14 +689,15 @@ public:
 
     /**
      * Draws [image] (null: none yet, black) into [output] with the scale mode, [effect], Ambient mode's fill in the bars ([ambient];
-     * a new copy of the picture when [copyNow], Glow's read back into [read]) and the interface ([interface], premultiplied, null:
-     * none) over all of it. [image]'s crop is changed to the part shown.
+     * a new copy of the picture when [copyNow], Glow's read back into [read]), the Compact capsule's blurred backdrop ([makePill])
+     * and the interface ([interface], premultiplied, null: none) over all of it. [image]'s crop is changed to the part shown.
      */
     bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode, const DelosHdrAmbient& ambient,
                  bool copyNow, AmbientRead& read, pl_tex interface) {
         pl_overlay_part part{};
         pl_overlay_part ambientParts[2]{};
-        pl_overlay layers[2]{};
+        pl_overlay_part pillPart{};
+        pl_overlay layers[3]{};
         int layerCount = 0;
         pl_frame target = output;
         const float width = static_cast<float>(output.planes[0].texture->params.w);
@@ -671,6 +721,10 @@ public:
             }
             if (parts > 0) layers[layerCount++] = sdrLayer(ambientLayer, ambientParts, parts);
         }
+        // The capsule's backdrop lies over the video and the fill, under the interface (the capsule's plate is in the interface)
+        if (image != nullptr && hasPill(effect) && !arriving(effect) && placed &&
+            makePill(*image, target, effect, scaleMode, width, height, pillPart))
+            layers[layerCount++] = videoLayer(pillTex, &pillPart, 1, target.color);
         if (interface != nullptr) {
             part.src = {0, 0, static_cast<float>(interface->params.w), static_cast<float>(interface->params.h)};
             part.dst = {0, 0, width, height};
@@ -734,6 +788,10 @@ private:
     pl_tex mid = nullptr;
     pl_tex blurred = nullptr;
     pl_tex posed = nullptr;
+    // The Compact capsule's backdrop: the window's video small, the blur's other direction, and the rounded layer
+    pl_tex pillMid = nullptr;
+    pl_tex pillSpare = nullptr;
+    pl_tex pillTex = nullptr;
     // The launch's arrival: the picture at its own size and the blur's other direction
     pl_tex arrivalSource = nullptr;
     pl_tex arrivalSpare = nullptr;
@@ -813,6 +871,58 @@ private:
         layer.parts = parts;
         layer.num_parts = count;
         return layer;
+    }
+
+    /** An overlay of [texture] already in the target's colour [colour], premultiplied: the capsule's blurred video. */
+    static pl_overlay videoLayer(pl_tex texture, const pl_overlay_part* parts, int count, const pl_color_space& colour) {
+        pl_overlay layer = sdrLayer(texture, parts, count);
+        layer.color = colour;
+        return layer;
+    }
+
+    /**
+     * The Compact capsule's backdrop in [pillTex] and its place in [part]: the window's video ([image] placed by [scaleMode], black
+     * bars) drawn small, blurred by the capsule's Gaussian ([DelosHdrEffect.pillSigma]; over the menu's blur when it is open, the
+     * two as one Gaussian: their variances add) as the menu's blur is, then cut to the capsule's rounded rectangle at its opacity
+     * ([kPillShader]). In the target's colour, so the backdrop stays HDR. False when there is nothing to draw.
+     */
+    bool makePill(const pl_frame& image, const pl_frame& target, const DelosHdrEffect& effect, int scaleMode, float width, float height,
+                  pl_overlay_part& part) {
+        const float menu = effect.blurSigma >= kMinBlurSigma ? effect.blurSigma : 0.0f;
+        const float sigma = std::sqrt(effect.pillSigma * effect.pillSigma + menu * menu);
+        if (sigma < kMinBlurSigma) return false;
+        const float scale = std::max(1.0f, sigma / kBlurSigmaAtScale);
+        const int smallWidth = std::max(1, static_cast<int>(std::lround(width / scale)));
+        const int smallHeight = std::max(1, static_cast<int>(std::lround(height / scale)));
+        const int x0 = std::max(0, static_cast<int>(std::floor(effect.pill[0])));
+        const int y0 = std::max(0, static_cast<int>(std::floor(effect.pill[1])));
+        const int x1 = std::min(static_cast<int>(width), static_cast<int>(std::ceil(effect.pill[0] + effect.pill[2])));
+        const int y1 = std::min(static_cast<int>(height), static_cast<int>(std::ceil(effect.pill[1] + effect.pill[3])));
+        if (x1 <= x0 || y1 <= y0) return false;
+        if (!texture(pillMid, smallWidth, smallHeight) || !texture(pillTex, x1 - x0, y1 - y0)) return false;
+        pl_frame video = image;
+        pl_rect2df area = target.crop;
+        place(video.crop, area, scaleMode);
+        pl_frame small = textureFrame(pillMid, target.color);
+        small.crop = {area.x0 / scale, area.y0 / scale, area.x1 / scale, area.y1 / scale};
+        if (!pl_render_image(renderer, &video, &small, &videoParams)) return false;
+        if (!blur(pillMid, pillSpare, smallWidth, smallHeight, sigma / scale, "DELOS capsule blur")) return false;
+        const float size[2] = {width, height};
+        const float origin[2] = {static_cast<float>(x0), static_cast<float>(y0)};
+        const float rect[4] = {effect.pill[0], effect.pill[1], effect.pill[2], effect.pill[3]};
+        const float radii[2] = {effect.pillRadius[0], effect.pillRadius[1]};
+        const pl_shader_var variables[] = {
+            {pl_var_vec2("size"), size, true},
+            {pl_var_vec2("origin"), origin, true},
+            {pl_var_vec4("rect"), rect, true},
+            {pl_var_vec2("radii"), radii, true},
+            {pl_var_float("alpha"), &effect.pillAlpha, true},
+        };
+        if (!runShader("DELOS capsule", nullptr, kPillShader, pillMid, pillTex, variables, static_cast<int>(std::size(variables))))
+            return false;
+        part.src = {0, 0, static_cast<float>(x1 - x0), static_cast<float>(y1 - y0)};
+        part.dst = {static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1), static_cast<float>(y1)};
+        return true;
     }
 
     /** Runs [body] over the whole of [target], with [source] as `src` (none when null) and [variables]. */
@@ -1237,6 +1347,8 @@ private:
         pl_frame into = output(job.shape);
         // The swapchain follows the stream's colour (hintColour): its HDR metadata reaches the target
         if (image.color.transfer == into.color.transfer) into.color.hdr = image.color.hdr;
+        // The interface's white as the stream will draw it, so its passes are the ones compiled here
+        if (image.color.transfer == PL_COLOR_TRC_PQ) refreshInterfaceWhite(image.color.hdr.max_luma);
         const pl_rect2df crop = image.crop;
         AmbientRead read;
         const auto draw = [&](const DelosHdrEffect& effect, const DelosHdrAmbient& ambient) {
@@ -1265,6 +1377,18 @@ private:
             effect.blurSigma = sigma;
             ok = draw(effect, DelosHdrAmbient{}) && ok;
         }
+        // The Compact capsule's backdrop, alone and over the menu's blur
+        DelosHdrEffect pill = kIdentityEffect;
+        pill.pill[0] = 46.0f;
+        pill.pill[1] = 46.0f;
+        pill.pill[2] = 600.0f;
+        pill.pill[3] = 64.0f;
+        pill.pillRadius[0] = pill.pillRadius[1] = 32.0f;
+        pill.pillSigma = 12.0f;
+        pill.pillAlpha = 1.0f;
+        if (!stopRequested()) ok = draw(pill, DelosHdrAmbient{}) && ok;
+        pill.blurSigma = 16.0f;
+        if (!stopRequested()) ok = draw(pill, DelosHdrAmbient{}) && ok;
         if (job.ambient.enabled > 0.5f && !stopRequested()) ok = draw(kIdentityEffect, job.ambient) && ok;
         {
             std::lock_guard<std::mutex> lock(gpuMutex);
@@ -2188,7 +2312,10 @@ private:
             pl_frame image{};
             const bool mapped = videoWarm && current != nullptr && mapFrame(gpu, current, compositor.frameTextures, image);
             if (videoWarm && current != nullptr && !mapped) logLine("a decoded frame could not be mapped (pl_map_avframe_ex)");
-            if (mapped) hintColour(swapchain, image.color, lastColour, current);
+            if (mapped) {
+                hintColour(swapchain, image.color, lastColour, current);
+                if (image.color.transfer == PL_COLOR_TRC_PQ) refreshInterfaceWhite(image.color.hdr.max_luma);
+            }
             const uint64_t acquireStarted = nowNanos();
             pl_swapchain_frame swapchainFrame{};
             if (!pl_swapchain_start_frame(swapchain, &swapchainFrame)) {
@@ -2478,6 +2605,8 @@ bool openWindow(int width, int height, const int32_t display[4], char* report, i
     const float gamescopeWhite = inGamescope() ? DelosHdrSession::gamescopeSdrWhiteNits() : 0.0f;
     g_sdrWhiteNits.store(gamescopeWhite > 0.0f ? gamescopeWhite : PL_COLOR_SDR_WHITE, std::memory_order_relaxed);
     if (inGamescope()) logLine("gamescope's SDR white: %.0f nits%s", g_sdrWhiteNits.load(), gamescopeWhite > 0.0f ? "" : " (not known: BT.2408's)");
+    // A desktop: the interface's white follows its EDR (refreshInterfaceWhite)
+    g_edrInterfaceWhite.store(!inGamescope(), std::memory_order_relaxed);
     SDL_DisplayMode mode{};
     state.refreshMilliHz.store(SDL_GetDesktopDisplayMode(index, &mode) == 0 ? std::max(mode.refresh_rate, 0) * 1000 : 0);
     presenter.input.open();
