@@ -161,6 +161,9 @@ class StreamMenu(private val game: StreamSession) {
                 Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
             }
         }
+        // The statistics overlay lies over the menu's overlay and the menu blurs only the video: it stays in front of the blur, sharp
+        // (StreamStatsPanel)
+        game.statsPanel?.menuOpening()
         feedback.play(Cue.OPEN)
     }
 
@@ -169,6 +172,7 @@ class StreamMenu(private val game: StreamSession) {
         remove = null
         close()
         game.videoBlur = 0f
+        game.statsPanel?.menuClosed()
         analogNavigation.reset()
         menuReady = false
         isOpen = false
@@ -309,6 +313,7 @@ class StreamMenu(private val game: StreamSession) {
         override val overlayOn get() = prefs.enablePerfOverlay
         override val overlayCompact get() = prefs.enablePerfOverlayLite
         override fun toggleOverlay() { game.toggleHUD() }
+        override val statsInMenu get() = if (menu && isOpen) game.statsPanel?.menuBox() else null
         // A desktop has no system on-screen keyboard: Steam's when Steam started DELOS, else the Delos keyboard (StreamSession.systemKeyboard)
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }
         override val systemKeyboard get() = game.systemKeyboard

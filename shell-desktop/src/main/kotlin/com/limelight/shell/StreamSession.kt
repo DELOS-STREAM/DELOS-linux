@@ -89,6 +89,9 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Shows or hides the statistics (the menu's Overlay tile; the panel follows [PreferenceConfiguration.enablePerfOverlay]). */
     abstract fun toggleHUD()
 
+    /** The statistics panel, which stays in front of the menu's blur while the menu is open; null without one (DelosStreamActivity.getStatsPanel). */
+    open val statsPanel: StreamStatsPanel? get() = null
+
     /** Opens or closes the platform's own keyboard (the menu's More row, [systemKeyboard]; Android's toggleKeyboard opens its system one). */
     abstract fun toggleKeyboard()
 

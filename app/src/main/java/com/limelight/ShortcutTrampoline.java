@@ -166,6 +166,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                 // Launch game if provided app ID, otherwise launch app view
                 if (app != null) {
                     if (details.runningGameId == 0 || details.runningGameId == app.getAppId() || Objects.equals(details.runningGameUUID, app.getAppUUID())) {
+                        fillMissingAppTitle(details);
                         intentStack.add(GameLauncher.startIntent(ShortcutTrampoline.this, managerBinder, details, app).getIntent());
 
                         // Close this activity; the stream's loader goes on from the launch scene
@@ -195,6 +196,22 @@ public class ShortcutTrampoline extends AppCompatActivity {
             // Nothing more is needed from the service
             releaseService();
         });
+    }
+
+    /** A link can identify an app without naming it. Use the paired PC's cached list without another network request. */
+    private void fillMissingAppTitle(ComputerDetails details) {
+        if (AppLaunchTitle.known(app.getAppName()) != null || details.rawAppList == null) return;
+        try {
+            for (NvApp entry : NvHTTP.getAppListByReader(new StringReader(details.rawAppList))) {
+                if (AppLaunchTitle.matches(app.getAppUUID(), app.getAppId(), entry.getAppUUID(), entry.getAppId())
+                        && AppLaunchTitle.known(entry.getAppName()) != null) {
+                    app.setAppName(entry.getAppName());
+                    return;
+                }
+            }
+        } catch (IOException | XmlPullParserException e) {
+            Log.w(TAG, "Unreadable app list of the PC", e);
+        }
     }
 
     /** Unbinds from the computer manager service (once). Main thread. */

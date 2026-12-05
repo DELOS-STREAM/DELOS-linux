@@ -11,6 +11,7 @@
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4 不支持 HDR · 改用 4:2:0</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PC 未退出 %1$s</string>
+    <string name="stream_quit_success_generic">已成功退出应用</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">鼠标模拟已开启</string>
     <string name="stream_mouse_emulation_off">鼠标模拟已关闭</string>

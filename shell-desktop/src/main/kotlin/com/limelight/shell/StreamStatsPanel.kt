@@ -4,9 +4,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -14,26 +20,110 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.Handler
 import com.limelight.shell.platform.Looper
+import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.ui.DelosColors
+import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
+import com.limelight.shell.ui.delosColors
 
 /**
- * DELOS for Linux's statistics panel ([StreamStatsContent]) over the stream, as an overlay of its [StreamSession] (Android:
- * StreamStatsPanel.android.kt, in the stream's performance overlay container): the same panel, corner and compact line, on the stage
- * the stream menu plans for the window.
+ * The desktop's statistics panel ([StreamStatsContent]) over the stream, as an overlay of its [StreamSession] (Android:
+ * StreamStatsPanel.android.kt, in the stream's performance overlay container): the same panel, corner and Compact capsule, on the
+ * stage the stream menu plans for the window, with Android's rules for when it shows ([wanted]) and how it rolls up while the menu
+ * is open. The stream menu is an overlay of the same window under this one ([StreamSession.Z_MENU] < [StreamSession.Z_STATS]) and
+ * blurs only the video, so the panel stays sharp in front of the menu's blur without Android's second view and hand-over: nothing
+ * can blink. The animations run on this overlay's frame clock (Android: the stream view's), one [StatsPresence] and [StatsRoll].
  */
 class StreamStatsPanel internal constructor(
     private val position: StatsPosition,
     compact: Boolean,
-    colors: com.limelight.shell.ui.DelosColors = com.limelight.shell.ui.delosColors(com.limelight.shell.settings.Appearance(), null),
+    private val colors: DelosColors = delosColors(Appearance(), null),
+    initiallyEnabled: Boolean = true,
+    private val appearance: Appearance = Appearance(),
+    /** Whether the stream is on screen already (the debug previews); the stream's panel waits for [onStreamArrived]. */
+    arrivedAtStart: Boolean = true,
 ) {
-    private val content = StreamStatsContent(position, compact, colors)
+    private val content = StreamStatsContent(position, compact, colors, hidden = !arrivedAtStart)
     private val main = Handler(Looper.getMainLooper())
+    private val enabled = mutableStateOf(initiallyEnabled)
+    private val menuOpen = mutableStateOf(false)
+    private val arrived = mutableStateOf(arrivedAtStart)
 
-    /** Whether the panel shows (Android hides its container): the host follows the overlay setting and the menu's Overlay tile. */
-    var visible by mutableStateOf(true)
+    /** The stage of the window the panel was last composed on ([onStage]); null before its first composition. */
+    private var plan by mutableStateOf<StagePlan?>(null)
+
+    /** The window's stage as the panel is laid out on it (its composition, and the tests). */
+    internal fun onStage(plan: StagePlan) {
+        this.plan = plan
+    }
+
+    /** Whether Full's body is wanted (the menu is closed): [Hosted] rolls it there (StreamStatsPanel.android.kt roll). */
+    private var rollShown by mutableStateOf(true)
+
+    /** Counts Compact's entrances to replay (Full became Compact while shown); [Hosted] plays each once. */
+    private var replays by mutableIntStateOf(0)
+    private var playedReplays = 0
+
+    /**
+     * The panel shows once the stream has arrived, while the overlay is on and, with the menu open, where it stays over the menu
+     * (owner, 2026-12-05); it appears and goes with its animation (StatsPresence). StreamStatsPanel.android.kt:96.
+     */
+    private fun wanted(): Boolean = enabled.value && arrived.value && (!menuOpen.value || staysInMenu())
+
+    fun setEnabled(visible: Boolean) {
+        enabled.value = visible
+    }
+
+    /** The stream's picture is on screen: the launch arrival has handed over to the video (StreamLoader). The overlay fades in. */
+    fun onStreamArrived() {
+        arrived.value = true
+    }
+
+    /** Full in the top-left corner stays over the open menu, rolled up to its header (owner, 2026-12-05). */
+    private val fullStaysInMenu: Boolean get() = position.top && position.start
+
+    private fun stageFor(plan: StagePlan) =
+        StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
+
+    /** Compact at the top edge stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
+    private fun compactStaysInMenu(): Boolean {
+        val plan = plan ?: return false
+        return compactStatsClearOfMenu(position.top, 0f, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
+    }
+
+    /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
+    private fun staysInMenu(): Boolean = if (content.compactState.value) compactStaysInMenu() else fullStaysInMenu
+
+    /**
+     * Where the statistics that stay over the open menu lie, stage pixels; null while none do. The menu's Screenshot button keeps clear
+     * of them. Reads the overlay's state: call it while composing.
+     */
+    internal fun menuBox(): StageBox? {
+        if (!enabled.value || content.stats.value == null) return null
+        val plan = plan ?: return null
+        return if (staysInMenu()) statsMenuBox(content.compactState.value, StageInsets(), plan.stageWidth, appearance.uiScale / 100f) else null
+    }
+
+    /**
+     * The stream menu opens: what stays over it (Full in the top-left corner, Compact at the top edge where it touches no part of the
+     * menu) stays, Full rolling up to its header once the menu's first frame is drawn; everything else goes (owner, 2026-12-05).
+     */
+    fun menuOpening() {
+        menuOpen.value = true
+        rollShown = false
+    }
+
+    /** The stream menu is gone: the panel unrolls and what went comes back. */
+    fun menuClosed() {
+        menuOpen.value = false
+        rollShown = true
+    }
 
     /** Called from the decoder's thread. */
     fun update(next: StreamStats) {
@@ -45,41 +135,65 @@ class StreamStatsPanel internal constructor(
         content.stats.value = next
     }
 
-    /** Switches between the full panel and the compact line (the stream menu's Overlay). */
+    /** Switches between the full panel and the compact line (the stream menu's Overlay); Compact makes its entrance. */
     fun setCompact(compact: Boolean) {
+        val became = compact && !content.compactState.value
         content.setCompact(compact)
+        if (became && content.presence.shown) replays++
     }
 
+    /** The panel over the stream, on the window's stage. */
     @Composable
-    internal fun Content() {
-        if (!visible) return
-        val top = position.top
-        Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopStart else Alignment.BottomStart) { content.Content() }
+    private fun Hosted() {
+        // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
+        // size and place relative to the menu on every window shape
+        val window = LocalWindowInfo.current.containerSize
+        val density = LocalDensity.current.density
+        val current = StagePlanner.plan(window.width / density, window.height / density)
+        SideEffect { onStage(current) }
+        CompositionLocalProvider(
+            LocalStage provides stageFor(current),
+            LocalReducedMotion provides appearance.reducedMotion,
+            LocalDelosColors provides colors,
+        ) {
+            val show = wanted()
+            val replay = replays
+            LaunchedEffect(show, replay) {
+                val again = replay != playedReplays
+                playedReplays = replay
+                content.presence.to(show, appearance.reducedMotion, again && show)
+            }
+            val unroll = rollShown
+            LaunchedEffect(unroll) {
+                // The menu's first frame (its whole composition) is done on the next one: the roll-up starts there
+                if (!unroll) withFrameNanos { }
+                content.roll.to(unroll, appearance.reducedMotion)
+            }
+            // Composed while it shows and while it goes (StatsPresence)
+            val visible by remember { derivedStateOf { content.presence.visible } }
+            if (!visible) return@CompositionLocalProvider
+            Box(Modifier.fillMaxSize(), contentAlignment = if (position.top) Alignment.TopStart else Alignment.BottomStart) {
+                if (content.compactState.value && content.stats.value != null) {
+                    CompactStatsGlass(position.top, { content.presence.pill.value }) { content.Content() }
+                } else {
+                    content.Content()
+                }
+            }
+        }
     }
 
     companion object {
-        /** The panel over [activity]'s stream, until the stream ends. */
+        /** The panel over [activity]'s stream, until the stream ends; it appears once the stream has arrived ([onStreamArrived]). */
         @JvmStatic
-        fun attach(activity: StreamSession, compact: Boolean): StreamStatsPanel {
+        fun attach(activity: StreamSession, compact: Boolean, enabled: Boolean): StreamStatsPanel {
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
             val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationColors()
-                else com.limelight.shell.ui.delosColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
-            val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)), compact, colors)
-            activity.addOverlay(StreamSession.Z_STATS) {
-                // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
-                // size and place relative to the menu on every window shape
-                val window = LocalWindowInfo.current.containerSize
-                val density = LocalDensity.current.density
-                val plan = StagePlanner.plan(window.width / density, window.height / density)
-                CompositionLocalProvider(
-                    LocalStage provides StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape),
-                    com.limelight.shell.ui.LocalReducedMotion provides appearance.reducedMotion,
-                ) {
-                    panel.Content()
-                }
-            }
+                else delosColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
+            val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
+                compact, colors, enabled, appearance, arrivedAtStart = false)
+            activity.addOverlay(StreamSession.Z_STATS) { panel.Hosted() }
             return panel
         }
     }

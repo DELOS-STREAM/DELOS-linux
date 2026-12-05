@@ -11,6 +11,7 @@
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4는 HDR과 함께 제공되지 않아요 · 4:2:0 사용</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PC가 %1$s을(를) 종료하지 않았어요</string>
+    <string name="stream_quit_success_generic">앱을 종료했어요</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">마우스 에뮬레이션 켜짐</string>
     <string name="stream_mouse_emulation_off">마우스 에뮬레이션 꺼짐</string>

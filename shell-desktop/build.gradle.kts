@@ -47,7 +47,6 @@ val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
 val syncAndroidResources = tasks.register<Sync>("syncAndroidResources") {
     into(layout.buildDirectory.dir("generated/android-resources/delos"))
     from("../app/src/main/res/raw") { include("*.wav"); into("raw") }
-    from("../app/src/main/res/font") { include("jetbrains_mono.ttf"); into("fonts") }
     from("../app/src/main/res/xml") { include("preferences.xml"); into("xml") }
     from("../app/src/main/assets") { into("assets") }
 }

@@ -1782,7 +1782,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                         // ("Another stream operation is still running", cancel = 0), so it is repeated until it is accepted.
                         // The toasts use the application context: this activity is already gone.
                         final android.content.Context app = getApplicationContext();
-                        final String quitName = launch.appName;
+                        final String quitName = AppLaunchTitle.known(launch.appName);
                         String failure = null;
                         boolean quit = false;
                         for (int attempt = 0; attempt < 12 && !quit; attempt++) {
@@ -1796,8 +1796,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                         }
                         final ToastKind messageKind = quit ? ToastKind.SUCCESS : ToastKind.ERROR;
                         final String message = quit
-                                ? app.getResources().getString(R.string.applist_quit_success) + " " + quitName
-                                : (failure != null && !failure.isEmpty() ? failure : app.getResources().getString(R.string.stream_quit_failed, quitName));
+                                ? AppLaunchTitle.quitSuccess(quitName, app.getString(R.string.applist_quit_success),
+                                        app.getString(R.string.stream_quit_success_generic))
+                                : (failure != null && !failure.isEmpty() ? failure
+                                        : quitName == null ? app.getString(R.string.applist_quit_fail)
+                                        : app.getString(R.string.stream_quit_failed, quitName));
                         new Handler(Looper.getMainLooper()).post(() -> DelosToast.show(app, message, DelosToast.LONG, messageKind));
                     }
                 }

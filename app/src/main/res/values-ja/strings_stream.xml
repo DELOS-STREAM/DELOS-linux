@@ -11,6 +11,7 @@
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4はHDRでは使用できません · 4:2:0を使用します</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PCは%1$sを終了しませんでした</string>
+    <string name="stream_quit_success_generic">アプリを終了しました</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">マウスエミュレーション：オン</string>
     <string name="stream_mouse_emulation_off">マウスエミュレーション：オフ</string>

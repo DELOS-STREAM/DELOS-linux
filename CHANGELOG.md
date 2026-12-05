@@ -29,6 +29,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Quit confirmation:** Links that open a game without its title now show the name from the PC when available, or a generic confirmation.
 - **Screenshots in HDR streams**: Taking a screenshot no longer fails in an HDR stream with sharpening or the upscaler on, such as a PS5 stream.
 - **Switching the upscaler or frame generation**: Turning them on or off in the stream menu no longer makes the picture go black, or an HDR picture flash brighter, for a moment; the game stays on screen and the change shows at once.
 - **Video resolution on 16:10 screens**: On a Steam Deck or a 16:10 tablet the resolution no longer shows "360p (unavailable)" at first; it starts at the screen's own HD size (1280 × 800).
