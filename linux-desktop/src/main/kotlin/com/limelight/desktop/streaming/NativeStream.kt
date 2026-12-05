@@ -21,6 +21,11 @@ import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.desktop.protocol.SelectedApplication
 import com.limelight.diag.DiagLog
 import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.nvstream.NvConnectionListener
+import com.limelight.desktop.nativeapi.NativePsMedia
+import com.limelight.ps.PsConnection
+import com.limelight.ps.PsPrefs
+import com.limelight.shell.describePlayStationStreamFailure
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.DelosToastOverlay
 import com.limelight.shell.ResultText
@@ -70,7 +75,13 @@ internal class NativeStream(
     private val host: StreamWindowHost? = null,
     private val onEnded: (NativeStream) -> Unit,
 ) : StreamSession(app, intent), NativeConnectionListener {
-    override val prefConfig: PreferenceConfiguration by lazy { PreferenceConfiguration.readPreferences(this) }
+    /** The console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream (DelosStreamActivity.psConsoleId). */
+    private val psConsoleId: String? = intent.getStringExtra(PsConnection.EXTRA_CONSOLE)
+
+    // A console stream reads the PlayStation settings (DelosStreamActivity), a PC stream the profile with this game's own values
+    override val prefConfig: PreferenceConfiguration by lazy {
+        if (psConsoleId != null) PreferenceConfiguration.readPreferences(this, PsPrefs.prefs(this)) else PreferenceConfiguration.readPreferences(this)
+    }
 
     /** The decoder's frames; the window draws them ([StreamVideo]). */
     val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION)
@@ -117,6 +128,17 @@ internal class NativeStream(
     /** The connection while it runs, for the input paths. */
     val liveConnection: NativeMoonlightConnection? get() = if (connectedFlag && !finishing) connection else null
 
+    /** The stream runs and is not being left: its input reaches the PC or the console. */
+    val streaming: Boolean get() = connectedFlag && !finishing
+
+    /** The console stream, once it started ([connectPlayStation]); null for a PC stream. */
+    @Volatile private var console: PsConnection? = null
+    override val playStation: PsConnection? get() = console
+
+    /** How the picture fills the window; a console stream's menu changes it live ([setPlayStationVideoScaleMode]). UI thread state. */
+    var scaleMode by mutableStateOf(prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT)
+        private set
+
     /** Shows the stream's interface and starts the stream (DelosStreamActivity.onCreate). UI thread. */
     fun start() {
         DelosToastOverlay.attach(this)
@@ -139,6 +161,7 @@ internal class NativeStream(
             DiagLog.i("Stream", "Waiting for the previous stream to stop") // l10n-ignore
             if (!StreamStops.awaitIdle { !finishing }) return
         }
+        psConsoleId?.let { connectPlayStation(it); return }
         try {
             val target = StreamTarget.from(intent)
             // HDR as DelosStreamActivity decides it: the display (here the presenter's window surface) shows HDR10 and the decoder
@@ -193,6 +216,87 @@ internal class NativeStream(
     }
 
     /**
+     * A PlayStation stream (DelosStreamActivity with PsConnection): the console decides the stream from the PlayStation settings, the
+     * rest is the same. HDR only when this display and decoder can show it (the HDR stream window opens, hidden until the launch
+     * tunnel has opened, as for a PC); otherwise the console sends SDR HEVC, or H.264 where HEVC cannot be decoded. The shared
+     * PsConnection wakes the console, opens the session and hands its frames, sound and feedback to the engine ([PsVideoDecoder],
+     * [PsAudioOutput]) and to [psListener]. Stream thread.
+     */
+    private fun connectPlayStation(consoleId: String) {
+        try {
+            val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
+            val offered = prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && probed.main10Hevc
+            val hdr = if (probed.streamable && offered) openHdrWindow(probed) else probed
+            val hdrStream = hdrWindow != null
+            prefConfig.enableHdr = hdrStream
+            if (prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && !NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_H265)) {
+                prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264
+            }
+            startWarnings(prefConfig, av1Decodable = false, hdr = hdr).forEach { warning ->
+                runOnUiThread { DelosToast.show(this, getString(warning), DelosToast.LONG, ToastKind.WARNING) }
+            }
+            val started = PsConnection(applicationContext, consoleId, prefConfig)
+            synchronized(lock) {
+                if (finishing) return
+                console = started
+            }
+            DiagLog.i("Stream", "Starting a PlayStation stream, engine: native (DELOS window)" + if (hdrStream) ", HDR" else "") // l10n-ignore
+            val presentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION
+            started.start(PsAudioOutput(), PsVideoDecoder(this, renderer) { presentation }, psListener)
+        } catch (failure: Exception) {
+            DiagLog.e("Stream", "The PlayStation stream did not start", failure) // l10n-ignore
+            runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
+        }
+    }
+
+    /** The console's name, as the shell's launch named the stream (DelosStreamActivity's launch.pcName). */
+    private val consoleName: String get() = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: "PlayStation" // l10n-ignore
+
+    /** PsConnection's listener (DelosStreamActivity's NvConnectionListener for a console stream). PsConnection's threads. */
+    private val psListener = object : NvConnectionListener {
+        override fun stageStarting(stage: String) {
+            DiagLog.i("Stream", "Connection stage: $stage") // l10n-ignore
+            runOnUiThread { loader?.setMessage(getString(R.string.conn_starting) + " " + stage) }
+        }
+
+        override fun stageComplete(stage: String) = Unit
+
+        override fun stageFailed(stage: String, portFlags: Int, errorCode: Int): Boolean {
+            DiagLog.e("Stream", "$stage failed: $errorCode") // l10n-ignore
+            runOnUiThread { failToStart(stage, errorCode, null) }
+            return false
+        }
+
+        override fun connectionStarted() = onConnectionStarted()
+        override fun connectionTerminated(errorCode: Int) = onConnectionTerminated(errorCode)
+        override fun connectionStatusUpdate(connectionStatus: Int) = onStatusUpdate(connectionStatus)
+
+        override fun displayMessage(message: String) {
+            runOnUiThread { DelosToast.show(this@NativeStream, message, DelosToast.LONG) }
+        }
+
+        override fun displayTransientMessage(message: String) {
+            if (!prefConfig.disableWarnings) runOnUiThread { DelosToast.show(this@NativeStream, message, DelosToast.LONG) }
+        }
+
+        // The console's 16-bit motor strengths and triggers, its light bar, motion requests and DualSense trigger effects: the same
+        // pad paths as a PC's (SDL)
+        override fun rumble(controllerNumber: Short, lowFreqMotor: Short, highFreqMotor: Short) =
+            onRumble(controllerNumber.toInt(), lowFreqMotor.toInt() and 0xFFFF, highFreqMotor.toInt() and 0xFFFF)
+        override fun rumbleTriggers(controllerNumber: Short, leftTrigger: Short, rightTrigger: Short) =
+            onRumbleTriggers(controllerNumber.toInt(), leftTrigger.toInt() and 0xFFFF, rightTrigger.toInt() and 0xFFFF)
+        override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
+            DiagLog.i("Stream", "Console HDR mode " + if (enabled) "on" else "off") // l10n-ignore
+        }
+        override fun setMotionEventState(controllerNumber: Short, motionType: Byte, reportRateHz: Short) =
+            onSetMotionEventState(controllerNumber.toInt(), motionType.toInt(), reportRateHz.toInt())
+        override fun setControllerLED(controllerNumber: Short, r: Byte, g: Byte, b: Byte) =
+            onSetControllerLED(controllerNumber.toInt(), r.toInt() and 0xFF, g.toInt() and 0xFF, b.toInt() and 0xFF)
+        override fun setAdaptiveTriggers(controllerNumber: Short, eventFlags: Byte, typeLeft: Byte, typeRight: Byte, left: ByteArray, right: ByteArray) =
+            onSetAdaptiveTriggers(controllerNumber.toInt(), eventFlags.toInt() and 0xFF, typeLeft.toInt() and 0xFF, typeRight.toInt() and 0xFF, left, right)
+    }
+
+    /**
      * Opens the HDR stream window for this stream on a computer with [support], hidden until the launch tunnel has opened
      * ([handOffToHdrWindow]); [HdrSupport.NONE] (an SDR stream) when it cannot open. Stream thread, before the launch: the PC is
      * asked for HDR only once the window is there.
@@ -220,8 +324,12 @@ internal class NativeStream(
         if (endedWithResult || finishing) return
         endedWithResult = true
         val res = resources
-        val text = if (details != null) ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_connecting), details)
-            else describeStreamFailure(res, stage, errorCode, null, false, stage?.contains("video", ignoreCase = true) == true)
+        val text = when {
+            details != null -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_connecting), details)
+            psConsoleId != null && stage != null -> describePlayStationStreamFailure(res, stage, errorCode, consoleName,
+                stage.contains("video", ignoreCase = true) || errorCode == MoonBridge.ML_ERROR_NO_VIDEO_FRAME)
+            else -> describeStreamFailure(res, stage, errorCode, null, false, stage?.contains("video", ignoreCase = true) == true)
+        }
         StreamOutcome.failed(this, StreamResultKind.FAILED_TO_START, text)
     }
 
@@ -252,9 +360,15 @@ internal class NativeStream(
         runOnUiThread {
             if (finishing) return@runOnUiThread
             loader?.dismiss()
-            input.connectionStarted(connection?.sessionId.orEmpty())
-            // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
-            clipboardSync.handleFocusChange(true)
+            val ps = console
+            if (ps != null) {
+                // The pads play the console; the fingers on the stream are its touchpad when the PlayStation settings say so
+                input.connectionStarted("playstation", PsPadSink(ps), if (ps.touchscreenIsTouchpad) TOUCH_MULTI else TOUCH_OFF) // l10n-ignore
+            } else {
+                input.connectionStarted(connection?.sessionId.orEmpty())
+                // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
+                clipboardSync.handleFocusChange(true)
+            }
         }
         watchFirstFrame()
     }
@@ -341,11 +455,13 @@ internal class NativeStream(
      */
     override fun finish() {
         val stopping: NativeMoonlightConnection?
+        val stoppingConsole: PsConnection?
         val openTransport: LinuxGameStreamTransport?
         synchronized(lock) {
             if (finishing) return
             finishing = true
             stopping = connection
+            stoppingConsole = console
             openTransport = transport
             connection = null
             transport = null
@@ -368,6 +484,8 @@ internal class NativeStream(
             try {
                 if (fetchClipboard && openTransport != null) clipboardSync.getClipboardNow(clipboardHttp(openTransport))
                 if (stopping != null) slowStopWarning(STOP_WARN_MS, { DiagLog.w("Stream", it) }) { stopping.close("the stream ended") }
+                // A console session ends (in rest mode after the menu's Quit: PsConnection.restOnStop); the console keeps no game to quit
+                if (stoppingConsole != null) slowStopWarning(STOP_WARN_MS, { DiagLog.w("Stream", it) }) { stoppingConsole.stop() }
                 closingHdrWindow?.close()
                 if (quit && openTransport != null) quitGame(openTransport, appName)
             } finally {
@@ -451,8 +569,21 @@ internal class NativeStream(
     override fun blockInput() = input.block()
 
     override fun setRuntimeBitrate(kbps: Int): Int {
+        // A console keeps its bitrate (PsConnection throws FileNotFoundException: the menu says the host does not support it)
+        console?.let { return it.setRuntimeBitrate(kbps) }
         val open = synchronized(lock) { transport } ?: throw IllegalStateException("The stream is not connected")
         return open.setRuntimeBitrate(kbps)
+    }
+
+    /**
+     * Changes only the console picture's local geometry, without restarting the console stream or its decoder, and keeps it in the
+     * PlayStation settings (DelosStreamActivity.setPlayStationVideoScaleMode). UI thread.
+     */
+    override fun setPlayStationVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {
+        if (psConsoleId == null) return
+        prefConfig.videoScaleMode = mode
+        scaleMode = mode
+        PsPrefs.prefs(this).edit().putString("list_video_scale_mode", mode.name.lowercase(java.util.Locale.ROOT)).apply()
     }
 
     // The loader
@@ -521,7 +652,14 @@ internal class NativeStream(
         }
         panel.setCompact(prefConfig.enablePerfOverlayLite)
         panel.visible = prefConfig.enablePerfOverlay
-        com.limelight.shell.settings.MenuSaveRule.save(this, linkedMapOf<String, Any>(
+        // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC stream as this
+        // game's own value, the profile only without a game (MenuSaveRule)
+        if (psConsoleId != null) {
+            PsPrefs.prefs(this).edit()
+                .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
+                .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
+                .apply()
+        } else com.limelight.shell.settings.MenuSaveRule.save(this, linkedMapOf<String, Any>(
             "checkbox_enable_perf_overlay" to prefConfig.enablePerfOverlay,
             "checkbox_enable_perf_overlay_lite" to prefConfig.enablePerfOverlayLite,
         ))
@@ -626,7 +764,9 @@ internal class NativeStream(
 
     /** The statistics panel's numbers of the last second (the decoder's, the drawing's and the network's). UI thread, once a second. */
     fun updateStats() {
-        val live = liveConnection ?: return
+        val live = liveConnection
+        val ps = console?.takeIf { streaming }
+        if (live == null && ps == null) return
         // An HDR stream's frames are drawn by the HDR stream window once it shows: its counters and timings stand for the DELOS
         // window's there (until then the DELOS window draws its SDR pictures)
         val hdr = hdrWindow
@@ -649,8 +789,9 @@ internal class NativeStream(
             delivered = counters.delivered
             drawn = counters.composeDrawCallbacks
         }
-        val video = live.videoStats()
-        val rtt = runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
+        // A console stream: its frames' decoder numbers (NativePsMedia) and the round trip PsConnection measures on its acks
+        val video = live?.videoStats() ?: NativePsMedia.videoStats()
+        val rtt = if (ps != null) ps.getEstimatedRttInfo() else runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
         // The first call only sets the window's start: there is no rate yet (unavailable, not zero)
         val window = statsWindow.next(System.nanoTime(), delivered, drawn, video) ?: return
         val stages = renderer.latency.summarize()
@@ -667,7 +808,7 @@ internal class NativeStream(
             window.decodeMs ?: 0f, 0f, -1f, -1f, -1f, -1f,
             onePercentLow,
             renderLatency = latency,
-        ))
+        ).also { it.console = ps?.consoleStats() })
     }
 
     // The engine A/B's log (AbStats): a sample every 5 s and a summary at the end, whether the statistics panel shows or not
@@ -724,6 +865,10 @@ internal class NativeStream(
     }
 
     companion object {
+        /** The touchscreen modes a console stream uses (mouse_mode_list): multi-touch, its touchpad's touches, or touch disabled. */
+        const val TOUCH_MULTI = 0
+        const val TOUCH_OFF = 4
+
         /** The engine draws into the shell's window (Compose); DELOS_VIDEO_PRESENTATION still overrides it for diagnostics. */
         const val PRESENTATION = "compose"
 

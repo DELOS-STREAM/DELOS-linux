@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Rede local</string>
     <string name="ps_sign_in_title">Entre uma vez</string>
     <string name="ps_sign_in_note">A página da Sony abre dentro do DELOS. Sua senha vai só para a Sony; o DELOS guarda o ID da sua conta para vincular o console.</string>
+    <string name="ps_sign_in_note_desktop">A página da Sony abre no seu navegador. Depois de entrar, copie o endereço da página em que você terminar: o DELOS o pega da área de transferência. Sua senha vai só para a Sony; o DELOS guarda o ID da sua conta para vincular o console.</string>
     <string name="ps_sign_in_button">Entrar na PlayStation Network</string>
     <string name="ps_sign_in_failed">Falha ao entrar: %1$s</string>
     <string name="ps_sign_in_keep">Continuar com esta conta</string>

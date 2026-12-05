@@ -23,6 +23,14 @@ public:
     void cleanup();
     void submit(const unsigned char* packet, int length);
     std::string backendName() const;
+    /**
+     * PCM playback without the Opus decoder (a PlayStation stream decodes its own audio; a DualSense's voice coils): 16-bit
+     * [channels] at [sampleRate] on the default sink, or on the sink whose name or description contains [sinkMatch] and that has
+     * exactly [channels] channels (its own channel map).
+     */
+    bool initializePcm(int sampleRate, int channels, const std::string& sinkMatch);
+    /** Plays [frames] interleaved frames; [blocking] waits for room (as Android's AudioTrack write), else drops them. Whether written. */
+    bool submitPcm(const std::int16_t* pcm, int frames, bool blocking);
 
     /**
      * What playback did so far, for the stream's diagnostic log: the packets handed to [submit], those Opus refused, the sample frames

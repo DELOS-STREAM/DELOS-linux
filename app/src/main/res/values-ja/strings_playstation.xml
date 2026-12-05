@@ -24,6 +24,7 @@
     <string name="ps_search_meta">ローカルネットワーク</string>
     <string name="ps_sign_in_title">一度だけサインイン</string>
     <string name="ps_sign_in_note">Sony のページが DELOS 内で開きます。パスワードは Sony にのみ送られ、 DELOS は本体の登録用にアカウント ID だけを保存します。</string>
+    <string name="ps_sign_in_note_desktop">Sony のページがブラウザーで開きます。サインイン後、最後に表示されたページのアドレスをコピーしてください。 DELOS がクリップボードから読み取ります。パスワードは Sony にのみ送られ、 DELOS は本体の登録用にアカウント ID だけを保存します。</string>
     <string name="ps_sign_in_button">PlayStation Network にサインイン</string>
     <string name="ps_sign_in_failed">サインインに失敗しました：%1$s</string>
     <string name="ps_sign_in_keep">このアカウントで続ける</string>

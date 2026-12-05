@@ -38,9 +38,10 @@ set_target_properties(delos-sdl-controller PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
+# ps_opus.c: the Opus decoder and microphone encoder of a PlayStation stream (com.limelight.ps.PsOpus, PsOpusEncoder), as on Android
 add_library(delos-core-bridge SHARED moonlight_core_bridge.cpp ffmpeg_video_decoder.cpp linux_audio_renderer.cpp sdl_video_renderer.cpp egl_dma_buf_renderer.cpp
     video_gl_frames.cpp va_surface_export.cpp hdr_presenter_bridge.cpp
-    "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c")
+    "${MOONBRIDGE_SOURCE}/callbacks.c" "${MOONBRIDGE_SOURCE}/simplejni.c" "${MOONBRIDGE_SOURCE}/minisdl.c" "${MOONBRIDGE_SOURCE}/ps_opus.c")
 target_compile_features(delos-core-bridge PRIVATE c_std_11 cxx_std_17)
 target_compile_definitions(delos-core-bridge PRIVATE DELOS_LINUX_NATIVE HAS_SOCKLEN_T)
 target_include_directories(delos-core-bridge PRIVATE

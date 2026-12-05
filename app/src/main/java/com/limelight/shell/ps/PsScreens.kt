@@ -259,7 +259,8 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val saved = store.accountId
     val first = remember { FocusRequester() }
     InitialFocus(first)
-    // Sony's page opens in its own full-screen activity; back there returns here
+    // Sony's page opens in its own full-screen activity, back there returns here (a desktop: the browser, the redirect address taken
+    // from the clipboard; psSignInNote says so)
     val signIn = rememberPsSignIn { outcome ->
         when (outcome) {
             is PsSignInOutcome.Account -> {
@@ -272,7 +273,7 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     }
     CenterColumn(gap = 44f) {
         Steps(2)
-        Heading(stringResource(R.string.ps_sign_in_title), error ?: stringResource(R.string.ps_sign_in_note))
+        Heading(stringResource(R.string.ps_sign_in_title), error ?: stringResource(psSignInNote))
         Row(horizontalArrangement = Arrangement.spacedBy(24.px)) {
             if (saved != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, {
                 shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = screen.back ?: Screen.Start))

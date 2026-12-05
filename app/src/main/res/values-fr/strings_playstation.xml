@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Réseau local</string>
     <string name="ps_sign_in_title">Connecte-toi une fois</string>
     <string name="ps_sign_in_note">La page de Sony s\'ouvre dans DELOS. Ton mot de passe ne va qu\'à Sony ; DELOS garde l\'identifiant de ton compte pour associer la console.</string>
+    <string name="ps_sign_in_note_desktop">La page de Sony s\'ouvre dans ton navigateur. Après la connexion, copie l\'adresse de la page où tu arrives : DELOS la récupère dans le presse-papiers. Ton mot de passe ne va qu\'à Sony ; DELOS garde l\'identifiant de ton compte pour associer la console.</string>
     <string name="ps_sign_in_button">Se connecter au PlayStation Network</string>
     <string name="ps_sign_in_failed">Échec de la connexion : %1$s</string>
     <string name="ps_sign_in_keep">Continuer avec ce compte</string>

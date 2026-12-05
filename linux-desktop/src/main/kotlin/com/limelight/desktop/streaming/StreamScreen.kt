@@ -133,7 +133,7 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
 @Composable
 private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) {
     val renderer = stream.renderer
-    val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
+    val mode = stream.scaleMode
     val input = stream.input
     var size by remember { mutableStateOf(IntSize.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }

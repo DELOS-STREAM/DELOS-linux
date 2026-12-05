@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Локальна мережа</string>
     <string name="ps_sign_in_title">Увійди один раз</string>
     <string name="ps_sign_in_note">Сторінка Sony відкривається всередині DELOS. Пароль отримує лише Sony; DELOS зберігає ID твого облікового запису, щоб сполучити консоль.</string>
+    <string name="ps_sign_in_note_desktop">Сторінка Sony відкривається у браузері. Після входу скопіюй адресу сторінки, на якій опинишся: DELOS візьме її з буфера обміну. Пароль отримує лише Sony; DELOS зберігає ID твого облікового запису, щоб сполучити консоль.</string>
     <string name="ps_sign_in_button">Увійти в PlayStation Network</string>
     <string name="ps_sign_in_failed">Не вдалося увійти: %1$s</string>
     <string name="ps_sign_in_keep">Продовжити з цим обліковим записом</string>

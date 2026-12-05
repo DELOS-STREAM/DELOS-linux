@@ -258,7 +258,7 @@ class PsStream(
 
     private fun receiveLoop() {
         // MAC, decryption, assembly and FEC of every packet run here: as urgent as the decoder's feeder (Fable's review)
-        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        com.limelight.shell.platform.Process.setThreadPriority(com.limelight.shell.platform.Process.THREAD_PRIORITY_URGENT_DISPLAY)
         val buf = ByteArray(0x19000)
         while (running) {
             val p = DatagramPacket(buf, buf.size)

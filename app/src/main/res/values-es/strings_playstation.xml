@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Red local</string>
     <string name="ps_sign_in_title">Inicia sesión una vez</string>
     <string name="ps_sign_in_note">La página de Sony se abre dentro de DELOS. Tu contraseña solo va a Sony; DELOS guarda el ID de tu cuenta para vincular la consola.</string>
+    <string name="ps_sign_in_note_desktop">La página de Sony se abre en tu navegador. Después de iniciar sesión, copia la dirección de la página en la que terminas: DELOS la toma del portapapeles. Tu contraseña solo va a Sony; DELOS guarda el ID de tu cuenta para vincular la consola.</string>
     <string name="ps_sign_in_button">Iniciar sesión en PlayStation Network</string>
     <string name="ps_sign_in_failed">Error al iniciar sesión: %1$s</string>
     <string name="ps_sign_in_keep">Continuar con esta cuenta</string>

@@ -1,6 +1,6 @@
 package com.limelight.ps
 
-import android.os.SystemClock
+import com.limelight.shell.platform.SystemClock
 import kotlin.concurrent.thread
 
 /** What the stream activity needs to set up its decoder and audio again for a session it did not open itself. */

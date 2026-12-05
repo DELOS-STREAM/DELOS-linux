@@ -42,6 +42,23 @@ A pad's touchpad is announced to the PC; its click is the pad's touchpad button 
 "Touchpad as mouse" the first finger moves the PC's mouse instead (a full swipe across: 1200 pixels) and the click is also the left
 mouse button.
 
+## PlayStation stream
+
+A console stream takes the pads itself: `sdl_controller.cpp` hands the forwarded state, arrivals, touchpad contacts and motion to
+the shared `PsConnection` (`PsPadSink`) instead of moonlight-common-c, and nothing goes out as a mouse or a battery report. The
+button mapping is Android's, from the same code (`ps/PsConnection.kt`): a PlayStation pad keeps its own buttons (Select is Create);
+any other pad, the Deck's built-in controller included, has Select as a touchpad click on a tap and Create while held (500 ms),
+and Guide as the PS button. On the Deck, R4 opens the stream menu and L4 is Guide (the PS button); R5 (mouse emulation) and L5
+(Task View) do nothing, as a console has no mouse and no Windows. The touch screen is the DualSense touchpad when the PlayStation
+setting says so, else off.
+
+Limits on DELOS for Linux:
+- Senkusha cannot set "don't fragment" on a Java 17 runtime (the option needs Java 19), so the stream keeps the default packet
+  size instead of the measured one.
+- The stream menu's picture scale applies live in the DELOS window, not in the HDR stream window (it keeps the mode it opened with).
+- No session park: a Linux stream does not stop when its window loses the focus, so there is nothing to keep in the background.
+- PSN sign-in reads the clipboard; under Steam's Game Mode copying from Steam's browser is untested.
+
 ## Touch screen
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by

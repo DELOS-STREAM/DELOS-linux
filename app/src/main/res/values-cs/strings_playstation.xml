@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Místní síť</string>
     <string name="ps_sign_in_title">Jednou se přihlas</string>
     <string name="ps_sign_in_note">Uvnitř DELOS se otevře stránka Sony. Heslo dostane jen Sony; DELOS si uloží ID tvého účtu pro spojení s konzolí.</string>
+    <string name="ps_sign_in_note_desktop">Stránka Sony se otevře v prohlížeči. Po přihlášení zkopíruj adresu stránky, na které skončíš: DELOS si ji vezme ze schránky. Heslo dostane jen Sony; DELOS si uloží ID tvého účtu pro spojení s konzolí.</string>
     <string name="ps_sign_in_button">Přihlásit se k PlayStation Network</string>
     <string name="ps_sign_in_failed">Přihlášení selhalo: %1$s</string>
     <string name="ps_sign_in_keep">Pokračovat s tímto účtem</string>

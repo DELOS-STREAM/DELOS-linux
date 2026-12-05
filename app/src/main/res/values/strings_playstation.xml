@@ -25,6 +25,7 @@
     <string name="ps_search_meta">Local network</string>
     <string name="ps_sign_in_title">Sign in once</string>
     <string name="ps_sign_in_note">Sony\u2019s own page opens inside DELOS. Your password goes only to Sony; DELOS keeps your account ID to link the console.</string>
+    <string name="ps_sign_in_note_desktop">Sony\u2019s page opens in your browser. After you sign in, copy the address of the page it ends on: DELOS picks it up from the clipboard. Your password goes only to Sony; DELOS keeps your account ID to link the console.</string>
     <string name="ps_sign_in_button">Sign in to PlayStation Network</string>
     <string name="ps_sign_in_failed">Sign-in failed: %1$s</string>
     <string name="ps_sign_in_keep">Continue with this account</string>

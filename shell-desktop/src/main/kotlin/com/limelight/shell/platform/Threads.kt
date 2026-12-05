@@ -28,9 +28,17 @@ object Log {
     }
 }
 
-/** Android's Process: this process's id. */
+/** Android's Process: this process's id, and a thread's priority. */
 object Process {
+    const val THREAD_PRIORITY_URGENT_DISPLAY = -8
+    const val THREAD_PRIORITY_URGENT_AUDIO = -19
+
     fun myPid(): Int = ProcessHandle.current().pid().toInt()
+
+    /** The calling thread's priority: an urgent one (below 0, Android's nice values) is the JVM's highest. */
+    fun setThreadPriority(priority: Int) {
+        Thread.currentThread().priority = if (priority < 0) Thread.MAX_PRIORITY else Thread.NORM_PRIORITY
+    }
 }
 
 /**
