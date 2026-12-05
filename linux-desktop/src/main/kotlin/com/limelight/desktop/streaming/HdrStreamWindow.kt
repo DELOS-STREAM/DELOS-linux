@@ -172,7 +172,13 @@ internal class HdrStreamWindow(
     /** The window's counters for the diagnostic log, every [HdrWindowCounters.INTERVAL_NANOS]; null between. */
     fun counterLine(): String? = if (open) counters.next(System.nanoTime(), NativeHdrPresentation.stats(), shown) else null
 
-    /** The interface's scene handed the presenter a new picture ([HdrWindowCounters.interfacePictures]). UI thread. */
+    /**
+     * The interface's scene drew its interface again ([HdrWindowCounters.rendered]) after the snapshot states [changed] changed (none:
+     * an animation's frame or a layout). UI thread.
+     */
+    fun interfaceRendered(changed: List<Any>) = counters.rendered(changed)
+
+    /** The interface's scene handed the presenter a picture that differs from the last ([HdrWindowCounters.interfacePictures]). UI thread. */
     fun interfacePictureSent() {
         counters.interfacePictures++
     }
@@ -274,16 +280,35 @@ internal class HdrStreamWindow(
 /**
  * The HDR stream window's counters as the diagnostic log gets them (the presenter writes its own to stderr): every [INTERVAL_NANOS] a
  * line with the frames it took, presented and dropped since the last line, their mean frame wait (taken until drawn) and render
- * (drawn and submitted, the wait for the swapchain's image included), and the interface's pictures composed and uploaded
- * ([interfacePictures], each a CPU drawing and a copy of the whole window).
+ * (drawn and submitted, the wait for the swapchain's image included), the interface's drawings ([rendered], each a CPU drawing of the
+ * whole window) and the pictures of them that changed and were uploaded ([interfacePictures]), and what made the interface draw
+ * again most often: the [TOP_CAUSES] snapshot states that changed before the most drawings, each with its drawings and its value now.
  */
 internal class HdrWindowCounters {
     private var atNanos = -1L
     private val last = LongArray(NativeHdrPresentation.STAT_COUNT)
     private var lastPictures = 0L
+    private var renders = 0L
 
-    /** Pictures of the interface handed to the presenter so far (UI thread). */
+    /** A snapshot state that made the interface draw again: as it last read ([name]), and in how many drawings of the interval. */
+    private class Cause(var name: String, var renders: Int)
+    private val causes = HashMap<Any, Cause>()
+
+    /** Pictures of the interface that differed from the last one and were handed to the presenter so far (UI thread). */
     var interfacePictures = 0L
+
+    /** One drawing of the interface after the snapshot states [changed] changed (each counted once; none: [NO_STATE]). UI thread. */
+    fun rendered(changed: List<Any>) {
+        renders++
+        if (changed.isEmpty()) count(NO_STATE, NO_STATE)
+        for (state in changed.distinct()) count(state, causeName(state))
+    }
+
+    private fun count(key: Any, name: String) {
+        val cause = causes.getOrPut(key) { Cause(name, 0) }
+        cause.name = name
+        cause.renders++
+    }
 
     /** [stats] are the presenter's (NativeHdrPresentation.stats); null until [INTERVAL_NANOS] after the last line (or the first call). */
     fun next(nowNanos: Long, stats: LongArray, shown: Boolean): String? {
@@ -294,17 +319,38 @@ internal class HdrWindowCounters {
         stats.copyInto(last, endIndex = last.size)
         val pictures = interfacePictures - lastPictures
         lastPictures = interfacePictures
+        val rendered = renders
+        renders = 0
+        val top = causes.values.sortedByDescending { it.renders }.take(TOP_CAUSES)
+        causes.clear()
         if (first) return null
         val presented = delta[NativeHdrPresentation.STAT_PRESENTED]
         fun meanMs(sum: Long) = if (presented > 0) "%.2f".format(java.util.Locale.ROOT, sum / presented / 1e6) else "-"
+        val causeText = if (top.isEmpty()) "" else top.joinToString("; ", " causes: ") { "${it.renders}x ${it.name}" } // l10n-ignore
         return "HDR window ${if (shown) "shown" else "hidden"}: received=+${delta[NativeHdrPresentation.STAT_RECEIVED]} " + // l10n-ignore
             "presented=+$presented dropped=+${delta[NativeHdrPresentation.STAT_DROPPED]} " + // l10n-ignore
             "hdrFrames=+${delta[NativeHdrPresentation.STAT_HDR_FRAMES]} frameWaitMs=${meanMs(delta[NativeHdrPresentation.STAT_WAIT_NANOS])} " + // l10n-ignore
-            "renderMs=${meanMs(delta[NativeHdrPresentation.STAT_RENDER_NANOS])} interfacePictures=+$pictures" // l10n-ignore
+            "renderMs=${meanMs(delta[NativeHdrPresentation.STAT_RENDER_NANOS])} interfaceRenders=+$rendered " + // l10n-ignore
+            "interfacePictures=+$pictures$causeText" // l10n-ignore
     }
 
     companion object {
         const val INTERVAL_NANOS = 5_000_000_000L
+
+        /** The causes named in each line, and the length of a name. */
+        const val TOP_CAUSES = 3
+        const val CAUSE_LENGTH = 80
+
+        /** A drawing no snapshot state asked for: an animation's frame (the frame clock) or a layout. */
+        const val NO_STATE = "no state change (an animation or a layout)" // l10n-ignore
+
+        /** A snapshot state's name in the log: its own text (`MutableState(value=…)`) without the identity hash, cut at [CAUSE_LENGTH]. */
+        fun causeName(state: Any): String {
+            val text = state.toString()
+            val at = text.lastIndexOf('@')
+            val name = if (at > 0 && at < text.length - 1 && text.substring(at + 1).all { it.isDigit() || it in 'a'..'f' }) text.substring(0, at) else text
+            return name.take(CAUSE_LENGTH)
+        }
     }
 }
 

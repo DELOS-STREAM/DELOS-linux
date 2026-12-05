@@ -64,9 +64,13 @@ void logLine(const char* format, ...) {
     std::fprintf(stderr, "[DELOS HDR] %s\n", message);
 }
 
+/** libplacebo's errors so far (its validation failures among them): the offscreen check expects none. */
+std::atomic<int> placeboErrors{0};
+
 void placeboLog(void*, pl_log_level level, const char* message) {
     // libplacebo's own notice that it masks unsupported extensions is noise (plvk.cpp's pl_log_cb drops it too)
     if (level == PL_LOG_WARN && std::strncmp(message, "Masking `", 9) == 0) return;
+    if (level <= PL_LOG_ERR) placeboErrors.fetch_add(1, std::memory_order_relaxed);
     if (level <= PL_LOG_WARN) logLine("libplacebo: %s", message);
 }
 
@@ -368,21 +372,57 @@ pl_frame textureFrame(pl_tex texture, const pl_color_space& colour) {
     return frame;
 }
 
-bool isIdentity(const DelosHdrEffect& effect) {
-    return effect.zoom == 1.0f && effect.blurBox <= 1.0f;
+/**
+ * A blur below this sigma (window pixels) is drawn as none: the menu's backdrop animation settles a hair above 0, which Skia's blur
+ * shows as nothing visible, and which must not keep the picture on the effect path.
+ */
+constexpr float kMinBlurSigma = 0.75f;
+
+/** The zoom counts as none this close to 1 (an animation's end). */
+constexpr float kZoomEpsilon = 1e-4f;
+
+bool zoomed(const DelosHdrEffect& effect) {
+    return std::fabs(effect.zoom - 1.0f) > kZoomEpsilon;
 }
 
-constexpr DelosHdrEffect kIdentityEffect = {1.0f, 1.0f};
+bool isIdentity(const DelosHdrEffect& effect) {
+    return !zoomed(effect) && effect.blurSigma < kMinBlurSigma;
+}
+
+constexpr DelosHdrEffect kIdentityEffect = {1.0f, 0.0f};
 
 /**
- * The video in the window as the DELOS window's video layer draws it under the menu and the exit: [zoom] about the window's middle
- * ([center]), the picture in its [area]. [src] is the picture already sampled at the blur's scale; outside the picture is black.
+ * The blur is drawn at a reduced size where its sigma is at most this many pixels (Skia's own large-sigma blur scales down the same
+ * way); the smooth Gaussian is then scaled back up with linear filtering, without blocks.
+ */
+constexpr float kBlurSigmaAtScale = 2.5f;
+
+/**
+ * One direction of a separable Gaussian ([sigma] in this texture's pixels, taps out to [radius]) over [src], which has this texture's
+ * size ([size]); [texel] is one texel in that direction (texture coordinates).
+ */
+constexpr const char* kGaussianShader = R"(
+    vec2 uv = gl_FragCoord.xy / size;
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (float i = -radius; i <= radius; i += 1.0) {
+        float w = exp(-0.5 * i * i / (sigma * sigma));
+        sum += w * texture(src, uv + i * texel).rgb;
+        total += w;
+    }
+    color = vec4(sum / total, 1.0);
+)";
+
+/**
+ * The video in the window as the DELOS window's video layer draws it under the menu and the exit: [src] is the whole window (the
+ * picture in its place, black bars, blurred when the menu blurs it), zoomed by [zoom] about the window's middle ([center]); outside
+ * the window is black. [size] is the window's size.
  */
 constexpr const char* kZoomShader = R"(
     color = vec4(0.0, 0.0, 0.0, 1.0);
     vec2 q = (gl_FragCoord.xy - center) / zoom + center;
-    if (q.x >= area.x && q.y >= area.y && q.x <= area.x + area.z && q.y <= area.y + area.w)
-        color.rgb = texture(src, (q - area.xy) / area.zw).rgb;
+    if (q.x >= 0.0 && q.y >= 0.0 && q.x <= size.x && q.y <= size.y)
+        color.rgb = min(texture(src, q / size).rgb, vec3(limit));
 )";
 
 /**
@@ -396,6 +436,12 @@ pl_color_space sdrColour() {
     colour.transfer = PL_COLOR_TRC_GAMMA22;
     colour.hdr.max_luma = PL_COLOR_SDR_WHITE;
     return colour;
+}
+
+/** The ST.2084 (PQ) code value of [nits]. */
+float pqCode(float nits) {
+    const float y = std::pow(std::max(nits, 0.0f) / 10000.0f, 0.1593017578125f);
+    return std::pow((0.8359375f + 18.8515625f * y) / (1.0f + 18.6875f * y), 78.84375f);
 }
 
 /**
@@ -504,10 +550,22 @@ struct AmbientRead {
  */
 class Compositor {
 public:
-    Compositor(pl_log log, pl_gpu gpu) : gpu(gpu), renderer(pl_renderer_create(log, gpu)), dispatch(pl_dispatch_create(log, gpu)) {}
+    Compositor(pl_log log, pl_gpu gpu) : gpu(gpu), renderer(pl_renderer_create(log, gpu)), dispatch(pl_dispatch_create(log, gpu)) {
+        // The fast preset with libplacebo's own anti-aliasing downscaler: the fast preset samples a smaller picture without one, the
+        // blocks the menu's blur showed (and a 4K stream on a smaller screen would shimmer)
+        videoParams.downscaler = pl_render_default_params.downscaler;
+        // Scaled and blurred in the picture's own coding (PQ), as Skia scales and blurs the DELOS window's in its gamma: the blur of
+        // fine detail is the same grey as there (in linear light the bright parts would outweigh)
+        videoParams.disable_linear_scaling = true;
+        clippedParams = videoParams;
+        clippedMap.tone_mapping_function = &pl_tone_map_clip;
+        clippedParams.color_map_params = &clippedMap;
+    }
 
     ~Compositor() {
-        for (pl_tex* texture : {&overlay, &mid, &posed, &preview, &ambientCopy, &ambientRead, &ambientField, &ambientSpare, &ambientBlurred,
+        // A Glow copy on its way back writes into this object: it lands first
+        pl_gpu_finish(gpu);
+        for (pl_tex* texture : {&overlay, &mid, &blurred, &posed, &preview, &ambientCopy, &ambientRead, &ambientField, &ambientSpare, &ambientBlurred,
                                 &ambientLayer})
             pl_tex_destroy(gpu, texture);
         for (pl_tex& texture : frameTextures) pl_tex_destroy(gpu, &texture);
@@ -544,11 +602,13 @@ public:
 
     /**
      * Draws [image] (null: none yet, black) into [output] with the scale mode, [effect], Ambient mode's fill in the bars ([ambient];
-     * a new copy of the picture when [copyNow], Glow's read back into [read]) and the interface over all of it. [image]'s crop is
-     * changed to the part shown.
+     * a new copy of the picture when [copyNow], Glow's read back into [read]) and the interface over all of it. A [peakLimit] (nits,
+     * 0 none) clips the picture's light there, as the SDR picture does at 203 nits: the window's first frames match the DELOS
+     * window's last SDR picture and the highlights come in from it (Presenter's handOffPeak). [image]'s crop is changed to the part
+     * shown.
      */
     bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode, const DelosHdrAmbient& ambient,
-                 bool copyNow, AmbientRead& read) {
+                 bool copyNow, AmbientRead& read, float peakLimit = 0.0f) {
         pl_overlay_part part{};
         pl_overlay_part ambientParts[2]{};
         pl_overlay layers[2]{};
@@ -557,7 +617,7 @@ public:
         const float width = static_cast<float>(output.planes[0].texture->params.w);
         const float height = static_cast<float>(output.planes[0].texture->params.h);
         // The fill follows the picture's place: not while the exit zooms the picture
-        const bool placed = effect.zoom == 1.0f;
+        const bool placed = !zoomed(effect);
         if (image != nullptr && ambient.enabled > 0.5f && placed && makeAmbient(*image, ambient, copyNow, read)) {
             const float layerWidth = static_cast<float>(ambientLayer->params.w);
             const float layerHeight = static_cast<float>(ambientLayer->params.h);
@@ -585,13 +645,17 @@ public:
             target.num_overlays = layerCount;
         }
         if (image == nullptr) return pl_render_image(renderer, nullptr, &target, &pl_render_fast_params);
+        // The hand-off's light: each channel clipped at the limit's PQ code, as the SDR picture's channels clip at SDR white (libplacebo's
+        // clip tone mapping leaves a PQ target's highlights, which PQ can hold, as they are)
+        const float limit = peakLimit > 0.0f && image->color.transfer == PL_COLOR_TRC_PQ && target.color.transfer == PL_COLOR_TRC_PQ ?
+            pqCode(peakLimit) : 1.0f;
         pl_rect2df area = target.crop;
         place(image->crop, area, scaleMode);
-        if (isIdentity(effect)) {
+        if (isIdentity(effect) && limit >= 1.0f) {
             target.crop = area;
-            return pl_render_image(renderer, image, &target, &pl_render_fast_params);
+            return pl_render_image(renderer, image, &target, &videoParams);
         }
-        return composeWithEffect(*image, target, area, effect, width, height);
+        return composeWithEffect(*image, target, area, effect, width, height, limit);
     }
 
     /** [image] at its own size in BT.2020 PQ code values (RGBA16): the screenshot's source. */
@@ -606,6 +670,7 @@ public:
         params.format = format;
         params.renderable = true;
         params.host_readable = true;
+        params.blit_dst = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
         pl_tex texture = pl_tex_create(gpu, &params);
         if (texture == nullptr) return false;
         pl_frame output = textureFrame(texture, pl_color_space_hdr10);
@@ -624,8 +689,8 @@ public:
     /**
      * [image] as an SDR picture of [width] × [height] in [sdrColour], read back as packed RGBA8 into [pixels]: what the DELOS window
      * shows of the stream until the stream window takes over. Reference white (203 nits) is SDR white and brighter light is clipped,
-     * so the picture is as bright as the stream window's will be wherever it is not a highlight (a tone curve that fits 1000 nits into
-     * SDR darkens the whole picture to a quarter); it shows for the launch arrival's few seconds only.
+     * with the stream window's own scaling ([clippedParams]): the window's first frames, clipped at 203 nits as well, show the same
+     * picture, so the switch between the windows is not seen (a tone curve that fits 1000 nits into SDR would darken the picture).
      */
     bool previewSdr(const pl_frame& image, int width, int height, std::vector<uint8_t>& pixels) {
         pl_fmt format = pl_find_named_fmt(gpu, "rgba8");
@@ -636,13 +701,10 @@ public:
         params.format = format;
         params.renderable = true;
         params.host_readable = true;
+        params.blit_dst = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
         if (!pl_tex_recreate(gpu, &preview, &params)) return false;
         pl_frame output = textureFrame(preview, sdrColour());
-        pl_color_map_params colourMap = pl_color_map_default_params;
-        colourMap.tone_mapping_function = &pl_tone_map_clip;
-        pl_render_params render = pl_render_default_params;
-        render.color_map_params = &colourMap;
-        if (!pl_render_image(renderer, &image, &output, &render)) return false;
+        if (!pl_render_image(renderer, &image, &output, &clippedParams)) return false;
         pixels.resize(static_cast<size_t>(width) * height * 4);
         pl_tex_transfer_params transfer{};
         transfer.tex = preview;
@@ -656,7 +718,12 @@ private:
     pl_dispatch dispatch;
     pl_tex overlay = nullptr;
     pl_tex mid = nullptr;
+    pl_tex blurred = nullptr;
     pl_tex posed = nullptr;
+    // The window's renderer clipping light at the target's peak (the hand-off) as the SDR picture does: fast params, clip tone mapping
+    pl_color_map_params clippedMap = pl_color_map_default_params;
+    pl_render_params videoParams = pl_render_fast_params;
+    pl_render_params clippedParams = pl_render_fast_params;
     pl_tex preview = nullptr;
     // Ambient mode: Blur's copy, Glow's readable copy and light field, and the layer's blur and composite
     pl_tex ambientCopy = nullptr;
@@ -666,6 +733,12 @@ private:
     pl_tex ambientBlurred = nullptr;
     pl_tex ambientLayer = nullptr;
     bool ambientCopied = false;
+    // Glow's copy on its way back to the CPU (makeAmbient): the bytes, their size, and the transfer's state (the callback's thread)
+    std::vector<uint8_t> glowBytes;
+    int glowBytesWidth = 0;
+    int glowBytesHeight = 0;
+    std::atomic<bool> glowReadPending{false};
+    std::atomic<bool> glowReadDone{false};
     bool ambientCopiedGlow = false;
     int ambientCopiedWidth = 0;
     int ambientCopiedHeight = 0;
@@ -679,7 +752,23 @@ private:
         params.format = format;
         params.renderable = true;
         params.sampleable = true;
+        // pl_render_image clears what the picture does not cover (the bars of a fitted picture) with a blit
+        params.blit_dst = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
         return pl_tex_recreate(gpu, &tex, &params);
+    }
+
+    /** Hands a Glow copy that has come back to [read] (R, G, B, A in memory; the edge sampling reads 0xAARRGGBB). */
+    void takeGlowRead(AmbientRead& read) {
+        if (!glowReadDone.exchange(false)) return;
+        read.pixels.resize(static_cast<size_t>(glowBytesWidth) * glowBytesHeight);
+        for (size_t i = 0; i < read.pixels.size(); ++i) {
+            read.pixels[i] = 0xFF000000u | static_cast<uint32_t>(glowBytes[4 * i]) << 16 |
+                static_cast<uint32_t>(glowBytes[4 * i + 1]) << 8 | glowBytes[4 * i + 2];
+        }
+        read.width = glowBytesWidth;
+        read.height = glowBytesHeight;
+        read.copied = true;
+        glowReadPending.store(false);
     }
 
     /** An 8-bit texture to render into and read back (Glow's copy, as Android's PixelCopy bitmap). */
@@ -692,6 +781,7 @@ private:
         params.format = format;
         params.renderable = true;
         params.host_readable = true;
+        params.blit_dst = (format->caps & PL_FMT_CAP_BLITTABLE) != 0;
         return pl_tex_recreate(gpu, &tex, &params);
     }
 
@@ -740,9 +830,10 @@ private:
     }
 
     /**
-     * Ambient mode's layer from [image] (Android's AmbientRenderer.copy, onCopy and draw): the picture copied tone-mapped to SDR when
-     * [copyNow] (or the copy no longer fits), Glow's read back into [read]; then Blur's copy or Glow's light field blurred, with the
-     * colour lift and the opacity, in [ambientLayer]. False when there is nothing to draw yet.
+     * Ambient mode's layer from [image] (Android's AmbientRenderer.copy, onCopy and draw): the picture copied as the SDR picture of the
+     * hand-off is made ([clippedParams]: reference white at SDR white, brighter light clipped) when [copyNow] (or the copy no longer
+     * fits), Glow's read back into [read]; then Blur's copy or Glow's light field blurred, with the colour lift and the opacity, in
+     * [ambientLayer]. False when there is nothing to draw yet.
      */
     bool makeAmbient(const pl_frame& image, const DelosHdrAmbient& ambient, bool copyNow, AmbientRead& read) {
         const bool glow = ambient.style > 0.5f;
@@ -750,28 +841,40 @@ private:
         const int copyHeight = std::max(1, static_cast<int>(std::lround(ambient.copySize[1])));
         const bool stale = !ambientCopied || ambientCopiedGlow != glow || ambientCopiedWidth != copyWidth ||
             ambientCopiedHeight != copyHeight;
-        if (copyNow || stale) {
+        takeGlowRead(read);
+        // A Glow copy still on its way back waits: its texture is not drawn over before it has been read
+        if ((copyNow || stale) && !(glow && glowReadPending.load())) {
             ambientCopied = false;
             pl_tex& into = glow ? ambientRead : ambientCopy;
             if (!(glow ? readable(into, copyWidth, copyHeight) : texture(into, copyWidth, copyHeight))) return false;
-            // In the interface's colour: the layer is shown in it, so the picture's own light comes back unchanged
+            // In the interface's colour, mapped as the SDR picture is: the layer is shown in that colour, so the picture's own light
+            // comes back unchanged, and the bars show what the DELOS window's fill showed of the SDR picture before the hand-off
+            // (libplacebo's default tone curve made them darker in this window and moved Glow's colours, a jump at the hand-off)
             pl_frame copy = textureFrame(into, sdrColour());
-            if (!pl_render_image(renderer, &image, &copy, &pl_render_default_params)) return false;
+            if (!pl_render_image(renderer, &image, &copy, &clippedParams)) return false;
             if (glow) {
-                std::vector<uint8_t> bytes(static_cast<size_t>(copyWidth) * copyHeight * 4);
+                // Read back asynchronously where the GPU can (Android's PixelCopy is too): a blocking download stalled the frame
+                // being drawn for the GPU's whole queue; the copy reaches the UI thread with the next frame instead
+                glowBytes.resize(static_cast<size_t>(copyWidth) * copyHeight * 4);
+                glowBytesWidth = copyWidth;
+                glowBytesHeight = copyHeight;
                 pl_tex_transfer_params transfer{};
                 transfer.tex = ambientRead;
-                transfer.ptr = bytes.data();
-                if (!pl_tex_download(gpu, &transfer)) return false;
-                // R, G, B, A in memory; the edge sampling reads 0xAARRGGBB
-                read.pixels.resize(static_cast<size_t>(copyWidth) * copyHeight);
-                for (size_t i = 0; i < read.pixels.size(); ++i) {
-                    read.pixels[i] = 0xFF000000u | static_cast<uint32_t>(bytes[4 * i]) << 16 | static_cast<uint32_t>(bytes[4 * i + 1]) << 8 |
-                        bytes[4 * i + 2];
+                transfer.ptr = glowBytes.data();
+                if (gpu->limits.callbacks) {
+                    transfer.callback = [](void* priv) { static_cast<Compositor*>(priv)->glowReadDone.store(true); };
+                    transfer.priv = this;
+                    glowReadPending.store(true);
+                    if (!pl_tex_download(gpu, &transfer)) {
+                        glowReadPending.store(false);
+                        return false;
+                    }
+                } else {
+                    if (!pl_tex_download(gpu, &transfer)) return false;
+                    glowReadDone.store(true);
+                    glowReadPending.store(true);
+                    takeGlowRead(read);
                 }
-                read.width = copyWidth;
-                read.height = copyHeight;
-                read.copied = true;
             }
             ambientCopied = true;
             ambientCopiedGlow = glow;
@@ -834,52 +937,50 @@ private:
     }
 
     /**
-     * The video with effects: drawn into [area]'s size divided by the blur's box (the picture sampled at the blur's scale, as a mip
-     * level is), zoomed into a window-sized picture by [kZoomShader], then drawn with the overlay. All in the target's colour, so HDR
-     * stays HDR behind the menu.
+     * The video with effects, as the DELOS window's video layer has them: the whole window (the picture in [area], black bars) drawn
+     * at the size where the blur's sigma is at most [kBlurSigmaAtScale] pixels (libplacebo's filtered downscaling), blurred there by a
+     * separable Gaussian of the same sigma as Skia's ([DelosHdrEffect.blurSigma]), then scaled back up with linear filtering and
+     * zoomed into a window-sized picture by [kZoomShader], with each channel clipped at [limit] (target code; 1: none, the hand-off's
+     * light), and drawn with the overlays. All in the target's colour, so HDR stays HDR behind the menu.
      */
     bool composeWithEffect(const pl_frame& image, pl_frame& target, const pl_rect2df& area, const DelosHdrEffect& effect,
-                           float width, float height) {
-        const float areaWidth = area.x1 - area.x0;
-        const float areaHeight = area.y1 - area.y0;
-        const float box = std::max(effect.blurBox, 1.0f);
-        if (!texture(mid, static_cast<int>(std::lround(areaWidth / box)), static_cast<int>(std::lround(areaHeight / box))) ||
-            !texture(posed, static_cast<int>(width), static_cast<int>(height))) return false;
+                           float width, float height, float limit) {
+        const float sigma = effect.blurSigma >= kMinBlurSigma ? effect.blurSigma : 0.0f;
+        const float scale = std::max(1.0f, sigma / kBlurSigmaAtScale);
+        const int smallWidth = std::max(1, static_cast<int>(std::lround(width / scale)));
+        const int smallHeight = std::max(1, static_cast<int>(std::lround(height / scale)));
+        if (!texture(mid, smallWidth, smallHeight) || !texture(posed, static_cast<int>(width), static_cast<int>(height))) return false;
         pl_frame small = textureFrame(mid, target.color);
-        if (!pl_render_image(renderer, &image, &small, &pl_render_fast_params)) return false;
-
-        const float areaValue[4] = {area.x0, area.y0, areaWidth, areaHeight};
-        const float centerValue[2] = {width / 2, height / 2};
-        const float zoomValue = std::max(effect.zoom, 0.01f);
-        const pl_shader_var variables[] = {
-            {pl_var_vec4("area"), areaValue, true},
-            {pl_var_vec2("center"), centerValue, true},
-            {pl_var_float("zoom"), &zoomValue, true},
-        };
-        pl_shader_desc source{};
-        source.desc.name = "src";
-        source.desc.type = PL_DESC_SAMPLED_TEX;
-        source.binding.object = mid;
-        source.binding.sample_mode = PL_TEX_SAMPLE_LINEAR;
-        source.binding.address_mode = PL_TEX_ADDRESS_CLAMP;
-        pl_custom_shader custom{};
-        custom.description = "DELOS video zoom";
-        custom.body = kZoomShader;
-        custom.input = PL_SHADER_SIG_NONE;
-        custom.output = PL_SHADER_SIG_COLOR;
-        custom.descriptors = &source;
-        custom.num_descriptors = 1;
-        custom.variables = variables;
-        custom.num_variables = static_cast<int>(std::size(variables));
-        pl_shader shader = pl_dispatch_begin(dispatch);
-        if (!pl_shader_custom(shader, &custom)) {
-            pl_dispatch_abort(dispatch, &shader);
-            return false;
+        small.crop = {area.x0 / scale, area.y0 / scale, area.x1 / scale, area.y1 / scale};
+        if (!pl_render_image(renderer, &image, &small, &videoParams)) return false;
+        if (sigma > 0.0f) {
+            if (!texture(blurred, smallWidth, smallHeight)) return false;
+            const float size[2] = {static_cast<float>(smallWidth), static_cast<float>(smallHeight)};
+            const float smallSigma = sigma / scale;
+            const float radius = std::ceil(3.0f * smallSigma);
+            const float across[2] = {1.0f / size[0], 0.0f};
+            const float down[2] = {0.0f, 1.0f / size[1]};
+            for (int pass = 0; pass < 2; ++pass) {
+                const pl_shader_var variables[] = {
+                    {pl_var_vec2("size"), size, true},
+                    {pl_var_vec2("texel"), pass == 0 ? across : down, true},
+                    {pl_var_float("sigma"), &smallSigma, true},
+                    {pl_var_float("radius"), &radius, true},
+                };
+                if (!runShader("DELOS menu blur", nullptr, kGaussianShader, pass == 0 ? mid : blurred, pass == 0 ? blurred : mid,
+                               variables, static_cast<int>(std::size(variables)))) return false;
+            }
         }
-        pl_dispatch_params params{};
-        params.shader = &shader;
-        params.target = posed;
-        if (!pl_dispatch_finish(dispatch, &params)) return false;
+        const float size[2] = {width, height};
+        const float center[2] = {width / 2, height / 2};
+        const float zoom = std::max(effect.zoom, 0.01f);
+        const pl_shader_var variables[] = {
+            {pl_var_vec2("size"), size, true},
+            {pl_var_vec2("center"), center, true},
+            {pl_var_float("zoom"), &zoom, true},
+            {pl_var_float("limit"), &limit, true},
+        };
+        if (!runShader("DELOS video zoom", nullptr, kZoomShader, mid, posed, variables, static_cast<int>(std::size(variables)))) return false;
         pl_frame whole = textureFrame(posed, target.color);
         target.crop = {0, 0, width, height};
         return pl_render_image(renderer, &whole, &target, &pl_render_fast_params);
@@ -975,6 +1076,22 @@ int displayFor(const int32_t bounds[4]) {
     return std::max(holding, 0);
 }
 
+/** How long the stream window's light takes to rise from the SDR picture's to the stream's own ([handOffPeak]). */
+constexpr uint64_t kHandOffNanos = 700'000'000ULL;
+
+/**
+ * The light the stream window's picture is clipped at [elapsed] nanoseconds after it was shown (0: none): SDR white (203 nits) at
+ * first, as the DELOS window's SDR picture showed it, then up to the picture's own peak ([sourcePeak]; unknown: 10000) along a smooth
+ * curve over [kHandOffNanos], so the switch between the windows shows no jump and the highlights come in.
+ */
+float handOffPeak(uint64_t elapsed, float sourcePeak) {
+    const float peak = sourcePeak > 0.0f ? sourcePeak : 10000.0f;
+    if (elapsed >= kHandOffNanos || peak <= PL_COLOR_SDR_WHITE) return 0.0f;
+    const float t = static_cast<float>(elapsed) / static_cast<float>(kHandOffNanos);
+    const float eased = t * t * (3.0f - 2.0f * t);
+    return PL_COLOR_SDR_WHITE * std::pow(peak / PL_COLOR_SDR_WHITE, eased);
+}
+
 /** The one stream window's presenter thread. */
 class Presenter {
 public:
@@ -988,6 +1105,8 @@ public:
         redraw = true;
         state = State::STARTING;
         for (auto& counter : counters) counter.store(0);
+        acquireNanos.store(0);
+        shownAt = 0;
         samples.clear();
         effect = kIdentityEffect;
         previewMaxWidth = 0;
@@ -995,6 +1114,8 @@ public:
         ambient = DelosHdrAmbient{};
         ambientDirty = true;
         glowPixels.clear();
+        lastOverlay.clear();
+        lastOverlayWidth = 0;
         this->scaleMode = scaleMode;
         this->fps = std::max(fps, 1);
         thread = std::thread(&Presenter::run, this);
@@ -1018,6 +1139,8 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         overlayPixels.clear();
         overlayDirty = false;
+        lastOverlay.clear();
+        lastOverlayWidth = 0;
         previewMaxWidth = 0;
         previewMaxHeight = 0;
         dropPreview();
@@ -1051,23 +1174,34 @@ public:
         return true;
     }
 
-    void setOverlay(const void* pixels, int width, int height, int rowBytes, bool rgba) {
+    /** The interface's new picture; false (nothing uploaded, nothing drawn again) when it is the same as the last one. */
+    bool setOverlay(const void* pixels, int width, int height, int rowBytes, bool rgba) {
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if (pixels != nullptr && width > 0 && height > 0 && rowBytes >= width * 4) {
-                const auto* bytes = static_cast<const uint8_t*>(pixels);
-                overlayPixels.assign(bytes, bytes + static_cast<size_t>(rowBytes) * height);
+            const bool given = pixels != nullptr && width > 0 && height > 0 && rowBytes >= width * 4;
+            const auto* bytes = static_cast<const uint8_t*>(pixels);
+            const size_t length = given ? static_cast<size_t>(rowBytes) * height : 0;
+            if (given ? lastOverlay.size() == length && lastOverlayWidth == width && lastOverlayRgba == rgba &&
+                    std::memcmp(lastOverlay.data(), bytes, length) == 0
+                : lastOverlay.empty() && lastOverlayWidth == 0) return false;
+            if (given) {
+                lastOverlay.assign(bytes, bytes + length);
+                overlayPixels = lastOverlay;
                 overlayWidth = width;
                 overlayHeight = height;
                 overlayRowBytes = rowBytes;
                 overlayRgba = rgba;
             } else {
+                lastOverlay.clear();
                 overlayPixels.clear();
             }
+            lastOverlayWidth = given ? width : 0;
+            lastOverlayRgba = rgba;
             overlayDirty = true;
             redraw = true;
         }
         changed.notify_all();
+        return true;
     }
 
     void setEffect(const DelosHdrEffect& value) {
@@ -1197,6 +1331,10 @@ private:
     int glowHeight = 0;
     uint64_t glowSerial = 0;
     std::vector<uint8_t> overlayPixels;
+    // The interface's last picture as it was handed over, to know an unchanged one
+    std::vector<uint8_t> lastOverlay;
+    int lastOverlayWidth = 0;
+    bool lastOverlayRgba = false;
     int overlayWidth = 0;
     int overlayHeight = 0;
     int overlayRowBytes = 0;
@@ -1210,6 +1348,10 @@ private:
     int scaleMode = 0;
     int fps = 60;
     std::atomic<uint64_t> counters[DELOS_HDR_STAT_COUNT]{};
+    /** The part of the render time spent waiting for a swapchain image (pl_swapchain_start_frame), summed. */
+    std::atomic<uint64_t> acquireNanos{0};
+    /** When the window was shown (nowNanos), for the hand-off's light ([handOffPeak]); 0 before. */
+    uint64_t shownAt = 0;
     std::mutex samplesMutex;
     std::deque<std::array<int64_t, DELOS_HDR_SAMPLE_FIELDS>> samples;
     // The SDR picture while the window is hidden: its bounds (mutex), the newest picture (previewMutex)
@@ -1280,9 +1422,14 @@ private:
         }
         pl_vulkan_swapchain_params swapchainParams{};
         swapchainParams.surface = window.surface.surface;
-        // FIFO: the display's refresh paces the stream (plvk.cpp with V-Sync on); one queued image keeps the latency at a frame
-        swapchainParams.present_mode = VK_PRESENT_MODE_FIFO_KHR;
-        swapchainParams.swapchain_depth = 1;
+        // MAILBOX where the surface has it (Wayland compositors, gamescope): the newest frame is drawn as it arrives and the
+        // compositor shows the newest at its refresh, as the DELOS window's frames are; FIFO made every frame wait for the display
+        // (about 5 ms) and for a free image (about 7 ms) on the Steam Deck. libplacebo falls back to FIFO where MAILBOX is missing;
+        // DELOS_HDR_PRESENT_MODE=fifo keeps FIFO (plvk.cpp's V-Sync order) for comparison.
+        const char* presentMode = std::getenv("DELOS_HDR_PRESENT_MODE");
+        const bool fifo = presentMode != nullptr && std::strcmp(presentMode, "fifo") == 0;
+        swapchainParams.present_mode = fifo ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_MAILBOX_KHR;
+        swapchainParams.swapchain_depth = fifo ? 1 : 2;
         // Some drivers do not dither 10-bit SDR output correctly (plvk.cpp)
         swapchainParams.disable_10bit_sdr = true;
         pl_swapchain swapchain = pl_vulkan_create_swapchain(device.vulkan, &swapchainParams);
@@ -1336,8 +1483,11 @@ private:
                 reportAt = Clock::now() + std::chrono::seconds(5);
             }
             const bool visible = window.visible.load(std::memory_order_acquire);
+            if (visible && shownAt == 0) shownAt = nowNanos();
+            // The hand-off's light still rises: the picture is drawn again at the display's pace, new frame or not
+            const bool handingOff = visible && nowNanos() - shownAt < kHandOffNanos;
             if (visible) {
-                // Waits for the queued present: a frame picked after it reaches the screen with the least delay (plvk.cpp)
+                // Waits until the swapchain takes another frame (FIFO: the queued present; MAILBOX: at once)
                 pl_swapchain_swap_buffers(swapchain);
             }
             AVFrame* arrived = nullptr;
@@ -1355,13 +1505,13 @@ private:
             int previewBoundH = 0;
             {
                 std::unique_lock<std::mutex> lock(mutex);
-                changed.wait_for(lock, std::chrono::milliseconds(visible ? 100 : 50),
+                changed.wait_for(lock, std::chrono::milliseconds(!visible ? 50 : handingOff ? 8 : 100),
                     [this] { return stopRequested || pending != nullptr || redraw || (captureRequested && !captureDone); });
                 if (stopRequested) break;
                 arrived = pending;
                 arrivedAt = pendingAt;
                 pending = nullptr;
-                again = redraw;
+                again = redraw || handingOff;
                 redraw = false;
                 now = effect;
                 if (ambientDirty) {
@@ -1415,6 +1565,7 @@ private:
                 invalidate();
                 continue;
             }
+            acquireNanos.fetch_add(nowNanos() - started, std::memory_order_relaxed);
             pl_frame output{};
             pl_frame_from_swapchain(&output, &swapchainFrame);
             pl_frame image{};
@@ -1429,7 +1580,8 @@ private:
             const bool copyNow = mapped && arrived != nullptr && ambientNow.enabled > 0.5f &&
                 Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
             read.copied = false;
-            if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode, ambientNow, copyNow, read))
+            const float peakLimit = mapped && shownAt != 0 ? handOffPeak(nowNanos() - shownAt, image.color.hdr.max_luma) : 0.0f;
+            if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode, ambientNow, copyNow, read, peakLimit))
                 logLine("drawing the window failed");
             if (copyNow) lastAmbientCopy = Clock::now();
             if (read.copied) {
@@ -1494,11 +1646,12 @@ private:
         stats(values, DELOS_HDR_STAT_COUNT);
         const uint64_t presented = values[DELOS_HDR_STAT_PRESENTED];
         const double frames = std::max<double>(1, static_cast<double>(presented));
-        logLine("counters presented=%llu (+%llu in 5 s) dropped=%llu hdrFrames=%llu frameWaitMs=%.2f renderMs=%.2f stream=%s swapchain=%s",
+        logLine("counters presented=%llu (+%llu in 5 s) dropped=%llu hdrFrames=%llu frameWaitMs=%.2f renderMs=%.2f acquireMs=%.2f stream=%s "
+            "swapchain=%s",
             static_cast<unsigned long long>(presented), static_cast<unsigned long long>(presented - reportedPresented),
             static_cast<unsigned long long>(values[DELOS_HDR_STAT_DROPPED]), static_cast<unsigned long long>(values[DELOS_HDR_STAT_HDR_FRAMES]),
             values[DELOS_HDR_STAT_WAIT_NANOS] / frames / 1e6, values[DELOS_HDR_STAT_RENDER_NANOS] / frames / 1e6,
-            transferName(colour.transfer), transferName(swapchainTransfer));
+            acquireNanos.load() / frames / 1e6, transferName(colour.transfer), transferName(swapchainTransfer));
         reportedPresented = presented;
     }
 
@@ -1707,7 +1860,7 @@ const DelosHdrApi api = {
     [](int fps, int scaleMode) { return presenter.start(fps, scaleMode); },
     [] { presenter.stop(); },
     [](const AVFrame* frame, const DelosHdrMetadata* metadata) { return presenter.submit(frame, metadata); },
-    [](const void* pixels, int width, int height, int rowBytes, bool rgba) { presenter.setOverlay(pixels, width, height, rowBytes, rgba); },
+    [](const void* pixels, int width, int height, int rowBytes, bool rgba) { return presenter.setOverlay(pixels, width, height, rowBytes, rgba); },
     [](const DelosHdrEffect* effect) { presenter.setEffect(effect != nullptr ? *effect : kIdentityEffect); },
     [](int32_t* events, int capacity, int timeoutMs) { return presenter.input.wait(events, capacity, timeoutMs); },
     [](uint64_t* values, int count) { presenter.stats(values, count); },
@@ -1770,14 +1923,94 @@ bool near(const std::array<float, 3>& rgb, float expected, float tolerance = 0.0
     return std::all_of(rgb.begin(), rgb.end(), [&](float value) { return std::fabs(value - expected) < tolerance; });
 }
 
-/** The ST.2084 (PQ) code value of [nits]. */
-float pqOf(float nits) {
-    const float y = std::pow(std::max(nits, 0.0f) / 10000.0f, 0.1593017578125f);
-    return std::pow((0.8359375f + 18.8515625f * y) / (1.0f + 18.6875f * y), 78.84375f);
-}
-
 /** A dark interface grey (a scrim or a panel): where the piecewise sRGB curve and gamma 2.2 differ most. */
 constexpr uint8_t kDarkGrey = 26;
+
+/** What the menu's blur check found ([checkMenuBlur]). */
+struct BlurCheck {
+    bool drawn = false;
+    /** The blurred stripes, away from the window's edges: an even grey has both near 0.6. */
+    float stripesMin = 1.0f;
+    float stripesMax = 0.0f;
+    /** The largest step between neighbours across the edge between the test picture's patches, and the value a sigma right of it. */
+    float maxStep = 1.0f;
+    float atSigma = 0.0f;
+    float expectedAtSigma = 0.0f;
+
+    bool ok() const {
+        return drawn && stripesMin > 0.58f && stripesMax < 0.62f && maxStep < 0.01f && std::fabs(atSigma - expectedAtSigma) < 0.015f;
+    }
+};
+
+/**
+ * The menu's blur at full strength (sigma 16 window pixels) through [compositor]: over 1-pixel stripes of PQ 0.4 and 0.8 (fine detail
+ * a blur of a sampled smaller picture turns into blotches), and across the edge between [image]'s patches (left grey, right bright)
+ * compared with a Gaussian's.
+ */
+BlurCheck checkMenuBlur(pl_gpu gpu, Compositor& compositor, pl_frame& image, const pl_rect2df& full, int width, int height) {
+    BlurCheck check;
+    constexpr float sigma = 16.0f;
+    DelosHdrEffect menu = kIdentityEffect;
+    menu.blurSigma = sigma;
+    const DelosHdrAmbient off{};
+    AmbientRead read;
+    pl_fmt format = pl_find_named_fmt(gpu, "rgba16");
+    if (format == nullptr) return check;
+    pl_tex_params params{};
+    params.w = width;
+    params.h = height;
+    params.format = format;
+    params.sampleable = true;
+    params.host_writable = true;
+    pl_tex stripes = pl_tex_create(gpu, &params);
+    if (stripes == nullptr) return check;
+    std::vector<uint16_t> values(static_cast<size_t>(width) * height * 4);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const auto code = static_cast<uint16_t>(std::lround((x % 2 == 0 ? 0.4 : 0.8) * 65535.0));
+            uint16_t* pixel = &values[(static_cast<size_t>(y) * width + x) * 4];
+            pixel[0] = pixel[1] = pixel[2] = code;
+            pixel[3] = 65535;
+        }
+    }
+    pl_tex_transfer_params upload{};
+    upload.tex = stripes;
+    upload.ptr = values.data();
+    std::vector<uint16_t> blurredStripes, blurredEdge;
+    const bool stripesDrawn = pl_tex_upload(gpu, &upload) &&
+        renderAndRead(gpu, width, height, pl_color_space_hdr10, blurredStripes, [&](const pl_frame& output) {
+            pl_frame source = textureFrame(stripes, pl_color_space_hdr10);
+            return compositor.compose(&source, output, menu, 0, off, false, read);
+        });
+    const bool edgeDrawn = renderAndRead(gpu, width, height, pl_color_space_hdr10, blurredEdge, [&](const pl_frame& output) {
+        image.crop = full;
+        return compositor.compose(&image, output, menu, 0, off, false, read);
+    });
+    pl_tex_destroy(gpu, &stripes);
+    check.drawn = stripesDrawn && edgeDrawn;
+    if (!check.drawn) return check;
+    const int margin = static_cast<int>(3 * sigma);
+    for (int y = std::min(margin, height / 2); y < std::max(height - margin, height / 2 + 1); y += 2) {
+        for (int x = margin; x < width - margin; ++x) {
+            const float value = pixelAt(blurredStripes, width, x, y)[1];
+            check.stripesMin = std::min(check.stripesMin, value);
+            check.stripesMax = std::max(check.stripesMax, value);
+        }
+    }
+    const int row = height / 2;
+    check.maxStep = 0.0f;
+    for (int x = 1; x < width; ++x)
+        check.maxStep = std::max(check.maxStep, std::fabs(pixelAt(blurredEdge, width, x, row)[1] - pixelAt(blurredEdge, width, x - 1, row)[1]));
+    // The patches meet at width / 2; the pixel whose middle is about a sigma right of it
+    const int x = width / 2 + static_cast<int>(sigma);
+    const float distance = x + 0.5f - width / 2.0f;
+    const float share = 0.5f * (1.0f + std::erf(distance / (sigma * std::sqrt(2.0f))));
+    const float grey = pixelAt(blurredEdge, width, margin / 4, row)[1];
+    const float bright = pixelAt(blurredEdge, width, width - 1 - margin / 4, row)[1];
+    check.atSigma = pixelAt(blurredEdge, width, x, row)[1];
+    check.expectedAtSigma = grey + (bright - grey) * share;
+    return check;
+}
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void) { return &api; }
@@ -1833,8 +2066,42 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const bool sdrDrawn = plain(pl_color_space_srgb, sdr, kIdentityEffect);
             // 2. The effect path (the menu's blur): a flat patch keeps its value away from the edge between the patches
             DelosHdrEffect blur = kIdentityEffect;
-            blur.blurBox = 8.0f;
+            blur.blurSigma = 4.0f;
             const bool blurDrawn = plain(pl_color_space_hdr10, blurred, blur);
+            // 2a. The menu's full blur over fine detail (1-pixel stripes of PQ 0.4 and 0.8) is a smooth Gaussian: an even 0.6
+            //     everywhere, no blocks (a blur drawn by sampling a smaller picture shows blotches of the stripes' extremes); across
+            //     the edge between the patches it rises in small steps, a sigma from the edge where a Gaussian puts it
+            BlurCheck blurCheck = checkMenuBlur(gpu, *compositor, image, full, width, height);
+            // 2b. The menu closes: the picture is exactly the plain one again, also after a blur the backdrop's end leaves a hair above
+            //     0 (the blocks that stayed after the menu)
+            std::vector<uint16_t> afterMenu, leftover;
+            DelosHdrEffect hair = kIdentityEffect;
+            hair.blurSigma = 0.575f;
+            const bool closedDrawn = plain(pl_color_space_hdr10, afterMenu, kIdentityEffect) && plain(pl_color_space_hdr10, leftover, hair);
+            const bool closedExact = closedDrawn && hdrDrawn && afterMenu == hdr && leftover == hdr;
+            // 2c. The hand-off: the window's first frame clips the light at SDR white as the SDR picture does (the 1000-nit patch at
+            //     PQ 0.58, the reference grey unchanged), and its light rises to the picture's own over the hand-off
+            std::vector<uint16_t> handOff;
+            const bool handOffDrawn = renderAndRead(gpu, width, height, pl_color_space_hdr10, handOff, [&](const pl_frame& output) {
+                image.crop = full;
+                return compositor->compose(&image, output, kIdentityEffect, 0, off, false, read, PL_COLOR_SDR_WHITE);
+            });
+            const auto handOffGrey = handOffDrawn ? pixelAt(handOff, width, width / 4, height / 2) : std::array<float, 3>{};
+            const auto handOffBright = handOffDrawn ? pixelAt(handOff, width, 3 * width / 4, height / 2) : std::array<float, 3>{};
+            //     In a window with bars (twice the picture's height) the bars stay black and libplacebo reports nothing (its clear of
+            //     the bars needs a texture it can blit into)
+            std::vector<uint16_t> handOffBarsPixels;
+            const int errorsBefore = placeboErrors.load();
+            const bool handOffBarsDrawn = renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, handOffBarsPixels, [&](const pl_frame& output) {
+                image.crop = full;
+                return compositor->compose(&image, output, kIdentityEffect, 0, off, false, read, PL_COLOR_SDR_WHITE);
+            });
+            const auto handOffBar = handOffBarsDrawn ? pixelAt(handOffBarsPixels, width, width / 8, height / 4) : std::array<float, 3>{1, 1, 1};
+            const bool handOffBars = handOffBarsDrawn && near(handOffBar, 0.0f, 0.01f) && placeboErrors.load() == errorsBefore;
+            const bool handOffCurve = handOffPeak(0, 1015.0f) == PL_COLOR_SDR_WHITE &&
+                handOffPeak(kHandOffNanos / 2, 1015.0f) > PL_COLOR_SDR_WHITE &&
+                handOffPeak(kHandOffNanos / 2, 1015.0f) < 1015.0f &&
+                handOffPeak(kHandOffNanos, 1015.0f) == 0.0f;
             // 3. The interface: an opaque white overlay over the right quarter (the 1000-nit patch) is SDR white, 203 nits,
             //    PQ 0.5806 (BT.2408); over the left eighth an opaque black is black and a dark grey (26) is gamma 2.2 of 203 nits, as
             //    the desktop shows an SDR window (the piecewise sRGB curve would read about 0.19); the transparent rest leaves the
@@ -1866,7 +2133,8 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             image.crop = full;
             const bool shotTaken = compositor->capturePq(image, shot, shotWidth, shotHeight);
             // 6. Ambient mode (Blur at full opacity): a window twice the picture's height has bars above and below it, filled with the
-            //    picture tone-mapped to SDR (SDR white at most) and blurred; the picture between them is untouched
+            //    picture as the SDR picture has it (the reference grey and the 1000-nit patch both SDR white) and blurred: SDR white,
+            //    as the DELOS window's fill of the SDR picture; the picture between them is untouched
             DelosHdrAmbient ambient{};
             ambient.enabled = 1;
             ambient.copySize[0] = static_cast<float>(std::max(1, width / 12));
@@ -1915,8 +2183,17 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
                 image.crop = full;
                 return compositor->compose(&image, output, kIdentityEffect, 0, glow, true, glowRead);
             });
+            // The copy comes back asynchronously: once the GPU is done, the next drawing hands it over
+            pl_gpu_finish(gpu);
+            if (!glowRead.copied) {
+                std::vector<uint16_t> again;
+                renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, again, [&](const pl_frame& output) {
+                    image.crop = full;
+                    return compositor->compose(&image, output, kIdentityEffect, 0, glow, false, glowRead);
+                });
+            }
             const int y = height / 2;
-            char text[1024];
+            char text[1400];
             const auto hl = hdrDrawn ? pixelAt(hdr, width, width / 4, y) : std::array<float, 3>{};
             const auto hr = hdrDrawn ? pixelAt(hdr, width, 3 * width / 4, y) : std::array<float, 3>{};
             const auto sl = sdrDrawn ? pixelAt(sdr, width, width / 4, y) : std::array<float, 3>{};
@@ -1926,7 +2203,7 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const auto uiBlack = overlaid ? pixelAt(interface, width, width / 32, y) : std::array<float, 3>{1, 1, 1};
             const auto uiDark = overlaid ? pixelAt(interface, width, 3 * width / 32, y) : std::array<float, 3>{};
             const auto under = overlaid ? pixelAt(interface, width, 5 * width / 8, y) : std::array<float, 3>{};
-            const float darkPq = pqOf(PL_COLOR_SDR_WHITE * std::pow(kDarkGrey / 255.0f, 2.2f));
+            const float darkPq = pqCode(PL_COLOR_SDR_WHITE * std::pow(kDarkGrey / 255.0f, 2.2f));
             const auto sh = shotTaken ? pixelAt(shot, shotWidth, 3 * shotWidth / 4, shotHeight / 2) : std::array<float, 3>{};
             const auto barTop = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, height / 4) : std::array<float, 3>{};
             const auto barBottom = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, 7 * height / 4) : std::array<float, 3>{};
@@ -1936,23 +2213,29 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             std::snprintf(text, sizeof(text),
                 "device=%s format=%s dmabuf=%s stream=%s peak=%.0f hdr10=%.3f|%.3f srgb=%.3f|%.3f blurred=%.3f interfaceWhite=%.4f "
                 "interfaceBlack=%.4f interfaceDark=%.4f(%.4f) besideInterface=%.3f sdrPicture=%.3f|%.3f capture=%dx%d:%.3f "
-                "ambientBars=%.3f|%.3f ambientPicture=%.3f glowLit=%.3f,%.3f,%.3f glowDark=%.3f glowCopy=%dx%d",
+                "ambientBars=%.3f|%.3f ambientPicture=%.3f glowLit=%.3f,%.3f,%.3f glowDark=%.3f glowCopy=%dx%d "
+                "menuBlurStripes=%.3f..%.3f menuBlurStep=%.4f menuBlurAtSigma=%.3f(%.3f) menuClosedExact=%s handOff=%.3f|%.3f handOffCurve=%s "
+                "handOffBars=%s",
                 deviceName(instance, vulkan->phys_device).c_str(), av_get_pix_fmt_name(static_cast<AVPixelFormat>(frame->format)),
                 (gpu->import_caps.tex & PL_HANDLE_DMA_BUF) != 0 ? "yes" : "no", transferName(image.color.transfer),
                 image.color.hdr.max_luma, hl[1], hr[1], sl[1], sr[1], bl[1], ui[1], uiBlack[1], uiDark[1], darkPq, under[1],
                 previewGrey, previewBright, shotWidth, shotHeight, sh[1], barTop[1], barBottom[1], between[1], lit[0], lit[1], lit[2],
-                dark[1], glowRead.width, glowRead.height);
+                dark[1], glowRead.width, glowRead.height, blurCheck.stripesMin, blurCheck.stripesMax, blurCheck.maxStep,
+                blurCheck.atSigma, blurCheck.expectedAtSigma, closedExact ? "yes" : "no", handOffGrey[1], handOffBright[1],
+                handOffCurve ? "yes" : "no", handOffBars ? "yes" : "no");
             line = text;
             const bool ok = hdrDrawn && sdrDrawn && blurDrawn && overlaid && previewed && shotTaken && ambientDrawn && glowDrawn &&
                 near(hl, kSmokeGreyPq) && near(hr, kSmokeBrightPq) && sr[1] > sl[1] && sl[1] > 0.1f &&
                 near(bl, kSmokeGreyPq) && near(ui, kSmokeSdrWhitePq, 0.01f) && near(uiBlack, 0.0f, 0.01f) && near(uiDark, darkPq, 0.01f) &&
                 near(under, kSmokeBrightPq) && previewGrey > 0.95f && previewBright >= previewGrey &&
                 shotWidth == width && shotHeight == height && near(sh, kSmokeBrightPq) &&
-                barTop[1] > 0.1f && barTop[1] < kSmokeSdrWhitePq + 0.01f && std::fabs(barBottom[1] - barTop[1]) < 0.05f &&
+                near(barTop, kSmokeSdrWhitePq, 0.01f) && std::fabs(barBottom[1] - barTop[1]) < 0.01f &&
                 near(between, kSmokeGreyPq) &&
                 lit[1] > 0.2f && lit[1] > lit[0] + 0.1f && lit[1] > lit[2] + 0.1f && dark[1] < 0.05f &&
                 glowRead.copied && glowRead.width == 256 && glowRead.height == static_cast<int>(glow.copySize[1]) &&
-                glowRead.pixels.size() == static_cast<size_t>(glowRead.width) * glowRead.height;
+                glowRead.pixels.size() == static_cast<size_t>(glowRead.width) * glowRead.height &&
+                blurCheck.ok() && closedExact && handOffDrawn && near(handOffGrey, kSmokeGreyPq) &&
+                near(handOffBright, kSmokeSdrWhitePq, 0.01f) && handOffCurve && handOffBars;
             result = ok ? 1 : -1;
             pl_unmap_avframe(gpu, &image);
         }
