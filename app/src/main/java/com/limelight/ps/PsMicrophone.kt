@@ -1,10 +1,6 @@
 package com.limelight.ps
 
-import android.annotation.SuppressLint
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.MediaRecorder
-import android.os.Process
+import com.limelight.shell.platform.Process
 
 /** The Opus encoder of the microphone (ps_opus.c): 48 kHz mono, restricted low delay, constant bitrate. */
 internal class PsOpusEncoder(sampleRate: Int, bitrate: Int) : AutoCloseable {
@@ -19,7 +15,7 @@ internal class PsOpusEncoder(sampleRate: Int, bitrate: Int) : AutoCloseable {
     }
 
     private companion object {
-        init { System.loadLibrary("moonlight-core") }
+        init { loadPsNative() }
 
         @JvmStatic external fun create(sampleRate: Int, bitrate: Int): Long
         @JvmStatic external fun encode(handle: Long, pcm: ShortArray, frameSize: Int, out: ByteArray): Int
@@ -39,20 +35,14 @@ internal class PsMicrophone(private val send: (ByteArray) -> Unit) : AutoCloseab
 
     fun start() = worker.start()
 
-    @SuppressLint("MissingPermission")
     private fun run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val record = runCatching {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(min, FRAME * 2 * 4))
-        }.getOrNull()
-        if (record == null || record.state != AudioRecord.STATE_INITIALIZED) { PsLog.w(TAG, "microphone unavailable"); record?.release(); return }
-        val encoder = runCatching { PsOpusEncoder(RATE, BITRATE) }.getOrElse { PsLog.w(TAG, "encoder: ${it.message}"); record.release(); return }
+        val record = openPsMicInput(RATE, FRAME * 4)
+        if (record == null) { PsLog.w(TAG, "microphone unavailable"); return }
+        val encoder = runCatching { PsOpusEncoder(RATE, BITRATE) }.getOrElse { PsLog.w(TAG, "encoder: ${it.message}"); record.close(); return }
         val pcm = ShortArray(FRAME)
         val packet = ByteArray(256)
         try {
-            record.startRecording()
             PsLog.i(TAG, "microphone on")
             while (active) {
                 var read = 0
@@ -67,8 +57,7 @@ internal class PsMicrophone(private val send: (ByteArray) -> Unit) : AutoCloseab
                 if (length == PACKET) send(packet.copyOf(PACKET))
             }
         } finally {
-            runCatching { record.stop() }
-            record.release()
+            record.close()
             encoder.close()
         }
     }

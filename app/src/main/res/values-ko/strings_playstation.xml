@@ -24,6 +24,7 @@
     <string name="ps_search_meta">로컬 네트워크</string>
     <string name="ps_sign_in_title">한 번만 로그인</string>
     <string name="ps_sign_in_note">Sony 페이지가 DELOS 안에서 열려요. 비밀번호는 Sony에만 전달되고, DELOS 는 본체 연결을 위해 계정 ID만 저장해요.</string>
+    <string name="ps_sign_in_note_desktop">Sony 페이지가 브라우저에서 열려요. 로그인한 뒤 마지막으로 열린 페이지의 주소를 복사하세요. DELOS 가 클립보드에서 가져와요. 비밀번호는 Sony에만 전달되고, DELOS 는 본체 연결을 위해 계정 ID만 저장해요.</string>
     <string name="ps_sign_in_button">PlayStation Network에 로그인</string>
     <string name="ps_sign_in_failed">로그인 실패: %1$s</string>
     <string name="ps_sign_in_keep">이 계정으로 계속</string>

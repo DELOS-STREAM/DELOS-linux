@@ -24,6 +24,7 @@
     <string name="ps_search_meta">本地网络</string>
     <string name="ps_sign_in_title">登录一次</string>
     <string name="ps_sign_in_note">Sony 的页面会在 DELOS 内打开。密码只发送给 Sony； DELOS 只保存你的账号 ID 用于连接主机。</string>
+    <string name="ps_sign_in_note_desktop">Sony 的页面会在浏览器中打开。登录后，复制最后停留页面的地址： DELOS 会从剪贴板读取。密码只发送给 Sony； DELOS 只保存你的账号 ID 用于连接主机。</string>
     <string name="ps_sign_in_button">登录 PlayStation Network</string>
     <string name="ps_sign_in_failed">登录失败：%1$s</string>
     <string name="ps_sign_in_keep">使用此账号继续</string>

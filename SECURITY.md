@@ -105,11 +105,11 @@ Outbound connections:
 | The PC | Discovery (mDNS on the local network), pairing, library, stream | As above |
 | PlayStation console, UDP 9302 (PS5) and 987 (PS4) | Discovery and wake, including discovery broadcast to `255.255.255.255` | Search text or registration-key-derived wake credential; replies reach the bound local port (9303–9319 preferred, OS-assigned fallback) |
 | PlayStation console, TCP and UDP 9295 | PIN registration, session initialization and TCP control; UDP SRC2/SRC3 registration messages | Registration and session protocol data, account identity and control data |
-| PlayStation console, UDP 9296 | Takion stream | Session handshake, feedback and, when enabled with Android microphone permission, Opus microphone audio for console voice chat |
+| PlayStation console, UDP 9296 | Takion stream | Session handshake, feedback and, when enabled, Opus microphone audio for console voice chat (Android: with the microphone permission; DELOS for Linux: the default recording device through Java Sound) |
 | PlayStation console, UDP 9297 | Senkusha network test before streaming | Unencrypted negotiation and echo probes |
-| `auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize` (HTTPS) | PSN sign-in in a JavaScript-enabled WebView | OAuth client ID, scopes and redirect URL; Sony receives the sign-in |
+| `auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize` (HTTPS) | PSN sign-in: Android in a JavaScript-enabled WebView; DELOS for Linux in the system browser (no web view of its own) | OAuth client ID, scopes and redirect URL; Sony receives the sign-in |
 | `auth.api.sonyentertainmentnetwork.com/2.0/oauth/token` and `/token/<access_token>` (HTTPS) | Authorization-code exchange and account-ID lookup | Authorization code or access token and Basic client credentials |
-| `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | The WebView intercepts the authorization code instead of loading this URL |
+| `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | Android: the WebView intercepts the authorization code instead of loading this URL. DELOS for Linux: the browser loads it and the user copies its address; DELOS reads the clipboard every 0.5 s only while the sign-in step waits, takes only text that is new since the step began, starts with this exact URL and carries a code, exchanges the code at once and keeps only the account ID. No local listener: Sony's client accepts only this redirect URL, so a loopback callback cannot receive it |
 | `images.igdb.com` (HTTPS) | Game images are displayed | Image-ID and size requests |
 | `store.steampowered.com` (HTTPS) | The user opens a Steam store link | App-ID URL |
 | Steam media URLs on `*.steamstatic.com` and `*.steampowered.com` (HTTPS) | Trailers and screenshots supplied by the metadata service | Media requests; the service filters these host suffixes |

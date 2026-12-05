@@ -132,6 +132,14 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Applies a controller rumble strength in percent to the running stream. */
     abstract fun setControllerRumbleIntensity(percent: Int)
 
+    // A PlayStation stream
+
+    /** The console stream behind this session (DelosStreamActivity's conn as a PsConnection); null for a PC stream. */
+    open val playStation: com.limelight.ps.PsConnection? get() = null
+
+    /** Changes only the console picture's local geometry and keeps it in the PlayStation settings (setPlayStationVideoScaleMode). */
+    open fun setPlayStationVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {}
+
     // What the host draws
 
     private class Overlay(val z: Int, val content: @Composable () -> Unit)

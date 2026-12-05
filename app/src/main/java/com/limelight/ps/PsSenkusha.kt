@@ -1,8 +1,5 @@
 package com.limelight.ps
 
-import android.os.ParcelFileDescriptor
-import android.system.Os
-import android.system.OsConstants
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -280,7 +277,7 @@ internal class PsSenkusha(private val host: InetAddress) : AutoCloseable {
          * the path is dropped, not split; false when the platform refuses.
          */
         fun dontFragment(socket: DatagramSocket): Boolean = runCatching {
-            ParcelFileDescriptor.fromDatagramSocket(socket).use { Os.setsockoptInt(it.fileDescriptor, OsConstants.IPPROTO_IP, 10, 2) }
+            setDontFragment(socket)
             true
         }.getOrElse { PsLog.i(TAG, "don't fragment not set: ${it.message}"); false }
     }

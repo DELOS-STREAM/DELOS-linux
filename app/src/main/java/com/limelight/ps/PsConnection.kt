@@ -1,8 +1,10 @@
 package com.limelight.ps
 
-import android.content.Context
-import android.os.Process
-import android.os.SystemClock
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Handler
+import com.limelight.shell.platform.Looper
+import com.limelight.shell.platform.Process
+import com.limelight.shell.platform.SystemClock
 import com.limelight.nvstream.NvConnectionListener
 import com.limelight.nvstream.StreamConnection
 import com.limelight.nvstream.av.audio.AudioRenderer
@@ -360,16 +362,16 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     // The DualSense's voice coils (#125): opened on the first haptics unit, looked for again at most every [HAPTICS_RETRY_MS]
     // while none is plugged in, closed with the stream
     private val hapticsLock = Any()
-    private var haptics: com.limelight.binding.audio.DualSenseHaptics? = null
+    private var haptics: PsHaptics? = null
     private var hapticsTriedAt = 0L
 
-    private fun dualSenseHaptics(): com.limelight.binding.audio.DualSenseHaptics? = synchronized(hapticsLock) {
+    private fun dualSenseHaptics(): PsHaptics? = synchronized(hapticsLock) {
         if (!running || !psPrefs.getBoolean(PsPrefs.DUALSENSE_USB, true)) return null
         haptics?.let { return it }
         val now = SystemClock.uptimeMillis()
         if (hapticsTriedAt != 0L && now - hapticsTriedAt < HAPTICS_RETRY_MS) return null
         hapticsTriedAt = now
-        haptics = com.limelight.binding.audio.DualSenseHaptics.open(appContext)
+        haptics = openPsHaptics(appContext)
         haptics
     }
 
@@ -451,7 +453,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     private fun usePad(number: Int) {
         activePad = number
         firstPadIsPlayStation = padIsPlayStation[number] ?: false
-        if (started) android.os.Handler(android.os.Looper.getMainLooper()).post {
+        if (started) Handler(Looper.getMainLooper()).post {
             listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, MOTION_RATE_HZ)
             listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, MOTION_RATE_HZ)
         }
@@ -498,7 +500,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     @Volatile private var padButtons = 0
     @Volatile private var selectDownMs = 0L
     @Volatile private var selectExtra = 0
-    private val selectHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val selectHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private fun handheldSelect(down: Boolean, mapped: Int): Int {
         val buttons = mapped
@@ -645,7 +647,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     /** The setting and the record-audio permission allow it: the console is told (MIC_CONNECT) and capture starts, unmuted. */
     private fun startMicrophone() {
         if (!psPrefs.getBoolean(PsPrefs.MICROPHONE, false)) return
-        if (appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (!microphonePermitted(appContext)) {
             PsLog.i(TAG, "microphone on in the settings but not permitted")
             return
         }

@@ -24,6 +24,7 @@
     <string name="ps_search_meta">Lokales Netzwerk</string>
     <string name="ps_sign_in_title">Einmal anmelden</string>
     <string name="ps_sign_in_note">Die Seite von Sony öffnet sich in DELOS. Dein Passwort geht nur an Sony; DELOS speichert deine Konto-ID, um die Konsole zu verbinden.</string>
+    <string name="ps_sign_in_note_desktop">Die Seite von Sony öffnet sich in deinem Browser. Kopiere nach der Anmeldung die Adresse der Seite, auf der du landest: DELOS übernimmt sie aus der Zwischenablage. Dein Passwort geht nur an Sony; DELOS speichert deine Konto-ID, um die Konsole zu verbinden.</string>
     <string name="ps_sign_in_button">Bei PlayStation Network anmelden</string>
     <string name="ps_sign_in_failed">Anmeldung fehlgeschlagen: %1$s</string>
     <string name="ps_sign_in_keep">Mit diesem Konto fortfahren</string>

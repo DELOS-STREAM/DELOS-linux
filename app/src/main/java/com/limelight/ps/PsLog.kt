@@ -1,7 +1,7 @@
 package com.limelight.ps
 
-import android.util.Log
 import com.limelight.diag.DiagLog
+import com.limelight.shell.platform.Log
 
 /**
  * The PlayStation code's log: every line goes to logcat as before and to the diagnostic log (DiagLog), so a problem report

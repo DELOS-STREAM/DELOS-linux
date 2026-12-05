@@ -16,7 +16,7 @@ class PsOpus(private val sampleRate: Int, val channels: Int) : AutoCloseable {
     }
 
     private companion object {
-        init { System.loadLibrary("moonlight-core") }
+        init { loadPsNative() }
 
         @JvmStatic external fun create(sampleRate: Int, channels: Int): Long
         @JvmStatic external fun decode(handle: Long, packet: ByteArray?, length: Int, pcm: ShortArray, frameSize: Int): Int

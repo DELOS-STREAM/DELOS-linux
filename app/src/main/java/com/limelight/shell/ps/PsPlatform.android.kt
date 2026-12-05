@@ -16,6 +16,9 @@ import com.limelight.shell.ui.Feedback
 /** Whether the platform has PlayStation Remote Play: Android has the stream host and the sign-in (desktop: PsPlatform.kt). */
 internal const val PLAYSTATION_SUPPORTED = true
 
+/** What the sign-in step tells before Sony's page opens: inside DELOS ([PsSignInActivity]). */
+internal val psSignInNote get() = com.limelight.R.string.ps_sign_in_note
+
 @Composable
 internal fun rememberPsSignIn(result: (PsSignInOutcome?) -> Unit): () -> Unit {
     val launcher = rememberLauncherForActivityResult(PsSignInActivity.Contract) { outcome ->

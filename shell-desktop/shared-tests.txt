@@ -35,3 +35,10 @@ com/limelight/shell/screens/HomeStandardInfoTest.kt
 com/limelight/shell/ui/CircleRowFitTest.kt
 com/limelight/diag/StreamEventsTest.kt
 com/limelight/binding/input/touch/TouchContextsTest.kt
+com/limelight/binding/audio/DualSenseSamplesTest.kt
+com/limelight/ps/NalSliceTypeTest.kt
+com/limelight/ps/PsCtrlLoopbackTest.kt
+com/limelight/ps/PsFeedbackAvTest.kt
+com/limelight/ps/PsRegistrationErrorsLoopbackTest.kt
+com/limelight/ps/PsSenkushaTest.kt
+com/limelight/ps/PsStreamPartsTest.kt
