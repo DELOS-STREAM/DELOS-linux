@@ -159,6 +159,24 @@ The HUD is a small non-focusable, non-touchable window. Android 12+ background b
 through the compositor; Compose does not pretend to sample that video. Blur availability depends on the OS/compositor.
 Placement on shorter stages clears the hint and cutout areas without shrinking the dial.
 
+**DELOS for Linux** (`shell-desktop` `VolumeHud.kt`, `binding/audio/VolumeController.kt`) shows the same dial for the volume
+keys its window receives (X11 `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`, and the same keys in the HDR
+stream window). It draws the dial above the shell, or as the stream's top overlay. The keys change the system output: the default
+sink of PulseAudio or PipeWire, on the same 0–15 scale in percent of full. Step 0 mutes the sink and keeps its volume; any higher
+step unmutes it. Volume Up at step 15 leaves a boost above 100% alone. The dial follows volume, mute and output changes made
+elsewhere: Bluetooth bus, a headphone, headset or USB port. As on Android, only the keys show it. Linux has no DualSense
+gain and no blur behind the glass.
+
+Where the keys arrive on Linux:
+- **KDE Plasma** (also the Steam Deck's Desktop Mode): KWin's global shortcuts take the volume keys, so in the shell KDE changes
+  the volume and shows its own display. During a stream that holds the keyboard (full screen or mouse captured), DELOS's X11
+  keyboard grab makes Xwayland ask KWin for its keyboard grab (KWin 5.27 or newer), which suspends the global shortcuts, so the keys
+  reach DELOS and show its dial. This is read from the KWin and Xwayland sources and is not yet verified on a Deck. The HDR stream
+  window does not grab the keyboard, so KDE keeps the keys there.
+- **Steam's Game Mode:** gamescope always sends the volume keys to Steam, never to a game (`wlserver.cpp`), so Steam changes the
+  volume and shows its own display; the DELOS dial does not appear.
+- Without a PulseAudio-compatible sound server the keys stay the desktop's (in a stream, the PC's), as before.
+
 **Known limitation:** overview trailers (Steam trailers in ExoPlayer) are outside the shared PCM gain and device-output routing.
 Their audio is not automatically level-matched when a DualSense is connected. Real-device blur, routing, loudness and
 intro synchronization require hardware verification; a browser prototype does not prove those behaviors.
