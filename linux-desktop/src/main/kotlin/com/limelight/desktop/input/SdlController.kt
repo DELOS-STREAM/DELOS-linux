@@ -151,12 +151,24 @@ object SdlController {
     /**
      * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
-     * one; PadArrival), [touchpadAsMouse] (a pad's touchpad moves the PC's mouse instead of sending touch contacts), the sticks' dead
-     * zone [deadzonePercent] and [flipFaceButtons] ("Swap face buttons").
+     * one; PadArrival), [touchpadAsMouse] (also a touchpad the PC was told of moves the PC's mouse instead of sending touch contacts;
+     * any other pad's touchpad, the Steam Deck's trackpads too, always does), the sticks' dead zone [deadzonePercent] and
+     * [flipFaceButtons] ("Swap face buttons").
      */
     fun setPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean) {
         if (initialized) runCatching { nativeSetPadOptions(motion, otherPads, touchpadAsMouse, deadzonePercent, flipFaceButtons) }
     }
+
+    /**
+     * What a pad's own trackpad drives on the PC now, or drove a moment ago ([TRACKPAD_MOUSE], [TRACKPAD_WHEEL] bits): the Steam
+     * Deck's right trackpad the mouse, its left one the wheel. Steam's desktop layout turns the same fingers into a mouse too, so the
+     * window's own pointer motion and wheel are then a copy. Any thread, no lock.
+     */
+    fun trackpadOwner(): Int = if (initialized) runCatching { nativeTrackpadOwner() }.getOrDefault(0) else 0
+
+    /** [trackpadOwner]'s bits. */
+    const val TRACKPAD_MOUSE = 1
+    const val TRACKPAD_WHEEL = 2
 
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
     fun pollMotion(): FloatArray = if (initialized) runCatching { nativePollMotion() }.getOrDefault(FloatArray(0)) else FloatArray(0)
@@ -205,6 +217,12 @@ object SdlController {
     internal fun padRulesSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativePadRulesSmoke() else null
+    }
+
+    /** The native trackpad rules (use, mouse and wheel strokes, console contacts, the window's copy, clicks) run without devices; null without the bridge. */
+    internal fun trackpadSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeTrackpadSmoke() else null
     }
 
     /**
@@ -263,6 +281,8 @@ object SdlController {
     private external fun nativeNumberingSmoke(): IntArray
     private external fun nativePadRulesSmoke(): IntArray
     private external fun nativeArrivalSmoke(): IntArray
+    private external fun nativeTrackpadSmoke(): IntArray
+    private external fun nativeTrackpadOwner(): Int
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

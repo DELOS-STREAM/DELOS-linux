@@ -13,6 +13,8 @@
   Other controllers, the Steam Deck too, stay Xbox controllers on the PC with Xbox buttons, sound and rumble; turn on
   "Gyroscope on other gamepads" to use their gyro, and the PC then sees a PlayStation controller.
 - **PlayStation touchpad**: the touchpad click and touches reach the game, or move the mouse with "Touchpad as mouse".
+- **Steam Deck trackpads**: the right trackpad moves the PC's mouse and its click is a left click; the left trackpad scrolls,
+  as in Steam's desktop mode. The Deck stays an Xbox controller on the PC. On a PlayStation both trackpads are the touchpad.
 - **Controller settings work in the stream**: dead zone, swapped face buttons, rumble feel and strength, controller battery,
   Right Alt as Command and the mouse's back and forward buttons now do what they say.
 - **DualSense light and triggers**: games can set the light bar colour and the adaptive triggers.
