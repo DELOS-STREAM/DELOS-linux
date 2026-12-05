@@ -37,6 +37,9 @@
 - **HDR streaming**: on an HDR screen (a KDE or GNOME desktop on Wayland, or the Steam Deck in Game Mode) the HDR switch
   now appears in the settings, and games stream in HDR. The stream menu, statistics and screenshots work as in any other
   stream, and the stream opens on the screen DELOS is on.
+- **Ambient mode**: the black bars around a game that does not fill the screen can show a soft background made from the game
+  itself: a blurred copy of the picture, or a glow from its bright edges, as on Android. Turn it on in Settings → Appearance or
+  in the stream menu under More → Visuals. It works in HDR streams too.
 
 
 ## Preview 32 — game artwork and optional metadata (2026-12-02)
