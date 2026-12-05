@@ -29,10 +29,22 @@ bool enabled();
  */
 int convert(const AVFrame* frame, int streamColorSpace, uint64_t& generation, int preferredSlot = -1);
 
+/** A new ring's generation, unique among every producer of slots (the VA-API ring, PyroWave's, pyrowave_video.h). */
+uint64_t newGeneration();
+
+/**
+ * The known picture of the import check: 8x8 blocks of limited-range grey levels that change from block to block along both axes, so a
+ * wrong tiling reads wrong values. Every producer writes it through its own conversion into its probe slot.
+ */
+uint8_t probeLuma(int x, int y);
+
 /** Frees the slots (the decoder closes). */
 void reset();
 
-/** Drawing thread: waits until the video engine has finished writing [slot] of the ring [generation] (usually long done). */
+/**
+ * Drawing thread: waits until the video engine (or PyroWave's Vulkan device) has finished writing [slot] of the ring [generation]
+ * (usually long done).
+ */
 void waitSlot(uint64_t generation, int slot);
 
 /**

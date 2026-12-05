@@ -4,6 +4,7 @@
 // are exported with Lee's VA export (va_surface_export.cpp) and their colour follows the frame as his EGL renderer reads it.
 #include "video_gl_frames.h"
 
+#include "pyrowave_video.h"
 #include "va_surface_export.h"
 #include "video_colour.h"
 
@@ -57,7 +58,7 @@ constexpr int kProbe = kSlots;
 
 std::mutex g_mutex;
 Ring g_ring;
-uint64_t g_generations = 0;
+std::atomic<uint64_t> g_generations{0};
 std::atomic<bool> g_allowed{[] {
     const char* setting = std::getenv("DELOS_VIDEO_GPU_FRAMES");
     return setting == nullptr || std::strcmp(setting, "0") != 0;
@@ -104,12 +105,6 @@ bool process(const Ring& ring, VASurfaceID source, VASurfaceID target, const Vid
     // The decoder thread does not wait for the GPU: the drawing thread waits for the slot just before it draws ([waitSlot])
     return status == VA_STATUS_SUCCESS;
 }
-
-/**
- * The known picture of the import check: 8x8 blocks of grey levels that change from block to block along both axes, so a wrong
- * tiling reads wrong values; the check samples block centres, where the video engine's filtering cannot blur in a neighbour.
- */
-uint8_t probeLuma(int x, int y) { return static_cast<uint8_t>(16 + ((x / 8) * 37 + (y / 8) * 23) % 220); }
 
 /** Fills the probe slot with the known picture, through the same video processing as the frames. */
 bool writeProbe(const Ring& ring) {
@@ -185,7 +180,7 @@ const char* createRing(Ring& ring, VADisplay display, AVBufferRef* device, int w
         }
     }
     if (!writeProbe(ring)) return "the video processing of a known picture failed";
-    ring.generation = ++g_generations;
+    ring.generation = newGeneration();
     return nullptr;
 }
 
@@ -239,25 +234,28 @@ bool hasMemoryObjectFd() {
     return false;
 }
 
-/** A GL texture over the exported surface [exported] (the surface's own memory: no copy), 0 when GL refuses it. */
-GLuint importTexture(const AVDRMFrameDescriptor& exported, int width, int height) {
+/**
+ * A GL texture over exported memory [fd] of [size] bytes holding an RGBA8 picture at [offset] (the memory itself: no copy), 0 when GL
+ * refuses it. [dedicated] memory brings its image's layout with it (a Vulkan image's dedicated allocation); otherwise it is read as
+ * linear rows (the VA-API surfaces). GL owns a duplicate of [fd] once the import succeeds.
+ */
+GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicated, int width, int height) {
     while (glGetError() != GL_NO_ERROR) {}
     GLint previous = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
     GLuint memory = 0;
     g_gl.createMemoryObjects(1, &memory);
-    // A linear surface is imported as plain rows; a tiled one takes its layout from the memory's own metadata
-    const GLint dedicated = exported.objects[0].format_modifier == DRM_FORMAT_MOD_LINEAR ? GL_FALSE : GL_TRUE;
-    g_gl.memoryObjectParameteriv(memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &dedicated);
-    const int fd = dup(exported.objects[0].fd); // GL owns the copy once the import succeeds
-    g_gl.importMemoryFd(memory, exported.objects[0].size, GL_HANDLE_TYPE_OPAQUE_FD_EXT, fd);
+    const GLint dedicatedFlag = dedicated ? GL_TRUE : GL_FALSE;
+    g_gl.memoryObjectParameteriv(memory, GL_DEDICATED_MEMORY_OBJECT_EXT, &dedicatedFlag);
+    const int copy = dup(fd);
+    g_gl.importMemoryFd(memory, size, GL_HANDLE_TYPE_OPAQUE_FD_EXT, copy);
     bool failed = glGetError() != GL_NO_ERROR;
-    if (failed) close(fd);
+    if (failed) close(copy);
     GLuint texture = 0;
     if (!failed) {
         glGenTextures(1, &texture);
         glBindTexture(GL_TEXTURE_2D, texture);
-        g_gl.texStorageMem2D(GL_TEXTURE_2D, 1, GL_RGBA8, width, height, memory, exported.layers[0].planes[0].offset);
+        g_gl.texStorageMem2D(GL_TEXTURE_2D, 1, GL_RGBA8, width, height, memory, offset);
         failed = glGetError() != GL_NO_ERROR;
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
     }
@@ -269,9 +267,18 @@ GLuint importTexture(const AVDRMFrameDescriptor& exported, int width, int height
     return texture;
 }
 
-/** Imports the probe slot and reads it back at points spread over the picture: the import shows what the video engine wrote. */
-bool importShowsThePicture(const Ring& ring) {
-    const GLuint texture = importTexture(ring.exports[kProbe], ring.width, ring.height);
+/** A GL texture over the exported surface [exported], 0 when GL refuses it. */
+GLuint importTexture(const AVDRMFrameDescriptor& exported, int width, int height) {
+    // A linear surface is imported as plain rows; a tiled one takes its layout from the memory's own metadata
+    return importMemoryTexture(exported.objects[0].fd, exported.objects[0].size, exported.layers[0].planes[0].offset,
+        exported.objects[0].format_modifier != DRM_FORMAT_MOD_LINEAR, width, height);
+}
+
+/**
+ * Reads the imported probe [texture] of [width]x[height] back at block centres spread over the picture (where a conversion's filtering
+ * cannot blur in a neighbour): the import shows what the producer wrote. Deletes [texture].
+ */
+bool readsTheProbe(GLuint texture, int width, int height) {
     if (texture == 0) return false;
     GLint previousRead = 0;
     GLint previousDraw = 0;
@@ -295,15 +302,15 @@ bool importShowsThePicture(const Ring& ring) {
         glPixelStorei(GL_PACK_ROW_LENGTH, 0);
         for (int row = 0; row < 4 && matches; ++row) {
             for (int column = 0; column < 4 && matches; ++column) {
-                const int x = std::min(ring.width / 8 - 1, column * (ring.width / 8 - 1) / 3 + (row % 2)) * 8 + 4;
-                const int y = std::min(ring.height / 8 - 1, row * (ring.height / 8 - 1) / 3 + (column % 2)) * 8 + 4;
+                const int x = std::min(width / 8 - 1, column * (width / 8 - 1) / 3 + (row % 2)) * 8 + 4;
+                const int y = std::min(height / 8 - 1, row * (height / 8 - 1) / 3 + (column % 2)) * 8 + 4;
                 uint8_t pixel[4]{};
                 glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
                 // Limited-range grey to full range
                 const int expected = std::clamp(static_cast<int>(std::lround((probeLuma(x, y) - 16) * 255.0 / 219.0)), 0, 255);
                 for (int channel = 0; channel < 3; ++channel) matches = matches && std::abs(pixel[channel] - expected) <= 4;
                 if (!matches) {
-                    std::fprintf(stderr, "[DELOS GL frames] import check: at %d,%d the window's GL reads %d,%d,%d where the video engine wrote %d\n",
+                    std::fprintf(stderr, "[DELOS GL frames] import check: at %d,%d the window's GL reads %d,%d,%d where the producer wrote %d\n",
                         x, y, pixel[0], pixel[1], pixel[2], expected);
                 }
             }
@@ -318,7 +325,63 @@ bool importShowsThePicture(const Ring& ring) {
     glDeleteTextures(1, &texture);
     return matches && glGetError() == GL_NO_ERROR;
 }
+// The GL context whose import of PyroWave's slots passed, and for which ring
+GLXContext g_pyrowave_context = nullptr;
+uint64_t g_pyrowave_generation = 0;
+
+/** Whether the window's GL runs on the GPU of PyroWave's Vulkan device (GL_EXT_memory_object's device UUIDs); true when GL lists none. */
+bool sameDevice(const uint8_t (&uuid)[16]) {
+    auto getUnsignedBytei = reinterpret_cast<PFNGLGETUNSIGNEDBYTEI_VEXTPROC>(
+        glXGetProcAddressARB(reinterpret_cast<const GLubyte*>("glGetUnsignedBytei_vEXT")));
+    if (getUnsignedBytei == nullptr) return true;
+    GLint count = 0;
+    glGetIntegerv(GL_NUM_DEVICE_UUIDS_EXT, &count);
+    if (glGetError() != GL_NO_ERROR || count <= 0) return true;
+    for (GLint i = 0; i < count; ++i) {
+        GLubyte device[GL_UUID_SIZE_EXT]{};
+        getUnsignedBytei(GL_DEVICE_UUID_EXT, static_cast<GLuint>(i), device);
+        if (std::memcmp(device, uuid, sizeof(device)) == 0) return true;
+    }
+    return false;
+}
+
+/** importSlot for PyroWave's ring: its Vulkan images' exported memory, after the same import check as the VA-API ring's. */
+int importPyroWave(uint64_t generation, int slot) {
+    const GLXContext context = glXGetCurrentContext();
+    if (context == nullptr || !loadGl()) return -1;
+    if (context != g_pyrowave_context || generation != g_pyrowave_generation) {
+        DelosPyroWave::SlotMemory probe;
+        if (!hasMemoryObjectFd()) {
+            std::fprintf(stderr, "[DELOS GL frames] the window's GL has no GL_EXT_memory_object_fd\n");
+            return -1;
+        }
+        if (!DelosPyroWave::slotMemory(generation, -1, probe)) return 0;
+        const bool same = sameDevice(probe.deviceUuid);
+        DelosPyroWave::waitSlot(generation, -1);
+        const bool passed = same && readsTheProbe(importMemoryTexture(probe.fd, probe.size, 0, true, probe.width, probe.height),
+            probe.width, probe.height);
+        close(probe.fd);
+        if (!passed) {
+            std::fprintf(stderr, "[DELOS GL frames] the window's GL cannot read PyroWave's Vulkan images (%s)\n",
+                same ? "import check failed" : "another GPU");
+            return -1;
+        }
+        g_pyrowave_context = context;
+        g_pyrowave_generation = generation;
+        std::fprintf(stderr, "[DELOS GL frames] the window's GL reads PyroWave's %dx%d Vulkan images as they are (import check passed)\n",
+            probe.width, probe.height);
+    }
+    DelosPyroWave::SlotMemory memory;
+    if (!DelosPyroWave::slotMemory(generation, slot, memory)) return 0;
+    const GLuint texture = importMemoryTexture(memory.fd, memory.size, 0, true, memory.width, memory.height);
+    close(memory.fd);
+    return texture == 0 ? -1 : static_cast<int>(texture);
+}
 } // namespace
+
+uint64_t newGeneration() { return ++g_generations; }
+
+uint8_t probeLuma(int x, int y) { return static_cast<uint8_t>(16 + ((x / 8) * 37 + (y / 8) * 23) % 220); }
 
 void setAllowed(bool allowed) { g_allowed.store(allowed); }
 
@@ -364,12 +427,17 @@ void reset() {
 }
 
 void waitSlot(uint64_t generation, int slot) {
+    if (DelosPyroWave::ownsGeneration(generation)) {
+        DelosPyroWave::waitSlot(generation, slot);
+        return;
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     if (generation != g_ring.generation || slot < 0 || slot >= kSlots) return;
     vaSyncSurface(g_ring.display, g_ring.surfaces[slot]);
 }
 
 int importSlot(uint64_t generation, int slot) {
+    if (DelosPyroWave::ownsGeneration(generation)) return slot < 0 || slot >= DelosPyroWave::kSlots ? 0 : importPyroWave(generation, slot);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (generation != g_ring.generation || slot < 0 || slot >= kSlots) return 0;
     const GLXContext context = glXGetCurrentContext();
@@ -379,7 +447,7 @@ int importSlot(uint64_t generation, int slot) {
             std::fprintf(stderr, "[DELOS GL frames] the window's GL has no GL_EXT_memory_object_fd\n");
             return -1;
         }
-        if (!importShowsThePicture(g_ring)) return -1;
+        if (!readsTheProbe(importTexture(g_ring.exports[kProbe], g_ring.width, g_ring.height), g_ring.width, g_ring.height)) return -1;
         g_checked_context = context;
         g_checked_generation = generation;
         std::fprintf(stderr, "[DELOS GL frames] the window's GL reads the video engine's %dx%d RGB surfaces as they are (import check passed)\n",
@@ -416,6 +484,23 @@ Java_com_limelight_desktop_nativeapi_NativeVideoFrames_nativeWaitSlot(JNIEnv*, j
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeVideoFrames_nativeImportSlot(JNIEnv*, jobject, jlong generation, jint slot) {
     return DelosGlFrames::importSlot(static_cast<uint64_t>(generation), slot);
+}
+
+/**
+ * PyroWave's import check without a stream: a [width]x[height] decoder whose probe picture the GL context current on this thread reads
+ * back (importPyroWave). The texture name (above 0) when the window's GL would read PyroWave's images, -1 when it cannot, -2 when no
+ * decoder opens here.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativeVideoFrames_nativePyroWaveImportSmoke(JNIEnv*, jobject, jint width, jint height) {
+    if (!DelosPyroWave::open(width, height, false, COLORSPACE_REC_709, false)) return -2;
+    const int result = DelosGlFrames::importSlot(DelosPyroWave::currentGeneration(), 0);
+    if (result > 0) {
+        const GLuint texture = static_cast<GLuint>(result);
+        glDeleteTextures(1, &texture);
+    }
+    DelosPyroWave::close();
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL

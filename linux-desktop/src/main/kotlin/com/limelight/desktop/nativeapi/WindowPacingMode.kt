@@ -21,6 +21,14 @@ internal enum class WindowPacingMode {
             else -> LATENCY to fps
         }
 
+        /**
+         * The pacing preference a [pyroWave] stream runs with: Android's PyroWave renderer presents each frame as it is decoded and its
+         * settings never offer Fast V-Sync or Phase lock with it (SettingsCapabilities), so a stored one of those is minimum latency.
+         */
+        fun forCodec(preference: Int, pyroWave: Boolean): Int =
+            if (pyroWave && (preference == Prefs.FRAME_PACING_FAST_VSYNC || preference == Prefs.FRAME_PACING_PHASE_LOCK))
+                Prefs.FRAME_PACING_MIN_LATENCY else preference
+
         fun displayRefreshHz(): Int = runCatching {
             java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
         }.getOrDefault(0).takeIf { it > 0 } ?: 60

@@ -132,6 +132,11 @@ fun runLinuxShell(args: Array<String>) {
             com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_H265)
         com.limelight.shell.settings.DesktopDecoders.av1 =
             com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
+        // PyroWave shows where a Vulkan 1.3 device decodes it (Android: PyroWaveRenderer.isAvailable); the probe opens a Vulkan instance
+        Thread({
+            com.limelight.shell.settings.DesktopDecoders.pyroWave =
+                com.limelight.desktop.nativeapi.NativeMoonlightCore.canDecode(com.limelight.nvstream.jni.MoonBridge.VIDEO_FORMAT_PYROWAVE)
+        }, "DELOS PyroWave probe").apply { isDaemon = true }.start()
         // The HDR setting shows where the HDR stream window shows HDR10 and the GPU decodes Main10 (Android: the display and the
         // decoder). The probe opens a hidden window and a Vulkan device, so it runs beside the start
         Thread({

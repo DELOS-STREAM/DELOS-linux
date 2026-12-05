@@ -168,6 +168,10 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     inputs.files(fileTree(moonlightCoreSource.parentFile) {
         include("callbacks.c", "simplejni.c", "minisdl.c", "minisdl.h", "controller_*.h", "usb_ids.h")
     })
+    // PyroWave's vendored codec and Android's framing and shaders (pyrowave_video.cpp)
+    inputs.files(fileTree("../app/src/main/jni/pyrowave"), fileTree("../app/src/main/jni/pyrowave-renderer") {
+        include("pyrowaveframing.*", "shaders_spv.h")
+    })
     outputs.files(
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },

@@ -59,6 +59,34 @@ class NativeStreamTest {
         }
     }
 
+    @Test fun pyroWaveIsOfferedIn8BitsWhenChosenAndDecodable() {
+        val prefs = PreferenceConfiguration().apply { videoFormat = PreferenceConfiguration.FormatOption.PYROWAVE }
+        val usual = MoonBridge.VIDEO_FORMAT_H264 or MoonBridge.VIDEO_FORMAT_H265
+        // The usual codecs stay as the PC's fallback; 4:2:0 always, 4:4:4 when chosen
+        assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE, NativeStream.supportedVideoFormats(prefs, pyroWave = true))
+        assertEquals(usual, NativeStream.supportedVideoFormats(prefs, pyroWave = false))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_pyrowave_unavailable), NativeStream.startWarnings(prefs, false, pyroWave = false))
+        prefs.pyroWaveChroma444 = true
+        assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE or MoonBridge.VIDEO_FORMAT_PYROWAVE_444,
+            NativeStream.supportedVideoFormats(prefs, pyroWave = true))
+        // HDR on: never 10-bit PyroWave here, 4:2:0 only (as Android with HDR), and the player is told both
+        prefs.enableHdr = true
+        val hdr = HdrSupport(hdr10 = true, main10Hevc = true, main10Av1 = true, report = "")
+        assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE, NativeStream.supportedVideoFormats(prefs, hdr = HdrSupport.NONE, pyroWave = true))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_decoder_no_hdr10, com.limelight.R.string.stream_warn_pyrowave_444_hdr),
+            NativeStream.startWarnings(prefs, false, hdr, pyroWave = true))
+        assertEquals("PyroWave", NativeStream.codecName(MoonBridge.VIDEO_FORMAT_PYROWAVE_444))
+    }
+
+    @Test fun pyroWaveNeverRunsFastVsyncOrPhaseLock() {
+        val pacing = com.limelight.desktop.nativeapi.WindowPacingMode
+        for (mode in listOf(PreferenceConfiguration.FRAME_PACING_FAST_VSYNC, PreferenceConfiguration.FRAME_PACING_PHASE_LOCK)) {
+            assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, pacing.forCodec(mode, pyroWave = true))
+            assertEquals(mode, pacing.forCodec(mode, pyroWave = false))
+        }
+        assertEquals(PreferenceConfiguration.FRAME_PACING_BALANCED, pacing.forCodec(PreferenceConfiguration.FRAME_PACING_BALANCED, pyroWave = true))
+    }
+
     @Test fun hevcIsOfferedUnlessH264IsForced() {
         val prefs = PreferenceConfiguration().apply { videoFormat = PreferenceConfiguration.FormatOption.AUTO }
         val both = NativeMoonlightConnection.VIDEO_FORMAT_H264 or NativeMoonlightConnection.VIDEO_FORMAT_H265

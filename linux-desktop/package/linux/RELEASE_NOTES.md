@@ -56,6 +56,10 @@
 - **Volume dial**: The volume keys show DELOS's own volume dial and change the computer's volume, as on Android. On a KDE
   desktop (also the Steam Deck's Desktop Mode) this works while a stream holds the keyboard (full screen or mouse captured);
   otherwise KDE keeps the keys. In Game Mode Steam always handles the volume buttons and shows its own display.
+- **PyroWave**: where the computer's graphics card supports Vulkan 1.3 (the Steam Deck does), "PyroWave" appears under
+  Settings → Video codec, with its 4:2:0 or 4:4:4 choice, as on Android. The PC needs a PyroWave host (Vibepollo); without one
+  the stream uses the usual codecs. PyroWave streams in SDR for now: with HDR on, the stream stays SDR and says so. Fast
+  V-Sync and Phase lock are not offered with PyroWave, and its upscaler is not in DELOS for Linux yet.
 - **Ambient mode**: the black bars around a game that does not fill the screen can show a soft background made from the game
   itself: a blurred copy of the picture, or a glow from its bright edges, as on Android. Turn it on in Settings → Appearance or
   in the stream menu under More → Visuals. It works in HDR streams too.

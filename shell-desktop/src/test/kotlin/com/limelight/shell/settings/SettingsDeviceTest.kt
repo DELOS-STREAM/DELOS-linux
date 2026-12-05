@@ -66,4 +66,27 @@ class SettingsDeviceTest {
             SettingsCapabilities.read(context).choices(context.resources, pacing, emptyMap<String, Any>()).map { it.value }.toSet(),
         )
     }
+
+    @Test
+    fun `PyroWave is offered where Vulkan decodes it, without Fast V-Sync and the unported upscaler`() {
+        val directory = File(".")
+        val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+        val catalog = SettingsCatalog(context).all
+        val format = catalog.first { it.key == "video_format" }
+        val pacing = catalog.first { it.key == "frame_pacing" }
+        val saved = DesktopDecoders.pyroWave
+        try {
+            DesktopDecoders.pyroWave = false
+            assertEquals(false, "pyrowave" in SettingsCapabilities.read(context).choices(context.resources, format, emptyMap<String, Any>()).map { it.value })
+            DesktopDecoders.pyroWave = true
+            val caps = SettingsCapabilities.read(context)
+            assertEquals(true, "pyrowave" in caps.choices(context.resources, format, emptyMap<String, Any>()).map { it.value })
+            assertEquals(UPSCALER_KEYS.toSet(), caps.hidden.intersect(UPSCALER_KEYS.toSet()))
+            val pyroPacing = caps.choices(context.resources, pacing, mapOf<String, Any>("video_format" to "pyrowave")).map { it.value }
+            assertEquals(false, "fast-vsync" in pyroPacing)
+            assertEquals(false, "phase-lock" in pyroPacing)
+        } finally {
+            DesktopDecoders.pyroWave = saved
+        }
+    }
 }
