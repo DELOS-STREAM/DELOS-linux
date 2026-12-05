@@ -4,7 +4,7 @@ package com.limelight.desktop.nativeapi
 import com.limelight.preferences.PreferenceConfiguration as Prefs
 
 internal enum class WindowPacingMode {
-    LATENCY, BALANCED, ORDERED, FAST;
+    LATENCY, BALANCED, ORDERED, FAST, PHASE_LOCK;
 
     companion object {
         /** Android StreamDisplayPlanner.java:294–313, after the display mode has been chosen. */
@@ -12,6 +12,7 @@ internal enum class WindowPacingMode {
             Prefs.FRAME_PACING_BALANCED -> BALANCED to fps
             Prefs.FRAME_PACING_MAX_SMOOTHNESS -> ORDERED to fps
             Prefs.FRAME_PACING_FAST_VSYNC -> FAST to fps
+            Prefs.FRAME_PACING_PHASE_LOCK -> PHASE_LOCK to fps
             Prefs.FRAME_PACING_CAP_FPS -> when {
                 fps < refresh -> ORDERED to fps
                 fps > refresh + 3 || refresh <= 49 -> BALANCED to fps

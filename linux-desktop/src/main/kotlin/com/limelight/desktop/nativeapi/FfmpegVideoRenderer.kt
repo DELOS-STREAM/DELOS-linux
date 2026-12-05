@@ -113,6 +113,10 @@ class FfmpegVideoRenderer(
     private var streamFps = 60
     private var refreshPacing: RefreshFramePacing? = null
     private var nanoPacing: NanoFramePacing? = null
+    @Volatile private var phaseLock: com.limelight.binding.video.LinuxPhaseLock? = null
+    private var phaseDrawId = 0L
+    private var phaseDrawStart = 0L
+    private var phaseFollowUp = false
     @Volatile private var pacedFrames: PacedFrameQueue<PresentedVideoFrame>? = null
     private var nextGpuSlot = 0
     private var queuedGpuGeneration = 0L
@@ -124,14 +128,22 @@ class FfmpegVideoRenderer(
         if (mode == WindowPacingMode.LATENCY) return
         val now = System.nanoTime()
         val period = 1_000_000_000L / refreshHz
-        pacedFrames = PacedFrameQueue(FRAME_SLOTS - 2)
-        if (mode == WindowPacingMode.FAST) nanoPacing = NanoFramePacing(fps, refreshHz)
-        else refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 800_000_000L / fps).apply {
-            publish(now + period, now + period - WindowFramePacer.SLACK_NANOS, period)
+        when (mode) {
+            WindowPacingMode.PHASE_LOCK -> phaseLock = com.limelight.binding.video.LinuxPhaseLock()
+            WindowPacingMode.FAST -> nanoPacing = NanoFramePacing(fps, refreshHz)
+            else -> refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 800_000_000L / fps).apply {
+                publish(now + period, now + period - WindowFramePacer.SLACK_NANOS, period)
+            }
         }
+        pacedFrames = PacedFrameQueue(FRAME_SLOTS - 2)
     }
 
     override fun usesPacedSlots(): Boolean = pacedFrames != null
+
+    internal val usesPhaseLock: Boolean get() = phaseLock != null
+
+    @Synchronized
+    internal fun phaseWaitDeadlineNs(): Long = phaseLock?.waitUntilNs ?: 0L
 
     @Synchronized
     override fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int {
@@ -145,6 +157,17 @@ class FfmpegVideoRenderer(
     @Synchronized
     internal fun beginWindowDraw(now: Long, present: Long, period: Long): PresentedVideoFrame? {
         val queue = pacedFrames ?: return mutableFrame.value
+        val phase = phaseLock
+        if (phase != null) {
+            val draw = phase.select(present, present - WindowFramePacer.SLACK_NANOS, period, queue.nextTarget != null)
+            val picture = queue.beginDraw(if (draw) Long.MAX_VALUE else Long.MIN_VALUE)
+            phaseFollowUp = draw
+            if (draw && !phase.forced && picture != null) {
+                phaseDrawId = picture.presentationId
+                phaseDrawStart = System.nanoTime()
+            }
+            return picture
+        }
         refreshPacing?.publish(present, present - WindowFramePacer.SLACK_NANOS, period)
         val fast = nanoPacing != null
         val limit = if (fast) now else if (present > lastGridDraw + period / 2) present else Long.MIN_VALUE
@@ -161,11 +184,19 @@ class FfmpegVideoRenderer(
     }
 
     @Synchronized
-    internal fun endWindowDraw() { pacedFrames?.endDraw() }
+    internal fun endWindowDraw() {
+        pacedFrames?.endDraw()
+        if (phaseDrawId != 0L) {
+            if (lastDrawnPresentation.get() == phaseDrawId) phaseLock?.onDrawn(System.nanoTime() - phaseDrawStart)
+            phaseDrawId = 0L
+        }
+    }
 
     @Synchronized
-    internal fun nextWindowDraw(): Long? = pacedFrames?.nextTarget?.let {
-        if (nanoPacing != null) it else maxOf(it, lastGridDraw + lastGridPeriod) - WindowFramePacer.SLACK_NANOS
+    internal fun nextWindowDraw(): Long? {
+        val pending = pacedFrames?.nextTarget
+        phaseLock?.let { return if (pending != null || phaseFollowUp) it.nextRefreshNs + 1 else null }
+        return pending?.let { if (nanoPacing != null) it else maxOf(it, lastGridDraw + lastGridPeriod) - WindowFramePacer.SLACK_NANOS }
     }
     private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
@@ -254,6 +285,7 @@ class FfmpegVideoRenderer(
         mutableFrame.value = null
         pacedFrames?.clear()
         refreshPacing?.reset()
+        phaseLock?.reset()
         return addresses()
     }
 
@@ -433,6 +465,7 @@ class FfmpegVideoRenderer(
             if (queuedGpuGeneration != 0L) {
                 pacedFrames?.clear()
                 refreshPacing?.reset()
+                phaseLock?.reset()
             }
             queuedGpuGeneration = generation
         }
@@ -484,8 +517,14 @@ class FfmpegVideoRenderer(
         val queue = pacedFrames
         if (queue != null && slot != null) {
             val now = frame.availableNanos
-            val target = refreshPacing?.target(now) ?: checkNotNull(nanoPacing).target(now, frame.presentationTimeUs)
-            if (!queue.enqueue(target, slot, frame, replacePending = nanoPacing != null)) {
+            val phase = phaseLock
+            phase?.onDecoded(now)
+            val target = when {
+                phase != null -> 0L
+                refreshPacing != null -> checkNotNull(refreshPacing).target(now)
+                else -> checkNotNull(nanoPacing).target(now, frame.presentationTimeUs)
+            }
+            if (!queue.enqueue(target, slot, frame, replacePending = nanoPacing != null || phase != null)) {
                 refreshPacing?.reject(checkNotNull(queue.lastTarget))
                 droppedFrames.incrementAndGet()
                 return false

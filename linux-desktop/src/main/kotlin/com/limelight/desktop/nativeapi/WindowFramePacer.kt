@@ -44,7 +44,13 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
         val cutoff = now + SLACK_NANOS - 1
         val present = measured?.nextAfter(cutoff)?.takeIf { it > 0 }
             ?: (clockAnchor + (Math.floorDiv(cutoff - clockAnchor, period) + 1) * period)
-        return renderer.beginWindowDraw(now, present, period)
+        val picture = renderer.beginWindowDraw(now, present, period)
+        if (!renderer.usesPhaseLock) return picture
+        val waitUntil = renderer.phaseWaitDeadlineNs()
+        if (waitUntil <= now) return picture
+        // A predicted incoming frame can still make this refresh. Wait outside the renderer monitor so decoding can publish it.
+        renderer.awaitFrame(waitUntil)
+        return renderer.beginWindowDraw(System.nanoTime(), present, period)
     }
 
     internal fun pictureDrawn() {
@@ -102,7 +108,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
     /** Before the window records a frame: a frame with no new video waits for one, at most until the refresh's deadline. */
     private fun beforeFrame(): Long {
         val now = System.nanoTime()
-        if (!renderer.hasUndrawnFrame && lastFrameStart > 0L) {
+        if (!renderer.usesPhaseLock && !renderer.hasUndrawnFrame && lastFrameStart > 0L) {
             val clock = vblank
             val deadline = deadline(lastFrameStart, periodNanos, SLACK_NANOS) { if (clock != null && clock.alive) clock.nextAfter(it) else 0L }
             if (deadline > now) renderer.awaitFrame(deadline)
