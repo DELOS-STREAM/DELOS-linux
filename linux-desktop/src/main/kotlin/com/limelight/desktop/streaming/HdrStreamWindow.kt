@@ -165,7 +165,7 @@ internal class HdrStreamWindow(
             fun y(points: Int, height: Int) = if (height > 0) points * size.height / height.toFloat() else points.toFloat()
             when (events[at]) {
                 NativeHdrPresentation.INPUT_KEY -> SdlKeys.toAwt(events[at + 1], events[at + 2])?.let { key ->
-                    host?.key(key.code, key.location, events[at + 3] == 1, SdlKeys.modifiersEx(events[at + 5]))
+                    host?.key(key, events[at + 3] == 1, SdlKeys.modifiersEx(events[at + 5]))
                 }
                 NativeHdrPresentation.INPUT_MOTION ->
                     if (relative) input.pointerMoved(events[at + 3], events[at + 4])
@@ -205,6 +205,9 @@ internal class HdrStreamWindow(
 internal interface StreamWindowHost {
     val window: java.awt.Window?
 
-    /** A key as AWT reports the DELOS window's: its key code and location, down or up, AWT's extended modifiers. UI thread. */
-    fun key(code: Int, location: Int, down: Boolean, modifiersEx: Int)
+    /**
+     * A key as AWT reports the DELOS window's: its key code and location (and Android's key code where AWT has none), down or up,
+     * AWT's extended modifiers. UI thread.
+     */
+    fun key(key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int)
 }

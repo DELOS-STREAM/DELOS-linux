@@ -25,6 +25,7 @@ import com.limelight.shell.ShellLink
 import com.limelight.shell.ShellRoot
 import com.limelight.shell.ShellState
 import com.limelight.shell.StreamResult
+import com.limelight.shell.VolumeHud
 import com.limelight.shell.data.ArtworkStore
 import com.limelight.shell.data.BoxArtCache
 import com.limelight.shell.data.GameLauncher
@@ -91,6 +92,9 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     val back = BackDispatcher()
     val profiles: ProfileStore
     private val appearance: AppearanceStore
+
+    /** The volume dial over the shell (ShellActivity's VolumeHud); a stream has its own ([VolumeHud.attach]). */
+    val volumeHud: VolumeHud
     private val repo: PcRepository
     val shell: ShellState
     private val metadata: GameMetadataStore
@@ -157,6 +161,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         profiles = ProfileStore(app)
         bindLanguage()
         appearance = AppearanceStore(profiles::settings)
+        volumeHud = VolumeHud.attach(app) { appearance.appearance.value }
         repo = PcRepository(app, profiles::settings)
         shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else Screen.Start)
         DelosToast.register(app, show = { message, durationMs, kind -> shell.showToast(message, durationMs = durationMs, kind = kind) })
@@ -345,6 +350,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         feedback.stopIntro()
         feedback.holdOutput(false)
         InputDevice.removeListener(padListener)
+        volumeHud.dismiss()
     }
 
     /** ShellActivity.onDestroy: the window closes. */
@@ -355,6 +361,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         repo.unbind()
         feedback.release()
         DelosToast.unregister(app)
+        VolumeHud.detach(app)
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
@@ -458,6 +465,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                     // The text fields' keyboard, over the shell at the bottom of the window (ImeAvoidance moves the field above it)
                     if (stream == null) FullKeyboardOverlay(app, textKeyboard.state) { textKeyboard.heightPx = it }
                     if (stream != null) com.limelight.desktop.streaming.StreamScreen(stream)
+                    // Above everything the shell shows; a stream draws its own as its top overlay
+                    if (stream == null) volumeHud.Content()
                 }
                 }
             }

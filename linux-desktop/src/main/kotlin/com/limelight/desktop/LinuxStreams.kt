@@ -4,6 +4,7 @@ package com.limelight.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.limelight.desktop.input.SdlKeys
 import com.limelight.desktop.streaming.NativeStream
 import com.limelight.desktop.streaming.StreamWindowHost
 import com.limelight.diag.DiagLog
@@ -27,18 +28,18 @@ class LinuxStreams(private val app: Context) {
         private set
 
     /**
-     * Where a key of an HDR stream's own window goes (LinuxInput takes it as the DELOS window's): its AWT key code and location, down
-     * or up, AWT's extended modifiers. UI thread.
+     * Where a key of an HDR stream's own window goes (LinuxInput takes it as the DELOS window's): its AWT key code and location (and
+     * Android's key code where AWT has none), down or up, AWT's extended modifiers. UI thread.
      */
-    @Volatile var windowKey: ((code: Int, location: Int, down: Boolean, modifiersEx: Int) -> Unit)? = null
+    @Volatile var windowKey: ((key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int) -> Unit)? = null
 
     /** The DELOS window (LinuxInput): an HDR stream's window opens on its display. */
     @Volatile var window: java.awt.Window? = null
 
     private val host = object : StreamWindowHost {
         override val window: java.awt.Window? get() = this@LinuxStreams.window
-        override fun key(code: Int, location: Int, down: Boolean, modifiersEx: Int) {
-            windowKey?.invoke(code, location, down, modifiersEx)
+        override fun key(key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int) {
+            windowKey?.invoke(key, down, modifiersEx)
         }
     }
 

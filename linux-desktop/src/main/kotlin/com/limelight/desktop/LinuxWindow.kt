@@ -122,6 +122,8 @@ fun runLinuxShell(args: Array<String>) {
     if (options.fullscreen && !desktopSettings.settings.fullscreen) desktopSettings.toggleFullscreen()
     // Steam trailers in a game's overview play through the system FFmpeg; without it they keep their thumbnails
     com.limelight.desktop.nativeapi.TrailerNative.register()
+    // The volume keys change the system's output and show DELOS's dial (VolumeHud); without libpulse they stay the desktop's
+    com.limelight.desktop.nativeapi.SystemVolume.start()
     // The stream core's JNI (MoonBridge): the shell reads it before any stream (PreferenceConfiguration, the stream settings), so it
     // is loaded before the shell, as Android loads moonlight-core with the app
     if (com.limelight.desktop.nativeapi.NativeMoonlightCore.load()) {
@@ -178,6 +180,7 @@ fun runLinuxShell(args: Array<String>) {
             instance?.close()
             fullscreenRow.close()
             shell.close()
+            com.limelight.desktop.nativeapi.SystemVolume.stop()
             exitApplication()
         }
         shell.exitApp = ::exit

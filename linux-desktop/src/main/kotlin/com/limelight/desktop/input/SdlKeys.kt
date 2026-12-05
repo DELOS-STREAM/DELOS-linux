@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
+import com.limelight.shell.platform.ShellKeys
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent as AwtKeyEvent
 
@@ -11,7 +12,8 @@ import java.awt.event.KeyEvent as AwtKeyEvent
  * usage), so a game reads the number row and the keypad as on Windows whatever the layout.
  */
 object SdlKeys {
-    data class AwtKey(val code: Int, val location: Int = AwtKeyEvent.KEY_LOCATION_STANDARD)
+    /** AWT's key [code] at [location]; [keyCode]: Android's key code of a key AWT has no code for (the volume keys), else null. */
+    data class AwtKey(val code: Int, val location: Int = AwtKeyEvent.KEY_LOCATION_STANDARD, val keyCode: Int? = null)
 
     /** AWT's key of SDL's [scancode] and [keycode]; null for a key DELOS has no use for. */
     fun toAwt(scancode: Int, keycode: Int): AwtKey? {
@@ -66,6 +68,10 @@ object SdlKeys {
             100 -> AwtKey(AwtKeyEvent.VK_LESS)
             101 -> AwtKey(AwtKeyEvent.VK_CONTEXT_MENU)
             in 104..115 -> AwtKey(AwtKeyEvent.VK_F13 + (scancode - 104))
+            // SDL_SCANCODE_MUTE, VOLUMEUP, VOLUMEDOWN and AUDIOMUTE: the volume dial's keys (VolumeHud)
+            127, 262 -> AwtKey(AwtKeyEvent.VK_UNDEFINED, keyCode = ShellKeys.KEYCODE_VOLUME_MUTE)
+            128 -> AwtKey(AwtKeyEvent.VK_UNDEFINED, keyCode = ShellKeys.KEYCODE_VOLUME_UP)
+            129 -> AwtKey(AwtKeyEvent.VK_UNDEFINED, keyCode = ShellKeys.KEYCODE_VOLUME_DOWN)
             224 -> AwtKey(AwtKeyEvent.VK_CONTROL, left)
             225 -> AwtKey(AwtKeyEvent.VK_SHIFT, left)
             226 -> AwtKey(AwtKeyEvent.VK_ALT, left)
