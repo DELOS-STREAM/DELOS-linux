@@ -5,7 +5,6 @@ import com.limelight.binding.video.AmbientGeometry
 import com.limelight.binding.video.AmbientGlow
 import com.limelight.binding.video.AmbientRect
 import com.limelight.binding.video.AmbientSettings
-import com.limelight.desktop.nativeapi.AmbientGlowFrames
 import com.limelight.desktop.nativeapi.NativeHdrPresentation as Hdr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,7 +16,7 @@ class HdrAmbientTest {
     private val sent = mutableListOf<FloatArray>()
     private var serial = 0L
     private var copy: IntArray? = null
-    private fun hdrAmbient(handOff: AmbientGlowFrames? = null) = HdrAmbient({ now }, { after, pixels, size ->
+    private fun hdrAmbient() = HdrAmbient({ now }, { after, pixels, size ->
         val next = copy?.takeIf { serial > after }
         if (next == null) 0L else {
             next.copyInto(pixels)
@@ -25,7 +24,7 @@ class HdrAmbientTest {
             size[1] = COPY_HEIGHT
             serial
         }
-    }, { sent += it.copyOf() }, handOff)
+    }, { sent += it.copyOf() })
     private val ambient = hdrAmbient()
 
     /** A 16:9 picture in a 16:10 window: 40-pixel bars above and below it. */
@@ -69,33 +68,6 @@ class HdrAmbientTest {
         now += 500
         ambient.update(glow, 1280f, 800f, picture)
         assertEquals(count, sent.size)
-    }
-
-    @Test fun theHdrWindowsGlowGoesOnFromTheDelosWindowsAtTheHandOff() {
-        // The DELOS window's glow (its AmbientPass) lit by green along the top edge of its SDR pictures
-        val delos = AmbientGlowFrames()
-        for (frame in 1..25) {
-            now += 40
-            delos.copied(greenTop(frame), COPY_WIDTH, COPY_HEIGHT, true, now)
-        }
-        val glow = AmbientSettings(enabled = true, style = AmbientSettings.Style.GLOW)
-        // The HDR window's first fill shows the same light and Glow's time before its own first copy: no jump to black
-        hdrAmbient(handOff = delos).update(glow, 1280f, 800f, picture)
-        val first = sent.last()
-        assertTrue(strengths(first, 0).all { it > .3f })
-        assertEquals(delos.time, first[Hdr.AMBIENT_TIME])
-        val light = AmbientGeometry.sliceData(delos.glow!!, FloatArray(AmbientGeometry.sliceDataLength(AmbientGlow.SLICES_ALONG_WIDTH)))
-        assertEquals(light.toList(), first.copyOfRange(Hdr.AMBIENT_SLICES, Hdr.AMBIENT_SLICES + light.size).toList())
-        // The DELOS window's glow is its own: the HDR window's steps leave it as it was
-        val before = delos.glow!!.edges[0].envelope.copyOf()
-        val carried = hdrAmbient(handOff = delos)
-        carried.update(glow, 1280f, 800f, picture)
-        copy = IntArray(COPY_WIDTH * COPY_HEIGHT) { 0xFF000000.toInt() }
-        serial++
-        now += 40
-        carried.update(glow, 1280f, 800f, picture)
-        assertTrue(strengths(sent.last(), 0).zip(before.toList()).all { (after, was) -> after < was })
-        assertEquals(before.toList(), delos.glow!!.edges[0].envelope.toList())
     }
 
     /** A Glow copy green along the top edge, black elsewhere but for a grey square at [frame], so each copy is a new picture. */

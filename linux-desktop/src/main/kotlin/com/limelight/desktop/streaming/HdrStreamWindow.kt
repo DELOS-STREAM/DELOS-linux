@@ -9,6 +9,7 @@ import com.limelight.binding.video.LatencyStages
 import com.limelight.desktop.input.SdlKeys
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.HdrInterfaceRenderer
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.diag.DiagLog
 import com.limelight.preferences.PreferenceConfiguration
@@ -19,12 +20,13 @@ import kotlin.math.roundToInt
 /**
  * The HDR stream window of one stream (NativeHdrPresentation, DELOS-STREAM/DELOS-linux#7). An X11 window (the DELOS window is one)
  * cannot be HDR on a Wayland desktop, so an HDR stream is shown in a native window of the presenter's own, full screen on the display
- * the DELOS window is on. It opens hidden before the launch and takes the frames from the first one on; until the launch tunnel has
- * opened onto the stream, the DELOS window runs the launch as in an SDR stream and shows the frames as SDR pictures the presenter makes
- * of them ([open]). Then the window shows ([show]) with the stream's interface drawn into it ([HdrOverlayScene]) and is all the player
- * sees. Its keys reach the stream as the DELOS window's ([StreamWindowHost.key], LinuxInput); its mouse and fingers go to the
- * interface's scene, where they reach the video's pointer as in the DELOS window, except the captured mouse's relative motion, which
- * goes to the stream directly; the controllers need no window.
+ * the DELOS window is on. It opens before the launch asks the PC for HDR ([open]) and shows at once ([show]), with the stream's whole
+ * interface drawn into it on the GPU ([HdrOverlayScene] records it, [interfaceRenderer] replays it on the presenter's thread): the
+ * launch tunnel, the loader, the arrival over the first picture and everything after. It stays clear while the window manager opens
+ * it, then is all the player sees ([onScreen]):
+ * the DELOS window under it never shows the game. Its keys reach the stream as the DELOS window's ([StreamWindowHost.key], LinuxInput);
+ * its mouse and fingers go to the interface's scene, where they reach the video's pointer as in the DELOS window, except the captured
+ * mouse's relative motion, which goes to the stream directly; the controllers need no window.
  */
 internal class HdrStreamWindow(
     private val stream: NativeStream,
@@ -34,9 +36,7 @@ internal class HdrStreamWindow(
     private val host: StreamWindowHost?,
 ) {
     @Volatile private var open = false
-    @Volatile private var picturing = false
     private var pump: Thread? = null
-    private var pictures: Thread? = null
     /** The interface's scene once it runs (UI thread): where the window's pointer goes. */
     var scene: HdrOverlayScene? = null
     // What the window was last told (UI thread); null: nothing yet
@@ -44,6 +44,20 @@ internal class HdrStreamWindow(
     private var cursor: Boolean? = null
     private val samples = LongArray(NativeHdrPresentation.SAMPLE_FIELDS * 256)
     private val counters = HdrWindowCounters()
+    private val effect = FloatArray(NativeHdrPresentation.EFFECT_FLOATS).also {
+        it[NativeHdrPresentation.EFFECT_ZOOM] = 1f
+        it[NativeHdrPresentation.EFFECT_ARRIVAL_SCALE_X] = 1f
+        it[NativeHdrPresentation.EFFECT_ARRIVAL_SCALE_Y] = 1f
+    }
+    private var effectSerial = 0L
+
+    /** The interface's GPU drawing: the UI thread publishes recorded pictures, the presenter's thread replays them. */
+    val interfaceRenderer = HdrInterfaceRenderer()
+
+    /** The launch's arrival over the HDR picture (the loader's end of the tunnel, NativeStream's surface controller). UI thread. */
+    val arrival = HdrArrival(push = ::arrivalPose, drawn = { stat(NativeHdrPresentation.STAT_EFFECT_DRAWN) }) {
+        System.err.println("[DELOS HDR] $it")
+    }
 
     /** Whether the window has the keyboard focus: the controllers' keys go to the stream's interface then, as in the DELOS window. UI thread. */
     var focused = false
@@ -52,54 +66,45 @@ internal class HdrStreamWindow(
     /** The window was asked to show ([show]): from here it draws the stream and its interface. UI thread. */
     var shown = false
         private set
-    private var presentedAtShow = 0L
 
-    /** The window has presented a frame since it showed: the DELOS window under it need not draw the stream any more. UI thread. */
+    /** The window shows its content on the screen: the DELOS window under it may stop drawing the stream's interface. UI thread. */
     var onScreen by mutableStateOf(false)
         private set
 
     /**
-     * Opens the window hidden on the DELOS window's display and starts its presenter for a stream at [fps]; the frames it takes become
-     * SDR pictures for the DELOS window ([FfmpegVideoRenderer.publishSdrPicture]) until it shows. Stream thread; false when it cannot
-     * open.
+     * Opens the window hidden on the DELOS window's display and starts its presenter for a stream at [fps], with the interface's
+     * renderer. Stream thread; false when it cannot open (the stream is SDR then).
      */
     fun open(fps: Int): Boolean {
-        val window = host?.window
-        val bounds = window?.graphicsConfiguration?.bounds
+        val bounds = host?.window?.graphicsConfiguration?.bounds
         val display = bounds?.let { intArrayOf(it.x, it.y, it.width, it.height) }
-        NativeHdrPresentation.open(streamWidth, streamHeight, fps, scaleMode.ordinal, display) ?: return false
+        NativeHdrPresentation.setInterfaceRenderer(interfaceRenderer)
+        if (NativeHdrPresentation.open(streamWidth, streamHeight, fps, scaleMode.ordinal, display) == null) {
+            NativeHdrPresentation.setInterfaceRenderer(null)
+            return false
+        }
         open = true
-        // The SDR pictures at most as large as the DELOS window's display in pixels: the window never draws them larger
-        val scale = window?.graphicsConfiguration?.defaultTransform
-        val maxWidth = bounds?.let { (it.width * (scale?.scaleX ?: 1.0)).roundToInt() }?.takeIf { it > 0 } ?: streamWidth
-        val maxHeight = bounds?.let { (it.height * (scale?.scaleY ?: 1.0)).roundToInt() }?.takeIf { it > 0 } ?: streamHeight
-        picturing = true
-        NativeHdrPresentation.setPreview(maxWidth, maxHeight)
-        pictures = Thread({ pumpPictures(maxWidth, maxHeight) }, "DELOS HDR pictures").apply { isDaemon = true; start() }
         pump = Thread(::pumpInput, "DELOS HDR input").apply { isDaemon = true; start() }
         return true
     }
 
     /**
-     * Shows the window (the launch tunnel has opened onto the stream, the interface's first picture is in it): the presenter stops
-     * making SDR pictures and draws the stream in HDR. UI thread, once.
+     * Shows the window (the interface's first picture is in it): it stays clear while the window manager opens it, then shows its
+     * content at once ([onScreen]). UI thread, once.
      */
     fun show() {
         if (!open || shown) return
         shown = true
-        picturing = false
-        presentedAtShow = presented
-        NativeHdrPresentation.setPreview(0, 0)
         NativeHdrPresentation.setVisible(true)
         // The captured mouse needs a shown window: the pointer's mode is told again
         relative = null
         cursor = null
-        System.err.println("[DELOS HDR] the stream window takes over from the DELOS window")
+        System.err.println("[DELOS HDR] the stream window shows")
     }
 
-    /** Notes when the shown window has presented a frame ([onScreen]). UI thread. */
+    /** Notes when the shown window has drawn its content for a few frames ([onScreen]). UI thread. */
     fun checkOnScreen() {
-        if (shown && !onScreen && presented > presentedAtShow) onScreen = true
+        if (shown && !onScreen && stat(NativeHdrPresentation.STAT_REVEALED) >= ON_SCREEN_FRAMES) onScreen = true
     }
 
     /** The window's size in pixels; null before it is known. */
@@ -111,11 +116,17 @@ internal class HdrStreamWindow(
         return if (width > 0 && height > 0) IntSize(width, height) else null
     }
 
+    /** The display's refresh rate in hertz; [fallback] when it is unknown. */
+    fun refreshHz(fallback: Float): Float = stat(NativeHdrPresentation.STAT_REFRESH_MILLIHZ).takeIf { it > 0 }?.let { it / 1000f } ?: fallback
+
     /** Frames the presenter took, shown or not: the stream's video has started once there is one. */
-    val received: Long get() = if (open) NativeHdrPresentation.stats()[NativeHdrPresentation.STAT_RECEIVED] else 0L
+    val received: Long get() = stat(NativeHdrPresentation.STAT_RECEIVED)
 
     /** Frames presented (the stream's video drawn on the screen). */
-    val presented: Long get() = if (open) NativeHdrPresentation.stats()[NativeHdrPresentation.STAT_PRESENTED] else 0L
+    val presented: Long get() = stat(NativeHdrPresentation.STAT_PRESENTED)
+
+    /** The window has shown its content (it presented a picture after its reveal). Any thread. */
+    val revealed: Boolean get() = stat(NativeHdrPresentation.STAT_REVEALED) > 0
 
     /** The size of the stream's last frame; the stream's own size before the first. */
     fun pictureSize(): IntSize {
@@ -140,6 +151,32 @@ internal class HdrStreamWindow(
         val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
             ?: return null
         return StreamRect(area.left.roundToInt(), area.top.roundToInt(), (area.left + area.width).roundToInt(), (area.top + area.height).roundToInt())
+    }
+
+    /** What the interface does to the video: its [zoom] and the blur's [blurSigma] (window pixels). UI thread. */
+    fun videoEffect(zoom: Float, blurSigma: Float) {
+        if (effect[NativeHdrPresentation.EFFECT_ZOOM] == zoom && effect[NativeHdrPresentation.EFFECT_BLUR_SIGMA] == blurSigma) return
+        effect[NativeHdrPresentation.EFFECT_ZOOM] = zoom
+        effect[NativeHdrPresentation.EFFECT_BLUR_SIGMA] = blurSigma
+        sendEffect()
+    }
+
+    /** The arrival's pose over the picture (LaunchArrival's, the blur as a Gaussian's sigma), null for none; returns the change's serial. */
+    private fun arrivalPose(pose: HdrArrival.Pose?): Long {
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL] = if (pose != null) 1f else 0f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_SCALE_X] = pose?.scaleX ?: 1f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_SCALE_Y] = pose?.scaleY ?: 1f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_SKEW] = pose?.skew ?: 0f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_WARP] = pose?.warp ?: 0f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_BLUR_SIGMA] = pose?.blurSigma ?: 0f
+        effect[NativeHdrPresentation.EFFECT_ARRIVAL_CHROMATIC] = pose?.chromatic ?: 0f
+        return sendEffect()
+    }
+
+    private fun sendEffect(): Long {
+        effectSerial++
+        if (open) NativeHdrPresentation.setEffect(effect, effectSerial)
+        return effectSerial
     }
 
     /** The presenter's numbers for the statistics ([NativeStream.updateStats]). */
@@ -170,50 +207,63 @@ internal class HdrStreamWindow(
     }
 
     /** The window's counters for the diagnostic log, every [HdrWindowCounters.INTERVAL_NANOS]; null between. */
-    fun counterLine(): String? = if (open) counters.next(System.nanoTime(), NativeHdrPresentation.stats(), shown) else null
+    fun counterLine(): String? =
+        if (open) counters.next(System.nanoTime(), NativeHdrPresentation.stats(), shown, scene?.skippedTicks ?: 0L) else null
 
     /**
-     * The interface's scene drew its interface again ([HdrWindowCounters.rendered]) after the snapshot states [changed] changed (none:
-     * an animation's frame or a layout). UI thread.
+     * The interface's scene recorded a picture in [nanos] on the UI thread ([HdrWindowCounters.rendered]) after the snapshot states
+     * [changed] changed (none: an animation's frame or a layout). UI thread.
      */
-    fun interfaceRendered(changed: List<Any>) = counters.rendered(changed)
+    fun interfaceRendered(changed: List<Any>, nanos: Long) = counters.rendered(changed, nanos)
 
-    /** The interface's scene handed the presenter a picture that differs from the last ([HdrWindowCounters.interfacePictures]). UI thread. */
-    fun interfacePictureSent() {
-        counters.interfacePictures++
+    /** The window has left the screen ([hide]); [close] waits for it, so a shown window never closes with its picture on it. */
+    private val hidden = java.util.concurrent.CountDownLatch(1)
+
+    /**
+     * The stream ended: the window keeps the picture it shows and draws nothing new, while the DELOS window under it changes to what
+     * follows the stream ([hide] then takes it away). Any thread.
+     */
+    fun hold() {
+        if (open) NativeHdrPresentation.hold()
     }
 
-    /** Takes the window off the screen at once (the stream ends); [close] frees it later. */
+    /**
+     * Takes the window off the screen: a held window first turns its picture clear, so the window manager's closing animation shows
+     * nothing and the DELOS window's picture under it simply remains (the reverse of the opening). [close] frees it later.
+     */
     fun hide() {
-        if (open) NativeHdrPresentation.setVisible(false)
+        if (open) NativeHdrPresentation.setVisible(false) { hidden.countDown() } else hidden.countDown()
     }
 
-    /** Closes the window and its Vulkan device. Off the UI thread: it waits for the presenter's thread. */
+    /** The stream's pacing for this window's frames (the Frame pacing setting, as the DELOS window paces an SDR stream); before frames come. */
+    private var pacer: com.limelight.desktop.nativeapi.HdrFramePacer? = null
+
+    fun pace(next: com.limelight.desktop.nativeapi.HdrFramePacer) {
+        pacer = next
+        NativeHdrPresentation.setFramePacer(next)
+        stream.renderer.hdrPacer = next
+    }
+
+    /**
+     * Closes the interface's scene (on the UI thread), then the window and its Vulkan device: the presenter's thread frees the
+     * interface's GPU drawing as its device goes. Off the UI thread: it waits for the presenter's thread.
+     */
     fun close() {
         if (!open) return
+        if (shown) hidden.await(HIDE_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
         open = false
-        picturing = false
+        val closeScene = Runnable { scene?.close() }
+        if (EventQueue.isDispatchThread()) closeScene.run() else EventQueue.invokeAndWait(closeScene)
         NativeHdrPresentation.close()
-        pictures?.join(PUMP_STOP_MS)
+        NativeHdrPresentation.setInterfaceRenderer(null)
+        stream.renderer.hdrPacer = null
+        NativeHdrPresentation.setFramePacer(null)
+        pacer?.close()
+        pacer = null
         pump?.join(PUMP_STOP_MS)
     }
 
-    /** Hands each new SDR picture to the DELOS window's video while the window is hidden. */
-    private fun pumpPictures(maxWidth: Int, maxHeight: Int) {
-        val size = IntArray(2)
-        var last = 0L
-        while (picturing) {
-            // Waits for a new picture, then copies it into the renderer's next slot under its lock
-            if (NativeHdrPresentation.waitPreview(last, 0L, 0, maxWidth, maxHeight, size, WAIT_MS) <= last) continue
-            stream.renderer.publishSdrPicture(maxWidth, maxHeight) { address, rowBytes ->
-                val taken = NativeHdrPresentation.waitPreview(last, address, rowBytes, maxWidth, maxHeight, size, 0)
-                if (taken > last) {
-                    last = taken
-                    size.copyOf()
-                } else null
-            }
-        }
-    }
+    private fun stat(index: Int): Long = if (open) NativeHdrPresentation.stats()[index] else 0L
 
     /** Hands the window's input to the UI thread as it comes (a key's way is as short as the DELOS window's own). */
     private fun pumpInput() {
@@ -262,7 +312,7 @@ internal class HdrStreamWindow(
                     focused = events[at + 1] == 1
                     // Next to the DELOS window's own focus lines: which window the pads' and keys' way follows
                     DiagLog.i("Window", if (focused) "HDR stream window: focus gained" else "HDR stream window: focus lost") // l10n-ignore
-                    if (!focused) input.focusLost()
+                    stream.hdrFocusChanged(focused)
                 }
                 // The window manager's close (Alt+F4, the title bar): the stream menu, which has Disconnect and Quit game
                 NativeHdrPresentation.INPUT_CLOSE -> stream.menu?.show()
@@ -274,32 +324,50 @@ internal class HdrStreamWindow(
         const val BATCH = 64
         const val WAIT_MS = 100
         const val PUMP_STOP_MS = 500L
+
+        /** The longest [close] waits for the window to leave the screen ([hide]). */
+        const val HIDE_WAIT_MS = 2_000L
+
+        /** Frames of content the window has presented before it counts as on screen (the compositor shows the first one a little later). */
+        const val ON_SCREEN_FRAMES = 3L
     }
 }
 
 /**
  * The HDR stream window's counters as the diagnostic log gets them (the presenter writes its own to stderr): every [INTERVAL_NANOS] a
  * line with the frames it took, presented and dropped since the last line, their mean frame wait (taken until drawn) and render
- * (drawn and submitted, the wait for the swapchain's image included), the interface's drawings ([rendered], each a CPU drawing of the
- * whole window) and the pictures of them that changed and were uploaded ([interfacePictures]), and what made the interface draw
- * again most often: the [TOP_CAUSES] snapshot states that changed before the most drawings, each with its drawings and its value now.
+ * (drawn and submitted, the wait for the swapchain's image included), the interface's drawings per second ([rendered], each one drawn
+ * on the GPU) with their mean time on the UI thread, its rate while it animates (drawings that follow the last one within
+ * [ANIMATION_GAP_NANOS]: the menu's slide, a toast), the interface pictures the window took, and what made the interface draw again
+ * most often: the [TOP_CAUSES] snapshot states that changed before the most drawings, each with its drawings and its value now.
  */
 internal class HdrWindowCounters {
     private var atNanos = -1L
     private val last = LongArray(NativeHdrPresentation.STAT_COUNT)
-    private var lastPictures = 0L
     private var renders = 0L
+    private var renderNanos = 0L
+    private var lastSkipped = 0L
+    private var lastRenderAt = Long.MIN_VALUE
+    private var animatedRenders = 0L
+    private var animatedNanos = 0L
 
     /** A snapshot state that made the interface draw again: as it last read ([name]), and in how many drawings of the interval. */
     private class Cause(var name: String, var renders: Int)
     private val causes = HashMap<Any, Cause>()
 
-    /** Pictures of the interface that differed from the last one and were handed to the presenter so far (UI thread). */
-    var interfacePictures = 0L
-
-    /** One drawing of the interface after the snapshot states [changed] changed (each counted once; none: [NO_STATE]). UI thread. */
-    fun rendered(changed: List<Any>) {
+    /**
+     * One drawing of the interface at [atNanos], [nanos] on the UI thread, after the snapshot states [changed] changed (each counted
+     * once; none: [NO_STATE]). UI thread.
+     */
+    fun rendered(changed: List<Any>, nanos: Long, at: Long = System.nanoTime()) {
         renders++
+        renderNanos += nanos
+        val gap = at - lastRenderAt
+        if (lastRenderAt != Long.MIN_VALUE && gap in 1 until ANIMATION_GAP_NANOS) {
+            animatedRenders++
+            animatedNanos += gap
+        }
+        lastRenderAt = at
         if (changed.isEmpty()) count(NO_STATE, NO_STATE)
         for (state in changed.distinct()) count(state, causeName(state))
     }
@@ -310,32 +378,47 @@ internal class HdrWindowCounters {
         cause.renders++
     }
 
-    /** [stats] are the presenter's (NativeHdrPresentation.stats); null until [INTERVAL_NANOS] after the last line (or the first call). */
-    fun next(nowNanos: Long, stats: LongArray, shown: Boolean): String? {
+    /**
+     * [stats] are the presenter's (NativeHdrPresentation.stats), [skippedTicks] the interface clock's skipped ticks so far (the UI thread
+     * was late); null until [INTERVAL_NANOS] after the last line (or the first call).
+     */
+    fun next(nowNanos: Long, stats: LongArray, shown: Boolean, skippedTicks: Long = 0): String? {
         if (atNanos >= 0 && nowNanos - atNanos < INTERVAL_NANOS) return null
         val first = atNanos < 0
+        val seconds = (nowNanos - atNanos) / 1e9
         atNanos = nowNanos
         val delta = LongArray(last.size) { stats[it] - last[it] }
         stats.copyInto(last, endIndex = last.size)
-        val pictures = interfacePictures - lastPictures
-        lastPictures = interfacePictures
+        val skipped = skippedTicks - lastSkipped
+        lastSkipped = skippedTicks
         val rendered = renders
+        val nanos = renderNanos
         renders = 0
+        renderNanos = 0
+        val animated = if (animatedNanos > 0) "%.1f".format(java.util.Locale.ROOT, animatedRenders * 1e9 / animatedNanos) else "-"
+        animatedRenders = 0
+        animatedNanos = 0
         val top = causes.values.sortedByDescending { it.renders }.take(TOP_CAUSES)
         causes.clear()
         if (first) return null
         val presented = delta[NativeHdrPresentation.STAT_PRESENTED]
-        fun meanMs(sum: Long) = if (presented > 0) "%.2f".format(java.util.Locale.ROOT, sum / presented / 1e6) else "-"
+        fun meanMs(sum: Long, count: Long) = if (count > 0) "%.2f".format(java.util.Locale.ROOT, sum / count / 1e6) else "-"
         val causeText = if (top.isEmpty()) "" else top.joinToString("; ", " causes: ") { "${it.renders}x ${it.name}" } // l10n-ignore
+        val pictures = delta[NativeHdrPresentation.STAT_INTERFACE_PICTURES]
         return "HDR window ${if (shown) "shown" else "hidden"}: received=+${delta[NativeHdrPresentation.STAT_RECEIVED]} " + // l10n-ignore
             "presented=+$presented dropped=+${delta[NativeHdrPresentation.STAT_DROPPED]} " + // l10n-ignore
-            "hdrFrames=+${delta[NativeHdrPresentation.STAT_HDR_FRAMES]} frameWaitMs=${meanMs(delta[NativeHdrPresentation.STAT_WAIT_NANOS])} " + // l10n-ignore
-            "renderMs=${meanMs(delta[NativeHdrPresentation.STAT_RENDER_NANOS])} interfaceRenders=+$rendered " + // l10n-ignore
-            "interfacePictures=+$pictures$causeText" // l10n-ignore
+            "hdrFrames=+${delta[NativeHdrPresentation.STAT_HDR_FRAMES]} frameWaitMs=${meanMs(delta[NativeHdrPresentation.STAT_WAIT_NANOS], presented)} " + // l10n-ignore
+            "renderMs=${meanMs(delta[NativeHdrPresentation.STAT_RENDER_NANOS], presented)} " + // l10n-ignore
+            "interfaceFps=${"%.1f".format(java.util.Locale.ROOT, rendered / seconds)} interfaceAnimFps=$animated interfaceMs=${meanMs(nanos, rendered)} " + // l10n-ignore
+            "interfacePictures=+$pictures interfaceDrawMs=${meanMs(delta[NativeHdrPresentation.STAT_INTERFACE_NANOS], pictures)} " + // l10n-ignore
+            "uiLateTicks=+$skipped$causeText" // l10n-ignore
     }
 
     companion object {
         const val INTERVAL_NANOS = 5_000_000_000L
+
+        /** Drawings closer than this to the last one are an animation's (below 20 per second the interface is not animating). */
+        const val ANIMATION_GAP_NANOS = 50_000_000L
 
         /** The causes named in each line, and the length of a name. */
         const val TOP_CAUSES = 3

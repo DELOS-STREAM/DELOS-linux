@@ -13,17 +13,15 @@ import kotlin.math.roundToInt
 
 /**
  * Ambient mode in the HDR stream window (DELOS-STREAM/DELOS-android#174; Android's AmbientRenderer, the DELOS window's AmbientPass).
- * The presenter draws the fill as a libplacebo pass from the HDR picture, mapped to SDR as the hand-off's SDR picture is and shown in
+ * The presenter draws the fill as a libplacebo pass from the HDR picture, mapped to SDR (reference white at SDR white) and shown in
  * the interface's colour (hdr_presenter.cpp, DelosHdrAmbient); everything it draws is worked out here with the shared maths at each
  * turn of the interface's clock ([update], from [HdrOverlayScene]) and handed over only when it changed. Glow's copies of the picture
- * come back from the presenter ([pull]) and step [AmbientGlowFrames] here, as the DELOS window's do; the first Glow goes on from the
- * DELOS window's ([handOff], its AmbientPass), so the bars keep their light when the HDR window takes over. UI thread.
+ * come back from the presenter ([pull]) and step [AmbientGlowFrames] here, as the DELOS window's do. UI thread.
  */
 internal class HdrAmbient(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
     private val pull: (Long, IntArray, IntArray) -> Long = NativeHdrPresentation::ambientCopy,
     private val send: (FloatArray) -> Unit = NativeHdrPresentation::setAmbient,
-    private var handOff: AmbientGlowFrames? = null,
 ) {
     private val values = FloatArray(NativeHdrPresentation.AMBIENT_FLOATS)
     private val sent = FloatArray(NativeHdrPresentation.AMBIENT_FLOATS) { Float.NaN }
@@ -54,9 +52,6 @@ internal class HdrAmbient(
             style = settings.style
             glowFrames.reset()
         }
-        // The first fill takes over the DELOS window's glow, where the stream was drawn until now; a later one starts from black
-        if (settings.style == AmbientSettings.Style.GLOW) handOff?.let { glowFrames.continueFrom(it) }
-        handOff = null
         val scale = AmbientGeometry.scale(width, height)
         val margin = AmbientGlow.margin(settings.blur, scale)
         values[NativeHdrPresentation.AMBIENT_ENABLED] = 1f

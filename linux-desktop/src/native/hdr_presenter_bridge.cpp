@@ -18,6 +18,7 @@
 namespace {
 std::atomic<const DelosHdrApi*> g_api{nullptr};
 std::mutex g_attach_mutex;
+std::atomic<uint64_t> g_refused{0};
 
 DelosHdrMetadata metadataOf(const SS_HDR_METADATA& host) {
     DelosHdrMetadata metadata{};
@@ -38,18 +39,36 @@ const DelosHdrApi* attached() { return g_api.load(std::memory_order_acquire); }
 } // namespace
 
 namespace DelosHdr {
-bool submit(const AVFrame* frame) {
+bool submit(const AVFrame* frame, int slot, bool hostMetadata) {
     const DelosHdrApi* api = attached();
     if (api == nullptr) return false;
-    // The host's metadata while it streams HDR (Moonlight Qt attaches it to every frame the same way)
+    // A PC host's metadata while it streams HDR (Moonlight Qt attaches it to every frame the same way)
     SS_HDR_METADATA host{};
-    if (LiGetHdrMetadata(&host)) {
+    if (hostMetadata && LiGetHdrMetadata(&host)) {
         const DelosHdrMetadata metadata = metadataOf(host);
-        return api->submit(frame, &metadata);
+        return api->submit(frame, &metadata, slot);
     }
-    return api->submit(frame, nullptr);
+    return api->submit(frame, nullptr, slot);
+}
+
+void framePublished() {
+    if (const DelosHdrApi* api = attached()) api->framePublished();
+}
+
+void refuse(const char* reason) {
+    const uint64_t count = g_refused.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (count <= 3 || count % 300 == 0) {
+        std::fprintf(stderr, "[DELOS HDR] a frame of the HDR stream did not reach its window (%s); %llu so far\n", reason,
+            static_cast<unsigned long long>(count));
+    }
 }
 } // namespace DelosHdr
+
+/** The HDR stream's frames that did not reach its window since it started (DelosHdr::refuse). */
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeRefusedFrames(JNIEnv*, jobject) {
+    return static_cast<jlong>(g_refused.load(std::memory_order_relaxed));
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAttach(JNIEnv* env, jobject, jstring path) {
@@ -111,44 +130,174 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeCloseWindow(JNI
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, jobject, jint fps, jint scaleMode) {
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeStart(JNIEnv*, jobject, jint fps, jint scaleMode, jint revealMs) {
     const DelosHdrApi* api = attached();
-    return api != nullptr && api->start(fps, scaleMode) ? JNI_TRUE : JNI_FALSE;
+    g_refused.store(0, std::memory_order_relaxed);
+    return api != nullptr && api->start(fps, scaleMode, revealMs) ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetOverlay(JNIEnv*, jobject, jlong pixels, jint width, jint height, jint rowBytes,
-                                                                          jboolean rgba) {
+/** [values]: zoom, blur sigma, arrival (0/1), the arrival's scale x and y, skew, warp, blur sigma and RGB split (DelosHdrEffect's order). */
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv* env, jobject, jfloatArray values, jlong serial) {
     const DelosHdrApi* api = attached();
-    return api != nullptr && api->setOverlay(reinterpret_cast<const void*>(pixels), width, height, rowBytes, rgba == JNI_TRUE) ? JNI_TRUE
-                                                                                                                           : JNI_FALSE;
+    if (api == nullptr || values == nullptr || env->GetArrayLength(values) < 9) return;
+    jfloat v[9];
+    env->GetFloatArrayRegion(values, 0, 9, v);
+    const DelosHdrEffect effect{v[0], v[1], v[2], {v[3], v[4]}, v[5], v[6], v[7], v[8], static_cast<uint64_t>(serial)};
+    api->setEffect(&effect);
+}
+
+/** The presenter's device: instance, physical device, device, queue, queue family, API version, the two proc address functions. */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeVulkanDevice(JNIEnv* env, jobject) {
+    const DelosHdrApi* api = attached();
+    DelosHdrVulkan device{};
+    if (api == nullptr || !api->vulkanDevice(&device)) return nullptr;
+    const jlong values[8] = {static_cast<jlong>(device.instance), static_cast<jlong>(device.physicalDevice), static_cast<jlong>(device.device),
+        static_cast<jlong>(device.queue), static_cast<jlong>(device.queueFamily), static_cast<jlong>(device.apiVersion),
+        static_cast<jlong>(device.getInstanceProcAddr), static_cast<jlong>(device.getDeviceProcAddr)};
+    jlongArray result = env->NewLongArray(8);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 8, values);
+    return result;
+}
+
+namespace {
+/**
+ * The interface's renderer in Kotlin (HdrInterfaceRenderer): called on the presenter's thread, attached to the JVM as a daemon on its
+ * first call and detached after the last (null target: the device goes).
+ */
+struct KotlinRenderer {
+    JavaVM* vm = nullptr;
+    jobject object = nullptr;
+    jmethodID draw = nullptr;
+    jmethodID release = nullptr;
+};
+KotlinRenderer* g_renderer = nullptr;
+
+bool renderInterface(void* user, const DelosHdrOverlayTarget* target) {
+    auto* renderer = static_cast<KotlinRenderer*>(user);
+    JNIEnv* env = nullptr;
+    if (renderer->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
+        JavaVMAttachArgs args{JNI_VERSION_1_6, const_cast<char*>("DELOS HDR presenter"), nullptr};
+        if (renderer->vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), &args) != JNI_OK) return false;
+    }
+    if (target == nullptr) {
+        env->CallVoidMethod(renderer->object, renderer->release);
+        if (env->ExceptionCheck()) {
+            env->ExceptionDescribe();
+            env->ExceptionClear();
+        }
+        renderer->vm->DetachCurrentThread();
+        return true;
+    }
+    const jboolean drew = env->CallBooleanMethod(renderer->object, renderer->draw, static_cast<jlong>(target->image), target->format,
+        target->usage, target->layout, target->width, target->height);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        return false;
+    }
+    return drew == JNI_TRUE;
+}
+} // namespace
+
+/** The interface's renderer ([renderer]: HdrInterfaceRenderer, null for none); set before the presenter starts, unset after it stopped. */
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetInterfaceRenderer(JNIEnv* env, jobject, jobject renderer) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr) return;
+    api->setInterfaceRenderer(nullptr, nullptr);
+    if (g_renderer != nullptr) {
+        env->DeleteGlobalRef(g_renderer->object);
+        delete g_renderer;
+        g_renderer = nullptr;
+    }
+    if (renderer == nullptr) return;
+    jclass type = env->GetObjectClass(renderer);
+    auto* next = new KotlinRenderer();
+    env->GetJavaVM(&next->vm);
+    next->draw = env->GetMethodID(type, "draw", "(JIIIII)Z");
+    next->release = env->GetMethodID(type, "release", "()V");
+    env->DeleteLocalRef(type);
+    if (next->draw == nullptr || next->release == nullptr) {
+        env->ExceptionClear();
+        delete next;
+        return;
+    }
+    next->object = env->NewGlobalRef(renderer);
+    g_renderer = next;
+    api->setInterfaceRenderer(renderInterface, next);
+}
+
+namespace {
+/**
+ * The stream's pacing in Kotlin (HdrFramePacer, the shared StreamPacing): called on the presenter's thread, which it attaches to the
+ * JVM as a daemon if the interface's renderer has not yet (that renderer detaches it as the device goes).
+ */
+struct KotlinPacer {
+    JavaVM* vm = nullptr;
+    jobject object = nullptr;
+    jmethodID pace = nullptr;
+};
+KotlinPacer* g_pacer = nullptr;
+
+int64_t paceStream(void* user, int op) {
+    auto* pacer = static_cast<KotlinPacer*>(user);
+    JNIEnv* env = nullptr;
+    if (pacer->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
+        JavaVMAttachArgs args{JNI_VERSION_1_6, const_cast<char*>("DELOS HDR presenter"), nullptr};
+        if (pacer->vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), &args) != JNI_OK) return -1;
+    }
+    const jlong answer = env->CallLongMethod(pacer->object, pacer->pace, op);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        return -1;
+    }
+    return answer;
+}
+} // namespace
+
+/** The stream's pacing ([pacer]: HdrFramePacer, null for none); set before frames come, unset after the presenter stopped. */
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetFramePacer(JNIEnv* env, jobject, jobject pacer) {
+    const DelosHdrApi* api = attached();
+    if (api == nullptr) return;
+    api->setPacing(nullptr, nullptr);
+    if (g_pacer != nullptr) {
+        env->DeleteGlobalRef(g_pacer->object);
+        delete g_pacer;
+        g_pacer = nullptr;
+    }
+    if (pacer == nullptr) return;
+    jclass type = env->GetObjectClass(pacer);
+    auto* next = new KotlinPacer();
+    env->GetJavaVM(&next->vm);
+    next->pace = env->GetMethodID(type, "pace", "(I)J");
+    env->DeleteLocalRef(type);
+    if (next->pace == nullptr) {
+        env->ExceptionClear();
+        delete next;
+        return;
+    }
+    next->object = env->NewGlobalRef(pacer);
+    g_pacer = next;
+    api->setPacing(paceStream, next);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetEffect(JNIEnv*, jobject, jfloat zoom, jfloat blurSigma) {
-    const DelosHdrEffect effect{zoom, blurSigma};
-    if (const DelosHdrApi* api = attached()) api->setEffect(&effect);
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeHold(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->hold();
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetPreview(JNIEnv*, jobject, jint maxWidth, jint maxHeight) {
-    if (const DelosHdrApi* api = attached()) api->setPreview(maxWidth, maxHeight);
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeInterfaceChanged(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->interfaceChanged();
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeWaitPreview(JNIEnv* env, jobject, jlong after, jlong pixels, jint rowBytes,
-                                                                           jint capacityWidth, jint capacityHeight, jintArray size,
-                                                                           jint timeoutMs) {
-    const DelosHdrApi* api = attached();
-    if (api == nullptr || size == nullptr || env->GetArrayLength(size) < 2) return 0;
-    int width = 0;
-    int height = 0;
-    const uint64_t id = api->waitPreview(static_cast<uint64_t>(after), reinterpret_cast<void*>(pixels), rowBytes, capacityWidth,
-        capacityHeight, &width, &height, timeoutMs);
-    if (id == 0) return 0;
-    const jint dimensions[2] = {width, height};
-    env->SetIntArrayRegion(size, 0, 2, dimensions);
-    return static_cast<jlong>(id);
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeOverlayClear(JNIEnv*, jobject) {
+    if (const DelosHdrApi* api = attached()) api->overlayClear();
 }
 
 static_assert(sizeof(DelosHdrAmbient) == DELOS_HDR_AMBIENT_FLOATS * sizeof(float), "DelosHdrAmbient is DELOS_HDR_AMBIENT_FLOATS floats");

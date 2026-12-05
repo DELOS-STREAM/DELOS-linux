@@ -242,6 +242,9 @@ tasks.withType<JavaExec>().configureEach {
 tasks.withType<Test>().configureEach {
     dependsOn(buildNativeAdapters)
     systemProperty("delos.core.library", nativeLibraryDirectory.get().file("libdelos-core-bridge.so").asFile.absolutePath)
+    systemProperty("delos.hdr.library", nativeLibraryDirectory.get().file("libdelos-hdr.so").asFile.absolutePath)
+    // The HDR window's tests (HdrInterfacePacingTest) open a window: only with -PhdrSmokeWindow, as hdrSmoke's window part
+    if (providers.gradleProperty("hdrSmokeWindow").isPresent) systemProperty("delos.hdrWindowTests", "1")
 }
 // The video pacing in a real window on the desktop (DELOS-STREAM/DELOS-linux#6): a synthetic clip, no host. Not part of `test`.
 tasks.register<JavaExec>("windowPacingSmoke") {

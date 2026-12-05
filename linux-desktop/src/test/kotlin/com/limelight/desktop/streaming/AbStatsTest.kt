@@ -62,6 +62,8 @@ class AbStatsTest {
         val run = WindowOptions.parse(arrayOf("--ab-stream", "120", "--fullscreen")).abStream!!
         assertEquals(120, run.seconds)
         assertEquals("Desktop", run.app)
+        assertEquals(false, run.menu)
+        assertEquals(true, WindowOptions.parse(arrayOf("--ab-stream", "30", "--ab-menu")).abStream!!.menu)
         assertNull(WindowOptions.parse(arrayOf("--fullscreen")).abStream)
     }
 
@@ -74,5 +76,6 @@ class AbStatsTest {
         assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-stream", "2")) }
         // --app means nothing without a run
         assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--app", "Desktop")) }
+        assertFailsWith<IllegalArgumentException> { WindowOptions.parse(arrayOf("--ab-menu")) }
     }
 }

@@ -74,8 +74,8 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
     private var layer: Image? = null
     private var layerKey: LayerKey? = null
 
-    /** Glow's state between copies; the HDR stream window goes on from it at the hand-off (HdrAmbient). */
-    internal val glowFrames = AmbientGlowFrames()
+    /** Glow's state between copies. */
+    private val glowFrames = AmbientGlowFrames()
     private val colours = FloatArray(4 * 2 * MAXIMUM_SLICES)
     private val flares = FloatArray(2 * MAXIMUM_SLICES)
 

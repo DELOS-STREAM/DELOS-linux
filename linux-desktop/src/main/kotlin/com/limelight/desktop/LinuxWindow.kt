@@ -35,7 +35,8 @@ internal object LinuxDataDirs {
 
 /**
  * The window's options: --size WIDTHxHEIGHT, --fullscreen, --smoke-window (exit once the first frame is on screen), the engine
- * A/B's measured run: --ab-stream SECONDS [--app Desktop], and an art:// [link] (the desktop entry's %u when a browser opens one).
+ * A/B's measured run: --ab-stream SECONDS [--app Desktop] [--ab-menu] [--ab-pacing MODE], and an art:// [link] (the desktop entry's %u when a browser
+ * opens one).
  */
 internal data class WindowOptions(
     val size: Pair<Int, Int>? = null,
@@ -46,10 +47,12 @@ internal data class WindowOptions(
 ) {
     /**
      * One measured stream for the engine A/B: the app named [app] ("Desktop" unless the owner names a game; he allowed Returnal, 2026-12-04) on the paired
-     * default PC, with the profile's settings, for [seconds]; then Disconnect (the app keeps running on the PC),
-     * the A/B summary in the diagnostic log, and DELOS exits.
+     * default PC, with the profile's settings, for [seconds]; then Quit game, the A/B summary in the diagnostic log, and DELOS exits.
+     * With [menu] the stream menu opens and closes again and again in the run's second half, to measure the interface's pace over the
+     * stream. [pacing] (PreferenceConfiguration.FRAME_PACING_*, -1 the profile's) streams with another Frame pacing mode without
+     * touching the stored settings (Android's debug StreamAb.framePacing).
      */
-    data class AbStreamOptions(val seconds: Int, val app: String = AB_APP)
+    data class AbStreamOptions(val seconds: Int, val app: String = AB_APP, val menu: Boolean = false, val pacing: Int = -1)
 
     companion object {
         /** The app an A/B run streams unless another is named. */
@@ -62,6 +65,8 @@ internal data class WindowOptions(
             var options = WindowOptions()
             var abSeconds: Int? = null
             var abApp = AB_APP
+            var abMenu = false
+            var abPacing = -1
             var i = 0
             while (i < args.size) {
                 when (val option = args[i]) {
@@ -83,6 +88,11 @@ internal data class WindowOptions(
                         abSeconds = seconds
                     }
                     "--app" -> abApp = args.getOrNull(++i) ?: error("Missing value after --app")
+                    "--ab-menu" -> abMenu = true
+                    "--ab-pacing" -> {
+                        abPacing = args.getOrNull(++i)?.toIntOrNull() ?: error("--ab-pacing needs a Frame pacing mode (0 to 5)")
+                        require(abPacing in 0..5) { "--ab-pacing takes a Frame pacing mode from 0 to 5" }
+                    }
                     else -> {
                         if (!option.startsWith(LINK_SCHEME, ignoreCase = true)) error("Unknown option: $option")
                         options = options.copy(link = option)
@@ -92,12 +102,12 @@ internal data class WindowOptions(
             }
             val seconds = abSeconds
             if (seconds == null) {
-                require(args.none { it == "--app" }) { "--app belongs to --ab-stream" }
+                require(args.none { it == "--app" || it == "--ab-menu" || it == "--ab-pacing" }) { "--app, --ab-menu and --ab-pacing belong to --ab-stream" }
                 return options
             }
             // An A/B run streams the desktop and nothing else: it must never start (or quit) a game
             require(abApp.isNotBlank()) { "--app needs an app name" }
-            return options.copy(abStream = AbStreamOptions(seconds, abApp))
+            return options.copy(abStream = AbStreamOptions(seconds, abApp, abMenu, abPacing))
         }
     }
 }

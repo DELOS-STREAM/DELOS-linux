@@ -77,6 +77,9 @@ jmethodID g_video_present = nullptr;
 jmethodID g_video_gpu_present = nullptr;
 jmethodID g_video_uses_paced_slots = nullptr;
 jmethodID g_video_choose_slot = nullptr;
+// An HDR stream's pacing (NativeStreamRenderer.chooseHdrSlot and onHdrFramePublished)
+jmethodID g_video_hdr_slot = nullptr;
+jmethodID g_video_hdr_published = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
@@ -230,9 +233,37 @@ int choosePacedCpuSlot(int preferred) { return choosePacedSlot(preferred, false)
  * that presentation runs, else into a GPU slot the DELOS window's GL reads (video_gl_frames.h). False sends it through the CPU instead.
  */
 bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) {
-    // A frame the HDR presenter does not take (it failed or stopped) goes to the DELOS window as an SDR stream's would
-    if (g_video_presentation == "hdr" && DelosHdr::submit(frame)) {
-        g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    if (g_video_presentation == "hdr") {
+        // An HDR stream's frames show only in its HDR window: one it does not take is dropped and counted, never shown in the
+        // DELOS window (the stream's watchdog ends a stream whose window takes none). A console's frames carry their own metadata.
+        // The stream's pacing (the DELOS window's own, StreamPacing) chooses the frame's slot and then queues it; a paced mode whose
+        // queue is full drops it, as it drops an SDR frame.
+        JNIEnv* env = g_video_hdr_slot != nullptr && g_video_hdr_published != nullptr ? callbackEnv() : nullptr;
+        if (env == nullptr) {
+            DelosHdr::refuse("the stream has no pacing for it");
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+        const jint slot = env->CallIntMethod(g_renderer, g_video_hdr_slot);
+        if (env->ExceptionCheck() || slot < 0) {
+            finishCallback(env);
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+        if (!DelosHdr::submit(frame, slot, g_session_id != "playstation")) {
+            DelosHdr::refuse("the HDR window did not take it");
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+        const jboolean queued = env->CallBooleanMethod(g_renderer, g_video_hdr_published, slot, static_cast<jlong>(pts));
+        const bool published = !env->ExceptionCheck() && queued == JNI_TRUE;
+        finishCallback(env);
+        if (published) {
+            DelosHdr::framePublished();
+            g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        }
         return true;
     }
     if (g_video_presentation == "egl") {
@@ -240,7 +271,7 @@ bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int
         g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
-    if ((g_video_presentation != "compose" && g_video_presentation != "hdr") || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
+    if (g_video_presentation != "compose" || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
     uint64_t generation = 0;
     const int preferredSlot = g_video_surface.chooseSlot ? choosePacedSlot(-1, true) : -1;
     if (g_video_surface.chooseSlot && preferredSlot < 0) return false;
@@ -419,6 +450,12 @@ bool setupVideoSurface(int width, int height, FfmpegVideoSurface& surface) {
     return true;
 }
 bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t pts, bool hdr, int colorSpace, bool fullRange) {
+    if (g_video_presentation == "hdr") {
+        // A frame the decoder made on the CPU (a software decoder, or a hardware frame read back): never shown in the DELOS window
+        DelosHdr::refuse("decoded on the CPU");
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
     bool nativeAccepted = false;
     if (g_video_presentation == "sdl" || g_video_presentation == "compare") {
         nativeAccepted = DelosSdlVideo::submitYuv420(reinterpret_cast<const uint8_t*>(g_video_surface.luma[slot]), g_video_surface.lumaRowBytes,
@@ -856,6 +893,11 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     g_video_gpu_present = env->GetMethodID(rendererClass, "onGpuFramePresented", "(IJIIIJ)Z");
     g_video_uses_paced_slots = env->GetMethodID(rendererClass, "usesPacedSlots", "()Z");
     g_video_choose_slot = env->GetMethodID(rendererClass, "chooseVideoSlot", "(IZ)I");
+    // Optional: a renderer without an HDR window (a smoke test's) has no HDR pacing
+    g_video_hdr_slot = env->GetMethodID(rendererClass, "chooseHdrSlot", "()I");
+    if (g_video_hdr_slot == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_video_hdr_published = env->GetMethodID(rendererClass, "onHdrFramePublished", "(IJ)Z");
+    if (g_video_hdr_published == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_decoder_status = env->GetMethodID(rendererClass, "onDecoderStatus", "(Ljava/lang/String;)V");
     env->DeleteLocalRef(listenerClass);
     env->DeleteLocalRef(rendererClass);

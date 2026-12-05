@@ -30,6 +30,12 @@ interface NativeStreamRenderer {
     fun usesPacedSlots(): Boolean = false
     fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
 
+    /** An HDR stream's next frame: the HDR window's slot it goes into ([HdrFramePacer]); -1 drops it. Decoder thread. */
+    fun chooseHdrSlot(): Int = -1
+
+    /** An HDR stream's frame is in the HDR window's [slot]: the stream's pacing queues it; false drops it. Decoder thread. */
+    fun onHdrFramePublished(slot: Int, presentationTimeUs: Long): Boolean = false
+
     /**
      * Returns the renderer-owned planar 4:2:0 slots the decoder writes into ([FfmpegVideoRenderer.FRAME_SLOTS] of them): every slot's
      * luma address, every slot's Cb address, every slot's Cr address, then the luma and the chroma row bytes.

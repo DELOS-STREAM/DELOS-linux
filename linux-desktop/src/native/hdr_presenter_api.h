@@ -30,7 +30,8 @@ struct DelosHdrMetadata {
 
 /**
  * What the stream's interface does to the video (the DELOS window's video layer in an SDR stream: StreamSession.videoScale and
- * videoBlur). The identity (zoom 1, blurSigma 0) draws the video directly.
+ * videoBlur) and the launch's arrival over it (the end of the tunnel: LaunchArrival's pose, the DELOS window's LaunchArrivalPass).
+ * The identity (zoom 1, blurSigma 0, no arrival) draws the video directly.
  */
 struct DelosHdrEffect {
     /** The video's zoom about the window's middle (the exit's zoom into the stream). */
@@ -40,7 +41,68 @@ struct DelosHdrEffect {
      * (Compose BlurEffect radius r: sigma 0.57735 r + 0.5); 0 none. Over the whole window, its bars included, before the zoom.
      */
     float blurSigma;
+    /** 1 while the launch's arrival poses the picture, 0 otherwise. */
+    float arrival;
+    /** LaunchArrival's pose: the picture's scale (x, y), skew, warp, the blur's standard deviation in picture pixels, the RGB split. */
+    float arrivalScale[2];
+    float arrivalSkew;
+    float arrivalWarp;
+    float arrivalBlurSigma;
+    float arrivalChromatic;
+    /** Rises with every change: the window reports the last one it drew on a picture (DELOS_HDR_STAT_EFFECT_DRAWN). */
+    uint64_t serial;
 };
+
+/** The presenter's Vulkan device, for the interface's GPU drawing (Skia's Vulkan backend on the same device and queue). */
+struct DelosHdrVulkan {
+    uint64_t instance;
+    uint64_t physicalDevice;
+    uint64_t device;
+    /** The graphics queue the presenter draws with; the interface's renderer submits to it only while the presenter calls it. */
+    uint64_t queue;
+    uint32_t queueFamily;
+    uint32_t apiVersion;
+    /** vkGetInstanceProcAddr and vkGetDeviceProcAddr. */
+    uint64_t getInstanceProcAddr;
+    uint64_t getDeviceProcAddr;
+};
+
+/** An interface picture to draw into ([DelosHdrInterfaceRenderer]): a VkImage of the presenter's device, ready for drawing. */
+struct DelosHdrOverlayTarget {
+    uint64_t image;
+    /** VkFormat, VkImageUsageFlags and the VkImageLayout it is in now. */
+    int32_t format;
+    int32_t usage;
+    int32_t layout;
+    int32_t width;
+    int32_t height;
+};
+
+/**
+ * The interface's renderer, called by the presenter's own thread only, which is the only thread that uses the device: with a
+ * [target], it draws the interface's newest recorded picture into it and submits the drawing to the presenter's queue (locked for
+ * it), and returns whether it drew; with null, the device goes: it frees everything it made on the device. [user] is its own.
+ */
+typedef bool (*DelosHdrInterfaceRenderer)(void* user, const DelosHdrOverlayTarget* target);
+/** Decoded frames the presenter holds at once, each in its own slot (the DELOS window's FfmpegVideoRenderer.FRAME_SLOTS). */
+#define DELOS_HDR_FRAME_SLOTS 4
+/** What the presenter's thread tells the stream's pacing ([DelosHdrPacing]). */
+enum DelosHdrPace {
+    /** A draw begins: returns the picture to show as its presentation number << 8 | its slot, -1 for none yet. */
+    DELOS_HDR_PACE_BEGIN = 0,
+    /** The draw that began showed its picture: returns when to draw again for a queued picture (CLOCK_MONOTONIC ns), 0 for none. */
+    DELOS_HDR_PACE_DRAWN = 1,
+    /** The draw that began showed no new picture: returns as DELOS_HDR_PACE_DRAWN does. */
+    DELOS_HDR_PACE_UNDRAWN = 2,
+    /** The window shows its content from now on: frames queued while it was clear are dropped, the pacing starts again. Returns 0. */
+    DELOS_HDR_PACE_REVEALED = 3,
+};
+/**
+ * The stream's frame pacing (DELOS for Linux: HdrFramePacer, the shared StreamPacing the DELOS window's frames run through too),
+ * called by the presenter's thread only, with a DelosHdrPace. It decides which decoded frame each draw shows and when the window
+ * draws again; it may wait a little for a frame (as the DELOS window's pacing does). [user] is its own.
+ */
+typedef int64_t (*DelosHdrPacing)(void* user, int pace);
 
 /**
  * Ambient mode in the bars of a fitted picture (DELOS-STREAM/DELOS-android#174; Android's AmbientRenderer, the DELOS window's
@@ -117,7 +179,7 @@ enum DelosHdrInput {
 };
 #define DELOS_HDR_INPUT_FIELDS 7
 
-/** The presenter's numbers, in [DelosHdrApi::stats]'s order: counters, then the current sizes. */
+/** The presenter's numbers, in [DelosHdrApi::stats]'s order: counters, then the current sizes and states. */
 enum DelosHdrStat {
     DELOS_HDR_STAT_PRESENTED = 0,
     DELOS_HDR_STAT_DROPPED,
@@ -135,6 +197,16 @@ enum DelosHdrStat {
     /** The last frame's size. */
     DELOS_HDR_STAT_FRAME_WIDTH,
     DELOS_HDR_STAT_FRAME_HEIGHT,
+    /** Pictures the window drew with its content since it was shown (0 while it is still clear: it waits for the window manager's opening). */
+    DELOS_HDR_STAT_REVEALED,
+    /** The serial of the last effect drawn over a picture (DelosHdrEffect::serial). */
+    DELOS_HDR_STAT_EFFECT_DRAWN,
+    /** Interface pictures the window drew (its renderer's drawings). */
+    DELOS_HDR_STAT_INTERFACE_PICTURES,
+    /** The display's refresh rate in millihertz (0 unknown). */
+    DELOS_HDR_STAT_REFRESH_MILLIHZ,
+    /** Time the presenter's thread spent drawing interface pictures, in nanoseconds. */
+    DELOS_HDR_STAT_INTERFACE_NANOS,
     DELOS_HDR_STAT_COUNT,
 };
 
@@ -152,11 +224,16 @@ struct DelosHdrApi {
     /** Owner thread. Looks at the window system and the GPUs (a hidden window); writes a one-line report, returns a DelosHdrProbe. */
     int (*probe)(char* report, int capacity);
     /**
-     * Owner thread. Opens the stream window, hidden and full screen on the display whose bounds are [display] (x, y, width, height
-     * in the window system's coordinates; another display holding its middle, else the first), with its Vulkan instance and surface.
+     * Owner thread. Opens the stream window, hidden and full screen at the size of the display whose bounds are [display] (x, y,
+     * width, height in the window system's coordinates; another display holding its middle, else the first), with its Vulkan
+     * instance and surface. [width] × [height] (the stream's size) only stands in when the display's size is unknown.
      */
     bool (*openWindow)(int width, int height, const int32_t display[4], char* report, int capacity);
-    /** Owner thread. Shows or hides the window. */
+    /**
+     * Owner thread. Shows or hides the window. A shown window stays clear (fully transparent where the swapchain has alpha) until
+     * the start's [revealMs] has passed and an interface picture is in it: the window manager's opening animation (KWin's scale and
+     * fade) runs on nothing visible, and the window appears at once with its content (DELOS_HDR_STAT_REVEALED).
+     */
     void (*setVisible)(bool visible);
     /** Owner thread. Relative mouse (captured, no cursor) or absolute with the cursor shown or hidden. */
     void (*setPointer)(bool relative, bool cursorVisible);
@@ -164,19 +241,18 @@ struct DelosHdrApi {
     void (*closeWindow)(void);
     /** Owner thread. Pumps SDL's events (for a program with no other pump: the smoke). */
     void (*pumpEvents)(void);
-    /** Starts the presenter's thread on the open window: device, swapchain, renderer. [scaleMode] is ScaleMode's ordinal. */
-    bool (*start)(int fps, int scaleMode);
+    /**
+     * Starts the presenter's thread on the open window: device, swapchain, renderer. [scaleMode] is ScaleMode's ordinal; [revealMs]
+     * how long a shown window stays clear (the window manager's opening animation; 0 none).
+     */
+    bool (*start)(int fps, int scaleMode, int revealMs);
     /** Stops the presenter's thread; the window stays until [closeWindow]. */
     void (*stop)(void);
-    /** A decoded frame (VA-API or software), referenced, newest wins; [metadata] is the host's when it sends HDR, else null. */
-    bool (*submit)(const AVFrame* frame, const DelosHdrMetadata* metadata);
     /**
-     * The stream's interface over the video: premultiplied 8-bit SDR colour, [rgba] true for RGBA, false for BGRA (Skia's N32 on a
-     * little-endian machine), shown as the desktop shows an SDR window: gamma 2.2, true black, white at 203 nits (BT.2408) in an
-     * HDR picture. Copied; null clears it. The window redraws with it at once. False when it is the same as the last one
-     * (nothing is uploaded or drawn again).
+     * A decoded frame (VA-API or software), referenced into [slot] (0 to DELOS_HDR_FRAME_SLOTS - 1, chosen by the stream's pacing:
+     * no slot it may still show); [metadata] is the host's when it sends HDR, else null. [framePublished] follows once the pacing has it.
      */
-    bool (*setOverlay)(const void* pixels, int width, int height, int rowBytes, bool rgba);
+    bool (*submit)(const AVFrame* frame, const DelosHdrMetadata* metadata, int slot);
     /** What the interface does to the video now; the window redraws when it changes. */
     void (*setEffect)(const DelosHdrEffect* effect);
     /** Waits up to [timeoutMs] for input; copies whole events into [events] and returns how many; -1 when no window runs. */
@@ -191,19 +267,18 @@ struct DelosHdrApi {
      */
     bool (*capture)(uint16_t** pixels, int* width, int* height);
     void (*freeCapture)(uint16_t* pixels);
+    /** The presenter's Vulkan device, for the interface's renderer; false before [start] has made it. */
+    bool (*vulkanDevice)(DelosHdrVulkan* device);
+    /** The interface's renderer (null: none), set before [start] and unset after [stop]. */
+    void (*setInterfaceRenderer)(DelosHdrInterfaceRenderer renderer, void* user);
     /**
-     * While the window is hidden, each new frame is also drawn as an SDR picture (BT.709, gamma 2.2, the HDR highlights tone-mapped,
-     * at its own shape within [maxWidth] x [maxHeight]) for the DELOS window, which shows the stream until the window takes over (the
-     * launch tunnel's end). 0 stops it.
+     * Any thread: the interface has a new picture for its renderer. The presenter's thread draws it at once into a picture the window
+     * does not show, then shows it over the video as the desktop shows an SDR window (premultiplied, gamma 2.2, true black, white at
+     * 203 nits, BT.2408). No thread but the presenter's waits for the GPU or locks its queue.
      */
-    void (*setPreview)(int maxWidth, int maxHeight);
-    /**
-     * Waits up to [timeoutMs] for an SDR picture newer than [after]; copies it (RGBA8, opaque) into [pixels], rows [rowBytes] apart,
-     * when it fits [capacityWidth] x [capacityHeight] (null [pixels] only looks), and returns its number (rising), 0 when there is
-     * none.
-     */
-    uint64_t (*waitPreview)(uint64_t after, void* pixels, int rowBytes, int capacityWidth, int capacityHeight, int* width, int* height,
-                            int timeoutMs);
+    void (*interfaceChanged)(void);
+    /** No interface over the video any more. */
+    void (*overlayClear)(void);
     /** Ambient mode as it is now (null: off); the window redraws when it changes. */
     void (*setAmbient)(const DelosHdrAmbient* ambient);
     /**
@@ -211,9 +286,19 @@ struct DelosHdrApi {
      * top, at most [capacity]) and its size. Returns its number, 0 when there is none newer.
      */
     uint64_t (*ambientCopy)(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height);
+    /** The stream's pacing (null: none, no frame is shown), set before frames come and unset after [stop]. */
+    void (*setPacing)(DelosHdrPacing pacing, void* user);
+    /** Any thread: the stream's pacing has a new frame; the presenter's thread asks it what to draw. */
+    void (*framePublished)(void);
+    /**
+     * Any thread: the stream ended. The window keeps the picture it shows and draws nothing new; [setVisible] false then makes its last
+     * picture clear before it hides (where the swapchain has alpha), so the window manager's closing animation shows nothing and the
+     * DELOS window under it, already showing what follows the stream, simply remains.
+     */
+    void (*hold)(void);
 };
 
-#define DELOS_HDR_API_VERSION 5
+#define DELOS_HDR_API_VERSION 8
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

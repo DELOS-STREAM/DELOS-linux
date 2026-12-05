@@ -3,9 +3,6 @@ package com.limelight.desktop.streaming
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
@@ -20,23 +17,25 @@ import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.preferences.PreferenceConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
-import org.jetbrains.skia.ColorType
+import java.awt.EventQueue
 import java.awt.event.MouseEvent
-import javax.swing.Timer
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.LockSupport
 
 /**
  * The stream's interface in the HDR stream window (DELOS-STREAM/DELOS-linux#7): the very [StreamLayer] the DELOS window shows in an
- * SDR stream (the menu, the statistics, the toasts, the exit portal and the video's pointer), composed off screen at the HDR window's
- * size and handed to the presenter as an overlay, as Moonlight Qt's Vulkan renderer draws its overlays. It starts once the launch
- * tunnel has opened in the DELOS window, and the window shows with its first picture ([HdrStreamWindow.show]). It is drawn again
- * only when it changed. What the interface does to the video in the DELOS window (the zoom and blur of its video layer) the presenter
- * does to the HDR picture ([pushEffect]), so the picture behind the menu stays HDR and live.
+ * SDR stream (the launch tunnel and loader, the menu, the statistics, the toasts, the exit portal and the video's pointer), recorded
+ * on the UI thread as a Skia picture and replayed on the GPU by the presenter's own thread ([HdrStreamWindow.interfaceRenderer]), as
+ * Moonlight Qt's Vulkan renderer draws its overlays. It runs from the window's opening, so the whole launch is in the HDR window: the
+ * game appears there once, already in HDR. It is recorded at the display's refresh rate while it changes ([tick]) and not at all
+ * while it does not. What the interface does to the video in the DELOS window (the zoom and blur of its video layer, the launch's
+ * arrival) the presenter does to the HDR picture ([pushEffect], [HdrArrival]), so the picture behind the menu stays HDR and live.
  *
  * The scene runs on the UI thread with the DELOS window's own composition locals ([locals]) and its layout in dp: its density is the
  * HDR window's pixels over the DELOS window's display width ([displayWidth], AWT units), so the interface has the size it would have
  * in a full-screen DELOS window.
  */
-@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+@OptIn(androidx.compose.ui.InternalComposeUiApi::class)
 internal class HdrOverlayScene(
     private val stream: NativeStream,
     private val window: HdrStreamWindow,
@@ -44,89 +43,91 @@ internal class HdrOverlayScene(
     private val windowDensity: Density,
     private val displayWidth: Int,
 ) {
-    private var scene: ImageComposeScene? = null
-    private var size = IntSize.Zero
-    private val timer = Timer(TICK_MS) { tick() }
+    private var scene: InterfaceScene? = null
+    private var drawn = false
+    private var closed = false
     private var pointer = Offset.Zero
     private val held = BooleanArray(StreamInput.BUTTON_X2 + 1)
     private val fingers = LinkedHashMap<Long, Offset>()
-    private val effect = FloatArray(2)
-    private val sent = FloatArray(2) { Float.NaN }
     private val source = java.awt.Canvas()
-    private val ambient = HdrAmbient(handOff = stream.renderer.ambient.glowFrames)
+    /** Records the interface's pictures (UI thread). */
+    private val recorder = org.jetbrains.skia.PictureRecorder()
+    private val ambient = HdrAmbient()
     /** The snapshot states that changed since the last turn (any thread): named in the log when the interface had to be drawn again. */
     private val applied = java.util.concurrent.ConcurrentLinkedQueue<Any>()
     private val observer = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { changed, _ ->
         if (applied.size < MAX_CAUSES) applied.addAll(changed)
     }
+    /** The interface's clock: a turn at each of the display's refreshes, handed to the UI thread unless the last one is still due. */
+    private val clock = InterfaceClock(window.refreshHz(DEFAULT_REFRESH_HZ)) { tick() }
+
+    /** The interface clock's ticks the UI thread was too late for. */
+    val skippedTicks: Long get() = clock.skipped
 
     init {
         window.scene = this
-        timer.start()
         tick()
+        clock.start()
     }
 
     fun close() {
-        timer.stop()
+        if (closed) return
+        closed = true
+        clock.stop()
         observer.dispose()
         if (window.scene === this) window.scene = null
         scene?.close()
         scene = null
-        NativeHdrPresentation.setOverlay(0L, 0, 0, 0, false)
+        NativeHdrPresentation.overlayClear()
+        recorder.close()
     }
 
     /**
-     * One turn of the UI thread's clock: the window's pointer mode, the video's effect and Ambient mode, then the interface when it
-     * changed: drawn again when Compose has invalidations, handed to the presenter only when its pixels differ from the last picture
-     * (the presenter compares them). The window shows once its interface's first picture is in it (or at once while its size is
-     * unknown, so it is never left hidden).
+     * One turn of the clock: the window's state, its pointer mode, the video's effect and Ambient mode, then the interface when it
+     * changed, drawn on the GPU into the window's next picture. The window shows once its interface's first picture is in it; once it
+     * shows its content, the stream leaves the DELOS window ([NativeStream.hdrWindowOnScreen]).
      */
     private fun tick() {
+        if (closed) return
         window.checkOnScreen()
-        val drawable = window.drawableSize() ?: return window.show()
-        if (drawable != size || scene == null) build(drawable)
+        if (window.onScreen) stream.hdrWindowOnScreen()
+        val drawable = window.drawableSize() ?: return
+        val current = scene ?: build(drawable)
+        if (current.size != drawable) {
+            System.err.println("[DELOS HDR] the stream window is now ${drawable.width}x${drawable.height}; its interface is laid out again")
+            current.size = drawable
+        }
         val input = stream.input
         window.pointer(captured = input.captured && input.mouseToHost,
             cursorVisible = !input.captured && (input.localCursorVisible || !input.mouseToHost))
         pushEffect()
         pushAmbient(drawable)
-        val current = scene ?: return
-        if (current.hasInvalidations()) {
-            window.interfaceRendered(generateSequence { applied.poll() }.toList())
-            current.render(System.nanoTime()).use { image ->
-                val pixels = image.peekPixels() ?: return
-                pixels.use {
-                    if (NativeHdrPresentation.setOverlay(it.addr, it.info.width, it.info.height, it.rowBytes, it.info.colorType == ColorType.RGBA_8888))
-                        window.interfacePictureSent()
-                }
-            }
+        if (current.hasInvalidations() || !drawn) {
+            val frameNanos = System.nanoTime()
+            val changed = generateSequence { applied.poll() }.toList()
+            val canvas = recorder.beginRecording(org.jetbrains.skia.Rect.makeWH(drawable.width.toFloat(), drawable.height.toFloat()))
+            current.render(canvas, frameNanos)
+            window.interfaceRenderer.publish(recorder.finishRecordingAsPicture())
+            drawn = true
+            window.interfaceRendered(changed, System.nanoTime() - frameNanos)
         } else {
             applied.clear()
         }
-        window.show()
+        if (drawn) window.show()
     }
 
-    private fun build(drawable: IntSize) {
-        if (scene != null) System.err.println("[DELOS HDR] the stream window is now ${drawable.width}x${drawable.height}; its interface starts again")
-        scene?.close()
-        size = drawable
+    private fun build(drawable: IntSize): InterfaceScene {
         val density = if (displayWidth > 0) drawable.width / displayWidth.toFloat() else windowDensity.density
-        scene = ImageComposeScene(drawable.width, drawable.height, Density(density, windowDensity.fontScale), Dispatchers.Swing) {
+        return InterfaceScene(drawable, Density(density, windowDensity.fontScale), Dispatchers.Swing) {
             CompositionLocalProvider(*locals) { StreamLayer(stream, hdr = true) }
-        }
+        }.also { scene = it }
     }
 
     /**
      * The video's zoom and blur as the DELOS window's video layer has them ([NativeStream.videoScale], [NativeStream.videoBlur]: a
      * Compose BlurEffect, whose Gaussian is Skia's, [videoBlurSigma]).
      */
-    private fun pushEffect() {
-        effect[0] = stream.videoScale.value
-        effect[1] = videoBlurSigma(stream.videoBlur)
-        if (effect.contentEquals(sent)) return
-        effect.copyInto(sent)
-        NativeHdrPresentation.setEffect(effect[0], effect[1])
-    }
+    private fun pushEffect() = window.videoEffect(stream.videoScale.value, videoBlurSigma(stream.videoBlur))
 
     /** Ambient mode in the bars of the picture as the window places it (the presenter's `place`, VideoPointerMapper.area). */
     private fun pushAmbient(drawable: IntSize) {
@@ -184,8 +185,8 @@ internal class HdrOverlayScene(
     )
 
     private companion object {
-        /** The interface's clock: two turns per 120 Hz frame at most, nothing drawn while nothing changed. */
-        const val TICK_MS = 8
+        /** The refresh rate taken when the display does not report one. */
+        const val DEFAULT_REFRESH_HZ = 60f
 
         /** At most this many changed snapshot states are kept between turns. */
         const val MAX_CAUSES = 64
@@ -213,3 +214,48 @@ internal class HdrOverlayScene(
  * that small shows nothing.
  */
 internal fun videoBlurSigma(radius: Float): Float = if (radius <= 0f) 0f else 0.57735f * radius + 0.5f
+
+/**
+ * A clock at [refreshHz]: [turn] runs on the UI thread at each tick, unless the last turn has not run yet (a slow turn skips ticks
+ * instead of queueing them; [skipped] counts them). The ticks are kept on their grid of the period, as the display's refreshes are.
+ */
+internal class InterfaceClock(refreshHz: Float, private val turn: () -> Unit) {
+    private val periodNanos = (1e9 / refreshHz.coerceIn(MIN_HZ, MAX_HZ)).toLong()
+    private val due = AtomicBoolean(false)
+    @Volatile private var running = true
+    private val thread = Thread(::run, "DELOS HDR interface clock").apply { isDaemon = true }
+    private val skips = java.util.concurrent.atomic.AtomicLong()
+
+    /** Ticks skipped because the UI thread had not run the last turn yet. */
+    val skipped: Long get() = skips.get()
+
+    fun start() = thread.start()
+
+    fun stop() {
+        running = false
+        LockSupport.unpark(thread)
+    }
+
+    private fun run() {
+        var next = System.nanoTime()
+        while (running) {
+            next += periodNanos
+            if (next - System.nanoTime() <= 0) next = System.nanoTime()
+            while (running && next - System.nanoTime() > 0) LockSupport.parkNanos(next - System.nanoTime())
+            if (!running) break
+            if (due.getAndSet(true)) {
+                skips.incrementAndGet()
+                continue
+            }
+            EventQueue.invokeLater {
+                due.set(false)
+                if (running) turn()
+            }
+        }
+    }
+
+    private companion object {
+        const val MIN_HZ = 24f
+        const val MAX_HZ = 240f
+    }
+}

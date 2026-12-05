@@ -18,6 +18,7 @@ extern "C" {
 #include <cstring>
 #include <string>
 #include <thread>
+#include <atomic>
 #include <vector>
 #include <algorithm>
 
@@ -104,10 +105,11 @@ bool offscreen(const char* name, const AVFrame* frame, const DelosHdrMetadata& m
 }
 
 /**
- * The stream's start as DELOS makes it: the window opens hidden and the frames become SDR pictures for the DELOS window, then it
- * shows [frame] for two seconds, the second one under a translucent interface band and with the menu's blur; false when no SDR
- * picture came or the window opened with HDR10 and did not present it in PQ. This program's main thread is SDL's owner: it pumps
- * the events and makes every window call.
+ * The stream's start as DELOS makes it: the window opens and shows at once, clear (nothing of it is seen while the window manager
+ * opens it), until the reveal time has passed and the interface's first picture is in it; from then on it draws every frame in HDR10
+ * under the interface, with the menu's blur for the second second. False when it showed anything before the reveal, did not show its
+ * content after it, or presented a frame that was not PQ. This program's main thread is SDL's owner: it pumps the events and makes
+ * every window call.
  */
 bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
     if (std::getenv("WAYLAND_DISPLAY") == nullptr && std::getenv("DISPLAY") == nullptr) {
@@ -121,61 +123,102 @@ bool window(const AVFrame* frame, const DelosHdrMetadata& metadata) {
         std::printf("[hdr smoke] window: SKIP no HDR10 swapchain here: %s\n", report);
         return true;
     }
+    constexpr int kRevealMs = 300;
     char opened[256]{};
-    if (!api->openWindow(kWidth, kHeight, nullptr, opened, sizeof(opened)) || !api->start(60, 0)) {
+    if (!api->openWindow(kWidth, kHeight, nullptr, opened, sizeof(opened)) || !api->start(60, 0, kRevealMs)) {
         std::printf("[hdr smoke] window: FAIL the stream window did not open (%s; %s)\n", opened, report);
         api->closeWindow();
         return false;
     }
-    // Hidden: the frames become SDR pictures (the DELOS window shows them until the launch tunnel has opened)
-    api->setPreview(kWidth, kHeight);
-    std::vector<uint8_t> picture(static_cast<size_t>(kWidth) * kHeight * 4, 0);
-    uint64_t pictureId = 0;
-    int pictureWidth = 0;
-    int pictureHeight = 0;
-    for (int i = 0; i < 20 && pictureId == 0; ++i) {
-        api->pumpEvents();
-        api->submit(frame, &metadata);
-        pictureId = api->waitPreview(0, picture.data(), kWidth * 4, kWidth, kHeight, &pictureWidth, &pictureHeight, 50);
-    }
-    uint64_t hidden[DELOS_HDR_STAT_COUNT]{};
-    api->stats(hidden, DELOS_HDR_STAT_COUNT);
-    api->setPreview(0, 0);
-    api->setVisible(true);
-    const auto start = std::chrono::steady_clock::now();
-    bool interface = false;
-    while (std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
-        api->pumpEvents();
-        if (!interface && std::chrono::steady_clock::now() - start > std::chrono::seconds(1)) {
-            // A translucent white band across the middle, premultiplied as Skia gives it, and the menu's blur behind it
-            uint64_t sizes[DELOS_HDR_STAT_COUNT]{};
-            api->stats(sizes, DELOS_HDR_STAT_COUNT);
-            const int width = static_cast<int>(sizes[DELOS_HDR_STAT_DRAWABLE_WIDTH]);
-            const int height = static_cast<int>(sizes[DELOS_HDR_STAT_DRAWABLE_HEIGHT]);
-            if (width > 0 && height > 0) {
-                std::vector<uint8_t> band(static_cast<size_t>(width) * height * 4, 0);
-                for (int y = height / 3; y < 2 * height / 3; ++y) std::fill_n(&band[static_cast<size_t>(y) * width * 4], width * 4, uint8_t{160});
-                api->setOverlay(band.data(), width, height, width * 4, false);
-                const DelosHdrEffect blur{1.0f, 24.0f};
-                api->setEffect(&blur);
+    const auto stat = [&](int index) {
+        uint64_t values[DELOS_HDR_STAT_COUNT]{};
+        api->stats(values, DELOS_HDR_STAT_COUNT);
+        return values[index];
+    };
+    // The stream's pacing as Lowest latency runs it (StreamPacing in DELOS): every draw shows the newest frame
+    static std::atomic<int64_t> newest{-1};
+    newest = -1;
+    api->setPacing([](void*, int pace) -> int64_t { return pace == DELOS_HDR_PACE_BEGIN ? newest.load() : 0; }, nullptr);
+    int64_t sequence = 0;
+    const auto run = [&](int milliseconds) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+        while (std::chrono::steady_clock::now() < end) {
+            api->pumpEvents();
+            const int slot = static_cast<int>(sequence % DELOS_HDR_FRAME_SLOTS);
+            if (api->submit(frame, &metadata, slot)) {
+                newest = (++sequence << 8) | slot;
+                api->framePublished();
             }
-            interface = true;
+            std::this_thread::sleep_for(std::chrono::microseconds(11111));
         }
-        api->submit(frame, &metadata);
-        std::this_thread::sleep_for(std::chrono::microseconds(11111));
-    }
+    };
+    // Shown, with frames but no interface yet: it stays clear
+    api->setVisible(true);
+    const auto shown = std::chrono::steady_clock::now();
+    run(150);
+    const uint64_t revealedWithoutInterface = stat(DELOS_HDR_STAT_REVEALED);
+    // The interface's first picture: a translucent white band across the middle, premultiplied; the window shows its content once the
+    // reveal time has passed, not before
+    const int width = static_cast<int>(stat(DELOS_HDR_STAT_DRAWABLE_WIDTH));
+    const int height = static_cast<int>(stat(DELOS_HDR_STAT_DRAWABLE_HEIGHT));
+    std::vector<uint8_t> band(static_cast<size_t>(std::max(width, 1)) * std::max(height, 1) * 4, 0);
+    for (int y = height / 3; y < 2 * height / 3; ++y) std::fill_n(&band[static_cast<size_t>(y) * width * 4], width * 4, uint8_t{160});
+    const bool published = width > 0 && height > 0 && delos_hdr_smoke_interface(band.data(), width, height);
+    run(50);
+    const auto early = std::chrono::steady_clock::now() - shown;
+    const uint64_t revealedEarly = stat(DELOS_HDR_STAT_REVEALED);
+    run(kRevealMs);
+    const uint64_t revealed = stat(DELOS_HDR_STAT_REVEALED);
+    run(1000);
+    // The menu's blur behind it, while the interface's thread publishes picture after picture as an animation does and the frames keep
+    // coming: the presenter's thread draws them, and neither side ever waits on the other for good
+    const DelosHdrEffect blur{1.0f, 24.0f, 0.0f, {1.0f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.0f, 1};
+    api->setEffect(&blur);
+    const uint64_t picturesBefore = stat(DELOS_HDR_STAT_INTERFACE_PICTURES);
+    std::atomic<bool> animating{true};
+    std::atomic<bool> animated{false};
+    std::thread watchdog([&] {
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!animated && std::chrono::steady_clock::now() < limit) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        if (animated) return;
+        std::printf("[hdr smoke] window: FAIL the interface's thread and the window waited on each other (a deadlock)\n");
+        std::fflush(stdout);
+        std::_Exit(1);
+    });
+    // A picture every 5 ms, faster than the display: a picture often waits while the presenter draws or presents
+    std::thread animation([&] {
+        while (animating) {
+            delos_hdr_smoke_interface(band.data(), width, height);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    });
+    run(1000);
+    animating = false;
+    animation.join();
+    animated = true;
+    watchdog.join();
+    const uint64_t animatedPictures = stat(DELOS_HDR_STAT_INTERFACE_PICTURES) - picturesBefore;
     uint64_t stats[DELOS_HDR_STAT_COUNT]{};
     api->stats(stats, DELOS_HDR_STAT_COUNT);
+    // The stream's end: the window keeps its picture, goes clear and hides (the reverse of its opening)
+    api->hold();
+    api->setVisible(false);
     api->stop();
+    api->setPacing(nullptr, nullptr);
     api->closeWindow();
-    const bool ok = pictureId > 0 && pictureWidth == kWidth && pictureHeight == kHeight && hidden[DELOS_HDR_STAT_PRESENTED] == 0 &&
-        stats[DELOS_HDR_STAT_PRESENTED] > 0 && stats[DELOS_HDR_STAT_HDR_FRAMES] == stats[DELOS_HDR_STAT_PRESENTED];
-    std::printf("[hdr smoke] window: %s sdrPicture=%s %dx%d presentedHidden=%llu presented=%llu hdrFrames=%llu dropped=%llu "
-        "drawable=%llux%llu (%s; %s)\n", ok ? "PASS" : "FAIL", pictureId > 0 ? "yes" : "no", pictureWidth, pictureHeight,
-        static_cast<unsigned long long>(hidden[DELOS_HDR_STAT_PRESENTED]),
+    const bool earlyEnough = early < std::chrono::milliseconds(kRevealMs);
+    const bool ok = published && revealedWithoutInterface == 0 && (!earlyEnough || revealedEarly == 0) && revealed > 0 &&
+        stats[DELOS_HDR_STAT_PRESENTED] > 0 && stats[DELOS_HDR_STAT_HDR_FRAMES] == stats[DELOS_HDR_STAT_PRESENTED] &&
+        stats[DELOS_HDR_STAT_INTERFACE_PICTURES] >= 1 && stats[DELOS_HDR_STAT_EFFECT_DRAWN] == 1 && animatedPictures >= 30;
+    std::printf("[hdr smoke] window: %s interface=%s revealedWithoutInterface=%llu revealedBeforeTime=%llu revealed=%llu presented=%llu "
+        "hdrFrames=%llu dropped=%llu interfacePictures=%llu animatedPictures=%llu effectDrawn=%llu drawable=%llux%llu refresh=%.0f (%s; %s)\n",
+        ok ? "PASS" : "FAIL", published ? "yes" : "no", static_cast<unsigned long long>(revealedWithoutInterface),
+        static_cast<unsigned long long>(revealedEarly), static_cast<unsigned long long>(revealed),
         static_cast<unsigned long long>(stats[DELOS_HDR_STAT_PRESENTED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_HDR_FRAMES]),
-        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DROPPED]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_WIDTH]),
-        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_HEIGHT]), opened, report);
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DROPPED]),
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_INTERFACE_PICTURES]), static_cast<unsigned long long>(animatedPictures),
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_EFFECT_DRAWN]), static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_WIDTH]),
+        static_cast<unsigned long long>(stats[DELOS_HDR_STAT_DRAWABLE_HEIGHT]), stats[DELOS_HDR_STAT_REFRESH_MILLIHZ] / 1000.0, opened, report);
     return ok;
 }
 } // namespace

@@ -46,38 +46,34 @@ import com.limelight.shell.platform.LocalBackDispatcher
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.LocalShellText
+import com.limelight.shell.ui.LaunchHandoff
+import com.limelight.shell.ui.consumeAllTouches
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Rect
 import java.awt.event.MouseEvent
 import kotlin.math.roundToInt
 
 /**
- * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the stream's [StreamLayer],
- * the launch of an HDR stream included (over the HDR stream window's SDR pictures). Once an HDR stream's launch tunnel has opened,
- * the HDR stream window over it shows the video and the very same [StreamLayer], composed off screen with this window's composition
- * locals ([HdrOverlayScene]); this window keeps the last SDR picture until that window is on screen, then shows black.
+ * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the stream's [StreamLayer].
+ * An HDR stream's own window ([HdrStreamWindow]) runs the very same [StreamLayer] from its opening, composed with this window's
+ * composition locals and drawn on the GPU ([HdrOverlayScene]), the stream's launch included. Until that window shows its content
+ * (the window manager opens it clear), the shell's own launch stays in front here ([NativeStream.holdsShell]): the stream's loader
+ * goes on from it in the HDR window, and this window never shows the game; then it shows black under the HDR window. A launch
+ * without the shell's (a shortcut's) shows black here meanwhile.
  */
 @Composable
 internal fun StreamScreen(stream: NativeStream) {
-    when (stream.canvas) {
-        StreamCanvas.DELOS_WINDOW -> StreamLayer(stream, hdr = false)
-        StreamCanvas.HDR_WINDOW -> HdrStreamLayer(stream)
+    stream.hdrStreamWindow?.let { HdrInterface(stream, it) }
+    when {
+        stream.holdsShell -> if (LaunchHandoff.startedAt == 0L) Box(Modifier.fillMaxSize().background(Color.Black).consumeAllTouches())
+        stream.entrance.inDelosWindow -> StreamLayer(stream, hdr = false)
+        else -> Box(Modifier.fillMaxSize().background(Color.Black))
     }
 }
 
-/** The HDR stream's interface scene, with this window's composition locals and density; this window itself shows black. */
+/** The HDR stream window's interface scene, with this window's composition locals and density, from the window's opening. */
 @Composable
-private fun HdrStreamLayer(stream: NativeStream) {
-    val window = stream.hdrStreamWindow
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // No black between the two windows: the last SDR picture (with Ambient mode's fill) stays until the HDR stream window has
-        // presented
-        if (window != null && !window.onScreen) {
-            StreamFrames(stream.renderer, stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT, { stream.ambient },
-                Modifier.fillMaxSize())
-        }
-    }
-    if (window == null) return
+private fun HdrInterface(stream: NativeStream, window: HdrStreamWindow) {
     // The locals the shell gives its stream screen (LinuxShell.Content) and the window's lifecycle, as the scene's content needs them
     val locals = arrayOf(
         LocalContext provides LocalContext.current,
@@ -103,12 +99,15 @@ private fun HdrStreamLayer(stream: NativeStream) {
  */
 @Composable
 internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
-    // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
-    LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.menuChanged(it) } }
-    LaunchedEffect(stream) {
-        while (true) {
-            delay(STATS_INTERVAL_MS)
-            stream.updateStats()
+    // One layer keeps the stream's books: an HDR stream's own window's (this window's layer may still run the launch under it)
+    if (hdr == (stream.hdrStreamWindow != null)) {
+        // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
+        LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.menuChanged(it) } }
+        LaunchedEffect(stream) {
+            while (true) {
+                delay(STATS_INTERVAL_MS)
+                stream.updateStats()
+            }
         }
     }
     Box(if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Color.Black)) {

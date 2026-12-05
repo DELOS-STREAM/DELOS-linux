@@ -8,7 +8,6 @@ import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import javax.swing.SwingUtilities
 import javax.swing.Timer
-import kotlin.concurrent.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.skia.BackendTexture
@@ -42,15 +41,6 @@ class Yuv420Slot internal constructor(val luma: Bitmap, val cb: Bitmap, val cr: 
 
 /** On the GPU, already in colour: [slot] of the video engine's RGB ring [generation] (`video_gl_frames.h`). */
 data class GpuSlot(val generation: Long, val slot: Int) : VideoPicture
-
-/**
- * In CPU memory, already in colour: an HDR stream's SDR picture (RGBA8, the HDR presenter's tone mapping), which the DELOS window shows
- * until the stream window takes over ([FfmpegVideoRenderer.publishSdrPicture]). The bitmap has the largest picture's size; a frame
- * uses its top-left part.
- */
-class RgbaSlot internal constructor(val bitmap: Bitmap) : VideoPicture {
-    internal fun close() = bitmap.close()
-}
 
 data class PresentedVideoFrame(
     val picture: VideoPicture,
@@ -104,108 +94,43 @@ class FfmpegVideoRenderer(
     val decoderStatus: StateFlow<String> = mutableDecoderStatus
     private var slots: List<Yuv420Slot> = emptyList()
     private val retiredSlots = mutableListOf<Yuv420Slot>()
-    private var sdrSlots: List<RgbaSlot> = emptyList()
-    private var sdrNext = 0
     private var lumaRowBytes = 0
     private var chromaRowBytes = 0
     private var streamWidth = 0
     private var streamHeight = 0
     private var streamFps = 60
-    private var refreshPacing: RefreshFramePacing? = null
-    private var nanoPacing: NanoFramePacing? = null
-    @Volatile private var phaseLock: com.limelight.binding.video.LinuxPhaseLock? = null
-    private var phaseDrawId = 0L
-    private var phaseDrawStart = 0L
-    private var phaseFollowUp = false
-    @Volatile private var pacedFrames: PacedFrameQueue<PresentedVideoFrame>? = null
+    /** The stream's frame pacing in the DELOS window ([StreamPacing], the HDR stream window's too); [WindowFramePacer] draws with it. */
+    internal val pacing = StreamPacing<PresentedVideoFrame> { it.presentationId }
     private var nextGpuSlot = 0
     private var queuedGpuGeneration = 0L
-    private var lastGridDraw = 0L
-    private var lastGridPeriod = 0L
 
-    @Synchronized
-    internal fun configureWindowPacing(mode: WindowPacingMode, refreshHz: Int, fps: Int) {
-        if (mode == WindowPacingMode.LATENCY) return
-        val now = System.nanoTime()
-        val period = 1_000_000_000L / refreshHz
-        when (mode) {
-            WindowPacingMode.PHASE_LOCK -> phaseLock = com.limelight.binding.video.LinuxPhaseLock()
-            WindowPacingMode.FAST -> nanoPacing = NanoFramePacing(fps, refreshHz)
-            else -> refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 800_000_000L / fps).apply {
-                publish(now + period, now + period - WindowFramePacer.SLACK_NANOS, period)
-            }
-        }
-        pacedFrames = PacedFrameQueue(FRAME_SLOTS - 2)
-    }
+    internal fun configureWindowPacing(mode: WindowPacingMode, refreshHz: Int, fps: Int) =
+        pacing.configure(mode, refreshHz, fps, FRAME_SLOTS)
 
-    override fun usesPacedSlots(): Boolean = pacedFrames != null
-
-    internal val usesPhaseLock: Boolean get() = phaseLock != null
-
-    @Synchronized
-    internal fun phaseWaitDeadlineNs(): Long = phaseLock?.waitUntilNs ?: 0L
+    override fun usesPacedSlots(): Boolean = pacing.paced
 
     @Synchronized
     override fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int {
-        val queue = pacedFrames ?: return preferred
+        if (!pacing.paced) return preferred
         val first = if (gpu) FRAME_SLOTS else 0
-        val key = queue.writableSlot(first, FRAME_SLOTS, if (gpu) nextGpuSlot else preferred)
+        val key = pacing.writableSlot(first, FRAME_SLOTS, if (gpu) nextGpuSlot else preferred)
         if (key < 0) return -1
         return (key - first).also { if (gpu) nextGpuSlot = (it + 1) % FRAME_SLOTS }
     }
 
-    @Synchronized
-    internal fun beginWindowDraw(now: Long, present: Long, period: Long): PresentedVideoFrame? {
-        val queue = pacedFrames ?: return mutableFrame.value
-        val phase = phaseLock
-        if (phase != null) {
-            val draw = phase.select(present, present - WindowFramePacer.SLACK_NANOS, period, queue.nextTarget != null)
-            val picture = queue.beginDraw(if (draw) Long.MAX_VALUE else Long.MIN_VALUE)
-            phaseFollowUp = draw
-            if (draw && !phase.forced && picture != null) {
-                phaseDrawId = picture.presentationId
-                phaseDrawStart = System.nanoTime()
-            }
-            return picture
-        }
-        refreshPacing?.publish(present, present - WindowFramePacer.SLACK_NANOS, period)
-        val fast = nanoPacing != null
-        val limit = if (fast) now else if (present > lastGridDraw + period / 2) present else Long.MIN_VALUE
-        val next = queue.nextTarget
-        val picture = queue.beginDraw(limit)
-        if (next != null && next <= limit) {
-            if (fast) nanoPacing?.presented(next)
-            else {
-                lastGridDraw = present
-                lastGridPeriod = period
-            }
-        }
-        return picture
-    }
+    /** An HDR stream's pacing ([HdrFramePacer]): its frames go to the HDR window, never to this renderer's slots. */
+    @Volatile internal var hdrPacer: HdrFramePacer? = null
 
-    @Synchronized
-    internal fun endWindowDraw() {
-        pacedFrames?.endDraw()
-        if (phaseDrawId != 0L) {
-            if (lastDrawnPresentation.get() == phaseDrawId) phaseLock?.onDrawn(System.nanoTime() - phaseDrawStart)
-            phaseDrawId = 0L
-        }
-    }
+    override fun chooseHdrSlot(): Int = hdrPacer?.chooseSlot() ?: -1
 
-    @Synchronized
-    internal fun nextWindowDraw(): Long? {
-        val pending = pacedFrames?.nextTarget
-        phaseLock?.let { return if (pending != null || phaseFollowUp) it.nextRefreshNs + 1 else null }
-        return pending?.let { if (nanoPacing != null) it else maxOf(it, lastGridDraw + lastGridPeriod) - WindowFramePacer.SLACK_NANOS }
-    }
+    override fun onHdrFramePublished(slot: Int, presentationTimeUs: Long): Boolean =
+        hdrPacer?.published(slot, presentationTimeUs) ?: false
+
     private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
-    /** Signalled when a frame is published, for a pacer waiting in [awaitFrame]. */
-    private val frameLock = java.util.concurrent.locks.ReentrantLock()
-    private val frameArrived = frameLock.newCondition()
     private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
@@ -213,7 +138,6 @@ class FfmpegVideoRenderer(
     private val gpuDeliveredFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawCallbacks = java.util.concurrent.atomic.AtomicLong()
     private val droppedFrames = java.util.concurrent.atomic.AtomicLong()
-    private val lastDrawnPresentation = java.util.concurrent.atomic.AtomicLong(-1)
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
 
@@ -236,7 +160,7 @@ class FfmpegVideoRenderer(
         private set
 
     /** A decoded frame has been drawn (the loader may open onto the stream). */
-    val hasDrawnFrame: Boolean get() = lastDrawnPresentation.get() > 0
+    val hasDrawnFrame: Boolean get() = pacing.hasDrawn
 
     /** Allocates Skia-owned 4:2:0 planes; JNI/FFmpeg writes into these addresses, the window's GPU reads them. */
     @Synchronized
@@ -285,9 +209,7 @@ class FfmpegVideoRenderer(
         lumaRowBytes = width
         chromaRowBytes = chromaWidth
         mutableFrame.value = null
-        pacedFrames?.clear()
-        refreshPacing?.reset()
-        phaseLock?.reset()
+        pacing.clear(forgetNewest = true)
         return addresses()
     }
 
@@ -370,7 +292,7 @@ class FfmpegVideoRenderer(
     override fun cleanupVideo() {
         running = false
         mutableFrame.value = null
-        pacedFrames?.clear()
+        pacing.clear(forgetNewest = true)
         cleanupRequested = true
         scheduleResourceReleaseIfDetached()
         EventQueue.invokeLater {
@@ -423,10 +345,9 @@ class FfmpegVideoRenderer(
                     if (!cleanupRequested || composeSurfaceAttachments != 0 || composeDrawsInFlight != 0) {
                         emptyList()
                     } else {
-                        ((retiredSlots + slots).map { slot -> slot::close } + sdrSlots.map { slot -> slot::close }).also {
+                        (retiredSlots + slots).map { slot -> slot::close }.also {
                             retiredSlots.clear()
                             slots = emptyList()
-                            sdrSlots = emptyList()
                             lumaRowBytes = 0
                             chromaRowBytes = 0
                             cleanupRequested = false
@@ -464,11 +385,7 @@ class FfmpegVideoRenderer(
         }
         // The picture is already in colour; the matrix and range fields do not apply to it
         if (queuedGpuGeneration != generation) {
-            if (queuedGpuGeneration != 0L) {
-                pacedFrames?.clear()
-                refreshPacing?.reset()
-                phaseLock?.reset()
-            }
+            if (queuedGpuGeneration != 0L) pacing.clear(forgetNewest = false)
             queuedGpuGeneration = generation
         }
         if (!publish(PresentedVideoFrame(GpuSlot(generation, slot), width, height, frameNumber, presentationTimeUs, false, 1, true,
@@ -480,103 +397,47 @@ class FfmpegVideoRenderer(
     }
 
     /**
-     * An HDR stream's newest SDR picture becomes the frame the window draws next (the HDR stream window is hidden until the launch
-     * tunnel has opened): [copy] writes it at the address it gets, rows the given bytes apart, within [maxWidth] × [maxHeight], and
-     * returns its width and height, null when there is none. The copy runs under this renderer's lock, so the pictures' memory is
-     * never freed under it. False once the video has stopped.
-     */
-    @Synchronized
-    fun publishSdrPicture(maxWidth: Int, maxHeight: Int, copy: (address: Long, rowBytes: Int) -> IntArray?): Boolean {
-        if (!running) return false
-        if (sdrSlots.isEmpty()) sdrSlots = List(FRAME_SLOTS) { RgbaSlot(rgbaBitmap(maxWidth, maxHeight)) }
-        val slot = sdrSlots[sdrNext]
-        sdrNext = (sdrNext + 1) % sdrSlots.size
-        val size = copy(pixelAddress(slot.bitmap), slot.bitmap.rowBytes) ?: return false
-        slot.bitmap.notifyPixelsChanged()
-        publish(PresentedVideoFrame(slot, size[0], size[1], 0, 0L, false, 1, true, presentationSequence.incrementAndGet(), System.nanoTime()))
-        deliveredFrames.incrementAndGet()
-        return true
-    }
-
-    private fun rgbaBitmap(width: Int, height: Int): Bitmap {
-        val bitmap = Bitmap()
-        try {
-            check(bitmap.allocPixels(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE))) { "Could not allocate an SDR picture" }
-        } catch (failure: Throwable) {
-            bitmap.close()
-            throw failure
-        }
-        return bitmap
-    }
-
-    /**
      * Makes [frame] the one the window draws next. A frame that was not drawn yet gives way to it (the newest frame wins at each draw,
      * as Moonlight Qt draws the newest decoded frame; [recordComposeDraw] counts the ones that went undrawn), and a pacer waiting in
      * [awaitFrame] wakes.
      */
     @Synchronized
-    private fun publish(frame: PresentedVideoFrame, slot: Int? = null): Boolean {
-        val queue = pacedFrames
-        if (queue != null && slot != null) {
-            val now = frame.availableNanos
-            val phase = phaseLock
-            phase?.onDecoded(now)
-            val target = when {
-                phase != null -> 0L
-                refreshPacing != null -> checkNotNull(refreshPacing).target(now)
-                else -> checkNotNull(nanoPacing).target(now, frame.presentationTimeUs)
-            }
-            if (!queue.enqueue(target, slot, frame, replacePending = nanoPacing != null || phase != null)) {
-                refreshPacing?.reject(checkNotNull(queue.lastTarget))
-                droppedFrames.incrementAndGet()
-                return false
-            }
+    private fun publish(frame: PresentedVideoFrame, slot: Int): Boolean {
+        if (!pacing.publish(frame, slot, frame.availableNanos, frame.presentationTimeUs)) {
+            droppedFrames.incrementAndGet()
+            return false
         }
         mutableFrame.value = frame
-        frameLock.withLock { frameArrived.signalAll() }
         return true
     }
 
     /** A frame newer than the last drawn one is there. */
-    val hasUndrawnFrame: Boolean get() = mutableFrame.value.let { it != null && it.presentationId > lastDrawnPresentation.get() }
+    val hasUndrawnFrame: Boolean get() = pacing.hasUndrawn
 
     /** Waits until [hasUndrawnFrame] or until [deadlineNanos] (System.nanoTime); returns [hasUndrawnFrame]. */
-    fun awaitFrame(deadlineNanos: Long): Boolean = frameLock.withLock {
-        while (!hasUndrawnFrame) {
-            val left = deadlineNanos - System.nanoTime()
-            if (left <= 0L) return@withLock false
-            frameArrived.awaitNanos(left)
-        }
-        true
-    }
+    fun awaitFrame(deadlineNanos: Long): Boolean = pacing.awaitFrame(deadlineNanos)
 
     /** [frame] was drawn; its draw began at [drawStartNanos] (System.nanoTime). */
     fun recordComposeDraw(frame: PresentedVideoFrame, drawStartNanos: Long = System.nanoTime()) {
-        while (true) {
-            val previous = lastDrawnPresentation.get()
-            if (frame.presentationId <= previous) return
-            if (lastDrawnPresentation.compareAndSet(previous, frame.presentationId)) {
-                if (previous >= 0 && frame.presentationId > previous + 1) {
-                    skippedComposeFrames.addAndGet(frame.presentationId - previous - 1)
-                }
-                composeDrawCallbacks.incrementAndGet()
-                val now = System.nanoTime()
-                composeDrawTimes.addLast(now)
-                drawnFrameTimes.add(now)
-                // The frame wait: decoded and handed over until the window began drawing it (Moonlight Qt's frame queue delay)
-                if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, drawStartNanos - frame.availableNanos)
-                // The window's frame ends with its swap, after this draw: the next turn of the UI thread is after it
-                if (EventQueue.isDispatchThread()) EventQueue.invokeLater {
-                    val swapped = System.nanoTime()
-                    latency.record(LatencyStages.DRAW, swapped - drawStartNanos)
-                    drawTrace?.invoke(frame, drawStartNanos, swapped)
-                    presents.swapped(frame.presentationId, frame.availableNanos, drawStartNanos, swapped)
-                }
-                if (previous < 0) {
-                    System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
-                }
-                return
-            }
+        val previous = pacing.drawn(frame) ?: return
+        if (previous >= 0 && frame.presentationId > previous + 1) {
+            skippedComposeFrames.addAndGet(frame.presentationId - previous - 1)
+        }
+        composeDrawCallbacks.incrementAndGet()
+        val now = System.nanoTime()
+        composeDrawTimes.addLast(now)
+        drawnFrameTimes.add(now)
+        // The frame wait: decoded and handed over until the window began drawing it (Moonlight Qt's frame queue delay)
+        if (frame.availableNanos > 0L) latency.record(LatencyStages.AVAILABLE_TO_DRAW, drawStartNanos - frame.availableNanos)
+        // The window's frame ends with its swap, after this draw: the next turn of the UI thread is after it
+        if (EventQueue.isDispatchThread()) EventQueue.invokeLater {
+            val swapped = System.nanoTime()
+            latency.record(LatencyStages.DRAW, swapped - drawStartNanos)
+            drawTrace?.invoke(frame, drawStartNanos, swapped)
+            presents.swapped(frame.presentationId, frame.availableNanos, drawStartNanos, swapped)
+        }
+        if (previous < 0) {
+            System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")
         }
     }
 
@@ -655,20 +516,6 @@ class FfmpegVideoRenderer(
     private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
         is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)
         is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination)
-        is RgbaSlot -> drawRgba(canvas, frame, picture, destination)
-    }
-
-    /** An SDR picture: its top-left [frame]-sized part, uploaded as it is (a new image each time: the slot's memory changes underneath). */
-    private fun drawRgba(canvas: Canvas, frame: PresentedVideoFrame, slot: RgbaSlot, destination: Rect): Boolean {
-        val pixels = slot.bitmap.peekPixels() ?: return false
-        try {
-            Image.makeFromPixmap(pixels).use { image ->
-                canvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), destination, LINEAR, null, true)
-            }
-        } finally {
-            pixels.close()
-        }
-        return true
     }
 
     /** A GPU slot is a texture of the window's GL: drawn as an image, no upload. */

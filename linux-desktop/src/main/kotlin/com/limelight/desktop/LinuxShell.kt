@@ -385,14 +385,27 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             return false
         }
         val target = ready.apps.first { it.name == run.app }
-        DiagLog.i("Stream", "$tag ${run.app} on ${ready.pc.name} for ${run.seconds} s") // l10n-ignore
+        DiagLog.i("Stream", "$tag ${run.app} on ${ready.pc.name} for ${run.seconds} s" + if (run.pacing >= 0) ", frame pacing ${run.pacing}" else "") // l10n-ignore
+        com.limelight.desktop.streaming.NativeStream.abFramePacing = run.pacing
         app.startActivity(GameLauncher.startIntent(app, binder, ready.pc.details, target.nvApp).intent)
         val connected = kotlinx.coroutines.withTimeoutOrNull(AB_WAIT_MS) {
             while (com.limelight.shell.StreamSession.instance?.connected != true) kotlinx.coroutines.delay(200)
             true
         } == true
-        if (connected) kotlinx.coroutines.delay(run.seconds * 1000L)
-        else DiagLog.e("Stream", "$tag the stream did not connect") // l10n-ignore
+        if (connected) {
+            if (run.menu) {
+                // The second half opens and closes the stream menu every AB_MENU_MS, so the interface's counters cover its animations
+                kotlinx.coroutines.delay(run.seconds * 500L)
+                val end = System.currentTimeMillis() + run.seconds * 500L
+                while (System.currentTimeMillis() < end) {
+                    (com.limelight.shell.StreamSession.instance as? com.limelight.desktop.streaming.NativeStream)?.menu?.toggle()
+                    kotlinx.coroutines.delay(AB_MENU_MS)
+                }
+                (com.limelight.shell.StreamSession.instance as? com.limelight.desktop.streaming.NativeStream)?.menu?.let { menu ->
+                    if (menu.isOpen) menu.toggle()
+                }
+            } else kotlinx.coroutines.delay(run.seconds * 1000L)
+        } else DiagLog.e("Stream", "$tag the stream did not connect") // l10n-ignore
         when (val stream = com.limelight.shell.StreamSession.instance) {
             null -> Unit
             else -> stream.quitWithoutAsking()
@@ -421,12 +434,14 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     fun Content() {
         val window = LocalLifecycleOwner.current.lifecycle
         val stream = streams.active
+        // The stream covers the shell once it shows its own launch (an HDR stream's window: once it shows its content)
+        val covered = stream != null && !stream.holdsShell
         DisposableEffect(window) {
-            val follow = LifecycleEventObserver { _, _ -> shellLifecycle.follow(window.currentState, streams.active != null) }
+            val follow = LifecycleEventObserver { _, _ -> shellLifecycle.follow(window.currentState, streams.active?.holdsShell == false) }
             window.addObserver(follow)
             onDispose { window.removeObserver(follow) }
         }
-        androidx.compose.runtime.SideEffect { shellLifecycle.follow(window.currentState, stream != null) }
+        androidx.compose.runtime.SideEffect { shellLifecycle.follow(window.currentState, covered) }
         val lifecycle = shellLifecycle.lifecycle
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
@@ -460,7 +475,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 Box {
                     CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
                         // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
-                        Box(Modifier.arrowFocus().drawWithContent { if (streams.active == null) drawContent() }) {
+                        Box(Modifier.arrowFocus().drawWithContent { if (!covered) drawContent() }) {
                             ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
                         }
                     }
@@ -481,6 +496,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         /** How long an art://launch link waits for its PC's games before it opens the PC instead. */
         private const val LINK_WAIT_MS = 15_000L
         private const val AB_QUIT_MS = 30_000L
+        /** An A/B run with --ab-menu opens or closes the stream menu this often: its animations, then a moment open or closed. */
+        private const val AB_MENU_MS = 1_500L
         const val AB_LOG_MS = 1_000L
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
         private const val APP_LANGUAGE_FILE = "app_language"

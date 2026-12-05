@@ -161,9 +161,20 @@ option(DELOS_HDR "Build the HDR presenter (libdelos-hdr: Vulkan and libplacebo)"
 if(DELOS_HDR)
     pkg_check_modules(PLACEBO REQUIRED IMPORTED_TARGET libplacebo vulkan)
     pkg_check_modules(FFMPEG_HDR REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libdrm)
-    add_library(delos-hdr SHARED hdr_presenter.cpp hdr_presenter_libav.c)
+    # KDE Plasma's shell surface keeps the stream window out of the task bar (hdr_session.cpp): its client code from the protocol
+    pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+    find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+    set(PLASMA_SHELL_XML "${CMAKE_CURRENT_SOURCE_DIR}/protocols/plasma-shell.xml")
+    set(PLASMA_SHELL_HEADER "${CMAKE_CURRENT_BINARY_DIR}/plasma-shell-client-protocol.h")
+    set(PLASMA_SHELL_CODE "${CMAKE_CURRENT_BINARY_DIR}/plasma-shell-protocol.c")
+    add_custom_command(OUTPUT "${PLASMA_SHELL_HEADER}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${PLASMA_SHELL_XML}" "${PLASMA_SHELL_HEADER}" DEPENDS "${PLASMA_SHELL_XML}")
+    add_custom_command(OUTPUT "${PLASMA_SHELL_CODE}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${PLASMA_SHELL_XML}" "${PLASMA_SHELL_CODE}" DEPENDS "${PLASMA_SHELL_XML}")
+    add_library(delos-hdr SHARED hdr_presenter.cpp hdr_presenter_libav.c hdr_session.cpp "${PLASMA_SHELL_CODE}" "${PLASMA_SHELL_HEADER}")
+    target_include_directories(delos-hdr PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_features(delos-hdr PRIVATE c_std_11 cxx_std_17)
-    target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 ${CMAKE_DL_LIBS})
+    target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS})
     target_link_options(delos-hdr PRIVATE -Wl,--no-undefined)
     set_target_properties(delos-hdr PROPERTIES
         C_VISIBILITY_PRESET hidden

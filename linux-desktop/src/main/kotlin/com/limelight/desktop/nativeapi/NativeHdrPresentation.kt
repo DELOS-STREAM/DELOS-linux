@@ -60,10 +60,13 @@ object NativeHdrPresentation {
         return result
     }
 
+    /** DELOS_HDR=off: HDR is off for this process (the settings' switch is hidden and a stream is SDR, with no warning about it). */
+    val disabled: Boolean get() = System.getenv("DELOS_HDR") == "off"
+
     /** Looks at this session's window system, GPU and video engine; a hidden window, about a tenth of a second. Not on the UI thread. */
     fun probe(): HdrSupport {
         val override = System.getenv("DELOS_HDR")
-        if (override == "off" || !load()) return HdrSupport.NONE
+        if (disabled || !load()) return HdrSupport.NONE
         val line = runCatching { SdlThread.call { nativeProbe() } }.getOrNull()
         val support = HdrSupport.parse(line, nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_H265_MAIN10),
             nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_AV1_MAIN10), override)
@@ -73,14 +76,16 @@ object NativeHdrPresentation {
 
     /**
      * Opens the stream window, hidden and full screen on the display whose bounds are [display] (x, y, width, height), and starts its
-     * presenter for a stream at [fps]; [scaleMode] is the video scale mode's ordinal. Returns what it reports, null when it failed.
+     * presenter for a stream at [fps]; [scaleMode] is the video scale mode's ordinal. Once shown, the window stays clear for the
+     * window manager's opening animation ([HdrReveal]). Returns what it reports, null when it failed.
      */
     fun open(width: Int, height: Int, fps: Int, scaleMode: Int, display: IntArray?): String? {
         if (!load()) return null
         val line = SdlThread.call { nativeOpenWindow(width, height, display) } ?: return null
         System.err.println("[DELOS HDR] open: $line")
         if (!line.startsWith("1|")) return null
-        if (nativeStart(fps, scaleMode)) return line.substringAfter('|')
+        val driver = line.substringAfter("driver=", "").substringBefore(' ')
+        if (nativeStart(fps, scaleMode, HdrReveal.delayMs(driver))) return line.substringAfter('|')
         SdlThread.call { nativeCloseWindow() }
         return null
     }
@@ -92,7 +97,11 @@ object NativeHdrPresentation {
         SdlThread.call { nativeCloseWindow() }
     }
 
-    fun setVisible(visible: Boolean) = SdlThread.post { nativeSetVisible(visible) }
+    /** Shows or hides the window on SDL's thread, then runs [then] there. */
+    fun setVisible(visible: Boolean, then: () -> Unit = {}) = SdlThread.post {
+        nativeSetVisible(visible)
+        then()
+    }
 
     fun setPointer(relative: Boolean, cursorVisible: Boolean) = SdlThread.post { nativeSetPointer(relative, cursorVisible) }
 
@@ -102,27 +111,44 @@ object NativeHdrPresentation {
     }
 
     /**
-     * The interface over the video: premultiplied 8-bit RGBA ([rgba]) or BGRA at native [address] (a raster Skia pixmap), [rowBytes]
-     * apart; 0 takes it away. The presenter compares it with the last one: false when it is the same (nothing is copied or drawn
-     * again), true when it was copied and the window draws it.
+     * What the interface does to the video ([EFFECT_FLOATS] values, hdr_presenter_api.h's DelosHdrEffect order: EFFECT_*) as change
+     * number [serial]; the window reports the last one it drew over a picture ([STAT_EFFECT_DRAWN]).
      */
-    fun setOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean): Boolean = nativeSetOverlay(address, width, height, rowBytes, rgba)
+    fun setEffect(values: FloatArray, serial: Long) = nativeSetEffect(values, serial)
 
-    /** What the interface does to the video: [zoom], and the blur as a Gaussian's [blurSigma] in window pixels (0 none). */
-    fun setEffect(zoom: Float, blurSigma: Float) = nativeSetEffect(zoom, blurSigma)
-
-    /**
-     * While the window is hidden, each new frame also becomes an SDR picture of at most [maxWidth] × [maxHeight] for the DELOS window
-     * ([waitPreview]); 0 stops it.
-     */
-    fun setPreview(maxWidth: Int, maxHeight: Int) = nativeSetPreview(maxWidth, maxHeight)
+    /** The presenter's Vulkan device for the interface's renderer; null before the presenter runs. */
+    fun vulkanDevice(): HdrVulkanDevice? = nativeVulkanDevice()?.let {
+        HdrVulkanDevice(it[0], it[1], it[2], it[3], it[4].toInt(), it[5].toInt(), it[6], it[7])
+    }
 
     /**
-     * Waits up to [timeoutMs] for an SDR picture newer than [after]: copies it (RGBA8) to [address] ([rowBytes] apart) when it fits
-     * [capacityWidth] × [capacityHeight] (0 only looks), writes its size to [size] and returns its number; 0 when there is none.
+     * The interface's renderer, which the presenter's own thread calls to draw the interface's newest picture ([HdrInterfaceRenderer]);
+     * null for none. Set before [open] starts the presenter, unset after [close].
      */
-    fun waitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray, timeoutMs: Int): Long =
-        nativeWaitPreview(after, address, rowBytes, capacityWidth, capacityHeight, size, timeoutMs)
+    fun setInterfaceRenderer(renderer: HdrInterfaceRenderer?) = nativeSetInterfaceRenderer(renderer)
+
+    /** The stream's pacing, which the presenter's own thread asks what to draw ([HdrFramePacer]); null for none. Set before frames come. */
+    fun setFramePacer(pacer: HdrFramePacer?) = nativeSetFramePacer(pacer)
+
+    /** The stream ended: the window keeps its picture and draws nothing new; hiding it then makes it clear first. Any thread. */
+    fun hold() = nativeHold()
+
+    /**
+     * gamescope runs this session (Steam Deck Game Mode, Steam's Big Picture session): it shows one window of the app, opens it without an
+     * animation, and needs no clear first and last picture (HdrReveal).
+     */
+    val gamescope: Boolean
+        get() = System.getenv("GAMESCOPE_WAYLAND_DISPLAY") != null ||
+            System.getenv("XDG_CURRENT_DESKTOP")?.contains("gamescope", ignoreCase = true) == true
+
+    /** The interface has a new picture for its renderer: the presenter's thread draws and shows it. Any thread; never waits. */
+    fun interfaceChanged() = nativeInterfaceChanged()
+
+    /** No interface over the video any more. */
+    fun overlayClear() = nativeOverlayClear()
+
+    /** The HDR stream's frames that did not reach its window since the presenter started (they are never shown elsewhere). */
+    fun refusedFrames(): Long = nativeRefusedFrames()
 
     /** Ambient mode as the presenter draws it: [AMBIENT_FLOATS] values in hdr_presenter_api.h's DelosHdrAmbient order (AMBIENT_*). */
     fun setAmbient(values: FloatArray) = nativeSetAmbient(values)
@@ -167,12 +193,33 @@ object NativeHdrPresentation {
     const val STAT_DRAWABLE_HEIGHT = 7
     const val STAT_FRAME_WIDTH = 8
     const val STAT_FRAME_HEIGHT = 9
+    /** Pictures drawn with the window's content since it was shown: 0 while it is still clear for the window manager's opening. */
+    const val STAT_REVEALED = 10
+    /** The serial of the last effect drawn over a picture ([setEffect]). */
+    const val STAT_EFFECT_DRAWN = 11
+    /** Interface pictures the window drew. */
+    const val STAT_INTERFACE_PICTURES = 12
+    /** The display's refresh rate in millihertz (0 unknown). */
+    const val STAT_REFRESH_MILLIHZ = 13
+    /** Time the presenter's thread spent drawing interface pictures, in nanoseconds. */
+    const val STAT_INTERFACE_NANOS = 14
     /** How many numbers [stats] returns (DELOS_HDR_STAT_COUNT). */
-    const val STAT_COUNT = 10
+    const val STAT_COUNT = 15
     const val SAMPLE_FIELDS = 3
     const val SAMPLE_PRESENTED_AT = 0
     const val SAMPLE_WAIT_NANOS = 1
     const val SAMPLE_RENDER_NANOS = 2
+    // DelosHdrEffect (its floats): the video's zoom and blur, then the launch's arrival (on or off, LaunchArrival's pose)
+    const val EFFECT_FLOATS = 9
+    const val EFFECT_ZOOM = 0
+    const val EFFECT_BLUR_SIGMA = 1
+    const val EFFECT_ARRIVAL = 2
+    const val EFFECT_ARRIVAL_SCALE_X = 3
+    const val EFFECT_ARRIVAL_SCALE_Y = 4
+    const val EFFECT_ARRIVAL_SKEW = 5
+    const val EFFECT_ARRIVAL_WARP = 6
+    const val EFFECT_ARRIVAL_BLUR_SIGMA = 7
+    const val EFFECT_ARRIVAL_CHROMATIC = 8
     // DelosHdrAmbient, all floats: its fields' first index
     const val AMBIENT_FLOATS = 677
     const val AMBIENT_ENABLED = 0
@@ -201,20 +248,84 @@ object NativeHdrPresentation {
     private external fun nativeDecodesMain10(format: Int): Boolean
     private external fun nativeOpenWindow(width: Int, height: Int, display: IntArray?): String?
     private external fun nativeCloseWindow()
-    private external fun nativeStart(fps: Int, scaleMode: Int): Boolean
+    private external fun nativeStart(fps: Int, scaleMode: Int, revealMs: Int): Boolean
     private external fun nativeStop()
     private external fun nativeSetVisible(visible: Boolean)
     private external fun nativeSetPointer(relative: Boolean, cursorVisible: Boolean)
     private external fun nativePumpEvents()
-    private external fun nativeSetOverlay(address: Long, width: Int, height: Int, rowBytes: Int, rgba: Boolean): Boolean
-    private external fun nativeSetEffect(zoom: Float, blurSigma: Float)
-    private external fun nativeSetPreview(maxWidth: Int, maxHeight: Int)
-    private external fun nativeWaitPreview(after: Long, address: Long, rowBytes: Int, capacityWidth: Int, capacityHeight: Int, size: IntArray,
-        timeoutMs: Int): Long
+    private external fun nativeSetEffect(values: FloatArray, serial: Long)
+    private external fun nativeVulkanDevice(): LongArray?
+    private external fun nativeSetInterfaceRenderer(renderer: HdrInterfaceRenderer?)
+    private external fun nativeSetFramePacer(pacer: HdrFramePacer?)
+    private external fun nativeHold()
+    private external fun nativeInterfaceChanged()
+    private external fun nativeOverlayClear()
+    private external fun nativeRefusedFrames(): Long
     private external fun nativeWaitInput(events: IntArray, timeoutMs: Int): Int
     private external fun nativeStats(): LongArray
     private external fun nativeDrainSamples(samples: LongArray): Int
     private external fun nativeCapture(size: IntArray): ShortArray?
     private external fun nativeSetAmbient(values: FloatArray)
     private external fun nativeAmbientCopy(after: Long, pixels: IntArray, size: IntArray): Long
+}
+
+/**
+ * The HDR presenter's Vulkan device (hdr_presenter_api.h's DelosHdrVulkan), for Skia's Vulkan backend: the interface is drawn on the
+ * same device and [queue] (family [queueFamily]) the window draws with, into its own pictures, without a copy.
+ */
+class HdrVulkanDevice(
+    val instance: Long,
+    val physicalDevice: Long,
+    val device: Long,
+    val queue: Long,
+    val queueFamily: Int,
+    val apiVersion: Int,
+    val getInstanceProcAddr: Long,
+    val getDeviceProcAddr: Long,
+)
+
+/**
+ * How long a shown HDR stream window stays clear (DELOS-STREAM/DELOS-linux#7): a desktop's window manager animates a new window as it
+ * opens (KWin scales and fades it in over 200 ms times its animation speed, GNOME over about 250 ms), which would show the stream
+ * window's content zooming in. The window shows nothing until then, the DELOS window's launch under it, and then appears at once.
+ * gamescope opens windows without an animation.
+ */
+object HdrReveal {
+    /** KWin's scale effect's duration at animation speed 1 (its default), and the margin for the frame it ends in. */
+    private const val KWIN_OPEN_MS = 200f
+    private const val MARGIN_MS = 100
+    private const val OTHER_WAYLAND_MS = 350
+
+    /** For the window system [driver] ("wayland" or "x11") of this session. */
+    fun delayMs(driver: String): Int = delayMs(driver, System.getenv("XDG_CURRENT_DESKTOP"), System.getenv("GAMESCOPE_WAYLAND_DISPLAY"),
+        ::kdeAnimationFactor)
+
+    /**
+     * For [driver] on [desktop] (XDG_CURRENT_DESKTOP); [gamescope] is GAMESCOPE_WAYLAND_DISPLAY; [kdeFactor] KDE's animation speed
+     * factor (kdeglobals' AnimationDurationFactor, 0 no animations; null unset, 1).
+     */
+    fun delayMs(driver: String, desktop: String?, gamescope: String?, kdeFactor: () -> Float?): Int {
+        if (gamescope != null || desktop?.contains("gamescope", ignoreCase = true) == true || driver != "wayland") return 0
+        if (desktop?.split(':')?.any { it.equals("KDE", ignoreCase = true) } == true) {
+            val factor = kdeFactor() ?: 1f
+            return if (factor <= 0f) 0 else (KWIN_OPEN_MS * factor).toInt() + MARGIN_MS
+        }
+        return OTHER_WAYLAND_MS
+    }
+
+    /** kdeglobals' [KDE] AnimationDurationFactor; null when it is not set. */
+    private fun kdeAnimationFactor(): Float? = runCatching {
+        val config = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotEmpty() }?.let(Path::of)
+            ?: Path.of(System.getProperty("user.home"), ".config")
+        var group = ""
+        Files.readAllLines(config.resolve("kdeglobals")).firstNotNullOfOrNull { raw ->
+            val line = raw.trim()
+            if (line.startsWith("[")) {
+                group = line
+                null
+            } else if (group == "[KDE]" && line.startsWith("AnimationDurationFactor=")) {
+                line.substringAfter('=').trim().toFloatOrNull()
+            } else null
+        }
+    }.getOrNull()
 }

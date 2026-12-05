@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.nativeapi
+
+/**
+ * The HDR stream window's frame pacing (DELOS-STREAM/DELOS-linux#7): the stream's shared pacing ([StreamPacing], [PacedDraws]) for
+ * the HDR presenter's frames, so an HDR stream paces with the same Frame pacing modes and Phase lock as an SDR stream in the DELOS
+ * window. The stream bridge hands each decoded frame to the presenter in a slot this pacer chose ([chooseSlot]) and then queues it
+ * here ([published]), on the decoder's thread; the presenter's own thread asks at each draw which slot to show, tells when the draw
+ * is over and learns when to draw again ([pace], hdr_presenter_api.h's DelosHdrPacing). [close] after the presenter stopped.
+ */
+class HdrFramePacer internal constructor(mode: WindowPacingMode, private val refreshHz: Int, fps: Int) {
+    internal class Picture(val slot: Int, val id: Long)
+
+    private val pacing = StreamPacing<Picture> { it.id }
+    private val draws = PacedDraws(pacing)
+    // The decoder's thread alone
+    private var sequence = 0L
+    private var nextSlot = 0
+    // The presenter's thread alone: the picture of the draw in progress
+    private var drawing: Picture? = null
+    @Volatile private var vblanks = false
+
+    init {
+        pacing.configure(mode, refreshHz, fps, SLOTS)
+        draws.clock(refreshHz)
+    }
+
+    /** The mode it runs with, for the log. */
+    val description = "$mode at $refreshHz Hz"
+
+    /** The decoder's thread: the slot the next frame goes into, -1 when a paced mode still holds every slot (the frame is dropped). */
+    @Suppress("unused") // hdr_presenter_bridge: the stream bridge's HDR path (moonlight_core_bridge.cpp)
+    fun chooseSlot(): Int {
+        val slot = pacing.writableSlot(0, SLOTS, nextSlot)
+        if (slot >= 0) nextSlot = (slot + 1) % SLOTS
+        return slot
+    }
+
+    /** The decoder's thread: the frame with [ptsUs] is in [slot]; false when a paced mode's queue is full (it is dropped). */
+    fun published(slot: Int, ptsUs: Long): Boolean = pacing.publish(Picture(slot, ++sequence), slot, System.nanoTime(), ptsUs)
+
+    /** The presenter's thread (DelosHdrPace): see hdr_presenter_api.h. */
+    @Suppress("unused") // hdr_presenter_bridge.cpp
+    fun pace(op: Int): Long = when (op) {
+        PACE_BEGIN -> {
+            if (!vblanks) {
+                vblanks = true
+                draws.readVBlanks(refreshHz)
+            }
+            draws.beforeDraw()
+            draws.picture().also { drawing = it }?.let { (it.id shl 8) or it.slot.toLong() } ?: -1L
+        }
+        PACE_DRAWN, PACE_UNDRAWN -> {
+            if (op == PACE_DRAWN) drawing?.let { pacing.drawn(it) }
+            drawing = null
+            draws.drawn() ?: 0L
+        }
+        PACE_REVEALED -> {
+            pacing.clear(forgetNewest = true)
+            0L
+        }
+        else -> -1L
+    }
+
+    /** After the presenter stopped: the display's vblanks are no longer read. */
+    fun close() = draws.stop()
+
+    companion object {
+        /** hdr_presenter_api.h's DELOS_HDR_FRAME_SLOTS. */
+        const val SLOTS = 4
+        private const val PACE_BEGIN = 0
+        private const val PACE_DRAWN = 1
+        private const val PACE_UNDRAWN = 2
+        private const val PACE_REVEALED = 3
+    }
+}
