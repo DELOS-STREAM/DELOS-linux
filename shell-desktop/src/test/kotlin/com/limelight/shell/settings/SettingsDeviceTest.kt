@@ -62,7 +62,7 @@ class SettingsDeviceTest {
         assertEquals(emptySet(), hidden.intersect(available))
         val pacing = SettingsCatalog(context).all.first { it.key == "frame_pacing" }
         assertEquals(
-            setOf("latency", "balanced", "cap-fps", "smoothness", "fast-vsync"),
+            setOf("latency", "balanced", "cap-fps", "smoothness", "fast-vsync", "phase-lock"),
             SettingsCapabilities.read(context).choices(context.resources, pacing, emptyMap<String, Any>()).map { it.value }.toSet(),
         )
     }

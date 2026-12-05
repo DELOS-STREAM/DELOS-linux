@@ -101,8 +101,8 @@ internal val platformUnportedKeys: Set<String> = setOf(
 /** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */
 internal val platformUnportedCategories: Set<String> = TouchOnlySettings.CATEGORIES
 
-/** Warp and host-timed Phase lock are not implemented by desktop presentation. */
-internal val platformUnportedFramePacing: Set<String> = setOf("warp", "warp2", "phase-lock")
+/** Warp is not implemented by desktop presentation. */
+internal val platformUnportedFramePacing: Set<String> = setOf("warp", "warp2")
 
 /** The API level that decides the external gamepad's motion rows: SDL forwards a pad's gyroscope and accelerometer, as Android 13 does. */
 internal val gamepadSensorSdk: Int get() = 33
