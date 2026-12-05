@@ -1,189 +1,213 @@
-# DELOS for Linux: maintainer handoff
+# DELOS for Linux: maintainer handoff (read this first)
 
-## Purpose
+Updated 2026-12-05. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
+whole file before touching code, then [AGENTS.md](../AGENTS.md). The GitHub issues are the live state. This file explains
+the system, the rules and how to work. Tracking issue: [#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4).
 
-This document hands DELOS for Linux to its maintainer, Lee ([@waspsoton](https://github.com/waspsoton)). It states what
-the port is on branch `linux-native` as of 2026-12-04, how it is built, tested and measured, what was taken from
-Lee's branches, what is open, and how Android changes reach Linux. The rules for agents working in this repository
-are in [AGENTS.md](../AGENTS.md). Tracking issue: [DELOS-linux#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4).
+## 0. Ten rules that matter most
 
-## 1. What DELOS for Linux is now
+1. **Android is the source of truth.** DELOS for Linux runs the Android shell itself. Features and fixes are designed and
+   merged on [DELOS-android](https://github.com/DELOS-STREAM/DELOS-android) first, then ported here 1:1: same logic,
+   names and numbers, with Android `File.kt:line` references. A Linux-specific design is allowed only where a technical
+   limit makes a port impossible; record the limit in the issue and the docs.
+2. **`app/` and `shell-desktop/` must equal Android `main`.** Change them only through a DELOS-android pull request,
+   then merge Android `main` here (`git merge android/main`; `git diff android/main -- app shell-desktop` must be empty).
+3. **Linux-only work** (the engine, windows, HDR presenter, packaging) lives in `linux-desktop/`, on a branch, with tests,
+   in a pull request into `linux-native`.
+4. **The player must never notice the platform plumbing.** A second window, layer or path (HDR, PyroWave) must look,
+   move and perform exactly like the normal one. No flashes, no second entrance, no dimmer menu.
+5. **One stream to the PC at a time.** Two agents streaming to the same PC break each other's results. Agree who has the
+   PC before any test stream.
+6. **End PC streams with Quit game, PlayStation streams with Disconnect** (never Rest mode). Stop DELOS on the Deck with
+   SIGTERM, never `kill -9`.
+7. **Measure, never guess.** Use A/B runs with moving content (TestUFO or Lee's moving fixture), same settings on both
+   sides; unavailable numbers are recorded as missing, never as zero.
+8. **Verify on the device.** A green build is not proof. Look at the real screen (screenshots), read the logs.
+9. **Docs and changelog** change in the same commit as the behaviour. Changelog lines are short and plain, for players.
+10. **Credits:** work taken from a contributor credits them in the commit and the changelog line.
 
-DELOS for Linux runs the **Android shell itself** on Compose for Desktop, and streams with **Android's own stream
-core** in process. It is not a redesign and no longer a separate Linux UI.
+## 1. What DELOS for Linux is
+
+DELOS for Linux runs the **Android shell itself** on Compose for Desktop and streams with **Android's own stream core**
+in process (the same delos-common-c as Android).
 
 | Part | What it is | Where |
 |---|---|---|
-| Shared shell | Android Kotlin/Compose sources compiled unchanged for the desktop. The list of shared files is `shell-desktop/shared-sources.txt` (tests: `shared-tests.txt`); desktop twins of Android-only files live in `shell-desktop/src/main/kotlin`. `python3 shell-desktop/grow.py` adds every file that builds. | `app/src/main/java/...`, `shell-desktop/` |
+| Shared shell | Android Kotlin/Compose sources compiled unchanged for the desktop (`shell-desktop/shared-sources.txt`, tests `shared-tests.txt`); desktop twins of Android-only files in `shell-desktop/src/main/kotlin`. | `app/`, `shell-desktop/` |
 | Linux host | Window, fullscreen, settings store, discovery, pairing transport, the stream screen around the shared UI. | `linux-desktop/src/main/kotlin/com/limelight/desktop/` |
-| Engine | In-process stream engine: Android's `MoonBridge` JNI and delos-common-c (the same core as Android), built for Linux; the only stream path; the Moonlight Qt worker was removed ([#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6)). | `linux-desktop/src/native/moonlight_core_bridge.cpp`, `linux_moonbridge.h`, `streaming/NativeStream.kt` |
-| Video | FFmpeg decode with VA-API first. GPU frames stay on the GPU: **Lee's VA-API surface export** (`vaExportSurfaceHandle` → dma-buf → EGL image) feeds GL planes that the Compose stream screen draws; a CPU path is the fallback behind a capability chain. | `ffmpeg_video_decoder.cpp`, `va_surface_export.cpp`, `video_gl_frames.cpp`, `egl_dma_buf_renderer.cpp` |
-| Pacing | Moonlight Qt's model: each frame is drawn on arrival, the newest decoded frame wins at each draw, the compositor latches it (`bf9f189de`, `05003d34f`). | `streaming/NativeStream.kt`, `streaming/StreamScreen.kt` |
-| Arrival effect | The end of the shared launch tunnel poses the stream's picture as on Android (`ed04a530f`). | shared `StreamLoader.kt` + `StreamScreen.kt` |
-| Trailers | Steam trailers in the overview viewer decode through the system FFmpeg, best quality first, stepping down on stalls. | `trailer_decoder.cpp`, `trailer_jni.cpp` |
-| Input | Keyboard, mouse (absolute, wheel), SDL game controllers with arrival events and rumble; held keys and buttons are released on focus loss and when the stream menu opens; the shared touch and pad gestures (side menu, stream menu swipe). | `streaming/StreamInput.kt`, `input/`, `sdl_controller.cpp` |
-| Audio | Opus → PulseAudio protocol (PipeWire works). | `linux_audio_renderer.cpp` |
+| Engine | In-process: Android's `MoonBridge` JNI and delos-common-c built for Linux. The Moonlight Qt worker is removed ([#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6)). | `linux-desktop/src/native/moonlight_core_bridge.cpp`, `streaming/NativeStream.kt` |
+| Video (SDR) | FFmpeg, VA-API first, zero copy: VA surface → dma-buf → EGL image → GL planes the Compose stream screen draws (Lee's `6e0dc6de5`). CPU path as fallback. | `ffmpeg_video_decoder.cpp`, `va_surface_export.cpp`, `video_gl_frames.cpp` |
+| Video (HDR) | **One HDR window** (SDL + Vulkan + libplacebo) for the whole HDR stream, from the launch tunnel to the exit. The interface is recorded as Skia pictures on the UI thread and replayed by the presenter thread, the only Vulkan user. | `hdr_presenter*.cpp`, `HdrStreamWindow.kt`, `HdrOverlayScene.kt`, `HdrEntrance.kt` |
+| PyroWave | Vulkan decode → GL zero copy, CPU fallback; SDR only (HDR is a follow-up). | `pyrowave*` |
+| Frame pacing | One shared implementation for both presenters: Lowest latency (default), Balanced, Smoothest, Fast V-Sync, Phase lock (PC streams only, never PlayStation). | `StreamPacing`, `PacedDraws`, `WindowPacingMode.kt`, `LinuxPhaseLock.kt` |
+| Audio | Opus → PulseAudio protocol (PipeWire works); stereo, 5.1 and 7.1 with stereo downmix. | `linux_audio_renderer.cpp` |
+| Input | Keyboard, mouse, SDL pads with rumble; held keys released on focus loss and menu open. **Steam Deck:** R4 = stream menu (also closes it), L4 = Guide, R5 = mouse emulation, L5 = Task View; right trackpad = mouse, left = scroll. Non-PS pads report as Steam/Xbox type with no motion by default (Vibepollo's DualSense emulation stole game audio); gyro is opt-in ("Gyroscope on other gamepads"). | `streaming/StreamInput.kt`, `input/`, `sdl_controller.cpp`, `PadMenuButtons.kt` |
+| PlayStation | Remote Play through the shared `PsConnection`. | `PsStreamHost.kt` |
+| Other ports | Stats overlay (Full and Compact, all 33 readings), Ambient mode, volume dial (libpulse), packet-loss prevention, stream screenshots (`$XDG_PICTURES_DIR/DELOS`, fallback `~/Pictures/DELOS`). | shared code plus Linux producers |
 
-Older Linux documents (`PROJECT_STATE.md`, `HANDOVER.md`, `PORTING.md`, `BUGS.md`, `DECISIONS.md`) describe the
-earlier `linux-native` preview line with its own UI and the worker. They are history; where they disagree with this
-document, this document and the current code on `linux-native` are current.
+Older documents (`PROJECT_STATE.md`, `HANDOVER.md`, `PORTING.md`, `BUGS.md`, `DECISIONS.md`) describe the earlier
+preview line with its own UI and the worker. They are history; where they disagree, this file and the code win.
 
-## 2. Repository layout and branches
+## 2. HDR in detail (the hardest part; read before touching it)
+
+- **Detection.** HDR is offered where the window's Vulkan surface lists HDR10 and the PC streams HEVC Main10 or AV1 10-bit.
+  `DELOS_HDR=off` never offers it, `DELOS_HDR=force` forces it for tests.
+- **One entrance.** The HDR window opens at launch at full size, stays transparent until KWin's open animation is over
+  (`HdrReveal`), shows the launch tunnel, then the arrival, all in HDR. The DELOS window never draws the game (no SDR copy).
+  `HdrEntrance` is one state machine (deciding → opening → connecting → arriving → live, or failed) with time limits.
+- **Threads.** The UI thread only records Skia pictures; the presenter thread is the only Vulkan user and replays them
+  (no lock-order deadlocks by construction). A watchdog thread ends a stream whose HDR window gets no frames, and logs
+  where the UI thread is stuck.
+- **No silent fallback.** A frame the HDR window refuses is counted and logged, never shown in the DELOS window.
+- **Shader warm-up.** A `Warmer` draws every pass the window will need off screen before the reveal; compiled shaders are
+  cached in `$XDG_CACHE_HOME/delos/hdr-shaders.cache`. First picture: 2–4 ms after the reveal (was about 210 ms).
+- **Steam Deck OLED desktop = EDR only.** The panel's EDID declares only SDR, so KWin offers EDR, not HDR
+  ([SteamOS#2353](https://github.com/ValveSoftware/SteamOS/issues/2353)). HDR stays available there (the video looks
+  richer than SDR); the HDR help text says so. KWin maps the PQ window's peak to the screen's brightest, so the interface's
+  white is 0.83 × stream peak × SDR white ÷ brightest (log line `the interface's white on this EDR desktop`), measured
+  243–244/255 like SDR, with the video unchanged. Never cap the stream metadata: that made the video about 20 % less saturated.
+- **Game Mode (gamescope)** shows full HDR: X11 surface with `ENABLE_GAMESCOPE_WSI=1` (set by DELOS when missing), the
+  interface at gamescope's SDR white, the DELOS window hidden while the HDR window is up.
+- **Compact stats pill.** The interface layer is transparent, so the presenter blurs the video under the pill itself:
+  shell-desktop's `LocalBackdropBlur` reports the pill's rounded rectangle, blur and opacity (`DelosHdrEffect.pill*`).
+- **PlayStation** frames never use `LiGetHdrMetadata` (that is the PC host's metadata).
+- **Docs:** `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, the HDR section.
+
+## 3. Repository layout and branches
 
 | Path | Owner | Rule |
 |---|---|---|
-| `app/` | DELOS-android | Must equal Android `main`. Change it only through a pull request to [DELOS-android](https://github.com/DELOS-STREAM/DELOS-android), then merge Android `main` here. |
-| `shell-desktop/` | DELOS-android | The shared-source lists, twins and the desktop gate; changed with Android too. |
-| `linux-desktop/` | DELOS-linux | The Linux host, engine, packaging, A/B tools. |
-| `docs/` | mixed | Android docs arrive with merges; Linux docs: this file, `docs/LINUX_*.md`, `linux-desktop/package/linux/*.md`. |
+| `app/`, `shell-desktop/` | DELOS-android | Equal to Android `main`; changes via DELOS-android pull requests. |
+| `linux-desktop/` | DELOS-linux | Host, engine, HDR presenter, packaging, A/B tools. |
+| `README.md`, `docs/HANDOFF_LEE.md`, `docs/LINUX_*.md`, `linux-desktop/package/linux/*.md` | DELOS-linux | Keep the Linux versions when merging Android `main`. |
+| other `docs/` | mixed | Android docs arrive with merges. |
 
 | Branch | Use |
 |---|---|
-| `linux-native` | Development line: the shared shell plus the in-process engine (Previews up to 32 were the older own-UI line with the worker; `linux/real-shell` was fast-forwarded into it on 2026-12-04). Base new work on it. |
-| `main` | Mirror of Android `main` for the fork. Never push to it. |
-| `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 5). |
-| `engine/moonbridge`, `deck/current` | Intermediate branches of the lead; merged into `linux-native`. |
+| `linux-native` | The development line. Base new work on it; pull requests go into it. |
+| `linux/real-shell` | Kept equal to `linux-native` (fast-forwarded together). |
+| `main` | Mirror of Android `main`. Never push to it. |
+| `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 8). |
 
-Work on a branch named per [Conventional Branch](https://conventionalbranch.org) (`feature/...`, `bugfix/...`) and open
-a pull request into `linux-native`.
+Remote `android` = DELOS-android. Branch names follow [Conventional Branch](https://conventionalbranch.org)
+(`feature/…`, `bugfix/…`). Commits: Conventional Commits, a body explaining why, `Refs: DELOS-STREAM/DELOS-linux#N`.
 
-## 3. Build and test
+## 4. Build and test
 
-### On a Mac (compile and shared tests only; no stream)
+### On a Mac (compile and shared tests; no stream)
 
 ```sh
-./gradlew -p shell-desktop test            # the shared shell gate (also run by DELOS-android)
-./linux-desktop/gradlew compileKotlin --console=plain
+./gradlew -p shell-desktop test
+cd linux-desktop && ./gradlew test -x buildNativeAdapters -x configureMoonlightCore -x buildMoonlightCore -x sdlVideoSmoke \
+  -Dorg.gradle.java.installations.paths=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 ```
+
+About 15 tests fail on macOS because the native library cannot load there; they pass on Linux.
 
 ### On Linux (full build)
 
-JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg development libraries (`libavcodec`, `libavutil`,
-`libswscale`, `libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL and VA-API drivers; for the HDR
-presenter libplacebo and the Vulkan headers and loader (Ubuntu/Debian `libplacebo-dev libvulkan-dev`, Arch `libplacebo
-vulkan-headers`; the `delos-steamos` container has them since 2026-12-04).
+JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg dev libraries (`libavcodec`, `libavutil`, `libswscale`,
+`libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL, VA-API drivers, and for HDR libplacebo plus
+the Vulkan headers and loader.
 
 ```sh
-./linux-desktop/gradlew test createDistributable --console=plain --no-daemon --max-workers=2
-cd linux-desktop && bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-preview
-~/.local/opt/delos-linux-preview/bin/delos-linux-preview
+cd linux-desktop
+./gradlew test createDistributable -PhdrSmokeWindow --console=plain --no-daemon --max-workers=2
+bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-preview
 ```
 
-The diagnostic log is `~/.local/share/delos/files/diagnostics/diag-0.log`.
+`-PhdrSmokeWindow` also runs the HDR window smoke test (needs a desktop session). It must pass every time.
 
 ### On the Steam Deck
 
-SteamOS has a read-only root, so the build runs in a distrobox container named `delos-steamos` (Debian/Ubuntu based,
-with the packages above and OpenJDK 25 for packaging). The install and the run happen on the Deck itself:
+SteamOS has a read-only root, so builds run in the distrobox container `delos-steamos`. Over SSH, start them as a user
+unit so the window smoke test gets the desktop:
 
 ```sh
-cd ~/delos-build/DELOS-linux-native
-git fetch --depth 80 origin linux-native:refs/remotes/origin/linux-native
-git checkout -B linux-native origin/linux-native
-distrobox enter delos-steamos -- bash -lc "cd ~/delos-build/DELOS-linux-native && \
-  DELOS_PACKAGING_JDK=/usr/lib/jvm/java-25-openjdk-amd64 ./linux-desktop/gradlew test createDistributable \
-  --console=plain --no-daemon --max-workers=2"
-cd linux-desktop && bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-preview
+systemd-run --user --unit delos-build -E WAYLAND_DISPLAY=wayland-0 -E DISPLAY=:0 -E XDG_CURRENT_DESKTOP=KDE \
+  bash -lc "distrobox enter delos-steamos -- bash -lc 'cd ~/delos-build/DELOS-linux-native/linux-desktop && \
+  DELOS_PACKAGING_JDK=/usr/lib/jvm/java-25-openjdk-amd64 ./gradlew test createDistributable -PhdrSmokeWindow \
+  --console=plain --no-daemon --max-workers=2' > ~/delos-build/build.log 2>&1"
 ```
 
-Started from SSH, run the app as a user unit in the desktop session so it gets the display:
+Install only when DELOS is not running: `ps -eo args | grep -c '^/home/deck/.local/opt/delos-linux-preview/bin'` must be 0.
+After a native change that does not take effect, remove `linux-desktop/build`, `.gradle-linux/native` and
+`~/.cache/delos/native` and build again. A Gradle task that fails can leave an old distributable in place: check that
+the build log says `BUILD SUCCESSFUL` before installing.
 
-```sh
-systemd-run --user --unit delos-shot -E WAYLAND_DISPLAY=wayland-0 -E DISPLAY=:0 -E XDG_CURRENT_DESKTOP=KDE \
-  $HOME/.local/opt/delos-linux-preview/bin/delos-linux-preview
-```
+### Logs
 
-After a native change that does not seem to take effect, remove `build-linux`, `linux-desktop/build`,
-`.gradle-linux/native` and `~/.cache/delos/native` and build again.
+- App log: `~/.local/share/delos/files/diagnostics/diag-0.log` (`HDR window shown …` counter lines every 5 s).
+- Native HDR lines (`[DELOS HDR] …`) go to the unit's journal: `journalctl --user --since -10min | grep "DELOS HDR"`.
 
-## 4. A/B method and results
+## 5. A/B method
 
-### Method
+- `delos-linux-preview --ab-stream <s> [--ab-menu] [--ab-pacing 0..5] [--app <name>]` streams one app (Desktop unless
+  named), records `[A/B native] sample …` lines and ends with Quit game. `--ab-menu` opens and closes the menu in the
+  second half; `--ab-pacing` picks the frame pacing mode (0 Lowest latency, 1 Balanced, 3 Smoothest, 4 Fast V-Sync,
+  5 Phase lock). `DELOS_HDR=off` gives the SDR run of the same build.
+- Moving content is required: TestUFO full screen on the PC, or Lee's 60 fps fixture in
+  `linux-desktop/package/linux/benchmark/`. A static desktop sends fewer frames (capture on change) and measures nothing.
+- Screenshots during a run: `spectacle -b -n -f -o <file>` as a user unit in the desktop session.
+- Reference client: Moonlight Qt (Flatpak) with the same settings.
 
-- `delos-linux-preview --fullscreen --ab-stream <seconds> [--app <name>]` streams one app (Desktop
-  unless named), records `[A/B]` samples in the diagnostic log and ends with Quit game.
-- `linux-desktop/package/linux/delos-ab-report.sh` summarises the last native runs;
-  `delos-ab-report.sh run MANIFEST` runs rounds and keeps the evidence in a
-  private results directory (manifest example: `benchmark/ab-manifest.example`).
-- Source: Lee's moving 60 FPS fixture in `linux-desktop/package/linux/benchmark/` (`make-moving-source.py`,
-  `serve-moving-source.py`, `player.html`, `check-moving-source.py`; method in its
-  [README](../linux-desktop/package/linux/benchmark/README.md)). A static Desktop measures the source, not the engine.
-  TestUFO full screen on the PC was used for today's runs.
-- Reference: official Moonlight Qt (Flatpak `com.moonlight_stream.Moonlight`) with the same settings, e.g.
-  `flatpak run com.moonlight_stream.Moonlight stream <host> Desktop --resolution 1280x800 --fps 90 --bitrate 200000 --video-codec H.264 --display-mode fullscreen`,
-  with its statistics overlay and the process CPU sampled with `top`.
-- Rules (Lee's): no RDP/remote-desktop client or screen capture during a run, display awake, same settings and scene for
-  both, long runs, unavailable numbers are recorded as missing, never as zero.
+### Results, Steam Deck OLED, 2026-12-05 (TestUFO, 1280×720 at 90 Hz, menu toggled)
 
-### Results, Steam Deck OLED, 2026-12-04
+| Frame pacing | | drops | drawn fps | 1 % low | frame wait | render |
+|---|---|---|---|---|---|---|
+| Lowest latency | HDR | 8 | 89.7 | 34.4 | 0.11 ms | 3.30 ms |
+| | SDR | 44 | 88.5 | 21.1 | 0.78 ms | 4.93 ms |
+| Fast V-Sync | HDR | 10 | 88.9 | 34.9 | 3.46 ms | 1.38 ms |
+| | SDR | 80 | 87.8 | 18.1 | 3.41 ms | 2.72 ms |
+| Phase lock | HDR | 14 | 89.7 | 35.3 | 4.57 ms | 1.19 ms |
+| | SDR | 448 | 73.3 | 7.9 | 2.14 ms | 3.91 ms |
 
-TestUFO, 1280x800 at 90 Hz, H.264, 200 Mbit/s, ended with Quit game. Full tables in the comments of
-[#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6).
+HDR now beats the SDR path everywhere; the SDR path's Phase lock result is an open SDR problem. Earlier SDR results
+against Moonlight Qt (2026-12-04) are in [#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6).
 
-| Metric | Moonlight Qt | DELOS, CPU colour conversion | DELOS, zero copy | DELOS, zero copy + pacing |
-|---|---|---|---|---|
-| Received / drawn fps | 89.7 / 89.5 | 90 / 84–88 | 90 / 89.5 | 89.7 / 89.6 |
-| Decode | 0.56 ms | ~10 ms | 0.53 ms | 0.54 ms |
-| Frame queue / wait | 3.42 ms | ~8 ms | 10.7 ms (p95 12.1) | 0.26 ms (p95 0.34) |
-| Render (draw → swap) | 1.58 ms | n/a | n/a | 3.47 ms |
-| Drops in ~88 s | – | – | 43 | 10 |
-| 1 % low avg | – | 38–44 | 51 | 53 (worst sample 7.4) |
-| CPU | – | ~80 % | 29 % | 27 % |
+## 6. Test devices and the PC
 
-Decode equals Moonlight's and the frame wait is below Moonlight's queue delay. Still behind: 1 % low dips and the
-draw-to-swap time.
+- **Steam Deck OLED** (`ssh deck`, SteamOS): the main Linux test device. You may stop DELOS there with SIGTERM.
+- **PC:** Windows with Vibepollo. Stream the "Desktop" app only; leave TestUFO full screen for A/B runs. One stream at a
+  time.
+- **PlayStation 5:** only with the owner; end with Disconnect.
+- DELOS is in the Deck's Steam library as a non-Steam app with the final artwork (manual for now; automation is
+  [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)).
 
-## 5. What was taken from Lee's work
+## 7. Open work (check each issue's latest comments first)
+
+| Issue | What |
+|---|---|
+| [#7](https://github.com/DELOS-STREAM/DELOS-linux/issues/7) | HDR: owner tests in Game Mode (PC and PS5) and on an HDR TV through the dock; PyroWave HDR. |
+| [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) | Parity gaps from the 2026-12-05 item-by-item audit: backlight brightness, zoom and touch sensitivity, PS session parking, settings that do nothing on Linux (implement or hide), metered bitrate, Warp pacing, VRR, diagnostics share. |
+| [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11) | Add DELOS to Steam from the installer and settings, with cover, wide, hero and logo (`Delos-wt/steam-art`, final F2 set). |
+| [#9](https://github.com/DELOS-STREAM/DELOS-linux/issues/9) | Screenshots: implemented; needs one verified save on the Deck. |
+| [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) | Packaging: Arch package and Flatpak (Flatpak is the main route for SteamOS and Bazzite). |
+| [#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6) | Engine: SDR path 1 % low, loss recovery, audio backlog guard. |
+| [#8](https://github.com/DELOS-STREAM/DELOS-linux/issues/8), [#2](https://github.com/DELOS-STREAM/DELOS-linux/issues/2), [#3](https://github.com/DELOS-STREAM/DELOS-linux/issues/3) | Earlier parity and platform-layer work. |
+| [DELOS-android#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170) | Upscaling and frame generation on Linux wait for this research (a better PC algorithm first). |
+| [DELOS-android#176](https://github.com/DELOS-STREAM/DELOS-android/issues/176) | Parity sweep across Android, Apple and Linux. |
+
+Not wanted on Linux: on-screen touch controls, the companion screen.
+
+## 8. What was taken from Lee's work
 
 Every carried item credits Lee in its commit and changelog line (`(by [@waspsoton](https://github.com/waspsoton))`).
 
-From `linux-native` (engine foundation, kept):
-- delos-common-c built for Linux from the Android submodule; the native connection, launch with `rikey`/`rikeyid`,
-  input IV rule, `GfeVersion`/codec-mode fields, pinned HTTPS and validated discovery.
-- `FfmpegVideoDecoder` (VA-API first, map before transfer, decoder mutex, counters), `LinuxGraphicsEngine` decoder
-  ranking and overrides (`DELOS_VAAPI_DEVICE`, `DELOS_DRM_DEVICE_DIR`, `DELOS_VIDEO_PRESENTATION`).
-- **Zero-copy VA-API → dma-buf → EGL** (`6e0dc6de5`) and the context-owning render thread (`77f1091b2`): the main speed
-  asset; its surface export is the base of the GPU path that the DELOS stream screen now draws (`9852862a2`).
-- `LinuxAudioRenderer` with its serialized lifecycle; SDL controller arrival events, rumble, multi-controller events;
-  keyboard/mouse forwarding, wheel, release on focus loss; termination gate; idempotent close; native library bundle;
-  diagnostics script.
+- From `linux-native`: delos-common-c built for Linux; the native connection and launch; pinned HTTPS and validated
+  discovery; `FfmpegVideoDecoder` and the decoder ranking; **zero-copy VA-API → dma-buf → EGL** (`6e0dc6de5`) with the
+  context-owning render thread (`77f1091b2`); the audio renderer lifecycle; SDL controller events and rumble; input
+  forwarding; the diagnostics script.
+- From `lee/backend-fixes`: stream admission until the previous one has stopped (`1deaa7049`); missing A/B numbers not
+  recorded as zero (`10e0b6859`); the moving 60 fps fixture and manifest runner (`36cea7a71`, `345905df8`); a stream
+  whose decoder never delivers fails (`fff4f5e68`); keys released when the menu opens (`d6e6cd37a`); slow stops logged
+  (`5574807da`).
+- Not carried: the worker IPC and service (the worker is removed).
 
-From `lee/backend-fixes` (reviewed 2026-12-04):
-- A new stream waits until the previous one has fully stopped (admission until reap; `1deaa7049`, Android `5d8f5b04a`).
-- Unavailable A/B numbers are not recorded as zero (`10e0b6859`).
-- The moving 60 FPS fixture and readiness gate (`36cea7a71`) and the manifest runner with rotated engine order (`345905df8`).
-- A stream whose decoder never delivers a frame fails to start (`fff4f5e68`).
-- Keys and mouse buttons held when the stream menu opens are let go (`d6e6cd37a`).
-- A connection stop over 2 s is logged (`5574807da`).
+## 9. Port workflow
 
-Not carried: the worker IPC, the API 2 service, worker process ownership and worker patches; they ended with the worker, which is removed.
-
-## 6. Open work
-
-- [#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6) In-process engine; the worker is removed. Open in the
-  stream path: the 1 % low dips and the draw-to-swap time above; loss recovery with reference-frame invalidation;
-  thread priorities and an audio backlog guard; surround channel maps; HDR output and 4:4:4; pad motion, touchpad, LED and
-  adaptive triggers; relative mouse with pointer capture; the stats overlay.
-- [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) Packaging: Arch package and Flatpak.
-- [#3](https://github.com/DELOS-STREAM/DELOS-linux/issues/3) Platform layer, more shared shell files.
-- [#2](https://github.com/DELOS-STREAM/DELOS-linux/issues/2) Parity with the Mac app.
-- [DELOS-android#176](https://github.com/DELOS-STREAM/DELOS-android/issues/176) Parity sweep: what Linux improved is
-  brought back to Android and Apple.
-
-Check each issue's latest comments before starting; the issue, not this list, is the live state.
-
-## 7. Port workflow
-
-1. **Android first.** A feature or fix is designed (prototypes, owner decision), built and merged on DELOS-android. Linux
-   never redesigns; it ports the merged Android code 1:1: same logic, names and numbers, with Android `File.kt:line`
-   references in the commit and the issue.
-2. **Port issues.** Every Android change that matters to the other platforms gets a port issue per platform. Linux port
-   issues are assigned to Lee; Apple stays with the lead.
-3. **Shared code** (`app/`, `shell-desktop/`) changes only through a DELOS-android pull request. A Linux need in shared
-   code (a missing hook, an Android import blocking a shared file) is raised there.
-4. **Linux-only work** (engine, window, packaging) happens here, on a branch, with tests, in a pull request into
-   `linux-native`.
-5. **Only where a technical limit prevents a port** is a Linux-specific solution designed; the limit is recorded in the
-   issue and the docs.
-6. **Parity sweep.** Linux improvements that belong on all platforms are listed in
-   [DELOS-android#176](https://github.com/DELOS-STREAM/DELOS-android/issues/176) and ported back.
+1. Android first: design, owner decision, build and merge on DELOS-android.
+2. Each Android change that matters elsewhere gets a port issue per platform; Linux port issues go to Lee.
+3. Shared code changes only through DELOS-android; raise Linux needs there (a missing hook, a blocking Android import).
+4. Linux-only work: branch, tests, pull request into `linux-native`.
+5. Linux improvements that belong on every platform are listed on DELOS-android#176 and ported back.
