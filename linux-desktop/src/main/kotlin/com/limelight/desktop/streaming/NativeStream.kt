@@ -702,8 +702,9 @@ internal class NativeStream(
 
     private val hdrFocusCheck by lazy {
         javax.swing.Timer(FOCUS_SETTLE_MS) {
-            // gamescope sends input only to the app on screen: DELOS keeps it there whatever AWT or SDL report (LinuxInput)
-            val focused = NativeHdrPresentation.gamescope || hdrWindow?.focused == true || host?.window?.isFocused == true
+            // gamescope sends input only to the app it focuses, whatever AWT or SDL report: its own focus decides there (LinuxInput)
+            val focused = if (NativeHdrPresentation.gamescope) com.limelight.desktop.input.GamescopeFocus.focused
+            else hdrWindow?.focused == true || host?.window?.isFocused == true
             if (focused == hdrStreamFocused || hdrWindow == null) return@Timer
             hdrStreamFocused = focused
             DiagLog.i("Window", if (focused) "HDR stream: focus back in DELOS" else "HDR stream: focus left DELOS") // l10n-ignore

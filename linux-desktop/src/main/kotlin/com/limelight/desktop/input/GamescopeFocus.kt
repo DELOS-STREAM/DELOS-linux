@@ -48,14 +48,17 @@ internal class TouchModeClaim(roots: Int) {
 }
 
 /**
- * Real touches for DELOS in gamescope (Steam Deck Game Mode, [TouchModeClaim]): without them a finger is a mouse there and no swipe or
- * multi-finger gesture works. A thread reads every local X root (the sockets in /tmp/.X11-unix) every [POLL_MS] and writes the
- * mode; DELOS is focused while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId). [close] gives the modes back.
+ * DELOS's focus in gamescope (Steam Deck Game Mode), read every [POLL_MS] from every local X root (the sockets in /tmp/.X11-unix):
+ * DELOS has it while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId); Steam's menus and overlay take it
+ * (app 769). gamescope still lets DELOS's SDL read the pads then, so [focused] decides whether pad input counts, and [onChange]
+ * hears each change (on this class's thread). While DELOS has the focus, touches stay touches ([TouchModeClaim]): without that a
+ * finger is a mouse there and no swipe or multi-finger gesture works. [close] gives the touch modes back.
  */
-internal class GamescopeTouchMode private constructor(
+internal class GamescopeFocus private constructor(
     private val x: Xlib,
     private val displays: List<Pointer>,
     private val appId: Long,
+    private val onChange: (Boolean) -> Unit,
 ) : AutoCloseable {
     private val claim = TouchModeClaim(displays.size)
     private val roots = displays.map(x::XDefaultRootWindow)
@@ -64,8 +67,7 @@ internal class GamescopeTouchMode private constructor(
     private val current = IntArray(displays.size)
     private val value = Memory(Native.LONG_SIZE.toLong())
     @Volatile private var running = true
-    private var focused = false
-    private val thread = Thread(::run, "DELOS gamescope touch").apply { isDaemon = true }
+    private val thread = Thread(::run, "DELOS gamescope focus").apply { isDaemon = true }
 
     private fun run() {
         try {
@@ -76,7 +78,7 @@ internal class GamescopeTouchMode private constructor(
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (failure: Throwable) {
-            DiagLog.w(TAG, "Touch mode in gamescope stopped: ${failure.message}") // l10n-ignore
+            DiagLog.w(TAG, "gamescope focus stopped: ${failure.message}") // l10n-ignore
         } finally {
             synchronized(this) {
                 runCatching { update(false) }
@@ -87,8 +89,11 @@ internal class GamescopeTouchMode private constructor(
 
     @Synchronized
     private fun update(nowFocused: Boolean) {
-        if (nowFocused != focused) DiagLog.i(TAG, if (nowFocused) "DELOS has gamescope's focus: touches as touch" else "DELOS lost gamescope's focus: touch mode given back") // l10n-ignore
-        focused = nowFocused
+        if (nowFocused != focused) {
+            DiagLog.i(TAG, if (nowFocused) "DELOS has gamescope's focus: pads and touches are DELOS's" else "DELOS lost gamescope's focus to Steam: pads ignored, touch mode given back") // l10n-ignore
+            focused = nowFocused
+            onChange(nowFocused)
+        }
         for (i in displays.indices) current[i] = read(i, modeAtoms[i])?.toInt() ?: TouchModeClaim.ABSENT
         val writes = claim.step(nowFocused, current)
         for (i in displays.indices) {
@@ -143,13 +148,17 @@ internal class GamescopeTouchMode private constructor(
 
     companion object {
         private const val TAG = "Input"
-        private const val POLL_MS = 250L
+        private const val POLL_MS = 100L
         private const val STOP_MS = 1000L
+
+        /** Whether DELOS has gamescope's focus; always outside gamescope or before it is known. Any thread. */
+        @Volatile var focused = true
+            private set
         private val XA_CARDINAL = NativeLong(6)
         private const val PROP_MODE_REPLACE = 0
 
         /** Starts in a gamescope session that Steam launched DELOS in (SteamAppId); null elsewhere or without an X root. */
-        fun start(gamescope: Boolean, steamAppId: String?): GamescopeTouchMode? {
+        fun start(gamescope: Boolean, steamAppId: String?, onChange: (Boolean) -> Unit): GamescopeFocus? {
             if (!gamescope) return null
             val appId = steamAppId?.toLongOrNull()?.takeIf { it > 0 } ?: return unavailable("no SteamAppId")
             return runCatching {
@@ -157,13 +166,13 @@ internal class GamescopeTouchMode private constructor(
                 val names = File("/tmp/.X11-unix").list().orEmpty().mapNotNull { Regex("X(\\d+)").matchEntire(it)?.groupValues?.get(1) }
                 val displays = names.sorted().mapNotNull { x.XOpenDisplay(":$it") }
                 if (displays.isEmpty()) return unavailable("no X root")
-                DiagLog.i(TAG, "Touch mode in gamescope: ${displays.size} X roots") // l10n-ignore
-                GamescopeTouchMode(x, displays, appId).also { it.thread.start() }
-            }.onFailure { DiagLog.w(TAG, "Touch mode in gamescope unavailable: ${it.message}") }.getOrNull() // l10n-ignore
+                DiagLog.i(TAG, "gamescope focus: ${displays.size} X roots") // l10n-ignore
+                GamescopeFocus(x, displays, appId, onChange).also { it.thread.start() }
+            }.onFailure { DiagLog.w(TAG, "gamescope focus unavailable: ${it.message}") }.getOrNull() // l10n-ignore
         }
 
-        private fun unavailable(reason: String): GamescopeTouchMode? {
-            DiagLog.w(TAG, "Touch mode in gamescope unavailable: $reason") // l10n-ignore
+        private fun unavailable(reason: String): GamescopeFocus? {
+            DiagLog.w(TAG, "gamescope focus unavailable: $reason") // l10n-ignore
             return null
         }
     }
