@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -458,6 +459,20 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 lifecycle.removeObserver(repo)
             }
         }
+        // The window has the focus but no element of the shell has it, for a moment longer than any hand-over: the screen's element is
+        // focused again, silently, as Android gives a key with nothing focused to the screen's element. In gamescope the DELOS window
+        // is hidden during an HDR stream and its element's focus goes with it, and after a stream the exit portal that held the focus
+        // goes away: a pad then moved nothing until a touch focused something.
+        var shellHasFocus by androidx.compose.runtime.remember { mutableStateOf(false) }
+        val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+        androidx.compose.runtime.LaunchedEffect(windowFocused, stream == null, shellHasFocus) {
+            if (!windowFocused || stream != null || shellHasFocus) return@LaunchedEffect
+            // The shell's own hand-overs (a layer closing, the return from a stream) put the focus back first
+            kotlinx.coroutines.delay(FOCUS_RETURN_MS)
+            feedback.silenceNextFocus()
+            val restored = runCatching { shell.restoreScreenFocus?.invoke() == true }.getOrDefault(false)
+            DiagLog.i("Window", "No element had the focus: ${if (restored) "the screen's element took it" else "the screen has none to take it"}") // l10n-ignore
+        }
         val shown = text
         // A finger taps, drags, flings and long-presses at Android's thresholds, not Compose for Desktop's
         val viewConfiguration = androidx.compose.ui.platform.LocalViewConfiguration.current
@@ -472,7 +487,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
                 TextKeyboardHost(textKeyboard) {
-                Box {
+                Box(Modifier.onFocusChanged { shellHasFocus = it.hasFocus }) {
                     CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
                         // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
                         Box(Modifier.arrowFocus().drawWithContent { if (!covered) drawContent() }) {
@@ -496,6 +511,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         /** How long an art://launch link waits for its PC's games before it opens the PC instead. */
         private const val LINK_WAIT_MS = 15_000L
         private const val AB_QUIT_MS = 30_000L
+        /** How long after the window got the focus back its shell must hold a focused element before one is focused again. */
+        private const val FOCUS_RETURN_MS = 300L
         /** An A/B run with --ab-menu opens or closes the stream menu this often: its animations, then a moment open or closed. */
         private const val AB_MENU_MS = 1_500L
         const val AB_LOG_MS = 1_000L
