@@ -18,8 +18,8 @@ controls work on the owner's Steam Deck OLED. What still stands before a first r
    limit makes a port impossible; record the limit in the issue and the docs.
 2. **`app/` and `shell-desktop/` must equal Android `main`.** Change them only through a DELOS-android pull request,
    then merge Android `main` here (`git merge android/main`; `git diff android/main -- app shell-desktop` must be empty).
-3. **Linux-only work** (the engine, windows, HDR presenter, packaging) lives in `linux-desktop/`, on a branch, with tests,
-   in a pull request into `main`.
+3. **Linux-only work** (the engine, windows, HDR presenter, packaging) lives in `linux-desktop/`, on a branch, with tests;
+   as the repository's main maintainer you merge the finished branch into `main` yourself (no pull request needed).
 4. **The player must never notice the platform plumbing.** A second window, layer or path (HDR, PyroWave) must look,
    move and perform exactly like the normal one. No flashes, no second entrance, no dimmer menu.
 5. **One stream to the PC at a time.** Two agents streaming to the same PC break each other's results. Agree who has the
@@ -96,7 +96,7 @@ preview line with its own UI and the worker. They are history; where they disagr
 
 | Branch | Use |
 |---|---|
-| `main` | The development line and the default branch (since 2026-12-06). Base new work on it; pull requests go into it. |
+| `main` | The development line and the default branch (since 2026-12-06). Base new work on a branch from it and merge the branch back when it is done and tested. |
 | `linux-native`, `linux/real-shell` | The former development line, merged into `main`; kept until the owner removes them. Do not push to them. |
 | `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 8). |
 
@@ -222,5 +222,5 @@ Every carried item credits Lee in its commit and changelog line (`(by [@waspsoto
 1. Android first: design, owner decision, build and merge on DELOS-android.
 2. Each Android change that matters elsewhere gets a port issue per platform; Linux port issues go to Lee.
 3. Shared code changes only through DELOS-android; raise Linux needs there (a missing hook, a blocking Android import).
-4. Linux-only work: branch, tests, pull request into `main`.
+4. Linux-only work: branch, tests, merge into `main` (Lee merges, as the main maintainer).
 5. Linux improvements that belong on every platform are listed on DELOS-android#176 and ported back.

@@ -72,8 +72,9 @@ Rule documents (all arrive with merges of Android `main`; the copy on DELOS-andr
 - The agent is the commit author (e.g. `Codex <noreply@openai.com>`), the maintainer is the committer.
 - `[skip ci]` is the last line of every commit unless CI is wanted for that commit.
 - Branch names follow [Conventional Branch](https://conventionalbranch.org): `feature/`, `bugfix/`, `chore/`, ...
-- **Never push to `main` directly.** Work on a branch and open a pull request into `main` (the default branch since
-  2026-12-06; `linux-native` is the merged former line). Never force-push a shared branch or rewrite published history.
+- **Never commit to `main` directly.** Work on a branch; when it is done and its tests pass, merge it into `main`
+  (the default branch since 2026-12-06; `linux-native` is the merged former line). Lee, the main maintainer, merges
+  his own branches without a pull request; other contributors open a pull request into `main`. Never force-push a shared branch or rewrite published history.
 - A carried contribution keeps its author's credit: in the commit body and in the changelog line
   `(by [@name](https://github.com/name), [#N](pull-request-url))`.
 
