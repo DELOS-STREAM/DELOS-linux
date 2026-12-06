@@ -368,11 +368,17 @@ internal object StreamMenuLayout {
     const val CARET_MIN_INSET = 72f
     const val POPOVER_HIDDEN_SCALE = .86f
 
-    /** Both statistics overlays keep this stage margin (plus safe insets) from the screen edges next to them. */
+    /**
+     * Both statistics overlays keep this stage margin (plus safe insets) from the screen edges next to them; the Compact notch keeps
+     * it from the sides only and hangs from the top edge (owner, 2026-12-06).
+     */
     const val STATS_EDGE_INSET = 46f
     const val STATS_COMPACT_HEIGHT = 64f
 
-    /** The most readings one Compact page shows besides the three pinned ones (owner, 2026-12-05). */
+    /** The Compact notch's backdrop blur radius, stage pixels (owner, 2026-12-06; was 20). */
+    const val STATS_COMPACT_BLUR = 10f
+
+    /** The most readings one Compact page shows besides the four pinned ones (owner, 2026-12-05). */
     const val STATS_COMPACT_PAGE_SLOTS = 4
 
     /** Full's width at text scale 1 (it grows with the text), and its height rolled up over the menu: 12 px padding, its header line (the 27 px drawn FPS) and 12 px. */
@@ -659,17 +665,15 @@ internal fun dockHeadTop(stageHeight: Float, g: DockGeometry): Float {
     return stageHeight - g.dockHeight - c.HEAD_BOTTOM - (c.TITLE_SIZE * c.TITLE_LINE_HEIGHT + c.HEAD_GAP + hints)
 }
 
-/** The bottom edge of the Compact statistics pill at the top edge: [StreamMenuLayout.STATS_EDGE_INSET] below the stage's safe top ([safeTop]). */
-internal fun compactStatsBottom(safeTop: Float): Float =
-    StreamMenuLayout.STATS_EDGE_INSET + safeTop + StreamMenuLayout.STATS_COMPACT_HEIGHT
+/** The bottom edge of the Compact statistics notch, which hangs from the stage's safe top ([safeTop]). */
+internal fun compactStatsBottom(safeTop: Float): Float = safeTop + StreamMenuLayout.STATS_COMPACT_HEIGHT
 
 /**
- * Whether the Compact statistics pill stays in view over the open stream menu (owner, 2026-12-05): only at the top edge (the dock is at
- * the bottom), and only where it touches no part of the menu: it ends above the tallest popover card ([DockGeometry.margin] below the
- * stage's top) and above the dock's head ([dockHeadTop]). It hides where it would not fit (a compact stage, a deep cutout at the top).
+ * Whether the Compact statistics notch stays in view over the open stream menu (owner, 2026-12-05): only where it touches no part of
+ * the menu: it ends above the tallest popover card ([DockGeometry.margin] below the stage's top) and above the dock's head
+ * ([dockHeadTop]). It hides where it would not fit (a deep cutout at the top, a short stage).
  */
-internal fun compactStatsClearOfMenu(top: Boolean, safeTop: Float, stageHeight: Float, g: DockGeometry): Boolean {
-    if (!top) return false
+internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: DockGeometry): Boolean {
     val bottom = compactStatsBottom(safeTop)
     return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
 }
@@ -685,14 +689,14 @@ internal data class StageBox(val left: Float, val top: Float, val right: Float, 
 
 /**
  * Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with the stream window's [safe] insets:
- * the Compact pill across the top, or Full in the top-left corner rolled up to its header, which grows with the [textScale].
+ * the Compact notch across the top, or Full in the top-left corner rolled up to its header, which grows with the [textScale].
  */
 internal fun statsMenuBox(compact: Boolean, safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, textScale: Float): StageBox {
     val c = StreamMenuLayout
     val left = c.STATS_EDGE_INSET + safe.left
-    val top = c.STATS_EDGE_INSET + safe.top
-    return if (compact) StageBox(left, top, stageWidth - c.STATS_EDGE_INSET - safe.right, compactStatsBottom(safe.top))
-    else StageBox(left, top, left + c.STATS_FULL_WIDTH * textScale, top + c.STATS_FULL_HEADER_HEIGHT * textScale)
+    return if (compact) StageBox(left, safe.top, stageWidth - c.STATS_EDGE_INSET - safe.right, compactStatsBottom(safe.top))
+    else StageBox(left, c.STATS_EDGE_INSET + safe.top, left + c.STATS_FULL_WIDTH * textScale,
+        c.STATS_EDGE_INSET + safe.top + c.STATS_FULL_HEADER_HEIGHT * textScale)
 }
 
 /**

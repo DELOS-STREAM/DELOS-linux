@@ -91,10 +91,10 @@ class StreamStatsPanel internal constructor(
     private fun stageFor(plan: StagePlan) =
         StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
 
-    /** Compact at the top edge stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
+    /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(): Boolean {
         val plan = plan ?: return false
-        return compactStatsClearOfMenu(position.top, 0f, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
+        return compactStatsClearOfMenu(0f, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
     }
 
     /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
@@ -172,9 +172,9 @@ class StreamStatsPanel internal constructor(
             // Composed while it shows and while it goes (StatsPresence)
             val visible by remember { derivedStateOf { content.presence.visible } }
             if (!visible) return@CompositionLocalProvider
-            Box(Modifier.fillMaxSize(), contentAlignment = if (position.top) Alignment.TopStart else Alignment.BottomStart) {
+            Box(Modifier.fillMaxSize(), contentAlignment = if (position.top || content.compactState.value) Alignment.TopStart else Alignment.BottomStart) {
                 if (content.compactState.value && content.stats.value != null) {
-                    CompactStatsGlass(position.top, { content.presence.pill.value }) { content.Content() }
+                    CompactStatsGlass({ content.presence.pill.value }) { content.Content() }
                 } else {
                     content.Content()
                 }

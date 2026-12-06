@@ -12,10 +12,11 @@ internal enum class StatsMetric(val slots: Int) {
     RESOLUTION(11), CODEC(8), RANGE(7), DECODER(14), DISPLAY(7), VRR(4), GAME_SHOWN(13), ENCRYPTION(12);
 
     companion object {
-        val pins = listOf(DRAWN, RTT, LOSS)
+        /** On every Compact page (owner, 2026-12-06: the total latency, Complete → present, joined them). */
+        val pins = listOf(DRAWN, RTT, COMPLETE, LOSS)
         val pages = listOf(
             listOf(RECEIVED, DECODED, LOW, JITTER, JUDDER),
-            listOf(COMPLETE, HOST, DECODE, QUEUE),
+            listOf(HOST, DECODE, QUEUE),
             listOf(WAIT, HANDOFF, RENDER, UPSCALE),
             listOf(GENERATION, PYROWAVE, COLOUR, SHARPEN),
             listOf(VARIATION, TARGET, RECEIVE_RATE),

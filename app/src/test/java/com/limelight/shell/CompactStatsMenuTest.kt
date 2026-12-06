@@ -9,8 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Compact statistics pill over the open stream menu (owner, 2026-12-05): it stays in view only where it touches no part of the menu
- * on that stage, at every interface scale; elsewhere it hides.
+ * The Compact statistics notch over the open stream menu (owner, 2026-12-05/06): it hangs from the top edge and stays in view only
+ * where it touches no part of the menu on that stage, at every interface scale; elsewhere it hides.
  */
 class CompactStatsMenuTest {
     private fun stage(widthPx: Float, heightPx: Float, dpi: Float, textScale: Float): StageMetrics {
@@ -36,25 +36,27 @@ class CompactStatsMenuTest {
     )
 
     @Test
-    fun atTheTopItStaysClearOfTheTallestCardAndTheHeadOnEveryDockShape() {
+    fun itStaysClearOfTheTallestCardAndTheHeadOnEveryDockShape() {
         for (textScale in scales) for ((name, s) in dockShapes(textScale)) {
             assertTrue("$name shape ${s.shape}", s.shape != StageShape.COMPACT)
             val g = DockGeometry.forStage(s)
-            val pill = compactStatsBottom(0f)
-            assertEquals(110f, pill, 0f)
+            val notch = compactStatsBottom(0f)
+            assertEquals(StreamMenuLayout.STATS_COMPACT_HEIGHT, notch, 0f)
             // The tallest card a page can have: its top edge is the popover's margin below the stage's top
             val cardTop = popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g)
-            assertTrue("$name at $textScale card top $cardTop", pill < cardTop)
-            assertTrue("$name at $textScale head top ${dockHeadTop(s.stageHeight, g)}", pill < dockHeadTop(s.stageHeight, g))
-            assertTrue("$name at $textScale stays", compactStatsClearOfMenu(top = true, safeTop = 0f, stageHeight = s.stageHeight, g = g))
+            assertTrue("$name at $textScale card top $cardTop", notch < cardTop)
+            assertTrue("$name at $textScale head top ${dockHeadTop(s.stageHeight, g)}", notch < dockHeadTop(s.stageHeight, g))
+            assertTrue("$name at $textScale stays", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g))
         }
     }
 
     @Test
-    fun atTheBottomEdgeItHidesWhereTheDockIs() {
-        for (textScale in scales) for ((name, s) in dockShapes(textScale) + compactShapes(textScale)) {
-            assertFalse("$name at $textScale", compactStatsClearOfMenu(top = false, safeTop = 0f, stageHeight = s.stageHeight, g = DockGeometry.forStage(s)))
-        }
+    fun aDeepCutoutAtTheTopPushesItIntoTheCardSoItHides() {
+        val g = DockGeometry.Standard
+        // The notch moves down with the safe inset; the card's margin (120) is from the stage's top
+        assertTrue(compactStatsClearOfMenu(safeTop = 55f, stageHeight = 1080f, g = g))
+        assertFalse(compactStatsClearOfMenu(safeTop = 56f, stageHeight = 1080f, g = g))
+        assertFalse(compactStatsClearOfMenu(safeTop = 90f, stageHeight = 1080f, g = g))
     }
 
     @Test
@@ -63,17 +65,8 @@ class CompactStatsMenuTest {
             assertEquals("$name shape", StageShape.COMPACT, s.shape)
             val g = DockGeometry.forStage(s)
             assertTrue("$name card top", popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g) <= compactStatsBottom(0f))
-            assertFalse("$name at $textScale", compactStatsClearOfMenu(top = true, safeTop = 0f, stageHeight = s.stageHeight, g = g))
+            assertFalse("$name at $textScale", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g))
         }
-    }
-
-    @Test
-    fun aDeepCutoutAtTheTopPushesItIntoTheCardSoItHides() {
-        val g = DockGeometry.Standard
-        // The pill moves down with the safe inset; the card's margin is from the stage's top
-        assertTrue(compactStatsClearOfMenu(top = true, safeTop = 9f, stageHeight = 1080f, g = g))
-        assertFalse(compactStatsClearOfMenu(top = true, safeTop = 10f, stageHeight = 1080f, g = g))
-        assertFalse(compactStatsClearOfMenu(top = true, safeTop = 40f, stageHeight = 1080f, g = g))
     }
 
     @Test

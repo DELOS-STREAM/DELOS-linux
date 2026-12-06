@@ -8,8 +8,8 @@ import org.junit.Test
 
 /**
  * What of the desktop's statistics stays over the open stream menu, where the menu's Screenshot button must keep clear of it
- * (StreamStatsPanel.android.kt menuBox, owner 2026-12-05): Full only in the top-left corner, Compact only at the top edge, nothing
- * while the overlay is off or has no numbers yet.
+ * (StreamStatsPanel.android.kt menuBox, owner 2026-12-05/06): Full only in the top-left corner, the Compact notch at the top edge in
+ * every corner setting, nothing while the overlay is off or has no numbers yet.
  */
 class StreamStatsPanelTest {
     private val plan = StagePlanner.plan(1280f, 720f)
@@ -29,9 +29,10 @@ class StreamStatsPanelTest {
     }
 
     @Test
-    fun compactStaysOverTheMenuOnlyAtTheTopEdge() {
-        assertEquals(statsMenuBox(true, StageInsets(), plan.stageWidth, 1f), panel(StatsPosition.TOP_RIGHT, compact = true).menuBox())
-        assertNull(panel(StatsPosition.BOTTOM_LEFT, compact = true).menuBox())
+    fun theCompactNotchStaysOverTheMenuInEveryCornerSetting() {
+        for (position in StatsPosition.entries) {
+            assertEquals(position.name, statsMenuBox(true, StageInsets(), plan.stageWidth, 1f), panel(position, compact = true).menuBox())
+        }
     }
 
     @Test

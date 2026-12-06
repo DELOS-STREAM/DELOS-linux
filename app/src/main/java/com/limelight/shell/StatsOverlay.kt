@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -74,7 +77,7 @@ private fun pageTag(section: Int): String = when (section) {
 
 /**
  * The statistics overlay as approved in `build/stats-proto` (#162): Full is the C panel (660 stage px, flat 62 % plate with an
- * accent wash, frame-time trace, grouped two-column readings), Compact the F capsule (sign, three pins, one cross-fading page of
+ * accent wash, frame-time trace, grouped two-column readings), Compact the F capsule (sign, four pins, one cross-fading page of
  * fixed slots spread over the remaining width, page marker). Every reading has a fixed JetBrains Mono slot.
  */
 @Composable
@@ -84,10 +87,12 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
     val safe = LocalStage.current.safe
     val margin = StreamMenuLayout.STATS_EDGE_INSET
     val vertical = StreamMenuLayout.STATS_EDGE_INSET
+    // The Compact notch hangs from the top edge whatever the corner setting; Full keeps its corner's edge inset
+    val atTop = compact || position.top
     val placement = if (windowGlass) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().absolutePadding(
         left = margin.px + safe.left.px, right = margin.px + safe.right.px,
-        top = if (position.top) vertical.px + safe.top.px else 0.px,
-        bottom = if (position.top) 0.px else vertical.px + safe.bottom.px,
+        top = if (compact) safe.top.px else if (atTop) vertical.px + safe.top.px else 0.px,
+        bottom = if (atTop) 0.px else vertical.px + safe.bottom.px,
     )
     val locale = Locale.forLanguageTag(androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
     // Jitter is the standard deviation of frame spacing: the symbol is JetBrains Mono's own, not a translated word
@@ -117,29 +122,41 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
 
     Box(placement, contentAlignment = if (compact) Alignment.Center else if (position.start) Alignment.CenterStart else Alignment.CenterEnd) {
         if (compact) {
-            val shape = RoundedCornerShape(50)
-            val wash = Brush.horizontalGradient(0f to colors.accent.copy(alpha = .1f), .42f to Color.Transparent)
-            // Appearing, the pill grows out of its centre on the popover spring, scaling and fading in, then its readings fade in; going,
-            // the reverse. In its own blurred window that window fades instead (CompactStatsGlass), so the blur never lies outside the pill.
+            val shape = CompactNotchShape
+            val wash = Brush.horizontalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), .42f to Color.Transparent)
+            // Appearing, the notch slides down out of the top edge on the popover spring (no overshoot past its place: it stays on the
+            // edge), then its readings slide in after it, fading; going, the reverse. In its own blurred window the window itself
+            // slides (CompactStatsGlass), so the blur never lies outside the notch.
             val plate = Modifier.graphicsLayer {
-                    val grown = presence.pill.value
-                    alpha = if (windowGlass) 1f else grown.coerceIn(0f, 1f)
-                    scaleX = Motion.POP_FROM_PILL + (1f - Motion.POP_FROM_PILL) * grown
-                    scaleY = Motion.POP_FROM_SCALE + (1f - Motion.POP_FROM_SCALE) * grown
+                    if (!windowGlass) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
                 }
                 .clip(shape).let { if (windowGlass) it else it.glass(colors.bg.copy(alpha = .72f)) }
-                .background(wash).border(1.px, colors.line, shape)
+                .background(wash).notchBorder(colors.line)
             CompactStrip(plate, s, values, names, colors, locale, pageEpoch) { presence.readings.value }
         } else {
             val shape = RoundedCornerShape(18.spx)
             val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) }
                 .width(StreamMenuLayout.STATS_FULL_WIDTH.spx).clip(shape).background(colors.bg.copy(alpha = .62f))
-                .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = .1f), 1f to Color.Transparent, endY = with(density) { 58.spx.toPx() }))
+                .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), 1f to Color.Transparent, endY = with(density) { 58.spx.toPx() }))
                 .border(1.spx, colors.line, shape).padding(horizontal = 16.spx, vertical = 12.spx)
             FullPanel(plate, s, base, names, { m, size -> Value(m, size) }, colors, locale, roll)
         }
     }
 }
+
+/** The Compact notch: square where it meets the top edge, fully round below (owner, 2026-12-06). */
+internal val CompactNotchShape = RoundedCornerShape(topStartPercent = 0, topEndPercent = 0, bottomEndPercent = 50, bottomStartPercent = 50)
+
+/** The notch's outline along its sides and bottom: none where it meets the top edge. */
+private fun Modifier.notchBorder(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val width = 1f.coerceAtLeast(density)
+    val outline = CompactNotchShape.createOutline(size, layoutDirection, this)
+    clipRect(top = width) { drawOutline(outline, color, style = Stroke(width)) }
+}
+
+/** The accent wash at the start of both overlays' plates: a hint of the theme's colour (owner, 2026-12-06: was .1, too strong). */
+private const val STATS_WASH_ALPHA = .05f
 
 @Composable
 private fun Kicker(text: String, size: Int, spacing: Float, color: Color, locale: Locale) {
@@ -266,7 +283,7 @@ private val Number.fpx: androidx.compose.ui.unit.TextUnit
 private const val STATS_PAGE_MS = 5000L
 
 /**
- * The F capsule at its fixed stage size: a 64 px pill, labels 16 px, readings 22 px and the three pinned readings 24 px; at most
+ * The F capsule at its fixed stage size: a 64 px pill, labels 16 px, readings 22 px and the four pinned readings 24 px; at most
  * [StreamMenuLayout.STATS_COMPACT_PAGE_SLOTS] readings per page, spread over the width between the pins and the page marker.
  */
 @Composable
@@ -325,7 +342,12 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
                 page = pageNow()
             }
         }
-        Row(Modifier.fillMaxWidth().graphicsLayer { alpha = readings().coerceIn(0f, 1f) },
+        val rise = with(density) { Motion.RISE.px.toPx() }
+        Row(Modifier.fillMaxWidth().graphicsLayer {
+                val shown = readings()
+                alpha = shown.coerceIn(0f, 1f)
+                translationY = -(1f - shown.coerceAtMost(1f)) * rise
+            },
             horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
                 Symbol(Symbols.OVERLAY, 24.fpx, colors.accent)

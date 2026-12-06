@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import com.limelight.shell.ui.LocalStage
-import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.px
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ClipMode
@@ -40,18 +39,18 @@ fun interface BackdropBlur {
 val LocalBackdropBlur = staticCompositionLocalOf<BackdropBlur?> { null }
 
 /**
- * The Compact capsule's backdrop blur on the desktop (Android: StatsCompactWindow.android.kt, the capsule's own window with a 20 px
- * background blur). The desktop draws the stream's video in the same window, under the overlays, so the capsule blurs what that
- * window has drawn under it: a Skia backdrop filter over the pill's rounded shape, behind [content]'s plate, or, where the video is
- * in a layer of its own, [LocalBackdropBlur] blurs it. It follows the pill as it grows and shrinks ([grown], StatsPresence's pill:
- * the same scale about its centre and the same fade as the plate in StatsOverlay), so the blur never lies outside the pill.
+ * The Compact notch's backdrop blur on the desktop (Android: StatsCompactWindow.android.kt, the notch's own window with a
+ * [StreamMenuLayout.STATS_COMPACT_BLUR] background blur). The desktop draws the stream's video in the same window, under the overlays,
+ * so the notch blurs what that window has drawn under it: a Skia backdrop filter over the notch's shape, behind [content]'s plate, or,
+ * where the video is in a layer of its own, [LocalBackdropBlur] blurs it. It slides with the notch down out of the top edge and
+ * back ([grown], StatsPresence's pill, as the plate in StatsOverlay), so the blur never lies outside it.
  */
 @Composable
-internal fun CompactStatsGlass(top: Boolean, grown: () -> Float, content: @Composable () -> Unit) {
+internal fun CompactStatsGlass(grown: () -> Float, content: @Composable () -> Unit) {
     val stage = LocalStage.current
     val inset = StreamMenuLayout.STATS_EDGE_INSET
     // Skia's Gaussian for a blur radius as Android's window blur and Compose's BlurEffect take it
-    val sigma = with(LocalDensity.current) { BLUR_RADIUS.px.toPx() } * 0.57735f + 0.5f
+    val sigma = with(LocalDensity.current) { StreamMenuLayout.STATS_COMPACT_BLUR.px.toPx() } * 0.57735f + 0.5f
     val filter = remember(sigma) { ImageFilter.makeBlur(sigma, sigma, FilterTileMode.CLAMP) }
     val paint = remember { Paint() }
     val backdrop = LocalBackdropBlur.current
@@ -60,42 +59,36 @@ internal fun CompactStatsGlass(top: Boolean, grown: () -> Float, content: @Compo
     DisposableEffect(paint) { onDispose { paint.close() } }
     DisposableEffect(backdrop) { onDispose { backdrop?.report(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f) } }
     Box {
-        // The pill's place in StatsOverlay: the parent's width less the edge insets, the capsule's height
+        // The notch's place in StatsOverlay: the parent's width less the side insets, hanging from the safe top
         Box(Modifier.matchParentSize().absolutePadding(
-            left = (inset + stage.safe.left).px, right = (inset + stage.safe.right).px,
-            top = if (top) (inset + stage.safe.top).px else 0.px, bottom = if (top) 0.px else (inset + stage.safe.bottom).px,
+            left = (inset + stage.safe.left).px, right = (inset + stage.safe.right).px, top = stage.safe.top.px,
         ).onGloballyPositioned { place.value = it.positionInRoot() }.drawBehind {
             val presence = grown()
-            val alpha = presence.coerceIn(0f, 1f)
-            val width = size.width * (Motion.POP_FROM_PILL + (1f - Motion.POP_FROM_PILL) * presence)
-            val height = size.height * (Motion.POP_FROM_SCALE + (1f - Motion.POP_FROM_SCALE) * presence)
-            if (alpha <= 0f || width <= 0f || height <= 0f) {
+            if (presence <= 0f || size.width <= 0f || size.height <= 0f) {
                 backdrop?.report(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
                 return@drawBehind
             }
-            val left = (size.width - width) / 2f
-            val top = (size.height - height) / 2f
-            // RoundedCornerShape(50) scaled like the plate: half the unscaled height, stretched by each axis' scale
-            val radius = size.height / 2f
-            val rx = radius * width / size.width
-            val ry = radius * height / size.height
+            // Slid up by what has not come in yet (StatsOverlay's plate: no overshoot past its place)
+            val shift = -(1f - presence.coerceAtMost(1f)) * size.height
+            val width = size.width
+            val height = size.height
+            // CompactNotchShape: bottom corners half the height. The rounded rectangle reaches [radius] above the notch, off the
+            // window, so only its two bottom corners are round
+            val radius = height / 2f
             if (backdrop != null) {
                 val at = place.value
-                backdrop.report(at.x + left, at.y + top, width, height, rx, ry, sigma, alpha)
+                backdrop.report(at.x, at.y + shift - radius, width, height + radius, radius, radius, sigma, 1f)
                 return@drawBehind
             }
             drawIntoCanvas {
                 val canvas = it.nativeCanvas
                 val saved = canvas.save()
-                canvas.clipRRect(RRect.makeXYWH(left, top, width, height, rx, ry), ClipMode.INTERSECT, true)
-                paint.alpha = (alpha * 255f).toInt()
-                canvas.saveLayer(Canvas.SaveLayerRec(Rect.makeXYWH(left, top, width, height), paint, filter))
+                canvas.clipRRect(RRect.makeXYWH(0f, shift - radius, width, height + radius, radius, radius), ClipMode.INTERSECT, true)
+                paint.alpha = 255
+                canvas.saveLayer(Canvas.SaveLayerRec(Rect.makeXYWH(0f, shift, width, height), paint, filter))
                 canvas.restoreToCount(saved)
             }
         })
         content()
     }
 }
-
-/** The capsule's blur radius in stage pixels (StatsCompactWindow.android.kt: `20.px`). */
-private const val BLUR_RADIUS = 20f

@@ -116,9 +116,12 @@ class StreamStatsPanel internal constructor(
     private fun stageFor(safe: StageInsets) =
         StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, safe)
 
-    /** Compact at the top edge stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
+    /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(safe: StageInsets): Boolean =
-        compactStatsClearOfMenu(position.top, safe.top, plan.stageHeight, DockGeometry.forStage(stageFor(safe)))
+        compactStatsClearOfMenu(safe.top, plan.stageHeight, DockGeometry.forStage(stageFor(safe)))
+
+    /** Whether the panel lies at the top edge: the Compact notch always does, Full by its corner. */
+    private val atTop: Boolean get() = position.top || content.compactState.value
 
     /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
     private fun staysInMenu(safe: StageInsets): Boolean = if (content.compactState.value) compactStaysInMenu(safe) else fullStaysInMenu
@@ -142,7 +145,7 @@ class StreamStatsPanel internal constructor(
     fun menuOpening(root: ViewGroup, index: Int) {
         val step = ++menuStep
         menuOpen.value = true
-        if (!position.top) {
+        if (!atTop) {
             roll(false)
             return
         }
@@ -241,7 +244,7 @@ class StreamStatsPanel internal constructor(
 
     private fun applyGravity() {
         (container.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
-            it.gravity = if (position.top) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
+            it.gravity = if (atTop) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
             container.layoutParams = it
         }
     }
@@ -277,7 +280,7 @@ class StreamStatsPanel internal constructor(
                 // Compact as its plain plate: the menu's window has blurred everything under it already
                 inMenu -> if (staysInMenu) Content()
                 streamHidden.value -> Unit
-                compact && content.stats.value != null -> CompactStatsGlass(position.top, { content.presence.pill.value },
+                compact && content.stats.value != null -> CompactStatsGlass({ content.presence.pill.value },
                     fallback = { Content() }) { content.Content(windowGlass = true) }
                 else -> Content()
             }
