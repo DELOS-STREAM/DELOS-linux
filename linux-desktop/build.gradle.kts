@@ -272,7 +272,7 @@ compose.desktop {
             packageName = "delos-linux-preview"
             packageVersion = appVersion
             description = "DELOS native Linux port — development preview"
-            vendor = "DELOS contributors"
+            vendor = "DELOS team"
             licenseFile.set(project.file("../LICENSE"))
             // jdk.unsupported: Gson builds the stored profiles without constructors; java.logging: LimeLog
             modules("java.desktop", "java.xml", "java.logging", "jdk.unsupported")
