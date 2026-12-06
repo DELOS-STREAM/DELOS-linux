@@ -226,7 +226,9 @@ private fun psRows(
             val spec = PsSettingsLogic.help[pcSpec.key]?.let { pcSpec.copy(description = res.getString(it)) } ?: pcSpec
             val current = values[spec.key] ?: spec.default
             val writer = if (spec.key == "controller_rumble_intensity") controllerSettings else stream
-            val device = if (spec.kind == SettingKind.CHOICE) caps?.choices(res, spec, values) ?: spec.choices else spec.choices
+            // A console streams its own 16:9 sizes whatever this screen's shape: the resolution row does not take the device's sizes
+            // (on a 16:10 Steam Deck they hold no 1920 x 1080, which then showed as unavailable)
+            val device = if (spec.kind == SettingKind.CHOICE && spec.key != "list_resolution") caps?.choices(res, spec, values) ?: spec.choices else spec.choices
             val choices = PsSettingsLogic.allowed[spec.key]?.let { allowed -> device.filter { it.value in allowed } } ?: device
             val bitrate = spec.key == BITRATE_KEY
             val value = when (spec.kind) {
