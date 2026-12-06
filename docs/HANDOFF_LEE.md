@@ -1,8 +1,14 @@
 # DELOS for Linux: maintainer handoff (read this first)
 
-Updated 2026-12-05. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
+Updated 2026-12-06. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
 whole file before touching code, then [AGENTS.md](../AGENTS.md). The GitHub issues are the live state. This file explains
 the system, the rules and how to work. Tracking issue: [#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4).
+
+**Status: not ready for release yet, but close.** The interface, the stream engine, HDR, Game Mode and the Steam Deck
+controls work on the owner's Steam Deck OLED. What still stands before a first release: the open items of section 7
+(above all the HDR exit portal specks [#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12), the owner's desktop
+(KDE) check of the HDR window fixes, packaging [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) and Steam setup
+[#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)). No release, version or tag without the owner's word.
 
 ## 0. Ten rules that matter most
 
@@ -13,7 +19,7 @@ the system, the rules and how to work. Tracking issue: [#4](https://github.com/D
 2. **`app/` and `shell-desktop/` must equal Android `main`.** Change them only through a DELOS-android pull request,
    then merge Android `main` here (`git merge android/main`; `git diff android/main -- app shell-desktop` must be empty).
 3. **Linux-only work** (the engine, windows, HDR presenter, packaging) lives in `linux-desktop/`, on a branch, with tests,
-   in a pull request into `linux-native`.
+   in a pull request into `main`.
 4. **The player must never notice the platform plumbing.** A second window, layer or path (HDR, PyroWave) must look,
    move and perform exactly like the normal one. No flashes, no second entrance, no dimmer menu.
 5. **One stream to the PC at a time.** Two agents streaming to the same PC break each other's results. Agree who has the
@@ -72,6 +78,12 @@ preview line with its own UI and the worker. They are history; where they disagr
   shell-desktop's `LocalBackdropBlur` reports the pill's rounded rectangle, blur and opacity (`DelosHdrEffect.pill*`).
 - **PlayStation** frames never use `LiGetHdrMetadata` (that is the PC host's metadata).
 - **Docs:** `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, the HDR section.
+- **Game Mode input.** Steam hides the Deck's own pad from SDL (`SDL_GAMECONTROLLER_IGNORE_DEVICES`); DELOS takes it off
+  the list and skips Steam Input's virtual copy, which has no back buttons (`sdl_controller.cpp`). gamescope's own focus
+  (`GAMESCOPE_FOCUSED_APP`, `GamescopeFocus.kt`) decides whether DELOS takes the pads (not while Steam's menus are open)
+  and keeps touches as touches (`STEAM_TOUCH_CLICK_MODE` Passthrough while DELOS has the focus, the old mode given back).
+  Never run `gamescopectl <convar>` without a value to read it: on this gamescope a bool convar without a value is set
+  to false (it turned HDR output off once).
 
 ## 3. Repository layout and branches
 
@@ -84,12 +96,11 @@ preview line with its own UI and the worker. They are history; where they disagr
 
 | Branch | Use |
 |---|---|
-| `linux-native` | The development line. Base new work on it; pull requests go into it. |
-| `linux/real-shell` | Kept equal to `linux-native` (fast-forwarded together). |
-| `main` | Mirror of Android `main`. Never push to it. |
+| `main` | The development line and the default branch (since 2026-12-06). Base new work on it; pull requests go into it. |
+| `linux-native`, `linux/real-shell` | The former development line, merged into `main`; kept until the owner removes them. Do not push to them. |
 | `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 8). |
 
-Remote `android` = DELOS-android. Branch names follow [Conventional Branch](https://conventionalbranch.org)
+Remote `android` = DELOS-android; its `main` is merged in regularly (`git merge android/main`). Branch names follow [Conventional Branch](https://conventionalbranch.org)
 (`feature/…`, `bugfix/…`). Commits: Conventional Commits, a body explaining why, `Refs: DELOS-STREAM/DELOS-linux#N`.
 
 ## 4. Build and test
@@ -120,7 +131,8 @@ bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-p
 
 ### On the Steam Deck
 
-SteamOS has a read-only root, so builds run in the distrobox container `delos-steamos`. Over SSH, start them as a user
+SteamOS has a read-only root, so builds run in the distrobox container `delos-steamos` (never another container: a CMake
+cache made in a different container breaks `build/native-build`; delete it then). Over SSH, start them as a user
 unit so the window smoke test gets the desktop:
 
 ```sh
@@ -178,7 +190,8 @@ against Moonlight Qt (2026-12-04) are in [#6](https://github.com/DELOS-STREAM/DE
 
 | Issue | What |
 |---|---|
-| [#7](https://github.com/DELOS-STREAM/DELOS-linux/issues/7) | HDR: owner tests in Game Mode (PC and PS5) and on an HDR TV through the dock; PyroWave HDR. |
+| [#7](https://github.com/DELOS-STREAM/DELOS-linux/issues/7) | HDR: the owner's desktop (KDE) check of the HDR window fixes; PS5 in Game Mode; an HDR TV through the dock; PyroWave HDR. Game Mode verified 2026-12-06: Steam Deck back buttons, touch, audio, statistics trace, focus after a stream, Steam's menus. |
+| [#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12) | HDR exit portal: specks in the rings' glow (HDR window only); what is ruled out is in the issue. |
 | [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) | Parity gaps from the 2026-12-05 item-by-item audit: backlight brightness, zoom and touch sensitivity, PS session parking, settings that do nothing on Linux (implement or hide), metered bitrate, Warp pacing, VRR, diagnostics share. |
 | [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11) | Add DELOS to Steam from the installer and settings, with cover, wide, hero and logo (`Delos-wt/steam-art`, final F2 set). |
 | [#9](https://github.com/DELOS-STREAM/DELOS-linux/issues/9) | Screenshots: implemented; needs one verified save on the Deck. |
@@ -209,5 +222,5 @@ Every carried item credits Lee in its commit and changelog line (`(by [@waspsoto
 1. Android first: design, owner decision, build and merge on DELOS-android.
 2. Each Android change that matters elsewhere gets a port issue per platform; Linux port issues go to Lee.
 3. Shared code changes only through DELOS-android; raise Linux needs there (a missing hook, a blocking Android import).
-4. Linux-only work: branch, tests, pull request into `linux-native`.
+4. Linux-only work: branch, tests, pull request into `main`.
 5. Linux improvements that belong on every platform are listed on DELOS-android#176 and ported back.

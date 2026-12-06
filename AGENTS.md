@@ -62,7 +62,7 @@ Rule documents (all arrive with merges of Android `main`; the copy on DELOS-andr
   A/B tools.
 - Report only what you ran. Untested hardware stays "not verified", never a pass.
 - Stream performance claims need an A/B against Moonlight Qt with the method in
-  [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md#4-ab-method-and-results).
+  [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md#5-ab-method).
 
 ## Commits and branches
 
@@ -72,8 +72,8 @@ Rule documents (all arrive with merges of Android `main`; the copy on DELOS-andr
 - The agent is the commit author (e.g. `Codex <noreply@openai.com>`), the maintainer is the committer.
 - `[skip ci]` is the last line of every commit unless CI is wanted for that commit.
 - Branch names follow [Conventional Branch](https://conventionalbranch.org): `feature/`, `bugfix/`, `chore/`, ...
-- **Never push to `main` or `linux-native` directly.** Work on a branch and open a pull request
-  into `linux-native`. Never force-push a shared branch or rewrite published history.
+- **Never push to `main` directly.** Work on a branch and open a pull request into `main` (the default branch since
+  2026-12-06; `linux-native` is the merged former line). Never force-push a shared branch or rewrite published history.
 - A carried contribution keeps its author's credit: in the commit body and in the changelog line
   `(by [@name](https://github.com/name), [#N](pull-request-url))`.
 

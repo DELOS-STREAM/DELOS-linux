@@ -10,7 +10,7 @@
 [![License: GPL v3](https://img.shields.io/github/license/DELOS-STREAM/DELOS-linux?color=fbbd44&labelColor=151b2b)](LICENSE)
 [![Steam Deck](https://img.shields.io/badge/Steam%20Deck-SteamOS-4fd2ee?logo=steam&logoColor=white&labelColor=151b2b)](docs/HANDOFF_LEE.md#4-build-and-test)
 [![Open issues](https://img.shields.io/github/issues/DELOS-STREAM/DELOS-linux?color=e8639a&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/issues)
-[![Last commit](https://img.shields.io/github/last-commit/DELOS-STREAM/DELOS-linux/linux-native?color=4fd2ee&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/commits/linux-native)
+[![Last commit](https://img.shields.io/github/last-commit/DELOS-STREAM/DELOS-linux/main?color=4fd2ee&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/commits/main)
 
 [![Discord](https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white&labelColor=151b2b)](https://discord.gg/XabhKyw4w6)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=kofi&logoColor=white&labelColor=151b2b)](https://ko-fi.com/meiton)
@@ -72,7 +72,7 @@ Requirements: JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg develop
 and for HDR libplacebo with the Vulkan headers and loader.
 
 ```sh
-git clone -b linux-native https://github.com/DELOS-STREAM/DELOS-linux.git
+git clone https://github.com/DELOS-STREAM/DELOS-linux.git
 cd DELOS-linux/linux-desktop
 ./gradlew test createDistributable --console=plain --no-daemon --max-workers=2
 bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-preview

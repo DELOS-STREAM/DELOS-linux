@@ -59,8 +59,8 @@ preview revision and ensure shipped binaries correspond to that source.
    PROJECT_STATE, HANDOVER and relevant specs, linking instead of duplicating.
 2. Verify `linux` fetch/push URLs equal
    `https://github.com/DELOS-STREAM/DELOS-linux.git`; fetch that remote and compare
-   its `linux-native` tip. Preserve concurrent work; reconcile deliberately if
-   it advanced. Commit locally and push `linux-native` only, without force.
+   its `main` tip. Preserve concurrent work; reconcile deliberately if
+   it advanced. Commit locally and push `main` only, without force.
 3. For a completed preview, create a **new** tag on that exact committed SHA and
    publish a GitHub **pre-release** to the official Linux repository. The tag is
    the only additional release ref; never push other branches or Android origin.

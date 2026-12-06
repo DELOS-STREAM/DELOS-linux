@@ -1,6 +1,6 @@
 # Linux preview and release checklist
 
-1. Work on `linux-native`; read repository instructions and relevant GUI/settings/
+1. Work on a branch from `main`; read repository instructions and relevant GUI/settings/
    streaming specifications. Record the last verified milestone and dirty files.
 2. **Before implementing fixes or compiling**, verify the official Android remote,
    fetch commits/tags, identify the latest stable release and release SHA, review
@@ -32,7 +32,7 @@
    screenshots, artifacts, unrelated files. The maintainer's standing instruction
    requires each completed preview to be published automatically as a pre-release
    on `linux` (`https://github.com/DELOS-STREAM/DELOS-linux.git`). Push only
-   `linux-native`, then create a new preview tag on that exact commit. Include
+   `main`, then create a new preview tag on that exact commit. Include
    portable/Arch packages, DELOS source with pinned recursive submodule sources,
    relative-name checksums and release notes. Never
    push to Android `origin`, force-push or overwrite an existing release/asset.
