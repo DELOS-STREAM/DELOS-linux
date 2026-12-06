@@ -56,6 +56,12 @@ fun playStationColors(): DelosColors = DelosColors(
     scrim = hsl(222f, 80f, 3f, .62f),
 )
 
+/**
+ * The statistics overlays' colours in a PlayStation stream: the PlayStation theme on a calmer plate, the same deep background
+ * with a quarter of the navy's saturation (owner, 2026-12-06: the navy plate read too blue over the game).
+ */
+fun playStationStatsColors(): DelosColors = playStationColors().copy(bg = hsl(220f, 25f, 7f))
+
 /** A paired console as the shell lists it. */
 data class PsConsole(val id: String, val name: String, val address: String, val console: PsRegisteredConsole)
 

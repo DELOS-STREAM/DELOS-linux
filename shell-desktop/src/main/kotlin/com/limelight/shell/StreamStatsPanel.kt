@@ -189,7 +189,7 @@ class StreamStatsPanel internal constructor(
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
-            val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationColors()
+            val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationStatsColors()
                 else delosColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
             val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
                 compact, colors, enabled, appearance, arrivedAtStart = false)
