@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.input
+
+import com.limelight.diag.DiagLog
+import com.sun.jna.Library
+import com.sun.jna.Memory
+import com.sun.jna.Native
+import com.sun.jna.NativeLong
+import com.sun.jna.Pointer
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.ptr.NativeLongByReference
+import com.sun.jna.ptr.PointerByReference
+import java.io.File
+
+/**
+ * Which value each gamescope root's STEAM_TOUCH_CLICK_MODE gets while DELOS is or is not the focused app ([step]). gamescope keeps one
+ * touch mode for the whole compositor, the newest write of the property on any of its Xwayland roots (a root without it reads as 0,
+ * Hover, so such a root is never written); Steam writes its own mode (1, a touch is a left click) on its root whenever the focus
+ * changes, and only Passthrough ([PASSTHROUGH]) gives an app real touches. While DELOS has the focus every root holding another mode
+ * gets Passthrough, and the mode it held is remembered; once DELOS loses the focus or ends, each root it set gets that mode back,
+ * unless Steam wrote another one in between (that one stays).
+ */
+internal class TouchModeClaim(roots: Int) {
+    private val set = BooleanArray(roots)
+    private val previous = IntArray(roots)
+
+    /** The writes for the roots' current modes ([ABSENT] where a root has none): per root the mode to write or [KEEP]. */
+    fun step(focused: Boolean, current: IntArray): IntArray = IntArray(current.size) { i ->
+        if (focused) {
+            if (current[i] == PASSTHROUGH || current[i] == ABSENT) KEEP
+            else {
+                previous[i] = current[i]
+                set[i] = true
+                PASSTHROUGH
+            }
+        } else if (set[i]) {
+            set[i] = false
+            if (current[i] == PASSTHROUGH) previous[i] else KEEP
+        } else KEEP
+    }
+
+    companion object {
+        /** gamescope's TouchClickMode Passthrough: touches reach the focused app as touches. */
+        const val PASSTHROUGH = 4
+        const val ABSENT = -1
+        const val KEEP = -2
+    }
+}
+
+/**
+ * Real touches for DELOS in gamescope (Steam Deck Game Mode, [TouchModeClaim]): without them a finger is a mouse there and no swipe or
+ * multi-finger gesture works. A thread reads every local X root (the sockets in /tmp/.X11-unix) every [POLL_MS] and writes the
+ * mode; DELOS is focused while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId). [close] gives the modes back.
+ */
+internal class GamescopeTouchMode private constructor(
+    private val x: Xlib,
+    private val displays: List<Pointer>,
+    private val appId: Long,
+) : AutoCloseable {
+    private val claim = TouchModeClaim(displays.size)
+    private val roots = displays.map(x::XDefaultRootWindow)
+    private val modeAtoms = displays.map { x.XInternAtom(it, "STEAM_TOUCH_CLICK_MODE", false) }
+    private val focusAtoms = displays.map { x.XInternAtom(it, "GAMESCOPE_FOCUSED_APP", false) }
+    private val current = IntArray(displays.size)
+    private val value = Memory(Native.LONG_SIZE.toLong())
+    @Volatile private var running = true
+    private var focused = false
+    private val thread = Thread(::run, "DELOS gamescope touch").apply { isDaemon = true }
+
+    private fun run() {
+        try {
+            while (running) {
+                update(focused())
+                Thread.sleep(POLL_MS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (failure: Throwable) {
+            DiagLog.w(TAG, "Touch mode in gamescope stopped: ${failure.message}") // l10n-ignore
+        } finally {
+            synchronized(this) {
+                runCatching { update(false) }
+                for (display in displays) x.XCloseDisplay(display)
+            }
+        }
+    }
+
+    @Synchronized
+    private fun update(nowFocused: Boolean) {
+        if (nowFocused != focused) DiagLog.i(TAG, if (nowFocused) "DELOS has gamescope's focus: touches as touch" else "DELOS lost gamescope's focus: touch mode given back") // l10n-ignore
+        focused = nowFocused
+        for (i in displays.indices) current[i] = read(i, modeAtoms[i])?.toInt() ?: TouchModeClaim.ABSENT
+        val writes = claim.step(nowFocused, current)
+        for (i in displays.indices) {
+            val write = writes[i]
+            if (write == TouchModeClaim.KEEP) continue
+            value.setNativeLong(0, NativeLong(write.toLong()))
+            x.XChangeProperty(displays[i], roots[i], modeAtoms[i], XA_CARDINAL, 32, PROP_MODE_REPLACE, value, 1)
+            x.XFlush(displays[i])
+        }
+    }
+
+    private fun focused(): Boolean = displays.indices.any { read(it, focusAtoms[it]) == appId }
+
+    /** The first CARDINAL of [atom] on root [i], unsigned; null when the root has none. */
+    private fun read(i: Int, atom: NativeLong): Long? {
+        val type = NativeLongByReference()
+        val format = IntByReference()
+        val items = NativeLongByReference()
+        val after = NativeLongByReference()
+        val data = PointerByReference()
+        if (x.XGetWindowProperty(displays[i], roots[i], atom, NativeLong(0), NativeLong(1), false, XA_CARDINAL, type, format, items,
+                after, data) != 0) return null
+        val pointer = data.value ?: return null
+        try {
+            if (format.value != 32 || items.value.toLong() < 1) return null
+            return pointer.getNativeLong(0).toLong() and 0xFFFF_FFFFL
+        } finally {
+            x.XFree(pointer)
+        }
+    }
+
+    override fun close() {
+        running = false
+        thread.interrupt()
+        thread.join(STOP_MS)
+    }
+
+    @Suppress("FunctionName")
+    internal interface Xlib : Library {
+        fun XOpenDisplay(name: String?): Pointer?
+        fun XCloseDisplay(display: Pointer): Int
+        fun XDefaultRootWindow(display: Pointer): NativeLong
+        fun XInternAtom(display: Pointer, name: String, onlyIfExists: Boolean): NativeLong
+        fun XGetWindowProperty(display: Pointer, window: NativeLong, property: NativeLong, offset: NativeLong, length: NativeLong,
+            delete: Boolean, type: NativeLong, actualType: NativeLongByReference, actualFormat: IntByReference,
+            items: NativeLongByReference, bytesAfter: NativeLongByReference, data: PointerByReference): Int
+        fun XChangeProperty(display: Pointer, window: NativeLong, property: NativeLong, type: NativeLong, format: Int, mode: Int,
+            data: Pointer, count: Int): Int
+        fun XFree(data: Pointer): Int
+        fun XFlush(display: Pointer): Int
+    }
+
+    companion object {
+        private const val TAG = "Input"
+        private const val POLL_MS = 250L
+        private const val STOP_MS = 1000L
+        private val XA_CARDINAL = NativeLong(6)
+        private const val PROP_MODE_REPLACE = 0
+
+        /** Starts in a gamescope session that Steam launched DELOS in (SteamAppId); null elsewhere or without an X root. */
+        fun start(gamescope: Boolean, steamAppId: String?): GamescopeTouchMode? {
+            if (!gamescope) return null
+            val appId = steamAppId?.toLongOrNull()?.takeIf { it > 0 } ?: return unavailable("no SteamAppId")
+            return runCatching {
+                val x = Native.load("X11", Xlib::class.java)
+                val names = File("/tmp/.X11-unix").list().orEmpty().mapNotNull { Regex("X(\\d+)").matchEntire(it)?.groupValues?.get(1) }
+                val displays = names.sorted().mapNotNull { x.XOpenDisplay(":$it") }
+                if (displays.isEmpty()) return unavailable("no X root")
+                DiagLog.i(TAG, "Touch mode in gamescope: ${displays.size} X roots") // l10n-ignore
+                GamescopeTouchMode(x, displays, appId).also { it.thread.start() }
+            }.onFailure { DiagLog.w(TAG, "Touch mode in gamescope unavailable: ${it.message}") }.getOrNull() // l10n-ignore
+        }
+
+        private fun unavailable(reason: String): GamescopeTouchMode? {
+            DiagLog.w(TAG, "Touch mode in gamescope unavailable: $reason") // l10n-ignore
+            return null
+        }
+    }
+}

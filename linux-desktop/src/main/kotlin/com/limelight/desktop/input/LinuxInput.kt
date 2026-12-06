@@ -41,6 +41,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     @Volatile private var running = true
     private var padThread: Thread? = null
     private var touches: X11TouchScreen? = null
+    /** gamescope's touch mode set to Passthrough while DELOS has its focus, so a finger stays a finger there. */
+    private var gamescopeTouch: GamescopeTouchMode? = null
     private var composeTouch: ComposeTouch? = null
     private val sequences = TouchSequences()
     private val touchClock = TouchClock()
@@ -114,6 +116,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 window.addWindowListener(windowOpened)
                 shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
                 watchWindow()
+                gamescopeTouch = GamescopeTouchMode.start(inGamescope, System.getenv("SteamAppId"))
             }
         }
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
@@ -125,6 +128,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
         touches?.close()
+        gamescopeTouch?.close()
         shadowQueue?.remove()
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
