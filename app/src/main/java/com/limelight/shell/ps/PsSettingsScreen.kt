@@ -63,13 +63,13 @@ private class PsRow(
 )
 
 /**
- * The PlayStation settings (issue #25): every setting of a PlayStation stream, apart from the PC settings, in their own file
- * ([PsPrefs.FILE]). The layout is the settings screen's: the title, the L1 / R1 tab row, the list with the gliding plate and the
+ * The PlayStation settings (issue #25) of a PS5 ([ps5]) or a PS4 (#180): every setting of a PlayStation stream, apart from the PC
+ * settings, in the model's own file ([PsPrefs.FILE], [PsPrefs.FILE_PS4]); a PS4's do not show what it cannot stream ([PsPrefs.PS5_ONLY]). The layout is the settings screen's: the title, the L1 / R1 tab row, the list with the gliding plate and the
  * description panel (a dock on a compact stage; the companion window shows it on a dual-screen device). Every change is saved at once.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
+fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolean) {
     val shell = LocalShell.current
     val context = LocalContext.current
     val res = textResources()
@@ -77,8 +77,8 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
     profiles.catalog.refresh(res)
     val feedback = LocalFeedback.current
     val activity = LocalActivity.current
-    val prefs = remember { PsPrefs.prefs(context) }
-    val stream = remember { StreamSettingsStore(profiles.catalog) { prefs } }
+    val prefs = remember(ps5) { PsPrefs.prefs(context, ps5) }
+    val stream = remember(prefs) { StreamSettingsStore(profiles.catalog) { prefs } }
     val controllerSettings = remember { StreamSettingsStore(profiles.catalog) { ProfileStore.currentSettings(context) } }
     DisposableEffect(controllerSettings) { onDispose { controllerSettings.close() } }
     val controllerValues by controllerSettings.values.collectAsStateWithLifecycle()
@@ -93,7 +93,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
     // A device that hides every row of a tab (Ambient mode on DELOS for Linux) does not show the tab
     val shownTabs = remember(caps) { PsSettingsTab.visible(caps?.hidden.orEmpty()) }
     val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
-    val rows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs)
+    val rows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
     val focused = rows.firstOrNull { it.key == focusedKey }
     val transfer = rememberFocusTransfer()
@@ -193,7 +193,8 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance) {
                 }
             }
         } else {
-            BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
+            // "Settings", as on PC (#179): the status bar's badge says which ones
+            BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
                 modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.TITLE_Y.px))
             TabRow(SettingsLayout.TABS_Y, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X) { tabs() }
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.LIST_TOP.px, bottom = bottom.px),
@@ -211,6 +212,7 @@ private fun psRows(
     tab: PsSettingsTab, catalog: SettingsCatalog, stream: StreamSettingsStore, controllerSettings: StreamSettingsStore,
     values: Map<String, *>, caps: SettingsCapabilities?,
     prefs: SharedPreferences,
+    ps5: Boolean,
 ): List<PsRow> {
     val res = textResources()
     val auto = values[PsPrefs.AUTO_BITRATE] as? Boolean ?: true
@@ -218,7 +220,7 @@ private fun psRows(
     val maxBitrate = PsSettingsLogic.maxBitrate(unlocked)
     val height = (values["list_resolution"] as? String)?.substringAfter('x')?.toIntOrNull() ?: 1080
     val classic = tab.classic.mapNotNull { key -> catalog.all.firstOrNull { it.key == key } }
-        .filter { it.key !in (caps?.hidden ?: emptySet()) }
+        .filter { it.key !in (caps?.hidden ?: emptySet()) && (ps5 || it.key !in PsPrefs.PS5_ONLY) }
         .flatMap { pcSpec ->
             // The catalog's help speaks of the PC; the console's own wording replaces it where it matters
             val spec = PsSettingsLogic.help[pcSpec.key]?.let { pcSpec.copy(description = res.getString(it)) } ?: pcSpec

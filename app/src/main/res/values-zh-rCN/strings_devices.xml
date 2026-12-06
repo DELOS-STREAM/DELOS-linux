@@ -13,6 +13,8 @@
     <string name="devices_status_with_default">%1$s · %2$s</string>
     <string name="devices_pair_new">配对新 PC</string>
     <string name="devices_pair_new_meta">Vibepollo、Apollo 或 Sunshine</string>
+    <string name="devices_pc_settings">PC 设置</string>
+    <string name="devices_start_notice">DELOS 是一款免费开源的应用，用于从你的 PC 串流游戏，基于 Moonlight 打造。\n感谢你使用 DELOS 畅玩！</string>
     <string name="devices_title">设备</string>
     <string name="devices_note">已与 Delos 配对的 PC。在此设置的名称仅保存在本设备上。</string>
 

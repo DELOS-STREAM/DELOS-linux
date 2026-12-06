@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">Vincula tu PlayStation para jugar en ella desde aquí.</string>
     <string name="ps_pair_new">Añadir consola</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">Vinculada · PS5</string>
+    <string name="ps_console_meta">Vinculada · %1$s</string>
     <string name="ps_rename_title">Cambiar nombre de la consola</string>
     <string name="ps_rename_note">El nuevo nombre solo se usa en DELOS en este dispositivo. Déjalo vacío para usar el nombre propio de la consola (%1$s).</string>
     <string name="ps_console_remove">Quitar esta consola</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">Volver al inicio</string>
     <string name="ps_clear">Borrar</string>
     <string name="ps_settings_title">Ajustes de PlayStation</string>
+    <string name="ps_model_note">¿Qué consola?</string>
+    <string name="ps_settings_model">Ajustes de %1$s</string>
+    <string name="ps_model_ps5_meta">HEVC y HDR</string>
+    <string name="ps_model_ps4_meta">H.264, sin HDR</string>
     <string name="ps_settings_purpose">Cómo se ve, suena y se conecta cada transmisión de PlayStation.</string>
     <string name="ps_settings_note">Estos ajustes se aplican a cada transmisión de PlayStation. Los ajustes de tus PC no cambian.</string>
     <string name="ps_settings_tab_picture">Imagen</string>

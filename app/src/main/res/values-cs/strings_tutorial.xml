@@ -49,7 +49,7 @@
     <string name="tutorial_options_body">Pravé tlačítko menu otevře možnosti vybrané hry: ukončení běžící hry, změnu obrázků, vlastní nastavení nebo skrytí.</string>
     <string name="tutorial_options_try">Stiskni pravé tlačítko menu</string>
     <string name="tutorial_side_title">Postranní menu</string>
-    <string name="tutorial_side_body">Levé tlačítko menu otevře postranní menu: vzhled aplikace DELOS, zvuky a všechna nastavení.</string>
+    <string name="tutorial_side_body">Levé tlačítko menu otevře postranní menu: vzhled aplikace DELOS a zvuky.</string>
     <string name="tutorial_side_try">Stiskni levé tlačítko menu</string>
     <string name="tutorial_switch_title">PC a PlayStation</string>
     <string name="tutorial_switch_body">Na úvodní obrazovce přepínáš pomocí L1 a R1 mezi svými PC a PlayStation.</string>
@@ -85,7 +85,7 @@
     <string name="tutorial_pull_try">Vytáhni hru nahoru</string>
     <string name="tutorial_hold_touch_body">Podržením prstu na hře otevřeš její možnosti: ukončení běžící hry, změnu obrázků, vlastní nastavení nebo skrytí.</string>
     <string name="tutorial_hold_touch_try">Podrž prst na hře</string>
-    <string name="tutorial_edge_body">Přejetím od levého okraje obrazovky otevřeš postranní menu: vzhled aplikace DELOS, zvuky a všechna nastavení.</string>
+    <string name="tutorial_edge_body">Přejetím od levého okraje obrazovky otevřeš postranní menu: vzhled aplikace DELOS a zvuky.</string>
     <string name="tutorial_edge_try">Přejeď od levého okraje</string>
     <string name="tutorial_nav_title">Horní lišta</string>
     <string name="tutorial_nav_body">Tlačítka nahoře otevřou nastavení, profil a tvoje PC.</string>

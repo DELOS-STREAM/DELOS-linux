@@ -78,8 +78,11 @@ sealed interface Screen {
     /** Pairing a PlayStation, one step per screen (prototype F; issue #25). */
     data class PairPs(val step: com.limelight.shell.ps.PsPairStep, override val back: Screen?) : Screen
 
-    /** The PlayStation stream settings, separate from the PC settings (the button under the consoles on the start screen). */
-    data object PsSettings : Screen {
+    /**
+     * The PlayStation stream settings of a PS5 ([ps5]) or a PS4, separate from the PC settings (#180): the button under the consoles
+     * on the start screen asks which ([com.limelight.shell.ps.PsModelLayer]).
+     */
+    data class PsSettings(val ps5: Boolean) : Screen {
         override val back: Screen get() = Start
     }
 
@@ -164,6 +167,8 @@ sealed interface Layer {
     /** The library filter modal (Y on the home screen). */
     data object Filters : Layer
     data class Dialog(val dialog: DialogSpec) : Layer
+    /** "Which console?" before the PlayStation settings (#180). */
+    data object PsModel : Layer
 }
 
 /** A field of a dialog. */
@@ -439,7 +444,7 @@ class ShellState(initial: Screen) {
     fun takePickerReturn(): FocusRequester? = pickerReturn.also { pickerReturn = null }
 
     /**
-     * Settings were opened from the start screen (its side menu), so Back returns there, to the PC or PlayStation side it showed,
+     * Settings were opened from the start screen (its PC settings button, #179), so Back returns there, to the PC or PlayStation side it showed,
      * not to a PC's dashboard (owner, 2026-11-28: from the PlayStation side Back landed on a dashboard in PlayStation colours).
      * Kept while Settings' own pages (search, debug info) come and go; opening Settings from a dashboard screen clears it.
      */

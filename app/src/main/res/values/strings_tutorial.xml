@@ -47,7 +47,7 @@
     <string name="tutorial_options_body">The right menu button opens options for the highlighted game: quit it while it runs, change its artwork, give it its own settings or hide it.</string>
     <string name="tutorial_options_try">Press the right menu button</string>
     <string name="tutorial_side_title">Side menu</string>
-    <string name="tutorial_side_body">The left menu button opens the side menu: the look of DELOS, sounds and all settings.</string>
+    <string name="tutorial_side_body">The left menu button opens the side menu: the look of DELOS and sounds.</string>
     <string name="tutorial_side_try">Press the left menu button</string>
     <string name="tutorial_switch_title">PC and PlayStation</string>
     <string name="tutorial_switch_body">On the start screen, L1 and R1 switch between your PCs and your PlayStation.</string>
@@ -84,7 +84,7 @@
     <string name="tutorial_pull_try">Pull the game up</string>
     <string name="tutorial_hold_touch_body">Touch and hold a game for its options: quit it while it runs, change its artwork, give it its own settings or hide it.</string>
     <string name="tutorial_hold_touch_try">Touch and hold the game</string>
-    <string name="tutorial_edge_body">Swipe in from the left edge of the screen to open the side menu: the look of DELOS, sounds and all settings.</string>
+    <string name="tutorial_edge_body">Swipe in from the left edge of the screen to open the side menu: the look of DELOS and sounds.</string>
     <string name="tutorial_edge_try">Swipe in from the left edge</string>
     <string name="tutorial_nav_title">Top bar</string>
     <string name="tutorial_nav_body">The buttons at the top open your settings, your profile and your PCs.</string>

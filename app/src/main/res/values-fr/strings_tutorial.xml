@@ -48,7 +48,7 @@
     <string name="tutorial_options_body">Le bouton de menu droit ouvre les options du jeu en surbrillance : quitter le jeu en cours, changer ses visuels, lui attribuer ses propres réglages ou le masquer.</string>
     <string name="tutorial_options_try">Appuie sur le bouton de menu droit</string>
     <string name="tutorial_side_title">Menu latéral</string>
-    <string name="tutorial_side_body">Le bouton de menu gauche ouvre le menu latéral : l’apparence de DELOS, les sons et tous les réglages.</string>
+    <string name="tutorial_side_body">Le bouton de menu gauche ouvre le menu latéral : l’apparence de DELOS et les sons.</string>
     <string name="tutorial_side_try">Appuie sur le bouton de menu gauche</string>
     <string name="tutorial_switch_title">PC et PlayStation</string>
     <string name="tutorial_switch_body">Sur l’écran d’accueil, L1 et R1 permettent de passer de tes PC à ta PlayStation.</string>
@@ -84,7 +84,7 @@
     <string name="tutorial_pull_try">Fais glisser le jeu vers le haut</string>
     <string name="tutorial_hold_touch_body">Maintiens le doigt sur un jeu pour afficher ses options : quitter le jeu en cours, changer ses visuels, lui attribuer ses propres réglages ou le masquer.</string>
     <string name="tutorial_hold_touch_try">Maintiens le doigt sur le jeu</string>
-    <string name="tutorial_edge_body">Balaye depuis le bord gauche vers l’intérieur pour ouvrir le menu latéral : l’apparence de DELOS, les sons et tous les réglages.</string>
+    <string name="tutorial_edge_body">Balaye depuis le bord gauche vers l’intérieur pour ouvrir le menu latéral : l’apparence de DELOS et les sons.</string>
     <string name="tutorial_edge_try">Balaye depuis le bord gauche</string>
     <string name="tutorial_nav_title">Barre du haut</string>
     <string name="tutorial_nav_body">Les boutons du haut ouvrent tes réglages, ton profil et tes PC.</string>

@@ -13,6 +13,8 @@
     <string name="devices_status_with_default">%1$s · %2$s</string>
     <string name="devices_pair_new">新しいPCをペアリング</string>
     <string name="devices_pair_new_meta">Vibepollo、Apollo、Sunshine</string>
+    <string name="devices_pc_settings">PC の設定</string>
+    <string name="devices_start_notice">DELOS は、PC からゲームをストリーミングできる無料のオープンソースアプリで、Moonlight をベースにしています。\nDELOS で遊んでくれてありがとう！</string>
     <string name="devices_title">デバイス</string>
     <string name="devices_note">Delos とペアリング済みのPCです。ここで付けた名前は、この端末にのみ保存されます。</string>
 

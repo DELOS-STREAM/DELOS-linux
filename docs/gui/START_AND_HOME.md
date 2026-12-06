@@ -206,7 +206,9 @@ The importer takes whatever is present: any subset, and it is run again when mor
 The start screen is shown on every launch.
 
 1. Every time Delos starts, it opens on a **start screen with the remote devices**, in the same circle style as the
-   first launch.
+   first launch. Under the circles each side has its settings pill: **PC settings** (the profile's Settings, the
+   same for every PC) and **PlayStation settings** (#179). Both sides have the same heading, circles and pill in the
+   same places; each pill has two quiet lines under it that hang below without moving them (`StartPill`): on the PC side a word about DELOS and a thank-you, on the PlayStation side the Sony notice. The greeting is the smaller start-screen heading (52, compact 42) and both sides stand 96 px (compact 40) above the middle (`StartLift`), so the notice keeps clear of the hint bar. The pill pops in after the circles (fade, growth, a small spring past its size; `popEntrance`) and the notice rises in after it. The side menu has no settings row. The focus starts on the first circle from the left on both sides; coming back to the start screen it returns to the element it was on (`StartFocus`), while that element is still there. Settings and PlayStation settings name no PC in the status bar: a badge in its place says "PC settings" or "PlayStation settings".
 2. The **current / last used profile** sits at the bottom-left, on the hint bar's line (`ProfileChip`,
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start

@@ -126,10 +126,12 @@ fun StatusBar(
     onBack: (() -> Unit)? = null,
     /** The cellular indicator left of Wi-Fi; null on a device without a modem (nothing shows). */
     cell: CellStatus? = null,
+    /** In the PC's place: which settings these are ("PC settings", "PlayStation settings"; #179), never with [pcName]. */
+    badge: String? = null,
 ) {
     val stage = LocalStage.current
     if (stage.compact) {
-        CompactStatusBar(nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell)
+        CompactStatusBar(nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge)
         return
     }
     val colors = LocalDelosColors.current
@@ -147,6 +149,7 @@ fun StatusBar(
                 LogoMark()
                 BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
                 if (pcName != null) PcPill(pcName, pcOnline)
+                if (badge != null) BadgePill(badge)
             }
         }
         if (nav != null) TopNav(nav, Modifier.align(Alignment.Center))
@@ -224,7 +227,7 @@ private fun StatusCluster(
 @Composable
 private fun CompactStatusBar(
     nav: List<NavButton>?, pcName: String?, pcOnline: Boolean, wifi: WifiStatus, battery: BatteryStatus?, clock: String, modifier: Modifier,
-    onBack: (() -> Unit)?, cell: CellStatus? = null,
+    onBack: (() -> Unit)?, cell: CellStatus? = null, badge: String? = null,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -250,6 +253,7 @@ private fun CompactStatusBar(
                     LogoMark()
                     if (wordmark) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
                     if (pcName != null) PcDot(pcName, pcOnline)
+                    if (badge != null) BadgePill(badge)
                 }
             }
         }.firstOrNull()?.measure(open)
@@ -507,6 +511,14 @@ private fun PcPill(name: String, online: Boolean) {
         Box(Modifier.size(10.px).clip(CircleShape).background(if (online) ONLINE else colors.text3))
         BasicText(name, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
     }
+}
+
+/** Which settings a settings screen holds, in the PC pill's place and look, without its dot (#179). */
+@Composable
+private fun BadgePill(text: String) {
+    val colors = LocalDelosColors.current
+    BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx), maxLines = 1,
+        modifier = Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
 }
 
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)

@@ -32,7 +32,9 @@ import kotlin.math.sqrt
  */
 class PsConnection(context: Context, private val consoleId: String, private val prefs: PreferenceConfiguration) : StreamConnection {
     private val appContext = context.applicationContext
-    private val psPrefs = PsPrefs.prefs(appContext)
+    /** This console model's PlayStation settings (#180): the stream menu keeps its changes there. */
+    val settings = PsPrefs.forConsole(appContext, consoleId)
+    private val psPrefs get() = settings
     /** Whether fingers on the screen are the DualSense touchpad's touches (PS settings, Controls; read at the stream's start). */
     val touchscreenIsTouchpad = psPrefs.getBoolean(PsPrefs.TOUCHSCREEN_TOUCHPAD, true)
 

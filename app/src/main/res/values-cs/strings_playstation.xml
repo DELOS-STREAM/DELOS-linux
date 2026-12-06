@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">Spáruj svůj PlayStation a hraj na něm odsud.</string>
     <string name="ps_pair_new">Přidat konzoli</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">Spárováno · PS5</string>
+    <string name="ps_console_meta">Spárováno · %1$s</string>
     <string name="ps_rename_title">Přejmenovat konzoli</string>
     <string name="ps_rename_note">Nový název se používá jen v DELOS na tomto zařízení. Nech prázdné pro vlastní název konzole (%1$s).</string>
     <string name="ps_console_remove">Odebrat tuto konzoli</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">Zpět na úvod</string>
     <string name="ps_clear">Smazat</string>
     <string name="ps_settings_title">Nastavení PlayStation</string>
+    <string name="ps_model_note">Která konzole?</string>
+    <string name="ps_settings_model">Nastavení %1$s</string>
+    <string name="ps_model_ps5_meta">HEVC a HDR</string>
+    <string name="ps_model_ps4_meta">H.264, bez HDR</string>
     <string name="ps_settings_purpose">Jak každý stream z PlayStation vypadá, zní a připojuje se.</string>
     <string name="ps_settings_note">Tato nastavení platí pro každý stream z PlayStation. Nastavení pro PC zůstávají beze změny.</string>
     <string name="ps_settings_tab_picture">Obraz</string>

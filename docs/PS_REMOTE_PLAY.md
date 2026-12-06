@@ -44,8 +44,13 @@ carry no controller index; multiple-controller support is outside this specifica
    bitrate are not offered for a console. The stream menu's dock shows eight tiles there, centered: no Keyboard tile
    (`DockGeometry.PLAYSTATION_ITEMS`); Brightness in place of Bitrate, Rest mode in place of Quit, Create on the More page.
    The PS button is not in the menu: it is mapped on the controller.
-9. PlayStation settings (`Screen.PsSettings`, the button under the console circles) are a file of their own (`PsPrefs`,
-   `ps_settings`): the classic stream keys plus keyframe-on-loss, video queue depth, audio buffer and swapped channels.
+9. PlayStation settings (`Screen.PsSettings`, the button under the console circles) are one file per console model (#180):
+   the button first asks "Which console?" (`PsModelLayer`: PlayStation 4 left, PlayStation 5 right), and the status bar's
+   badge names the model. The PS5's file is `ps_settings` (`PsPrefs.FILE`, every console's before), the PS4's
+   `ps_settings_ps4` (`PsPrefs.FILE_PS4`): written from the PS5's the first time, with a PS4's picture (720p, H.264, no HDR,
+   the 720p bitrate), then its own. A PS4's settings hide `PsPrefs.PS5_ONLY` (codec, HDR). A stream reads the file of its
+   console's model (`PsPrefs.forConsole`), and the stream menu saves there (`PsConnection.settings`). Each holds the
+   classic stream keys plus keyframe-on-loss, video queue depth, audio buffer and swapped channels.
    Defaults on first use: 1080p, 60 fps, HEVC and the recommended bitrate from `PreferenceConfiguration.getDefaultBitrate`.
    `PsSettingsLogic.allowed` offers 360p, 720p and 1080p at 30 or 60 fps, with H.264 or HEVC, and every frame pacing
    mode but Phase lock (item 27).
@@ -106,7 +111,7 @@ carry no controller index; multiple-controller support is outside this specifica
 25. Tide generates extra pictures in PlayStation streams through the shared MediaCodec/SGSR path, for SDR and HDR.
     It has the same driver requirements and 2×/3×/4× choices as [FRAME_GENERATION.md](FRAME_GENERATION.md).
 26. Upscaler, sharpness, supersampling, gyro smoothing and frame generation changed in the stream menu are saved to
-    `PsPrefs.FILE` (`ps_settings`) by `StreamMenu.savePlayStation`. `MenuAutoSave.DELAY_MS` is 500 ms after the last change;
+    the stream's console model's file (`PsConnection.settings`) by `StreamMenu.savePlayStation`. `MenuAutoSave.DELAY_MS` is 500 ms after the last change;
     closing the menu or ending the stream flushes pending changes. These choices apply to the next console stream,
     not to a PC profile or an individual PlayStation game.
 27. Frame pacing (owner, 2026-12-05): a console stream never uses Phase lock. It needs frame timing (a pacing timer) on the

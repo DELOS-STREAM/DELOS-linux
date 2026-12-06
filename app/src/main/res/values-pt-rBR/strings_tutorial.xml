@@ -48,7 +48,7 @@
     <string name="tutorial_options_body">O botão de menu direito abre as opções do jogo em destaque: encerrar o jogo em execução, mudar a arte, definir configurações próprias ou ocultá-lo.</string>
     <string name="tutorial_options_try">Pressione o botão de menu direito</string>
     <string name="tutorial_side_title">Menu lateral</string>
-    <string name="tutorial_side_body">O botão de menu esquerdo abre o menu lateral: a aparência do app DELOS, os sons e todas as configurações.</string>
+    <string name="tutorial_side_body">O botão de menu esquerdo abre o menu lateral: a aparência do app DELOS e os sons.</string>
     <string name="tutorial_side_try">Pressione o botão de menu esquerdo</string>
     <string name="tutorial_switch_title">PC e PlayStation</string>
     <string name="tutorial_switch_body">Na tela inicial, L1 e R1 alternam entre seus PCs e seu PlayStation.</string>
@@ -84,7 +84,7 @@
     <string name="tutorial_pull_try">Arraste o jogo para cima</string>
     <string name="tutorial_hold_touch_body">Toque e segure um jogo para abrir suas opções: encerrar o jogo em execução, mudar a arte, definir configurações próprias ou ocultá-lo.</string>
     <string name="tutorial_hold_touch_try">Toque e segure o jogo</string>
-    <string name="tutorial_edge_body">Deslize da borda esquerda para dentro para abrir o menu lateral: a aparência do app DELOS, os sons e todas as configurações.</string>
+    <string name="tutorial_edge_body">Deslize da borda esquerda para dentro para abrir o menu lateral: a aparência do app DELOS e os sons.</string>
     <string name="tutorial_edge_try">Deslize a partir da borda esquerda</string>
     <string name="tutorial_nav_title">Barra superior</string>
     <string name="tutorial_nav_body">Os botões no topo abrem suas configurações, seu perfil e seus PCs.</string>

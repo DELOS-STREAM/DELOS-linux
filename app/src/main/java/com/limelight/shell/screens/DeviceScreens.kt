@@ -20,7 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.Layout
@@ -66,6 +70,9 @@ import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.popEntrance
+import com.limelight.shell.ui.staggerEntrance
+import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.px
@@ -81,11 +88,14 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     val actions = LocalDeviceActions.current
     val shell = LocalShell.current
     val paired = pcs.filter { it.paired }.sortedBy { it.name.lowercase() }
-    val focusPc = paired.firstOrNull { it.uuid == startup.defaultPc } ?: paired.firstOrNull { it.online } ?: paired.firstOrNull()
+    // The focus starts on the first circle from the left; back on this screen it returns to the element the user was on (owner,
+    // 2026-12-06), as long as it is still there
+    val focusKey = StartFocus.pc?.takeIf { key -> key == StartFocus.ADD || key == StartFocus.SETTINGS || paired.any { it.uuid == key } }
+        ?: paired.firstOrNull()?.uuid ?: StartFocus.ADD
     val first = remember { FocusRequester() }
     val playStation by com.limelight.shell.ps.PsMode.active.collectAsStateWithLifecycle()
-    // Coming back from the PlayStation tab the PC circles are new: the focus goes to the first PC again, not the profile chip
-    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) InitialFocus(first, focusPc?.uuid)
+    // Coming back from the PlayStation tab the PC circles are new: the focus goes to the remembered element again, not the profile chip
+    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) InitialFocus(first, focusKey)
     // The PC the focus is on, for the companion screen's card of it (null on the "Pair a new PC" circle: the welcome or fallback card shows)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
     PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid }, PcContext.START, startup.defaultPc)
@@ -125,11 +135,16 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
         if (ps) {
             com.limelight.shell.ps.PsStartContent(profiles.current?.name, requestFocus = !com.limelight.shell.ps.PsMode.swiping)
         } else {
-            CenterColumn(gap = 48f) {
+            // Kept when the PC side goes (another screen, the PlayStation tab), not while it loads: the first focus may land on
+            // "Pair a new PC" before the PCs are there
+            val lastFocus = remember { mutableStateOf<String?>(null) }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.pc = it } } }
+            CenterColumn(gap = 48f, StartLift) {
                 val name = profiles.current?.name
                 Heading(
                     if (name != null) stringResource(R.string.devices_start_greeting, name) else stringResource(R.string.devices_start_welcome),
                     stringResource(if (paired.isEmpty()) R.string.devices_start_pair_note else R.string.devices_start_choose_note),
+                    small = true,
                 )
                 Circles {
                     // Every paired PC: the row scrolls when they do not fit.
@@ -138,25 +153,74 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                         CircleItem(
                             Symbols.DESKTOP_WINDOWS, pc.name,
                             onClick = { actions.connect(pc) },
-                            modifier = if (pc == focusPc) Modifier.focusRequester(first) else Modifier,
+                            modifier = if (pc.uuid == focusKey) Modifier.focusRequester(first) else Modifier,
                             meta = pcStatus(pc, default),
                             metaDot = if (pc.online) OnlineGreen else null,
                             big = true,
                             selected = default,
                             contextMenu = startMenu(res, pc, default, actions),
-                            onFocused = { focusedUuid = pc.uuid },
+                            onFocused = { focusedUuid = pc.uuid; lastFocus.value = pc.uuid },
                         )
                     }
                     CircleItem(
                         Symbols.ADD_DEVICE, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Start)) },
-                        modifier = if (focusPc == null) Modifier.focusRequester(first) else Modifier,
+                        modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
                         meta = stringResource(R.string.devices_pair_new_meta), big = true,
-                        onFocused = { focusedUuid = null },
+                        onFocused = { focusedUuid = null; lastFocus.value = StartFocus.ADD },
                     )
+                }
+                // Under the circles, centred, as the PlayStation side's settings (#179): the profile's settings for every PC, with
+                // a word about DELOS and a thank-you under it (owner, 2026-12-06)
+                StartPill(stringResource(R.string.devices_start_notice)) {
+                    PillButton(stringResource(R.string.devices_pc_settings), Symbols.SETTINGS, { shell.navigate(Screen.Settings) },
+                        Modifier.popEntrance().then(if (focusKey == StartFocus.SETTINGS) Modifier.focusRequester(first) else Modifier)
+                            .onFocusChanged { if (it.isFocused) lastFocus.value = StartFocus.SETTINGS })
                 }
             }
         }
     }
+}
+
+/**
+ * Where the focus was on each side of the start screen ([pc]: a PC's uuid, [ADD] or [SETTINGS]; [console]: a console's id, [ADD] or
+ * [SETTINGS]), for as long as the app runs: coming back to the start screen puts it there again, else on the first circle.
+ */
+/**
+ * Both sides of the start screen stand this much higher than the middle (owner, 2026-12-06): the PlayStation notice under its
+ * button keeps clear of the hint bar, and the PC side stands exactly as high, so both stay level.
+ */
+internal val StartLift: Modifier
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = Modifier.padding(bottom = (if (LocalStage.current.compact) 40 else 96).px)
+
+/**
+ * A start screen side's settings [pill] with its quiet [notice] under it (two lines at most). The pill pops in after the circles, the
+ * notice rises in on its own after it (owner, 2026-12-06); the notice hangs below the pill without taking part in the column's
+ * centring, so both sides keep the heading, circles and pill level (#179).
+ */
+@Composable
+internal fun StartPill(notice: String, pill: @Composable () -> Unit) {
+    val gap = 48.px
+    androidx.compose.ui.layout.Layout(content = {
+        pill()
+        BasicText(notice,
+            style = TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontSize = 18.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
+            modifier = Modifier.staggerEntrance().widthIn(max = 1200.px))
+    }) { (button, text), constraints ->
+        val b = button.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val n = text.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(b.width, b.height) {
+            b.place(0, 0)
+            n.place((b.width - n.width) / 2, b.height + gap.roundToPx())
+        }
+    }
+}
+
+internal object StartFocus {
+    const val ADD = "add"
+    const val SETTINGS = "settings"
+    var pc: String? = null
+    var console: String? = null
 }
 
 /** The status line under a PC on the start screen: online, asleep or offline, and whether it is the default one. */

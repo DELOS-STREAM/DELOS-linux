@@ -31,7 +31,6 @@
     <string name="shell_side_background">Plano de fundo</string>
     <string name="shell_side_sounds">Sons da interface</string>
     <string name="shell_side_haptics">Resposta tátil</string>
-    <string name="shell_side_all_settings">Todas as configurações</string>
 
     <string name="shell_progress_artwork">Baixando arte</string>
     <string name="shell_progress_metadata">Baixando metadados</string>

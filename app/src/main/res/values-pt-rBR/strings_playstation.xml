@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">Pareie seu PlayStation para jogar nele daqui.</string>
     <string name="ps_pair_new">Adicionar console</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">Pareado · PS5</string>
+    <string name="ps_console_meta">Pareado · %1$s</string>
     <string name="ps_rename_title">Renomear console</string>
     <string name="ps_rename_note">O novo nome só é usado no DELOS neste aparelho. Deixe vazio para o nome do próprio console (%1$s).</string>
     <string name="ps_console_remove">Remover este console</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">Voltar ao início</string>
     <string name="ps_clear">Limpar</string>
     <string name="ps_settings_title">Configurações do PlayStation</string>
+    <string name="ps_model_note">Qual console?</string>
+    <string name="ps_settings_model">Configurações do %1$s</string>
+    <string name="ps_model_ps5_meta">HEVC e HDR</string>
+    <string name="ps_model_ps4_meta">H.264, sem HDR</string>
     <string name="ps_settings_purpose">Como cada transmissão do PlayStation aparece, soa e se conecta.</string>
     <string name="ps_settings_note">Estas configurações valem para toda transmissão do PlayStation. As configurações dos seus PCs não mudam.</string>
     <string name="ps_settings_tab_picture">Imagem</string>

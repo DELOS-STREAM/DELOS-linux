@@ -381,7 +381,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
     }
 
     private fun savePlayStation(values: Map<String, Any>) {
-        val editor = com.limelight.ps.PsPrefs.prefs(game).edit()
+        val editor = (game.conn as com.limelight.ps.PsConnection).settings.edit()
         values.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
@@ -577,7 +577,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         // stream's ControllerHandler reads prefConfig at every rumble event, so the next event uses the new preset.
         // A console keeps it in the PlayStation settings; a PC as this game's own value (the profile without a game)
         private val rumbleSettings get() =
-            if (playStation) com.limelight.ps.PsPrefs.prefs(game) else gameStore?.preferences ?: ProfileStore.currentSettings(game)
+            if (playStation) (game.conn as com.limelight.ps.PsConnection).settings else gameStore?.preferences ?: ProfileStore.currentSettings(game)
         override val rumblePreset get() = RumblePreferences.activePreset(rumbleSettings)
         override fun rumbleUnavailable(preset: RumblePresets) =
             RumbleCapabilities.get(game).unavailableReason(preset.profile.technique)

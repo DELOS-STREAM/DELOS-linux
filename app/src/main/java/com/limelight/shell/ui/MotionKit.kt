@@ -144,6 +144,33 @@ fun Modifier.staggerEntrance(
     return Modifier.entranceLayer(progress = { appear.value }, rise = rise).then(this)
 }
 
+/**
+ * [staggerEntrance]'s place and length, but the element pops in instead of rising: it fades in and grows from
+ * [Motion.POP_FROM_SCALE] on [EaseSpring], so it springs a little past its size (owner, 2026-12-06: the start screen's settings
+ * buttons). With reduced motion it only fades.
+ */
+@Composable
+fun Modifier.popEntrance(): Modifier {
+    val stagger = LocalEntranceStagger.current
+    val index = remember { stagger.take() }
+    if (index < 0) return this
+    val reduced = LocalReducedMotion.current
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(Motion.staggerDelay(index, Motion.ROW_DELAY, Motion.STAGGER_ROW).toLong())
+        appear.animateTo(1f, tween(Motion.ROW_IN, easing = EaseSpring))
+    }
+    return Modifier.entranceLayer(progress = { appear.value.coerceIn(0f, 1f) }, rise = 0f)
+        .graphicsLayer {
+            if (!reduced) {
+                val scale = Motion.POP_FROM_SCALE + (1f - Motion.POP_FROM_SCALE) * appear.value
+                scaleX = scale
+                scaleY = scale
+            }
+        }
+        .then(this)
+}
+
 /** Entrance opacity travels down the modifier tree, including through non-focusable containers. */
 internal val ModifierLocalEntrance = modifierLocalOf<EntranceVisibility?> { null }
 

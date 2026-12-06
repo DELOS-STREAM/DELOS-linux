@@ -309,6 +309,7 @@ com/limelight/shell/link/LinkRecommendation.kt
 com/limelight/shell/link/LinkTester.kt
 com/limelight/shell/ps/PsBackground.kt
 com/limelight/shell/ps/PsDust.kt
+com/limelight/shell/ps/PsModelCard.kt
 com/limelight/shell/ps/PsScreens.kt
 com/limelight/shell/ps/PsSettingsScreen.kt
 com/limelight/shell/ps/PsShell.kt

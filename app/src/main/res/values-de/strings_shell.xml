@@ -43,7 +43,6 @@
     <string name="shell_side_background">Hintergrund</string>
     <string name="shell_side_sounds">UI-Sounds</string>
     <string name="shell_side_haptics">Haptik</string>
-    <string name="shell_side_all_settings">Alle Einstellungen</string>
 
     <!-- Progress pill above the hint bar -->
     <string name="shell_progress_artwork">Artwork wird geladen</string>

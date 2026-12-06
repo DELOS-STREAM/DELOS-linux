@@ -46,7 +46,7 @@
     <string name="tutorial_options_body">오른쪽 메뉴 버튼으로 선택한 게임의 옵션을 열어요. 실행 중인 게임 종료, 아트워크 변경, 개별 설정, 숨기기를 할 수 있어요.</string>
     <string name="tutorial_options_try">오른쪽 메뉴 버튼 누르기</string>
     <string name="tutorial_side_title">사이드 메뉴</string>
-    <string name="tutorial_side_body">왼쪽 메뉴 버튼으로 사이드 메뉴를 열어요. DELOS 의 외관, 소리와 모든 설정이 있어요.</string>
+    <string name="tutorial_side_body">왼쪽 메뉴 버튼으로 사이드 메뉴를 열어요. DELOS 의 외관과 소리가 있어요.</string>
     <string name="tutorial_side_try">왼쪽 메뉴 버튼 누르기</string>
     <string name="tutorial_switch_title">PC와 PlayStation</string>
     <string name="tutorial_switch_body">시작 화면에서 L1과 R1으로 PC와 PlayStation을 전환해요.</string>
@@ -82,7 +82,7 @@
     <string name="tutorial_pull_try">게임을 위로 끌어올리기</string>
     <string name="tutorial_hold_touch_body">게임을 길게 터치하면 옵션이 열려요. 실행 중인 게임 종료, 아트워크 변경, 개별 설정, 숨기기를 할 수 있어요.</string>
     <string name="tutorial_hold_touch_try">게임 길게 터치</string>
-    <string name="tutorial_edge_body">화면 왼쪽 가장자리에서 안쪽으로 스와이프하면 사이드 메뉴가 열려요. DELOS 의 외관, 소리와 모든 설정이 있어요.</string>
+    <string name="tutorial_edge_body">화면 왼쪽 가장자리에서 안쪽으로 스와이프하면 사이드 메뉴가 열려요. DELOS 의 외관과 소리가 있어요.</string>
     <string name="tutorial_edge_try">왼쪽 가장자리에서 스와이프</string>
     <string name="tutorial_nav_title">상단 바</string>
     <string name="tutorial_nav_body">상단 버튼으로 설정, 프로필과 PC를 열어요.</string>

@@ -210,10 +210,15 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
     };
 
+    /** The PlayStation settings of this stream's console model (#180). */
+    private android.content.SharedPreferences psSettings() {
+        return PsPrefs.INSTANCE.forConsole(this, getIntent().getStringExtra(PsConnection.EXTRA_CONSOLE));
+    }
+
     /** Delos: a wired DualSense is DELOS's when this stream's settings ask for it (PlayStation or PC settings, #125). */
     private boolean claimsDualSense() {
         return psConsoleId != null
-                ? com.limelight.ps.PsPrefs.INSTANCE.prefs(this).getBoolean(com.limelight.ps.PsPrefs.DUALSENSE_USB, true)
+                ? psSettings().getBoolean(com.limelight.ps.PsPrefs.DUALSENSE_USB, true)
                 : prefConfig.dualSenseUsb;
     }
 
@@ -317,7 +322,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         ControllerGlyphs.INSTANCE.start(this);
         com.limelight.shell.DelosToastOverlay.attach(this);
         volumeHud = com.limelight.shell.VolumeHud.attach(this, () -> psConsoleId != null
-                ? com.limelight.ps.PsPrefs.INSTANCE.prefs(this).getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
+                ? psSettings().getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
                 : prefConfig == null || prefConfig.soundOnDevice, () -> psConsoleId != null);
 
         // External-display DelosStreamActivity runs as a separate task. Android otherwise applies its default
@@ -341,7 +346,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Read the stream preferences: a PlayStation stream has its own settings, apart from every PC profile
         psConsoleId = getIntent().getStringExtra(PsConnection.EXTRA_CONSOLE);
         prefConfig = psConsoleId != null
-                ? PreferenceConfiguration.readPreferences(this, PsPrefs.INSTANCE.prefs(this))
+                ? PreferenceConfiguration.readPreferences(this, psSettings())
                 : PreferenceConfiguration.readPreferences(this);
         // Debug builds: the A/B measurement may stream with another frame pacing mode, without touching the stored settings
         if (StreamAb.getFramePacing() >= 0) prefConfig.framePacing = StreamAb.getFramePacing();
@@ -1093,7 +1098,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             connecting = true;
             conn.start(new AndroidAudioRenderer(DelosStreamActivity.this, prefConfig.enableAudioFx, conn::getPendingAudioDurationMs,
                     psConsoleId != null
-                            ? com.limelight.ps.PsPrefs.INSTANCE.prefs(DelosStreamActivity.this).getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
+                            ? psSettings().getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
                             : prefConfig.soundOnDevice, psConsoleId == null && prefConfig.lowLatencyAudio),
                     decoderRenderer, DelosStreamActivity.this);
         }
@@ -1226,7 +1231,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         streamContainer.setDesiredAspectRatio(mode == PreferenceConfiguration.ScaleMode.STRETCH
                 ? 0 : (double) displayWidth / displayHeight);
         streamContainer.setFillDisplay(mode == PreferenceConfiguration.ScaleMode.FILL);
-        PsPrefs.INSTANCE.prefs(this).edit()
+        psSettings().edit()
                 .putString("list_video_scale_mode", mode.name().toLowerCase(Locale.ROOT)).apply();
     }
 
@@ -2269,7 +2274,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC
             // stream as this game's own value, the profile only without a game (MenuSaveRule)
             if (psConsoleId != null) {
-                PsPrefs.INSTANCE.prefs(this).edit()
+                psSettings().edit()
                         .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
                         .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
                         .apply();

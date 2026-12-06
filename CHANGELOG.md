@@ -16,6 +16,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
 
 ### Changed
+- **PC settings on the start screen:** The PC side of the start screen now has a PC settings button under your PCs, just like the PlayStation side, and both sides line up. The focus starts on the first circle from the left and comes back to where you were. The settings buttons pop in, and the PC side says a word about DELOS. The side menu no longer has a settings item, and Settings show "PC settings" or "PlayStation settings" at the top instead of a PC: they apply to every PC or console.
+- **PS4 label:** A paired PS4 on the start screen is now labelled PS4, not PS5.
+- **PlayStation 4 and PlayStation 5 settings:** PlayStation settings first ask which console, and each keeps its own settings. A PS4 only shows what it can stream.
 - **Stream statistics:** Full groups your readings around a frame-timing chart, while Compact keeps frame rate, network delay, total latency and frame loss visible as it cycles through the other readings. Compact is now a slim notch hanging from the top of the screen. Both appear once the game is on screen and animate in and out; they stay visible in the stream menu where they fit, Full rolled up to its header.
 - **Stream statistics on Linux**: The new overlay works on Linux too, with the blurred Compact notch over the game, the frame-timing chart, network jitter, receive rate and the PC's processing time.
 - **Screenshot button**: It now sits just above the last tile of the stream menu and steps aside whenever something else needs the space.

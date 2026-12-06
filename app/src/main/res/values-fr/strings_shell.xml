@@ -29,7 +29,6 @@
     <string name="shell_side_background">Arrière-plan</string>
     <string name="shell_side_sounds">Sons de l’interface</string>
     <string name="shell_side_haptics">Haptique</string>
-    <string name="shell_side_all_settings">Tous les réglages</string>
     <string name="shell_progress_artwork">Téléchargement des visuels</string>
     <string name="shell_progress_metadata">Téléchargement des métadonnées</string>
     <string name="shell_progress_count">%1$d sur %2$d</string>

@@ -49,7 +49,7 @@
     <string name="tutorial_options_body">Права кнопка меню відкриває параметри виділеної гри: закрити запущену гру, змінити зображення, задати окремі налаштування або приховати.</string>
     <string name="tutorial_options_try">Натисни праву кнопку меню</string>
     <string name="tutorial_side_title">Бічне меню</string>
-    <string name="tutorial_side_body">Ліва кнопка меню відкриває бічне меню: вигляд застосунку DELOS, звуки та всі налаштування.</string>
+    <string name="tutorial_side_body">Ліва кнопка меню відкриває бічне меню: вигляд застосунку DELOS і звуки.</string>
     <string name="tutorial_side_try">Натисни ліву кнопку меню</string>
     <string name="tutorial_switch_title">ПК і PlayStation</string>
     <string name="tutorial_switch_body">На початковому екрані L1 та R1 перемикають між твоїми ПК і PlayStation.</string>
@@ -85,7 +85,7 @@
     <string name="tutorial_pull_try">Потягни гру вгору</string>
     <string name="tutorial_hold_touch_body">Торкнися гри й утримуй, щоб відкрити її параметри: закрити запущену гру, змінити зображення, задати окремі налаштування або приховати.</string>
     <string name="tutorial_hold_touch_try">Торкнися гри й утримуй</string>
-    <string name="tutorial_edge_body">Проведи від лівого краю екрана всередину, щоб відкрити бічне меню: вигляд застосунку DELOS, звуки та всі налаштування.</string>
+    <string name="tutorial_edge_body">Проведи від лівого краю екрана всередину, щоб відкрити бічне меню: вигляд застосунку DELOS і звуки.</string>
     <string name="tutorial_edge_try">Проведи від лівого краю</string>
     <string name="tutorial_nav_title">Верхня панель</string>
     <string name="tutorial_nav_body">Кнопки вгорі відкривають налаштування, профіль і твої ПК.</string>

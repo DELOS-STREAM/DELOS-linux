@@ -8,10 +8,17 @@ import com.limelight.shell.platform.psDefaultBitrate
 /**
  * The PlayStation stream settings, separate from every PC profile: their own preferences file. The classic stream keys
  * (`list_resolution`, `frame_pacing`, `checkbox_sgsr`, …) live here too and the stream reads them with
- * `PreferenceConfiguration.readPreferences(context, PsPrefs.prefs(context))`; the keys below exist only for PlayStation streams.
+ * `PreferenceConfiguration.readPreferences(context, PsPrefs.forConsole(context, consoleId))`; the keys below exist only for PlayStation streams.
  */
 object PsPrefs {
+    /** The PS5's settings file (every console's before #180). */
     const val FILE = "ps_settings"
+
+    /** The PS4's own settings file (#180): written from the PS5's the first time, then its own. */
+    const val FILE_PS4 = "ps_settings_ps4"
+
+    /** The rows a PS4 cannot use (#180): it streams H.264 only and no HDR, so its settings do not show them. */
+    val PS5_ONLY = setOf("video_format", "checkbox_enable_hdr")
 
     /** Boolean, default false: ask the console for a keyframe whenever a frame is lost, not only when one cannot be rebuilt. */
     const val KEYFRAME_ON_LOSS = "ps_keyframe_on_loss"
@@ -116,11 +123,24 @@ object PsPrefs {
     private const val FORMAT = "video_format"
     private const val BITRATE = "seekbar_bitrate_kbps"
 
+    /** The settings of the console [consoleId] is (its model's, #180); a console no longer paired gets the PS5's. */
+    fun forConsole(context: Context, consoleId: String?): SharedPreferences {
+        val ps5 = consoleId?.let { id -> com.limelight.shell.ps.PsConsoleStore.get(context).consoles.value.firstOrNull { it.id == id } }
+            ?.console?.target?.ps5 ?: true
+        return prefs(context, ps5)
+    }
+
     /**
-     * The settings file, with the PlayStation defaults written the first time: 1080p, 60 fps, HEVC and the bitrate DELOS
-     * recommends for them (the classic keys' own defaults are a PC's).
+     * The settings file of a PS5 ([ps5]) or a PS4, with the PlayStation defaults written the first time: 1080p, 60 fps, HEVC and the
+     * bitrate DELOS recommends for them (the classic keys' own defaults are a PC's). A PS4's starts as a copy of the PS5's, so
+     * the controls, audio and look carry over, with what a PS4 streams: 720p (1080p needs a PS4 Pro), H.264, no HDR (#180).
      */
-    fun prefs(context: Context): SharedPreferences {
+    fun prefs(context: Context, ps5: Boolean = true): SharedPreferences {
+        if (!ps5) {
+            val ps4 = context.applicationContext.getSharedPreferences(FILE_PS4, Context.MODE_PRIVATE)
+            if (!ps4.contains(RESOLUTION)) seedPs4(prefs(context, true), ps4)
+            return migrate(ps4)
+        }
         val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         if (!prefs.contains(RESOLUTION)) {
             prefs.edit()
@@ -130,6 +150,32 @@ object PsPrefs {
                 .putInt(BITRATE, psDefaultBitrate().coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS))
                 .apply()
         }
+        return migrate(prefs)
+    }
+
+    /** Writes the PS4's first settings into [ps4]: everything of the PS5's [from], with a PS4's stream (#180). */
+    internal fun seedPs4(from: SharedPreferences, ps4: SharedPreferences) {
+        val edit = ps4.edit()
+        for ((key, value) in from.all) when (value) {
+            is Boolean -> edit.putBoolean(key, value)
+            is Int -> edit.putInt(key, value)
+            is Long -> edit.putLong(key, value)
+            is Float -> edit.putFloat(key, value)
+            is String -> edit.putString(key, value)
+            is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+        }
+        edit.putString(RESOLUTION, PS4_RESOLUTION)
+            .putString(FORMAT, "neverh265")
+            .putBoolean(HDR, false)
+            .putInt(BITRATE, idealBitrateKbps(720))
+            .apply()
+    }
+
+    private const val PS4_RESOLUTION = "1280x720"
+    private const val HDR = "checkbox_enable_hdr"
+
+    /** The settings' one-time corrections, for both files. */
+    private fun migrate(prefs: SharedPreferences): SharedPreferences {
         // A handheld's built-in controls may announce themselves as an external pad without a vibrator (the Odin in Xbox mode):
         // the device vibrates for them, so a console's rumble and haptics are felt (owner, 2026-11-23). Written once, a setting.
         if (!prefs.contains(VIBRATE_FALLBACK)) prefs.edit().putBoolean(VIBRATE_FALLBACK, true).apply()

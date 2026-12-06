@@ -902,7 +902,7 @@ fun Shell(
                         }
                         is Screen.PairPc -> PairPcScreen(screen, pcs, startup.defaultPc)
                         is Screen.PairPs -> com.limelight.shell.ps.PsPairScreen(screen)
-                        Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance)
+                        is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, screen.ps5)
                         is Screen.Artwork -> ArtworkScreen(screen)
                         is Screen.GameSettings -> GameSettingsScreen(screen, profileStore, appearance)
                         Screen.DebugInfo -> DebugInfoScreen()
@@ -930,11 +930,17 @@ fun Shell(
                     )
                     Box(Modifier.graphicsLayer { alpha = barAlpha }) {
                         StatusBar(
-                            nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main }, pcOnline = pc?.online == true,
+                            // Settings are the profile's, global for every PC (#179): no PC in the bar there, a badge names the settings instead
+                            nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main && shell.screen != Screen.Settings }, pcOnline = pc?.online == true,
                             wifi = wifi, battery = battery, clock = clock,
                             // The game overview goes back with the same button (its own back handler closes it)
                             onBack = goBack.takeIf { shell.screen.back != null || shell.overviewGame != null },
                             cell = signal.cell,
+                            badge = when (val s = shell.screen) {
+                                Screen.Settings -> res.getString(R.string.devices_pc_settings)
+                                is Screen.PsSettings -> res.getString(R.string.ps_settings_model, com.limelight.shell.ps.PsModel.of(s.ps5).fullName)
+                                else -> null
+                            },
                         )
                         // Under the bar, over the start screen only (its PC and PlayStation tabs; owner, 2026-11-27): it names a
                         // network problem and is gone while there is none
@@ -970,12 +976,12 @@ fun Shell(
                     val hiddenRow = hiddenCount > 0 || showHidden
                     val rowKeys = remember(hiddenRow, tv) {
                         // A TV has no look rows here: its look is fixed but for the palette (docs/gui/PERFORMANCE.md)
-                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds", "haptics", "settings") +
+                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds", "haptics") +
                             if (hiddenRow) listOf("show-hidden") else emptyList()
                     }
                     val navigation = rememberFocusedListNavigation(rowKeys, allowUpExit = false)
                     SideMenuScroll(navigation) {
-                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first), tv) { shell.navigate(Screen.Settings) }
+                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first), tv)
                         if (hiddenRow) {
                             SettingRow(
                                 Symbols.VISIBILITY, res.getString(R.string.shell_side_show_hidden), RowValue.Toggle(showHidden) { repo.setShowHidden(it) },
@@ -989,6 +995,15 @@ fun Shell(
                 DialogLayer((shell.layer as? Layer.Dialog)?.dialog, haze) {
                     feedback.play(Cue.BACK)
                     shell.closeLayer()
+                }
+
+                // "Which console?" (#180): the card goes first, then the chosen model's settings open
+                com.limelight.shell.ps.PsModelLayer(shell.layer == Layer.PsModel, haze) { model ->
+                    shell.closeLayer()
+                    scope.launch {
+                        delay(Motion.EXIT.toLong())
+                        shell.navigate(Screen.PsSettings(model.ps5))
+                    }
                 }
 
                 FilterModalLayer(shell.layer == Layer.Filters, library as? Library.Ready, filterDraft, haze, appearance.reducedMotion) { confirmFilters() }
@@ -1066,7 +1081,6 @@ private fun SideMenuRows(
     navigation: FocusedListNavigation<String>,
     firstModifier: Modifier,
     tv: Boolean,
-    openSettings: () -> Unit,
 ) {
     val res = textResources()
     val themeDark = stringResource(R.string.shell_side_theme_dark)
@@ -1084,7 +1098,6 @@ private fun SideMenuRows(
     SettingRow(Symbols.MUSIC_NOTE, stringResource(R.string.shell_side_sounds), RowValue.Toggle(appearance.sounds) { on -> update { it.copy(sounds = on) } },
         (if (tv) firstModifier else Modifier).focusedListRow(navigation, "sounds"), compact = true)
     SettingRow(Symbols.HAPTICS, stringResource(R.string.shell_side_haptics), RowValue.Toggle(appearance.haptics) { on -> update { it.copy(haptics = on) } }, Modifier.focusedListRow(navigation, "haptics"), compact = true)
-    SettingRow(Symbols.SETTINGS, stringResource(R.string.shell_side_all_settings), RowValue.Action(openSettings), Modifier.focusedListRow(navigation, "settings"), compact = true)
 }
 
 /** The game actions of the shell: start with the launch animation, quit with toasts, no dialogs. */
@@ -1202,7 +1215,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             Hint(Glyph.Cap(InputCap.SPACE), res.getString(R.string.shell_hint_select)), Hint(Glyph.Cap(InputCap.RETURN), res.getString(R.string.shell_hint_apply)),
             hint(Glyph.B, R.string.shell_hint_close),
         ) else listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.X, R.string.shell_hint_reset), hint(Glyph.Y, R.string.shell_hint_apply), hint(Glyph.B, R.string.shell_hint_close))
-        is Layer.Dialog -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_cancel))
+        is Layer.Dialog, Layer.PsModel -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_cancel))
         null -> when (val screen = shell.screen) {
             Screen.Home -> {
                 val viewer = shell.overviewViewer
@@ -1246,7 +1259,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             is Screen.CreateProfile -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPc -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), optionsHint)
             is Screen.PairPs -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            Screen.PsSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.A, R.string.shell_hint_change),
+            is Screen.PsSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.A, R.string.shell_hint_change),
                 optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             is Screen.Pin -> listOf(hint(Glyph.B, R.string.shell_hint_cancel))
             Screen.DebugInfo -> adjust + listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))

@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">PlayStation을 등록하면 여기서 플레이할 수 있어요.</string>
     <string name="ps_pair_new">본체 추가</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">등록됨 · PS5</string>
+    <string name="ps_console_meta">등록됨 · %1$s</string>
     <string name="ps_rename_title">본체 이름 바꾸기</string>
     <string name="ps_rename_note">새 이름은 이 기기의 DELOS 에서만 쓰여요. 비워 두면 본체의 원래 이름(%1$s)을 써요.</string>
     <string name="ps_console_remove">이 본체 삭제</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">시작으로 돌아가기</string>
     <string name="ps_clear">지우기</string>
     <string name="ps_settings_title">PlayStation 설정</string>
+    <string name="ps_model_note">어떤 콘솔인가요?</string>
+    <string name="ps_settings_model">%1$s 설정</string>
+    <string name="ps_model_ps5_meta">HEVC 및 HDR</string>
+    <string name="ps_model_ps4_meta">H.264, HDR 없음</string>
     <string name="ps_settings_purpose">모든 PlayStation 스트림의 화면, 소리, 연결 방식.</string>
     <string name="ps_settings_note">이 설정은 모든 PlayStation 스트림에 적용돼요. PC 설정은 그대로예요.</string>
     <string name="ps_settings_tab_picture">화면</string>

@@ -14,6 +14,8 @@
     <string name="devices_status_with_default">%1$s · %2$s</string>
     <string name="devices_pair_new">Spárovat nové PC</string>
     <string name="devices_pair_new_meta">Vibepollo, Apollo nebo Sunshine</string>
+    <string name="devices_pc_settings">Nastavení PC</string>
+    <string name="devices_start_notice">DELOS je svobodná a otevřená aplikace pro streamování her z tvého PC, postavená na Moonlightu.\nDíky, že hraješ s aplikací DELOS!</string>
     <string name="devices_title">Zařízení</string>
     <string name="devices_note">PC spárovaná s aplikací Delos. Názvy, které tu nastavíš, zůstávají jen na tomto zařízení.</string>
 

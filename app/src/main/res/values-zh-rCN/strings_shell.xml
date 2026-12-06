@@ -29,7 +29,6 @@
     <string name="shell_side_background">背景</string>
     <string name="shell_side_sounds">界面音效</string>
     <string name="shell_side_haptics">触感反馈</string>
-    <string name="shell_side_all_settings">全部设置</string>
     <string name="shell_progress_artwork">正在下载图片素材</string>
     <string name="shell_progress_metadata">正在下载元数据</string>
     <string name="shell_progress_count">%1$d / %2$d</string>

@@ -7,7 +7,7 @@
     <string name="ps_start_pair_note">Pair your PlayStation to play it here.</string>
     <string name="ps_pair_new">Add console</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">Paired · PS5</string>
+    <string name="ps_console_meta">Paired · %1$s</string>
     <string name="ps_rename_title">Rename console</string>
     <string name="ps_rename_note">The new name is only used in DELOS on this device. Leave it empty for the console\'s own name (%1$s).</string>
     <string name="ps_console_remove">Remove this console</string>
@@ -41,6 +41,10 @@
     <string name="ps_back_to_start">Back to start</string>
     <string name="ps_clear">Clear</string>
     <string name="ps_settings_title">PlayStation settings</string>
+    <string name="ps_model_note">Which console?</string>
+    <string name="ps_settings_model">%1$s settings</string>
+    <string name="ps_model_ps5_meta">HEVC and HDR</string>
+    <string name="ps_model_ps4_meta">H.264, no HDR</string>
     <string name="ps_settings_purpose">How every PlayStation stream looks, sounds and connects.</string>
     <string name="ps_settings_note">These settings apply to every PlayStation stream. Your PC settings stay as they are.</string>
     <string name="ps_settings_tab_picture">Picture</string>

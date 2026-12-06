@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">PlayStation を登録すると、ここからプレイできます。</string>
     <string name="ps_pair_new">本体を追加</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">登録済み · PS5</string>
+    <string name="ps_console_meta">登録済み · %1$s</string>
     <string name="ps_rename_title">本体の名前を変更</string>
     <string name="ps_rename_note">新しい名前はこのデバイスの DELOS でのみ使われます。空欄にすると本体の名前（%1$s）に戻ります。</string>
     <string name="ps_console_remove">この本体を削除</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">スタートに戻る</string>
     <string name="ps_clear">クリア</string>
     <string name="ps_settings_title">PlayStation の設定</string>
+    <string name="ps_model_note">どのコンソールですか？</string>
+    <string name="ps_settings_model">%1$s の設定</string>
+    <string name="ps_model_ps5_meta">HEVC と HDR</string>
+    <string name="ps_model_ps4_meta">H.264、HDR なし</string>
     <string name="ps_settings_purpose">PlayStation のストリームの映像・音声・接続。</string>
     <string name="ps_settings_note">この設定はすべての PlayStation ストリームに適用されます。PC の設定は変わりません。</string>
     <string name="ps_settings_tab_picture">映像</string>

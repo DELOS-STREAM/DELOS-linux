@@ -48,7 +48,7 @@
     <string name="tutorial_options_body">El botón de menú derecho abre las opciones del juego resaltado: cerrarlo mientras se ejecuta, cambiar sus ilustraciones, darle ajustes propios u ocultarlo.</string>
     <string name="tutorial_options_try">Pulsa el botón de menú derecho</string>
     <string name="tutorial_side_title">Menú lateral</string>
-    <string name="tutorial_side_body">El botón de menú izquierdo abre el menú lateral: el aspecto de DELOS, los sonidos y todos los ajustes.</string>
+    <string name="tutorial_side_body">El botón de menú izquierdo abre el menú lateral: el aspecto de DELOS y los sonidos.</string>
     <string name="tutorial_side_try">Pulsa el botón de menú izquierdo</string>
     <string name="tutorial_switch_title">PC y PlayStation</string>
     <string name="tutorial_switch_body">En la pantalla de inicio, L1 y R1 alternan entre tus PC y tu PlayStation.</string>
@@ -84,7 +84,7 @@
     <string name="tutorial_pull_try">Arrastra el juego hacia arriba</string>
     <string name="tutorial_hold_touch_body">Mantén pulsado un juego para ver sus opciones: cerrarlo mientras se ejecuta, cambiar sus ilustraciones, darle ajustes propios u ocultarlo.</string>
     <string name="tutorial_hold_touch_try">Mantén pulsado el juego</string>
-    <string name="tutorial_edge_body">Desliza desde el borde izquierdo hacia dentro para abrir el menú lateral: el aspecto de DELOS, los sonidos y todos los ajustes.</string>
+    <string name="tutorial_edge_body">Desliza desde el borde izquierdo hacia dentro para abrir el menú lateral: el aspecto de DELOS y los sonidos.</string>
     <string name="tutorial_edge_try">Desliza desde el borde izquierdo</string>
     <string name="tutorial_nav_title">Barra superior</string>
     <string name="tutorial_nav_body">Los botones de arriba abren tus ajustes, tu perfil y tus PC.</string>

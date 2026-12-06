@@ -35,7 +35,6 @@
     <string name="shell_side_background">Pozadí</string>
     <string name="shell_side_sounds">Zvuky rozhraní</string>
     <string name="shell_side_haptics">Haptika</string>
-    <string name="shell_side_all_settings">Všechna nastavení</string>
 
     <!-- Progress pill above the hint bar -->
     <string name="shell_progress_artwork">Stahování obrázků</string>

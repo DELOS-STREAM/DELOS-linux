@@ -1,0 +1,55 @@
+package com.limelight.ps
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** A PS4 and a PS5 keep their own PlayStation settings (#180). */
+@RunWith(RobolectricTestRunner::class)
+class PsPrefsModelTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before fun clean() {
+        for (file in listOf(PsPrefs.FILE, PsPrefs.FILE_PS4, "ps_consoles")) context.getSharedPreferences(file, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test fun aPs4StartsFromThePs5SettingsWithWhatAPs4Streams() {
+        PsPrefs.prefs(context, ps5 = true).edit()
+            .putBoolean(PsPrefs.SWAP_CHANNELS, true)
+            .putInt(PsPrefs.GYRO_AIM_H, 150)
+            .putBoolean("checkbox_enable_hdr", true)
+            .commit()
+        val ps4 = PsPrefs.prefs(context, ps5 = false)
+        // What is not about the picture carries over
+        assertEquals(true, ps4.getBoolean(PsPrefs.SWAP_CHANNELS, false))
+        assertEquals(150, ps4.getInt(PsPrefs.GYRO_AIM_H, 0))
+        // The picture is a PS4's: 720p, H.264, no HDR, the bitrate for 720p
+        assertEquals("1280x720", ps4.getString("list_resolution", null))
+        assertEquals("neverh265", ps4.getString("video_format", null))
+        assertFalse(ps4.getBoolean("checkbox_enable_hdr", true))
+        assertEquals(PsPrefs.idealBitrateKbps(720), ps4.getInt("seekbar_bitrate_kbps", 0))
+    }
+
+    @Test fun eachModelKeepsItsOwnChangesAfterTheFirstTime() {
+        val ps4 = PsPrefs.prefs(context, ps5 = false)
+        ps4.edit().putString("list_fps", "30").commit()
+        PsPrefs.prefs(context, ps5 = true).edit().putString("list_fps", "60").putBoolean(PsPrefs.SWAP_CHANNELS, true).commit()
+        val again = PsPrefs.prefs(context, ps5 = false)
+        assertEquals("30", again.getString("list_fps", null))
+        // A later PS5 change is not copied again
+        assertFalse(again.getBoolean(PsPrefs.SWAP_CHANNELS, false))
+        assertEquals("60", PsPrefs.prefs(context, ps5 = true).getString("list_fps", null))
+    }
+
+    @Test fun aConsoleNoLongerPairedUsesThePs5Settings() {
+        PsPrefs.prefs(context, ps5 = true).edit().putString("list_fps", "60").commit()
+        PsPrefs.prefs(context, ps5 = false).edit().putString("list_fps", "30").commit()
+        assertEquals("60", PsPrefs.forConsole(context, "gone").getString("list_fps", null))
+        assertEquals("60", PsPrefs.forConsole(context, null).getString("list_fps", null))
+    }
+}

@@ -47,7 +47,7 @@
     <string name="tutorial_options_body">Die rechte Menütaste öffnet die Optionen des ausgewählten Spiels: laufendes Spiel beenden, Artwork ändern, eigene Einstellungen festlegen oder ausblenden.</string>
     <string name="tutorial_options_try">Drücke die rechte Menütaste</string>
     <string name="tutorial_side_title">Seitenmenü</string>
-    <string name="tutorial_side_body">Die linke Menütaste öffnet das Seitenmenü: das Aussehen von DELOS, Sounds und alle Einstellungen.</string>
+    <string name="tutorial_side_body">Die linke Menütaste öffnet das Seitenmenü: das Aussehen von DELOS und Sounds.</string>
     <string name="tutorial_side_try">Drücke die linke Menütaste</string>
     <string name="tutorial_switch_title">PC und PlayStation</string>
     <string name="tutorial_switch_body">Auf dem Startbildschirm wechselst du mit L1 und R1 zwischen deinen PCs und deiner PlayStation.</string>
@@ -83,7 +83,7 @@
     <string name="tutorial_pull_try">Ziehe das Spiel nach oben</string>
     <string name="tutorial_hold_touch_body">Halte ein Spiel gedrückt, um seine Optionen zu öffnen: laufendes Spiel beenden, Artwork ändern, eigene Einstellungen festlegen oder ausblenden.</string>
     <string name="tutorial_hold_touch_try">Halte das Spiel gedrückt</string>
-    <string name="tutorial_edge_body">Wische vom linken Bildschirmrand nach innen, um das Seitenmenü zu öffnen: das Aussehen von DELOS, Sounds und alle Einstellungen.</string>
+    <string name="tutorial_edge_body">Wische vom linken Bildschirmrand nach innen, um das Seitenmenü zu öffnen: das Aussehen von DELOS und Sounds.</string>
     <string name="tutorial_edge_try">Wische vom linken Rand nach innen</string>
     <string name="tutorial_nav_title">Obere Leiste</string>
     <string name="tutorial_nav_body">Die Schaltflächen oben öffnen deine Einstellungen, dein Profil und deine PCs.</string>

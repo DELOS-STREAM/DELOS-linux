@@ -46,7 +46,7 @@
     <string name="tutorial_options_body">右侧菜单键可以打开高亮游戏的选项：退出正在运行的游戏、更换图片素材、单独设置或隐藏游戏。</string>
     <string name="tutorial_options_try">按右侧菜单键</string>
     <string name="tutorial_side_title">侧边菜单</string>
-    <string name="tutorial_side_body">左侧菜单键可以打开侧边菜单： DELOS 外观、音效和全部设置。</string>
+    <string name="tutorial_side_body">左侧菜单键可以打开侧边菜单： DELOS 外观和音效。</string>
     <string name="tutorial_side_try">按左侧菜单键</string>
     <string name="tutorial_switch_title">PC 和 PlayStation</string>
     <string name="tutorial_switch_body">在启动页，用 L1 和 R1 在你的 PC 和 PlayStation 之间切换。</string>
@@ -82,7 +82,7 @@
     <string name="tutorial_pull_try">将游戏向上拖动</string>
     <string name="tutorial_hold_touch_body">长按游戏可以打开选项：退出正在运行的游戏、更换图片素材、单独设置或隐藏游戏。</string>
     <string name="tutorial_hold_touch_try">长按游戏</string>
-    <string name="tutorial_edge_body">从屏幕左边缘向内滑动，打开侧边菜单： DELOS 外观、音效和全部设置。</string>
+    <string name="tutorial_edge_body">从屏幕左边缘向内滑动，打开侧边菜单： DELOS 外观和音效。</string>
     <string name="tutorial_edge_try">从左边缘向内滑动</string>
     <string name="tutorial_nav_title">顶部栏</string>
     <string name="tutorial_nav_body">顶部按钮可以打开设置、个人资料和你的 PC。</string>

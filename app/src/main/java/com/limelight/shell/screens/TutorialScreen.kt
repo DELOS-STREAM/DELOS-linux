@@ -306,7 +306,6 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
             header = { Heading(stringResource(R.string.tutorial_side_title), null) }) { first ->
             SettingRow(Symbols.PALETTE, stringResource(R.string.tutorial_side_theme), RowValue.Action { scene.side = false }, Modifier.focusRequester(first), compact = true)
             SettingRow(Symbols.SPEAKER, stringResource(R.string.tutorial_side_sounds), RowValue.Action { scene.side = false }, compact = true)
-            SettingRow(Symbols.SETTINGS, stringResource(R.string.shell_nav_settings), RowValue.Action { scene.side = false }, compact = true)
         }
         TutorialHints(page, lesson, touch, skip, Modifier.align(Alignment.BottomCenter))
     }

@@ -31,7 +31,6 @@
     <string name="shell_side_background">배경</string>
     <string name="shell_side_sounds">인터페이스 효과음</string>
     <string name="shell_side_haptics">햅틱</string>
-    <string name="shell_side_all_settings">전체 설정</string>
 
     <string name="shell_progress_artwork">아트워크 다운로드 중</string>
     <string name="shell_progress_metadata">메타데이터 다운로드 중</string>

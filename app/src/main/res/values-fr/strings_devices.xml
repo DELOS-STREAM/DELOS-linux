@@ -13,6 +13,8 @@
     <string name="devices_status_with_default">%1$s · %2$s</string>
     <string name="devices_pair_new">Associer un nouveau PC</string>
     <string name="devices_pair_new_meta">Vibepollo, Apollo ou Sunshine</string>
+    <string name="devices_pc_settings">Réglages du PC</string>
+    <string name="devices_start_notice">DELOS est une app libre et open source pour streamer des jeux depuis ton PC, basée sur Moonlight.\nMerci de jouer avec DELOS !</string>
     <string name="devices_title">Appareils</string>
     <string name="devices_note">PC associés à Delos. Les noms que tu définis ici restent sur cet appareil.</string>
     <string name="devices_menu_default_off">Ne pas démarrer avec ce PC</string>

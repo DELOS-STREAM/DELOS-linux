@@ -6,7 +6,7 @@
     <string name="ps_start_pair_note">配对你的 PlayStation，即可在这里游玩。</string>
     <string name="ps_pair_new">添加主机</string>
     <string name="ps_pair_new_meta">PS5 · Remote Play</string>
-    <string name="ps_console_meta">已配对 · PS5</string>
+    <string name="ps_console_meta">已配对 · %1$s</string>
     <string name="ps_rename_title">重命名主机</string>
     <string name="ps_rename_note">新名称只在此设备的 DELOS 中使用。留空则使用主机自己的名称（%1$s）。</string>
     <string name="ps_console_remove">移除此主机</string>
@@ -40,6 +40,10 @@
     <string name="ps_back_to_start">返回开始</string>
     <string name="ps_clear">清除</string>
     <string name="ps_settings_title">PlayStation 设置</string>
+    <string name="ps_model_note">哪台主机？</string>
+    <string name="ps_settings_model">%1$s 设置</string>
+    <string name="ps_model_ps5_meta">HEVC 和 HDR</string>
+    <string name="ps_model_ps4_meta">H.264，无 HDR</string>
     <string name="ps_settings_purpose">每次 PlayStation 串流的画面、声音和连接方式。</string>
     <string name="ps_settings_note">这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。</string>
     <string name="ps_settings_tab_picture">画面</string>

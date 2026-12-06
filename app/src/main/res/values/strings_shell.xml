@@ -44,7 +44,6 @@
     <string name="shell_side_background">Background</string>
     <string name="shell_side_sounds">Interface sounds</string>
     <string name="shell_side_haptics">Haptics</string>
-    <string name="shell_side_all_settings">All settings</string>
 
     <!-- Progress pill above the hint bar -->
     <string name="shell_progress_artwork">Downloading artwork</string>

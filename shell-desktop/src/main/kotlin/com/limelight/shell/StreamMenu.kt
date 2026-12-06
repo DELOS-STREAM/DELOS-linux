@@ -242,7 +242,7 @@ class StreamMenu(private val game: StreamSession) {
     }
 
     private fun savePlayStation(values: Map<String, Any>) {
-        val editor = com.limelight.ps.PsPrefs.prefs(game).edit()
+        val editor = game.playStation!!.settings.edit()
         values.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
@@ -255,7 +255,7 @@ class StreamMenu(private val game: StreamSession) {
 
     /** The preferences a change of [key] is kept in (MenuSaveRule): this game's store, else the profile; on a console the PlayStation settings. */
     private fun savedIn(key: String) =
-        if (game.playStation != null) com.limelight.ps.PsPrefs.prefs(game) else MenuSaveRule.target(ProfileStore.currentSettings(game), gameStore, key)
+        game.playStation?.settings ?: MenuSaveRule.target(ProfileStore.currentSettings(game), gameStore, key)
 
     /**
      * The same handlers without a menu overlay, for a companion screen: its tiles call exactly what the tiles of the menu call. There
@@ -368,7 +368,7 @@ class StreamMenu(private val game: StreamSession) {
         // The laboratory's preset logic, live, as on Android: a console keeps it in the PlayStation settings, a PC as this game's own
         // value (the profile without a game); the stream reads prefConfig at every rumble event, so the next event uses the new preset
         override val rumblePreset get() = RumblePreferences.activePreset(
-            if (playStation) com.limelight.ps.PsPrefs.prefs(game) else gameStore?.preferences ?: ProfileStore.currentSettings(game))
+            game.playStation?.settings ?: gameStore?.preferences ?: ProfileStore.currentSettings(game))
         override fun selectRumblePreset(preset: RumblePresets) {
             if (rumbleUnavailable(preset) != null) return
             RumblePreferences.applyPreset(savedIn(RumblePreferences.FEEL), preset)
