@@ -102,11 +102,11 @@ object WindowChrome {
         ) {
             val actions = actions(fullscreen, canLeaveFullscreen, onToggleFullscreen, onClose)
             val layout = remember { buttonLayout() }
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.limelight.shell.ui.LocalWindowControls provides com.limelight.shell.ui.WindowControls(layout.atStart) {
-                    if (!fullscreen || canLeaveFullscreen) StatusBarButtons(actions)
-                },
-            ) { content() }
+            // Without buttons to show (always full screen: gamescope, Big Picture) the status bar keeps Android's margins
+            val controls = if (!fullscreen || canLeaveFullscreen) {
+                com.limelight.shell.ui.WindowControls(layout.atStart) { StatusBarButtons(actions) }
+            } else null
+            androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalWindowControls provides controls) { content() }
             if (!fullscreen) {
                 WindowDraggableArea(Modifier.fillMaxWidth().height(DRAG_STRIP).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
                 ResizeEdges(window)
