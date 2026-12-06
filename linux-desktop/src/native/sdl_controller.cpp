@@ -292,10 +292,60 @@ SDL_JoystickID instanceOf(SDL_GameController* controller) {
 }
 
 void learnTrackpads(Pad& pad);
+void closeController(SDL_JoystickID which);
+
+bool isSteamDeckDevice(int index) {
+    return SDL_JoystickGetDeviceVendor(index) == STEAM_DECK_VENDOR && SDL_JoystickGetDeviceProduct(index) == STEAM_DECK_PRODUCT;
+}
+
+// SDL's own Steam Deck driver reads the pad from hidraw; Steam Input's virtual copy of it is an evdev device without the back buttons.
+bool isRealSteamDeck(int index) {
+    const char* path = SDL_JoystickPathForIndex(index);
+    return isSteamDeckDevice(index) && path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0;
+}
+
+/**
+ * A game Steam launches (Game Mode, or a Steam shortcut on the desktop) gets SDL_GAMECONTROLLER_IGNORE_DEVICES with the Deck's own
+ * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). DELOS's shortcuts need
+ * them: the Deck is taken off the list so SDL's Deck driver opens the real pad, and openControllers drops the virtual copy.
+ */
+void allowRealSteamDeck() {
+    const char* list = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
+    if (list == nullptr) return;
+    std::string kept;
+    const char* entry = list;
+    while (*entry != '\0') {
+        const char* end = std::strchr(entry, ',');
+        const std::string item(entry, end != nullptr ? end - entry : std::strlen(entry));
+        unsigned vendor = 0, product = 0;
+        const bool deck = std::sscanf(item.c_str(), "%x/%x", &vendor, &product) == 2
+            && vendor == STEAM_DECK_VENDOR && product == STEAM_DECK_PRODUCT;
+        if (!deck && !item.empty()) {
+            if (!kept.empty()) kept += ',';
+            kept += item;
+        }
+        if (end == nullptr) break;
+        entry = end + 1;
+    }
+    SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, kept.c_str(), SDL_HINT_OVERRIDE);
+}
 
 void openControllers() {
+    bool realDeck = false;
+    for (int i = 0; i < SDL_NumJoysticks(); ++i) realDeck = realDeck || isRealSteamDeck(i);
+    if (realDeck) {
+        // A virtual Deck opened before the real one arrived goes now; one pad, one player
+        std::vector<SDL_JoystickID> virtualDecks;
+        for (const Pad& pad : pads) {
+            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(pad.controller);
+            const char* path = SDL_JoystickPath(joystick);
+            if (pad.steamDeck && (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0)) virtualDecks.push_back(pad.instance);
+        }
+        for (SDL_JoystickID which : virtualDecks) closeController(which);
+    }
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
         if (!SDL_IsGameController(i)) continue;
+        if (realDeck && isSteamDeckDevice(i) && !isRealSteamDeck(i)) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
         const bool alreadyOpen = std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
             return SDL_GameControllerGetAttached(pad.controller) && pad.instance == instance;
@@ -1001,6 +1051,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
+    allowRealSteamDeck();
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
     joystickRecordsLeft = JOYSTICK_RECORDS;
