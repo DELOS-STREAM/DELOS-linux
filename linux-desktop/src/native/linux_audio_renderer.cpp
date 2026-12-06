@@ -49,10 +49,13 @@ struct LinuxAudioRenderer::Impl {
 
 namespace {
 constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
-// 40 ms: with 30 the sound crackled in gamescope (Steam Deck Game Mode), where the writes come less evenly; the renderer reported
-// no drops, so the server ran dry between them
+// The server's queue for the stream: 40 ms, at most 120 ms; a write waits at most that long for room (submit, submitPcm)
 constexpr std::uint32_t kTargetBufferUsec = 40000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
+// Playback starts, and after the queue ran dry starts again, only once this much audio is queued (prebuf). Without it the queue
+// held only the last 5 ms packet: each packet arriving a little late was a gap, about 7 a second in gamescope (Steam Deck Game
+// Mode), heard as crackling although every sample arrived. 20 ms of cushion absorbs the arrival jitter.
+constexpr std::uint32_t kStartBufferUsec = 20000;
 constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
 
 void signalMainloop(pa_context*, void* userdata) {
@@ -250,7 +253,7 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
         const pa_buffer_attr attributes{
             .maxlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kMaximumBufferUsec, pa_stream_get_sample_spec(impl->stream))),
             .tlength = static_cast<std::uint32_t>(pa_usec_to_bytes(kTargetBufferUsec, pa_stream_get_sample_spec(impl->stream))),
-            .prebuf = 0,
+            .prebuf = static_cast<std::uint32_t>(pa_usec_to_bytes(kStartBufferUsec, pa_stream_get_sample_spec(impl->stream))),
             .minreq = static_cast<std::uint32_t>(pa_usec_to_bytes(5000, pa_stream_get_sample_spec(impl->stream))),
             .fragsize = static_cast<std::uint32_t>(-1),
         };
@@ -390,18 +393,19 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     }
     bool written = false;
     pa_threaded_mainloop_lock(impl->mainloop);
-    if (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
-        const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
+    // Waits for room as Android's AudioTrack write blocks (AndroidAudioRenderer.playDecodedAudio): the server's queue stays full
+    // and the backlog waits in the stream core's queue, which cbAudioSubmit bounds at 40 ms as Android does. Dropping a packet
+    // whenever the queue was full cut the sound in a steady pattern. At most kMaximumBufferUsec, then the packet is dropped.
+    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::microseconds(kMaximumBufferUsec);
+    const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
+    while (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
         const size_t writable = pa_stream_writable_size(impl->stream);
-        // If the server queue backs up, discard stale queued audio to restore interactivity.
-        pa_usec_t queuedUsec = 0;
-        int negativeLatency = 0;
-        if (pa_stream_get_latency(impl->stream, &queuedUsec, &negativeLatency) >= 0 &&
-                !negativeLatency && queuedUsec > kMaximumBufferUsec) {
-            if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
-        } else if (writable != static_cast<size_t>(-1) && writable >= bytes) {
+        if (writable != static_cast<size_t>(-1) && writable >= bytes) {
             written = pa_stream_write(impl->stream, out, bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
+            break;
         }
+        if (std::chrono::steady_clock::now() >= giveUp) break;
+        pa_threaded_mainloop_wait(impl->mainloop);
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
     (written ? impl->framesWritten : impl->framesDropped).fetch_add(static_cast<std::uint64_t>(frames), std::memory_order_relaxed);
