@@ -33,6 +33,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Clipboard privacy on Linux**: Hide clipboard preview now marks text received from the PC as sensitive, so compatible clipboard managers can keep it out of their history while still allowing it to be pasted.
 - **PlayStation resolution on 16:10 screens:** On a Steam Deck and other 16:10 screens the PlayStation settings showed 1920 × 1080 as unavailable and could not change it. They now offer the console's sizes on every screen.
 - **Quit confirmation:** Links that open a game without its title now show the name from the PC when available, or a generic confirmation.
 - **Screenshots in HDR streams**: Taking a screenshot no longer fails in an HDR stream with sharpening or the upscaler on, such as a PS5 stream.

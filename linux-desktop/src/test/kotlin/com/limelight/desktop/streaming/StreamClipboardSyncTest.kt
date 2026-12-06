@@ -4,6 +4,9 @@ package com.limelight.desktop.streaming
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.ToastKind
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.SystemFlavorMap
+import java.io.InputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -16,6 +19,7 @@ class StreamClipboardSyncTest {
     private class Fixture(smartSync: Boolean = true, connected: Boolean = true, val accepts: Boolean = true) {
         val prefs = PreferenceConfiguration().apply { smartClipboardSync = smartSync; smartClipboardSyncToast = true }
         var local: String? = null
+        var sensitive: Boolean? = null
         var remote = "from the PC"
         val sent = LinkedBlockingQueue<String>()
         val toasts = LinkedBlockingQueue<Pair<String, ToastKind>>()
@@ -33,7 +37,10 @@ class StreamClipboardSyncTest {
             override fun showToast(text: String, kind: ToastKind) { toasts += text to kind }
         }, object : StreamClipboardSync.TextClipboard {
             override fun text() = local
-            override fun setText(text: String) { local = text }
+            override fun setText(text: String, sensitive: Boolean) {
+                local = text
+                this@Fixture.sensitive = sensitive
+            }
         })
 
         fun toast() = toasts.poll(5, TimeUnit.SECONDS)
@@ -59,6 +66,33 @@ class StreamClipboardSyncTest {
         assertEquals("from the PC", f.local)
         assertFalse(f.sync.handleFocusChange(true), "the PC's own text does not go back to it")
         assertTrue(f.sent.isEmpty())
+    }
+
+    @Test fun receivedClipboardFollowsSensitivePreference() {
+        val f = Fixture()
+        for (enabled in listOf(true, false)) {
+            f.prefs.hideClipboardContent = enabled
+            f.sync.getClipboardNow(f.http)
+            assertEquals(f.remote, f.local)
+            assertEquals(enabled, f.sensitive)
+            assertFalse(f.sync.handleFocusChange(true))
+        }
+    }
+
+    @Test fun sensitiveSelectionExposesNativeHintWithoutChangingText() {
+        val map = SystemFlavorMap.getDefaultFlavorMap() as SystemFlavorMap
+        for (enabled in listOf(true, false)) {
+            val selection = clipboardSelection("synthetic text", enabled)
+            assertEquals("synthetic text", selection.getTransferData(DataFlavor.stringFlavor))
+            val hints = selection.transferDataFlavors.filter {
+                "x-kde-passwordManagerHint" in map.getNativesForFlavor(it)
+            }
+            assertEquals(if (enabled) 1 else 0, hints.size)
+            if (enabled) {
+                val bytes = (selection.getTransferData(hints.single()) as InputStream).use { it.readBytes() }
+                assertEquals("secret", bytes.toString(Charsets.US_ASCII))
+            }
+        }
     }
 
     @Test fun aPcWithoutAClipboardCommandIsReportedAsUnsupported() {

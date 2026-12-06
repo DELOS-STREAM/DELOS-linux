@@ -70,6 +70,15 @@ Limits on DELOS for Linux:
 - No session park: a Linux stream does not stop when its window loses the focus, so there is nothing to keep in the background.
 - PSN sign-in reads the clipboard; under Steam's Game Mode copying from Steam's browser is untested.
 
+## Clipboard privacy
+
+When Hide clipboard content is enabled, text received from the PC carries the
+`x-kde-passwordManagerHint` target with the value `secret` on the AWT clipboard.
+This is a Linux counterpart to Android's sensitive clipboard metadata. Managers
+that recognise the hint may omit the text from their history or preview; other
+managers can ignore it. The hint does not prevent applications from reading the
+clipboard. Physical KDE, XWayland and Game Mode behaviour is not verified.
+
 ## Touch screen
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
