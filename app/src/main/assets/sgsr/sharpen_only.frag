@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // Sharpen only: no scaling, one contrast-adaptive sharpen pass at the stream's own resolution.
 // FidelityFX CAS (MIT, AMD) on the five-sample cross at a scale factor of 1, per colour channel, in the
 // encoded domain (SDR gamma or HDR PQ code values). SharpenOnly.java is the CPU reference of these steps;

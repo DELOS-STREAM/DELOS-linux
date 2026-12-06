@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // Presentation-only sharpening: the sharpened result is never accumulated into history.
 precision highp float;
 uniform highp sampler2D ps0;

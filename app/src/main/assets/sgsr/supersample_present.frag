@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // SGSR 1 final resolve and independent bounded sharpening. The input stays RGB/PQ until
 // the output conversion, and the slider never changes reconstruction gain.
 precision highp float;

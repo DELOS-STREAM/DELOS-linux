@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 precision highp float;
 uniform highp sampler2D source;
 uniform vec2 sourceSize;

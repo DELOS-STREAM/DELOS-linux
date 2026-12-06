@@ -1,5 +1,5 @@
 #version 450
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // Whole-frame cut detection for the PyroWave SGSR 2 upscaler, the Vulkan counterpart of
 // assets/sgsr/scene_change.comp: compares the mean luma of an 8x8 grid of the current and the previous
 // frame. A false positive only drops the temporal history for one frame. The pipeline layout is the

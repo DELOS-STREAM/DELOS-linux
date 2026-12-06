@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // Pyramidal Lucas-Kanade backward flow on an 8-pixel grid, in the inverse compositional form: the
 // current picture's gradients and their matrix once per cell, then only the previous picture per
 // iteration. Direction: current -> previous. RG = where the cell's centre was in the previous

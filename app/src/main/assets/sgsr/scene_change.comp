@@ -1,5 +1,5 @@
 #version 310 es
-// Copyright (c) 2026 Delos contributors. GPL-3.0-or-later.
+// Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // Conservative whole-frame cut detection: the mean luma of 8 x 8 blocks of the two pictures (16
 // samples of the pyramid's coarsest level each, so motion within a block hardly changes it), 1 when
 // the blocks' mean difference is above 0.08. False positives merely reset temporal history; a cut
