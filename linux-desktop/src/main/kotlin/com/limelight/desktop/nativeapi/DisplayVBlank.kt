@@ -43,13 +43,15 @@ class DisplayVBlank private constructor(private val handle: Long, nominalPeriodN
         }
     }
 
-    /** The first vblank after [now] as predicted from the last one; 0 before any was seen or after the source ended. */
+    /**
+     * The first vblank after [now] as predicted from the last one, also for a [now] before it (the HDR window's frames are timed
+     * after the fact, HdrStreamWindow.feedStats); 0 before any was seen or after the source ended.
+     */
     fun nextAfter(now: Long): Long {
         val last = lastNanos
         val period = periodNanos
         if (!running || last == 0L || period <= 0) return 0L
-        if (now < last) return last
-        return last + ((now - last) / period + 1) * period
+        return firstAfter(last, period, now)
     }
 
     val alive: Boolean get() = running
@@ -72,6 +74,9 @@ class DisplayVBlank private constructor(private val handle: Long, nominalPeriodN
                 Bridge(type.getMethod("access\$nativeWaitTick", java.lang.Long.TYPE), type.getMethod("access\$nativeClose", java.lang.Long.TYPE))
             }.getOrNull()
         }
+
+        /** The first refresh strictly after [now] on the grid of vblanks [period] apart through [last], before or after [last]. */
+        internal fun firstAfter(last: Long, period: Long, now: Long): Long = last + (Math.floorDiv(now - last, period) + 1) * period
 
         /** Opens the vblank source of the display refreshing at [refreshHz]; call once Skiko's native library is loaded (a window is showing). */
         fun start(refreshHz: Int): DisplayVBlank? {
