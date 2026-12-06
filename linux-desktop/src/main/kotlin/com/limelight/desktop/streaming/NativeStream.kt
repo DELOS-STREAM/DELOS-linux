@@ -87,7 +87,7 @@ internal class NativeStream(
         // An A/B run may stream with another Frame pacing mode (DelosStreamActivity's StreamAb.getFramePacing); a console's settings then
         // take Phase lock back to the default (consolePreferences)
         fun PreferenceConfiguration.ab() = apply { if (abFramePacing >= 0) framePacing = abFramePacing }
-        if (psConsoleId != null) consolePreferences(PreferenceConfiguration.readPreferences(this, PsPrefs.prefs(this)).ab())
+        if (psConsoleId != null) consolePreferences(PreferenceConfiguration.readPreferences(this, PsPrefs.forConsole(this, psConsoleId)).ab())
         else PreferenceConfiguration.readPreferences(this).ab()
     }
 
@@ -744,7 +744,7 @@ internal class NativeStream(
         if (psConsoleId == null) return
         prefConfig.videoScaleMode = mode
         scaleMode = mode
-        PsPrefs.prefs(this).edit().putString("list_video_scale_mode", mode.name.lowercase(java.util.Locale.ROOT)).apply()
+        PsPrefs.forConsole(this, psConsoleId).edit().putString("list_video_scale_mode", mode.name.lowercase(java.util.Locale.ROOT)).apply()
     }
 
     // The loader
@@ -851,7 +851,7 @@ internal class NativeStream(
         // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC stream as this
         // game's own value, the profile only without a game (MenuSaveRule)
         if (psConsoleId != null) {
-            PsPrefs.prefs(this).edit()
+            PsPrefs.forConsole(this, psConsoleId).edit()
                 .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
                 .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
                 .apply()
