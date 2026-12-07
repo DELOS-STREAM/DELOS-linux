@@ -6,7 +6,6 @@ import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.ToastKind
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
 
 /**
  * Clipboard sync between this computer and the PC during a stream (Android: StreamClipboardSync.java): sends the local clipboard
@@ -43,7 +42,7 @@ internal class StreamClipboardSync(
     /** This computer's clipboard, plain text. */
     interface TextClipboard {
         fun text(): String?
-        fun setText(text: String)
+        fun setText(text: String, sensitive: Boolean)
     }
 
     /** The text DELOS last put on the clipboard or sent from it; it is not sent again unless forced. */
@@ -100,7 +99,7 @@ internal class StreamClipboardSync(
             if (delay > 0) Thread.sleep(delay.toLong())
             val clipboardContent = httpConn.getClipboard()
             marked = clipboardContent
-            clipboard.setText(clipboardContent)
+            clipboard.setText(clipboardContent, prefConfig.hideClipboardContent)
             if (prefConfig.smartClipboardSyncToast) host.showToast(host.getString(R.string.get_clipboard_success), ToastKind.SUCCESS)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -117,8 +116,8 @@ internal class StreamClipboardSync(
             if (clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) clipboard.getData(DataFlavor.stringFlavor) as? String else null
         }.getOrNull()
 
-        override fun setText(text: String) {
-            val selection = StringSelection(text)
+        override fun setText(text: String, sensitive: Boolean) {
+            val selection = clipboardSelection(text, sensitive)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
         }
     }
