@@ -2065,3 +2065,37 @@ Portable and Arch checksums verified. Both extracted runtimes passed
 --process-builder-smoke and --bundle-smoke, and portable temporary launcher
 symlink passed ProcessBuilder. Artifacts are unpublished local Preview 33,
 Android version 1.6.3; exact locations and limits in HANDOVER.md.
+
+
+## 2026-12-10 — Preview 34 controlled throughput investigation
+
+Supersedes the Preview 33 "two unexplained throughput failures" status.
+Production sources at 9f26ae980 were restored temporarily for serial comparisons,
+with Preview 34 bytes saved and restored in finally blocks. The benchmark source
+was unchanged for the first comparisons; native/core source diffs against that
+baseline were empty during its runs. No hardware/software configuration changed.
+
+| Production / test environment | H.264 | PyroWave |
+| --- | --- | --- |
+| 9f26ae980, no display authorization, original harness | fail: 65/360 drawn | fail: 54/360 drawn |
+| 9f26ae980, authorized GL, original cold harness | pass: 354/357/360 across routes | fail: 85/360 drawn |
+| Preview 34, authorized GL, original full suite | pass | pass |
+| 9f26ae980, authorized GL, explicit per-route warm-up | pass: 359/360/360 | pass: 358/360 |
+
+Every measured baseline route delivered all 360 frames. Missing/unauthorized
+DISPLAY forced Skia raster instead of the window's GPU path. Cold/process-order
+sensitivity also affects the short benchmark: baseline PyroWave failed early,
+while the full current suite passed. The exact source of the original first-run
+stall was not profiled; startup sensitivity is an inference from these results,
+not proof of a particular compiler/driver issue. Revised warm-up records first/
+max draw times separately, then asserts a fresh full 360-frame run. Frame-count
+and p95 latency thresholds are unchanged. Baseline PyroWave's first warm-up draw
+was 86.07 ms versus 3.19 ms in its measured GPU route.
+
+The standalone old-package JUnit comparison was invalid: first the native Skiko
+resource path was incomplete, then current test bytecode expected the newer
+LinuxStreamRequest constructor ABI. No performance conclusion uses those runs;
+use the fully recompiled baseline instead. No repeated performance assertion
+was removed or converted into a skip. No decoder/presenter performance code was
+changed. H.264's offscreen import check can still use hardware decoding through
+CPU planes; these results do not prove sustained VA-API zero-copy gameplay.

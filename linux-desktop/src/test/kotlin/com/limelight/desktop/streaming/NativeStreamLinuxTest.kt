@@ -297,6 +297,8 @@ class NativeStreamLinuxTest {
             // The capability chain's three routes: GPU frames, hardware decoding through CPU planes, software decoding
             for ((gpuFrames, hardware) in listOf(true to true, false to true, false to false)) {
                 NativeVideoFrames.setAllowed(gpuFrames)
+                // Warm this route before measuring steady-state throughput; keep startup evidence separate.
+                println("WARMUP " + drawPipeline(clip, context, hardware).line)
                 val run = drawPipeline(clip, context, hardware)
                 println(run.line)
                 assertEquals(FRAMES, run.submitted)
@@ -327,6 +329,7 @@ class NativeStreamLinuxTest {
             for (gpuFrames in listOf(true, false)) {
                 NativeVideoFrames.setAllowed(gpuFrames)
                 // For PyroWave the clip's length is the number of frames (NativeMoonlightCore.pipelineSmoke)
+                println("WARMUP " + drawPipeline(ByteArray(FRAMES), context, hardware = true, codec = MoonBridge.VIDEO_FORMAT_PYROWAVE).line)
                 val run = drawPipeline(ByteArray(FRAMES), context, hardware = true, codec = MoonBridge.VIDEO_FORMAT_PYROWAVE)
                 println(run.line)
                 assertEquals(FRAMES, run.submitted)
@@ -373,13 +376,18 @@ class NativeStreamLinuxTest {
         }
         val refresh = 1_000_000_000L / FPS
         var drawTotal = 0L
+        var firstDraw = 0L
+        var maxDraw = 0L
         var draws = 0
         while (!done.get()) {
             val before = System.nanoTime()
             scene.render(before).close()
             // A window's frame ends when the GPU has drawn it: count that time too
             if (surface != null) context?.flushAndSubmit(surface, true)
-            drawTotal += System.nanoTime() - before
+            val drawTime = System.nanoTime() - before
+            if (draws == 0) firstDraw = drawTime
+            maxDraw = maxOf(maxDraw, drawTime)
+            drawTotal += drawTime
             draws++
             renderer.awaitFrame(before + refresh)
         }
@@ -392,13 +400,13 @@ class NativeStreamLinuxTest {
         // The GPU slots' images belong to [context]: closed now, before the context, not later by Skia's cleaner after it has gone
         renderer.releaseGpuImages()
         val line = String.format(Locale.US,
-            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
+            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %% | first draw %.2f ms | max draw %.2f ms",
             if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", WIDTH, HEIGHT, FPS,
             submitted, counters.delivered, counters.gpuDelivered, counters.composeDrawCallbacks,
             if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
             if (video.decodedUnits > 0) video.handOffNanos / video.decodedUnits / 1e6 else -1.0,
             latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6,
-            cpuPercent)
+            cpuPercent, firstDraw / 1e6, maxDraw / 1e6)
         return PipelineRun(submitted, counters.delivered, counters.composeDrawCallbacks, counters.gpuDelivered, latency?.p95Ms ?: Float.MAX_VALUE, line)
     }
 

@@ -86,3 +86,27 @@ or publish secrets. Physical/live checks remain pending: validate exact title
 matching, provider errors/missing-key Sunshine fallback, hero/logo/wide presentation,
 cache reuse after restart, rapid navigation and launch preemption on HD 630.
 Actual Android-device comparison is not established by fixture screenshots.
+
+
+## Offscreen throughput tests
+
+`NativeStreamLinuxTest.decodedFramesAreDrawnAsTheyArrive` and
+`pyroWaveFramesAreDrawnAsTheyArrive` measure a 90 fps decode-to-draw pipeline.
+Run them from the existing KDE session with its valid DISPLAY and XAUTHORITY
+inherited. The native offscreen GL context uses XOpenDisplay independently of
+Java's headless flag. An absent display or failed authorization falls back to
+Skia CPU raster; that path cannot establish GPU presentation throughput.
+Do not lower the delivered/drawn frame or latency thresholds to accommodate it.
+Record `gpu-scene` versus `raster-scene` with every result. Each route first
+logs a separate 360-frame WARMUP, then asserts an independent 360-frame measured
+run. Warm-up primes JVM, Skia and decoder startup work; it does not change the
+measured frame counts, 90 percent draw requirement or two-refresh p95 limit.
+First/max draw times are logged for both phases; cold startup remains separate
+acceptance evidence. Supplying DISPLAY
+without its matching authorization is insufficient. No credentials should be
+printed or copied into the repository.
+
+The December 10 Preview 34 validation uses the existing user-manager display
+environment read in memory, without desktop changes. Baseline and outcome
+evidence: PORTING.md. Physical comparison procedure:
+[HD 630 streaming comparison](docs/LINUX_STREAM_ACCEPTANCE.md).
