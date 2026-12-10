@@ -33,6 +33,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
 - **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.
 - **PlayStation resolution on 16:10 screens:** On a Steam Deck and other 16:10 screens the PlayStation settings showed 1920 × 1080 as unavailable and could not change it. They now offer the console's sizes on every screen.
 - **Quit confirmation:** Links that open a game without its title now show the name from the PC when available, or a generic confirmation.

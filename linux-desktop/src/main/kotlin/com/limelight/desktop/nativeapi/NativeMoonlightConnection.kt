@@ -106,7 +106,7 @@ class NativeMoonlightConnection(
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),
                     session.remoteInputKey, session.remoteInputIv,
-                    listener, renderer, preferHardwareDecoder, shutdownRequested,
+                    listener, renderer, preferHardwareDecoder, settings.fullRange, shutdownRequested,
                 )
                 state.set(if (result == 0) State.RUNNING else State.STOPPED)
                 log("LiStartConnection returned $result for appId=${session.app.id}")
@@ -234,7 +234,7 @@ class NativeMoonlightConnection(
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
         preferredHardwareApi: String, selectedRenderer: String, selectedRendererImplementation: String,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
-        preferHardwareDecoder: Boolean, shutdownRequested: java.util.concurrent.atomic.AtomicBoolean,
+        preferHardwareDecoder: Boolean, fullRange: Boolean, shutdownRequested: java.util.concurrent.atomic.AtomicBoolean,
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()

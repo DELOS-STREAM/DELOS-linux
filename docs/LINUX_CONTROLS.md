@@ -3,6 +3,10 @@
 The pad's own state reaches the PC through SDL (`linux-desktop/src/native/sdl_controller.cpp`); the shortcuts below are decided on
 the client, 1:1 with Android's `ControllerHandler` (issue #102). Code: `PadMenuButtons.kt`, `StreamInput.kt`, `StreamTouchSwipe.kt`.
 
+Controller battery reports follow the saved preference before forwarding starts;
+the default is on. See [streaming settings parity](LINUX_STREAM_SETTINGS_PARITY.md)
+for the native mapping and physical acceptance limits.
+
 ## Every pad (Android's rules)
 
 | Input | Tap / short press | Hold |

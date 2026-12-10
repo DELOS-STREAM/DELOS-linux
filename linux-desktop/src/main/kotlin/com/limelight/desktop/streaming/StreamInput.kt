@@ -142,8 +142,7 @@ internal class StreamInput(
         captured = padSink == null && !prefs.absoluteMouseMode
         forwarding = true
         // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only as the settings allow
-        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadMotionOtherPads, prefs.gamepadTouchpadAsMouse,
-            prefs.deadzonePercentage, prefs.flipFaceButtons)
+        SdlController.setPadOptions(prefs)
         if (padSink != null) SdlController.setPadSink(padSink)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         touchScreen.applyMouseMode(touchMode ?: StreamTouch.savedMouseMode(

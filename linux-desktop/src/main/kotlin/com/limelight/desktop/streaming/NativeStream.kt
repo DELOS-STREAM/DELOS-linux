@@ -1160,6 +1160,7 @@ internal class NativeStream(
                 controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController),
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,
+                fullRange = prefs.fullRange,
             )
         }
 

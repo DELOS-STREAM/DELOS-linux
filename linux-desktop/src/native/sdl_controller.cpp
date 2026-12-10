@@ -38,6 +38,7 @@ bool touchpadAsMouse = false;
 double stickDeadzone = 0.05;
 // Settings: "Swap face buttons" (flipFaceButtons): A and B, X and Y trade places for the PC (ControllerHandler.handleFlipFaceButtons)
 bool flipFaceButtons = false;
+bool batteryReport = true;
 // ControllerHandler.BATTERY_RECHECK_INTERVAL_MS: a pad's battery is read this often and sent when it changed
 constexpr int BATTERY_RECHECK_SECONDS = 120;
 // Touchpad as mouse: a full swipe across the touchpad moves the mouse this many pixels (half that up and down on a pad's one wide
@@ -656,7 +657,10 @@ bool batteryOf(SDL_GameController* controller, int& state, int& percent) {
 }
 
 /** ControllerHandler.sendControllerBatteryPacket every [BATTERY_RECHECK_SECONDS]: the pad's battery, when it changed. */
+bool shouldReportBattery() { return batteryReport && padSink == nullptr; }
+
 void reportBattery(Pad& pad) {
+    if (!shouldReportBattery()) return;
     const auto now = std::chrono::steady_clock::now();
     if (pad.batteryState >= 0 && now - pad.batteryReadAt < std::chrono::seconds(BATTERY_RECHECK_SECONDS)) return;
     pad.batteryReadAt = now;
@@ -1274,13 +1278,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
 // zone in percent and "Swap face buttons".
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetPadOptions(JNIEnv*, jobject, jboolean motion, jboolean otherPads,
-                                                                   jboolean touchpadMouse, jint deadzonePercent, jboolean flipFace) {
+                                                                   jboolean touchpadMouse, jint deadzonePercent, jboolean flipFace, jboolean reportBatteryEnabled) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     gamepadMotion = motion == JNI_TRUE;
     otherPadMotion = otherPads == JNI_TRUE;
     touchpadAsMouse = touchpadMouse == JNI_TRUE;
     stickDeadzone = std::clamp(deadzonePercent, 0, 100) / 100.0;
     flipFaceButtons = flipFace == JNI_TRUE;
+    batteryReport = reportBatteryEnabled == JNI_TRUE;
 }
 
 // The motion samples queued since the last call (six floats each, see pendingMotion).
@@ -1469,6 +1474,7 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     packTriggerEffects(effects, DS_EFFECT_RIGHT_TRIGGER, 0x26, 0x21, payload, payload);
     for (int at : {DS5_ENABLE_BITS1, DS5_RIGHT_TRIGGER, DS5_RIGHT_TRIGGER + 1, DS5_RIGHT_TRIGGER + DS_EFFECT_PAYLOAD_SIZE, DS5_LEFT_TRIGGER})
         values.push_back(effects[at]);
+    values.push_back(shouldReportBattery() ? 1 : 0);
     streamHeld = savedHeld;
     guideDown = savedGuide;
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));

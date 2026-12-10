@@ -2099,3 +2099,28 @@ use the fully recompiled baseline instead. No repeated performance assertion
 was removed or converted into a skip. No decoder/presenter performance code was
 changed. H.264's offscreen import check can still use hardware decoding through
 CPU planes; these results do not prove sustained VA-API zero-copy gameplay.
+
+
+Final Preview 34 validation: 30 targeted cases passed, followed by the full
+650-test Linux suite (649 passed, one HDR window case skipped, no failures or
+errors). The measured routes delivered 360 frames each and drew 358–360;
+maximum measured available-to-draw p95 was 1.68 ms. Warm-up evidence stays
+separate. Tests ran with one Gradle worker and two native compiler jobs maximum,
+using the existing authorized offscreen display. No worker rebuild, Android
+source edits, physical stream, system update, merge, push or publication.
+
+`test prepareLinuxLauncher writeLinuxTarChecksum --max-workers=1 --no-daemon
+--offline --console=plain` succeeded. Arch package-arch.sh succeeded without
+installation. Both extracted formats passed executable java/jexec/jspawnhelper
+checks, ProcessBuilder, bundled JNI/core/SDL and native connection-configuration
+smokes, launch from app root and /tmp, plus PATH and temporary usr/bin symlink
+resolution. Both Preview 33 rollback checksum sidecars still verify. The original
+33 package comparison through current test bytecode is excluded from evidence.
+
+| Local Preview 34 artifact | SHA256 |
+| --- | --- |
+| delos-linux-1.6.3-preview-34-x86_64.tar.gz | `b7b13f09f5f47d0229c3a8333b79014bb31d0b1472d3736e9ba64c6eae71506a` |
+| delos-linux-preview-1.6.3.preview-34-x86_64.pkg.tar.zst | `3a91b2cb5bcf352b39f6a5410d96b41d8ca48c9ae4efe15f2e0f3206acfdff3a` |
+
+Each archive has a verified relative-name .sha256 sidecar. Package locations and
+physical acceptance limits: HANDOVER.md. Benchmark commit: 4567858b8.

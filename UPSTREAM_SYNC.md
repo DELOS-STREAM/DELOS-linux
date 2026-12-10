@@ -5,6 +5,19 @@ changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
 
+## 2026-12-10 — local Preview 34 settings review
+
+Fetched origin with tags/prune. Android tip remains 8bde8562f, unchanged from the
+Preview 33 handover. Read the current Android changelog and stream builder,
+colour-range selection, battery-report scheduling and preference defaults.
+Ported existing Android full-range selection (MediaCodecDecoderRenderer.java:
+638–644, DelosStreamActivity.java:756) and the battery-report preference gate
+(ControllerHandler.java:4009) to Linux-only adapters. No shared sources changed.
+The upstream Pearl upscaler/core-submodule relocation remains separate work;
+no merge/rebase or submodule-pointer update was performed. Recursive submodules
+still match this branch's recorded gitlinks. This is an unpublished local test
+preview, with no release tag or remote writes.
+
 ## 2026-12-04 — full merge of Android main (issue #2, M0)
 
 The selective-port model ends here. Android `main` (375 commits since the 2026-11-25 merge base, through v1.6.3) is

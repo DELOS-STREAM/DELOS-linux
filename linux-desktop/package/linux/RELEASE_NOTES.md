@@ -1,3 +1,29 @@
+# Preview 34 — local streaming settings test package
+
+Full colour range now reaches MoonBridge instead of always requesting limited
+range. The controller battery-report preference now gates native SDL reports.
+Defaults remain limited colour range and battery reports on. Preview 33's saved
+20–200 percent resolution scaling is preserved. The clipboard branch is separate
+and is not included in this settings package.
+
+Validation: 28 targeted tests passed. Full Linux suite: 650 tests, 649 passed,
+one HDR window test skipped, no failures or errors. The two previously failing
+throughput tests expose environment and startup/order sensitivity. Both tests
+pass on unchanged baseline production code with authorized offscreen GL and
+explicit warm-up. They now log warm-up separately from a full independent
+360-frame measurement. No measured throughput thresholds were changed.
+These offscreen synthetic tests are not physical streaming acceptance.
+
+Controlled 1080p60 comparison against Moonlight Qt is documented in
+LINUX_STREAM_ACCEPTANCE.md in the source tree. Actual host colour range and scale,
+VA-API playback, controller battery events, audio/input response, fullscreen
+normal/error return and CPU/GPU utilization remain physical acceptance work.
+Top-center alignment and metered-network bitrate mapping remain incomplete.
+Only JDK 17 is available here; the documented JDK 22+ launcher-exit requirement
+remains unverified. No package installation, system update or publication.
+
+---
+
 # Preview 33 — local settings test package (10 December 2026)
 
 This is an unpublished development package for resolution-scale validation.

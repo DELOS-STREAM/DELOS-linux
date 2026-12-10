@@ -17,6 +17,7 @@ data class LinuxStreamRequest(
     val persistController: Boolean = true,
     val virtualDisplay: Boolean = false,
     val hdr: Boolean = false,
+    val fullRange: Boolean = false,
 ) {
     init {
         require(width in 640..4096 && height in 360..4096) { "Unsupported stream dimensions" }

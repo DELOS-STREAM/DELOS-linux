@@ -1,6 +1,53 @@
 # Linux session handover
 
-## 2026-12-10 — settings reconciliation (development validation incomplete)
+## 2026-12-10 — local Preview 34, automated validation complete
+
+Branch: `bugfix/10-settings-parity`; Preview 33 scale fix `5ad9a7952` retained.
+Benchmark commit `4567858b8` separates warm-up from a full independent measured
+360-frame run, with unchanged frame-count and latency assertions. Settings/native
+mapping commit is recorded in the final follow-up below. Clipboard remains on
+its separate branch at `458c5a4a6`; it is not included in these settings packages.
+Original linux-native UI edits and all unrelated worktrees were preserved.
+No merge, push, tag, publication, installation or system update was performed.
+
+Full colour range now travels from persisted preferences through the request and
+JNI to MoonBridge; controller battery reporting now obeys its persisted toggle
+before native forwarding starts. Defaults remain limited range and battery on.
+Fresh-load/native-boundary tests cover both. Android/shared sources unchanged.
+Changed adapters: NativeStream, LinuxStreamRequest, NativeMoonlightConnection,
+NativeMoonlightCore, StreamInput, SdlController and their two native bridges.
+Coverage: StreamingPreferencesTest, SdlControllerTest, NativeStreamLinuxTest.
+Owning audit: [streaming settings parity](docs/LINUX_STREAM_SETTINGS_PARITY.md).
+
+Validation: 30 targeted tests passed, then 650 full Linux tests: 649 passed,
+one HDR-window test skipped, zero failures/errors. Both throughput tests pass on
+unchanged production baseline and current code with authorized offscreen GL and
+explicit warm-up. Raster fallback and startup/order sensitivity explain the
+previous benchmark failures; the exact original first-run stall was not profiled.
+No rendering performance thresholds or decoder/presenter code were weakened.
+Detailed baseline/measurement/package evidence belongs in PORTING.md; test
+prerequisites in TESTING.md. Native compilation stayed at two jobs maximum;
+Gradle used one worker and existing memory caps. No worker rebuild.
+
+Local packages (each has a verified relative-name SHA256 sidecar):
+- `linux-desktop/build/distributions/delos-linux-1.6.3-preview-34-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-34-x86_64.pkg.tar.zst`
+Both extracted packages passed executable runtime-helper, ProcessBuilder,
+JNI/core/SDL, native configuration and launcher/PATH/symlink checks. Preview 33
+rollback archives still verify. Packages use the branch's Android version 1.6.3.
+Only JDK 17 is available: JDK 22+ GUI launcher-exit validation remains unverified.
+
+Stop here for maintainer physical tests using the controlled
+[1080p60 HD 630 / Moonlight Qt procedure](docs/LINUX_STREAM_ACCEPTANCE.md).
+Actual host scale/range, sustained VA-API zero-copy, fullscreen normal/error
+return, audio, controller response/battery events and CPU/GPU utilization remain
+unverified. Some offscreen H.264 import checks still fall back to CPU planes;
+passing these synthetic tests does not establish real streaming performance.
+Top-center alignment, metered bitrate and complete platform-option visibility
+remain incomplete; see the parity audit. No partial drawing-only alignment fix.
+
+
+## 2026-12-10 — Preview 33 reconciliation (superseded by Preview 34)
 
 Continue `bugfix/10-settings-parity`; the existing resolution-scale test was
 preserved and completed. Android `DelosStreamActivity.java:743` and

@@ -925,7 +925,11 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     return true;
 }
 
-jstring smokeDescription(JNIEnv* env) {
+int preferredColorRange(jboolean fullRange) {
+    return fullRange == JNI_TRUE ? COLOR_RANGE_FULL : COLOR_RANGE_LIMITED;
+}
+
+jstring smokeDescription(JNIEnv* env, jboolean fullRange) {
     SERVER_INFORMATION server{};
     STREAM_CONFIGURATION stream{};
     CONNECTION_LISTENER_CALLBACKS conn{};
@@ -947,10 +951,13 @@ jstring smokeDescription(JNIEnv* env) {
     stream.streamingRemotely = STREAM_CFG_AUTO;
     stream.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
     stream.supportedVideoFormats = VIDEO_FORMAT_H264;
+    stream.colorRange = preferredColorRange(fullRange);
     if (server.serverCodecModeSupport != SCM_H264 || stream.width != 1280 || stream.height != 720 ||
         stream.fps != 60 || stream.audioConfiguration != AUDIO_CONFIGURATION_STEREO || conn.stageStarting != nullptr ||
         video.setup != nullptr || audio.init != nullptr || LiGetStageName(STAGE_RTSP_HANDSHAKE) == nullptr) return nullptr;
-    return env->NewStringUTF("dry-run: SERVER_INFORMATION, STREAM_CONFIGURATION and callback tables initialized; no host contacted");
+    return env->NewStringUTF(stream.colorRange == COLOR_RANGE_FULL
+        ? "dry-run: SERVER_INFORMATION, STREAM_CONFIGURATION colorRange=full; no host contacted"
+        : "dry-run: SERVER_INFORMATION, STREAM_CONFIGURATION colorRange=limited; no host contacted");
 }
 } // namespace
 
@@ -997,7 +1004,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeLaunchQueryParame
     return query ? env->NewStringUTF(query) : nullptr;
 }
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeConnectionSmoke(JNIEnv* env, jobject) { return smokeDescription(env); }
+Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeConnectionSmoke(JNIEnv* env, jobject, jboolean fullRange) { return smokeDescription(env, fullRange); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNIEnv* env, jobject owner, jobject listener, jobject renderer) {
     std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
@@ -1279,7 +1286,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     jint supportedFormats, jint refreshRate, jstring preferredHardwareApi, jstring selectedRenderer,
     jstring selectedRendererImplementation,
     jbyteArray inputKey, jbyteArray inputIv,
-    jobject listener, jobject renderer, jboolean preferHardwareDecoder, jobject shutdownRequested) {
+    jobject listener, jobject renderer, jboolean preferHardwareDecoder, jboolean fullRange, jobject shutdownRequested) {
     std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
@@ -1338,7 +1345,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     const int result = Java_com_limelight_nvstream_jni_MoonBridge_startConnection(
         env, nullptr, address, appVersion, gfeVersion, sessionUrl, codecSupport,
         width, height, fps, bitrate, packetSize, STREAM_CFG_AUTO, audioConfiguration,
-        supportedFormats, refreshRate, inputKey, inputIv, 0, COLORSPACE_REC_709, COLOR_RANGE_LIMITED);
+        supportedFormats, refreshRate, inputKey, inputIv, 0, COLORSPACE_REC_709, preferredColorRange(fullRange));
     g_prepared_start = false;
     if (env->ExceptionCheck()) env->ExceptionClear();
     if (selectedApi) env->ReleaseStringUTFChars(preferredHardwareApi, selectedApi);

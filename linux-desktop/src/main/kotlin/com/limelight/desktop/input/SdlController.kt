@@ -153,10 +153,14 @@ object SdlController {
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
      * one; PadArrival), [touchpadAsMouse] (also a touchpad the PC was told of moves the PC's mouse instead of sending touch contacts;
      * any other pad's touchpad, the Steam Deck's trackpads too, always does), the sticks' dead zone [deadzonePercent] and
-     * [flipFaceButtons] ("Swap face buttons").
+     * [flipFaceButtons] ("Swap face buttons") and [batteryReport] (whether the PC receives battery reports).
      */
-    fun setPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean) {
-        if (initialized) runCatching { nativeSetPadOptions(motion, otherPads, touchpadAsMouse, deadzonePercent, flipFaceButtons) }
+    fun setPadOptions(prefs: com.limelight.preferences.PreferenceConfiguration) = setPadOptions(
+        prefs.gamepadMotionSensors, prefs.gamepadMotionOtherPads, prefs.gamepadTouchpadAsMouse,
+        prefs.deadzonePercentage, prefs.flipFaceButtons, prefs.enableBatteryReport)
+
+    fun setPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean = true) {
+        if (initialized) runCatching { nativeSetPadOptions(motion, otherPads, touchpadAsMouse, deadzonePercent, flipFaceButtons, batteryReport) }
     }
 
     /**
@@ -264,7 +268,7 @@ object SdlController {
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
-    private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean)
+    private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean)
     private external fun nativePollMotion(): FloatArray
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)
