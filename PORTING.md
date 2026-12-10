@@ -2124,3 +2124,6 @@ resolution. Both Preview 33 rollback checksum sidecars still verify. The origina
 
 Each archive has a verified relative-name .sha256 sidecar. Package locations and
 physical acceptance limits: HANDOVER.md. Benchmark commit: 4567858b8.
+
+Settings/native mappings and Preview 34 source/version commit: `0bad90a4b`;
+benchmark harness commit: `4567858b8`. Both are local on the settings branch.

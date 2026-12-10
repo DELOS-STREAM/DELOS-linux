@@ -5,7 +5,7 @@
 Branch: `bugfix/10-settings-parity`; Preview 33 scale fix `5ad9a7952` retained.
 Benchmark commit `4567858b8` separates warm-up from a full independent measured
 360-frame run, with unchanged frame-count and latency assertions. Settings/native
-mapping commit is recorded in the final follow-up below. Clipboard remains on
+mappings and local Preview 34 packaging: `0bad90a4b`. Clipboard remains on
 its separate branch at `458c5a4a6`; it is not included in these settings packages.
 Original linux-native UI edits and all unrelated worktrees were preserved.
 No merge, push, tag, publication, installation or system update was performed.
