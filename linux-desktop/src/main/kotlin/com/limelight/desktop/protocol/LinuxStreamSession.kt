@@ -22,7 +22,7 @@ data class LinuxStreamRequest(
         require(width in 640..4096 && height in 360..4096) { "Unsupported stream dimensions" }
         require(framesPerSecond in 30..240) { "Frame rate must be between 30 and 240 Hz" }
         require(bitrateKbps in 1000..1_000_000) { "Bitrate must be between 1 and 1000 Mbps" }
-        require(resolutionScalePercent in 25..200) { "Resolution scale must be between 25 and 200 percent" }
+        require(resolutionScalePercent in 20..200) { "Resolution scale must be between 20 and 200 percent" }
         require(audioChannels in setOf(2, 6, 8)) { "Audio must use stereo, 5.1, or 7.1 channels" }
         require(audioChannelMask in 0..0xffff) { "Invalid audio channel mask" }
         require(controllerMask in 0..0xffff) { "Invalid controller mask" }

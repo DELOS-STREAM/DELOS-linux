@@ -1153,6 +1153,7 @@ internal class NativeStream(
                 height = prefs.height,
                 framesPerSecond = prefs.fps.roundToInt(),
                 bitrateKbps = prefs.bitrate,
+                resolutionScalePercent = prefs.resolutionScaleFactor,
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
                 audioChannelMask = prefs.audioConfiguration?.channelMask ?: 0x3,

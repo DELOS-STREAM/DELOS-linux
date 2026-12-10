@@ -74,3 +74,10 @@ Limits on DELOS for Linux:
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
 12 % of the height, more up than sideways, opens the stream menu (Android's `StreamMenuSwipe`, unless turned off in the settings).
+
+## PC resolution scale
+
+The stored resolution scale is passed unchanged to the PC launch request as
+`scaleFactor`, matching Android `DelosStreamActivity.java:743`. Its supported
+range is 20–200 percent and its default is 100 percent, matching Android
+`preferences.xml`. The stream dimensions remain separate from this host setting.

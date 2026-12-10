@@ -1,3 +1,25 @@
+# Preview 33 — local settings test package (10 December 2026)
+
+This is an unpublished development package for resolution-scale validation.
+The saved PC resolution scale now reaches the launch request over the full
+Android range of 20–200 percent (default 100). Fresh-load and launch-query
+regressions are covered. Clipboard PR #15 and its follow-up remain on a separate
+branch and are not included in this settings package.
+
+Validation: full Linux run 648 tests, 643 passed, 2 failed, 3 skipped. Remaining
+failures are H.264 and PyroWave frame-drawing throughput assertions in the
+headless pipeline. Python benchmark tools: 15 passed. Physical KDE fullscreen,
+controller, audio and sustained HD 630 VA-API acceptance remain unverified.
+No Moonlight Qt performance comparison was performed in this session.
+
+Full-range negotiation, top-center alignment and controller battery preference
+propagation remain unresolved. Existing notes below describe prior work and
+must not be read as acceptance of these settings. The packaging host only has
+JDK 17; the documented JDK 22+ launcher-exit requirement is not validated here.
+Do not treat this archive as a production release.
+
+---
+
 # DELOS for Linux Preview
 
 ## Next preview (unreleased)

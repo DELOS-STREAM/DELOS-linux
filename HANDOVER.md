@@ -1,5 +1,65 @@
 # Linux session handover
 
+## 2026-12-10 — settings reconciliation (development validation incomplete)
+
+Continue `bugfix/10-settings-parity`; the existing resolution-scale test was
+preserved and completed. Android `DelosStreamActivity.java:743` and
+`preferences.xml:120–133` define the host scale: 20–200%, default 100%.
+Linux now forwards it, accepts 20–24%, and tests fresh-load persistence and the
+actual launch query. Native test setup explicitly loads MoonBridge first.
+
+Reconciled fetched origin/main `8bde8562f` and linux/main `9f26ae980`.
+Michal's current main already includes console-specific stream settings and
+screen-independent console resolutions. No merge, cherry-pick or reset used.
+Recursive submodules in this worktree match their recorded gitlinks. Android's
+new Pearl upscaler and core-submodule relocation need separate integration review;
+neither is required for the scale correction and neither was merged here.
+
+Clipboard PR #15 remains open/unmerged, mergeable, with no inline review threads.
+Its worktree is separate and retains the KDE sensitive hint. Additional clipboard
+exception-redaction changes and coverage are being validated there.
+The original linux-native checkout's unrelated dirty UI work is untouched.
+The settings and clipboard patches touch different source files; both update
+LINUX_CONTROLS.md, which needs a documentation merge when combined.
+
+Validation: full Linux suite 648 tests, 643 passed, 2 failed, 3 skipped.
+All 15 NativeStreamTest and 12 LinuxGameStreamTransportTest cases passed.
+The failing decodedFramesAreDrawnAsTheyArrive and pyroWaveFramesAreDrawnAsTheyArrive
+assert throughput in a headless draw pipeline; do not classify them as a fixed
+regression or physical acceptance. First run had 14 failures, including native
+initialization poisoning; the corrected run removed those failures.
+Native SDR/surround/HDR smoke tasks ran; HDR window smoke was skipped.
+Python benchmark tooling: 15 passed outside the socket-restricted sandbox.
+No operating system, kernel, driver or package installations performed.
+
+Still unresolved from #10: full-range negotiation is hard-coded limited in the
+native bridge; display top-center and controller battery preference have no Linux
+consumer. Android-only capabilities require further item-by-item visibility audit.
+No new platform options exposed. No performance engine or native sources changed.
+Physical KDE fullscreen/error return, controller/audio, sustained HD 630 VA-API,
+and A/B against Moonlight Qt with a moving source remain unverified. Separate
+source frame limits and remote desktop interference in that measurement.
+
+No production merge or publication. Branch-local fixes remain separate.
+Final targeted tests: 27 passed, no failures/errors/skips; portable build and
+writeLinuxTarChecksum completed successfully with one worker. Local packages:
+`linux-desktop/build/distributions/delos-linux-1.6.3-preview-33-x86_64.tar.gz`
+and `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-33-x86_64.pkg.tar.zst`,
+each with a verified relative-name SHA256 sidecar. Both extracted packages pass
+ProcessBuilder and bundled JNI/core/SDL checks; the portable launcher also passes
+through a temporary symlink. Neither package was installed. Only JDK 17 is
+available, so the documented JDK 22+ launcher-exit requirement remains unverified.
+The archive uses this branch's current Android version 1.6.3, not the legacy 1.3.3.
+
+Clipboard follow-up committed separately as 458c5a4a6; seven clipboard tests pass.
+It is not part of the settings package. Both fixes are local; remote PR #15 still
+points to its original head. No branch/tag push, merge or release publication.
+The supplied branch restriction permits pushes only to linux-native, while this
+assignment continues existing bugfix branches; no unrelated line was advanced.
+Next: investigate the two throughput failures with a controlled desktop draw
+path and Moonlight Qt A/B, finish the streaming settings audit, then reconcile
+publication/branch policy before pushing these branches or publishing a preview.
+
 ## 2026-12-02 — Preview 32 artwork and metadata adapters
 
 Maintainer authorized Preview 32. Physical acceptance of Previews 29–32 remains

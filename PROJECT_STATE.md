@@ -1,5 +1,11 @@
 # Current Linux project state
 
+2026-12-10: active work is on `bugfix/10-settings-parity` based on the shared-shell
+Linux main line. See [HANDOVER.md](HANDOVER.md) for reconciliation and current
+validation. The Preview 32 worker-era state below is historical and does not
+describe this branch. Local Preview 33 test packages passed extracted runtime checks; the full suite
+still has two throughput failures. No release made.
+
 Updated 2026-12-02 for Preview 32. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 

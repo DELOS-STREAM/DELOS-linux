@@ -2038,3 +2038,30 @@ behavior and isolated preview storage.
     when packaging tools and supported package inputs are available.
 13. Verify 1080p60 H.264 video, audible audio, Xbox input, session stability and
    clean disconnect against Lees-Pc before expanding the gameplay target.
+
+
+## 2026-12-10 — resolution scale parity validation
+
+Resumed the existing settings worktree and its unfinished regression. Linux now
+forwards Android's persisted 20–200 percent resolution scale to the PC launch
+query (default 100). Fresh-load persistence and actual query coverage included.
+Android references: DelosStreamActivity.java:743; res/xml/preferences.xml:120–133.
+Reconciliation and unresolved gaps: HANDOVER.md; contract: docs/LINUX_CONTROLS.md.
+
+`./linux-desktop/gradlew test --console=plain --no-daemon --max-workers=1`:
+initial run 648 tests, 14 failed, 3 skipped; corrected run 648 tests, 2 failed,
+3 skipped. All 15 NativeStreamTest and 12 transport tests passed. Remaining
+failures are the decoded/PyroWave frame drawing throughput assertions, not
+physical gameplay acceptance. Native adapters/core were reused; no worker build.
+Python benchmark unittest discovery: 15 passed with loopback socket access.
+Logs retained locally; no diagnostic dump or binaries committed.
+
+
+Final targeted/package invocation: `./linux-desktop/gradlew test --tests
+'*NativeStreamTest' --tests '*LinuxGameStreamTransportTest' prepareLinuxLauncher
+writeLinuxTarChecksum --console=plain --no-daemon --max-workers=1`: success,
+27 passed. Arch package built with package/arch/package-arch.sh; no installation.
+Portable and Arch checksums verified. Both extracted runtimes passed
+--process-builder-smoke and --bundle-smoke, and portable temporary launcher
+symlink passed ProcessBuilder. Artifacts are unpublished local Preview 33,
+Android version 1.6.3; exact locations and limits in HANDOVER.md.
