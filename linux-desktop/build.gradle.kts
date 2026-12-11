@@ -337,6 +337,8 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
         exclude("delos-linux-diagnostics.sh")
         // The engine A/B's moving-source tools are for developers, not players
         exclude("benchmark/**")
+        // Developer Python bytecode retains absolute co_filename build paths.
+        exclude("**/__pycache__/**", "**/*.pyc", "**/*.pyo")
     }
     into(previewDirectoryName)
     archiveFileName.set("$previewDirectoryName.tar.gz")

@@ -1,5 +1,17 @@
 # Preview 39 publication audit
 
+## Final archive privacy correction
+
+Rebuild 3 exposed a Python test bytecode cache copied from package/linux, retaining
+a local co_filename path. Preserve that candidate; it is not publishable. The
+portable task now excludes all __pycache__ directories and .pyc/.pyo files. The
+shared portable/Arch smoke check inspects archive membership before extraction
+and rejects Python build caches. This closes an additional confirmed privacy
+defect without recompiling application/native code or repeating upstream tests.
+Final packages must use a new rebuild directory. Native/GCC/Rust source archives
+from rebuild 3 passed independent streaming verification of all 350 curated files
+and all 916 crate hashes; those unchanged assets can be reused.
+
 ## Accepted source replacements — current
 
 Zstd upstream fullbench, fuzzer, zstreamtest and playTests all passed. The latter

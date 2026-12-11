@@ -5,6 +5,13 @@ set -euo pipefail
 archive=${1:?Usage: smoke-packaged-runtime.sh PORTABLE_OR_ARCH_ARCHIVE}
 work=$(mktemp -d "${TMPDIR:-/tmp}/delos-runtime-smoke.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
+# Inspect the delivered archive, including development helpers copied beside the app.
+tar -tf "$archive" > "$work/members"
+if grep -Eq '(^|/)__pycache__(/|$)|\.py[co]$' "$work/members"; then
+    printf 'Privacy failure: packaged Python caches retain local build paths\n' >&2
+    exit 1
+fi
+printf 'PASS: packaged archive excludes Python build caches\n'
 tar -xf "$archive" -C "$work"
 if [[ -d "$work/opt/delos-linux-preview" ]]; then
     app_root="$work/opt/delos-linux-preview"

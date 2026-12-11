@@ -12,7 +12,9 @@ Original/rebuilt candidates remain preserved. No remote writes have occurred.
 Zstd completed all four upstream tests; both source replacements now pass ABI,
 privacy and C/Fortran OpenMP functional checks. The all-format JVM/Skia supplement
 and guarded replacement packaging are integrated. Final artifact/source packaging
-and changed-artifact validation remain. Do not publish the existing candidates
+and changed-artifact validation remain. Rebuild 3 was held for an accidentally
+packaged Python cache; archive exclusions and a delivered-artifact regression
+check now address it. Preserve rebuild 3 and package into a fresh directory. Do not publish the existing candidates
 as licensing-cleared. Earlier sections below are historical checkpoints.
 
 ## Preview 39 — local development candidate, 2026-12-11
