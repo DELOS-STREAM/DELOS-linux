@@ -1,5 +1,9 @@
 # Current Linux project state
 
+Current publication state is owned by [the resumed audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+Privacy is remediated in rebuilt candidates; source/license integration is still
+pending. Historical preflight sections below are superseded by that audit.
+
 ## 2026-12-11 — Preview 39 publication preflight held
 
 The maintainer explicitly authorized experimental pre-release publication.

@@ -1,5 +1,18 @@
 # Linux session handover
 
+## Resumed publication audit — current
+
+Privacy remediation and rebuilt candidate tests pass. Publication remains held
+for replacement native-library acceptance, final JVM/Skia notice integration and
+complete corresponding-source packaging. Of 103 recipes including JDK, 102 are
+now authenticated; all 132 copied libraries match signed package bytes. Exact
+remaining requirements, candidate paths and limits are maintained in
+[the current publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+Original/rebuilt candidates remain preserved. No remote writes have occurred.
+The interrupted source build is being resumed without rerunning its passed
+fullbench or changing test thresholds. Do not publish the existing candidates
+as licensing-cleared. Earlier sections below are historical checkpoints.
+
 ## Preview 39 — local development candidate, 2026-12-11
 
 Continue in `DELOS-settings-parity`, branch `bugfix/10-settings-parity`.

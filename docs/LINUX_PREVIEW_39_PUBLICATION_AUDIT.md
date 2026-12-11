@@ -1,5 +1,75 @@
 # Preview 39 publication audit
 
+## Resumed compliance checkpoint
+
+Publication remains held. The original privacy failure has been fixed in the
+rebuilt candidates; the historical findings below describe sealed original
+artifacts and do not override this checkpoint. No remote push, tag, upload or
+publication has occurred.
+
+- Native prefix mapping is committed as `d42928ac1`; the full required-GPU suite
+  passed 674 tests with one HDR-window skip and zero failures/errors.
+- Source-commit validation is committed as `e1be9ff65`. Static Rust attribution
+  handling is committed as `17accc655`; thirteen packaging regressions pass.
+- Rebuilt portable/Arch assets live under `linux-desktop/build/distributions/preview39-rebuild1`.
+  The notice-enriched Flatpak and associated assets are under `preview39-rebuild2`.
+  Original Preview 39 and all rollback packages remain preserved.
+- Rebuild 2 independently imported to OSTree
+  `1ffc8f885d1ce0ab77d99505227f13879651640872a855ebc9db65486db4cd24`.
+  Runtime, 800p codec controls and unchanged strict GPU checks pass: 240 measured
+  GPU deliveries/draws, zero CPU mappings/transfers, available-to-draw p95 1.34 ms.
+  All 916 crate notice collections and 132 native-library hashes were checked.
+- All 132 copied native libraries match their exact signed distribution archives
+  across 102 packages. Of the 103 audited recipes including OpenJDK, 102 now
+  match their authenticated recipe hashes. The remaining original Zstd recipe
+  hash is `eef3d7ba40391e893a20e64f2f6c3a5c93e452983c5c2da15a2bfbfd2cc2e3cf`.
+- The four apparent Git-source checksum failures were audit-helper errors:
+  makepkg disables export-ignore/export-subst through info/attributes. Applying
+  that exact canonicalization makes all four original declared hashes pass.
+- The unavailable libasyncns commit was recovered through a mirror and accepted
+  only after matching its original declared source checksum. The exact compiled
+  public-suffix dataset also matches the library's embedded source SHA1.
+- OpenJDK source, recipe and supporting files are authenticated; a fresh runtime
+  was constructed from verified signed JDK modules. No whole-JDK bit-for-bit
+  reproducibility claim is made for generated java.lang.invoke classes.
+
+### Exact remaining requirements
+
+1. Finish the isolated source builds of Zstd and libgomp, preserve ABI exports,
+   validate functionality and absence of private build paths, and publish their
+   actual build recipes/source inputs. The old GCC compiler patch named
+   `gcc-16-52cd02606b90.patch` still does not match its declared SHA256
+   `838e14d4ef76079107a5373316598025915eaf747a10522ec9f8842125ca9a8e`.
+   Neither an approximate patch nor the unrecovered original Zstd recipe may be
+   represented as verified. Same-version replacement builds are not accepted yet.
+2. Integrate verified replacement libraries and their complete source/license
+   records into a new immutable Flatpak candidate; the currently tested rebuild 2
+   still contains the original distribution libraries.
+3. Finish the JVM/native-Skia notice supplement: versioned kXML MIT, Skiko,
+   JBR API, AtomicFU and JSON material has been collected privately. Skia's exact
+   release archive matches its publisher digest, and revision-pinned notice
+   material for all 46 declared native dependencies is collected. These materials
+   are not yet integrated into all three final package formats.
+4. Assemble and verify the complete distributable source offering, including
+   rebuilt native components, the exact PSL dataset and checksum-pinned static
+   Rust sources. Retain all required notices and exact recipe/source identities.
+5. Repeat checks on the final changed artifacts, refresh release notes and
+   handover, commit reviewed changes, then reverify remote permissions/ref ancestry
+   and publish experimental Preview 39 with latest disabled. Verify every uploaded
+   asset against its local digest. Physical performance, recovery, Deck and HDR
+   acceptance remain pending; recovery is **No deliberate change / unsure**.
+
+The source-build interruption left Zstd's fullbench passed (143.20 seconds),
+with the remaining three tests incomplete. Resume only unfinished tests before
+library acceptance. Build outputs are isolated in
+`linux-desktop/build/verified-native-rebuilds39`; audit material and private logs
+remain in `linux-desktop/build/release39-compliance`. Never upload those directories
+wholesale. Machine-readable evidence is in
+[the dependency audit](LINUX_PREVIEW_39_DEPENDENCY_AUDIT.json).
+
+## Original pre-remediation audit (historical)
+
+
 Publication is **held**. The maintainer authorized the reviewed Preview 39 push
 and experimental pre-release on 2026-12-11, conditional on privacy, source and
 redistribution checks. Those checks are not all satisfied. No push, tag, draft,
