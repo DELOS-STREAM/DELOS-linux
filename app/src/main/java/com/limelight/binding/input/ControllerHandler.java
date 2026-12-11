@@ -3634,10 +3634,30 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
             if (mouseEmulationActive) {
                 mainThreadHandler.postDelayed(mouseEmulationRunnable, mouseEmulationReportPeriod);
+            } else {
+                releaseEmulatedMouseButtons();
             }
         }
 
+        /**
+         * Delos (DELOS-STREAM/DELOS-android#98): releases the left/right clicks that A/B are holding in
+         * mouse emulation, as DELOS for Apple does, so a click never stays down on the PC when the pad
+         * goes away or emulation is turned off mid-press.
+         */
+        void releaseEmulatedMouseButtons() {
+            if ((mouseEmulationLastInputMap & ControllerPacket.A_FLAG) != 0) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+            }
+            if ((mouseEmulationLastInputMap & ControllerPacket.B_FLAG) != 0) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
+            }
+            mouseEmulationLastInputMap = 0;
+        }
+
         public void destroy() {
+            if (mouseEmulationActive) {
+                releaseEmulatedMouseButtons();
+            }
             mouseEmulationActive = false;
             mainThreadHandler.removeCallbacks(mouseEmulationRunnable);
         }

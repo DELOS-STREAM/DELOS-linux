@@ -1,7 +1,7 @@
 package com.limelight.binding.video;
 
 /**
- * Decides from the SGSR output's statistics windows whether the upscaler is too heavy for the stream's frame rate. A
+ * Decides from the DELOS output's statistics windows whether the upscaler is too heavy for the stream's frame rate. A
  * window counts as overloaded when the GPU time per frame is above 90 % of the frame period (the incoming frame rate
  * of that window) or more than 20 % of the frames that were drawn or waited for the GPU were dropped because it was
  * busy. Two overloaded windows in a row (about two seconds) report the overload once; the caller decides what to do

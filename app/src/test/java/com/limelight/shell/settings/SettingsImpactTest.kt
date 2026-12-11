@@ -9,7 +9,7 @@ class SettingsImpactTest {
     private fun values(vararg pairs: Pair<String, Any>): Map<String, Any> = mapOf(
         "list_resolution" to "1920x1080", "list_fps" to "120", "seekbar_bitrate_kbps" to 60000, "video_format" to "forceh265",
         "checkbox_enable_hdr" to false, "list_pyrowave_chroma" to "420", "frame_pacing" to "balanced",
-        "checkbox_sgsr" to true, "list_sgsr_quality" to "temporal", "seekbar_sgsr_sharpness" to 50, "list_sgsr_supersampling_level" to "1",
+        "checkbox_sgsr" to true, "list_sgsr_quality" to "pearl", "seekbar_sgsr_sharpness" to 50, "list_sgsr_supersampling_level" to "1",
     ) + pairs
 
     private fun at(key: String, vararg pairs: Pair<String, Any>) = impact(key, values(*pairs))!!
@@ -24,34 +24,14 @@ class SettingsImpactTest {
             assertNull(key, impact(key, values()))
     }
 
-    @Test fun sgsr2CostFollowsTheFramePeriod() {
-        // 6.85 ms of 8.33 ms = 82 %: High, still in budget so the latency is Medium
-        assertEquals(Triple(H, M, N), at("list_sgsr_quality").triple())
-        // at 60 FPS the same pass is 41 %: Medium
-        assertEquals(Triple(M, M, N), at("list_sgsr_quality", "list_fps" to "60").triple())
-        // 4K at 120 FPS: 10.23 ms is longer than the 8.33 ms period: over budget, frames queue
-        assertEquals(Triple(H, H, N), at("list_sgsr_supersampling_level", "list_sgsr_supersampling_level" to "2").triple())
-        // 4K at 90 FPS (11.1 ms) is 92 %: High, in budget
-        assertEquals(Triple(H, M, N), at("list_sgsr_supersampling_level", "list_sgsr_supersampling_level" to "2", "list_fps" to "90").triple())
-        // 4K at 60 FPS: 61 %
-        assertEquals(Triple(M, M, N), at("list_sgsr_supersampling_level", "list_sgsr_supersampling_level" to "2", "list_fps" to "60").triple())
-    }
-
-    @Test fun qualityVariantIsOneLevelAboveNormalWithoutANumber() {
-        // Normal is Medium at 60 FPS, Quality one above it; Normal at 120 FPS is already High
-        assertEquals(Triple(M, M, N), at("list_sgsr_quality", "list_fps" to "60").triple())
-        assertEquals(Triple(H, M, N), at("list_sgsr_quality", "list_sgsr_quality" to "temporal-quality", "list_fps" to "60").triple())
-        assertEquals(Triple(H, M, N), at("list_sgsr_quality", "list_sgsr_quality" to "temporal-quality").triple())
-    }
-
-    @Test fun spatialModesAreQualitativeAndSharpenOnlyIsCheap() {
-        assertEquals(Triple(L, L, N), at("list_sgsr_quality", "list_sgsr_quality" to "standard").triple())
-        assertEquals(Triple(M, L, N), at("list_sgsr_quality", "list_sgsr_quality" to "high").triple())
+    @Test fun pearlIsMediumAndSharpenOnlyIsCheap() {
+        assertEquals(Triple(M, L, N), at("list_sgsr_quality").triple())
+        assertEquals(Triple(M, L, N), at("list_sgsr_quality", "list_fps" to "60").triple())
         assertEquals(Triple(L, L, N), at("list_sgsr_quality", "list_sgsr_quality" to "sharpen").triple())
         assertEquals(Triple(L, L, N), at("list_sgsr_quality", "list_sgsr_quality" to "sharpen", "list_fps" to "120").triple())
-        // SGSR 1 at 2x renders 2160p; the level of the temporal mode is a measured time instead
-        assertEquals(Triple(L, L, N), at("list_sgsr_supersampling_level", "list_sgsr_quality" to "standard").triple())
-        assertEquals(Triple(M, L, N), at("list_sgsr_supersampling_level", "list_sgsr_quality" to "standard", "list_sgsr_supersampling_level" to "2").triple())
+        // 2x renders 2160p
+        assertEquals(Triple(L, L, N), at("list_sgsr_supersampling_level").triple())
+        assertEquals(Triple(M, L, N), at("list_sgsr_supersampling_level", "list_sgsr_supersampling_level" to "2").triple())
     }
 
     @Test fun supersamplingIsUnavailableWithSharpenOnly() {
@@ -67,13 +47,13 @@ class SettingsImpactTest {
         val off = values("checkbox_sgsr" to false)
         for (key in listOf("checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level"))
             assertTrue(key, impact(key, off)!!.none)
-        assertEquals(Triple(H, M, N), impact("checkbox_sgsr", values())!!.triple())
+        assertEquals(Triple(M, L, N), impact("checkbox_sgsr", values())!!.triple())
     }
 
     @Test fun frameRateDependsOnTheUpscalerCodecAndRefresh() {
-        // the SGSR2-DV pass share of the frame and the frame interval itself
-        assertEquals(Triple(H, L, M), at("list_fps").triple())
-        assertEquals(Triple(M, M, L), at("list_fps", "list_fps" to "60").triple())
+        // Pearl has no measured pass time yet: only the frame interval itself
+        assertEquals(Triple(L, L, M), at("list_fps").triple())
+        assertEquals(Triple(L, M, L), at("list_fps", "list_fps" to "60").triple())
         assertEquals(Triple(L, M, L), at("list_fps", "list_fps" to "60", "checkbox_sgsr" to false).triple())
         // PyroWave: the wavelet decode of every frame and the huge bitrate
         assertEquals(Triple(M, M, H), at("list_fps", "list_fps" to "60", "checkbox_sgsr" to false, "video_format" to "pyrowave").triple())

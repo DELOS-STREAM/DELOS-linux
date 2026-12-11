@@ -28,7 +28,7 @@ internal object StatsPreview {
 
     private val STATS = StreamStats(
         width = 3840, height = 2160, fps = 60f, incomingFps = 59.9f, renderingFps = 59.8f, codec = "HEVC", hdr = true,
-        decoder = "c2.qti.hevc.decoder", scaleDescription = "Upscaler SGSR 1.0 · 1920 × 1080 to 3840 × 2160",
+        decoder = "c2.qti.hevc.decoder", scaleDescription = "Upscaled to: 3840 × 2160",
         lossPercent = .12f, networkMs = 11, networkVarianceMs = 3, decodeMs = 4.2f, processingMs = 1.4f,
         hostMinMs = 3.1f, hostMaxMs = 9.8f, hostMs = 5.4f, bandwidthKb = 9800f, onePercentLowFps = 57f,
         sharpen = SharpenCost(true, .42f, .9f, .31f, .5f, "copy", 60), renderLatency = StageSummary(60, 6.1f, 9.2f, 14.8f),

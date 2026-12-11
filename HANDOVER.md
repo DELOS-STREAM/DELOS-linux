@@ -1,5 +1,51 @@
 # Linux session handover
 
+## 2026-12-11 — local Preview 35, 1.7 acceptance still pending
+
+Continue `bugfix/10-settings-parity`. The starting worktree was clean at a7ca6ee3f;
+4567858b8 / 0bad90a4b are present. Fetched linux/main remains 9f26ae980, four
+commits behind that starting point. This is the shared shell/in-process engine.
+The original linux-native dirty-path inventory is unchanged. Preview 34 and
+Preview 33 rollback portable/Arch archives still pass all saved sidecars.
+
+Android-owned app/ and shell-desktop/ are synchronized from fe59c4a18; all 173
+changed current source blobs checked against origin. UPSTREAM_SYNC.md owns the
+integrations. PC completion age follows its CPU/GPU picture or HDR paced ID into
+the existing presentation estimate. Unknown timing remains unavailable; redraws
+are not new latency samples. PlayStation completion remains uninstrumented.
+The latest Android row, applicability and tunnel SDR/HDR logic are shared.
+Preview 34 scale, full-range and controller-battery fixes are retained.
+
+Validation: full suite 657 tests, 656 passed, one HDR-window skip, no failures or
+errors. Follow-up native-boundary/statistics checks: 19 passed, none skipped;
+portable build completed in the same 3m 13s invocation. Both extracted Preview
+35 runtimes pass JNI/core/SDL, ProcessBuilder and launcher/PATH/symlink checks.
+Portable and Arch Preview 35 sidecars verify. Actual commands/failed first
+attempts and limits belong in PORTING.md. One worker, at most two native jobs,
+no worker rebuild, threshold weakening, installation or system changes.
+
+Local packages:
+- `linux-desktop/build/distributions/delos-linux-1.6.3-preview-35-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-35-x86_64.pkg.tar.zst`
+
+No branch push, merge, tag or publication. Work stays on the assigned bugfix
+branch; the standing remote-write restriction permits only linux-native, while
+publication requires fresh explicit approval. Do not move the dirty original
+checkout or publish these artifacts automatically.
+
+Live discovery/polling findings are in BUGS.md; the diagnostic LinuxHostDiscovery
+is not the live shell path. Remaining functional gaps belong in
+[settings parity](docs/LINUX_STREAM_SETTINGS_PARITY.md); current release acceptance
+requirements are linked from [physical procedure](docs/LINUX_STREAM_ACCEPTANCE.md).
+[Model integration contract](docs/LINUX_AI_UPSCALING.md): no new runtime selected,
+training started or inference enabled. Physical HD 630 A/B needs exclusive PC
+availability, still unconfirmed; no real host stream was started. JDK 22+ exit
+and complete Android/Linux physical parity remain unverified. 1.7.0 is not ready.
+
+Next: coordinate the Android-owned polling correction and remaining #10/#16
+work with Michal, confirm the future model contract, and allocate the test PC
+before the controlled physical A/B. Preserve Preview 34 for rollback.
+
 ## 2026-12-10 — local Preview 34, automated validation complete
 
 Branch: `bugfix/10-settings-parity`; Preview 33 scale fix `5ad9a7952` retained.

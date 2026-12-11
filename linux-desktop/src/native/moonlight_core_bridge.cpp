@@ -74,6 +74,7 @@ jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
+jmethodID g_video_received = nullptr;
 jmethodID g_video_gpu_present = nullptr;
 jmethodID g_video_uses_paced_slots = nullptr;
 jmethodID g_video_choose_slot = nullptr;
@@ -519,6 +520,17 @@ int setupPyroWave(int format, int width, int height, int rate) {
  * decodeUnitLength) and its host processing latency). Caller holds g_video_decoder_mutex.
  */
 void recordReceived(PDECODE_UNIT unit) {
+    // Correlate the completed decode unit with its own eventual SDR/HDR picture. Translate clock domains using age,
+    // never reinterpret the core clock as Java nanoTime. Missing enqueue timestamps stay unavailable.
+    if (g_renderer != nullptr && g_video_received != nullptr) {
+        if (JNIEnv* env = callbackEnv()) {
+            const uint64_t nowUs = LiGetMicroseconds();
+            const jlong ageNs = unit->enqueueTimeUs != 0 && unit->enqueueTimeUs <= nowUs
+                ? static_cast<jlong>((nowUs - unit->enqueueTimeUs) * 1000) : -1;
+            env->CallVoidMethod(g_renderer, g_video_received, static_cast<jlong>(unit->presentationTimeUs), ageNs);
+            finishCallback(env);
+        }
+    }
     g_video_bytes_received.fetch_add(static_cast<uint64_t>(unit->fullLength), std::memory_order_relaxed);
     const uint64_t enqueued = unit->enqueueTimeUs;
     if (enqueued != 0) {
@@ -885,6 +897,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_controller_led == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_adaptive_triggers = env->GetMethodID(listenerClass, "onSetAdaptiveTriggers", "(IIII[B[B)V");
     if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJ)V");
+    if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");

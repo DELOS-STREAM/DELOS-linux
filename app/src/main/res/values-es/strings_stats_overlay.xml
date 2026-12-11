@@ -14,20 +14,20 @@
     <string name="stats_overlay_low">1 % más lento</string>
     <string name="stats_overlay_jitter">Variación</string>
     <string name="stats_overlay_judder">Tirones</string>
-    <string name="stats_overlay_complete">Completo → mostrado</string>
+    <string name="stats_overlay_total">Latencia total</string>
     <string name="stats_overlay_host">Procesamiento del host</string>
     <string name="stats_overlay_decode">Decodificación</string>
     <string name="stats_overlay_queue">Cola de fotogramas</string>
     <string name="stats_overlay_wait">Espera de fotograma</string>
     <string name="stats_overlay_handoff">Transferencia</string>
     <string name="stats_overlay_render">Render y sincronía</string>
-    <string name="stats_overlay_upscale">Escalado</string>
+    <string name="stats_overlay_upscale">Pearl</string>
     <string name="stats_overlay_generation">Gen. de fotogramas</string>
     <string name="stats_overlay_pyrowave">PyroWave</string>
     <string name="stats_overlay_colour">Conversión de color</string>
     <string name="stats_overlay_sharpen">Nitidez</string>
-    <string name="stats_overlay_rtt">RTT de red</string>
-    <string name="stats_overlay_variation">Variación del RTT</string>
+    <string name="stats_overlay_rtt">Ping</string>
+    <string name="stats_overlay_variation">Variación del ping</string>
     <string name="stats_overlay_loss">Pérdida de fotogramas</string>
     <string name="stats_overlay_target">Tasa objetivo</string>
     <string name="stats_overlay_rate">Tasa de recepción</string>
@@ -45,9 +45,10 @@
     <string name="stats_overlay_inactive">No</string>
     <string name="stats_overlay_format">Formato y salida</string>
     <string name="stats_overlay_page_cadence">Cadencia</string>
-    <string name="stats_overlay_page_timing">Tiempos %1$d</string>
+    <string name="stats_overlay_page_timing">Tiempos</string>
     <string name="stats_overlay_sign">Estadísticas</string>
     <string name="stats_overlay_fps_drawn">FPS dibujados</string>
+    <string name="stats_overlay_ms_latency">ms de latencia total</string>
     <string name="stats_overlay_chart_target">objetivo %1$s ms</string>
     <string name="stats_overlay_unmeasured">Sin medir</string>
 </resources>

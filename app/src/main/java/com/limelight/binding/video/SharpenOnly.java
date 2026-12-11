@@ -2,7 +2,7 @@ package com.limelight.binding.video;
 
 /**
  * The pure maths of the Sharpen only mode: the FidelityFX CAS (contrast adaptive sharpening) formula on the
- * five-sample cross, at a scale factor of 1. The GLSL in assets/sgsr/sharpen_only.frag (OpenGL ES) and
+ * five-sample cross, at a scale factor of 1. The GLSL in assets/delos/sharpen_only.frag (OpenGL ES) and
  * app/src/main/jni/pyrowave-renderer/shaders/sgsr_sharpen.glsl (Vulkan) evaluate exactly these steps per
  * colour channel; this class is their CPU reference and the one place the constants are documented.
  *

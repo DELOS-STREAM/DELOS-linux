@@ -29,10 +29,10 @@
     <string name="help_checkbox_enforce_display_mode">選択したディスプレイモードを使うよう、Androidにより強く要求します。画面のリフレッシュレートが期待どおりに切り替わらない場合に試してください。一部のデバイスのファームウェアではうまく動作しないため、表示が不安定になる場合はオフにしてください。</string>
     <string name="help_checkbox_enable_hdr">より明るいハイライトと広い色域のHDR映像を要求します。実行中のアプリ、ホストのGPU、デコーダー、画面のすべてがHDRに対応している必要があります。対応する10ビットのHEVC、AV1、またはPyroWaveの経路が必要です。有効にしてもSDRコンテンツがHDRになるわけではありません。</string>
     <string name="help_checkbox_enable_fullexdisplay">接続したモニターやテレビに、そのディスプレイの解像度とリフレッシュレートでストリームを送ります。このデバイスはメニュー操作用の画面として残ります。内蔵画面ではなく外部ディスプレイでプレイするときに使ってください。</string>
-    <string name="help_checkbox_sgsr">Snapdragon Game Super Resolutionを使い、低解像度のストリームをこのデバイス上で拡大します。拡大した映像が向上することがありますが、GPU時間を消費します。ストリームメニューで行った変更はそのアプリ用に保存されます。</string>
+    <string name="help_checkbox_sgsr">このデバイスで DELOS Pearl を使い、低い解像度のストリームを拡大します。拡大した映像がきれいになりますが、GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。</string>
     <string name="help_list_pyrowave_chroma">PyroWave が送る色情報の量を選びます。フル解像度の4:4:4では色付きの文字がより鮮明になることがあり、4:2:0は帯域とGPU負荷が少なくて済みます。HDRでは4:2:0を使用します。</string>
-    <string name="help_list_sgsr_quality">アップスケーラーがディテールを再構成する方法を選びます。シンプルなフィルターほどGPU時間が少なく、テンポラルモードは前のフレームも利用します。デバイスの処理が追いつかない場合は軽いモードを使ってください。</string>
-    <string name="help_seekbar_sgsr_sharpness">アップスケール後にシャープ化を加え、輪郭をよりはっきりさせます。0にするとこの追加処理は無効になります。シャープ化が強すぎると輪郭が硬く見えることがあります。「シャープ化のみ」モードではこれが効果のすべてです。ストリームメニューでの変更はそのアプリに保存されます。</string>
+    <string name="help_list_sgsr_quality">Pearl は小さなニューラルネットワークでディテールを再構成します。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。</string>
+    <string name="help_seekbar_sgsr_sharpness">常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。</string>
     <string name="help_list_sgsr_supersampling_level">すでに画面に収まっているストリームを、このデバイス上でより大きな内部サイズでレンダリングしてから縮小します。輪郭が滑らかになることがありますが、GPU時間とメモリを多く使います。PCにより高解像度のストリームを要求するわけではありません。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_audio_config">PCに要求するオーディオチャンネル数を選びます。ほとんどの携帯機やヘッドホンにはステレオが適しています。サラウンドは再生経路全体がそのチャンネル数に対応している場合のみ選んでください。そうでないと一部の音が聞こえないことがあります。</string>
     <string name="help_checkbox_enable_audiofx">Android のイコライザーやオーディオエフェクトでストリームの音声を処理できるようにします。これらのシステムエフェクトが必要な場合に使用してください。処理により音声の遅延が増えることがあります。</string>
@@ -137,11 +137,8 @@
     <string name="help_video_format_pyrowave">低遅延のPyroWaveコーデックを要求し、このデバイスのGPUでデコードします。PyroWave対応のホストと、このデバイスでの対応GPUデコードが必要です。はるかに高いビットレートに余裕のある高速ネットワークで選んでください。</string>
     <string name="help_list_pyrowave_chroma_420">PyroWaveの色情報を縦横それぞれ半分の解像度で送ります。4:4:4より帯域とGPU負荷を減らしたい場合や、HDRの場合に選んでください。</string>
     <string name="help_list_pyrowave_chroma_444">PyroWaveの色情報をフル解像度で送り、色付きの文字や細部をくっきり表示します。帯域とGPU時間が多く必要です。ホストが対応していない場合やHDRがオンの場合は4:2:0に切り替わります。</string>
-    <string name="help_list_sgsr_quality_standard">現フレームの輪郭を拡大。GPU負荷最小。</string>
-    <string name="help_list_sgsr_quality_high">現フレームを拡大。強いGPUフィルター。</string>
-    <string name="help_list_sgsr_quality_temporal">過去フレームで拡大。GPU負荷増。</string>
-    <string name="help_list_sgsr_quality_temporal_quality">時間方向拡大。残像少、GPU負荷最大。</string>
     <string name="help_list_sgsr_quality_sharpen">拡大せずストリームのサイズでシャープ化。GPU負荷は小さいです。</string>
+    <string name="help_list_sgsr_quality_pearl">FSRCNNX ベースのニューラル拡大。最もシャープですが GPU 負荷が増えます。</string>
     <string name="help_list_sgsr_supersampling_level_1">画面サイズのストリームを幅と高さ1.33倍でレンダリングしてから縮小します。1080pは2560 × 1440になります。2×より少ないGPU負荷で細部を精細にしたいときに選んでください。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_sgsr_supersampling_level_2">画面サイズのストリームを幅と高さ2倍でレンダリングしてから縮小します。1080pは3840 × 2160になります。GPU時間とメモリに余裕があり、細部を精細にしたいときに選んでください。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_video_scale_mode_fit">ストリーム全体を歪ませずにこの画面に収めます。端まですべて表示したいときに選んでください。アスペクト比が異なると黒帯が出ます。</string>
@@ -186,7 +183,7 @@
     <string name="help_note_needs_pyrowave">このオプションはPyroWaveコーデックが選択されている場合にのみ適用されます。</string>
     <string name="help_note_hdr_420">HDRが有効なため、PyroWaveは4:4:4ではなく4:2:0カラーを使用します。</string>
     <string name="help_note_hdr_edr">Steam DeckのデスクトップではKDEはEDR（拡張レンジ）のみに対応し、完全なHDRには対応していません。ゲームモードでは完全なHDRを使えます。</string>
-    <string name="help_note_pyrowave_modes">PyroWaveでは、5つのアップスケーラーモードすべてを使用できます。</string>
+    <string name="help_note_pyrowave_modes">PyroWave では、DELOS Pearl が PyroWave に対応するまで Pearl は従来の SGSR 1 フィルターを使います。</string>
     <string name="help_note_sharpen_only">シャープ化のみモードでは画像をアップスケールしないため、このオプションは効果がありません。</string>
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
@@ -196,13 +193,13 @@
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
     <string name="stream_help_bitrate">再接続せずに、新しいビデオビットレートを要求します。Vibepolloが必要で、ホスト側で上限が設けられる場合があります。このストリームの間だけ有効です。</string>
     <string name="stream_help_apply_bitrate">要求したビットレートをVibepolloに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。</string>
-    <string name="stream_help_upscaler">低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。</string>
+    <string name="stream_help_delos_pearl">低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。</string>
     <string name="stream_help_upscaling">アップスケーラー（または「シャープのみ」）をオン/オフします。次回も保持されます。ちらつくことがあります。</string>
     <string name="stream_help_supersampling">ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。保存されます。</string>
     <string name="stream_help_supersampling_on">より大きな内部サイズでレンダリングします。GPU時間を消費します。</string>
     <string name="stream_help_supersampling_quality">1080pの場合：1.33×は2560 × 1440、2×は3840 × 2160でレンダリングし、GPU時間とメモリをより多く消費します。</string>
     <string name="stream_help_mode">リアルタイムに適用されます。</string>
-    <string name="stream_help_sharpness">アップスケール後の追加のシャープ化です。0でオフになります。「シャープのみ」では、これが効果のすべてです。保存されます。</string>
+    <string name="stream_help_sharpness">Pearl 自身のシャープに追加するシャープ。0 で追加なし。シャープのみではモードの 50%% に加算。保存されます。</string>
     <string name="stream_help_more">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ、ズーム、タッチ、画面上のコントロール。操作はすぐに実行されます。</string>
     <string name="stream_help_more_no_touch">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ。操作はすぐに実行されます。</string>
     <string name="stream_help_disconnect">ストリーミングを停止して、 Delos のライブラリに戻ります。アプリはPCで実行されたままです。</string>

@@ -162,8 +162,8 @@ com/limelight/binding/video/PacingStats.java
 com/limelight/binding/video/PhaseLockDriver.java
 com/limelight/binding/video/PhaseLockPacer.java
 com/limelight/binding/video/PyroWaveFormats.java
-com/limelight/binding/video/SgsrDimensions.java
-com/limelight/binding/video/SgsrPacing.java
+com/limelight/binding/video/DelosOutputDimensions.java
+com/limelight/binding/video/DelosOutputPacing.java
 com/limelight/binding/video/SharpenOnly.java
 com/limelight/binding/video/StageSummary.java
 com/limelight/binding/video/ThreadPlacement.java

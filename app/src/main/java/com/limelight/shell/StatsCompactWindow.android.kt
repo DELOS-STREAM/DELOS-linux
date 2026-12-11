@@ -90,7 +90,8 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
             val window = requireNotNull(window)
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            // Touchable only within the notch, for swiping its row (owner, 2026-12-10); touches outside go on to the stream
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_FULLSCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
         }

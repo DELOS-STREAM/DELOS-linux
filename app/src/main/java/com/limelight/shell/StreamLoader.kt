@@ -193,7 +193,7 @@ class StreamLoader private constructor(
 
         @JvmStatic fun greeting(res: ShellText, pcName: String): String = res.getString(R.string.stream_loader_greeting, pcName)
 
-        /** Before negotiation show the selected policy honestly; after setup use the active codec. */
+        /** Before negotiation show the selected policy honestly; after setup use the active codec and dynamic range. */
         @JvmStatic fun parameters(res: ShellText, config: PreferenceConfiguration, activeFormat: Int, width: Int, height: Int): String {
             val codec = when {
                 activeFormat and MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE != 0 -> "PyroWave"
@@ -208,7 +208,8 @@ class StreamLoader private constructor(
                     else -> res.getString(R.string.stream_loader_codec_auto)
                 }
             }
-            return formatLaunchStreamParameters(width, height, codec, config.fps)
+            val hdr = if (activeFormat != 0) activeFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT != 0 else config.enableHdr
+            return formatLaunchStreamParameters(width, height, codec, config.fps, hdr)
         }
 
         /** The shell uses the same profile and per-game overrides attached to its launch intent. */

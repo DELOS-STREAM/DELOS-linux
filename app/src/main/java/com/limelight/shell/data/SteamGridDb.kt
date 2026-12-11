@@ -261,6 +261,16 @@ class SteamGridDbClient(private val key: String, private val http: OkHttpClient,
     }
 }
 
+/** The folder below the app's files that keeps the SteamGridDB images. */
+internal const val ARTWORK_DIR = "artwork"
+
+/**
+ * The stored image of [kind] of one game (artwork/<pc>/<app>/<kind>), whether or not it exists. The PC id comes from the
+ * host: [com.limelight.utils.HostIds.appDir] keeps the directory below the folder (an invalid id throws).
+ */
+internal fun artworkFile(filesDir: File, pcUuid: String, appId: Int, kind: ArtKind): File =
+    File(com.limelight.utils.HostIds.appDir(File(filesDir, ARTWORK_DIR), pcUuid, appId), kind.file)
+
 /**
  * SteamGridDB images of the PCs' games (step 6.8), kept in the app's files (artwork/<pc>/<app>/), so they
  * survive a cache clean-up: the game each app was matched with (by name, or chosen by hand) and its cover,
@@ -270,7 +280,7 @@ class SteamGridDbClient(private val key: String, private val http: OkHttpClient,
 open class ArtworkStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
-    private val root = File(appContext.filesDir, "artwork")
+    private val root = File(appContext.filesDir, ARTWORK_DIR)
     init { Thumbnails.init(appContext.cacheDir) }
     val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val gson = Gson()
@@ -554,7 +564,7 @@ open class ArtworkStore(context: Context) {
 
     /** The PC id comes from the host: [HostIds.appDir] keeps the directory below [root]. */
     private fun dir(pc: Pc, app: App) = com.limelight.utils.HostIds.appDir(root, pc.uuid, app.id)
-    private fun file(pc: Pc, app: App, kind: ArtKind) = File(dir(pc, app).apply { mkdirs() }, kind.file)
+    private fun file(pc: Pc, app: App, kind: ArtKind) = artworkFile(appContext.filesDir, pc.uuid, app.id, kind).apply { parentFile?.mkdirs() }
     private fun memoryKey(pc: Pc, app: App, kind: ArtKind) = "${pc.uuid}/${app.id}/${kind.file}"
 
     private fun readMatch(pc: Pc, app: App): Match? = runCatching {

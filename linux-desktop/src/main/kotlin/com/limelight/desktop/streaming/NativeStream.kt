@@ -1012,7 +1012,7 @@ internal class NativeStream(
             // (decoded and handed over until the window began drawing it), the engine's hand-off, and from the presents the trace,
             // the presented 1 % low, judder and Render + sync; what Linux does not measure stays unavailable
             it.measurements = StreamMeasurements(
-                window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, -1f, presents?.lowFps ?: -1f,
+                window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToPresentMs ?: -1f, presents?.lowFps ?: -1f,
                 window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
                 LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, Math.round(prefConfig.fps)), latency?.avgMs,
                 presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, prefConfig.bitrate, null,

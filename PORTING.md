@@ -2127,3 +2127,84 @@ physical acceptance limits: HANDOVER.md. Benchmark commit: 4567858b8.
 
 Settings/native mappings and Preview 34 source/version commit: `0bad90a4b`;
 benchmark harness commit: `4567858b8`. Both are local on the settings branch.
+
+
+## 2026-12-11 — 1.7 preparation baseline and regression evidence
+
+Verified the available clean settings worktree at a7ca6ee3f and the three supplied
+local commit references. Official Linux fetch succeeded: linux/main 9f26ae980,
+zero commits ahead of the branch and four behind. Both Preview 34 and Preview 33
+portable/Arch archives passed sha256sum -c from their respective directories.
+Both Preview 34 archives separately passed smoke-packaged-runtime.sh (exit 0):
+executable runtime helpers, ProcessBuilder, JNI/core/SDL and root/bin/PATH/usr-bin
+launcher and diagnostic symlinks. No archive was installed or republished.
+
+Read issue #10 and its two comments and #16 (zero comments), current Android
+v1.6.3 release notes, the 27-commit upstream log and relevant source diffs.
+Synchronized Android-owned app/ and shell-desktop/ to fe59c4a18; integrations and
+reasoned boundaries belong in UPSTREAM_SYNC.md. The PC completion timestamp is
+correlated to CPU/GPU pictures and HDR paced IDs and to presentation estimates.
+Unknown timing stays unavailable. The existing settings/native fixes remain.
+
+First sync regression invocation (one worker, offline/no-daemon) compiled but
+failed the two throughput tests without desktop authorization: 650 tests, 645
+passed, two failures, three skips, no errors (9m 1s). Preserved its failure log
+locally. The full run after timing changes inherited DISPLAY/XAUTHORITY and the
+Wayland runtime variables from the existing user manager in memory. No secrets
+printed, system changes, dependencies installed or thresholds weakened.
+Result: BUILD SUCCESSFUL in 7m 10s; parsed JUnit XML: 657 tests, 656 passed, one
+HDR-window test skipped, zero failures/errors. New coverage includes bounded and
+reordered completion correlation, missing/invalid samples, repeated redraws,
+HDR paced identity, total latency and pre/post-negotiation tunnel dynamic range.
+Native compilation used the existing two-job limit; no worker rebuild.
+
+These are synthetic/offscreen and package checks. No real host stream or physical
+HD 630 A/B was run. Remaining parity requirements belong in
+[settings audit](docs/LINUX_STREAM_SETTINGS_PARITY.md), discovery findings in
+[BUGS.md](BUGS.md), and model requirements in
+[AI integration](docs/LINUX_AI_UPSCALING.md). No inference runtime selected or
+model trained. No branch push, merge, tag or publication. Owner approval is still
+required for publication and 1.7.0 readiness is not established.
+
+
+### Local Preview 35 native boundary and package completion
+
+Added a native pipeline assertion that every submitted H.264/PyroWave decode
+unit invokes the new completion callback. Its first run failed one assertion
+(19 tests, 18 passed): the core's initial enqueue timestamp can be zero, so
+"every callback" is not "every age is available". Production already treated
+zero enqueue as unavailable. Corrected the test to count all callbacks and
+separately require measured ages after at most that initial unknown sample.
+No production timing or throughput threshold was changed for that correction.
+
+Final invocation: desktop environment inherited in memory, then
+`./linux-desktop/gradlew test --tests '*NativeStreamLinuxTest' --tests '*FrameCompletionTimesTest'
+--tests '*LinuxPresentTimesTest' --tests '*HdrCompletionTest'
+--tests '*StreamStatisticsContractTest' writeLinuxTarChecksum --offline
+--console=plain --no-daemon --max-workers=1`.
+BUILD SUCCESSFUL in 3m 13s. JUnit XML: 19 passed, zero failures/errors/skips.
+Arch package-arch.sh completed successfully. Both extracted Preview 35 archives
+passed smoke-packaged-runtime.sh (exit 0), covering executable runtime helpers,
+ProcessBuilder, native JNI/core/SDL and root/bin/PATH/usr-bin launcher/diagnostic
+symlinks. SHA256 sidecars for Preview 35, Preview 34 and Preview 33 portable/Arch
+archives all reverify. All output names are distinct; no old archive overwritten.
+
+Android source comparison checked 173 changed current blobs against origin/main
+fe59c4a18. The original checkout's initial and final dirty-path inventories are
+identical. No compile/build processes were shared between checkouts. Current
+open release issues and physical limits are linked from
+[acceptance](docs/LINUX_STREAM_ACCEPTANCE.md). No 1.7.0 readiness or physical
+streaming result is claimed. Local packages remain unpublished.
+
+
+Final source-provenance review retained the matching upstream Pearl SVG/font
+input changes. The existing upstream binary manifest still listed the old
+Phosphor digests; updated those two entries to the verified imported font bytes.
+No fonts were regenerated. Added the existing upstream FSRCNNX LGPL provenance
+row and current shader asset location without replacing Linux third-party rows.
+Local whitespace checks pass; the full staged check reports only two trailing
+spaces in the exact upstream FSRCNNX GLSL comments. They are preserved to keep
+Android-owned source identical. Final checks: 12 changed documents have no broken relative link/anchor or
+structure warnings; verify-binaries.sh confirms all 776 tracked binaries match
+the manifest. Exact app/ and shell-desktop/ staged comparison to origin/main
+fe59c4a18 is empty.

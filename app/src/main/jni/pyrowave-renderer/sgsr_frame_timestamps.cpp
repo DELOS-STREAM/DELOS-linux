@@ -21,7 +21,7 @@ int nameCount=0;
 }
 
 // Turns timestamp collection on for the current draw surface. Returns false when the platform lacks it.
-extern "C" JNIEXPORT jboolean JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeFrameTimestampsEnable(JNIEnv *,jclass){
+extern "C" JNIEXPORT jboolean JNICALL Java_com_limelight_binding_video_DelosOutput_nativeFrameTimestampsEnable(JNIEnv *,jclass){
     EGLDisplay display=eglGetCurrentDisplay();
     EGLSurface surface=eglGetCurrentSurface(EGL_DRAW);
     if(display==EGL_NO_DISPLAY||surface==EGL_NO_SURFACE) return JNI_FALSE;
@@ -42,7 +42,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_limelight_binding_video_SgsrRende
 }
 
 // The id the next eglSwapBuffers will have, to be called just before it; -1 when unavailable.
-extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeFrameNextId(JNIEnv *,jclass){
+extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeFrameNextId(JNIEnv *,jclass){
     EGLuint64KHR id=0;
     if(!nextFrameId||!nextFrameId(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW),&id)) return -1;
     return jlong(id);
@@ -51,7 +51,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer
 // The CLOCK_MONOTONIC times (ns) of a swapped frame: out[0] GPU done, out[1] SurfaceFlinger latch, out[2] display
 // present, -1 for one that is not available. Returns 0 when all are known, 1 while one is still pending and -1 when
 // the frame is no longer remembered by the platform.
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeFrameTimestamps(JNIEnv *env,jclass,jlong frameId,jlongArray out){
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeFrameTimestamps(JNIEnv *env,jclass,jlong frameId,jlongArray out){
     if(!frameTimestamps||nameCount==0) return -1;
     EGLnsecsANDROID values[3]={};
     if(!frameTimestamps(eglGetCurrentDisplay(),eglGetCurrentSurface(EGL_DRAW),EGLuint64KHR(frameId),nameCount,names,values)) return -1;
@@ -76,7 +76,7 @@ bool fencesChecked=false,fencesAvailable=false;
 // Flushes the commands queued so far and returns a native fence (a sync file descriptor, owned by the caller, closed
 // with nativeGpuFenceClose) that signals when the GPU has executed them. -2: nothing was pending, the work is already
 // done. -1: the driver cannot make native fences.
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeGpuFenceCreate(JNIEnv *,jclass){
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeGpuFenceCreate(JNIEnv *,jclass){
     EGLDisplay display=eglGetCurrentDisplay();
     if(display==EGL_NO_DISPLAY) return -1;
     if(!fencesChecked){
@@ -101,12 +101,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_
 }
 
 // -1 while the fence has not signalled, otherwise its signal time (CLOCK_MONOTONIC ns), 0 when the kernel gives none.
-extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeGpuFenceStatus(JNIEnv *,jclass,jint fd){
+extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeGpuFenceStatus(JNIEnv *,jclass,jint fd){
     if(!sgsr_sync::signalled(fd)) return -1;
     const int64_t time=sgsr_sync::fenceSignalNs(fd);
     return time>0?jlong(time):0;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeGpuFenceClose(JNIEnv *,jclass,jint fd){
+extern "C" JNIEXPORT void JNICALL Java_com_limelight_binding_video_DelosOutput_nativeGpuFenceClose(JNIEnv *,jclass,jint fd){
     if(fd>=0) close(fd);
 }

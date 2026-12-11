@@ -209,7 +209,6 @@ internal fun OverviewViewer(
     LaunchedEffect(dock) {
         snapshotFlow { dock.bounds[dock.slot]?.let { ringRect(dock.slot, it, k) } }.collectLatest { target ->
             if (target == null) return@collectLatest
-            dock.ringPlaced = true
             dock.ring.snapTo(target)
         }
     }

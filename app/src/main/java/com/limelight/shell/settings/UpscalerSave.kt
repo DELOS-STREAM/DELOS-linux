@@ -10,8 +10,7 @@ val UPSCALER_KEYS = listOf("checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_s
 
 /**
  * The settings that save the live upscaler state: [enabled], the [mode] the stream menu shows
- * (its position in [UpscalerMode]: 0 = SGSR 1 (Normal), 1 = High Quality, 2 = SGSR2-DV, 3 = Video Quality,
- * 4 = Sharpen only), the [sharpness] in percent and the supersampling [level]. Values outside the supported
+ * (its position in [UpscalerMode]: 0 = DELOS Pearl, 1 = Sharpen only), the [sharpness] in percent and the supersampling [level]. Values outside the supported
  * ranges are clamped, so what is stored is always something a later launch reads back unchanged.
  */
 fun upscalerSaveValues(enabled: Boolean, mode: Int, sharpness: Int, level: Int): Map<String, Any> = mapOf(

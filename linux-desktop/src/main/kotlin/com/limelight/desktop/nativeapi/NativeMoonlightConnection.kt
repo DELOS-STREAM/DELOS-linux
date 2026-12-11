@@ -27,6 +27,8 @@ interface NativeConnectionListener {
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
+    /** PC decode unit completed [ageNanos] ago on the core clock; negative means unavailable. */
+    fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) = Unit
     fun usesPacedSlots(): Boolean = false
     fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
 

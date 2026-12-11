@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * MediaCodec.setOutputSurface, as the iPad's renderer only changes its pass. The window has one producer at a time (the codec or
  * the stage's EGL output) and keeps its last picture through the move, so the old picture stays until the new output draws the
  * next frame. The replaced stage is closed only once the new output has shown a picture: an HDR stage's own layer covers the window
- * until then. {@code S} is the surface type, {@code T} the stage (SgsrRenderer).
+ * until then. {@code S} is the surface type, {@code T} the stage (DelosOutput).
  */
 final class OutputStageSwitch<S, T extends OutputStageSwitch.Stage<S>> {
     enum Action {

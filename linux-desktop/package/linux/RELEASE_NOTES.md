@@ -1,3 +1,33 @@
+# Preview 35 — local 1.7 preparation package
+
+The shared Android interface is synchronized to fe59c4a18. Compact statistics use
+one swipeable row, unsupported readings are hidden, and the launch tunnel shows
+SDR or HDR from the request before negotiation and the active format afterwards.
+PC total latency now includes the matching frame's completion-to-present estimate,
+half the network round trip and host processing when available. Missing timing
+remains a dash. Repeated redraws do not add complete-to-present samples.
+
+Preview 34 resolution scale, full colour range and controller battery preferences
+are retained. Its portable/Arch packages and Preview 33 rollback packages are
+preserved. No new inference runtime or Linux AI model path is enabled.
+
+Full regression validation after synchronization and timing changes: 657 tests,
+656 passed, one HDR-window test skipped, zero failures/errors. A first run without
+the existing desktop authorization used raster scenes and failed the two known
+throughput tests; the authorized run passed unchanged thresholds. These synthetic
+results are not physical streaming acceptance. Further native-callback checks and
+local package verification are recorded in PORTING.md when complete.
+
+This is an unpublished local preview, not 1.7.0 release acceptance. Remaining
+functional parity gaps are recorded in docs/LINUX_STREAM_SETTINGS_PARITY.md.
+Offline polling needs an Android-first correction; self-discovery is not yet
+confirmed. PlayStation complete-to-present timing remains unavailable. Physical
+HD 630 streaming, audio/input, fullscreen/error return, GUI comparison and model
+coordination remain pending. JDK 22+ launcher-exit validation is unverified on this
+JDK 17 machine. No installation or publication is authorized by this package.
+
+---
+
 # Preview 34 — local streaming settings test package
 
 Full colour range now reaches MoonBridge instead of always requesting limited

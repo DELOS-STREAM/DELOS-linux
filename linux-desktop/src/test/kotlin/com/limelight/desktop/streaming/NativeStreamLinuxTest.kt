@@ -352,6 +352,15 @@ class NativeStreamLinuxTest {
     private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean,
                              codec: Int = NativeMoonlightConnection.VIDEO_FORMAT_H264): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
+        val completions = java.util.concurrent.atomic.AtomicInteger()
+        val measuredCompletions = java.util.concurrent.atomic.AtomicInteger()
+        val input = object : com.limelight.desktop.nativeapi.NativeStreamRenderer by renderer {
+            override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) {
+                completions.incrementAndGet()
+                if (ageNanos >= 0L) measuredCompletions.incrementAndGet()
+                renderer.onVideoFrameReceived(presentationTimeUs, ageNanos)
+            }
+        }
         renderer.gpuContext = { context }
         val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
             StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, { com.limelight.binding.video.AmbientSettings() }, Modifier.fillMaxSize())
@@ -369,7 +378,7 @@ class NativeStreamLinuxTest {
         cpu.sample()
         val feeder = thread(name = "pipeline smoke") {
             try {
-                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, codec, clip, WIDTH, HEIGHT, FPS, hardware)
+                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, input, codec, clip, WIDTH, HEIGHT, FPS, hardware)
             } finally {
                 done.set(true)
             }
@@ -392,6 +401,9 @@ class NativeStreamLinuxTest {
             renderer.awaitFrame(before + refresh)
         }
         feeder.join()
+        assertEquals(submitted, completions.get(), "Every submitted PC decode unit reaches the completion-timing JNI callback")
+        // LiGetMicroseconds can return zero at the start of its epoch; that first enqueue remains explicitly unavailable.
+        assertTrue(measuredCompletions.get() >= submitted - 1, "Later synthetic decode units have measured enqueue ages")
         val cpuPercent = cpu.sample() ?: -1.0
         val video = videoStats()
         val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)

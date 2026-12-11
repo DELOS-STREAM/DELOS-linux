@@ -14,20 +14,20 @@
     <string name="stats_overlay_low">1% low</string>
     <string name="stats_overlay_jitter">Jitter</string>
     <string name="stats_overlay_judder">Judder</string>
-    <string name="stats_overlay_complete">Complete → present</string>
+    <string name="stats_overlay_total">Total latency</string>
     <string name="stats_overlay_host">Host processing</string>
     <string name="stats_overlay_decode">Decode</string>
     <string name="stats_overlay_queue">Frame queue</string>
     <string name="stats_overlay_wait">Frame wait</string>
     <string name="stats_overlay_handoff">Hand-off</string>
     <string name="stats_overlay_render">Render + sync</string>
-    <string name="stats_overlay_upscale">Upscaler</string>
+    <string name="stats_overlay_upscale">Pearl</string>
     <string name="stats_overlay_generation">Frame generation</string>
     <string name="stats_overlay_pyrowave">PyroWave</string>
     <string name="stats_overlay_colour">Colour conversion</string>
     <string name="stats_overlay_sharpen">Sharpen</string>
-    <string name="stats_overlay_rtt">Network RTT</string>
-    <string name="stats_overlay_variation">RTT variation</string>
+    <string name="stats_overlay_rtt">Ping</string>
+    <string name="stats_overlay_variation">Ping variation</string>
     <string name="stats_overlay_loss">Frame loss</string>
     <string name="stats_overlay_target">Target bitrate</string>
     <string name="stats_overlay_rate">Receive rate</string>
@@ -45,9 +45,10 @@
     <string name="stats_overlay_inactive">Off</string>
     <string name="stats_overlay_format">Format &amp; output</string>
     <string name="stats_overlay_page_cadence">Cadence</string>
-    <string name="stats_overlay_page_timing">Timing %1$d</string>
+    <string name="stats_overlay_page_timing">Timing</string>
     <string name="stats_overlay_sign">Stats</string>
     <string name="stats_overlay_fps_drawn">FPS drawn</string>
+    <string name="stats_overlay_ms_latency">ms total latency</string>
     <string name="stats_overlay_chart_target">%1$s ms target</string>
     <string name="stats_overlay_unmeasured">Not measured</string>
 </resources>

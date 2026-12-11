@@ -1,7 +1,7 @@
 package com.limelight.binding.video;
 
 /**
- * How the HDR output stage (SgsrRenderer's P010 child layer) stores its picture. GL writes rows bottom-up, so drawn as GL draws
+ * How the HDR output stage (DelosOutput's P010 child layer) stores its picture. GL writes rows bottom-up, so drawn as GL draws
  * it the picture is stored mirrored, which the layer's MIRROR_VERTICAL transform undoes ({@link #LEGACY}); the display then
  * still has to rotate the layer by the display's rotation. On the Odin's Qualcomm display a linear P010 layer that needs rotating
  * is not rotated by the display hardware itself: the composer first sets up a helper engine (IWE) and SurfaceFlinger composes

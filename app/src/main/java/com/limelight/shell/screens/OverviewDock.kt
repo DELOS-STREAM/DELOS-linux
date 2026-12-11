@@ -146,7 +146,6 @@ internal class DockState(video: Boolean = false) {
     var dock by mutableStateOf(Rect.Zero)
     var close by mutableStateOf(Rect.Zero)
     val ring = Animatable(Rect.Zero, Rect.VectorConverter)
-    var ringPlaced = false
     // Kept across items: moving between a video and a screenshot never restarts the morph.
     val morph = Animatable(if (video) 1f else 0f)
     var lastPlayer by mutableStateOf<OverviewVideoPlayer?>(null)
@@ -710,7 +709,7 @@ private fun PageDots(media: List<OverviewModel.Media>, shown: Int, reduced: Bool
     }
 }
 
-/** The gold focus ring of the controller and the keyboard: it glides between the dock's stops ([DockState.ring], a spring). */
+/** The gold focus ring of the controller and the keyboard: it sits on the focused stop at once ([DockState.ring]; owner, 2026-11-21). */
 @Composable
 internal fun DockRing(state: DockState, visible: () -> Float) {
     val colors = LocalDelosColors.current

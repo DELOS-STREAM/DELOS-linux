@@ -25,6 +25,13 @@
         <item name="android:windowBackground">#1A1A1A</item>
     </style>
 
+    <!-- ShortcutTrampoline: its first frame is the launch scene (ShortcutSplash). No starting window (the system's splash with
+         the app icon) when the shell opens it for an art://launch link, as for the stream, whose loader goes on from it -->
+    <style name="Theme.Delos.Trampoline" parent="AppTheme">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@color/shell_window_background</item>
+    </style>
+
     <style name="StreamBaseTheme" parent="AppBaseTheme">
         <!-- Transparent streaming background to avoid extra overdraw -->
         <item name="android:windowBackground">@android:color/transparent</item>

@@ -14,20 +14,20 @@
     <string name="stats_overlay_low">下位1％</string>
     <string name="stats_overlay_jitter">ジッター</string>
     <string name="stats_overlay_judder">カクつき</string>
-    <string name="stats_overlay_complete">受信完了 → 表示</string>
+    <string name="stats_overlay_total">総遅延</string>
     <string name="stats_overlay_host">ホスト処理</string>
     <string name="stats_overlay_decode">デコード</string>
     <string name="stats_overlay_queue">フレームキュー</string>
     <string name="stats_overlay_wait">フレーム待機</string>
     <string name="stats_overlay_handoff">転送</string>
     <string name="stats_overlay_render">描画と同期</string>
-    <string name="stats_overlay_upscale">アップスケール</string>
+    <string name="stats_overlay_upscale">Pearl</string>
     <string name="stats_overlay_generation">フレーム生成</string>
     <string name="stats_overlay_pyrowave">PyroWave</string>
     <string name="stats_overlay_colour">色変換</string>
     <string name="stats_overlay_sharpen">シャープ化</string>
-    <string name="stats_overlay_rtt">ネットワークRTT</string>
-    <string name="stats_overlay_variation">RTT変動</string>
+    <string name="stats_overlay_rtt">Ping</string>
+    <string name="stats_overlay_variation">Ping変動</string>
     <string name="stats_overlay_loss">フレーム損失</string>
     <string name="stats_overlay_target">目標ビットレート</string>
     <string name="stats_overlay_rate">受信速度</string>
@@ -45,9 +45,10 @@
     <string name="stats_overlay_inactive">オフ</string>
     <string name="stats_overlay_format">形式と出力</string>
     <string name="stats_overlay_page_cadence">間隔</string>
-    <string name="stats_overlay_page_timing">処理時間 %1$d</string>
+    <string name="stats_overlay_page_timing">処理時間</string>
     <string name="stats_overlay_sign">統計</string>
     <string name="stats_overlay_fps_drawn">描画FPS</string>
+    <string name="stats_overlay_ms_latency">ms 総遅延</string>
     <string name="stats_overlay_chart_target">目標 %1$s ms</string>
     <string name="stats_overlay_unmeasured">未計測</string>
 </resources>

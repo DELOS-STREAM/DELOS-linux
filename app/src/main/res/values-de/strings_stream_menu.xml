@@ -28,8 +28,7 @@
     <string name="stream_menu_title_commands">Serverbefehle</string>
     <string name="stream_menu_title_brightness">Helligkeit</string>
     <string name="stream_menu_title_bitrate">Stream-Bitrate</string>
-    <string name="stream_menu_title_supersampling">Supersampling</string>
-    <string name="stream_menu_title_upscaler">Upscaler</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">Maus und Touch</string>
     <string name="stream_menu_title_rumble">Vibrationsprofil</string>
 

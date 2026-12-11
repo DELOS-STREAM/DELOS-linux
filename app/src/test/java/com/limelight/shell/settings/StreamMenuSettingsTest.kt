@@ -45,4 +45,25 @@ class StreamMenuSettingsTest {
         assertEquals("L3 + R3", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_THUMBL)))
         assertEquals("Start + Select", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START)))
     }
+
+    @Test fun systemKeysAndTheDpadCannotBecomeTheShortcut() {
+        for (code in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_BACK,
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_UNKNOWN)) {
+            org.junit.Assert.assertFalse(KeyEvent.keyCodeToString(code), StreamMenuSettings.usable(code))
+        }
+        for (code in listOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_C)) {
+            org.junit.Assert.assertTrue(KeyEvent.keyCodeToString(code), StreamMenuSettings.usable(code))
+        }
+    }
+
+    @Test fun theLabelNamesTheButtonsInAFixedOrder() {
+        assertEquals("Start + Home", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_START)))
+        assertEquals("Start + Home", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_MODE)))
+    }
+
+    @Test fun theKeyboardSentenceIsOnlyAddedWhereThePlatformHasAShortcut() {
+        assertEquals("", StreamMenuSettings.keyboardShortcutSentence(res, null))
+        assertEquals(" On a keyboard, Ctrl+Alt+Shift+M opens the stream menu.",
+            StreamMenuSettings.keyboardShortcutSentence(res, "Ctrl+Alt+Shift+M"))
+    }
 }

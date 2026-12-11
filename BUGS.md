@@ -1,5 +1,31 @@
 # Linux port bug status
 
+## 2026-12-11 — repeated discovery and offline polling investigation
+
+The live shell uses shell-desktop's ComputerManagerService/JmDNSDiscoveryAgent
+twins; Main.kt's LinuxHostDiscovery is a diagnostic smoke path. Do not apply a
+fix only to that diagnostic adapter and call the live issue fixed.
+
+The latest available diagnostic tail (at most 5,000 lines per file, one file)
+contains 37 appeared events for one service, 25 blocking resolutions, four retry
+resolutions and 545 offline warnings. The advertised service name does not equal
+the client hostname; this does not prove or rule out an address alias. No host
+names, addresses, authorization data or personal logs are retained here.
+
+The live service queries mDNS every 1,000 ms and polls serverinfo every 1,500 ms
+plus request time, with no offline backoff. runPoll returns true after publishing
+OFFLINE even when the request failed; createPollingThread treats that as a
+successful poll, resets offlineCount and advances lastSuccessfulPollMs. This
+explains the observed repeated low retry counters (maximum two in that tail),
+not actual recovery. The same pattern exists in Android main. Repeated mDNS
+announcements alone do not establish a second stored PC or self-discovery.
+
+No filtering/backoff change is made to the shared twins: Android owns those
+sources. An Android-first correction should distinguish a completed notification
+from a successful network response, test offline/recovery and lifecycle restart,
+and preserve Wake-on-LAN/manual refresh behavior. A reproduction with private
+address correlation is still needed before claiming self-discovery is fixed.
+
 ## Active status — 2026-12-02
 
 Use this section for current triage. Older sections below preserve historical

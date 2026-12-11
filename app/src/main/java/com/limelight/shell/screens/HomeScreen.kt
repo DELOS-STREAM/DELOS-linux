@@ -192,7 +192,7 @@ import kotlin.math.max
 
 /** Hues and icon of an app's placeholder art, derived from its name. */
 fun appArt(pc: Pc, app: App, image: androidx.compose.ui.graphics.ImageBitmap? = null, animated: java.io.File? = null): GameArt {
-    val hue = ((app.name.hashCode() and 0x7fffffff) % 360).toFloat()
+    val hue = com.limelight.shell.ui.placeholderHue(app.name)
     val icon = when (BundledArtwork.kind(app)) {
         BundledArtwork.Kind.DESKTOP -> Symbols.DESKTOP_APP
         BundledArtwork.Kind.REMOTE_INPUT -> Symbols.REMOTE_INPUT

@@ -7,13 +7,11 @@ import com.limelight.R;
 /**
  * The modes of the upscaler (setting {@code list_sgsr_quality}). One definition for the stored value, the
  * stream menu's Mode row and the renderers: the declaration order is the stream menu's row order and the
- * {@link #index()} the renderers' mode number, so new modes are only ever appended.
+ * {@link #index()} the renderers' mode number.
  */
 public enum UpscalerMode {
-    STANDARD("standard", R.string.sgsr_quality_standard),
-    HIGH("high", R.string.sgsr_quality_high),
-    VIDEO("temporal", R.string.sgsr_quality_temporal),
-    VIDEO_QUALITY("temporal-quality", R.string.sgsr_quality_temporal_quality),
+    /** DELOS Pearl: the pretrained FSRCNNX network on the luma (Pearl; #116, owner 2026-12-06: the one upscaler). */
+    PEARL("pearl", R.string.sgsr_quality_pearl),
     /** No scaling: the stream keeps its resolution and only a contrast-adaptive sharpen pass runs. */
     SHARPEN_ONLY("sharpen", R.string.sgsr_quality_sharpen);
 
@@ -34,21 +32,15 @@ public enum UpscalerMode {
     /** The position in the stream menu's Mode row; also the renderers' mode number. */
     public int index() { return ordinal(); }
 
-    /** SGSR2-DV modes keep a history of earlier frames. */
-    public boolean isTemporal() { return this == VIDEO || this == VIDEO_QUALITY; }
-
     /**
      * Whether the mode changes the picture's size (upscaling, or supersampling when the stream already matches
      * the display). Sharpen only does not: the supersampling quality has no meaning for it.
      */
     public boolean scales() { return this != SHARPEN_ONLY; }
 
-    /** The mode of a stored value; anything unknown (an older or newer build's value) is Standard. */
+    /** The mode of a stored value; anything else (the SGSR modes of earlier builds, an unknown value) is DELOS Pearl. */
     public static UpscalerMode fromValue(String value) {
-        for (UpscalerMode mode : values()) {
-            if (mode.value.equals(value)) return mode;
-        }
-        return STANDARD;
+        return SHARPEN_ONLY.value.equals(value) ? SHARPEN_ONLY : PEARL;
     }
 
     /** The mode at a stream menu position, clamped into the list. */

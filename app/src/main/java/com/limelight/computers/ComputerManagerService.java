@@ -26,6 +26,7 @@ import com.limelight.nvstream.mdns.MdnsDiscoveryListener;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.NetHelper;
 import com.limelight.utils.ServerHelper;
+import com.limelight.utils.TvChannelHelper;
 
 import android.app.Service;
 import android.content.ComponentName;
@@ -591,6 +592,8 @@ public class ComputerManagerService extends Service {
 
         // Remove it from the database
         dbManager.deleteComputer(computer);
+        // Its games leave the TV home screen row
+        new TvChannelHelper(this).computerRemoved(computer.uuid);
 
         synchronized (pollingTuples) {
             // Remove the computer from the computer list
@@ -1009,7 +1012,10 @@ public class ComputerManagerService extends Service {
                                     emptyAppListResponses = 0;
                                 }
 
-                                // Update the computer
+                                // Update the computer; games the PC no longer lists leave the TV home screen row
+                                if (!appList.equals(computer.rawAppList)) {
+                                    new TvChannelHelper(ComputerManagerService.this).appsChanged(computer.uuid, list);
+                                }
                                 computer.rawAppList = appList;
                                 receivedAppList = true;
 

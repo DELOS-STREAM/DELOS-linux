@@ -2,7 +2,7 @@ package com.limelight.binding.video;
 
 /**
  * Matches the display timestamps the platform reports a few frames after a swap (GPU done, SurfaceFlinger latch, display
- * present) with the frames the SGSR output drew, and turns them into the {@link LatencyStages} stages measured from the
+ * present) with the frames the DELOS output drew, and turns them into the {@link LatencyStages} stages measured from the
  * moment each frame became available. A small preallocated ring remembers the frames waiting for their timestamps, so
  * nothing is allocated per frame. GL thread only.
  */

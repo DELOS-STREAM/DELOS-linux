@@ -72,9 +72,12 @@ data class SettingSpec(
 /** Settings whose rows carry the Beta badge under their name: DELOS Tide and the upscaler (owner, 2026-11-28). */
 fun isBetaSetting(key: String): Boolean = key == "list_frame_generation" || key == "checkbox_sgsr"
 
-/** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation. */
-fun settingSubtitle(res: ShellText, key: String): String? =
-    if (key == "list_frame_generation") res.getString(R.string.subtitle_frame_generation) else null
+/** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation, DELOS Pearl the upscaler. */
+fun settingSubtitle(res: ShellText, key: String): String? = when (key) {
+    "list_frame_generation" -> res.getString(R.string.subtitle_frame_generation)
+    "checkbox_sgsr" -> res.getString(R.string.subtitle_sgsr)
+    else -> null
+}
 
 /**
  * The icon of a settings row. Every row of the XML catalogue has its own entry here (the rule is tested by
@@ -92,7 +95,7 @@ fun settingIcon(key: String): String? = when (key) {
     "seekbar_metered_bitrate_kbps" -> Symbols.METERED_NETWORK
     "frame_pacing" -> Symbols.FRAME_PACING
     "checkbox_async_decode" -> Symbols.ASYNC_DECODE
-    "checkbox_sgsr" -> Symbols.UPSCALER
+    "checkbox_sgsr" -> Symbols.DELOS_PEARL
     "list_sgsr_quality" -> Symbols.UPSCALER_MODE
     "seekbar_sgsr_sharpness" -> Symbols.SHARPNESS
     "list_sgsr_supersampling_level" -> Symbols.HIGH_QUALITY

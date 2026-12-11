@@ -121,7 +121,7 @@ namespace {
     };
     static_assert(sizeof(ArrivalParams) == 32, "Arrival push constants must match GLSL");
 
-    // The limits of the upscaled size and the "native input" tolerance. SgsrDimensions (Java) owns them and
+    // The limits of the upscaled size and the "native input" tolerance. DelosOutputDimensions (Java) owns them and
     // passes them in, so this planner and the MediaCodec path cannot drift apart.
     struct SgsrLimits {
         uint32_t maxWidth;
@@ -1592,7 +1592,7 @@ namespace {
             const float scale = std::max(fit, 1.0f);
             sgsrPresentationWidth = sharpenOnly ? width : std::max(2u, uint32_t(float(width) * scale)) & ~1u;
             sgsrPresentationHeight = sharpenOnly ? height : std::max(2u, uint32_t(float(height) * scale)) & ~1u;
-            // Like SgsrDimensions, the stream is native only when it matches the display it is fitted to
+            // Like DelosOutputDimensions, the stream is native only when it matches the display it is fitted to
             const int fittedWidth = int(float(width) * fit), fittedHeight = int(float(height) * fit);
             const bool nativeInput = std::abs(int(width) - fittedWidth) <= sgsrLimits.nativeTolerance &&
                                      std::abs(int(height) - fittedHeight) <= sgsrLimits.nativeTolerance;
@@ -3407,7 +3407,7 @@ namespace {
         float sgsrAppliedSharpness = 0.0f;
         int sgsrAppliedLevel = 1;
         bool sgsrInitialized = false;
-        // The display size the stream is fitted to (SgsrDimensions' "presentation size"), and the limits of
+        // The display size the stream is fitted to (DelosOutputDimensions' "presentation size"), and the limits of
         // the upscaled size, which the Java side owns
         uint32_t sgsrTargetWidth = 0;
         uint32_t sgsrTargetHeight = 0;

@@ -22,10 +22,10 @@ class SharpenOnlyMenuTest {
     @Test fun theModeRowCyclesThroughEveryModeInBothDirectionsAndWraps() {
         val last = UpscalerMode.values().lastIndex
         assertEquals(sharpenOnly, last)
-        assertEquals(sharpenOnly, nextUpscalerMode(UpscalerMode.VIDEO_QUALITY.index(), 1))
+        assertEquals(sharpenOnly, nextUpscalerMode(UpscalerMode.PEARL.index(), 1))
         assertEquals(0, nextUpscalerMode(last, 1))
         assertEquals(last, nextUpscalerMode(0, -1))
-        assertEquals(UpscalerMode.VIDEO_QUALITY.index(), nextUpscalerMode(last, -1))
+        assertEquals(UpscalerMode.PEARL.index(), nextUpscalerMode(last, -1))
         val visited = generateSequence(0) { nextUpscalerMode(it, 1) }.take(UpscalerMode.values().size).toSet()
         assertEquals(UpscalerMode.values().indices.toSet(), visited)
     }

@@ -53,3 +53,31 @@ A result is a DELOS regression only after a reproducible comparison under equal
 conditions. Source fps limits, remote desktop interference, software raster test
 scenes and unavailable GPU presentation are recorded separately. Physical
 acceptance requires observed results, not completion of this procedure document.
+
+
+## 1.7 preparation release boundary (2026-12-11)
+
+Local Preview 35 package and synthetic regression checks are development evidence,
+not release acceptance. Rechecked the live Linux issue list: the open release
+work includes [#5 packaging](https://github.com/DELOS-STREAM/DELOS-linux/issues/5)
+(Arch/AUR and Flatpak, plus the installer Steam option),
+[#12 HDR exit portal](https://github.com/DELOS-STREAM/DELOS-linux/issues/12)
+(Game Mode specks; the documented failed approaches are still ruled out), and
+[#14 Deck checks](https://github.com/DELOS-STREAM/DELOS-linux/issues/14)
+(mouse capture, Steam keyboard characters, double input and language).
+Local makepkg/runtime success does not close the distribution or Deck requirements.
+[#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) and
+[#16](https://github.com/DELOS-STREAM/DELOS-linux/issues/16) remain open; current
+adapter coverage and limits belong in [settings parity](LINUX_STREAM_SETTINGS_PARITY.md).
+The GitHub issues remain the task tracker; reread them before acceptance.
+
+Before real streaming, agree exclusive access to the PC with the maintainer.
+No real stream has been started for this preparation run. Follow the controlled
+moving-source A/B procedure above, then validate normal/error fullscreen return,
+audio, input and actual scale/range on HD 630. Present estimates and synthetic
+GPU tests do not measure physical input-to-photon latency. Do not change system
+configuration or install a new JDK/driver to bypass missing acceptance.
+JDK 22+ launcher-exit behavior remains unverified on the available JDK 17.
+Coordinate the unresolved model contract with Michal using
+[model requirements](LINUX_AI_UPSCALING.md); no runtime selected and no training.
+Publish or release only after explicit approval.

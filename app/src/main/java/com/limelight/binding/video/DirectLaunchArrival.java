@@ -21,7 +21,7 @@ final class DirectLaunchArrival {
     private final Runnable activateTask = this::activate;
     private final Runnable restoreTask = this::restore;
     private final Runnable releaseTask = this::release;
-    private volatile SgsrRenderer renderer;
+    private volatile DelosOutput renderer;
     private volatile boolean hdrActive;
     private volatile float progress = -1f;
     private volatile boolean cancelled, decoderReleased, redirected, awaitingDirectFrame;
@@ -55,7 +55,7 @@ final class DirectLaunchArrival {
             synchronized (submissionLock) {
                 initialHdr = hdrActive;
             }
-            SgsrRenderer created = SgsrRenderer.createArrival(context, output, width, height,
+            DelosOutput created = DelosOutput.createArrival(context, output, width, height,
                     tenBit, initialHdr, this::onRendererFailure);
             synchronized (submissionLock) {
                 renderer = created;
@@ -74,7 +74,7 @@ final class DirectLaunchArrival {
         if (!Float.isFinite(value) || value < 0f) { cancel(); return; }
         if (cancelled || finished || error != null) return;
         progress = Math.min(value, 1f);
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (current != null) current.setLaunchArrivalProgress(progress);
         // Ordinary progress writes enqueue nothing. Only activation and final identity are events.
         if (!activationRequested || (progress >= 1f && !identityRequested)) {
@@ -95,7 +95,7 @@ final class DirectLaunchArrival {
 
     private void activate() {
         if (cancelled || decoderReleased || error != null) { releaseIfDisconnected(); return; }
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (current == null) return;
         try {
             current.setLaunchArrivalProgress(progress);
@@ -110,7 +110,7 @@ final class DirectLaunchArrival {
     }
 
     boolean isReady() {
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         return !cancelled && error == null && redirected && current != null
                 && current.isLaunchArrivalReady();
     }
@@ -119,16 +119,16 @@ final class DirectLaunchArrival {
     boolean isAwaitingDirectFrame() { return awaitingDirectFrame; }
     boolean isDetachedForCodecRecovery() { return detachedForCodecRecovery; }
     Surface getDecoderSurface() {
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         return current != null ? current.getDecoderSurface() : null;
     }
     void detachForCodecRecovery() {
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (current != null && current.getDecoderSurface() != null) current.detachArrivalOutput();
         detachedForCodecRecovery = true;
     }
     String getError() {
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         String rendererError = current != null ? current.getLaunchArrivalError() : null;
         return error != null ? error : rendererError;
     }
@@ -168,7 +168,7 @@ final class DirectLaunchArrival {
     void setHdrMode(boolean active) {
         synchronized (submissionLock) {
             hdrActive = active;
-            SgsrRenderer current = renderer;
+            DelosOutput current = renderer;
             if (current != null) current.setHdrMode(active);
         }
     }
@@ -176,7 +176,7 @@ final class DirectLaunchArrival {
     void cancel() {
         cancelled = true;
         handover.cancel();
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (current != null) current.setLaunchArrivalProgress(-1f);
         enqueue(restoreTask);
     }
@@ -189,7 +189,7 @@ final class DirectLaunchArrival {
     }
 
     private void onRendererFailure() {
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         fail(current != null && current.getLaunchArrivalError() != null
                 ? current.getLaunchArrivalError() : "Stream arrival GPU output failed", null);
         enqueue(restoreTask);
@@ -197,7 +197,7 @@ final class DirectLaunchArrival {
 
     private void restore() {
         if (decoderReleased) { release(); return; }
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (!redirected || current == null) { releaseIfDisconnected(); return; }
         if (handoverRecoveryRequested) return;
         boolean identity = current.isLaunchArrivalComplete();
@@ -225,7 +225,7 @@ final class DirectLaunchArrival {
         if (finished || (redirected && !decoderReleased)) return;
         if (awaitingDirectFrame && !decoderReleased) return;
         finished = true;
-        SgsrRenderer current = renderer;
+        DelosOutput current = renderer;
         if (current != null) {
             if (error == null) error = current.getLaunchArrivalError();
             current.closeAsync();

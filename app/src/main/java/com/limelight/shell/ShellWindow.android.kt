@@ -1,3 +1,5 @@
+@file:JvmName("ShellWindow")
+
 package com.limelight.shell
 
 import android.app.ActivityManager
@@ -26,7 +28,10 @@ internal fun Activity.setTaskBackground(color: Int) {
 
 /**
  * Opens the stream ([intent], DelosStreamActivity) from [activity] with a scale-up from the whole screen, on the main panel of a
- * dual-screen device ([DualScreen.placeOnMain]).
+ * dual-screen device ([DualScreen.placeOnMain]). The stream opens in a task of its own, where the system ignores custom activity
+ * animations and slides the window in; a scale-up is honoured there, and from the whole screen it only fades the new window in
+ * over the same launch scene. An `art://launch` link takes this way twice: the shell opens ShortcutTrampoline (also in another
+ * task) with it, and the trampoline opens the stream with it (DELOS-android #182: without it a link launch slid in).
  */
 internal fun startStreamActivity(activity: Activity?, intent: Intent) {
     val options = activity?.window?.decorView?.let { root ->

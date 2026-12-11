@@ -7,11 +7,11 @@ import java.util.Arrays;
  * display goes. Every stage has a preallocated ring of the last {@value #CAPACITY} samples of the current window and
  * running sums, so recording a sample allocates nothing and the summary (average, 95th percentile, maximum) is built
  * once a second by {@link #summarize()}. Stage times come from several threads (the decoder's render thread, the
- * SGSR callback and GL threads), so recording and summarising are synchronised; the lock is held for a few
+ * DELOS output callback and GL threads), so recording and summarising are synchronised; the lock is held for a few
  * assignments.
  *
  * Nothing here reads pixels or claims input-to-photon latency: the stages start when the client has the frame (the
- * codec submit, or the SGSR frame-available callback) and end at the display's present time where the platform
+ * codec submit, or the DELOS output frame-available callback) and end at the display's present time where the platform
  * reports it. The controller, network and host are not included.
  */
 public final class LatencyStages {
@@ -19,15 +19,15 @@ public final class LatencyStages {
     public static final int DECODE = 0;
     /** Output buffer ready until the pacer released it (the pacing wait). */
     public static final int PACING = 1;
-    /** SGSR: decoder frame-available callback until the GL thread starts the draw (queue wait, coalescing). */
+    /** DELOS output: decoder frame-available callback until the GL thread starts the draw (queue wait, coalescing). */
     public static final int AVAILABLE_TO_DRAW = 2;
-    /** SGSR: draw start until the swap call returned (CPU submit; HDR includes the buffer hand-over). */
+    /** DELOS output: draw start until the swap call returned (CPU submit; HDR includes the buffer hand-over). */
     public static final int DRAW = 3;
-    /** SGSR: frame-available until the GPU finished the frame (EGL rendering-complete time, HDR: native fence). */
+    /** DELOS output: frame-available until the GPU finished the frame (EGL rendering-complete time, HDR: native fence). */
     public static final int AVAILABLE_TO_GPU = 4;
-    /** SGSR: frame-available until SurfaceFlinger latched the frame. */
+    /** DELOS output: frame-available until SurfaceFlinger latched the frame. */
     public static final int AVAILABLE_TO_LATCH = 5;
-    /** SGSR: frame-available until the display presented the frame ("Render latency"). */
+    /** DELOS output: frame-available until the display presented the frame ("Render latency"). */
     public static final int AVAILABLE_TO_PRESENT = 6;
     public static final int STAGES = 7;
     static final String[] NAMES = {"decode", "pacing", "avail->draw", "draw", "avail->gpu", "avail->latch", "avail->present"};

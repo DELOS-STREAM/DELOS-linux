@@ -218,21 +218,19 @@
 
     <string name="title_async_decode">Décodage asynchrone</string>
     <string name="summary_async_decode">MediaCodec fournit les tampons prêts par rappels au lieu d’une interrogation permanente. Pour H.264, HEVC et AV1 ; s’applique au prochain stream. Désactive si ton décodeur est moins stable.</string>
-    <string name="title_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Upscale la vidéo en basse résolution avec SGSR 1. Nécessite OpenGL ES 3.1 ; HDR utilise une sortie P010 10 bits quand elle est prise en charge. Active-le en direct dans le menu du stream. PyroWave utilise son propre rendu. Choisis une résolution de stream inférieure à celle de l’écran.</string>
-    <string name="title_sgsr_quality">Mode d’upscaler</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filtre l’image courante. SGSR2-DV est la version Delos de SGSR 2 pour la vidéo : elle détecte le mouvement par flux optique et réutilise les détails des images précédentes. Netteté seule n’affine qu’à la taille du stream. HDR et le changement en direct fonctionnent dans tous les modes.</string>
-    <string name="title_sgsr_sharpness">Netteté de l’upscaler</string>
-    <string name="summary_sgsr_sharpness">Force de l’accentuation, de 0 à 100. Zéro la désactive. Avec les modes SGSR, c’est une passe finale séparée qui ne change pas la reconstruction ; avec Netteté seule, c’est tout l’effet. Réglable en direct.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Upscaler</string>
+    <string name="summary_sgsr">Agrandit la vidéo de plus faible résolution avec DELOS Pearl. Nécessite OpenGL ES 3.1 ; le HDR utilise la sortie P010 dix bits quand elle est prise en charge. Activable en direct dans le menu du stream. Choisissez une résolution de stream inférieure à celle de l’écran.</string>
+    <string name="title_sgsr_quality">Mode</string>
+    <string name="summary_sgsr_quality">DELOS Pearl s’appuie sur FSRCNNX, un upscaler neuronal ouvert d’igv : un petit réseau agrandit chaque image pour des détails nets et fidèles. Netteté seule n’affine qu’à la taille du stream. Le HDR et le changement en direct fonctionnent dans les deux modes.</string>
+    <string name="title_sgsr_sharpness">Netteté</string>
+    <string name="summary_sgsr_sharpness">Netteté supplémentaire en plus de celle que DELOS Pearl applique déjà, de 0 à 100 ; 0 n’ajoute rien. Avec Netteté seule, elle s’ajoute aux 50 % du mode. Réglable en direct.</string>
     <string name="title_sgsr_supersampling_level">Qualité du supersampling</string>
     <string name="summary_sgsr_supersampling_level">Taille interne quand le stream correspond déjà à l’écran : 2560 x 1440 (1,33x) ou 3840 x 2160 (2x), depuis un stream 1080p. 2x demande plus de temps GPU et de mémoire, et repasse à 1,33x si ça ne tient pas. Modifiable en direct dans le menu du stream.</string>
     <string name="sgsr_supersampling_level_1">1,33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Normal)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Qualité)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Normal)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Qualité)</string>
     <string name="sgsr_quality_sharpen">Netteté seule</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
 
     <string name="keyboard_service_label">Clavier physique Delos</string>

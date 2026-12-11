@@ -24,8 +24,7 @@
     <string name="stream_menu_title_commands">Команди сервера</string>
     <string name="stream_menu_title_brightness">Яскравість</string>
     <string name="stream_menu_title_bitrate">Бітрейт стріму</string>
-    <string name="stream_menu_title_supersampling">Суперсемплінг</string>
-    <string name="stream_menu_title_upscaler">Апскейлер</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">Миша й сенсор</string>
     <string name="stream_menu_title_rumble">Відчуття вібрації</string>
 

@@ -240,21 +240,19 @@
 
     <string name="title_async_decode">Asynchrones Decodieren</string>
     <string name="summary_async_decode">MediaCodec liefert fertige Puffer per Callback statt per Polling. Für H.264, HEVC und AV1; gilt für den nächsten Stream. Schalte es aus, wenn dein Decoder weniger stabil läuft.</string>
-    <string name="title_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Skaliert Video mit niedrigerer Auflösung per SGSR 1 hoch. Erfordert OpenGL ES 3.1; HDR nutzt, wo unterstützt, zehnbittige P010-Ausgabe. Im Stream-Menü live umschaltbar. PyroWave nutzt einen eigenen Renderer. Wähle eine Stream-Auflösung unter der Display-Auflösung.</string>
-    <string name="title_sgsr_quality">Upscaler-Modus</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filtert das aktuelle Bild. SGSR2-DV ist die Delos-Version von SGSR 2 für Video: Sie findet Bewegung per Optical Flow und nutzt Details früherer Frames erneut. „Nur schärfen“ schärft nur in Stream-Größe. HDR und Live-Umschalten funktionieren in allen Modi.</string>
-    <string name="title_sgsr_sharpness">Schärfe des Upscalers</string>
-    <string name="summary_sgsr_sharpness">Stärke der Schärfung, von 0 bis 100. Null deaktiviert die Schärfung. Bei den SGSR-Modi ist es ein separater Abschlussdurchgang, der die Rekonstruktion nicht ändert; bei „Nur schärfen“ ist es der gesamte Effekt. Live einstellbar.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Upscaler</string>
+    <string name="summary_sgsr">Skaliert Video mit niedrigerer Auflösung mit DELOS Pearl hoch. Benötigt OpenGL ES 3.1; HDR nutzt, wo unterstützt, die 10-Bit-Ausgabe P010. Im Stream-Menü live umschaltbar. Wähle eine Stream-Auflösung unter der Display-Auflösung.</string>
+    <string name="title_sgsr_quality">Modus</string>
+    <string name="summary_sgsr_quality">DELOS Pearl basiert auf FSRCNNX, einem offenen neuronalen Upscaler von igv: Ein kleines Netz vergrößert jedes Bild für scharfe, originalgetreue Details. „Nur schärfen“ schärft nur in Stream-Größe. HDR und Live-Umschalten funktionieren in beiden Modi.</string>
+    <string name="title_sgsr_sharpness">Schärfe</string>
+    <string name="summary_sgsr_sharpness">Zusätzliche Schärfe zu der, die DELOS Pearl schon anwendet, von 0 bis 100; 0 fügt nichts hinzu. Bei „Nur schärfen“ kommt sie zu den 50 % des Modus hinzu. Live einstellbar.</string>
     <string name="title_sgsr_supersampling_level">Supersampling-Qualität</string>
     <string name="summary_sgsr_supersampling_level">Interne Größe, wenn der Stream bereits zum Display passt: 2560 x 1440 (1,33x) oder 3840 x 2160 (2x), ausgehend von einem 1080p-Stream. 2x braucht mehr GPU-Zeit und Speicher und fällt auf 1,33x zurück, wenn es nicht passt. Im Stream-Menü live änderbar.</string>
     <string name="sgsr_supersampling_level_1">1.33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Normal)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Qualität)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Normal)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Qualität)</string>
     <string name="sgsr_quality_sharpen">Nur schärfen</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
 
     <string name="keyboard_service_label">Delos-Hardwaretastatur</string>

@@ -6,7 +6,7 @@ import java.util.Locale;
  * Once-a-second pacing figures of Fast V-Sync and Phase lock in one format, so the two can be compared on a device
  * ({@code adb logcat -s DelosPacing}). The renderer thread reports every decoded frame it dropped and every frame it
  * released with its target refresh; the codec's frame-rendered callback reports when a released frame was presented
- * (direct output only: with SGSR it marks the hand-over to the GL thread, so those figures are left out and the
+ * (direct output only: with the DELOS output it marks the hand-over to the GL thread, so those figures are left out and the
  * DelosLatency stages show the presentation). A preallocated ring matches the two by PTS; only the summary line
  * allocates. Methods are synchronized: the lock is held for a few assignments.
  */
@@ -92,7 +92,7 @@ final class PacingStats {
     }
 
     /**
-     * The window's line, then a new window. {@code presentKnown} is false with SGSR (no presentation callback per
+     * The window's line, then a new window. {@code presentKnown} is false with the DELOS output (no presentation callback per
      * frame); {@code extra} is appended as is (Phase lock's decision counters), may be null.
      */
     synchronized String drainWindow(String mode, boolean presentKnown, long nowNs, long displayPeriodNs, String extra) {
@@ -100,7 +100,7 @@ final class PacingStats {
         long period = displayPeriodNs > 0 ? displayPeriodNs : periodNs;
         StringBuilder line = new StringBuilder(256);
         line.append("mode=").append(mode)
-                .append(" out=").append(presentKnown ? "direct" : "sgsr")
+                .append(" out=").append(presentKnown ? "direct" : "delos")
                 .append(" win=").append(ms(windowNs))
                 .append(" period=").append(ms(period))
                 .append(" released=").append(released)

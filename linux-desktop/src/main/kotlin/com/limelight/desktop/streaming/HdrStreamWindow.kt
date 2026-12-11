@@ -224,7 +224,7 @@ internal class HdrStreamWindow(
                 if (estimate != null) {
                     val started = submitted - render
                     renderer.presents.presented(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID], started - wait, started,
-                        estimate.presentAfter(submitted))
+                        estimate.presentAfter(submitted), estimate.completeNanos(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID]))
                 }
             }
             if (count * NativeHdrPresentation.SAMPLE_FIELDS < samples.size) break

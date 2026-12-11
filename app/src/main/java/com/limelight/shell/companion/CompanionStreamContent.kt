@@ -187,9 +187,9 @@ private fun Tiles(
                         CompanionTile.BITRATE -> Tile(stringResource(R.string.stream_menu_tile_bitrate), Symbols.NETWORK_CHECK, { onSheet(Sheet.BITRATE) }, m)
                         CompanionTile.UPSCALER -> Tile(
                             stringResource(if (menu.supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
-                            Symbols.UPSCALER, { onSheet(Sheet.UPSCALER) }, m, pill = menu.upscalerStatus.pillText(res), on = menu.upscalerRequested,
+                            Symbols.DELOS_PEARL, { onSheet(Sheet.UPSCALER) }, m, pill = menu.upscalerStatus.pillText(res), on = menu.upscalerRequested,
                         )
-                        CompanionTile.FRAME_GEN -> Tile(stringResource(R.string.stream_menu_tile_frame_gen), Symbols.FRAME_GENERATION, { onSheet(Sheet.FRAME_GEN) }, m,
+                        CompanionTile.FRAME_GEN -> Tile(stringResource(R.string.stream_menu_tile_frame_gen), Symbols.DELOS_TIDE, { onSheet(Sheet.FRAME_GEN) }, m,
                             pill = if (frameGen > 1) "$frameGen\u00d7" else stringResource(R.string.common_off), on = frameGen > 1) // l10n-ignore
                         CompanionTile.MORE -> Tile(stringResource(R.string.stream_menu_tile_more), Symbols.MORE_HORIZ, { onSheet(Sheet.MORE) }, m)
                         CompanionTile.DISCONNECT -> Tile(stringResource(R.string.stream_menu_tile_disconnect), Symbols.LOGOUT, { run { menu.leave(quit = false) } }, m, TileStyle.DANGER)
@@ -370,7 +370,7 @@ private fun UpscalerSheet(menu: StreamMenuHost, run: (() -> Unit) -> Unit, onClo
     val available = menu.upscalerAvailable && !menu.upscalerStatus.isChanging
     val mode = menu.upscalerMode
     SheetFrame(
-        stringResource(R.string.stream_menu_title_upscaler), Symbols.UPSCALER, onClose,
+        stringResource(R.string.stream_menu_title_upscaler), Symbols.DELOS_PEARL, onClose,
         extra = {
             CompanionButton(
                 stringResource(R.string.stream_menu_row_enabled) + ": " + stringResource(if (menu.upscalerRequested) R.string.common_on else R.string.common_off),

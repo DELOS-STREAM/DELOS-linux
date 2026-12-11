@@ -12,5 +12,4 @@
     <exclude domain="database" path="."/>
     <!-- The raw diagnostic log and crash files (addresses and PC names, not yet scrubbed) and renderer captures -->
     <exclude domain="file" path="diagnostics"/>
-    <exclude domain="file" path="sgsr-diagnostics"/>
 </full-backup-content>

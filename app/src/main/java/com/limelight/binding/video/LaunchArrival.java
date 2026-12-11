@@ -2,7 +2,7 @@ package com.limelight.binding.video;
 
 import com.limelight.shell.ui.HyperspaceConfig;
 
-/** Pure, allocation-free arrival pose shared by MediaCodec, SGSR and PyroWave. */
+/** Pure, allocation-free arrival pose shared by MediaCodec, DELOS output and PyroWave. */
 public final class LaunchArrival {
     public static final int POSE_FLOATS = 6;
     public static final int SCALE_X = 0;

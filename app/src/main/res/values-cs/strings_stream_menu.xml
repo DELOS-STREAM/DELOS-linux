@@ -27,8 +27,7 @@
     <string name="stream_menu_title_commands">Příkazy serveru</string>
     <string name="stream_menu_title_brightness">Jas</string>
     <string name="stream_menu_title_bitrate">Bitrate streamu</string>
-    <string name="stream_menu_title_supersampling">Supersampling</string>
-    <string name="stream_menu_title_upscaler">Upscaler</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">Myš a dotyk</string>
     <string name="stream_menu_title_rumble">Charakter vibrací</string>
 

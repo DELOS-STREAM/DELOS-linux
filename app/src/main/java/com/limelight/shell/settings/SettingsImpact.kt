@@ -20,10 +20,7 @@ data class SettingImpact(val gpu: ImpactLevel, val latency: ImpactLevel, val net
  * is off, so their chips dim. Pure, so it is unit-tested and also usable by the per-game screen
  * (`impact(spec.key, values)`).
  *
- * Levels come from numbers only where the repo has them (docs/STREAM_QUALITY.md, docs/SGSR2_VIDEO.md):
- * - SGSR2-DV costs about 6.85 ms (1080p to 1440p, the 1.33x level) or 10.23 ms (1080p to 4K, 2x) on the Odin's
- *   Adreno 740; the GPU level is that time over the frame period (below 35 % Low, below 70 % Medium, else High). A pass
- *   longer than the frame period is over budget: frames queue, so the latency is High.
+ * Levels come from numbers only where the repo has them (docs/STREAM_QUALITY.md, docs/PEARL.md):
  * - Sharpen only and the final sharpness pass cost about 0.31 ms.
  * - PyroWave bandwidth is the real [pyroWaveRecommendedBitrateKbps] polynomial.
  * Every other level is a qualitative estimate that follows the help texts ([SettingsHelp]) and docs/STREAM_QUALITY.md; the
@@ -60,8 +57,6 @@ private val QUIET = SettingImpact(N, N, N)
 private fun I(gpu: ImpactLevel, latency: ImpactLevel, network: ImpactLevel) = SettingImpact(gpu, latency, network)
 
 private const val SHARPEN_MS = 0.31
-private const val SGSR2_MS_1440 = 6.85
-private const val SGSR2_MS_4K = 10.23
 
 /** The values the impact depends on, parsed once with the defaults of the preference catalog. */
 private class ImpactContext(
@@ -80,15 +75,12 @@ private class ImpactContext(
 ) {
     val pyro: Boolean get() = codec == "pyrowave"
     val periodMs: Double get() = 1000.0 / fps
-    val temporal: Boolean get() = mode == UpscalerMode.VIDEO.value() || mode == UpscalerMode.VIDEO_QUALITY.value()
-    val temporalMs: Double get() = if (twoTimes) SGSR2_MS_4K else SGSR2_MS_1440
 
     /** The upscaler pass in ms for the current mode, or null where the repo has no measurement. */
     val upscalerMs: Double?
         get() = when {
             !upscaler -> null
             mode == UpscalerMode.SHARPEN_ONLY.value() -> SHARPEN_MS
-            temporal -> temporalMs
             else -> null
         }
 
@@ -109,8 +101,8 @@ private class ImpactContext(
                 hdr = hdr,
                 pacing = values["frame_pacing"] as? String ?: "latency",
                 upscaler = values["checkbox_sgsr"] as? Boolean ?: false,
-                mode = values["list_sgsr_quality"] as? String ?: UpscalerMode.STANDARD.value(),
-                sharpness = (values["seekbar_sgsr_sharpness"] as? Number)?.toInt() ?: 50,
+                mode = values["list_sgsr_quality"] as? String ?: UpscalerMode.PEARL.value(),
+                sharpness = (values["seekbar_sgsr_sharpness"] as? Number)?.toInt() ?: 0,
                 twoTimes = values["list_sgsr_supersampling_level"] == "2",
                 pyroKbps = pyroWaveRecommendedBitrateKbps(values),
                 values = values,
@@ -188,20 +180,7 @@ private fun pacing(c: ImpactContext): SettingImpact = when (c.pacing) {
 }
 
 /** The Upscaler mode row; also the on/off row while the upscaler is on. */
-private fun mode(c: ImpactContext): SettingImpact = when (c.mode) {
-    UpscalerMode.SHARPEN_ONLY.value() -> I(L, L, N)
-    UpscalerMode.STANDARD.value() -> I(L, L, N)
-    UpscalerMode.HIGH.value() -> I(M, L, N)
-    else -> temporalImpact(c)
-}
+private fun mode(c: ImpactContext): SettingImpact =
+    if (c.mode == UpscalerMode.SHARPEN_ONLY.value()) I(L, L, N) else I(M, L, N)
 
-private fun temporalImpact(c: ImpactContext): SettingImpact {
-    val over = c.temporalMs > c.periodMs
-    val level = gpuLevel(c.temporalMs, c.periodMs)
-    // SGSR2-DV (Quality) is documented as "most GPU" without a number: one level above Normal
-    val gpu = if (c.mode == UpscalerMode.VIDEO_QUALITY.value() && level != H) ImpactLevel.entries[level.ordinal + 1] else level
-    return I(gpu, if (over) H else M, N)
-}
-
-private fun supersampling(c: ImpactContext): SettingImpact =
-    if (c.temporal) temporalImpact(c) else I(if (c.twoTimes) M else L, L, N)
+private fun supersampling(c: ImpactContext): SettingImpact = I(if (c.twoTimes) M else L, L, N)

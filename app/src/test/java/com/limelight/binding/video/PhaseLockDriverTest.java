@@ -144,7 +144,7 @@ public class PhaseLockDriverTest {
         assertEquals(PhaseLockDriver.Action.DRAW, out.action);
     }
 
-    @Test public void theSgsrStageMovesTheLatestDrawingTimeEarlier() {
+    @Test public void theOutputStageMovesTheLatestDrawingTimeEarlier() {
         steadyCadence();
         driver.onReleased(MS);
         clock.now = BASE + 2 * MS;

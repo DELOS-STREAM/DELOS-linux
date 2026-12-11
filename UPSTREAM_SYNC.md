@@ -1,5 +1,32 @@
 # Android upstream synchronization
 
+## 2026-12-11 — 1.7 preparation shared-source synchronization
+
+Verified the clean local Preview 34 branch at a7ca6ee3f and its 4567858b8 /
+0bad90a4b commits. Fetched official Linux refs: linux/main 9f26ae980, with this
+branch four commits ahead and none behind. Android origin was fetched with
+tags/prune: previous review 8bde8562f, current fe59c4a18. Reviewed the intervening
+27-commit log, relevant source diffs, current v1.6.3 release notes, design-system
+changes and latest Linux issue #10 (two comments) / #16 (zero comments).
+
+Synchronized app/ and shell-desktop/ from fetched Android main without merging
+branches. This imports the compact swipeable statistics row, applicability,
+total-latency contract, SDR/HDR tunnel labels, DelosOutput/Tide/Pearl naming,
+controller-emulated mouse release and the latest shared GUI changes/resources.
+Android-only launch/TV/media code remains Android-only. Linux adapters, settings
+fixes and native core/PyroWave gitlinks are retained. The repository-name case
+change in Android .gitmodules is deferred; no submodule pointer is changed.
+Keep the Linux SECURITY.md rows when reconciling Android policy documentation.
+Carried the matching Pearl font SVG/generator inputs from Android. Updated the
+root binary manifest to the exact imported font SHA256 values: Android main had
+stale font digests. Ported only the relevant FSRCNNX/asset-location provenance
+rows, retaining Linux-specific third-party information.
+
+Linux completion timing is a separate adapter change: enqueue age from the PC
+core is correlated with its decoded picture and SDR/HDR presentation estimate.
+No model/runtime is enabled. Physical parity and release acceptance remain
+unverified. No merge, push, tag or publication is performed by this sync.
+
 Every Linux preview/release records a review here, including reviews with no new
 changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the

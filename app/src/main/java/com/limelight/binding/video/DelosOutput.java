@@ -20,11 +20,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Delos SGSR 1 output stage. MediaCodec writes an external texture; one pass resolves its crop/
+ * DELOS output stage. MediaCodec writes an external texture; one pass resolves its crop/
  * rotation into a 2D texture and the official Qualcomm spatial shader upscales it to the view size.
  * All EGL/GL ownership stays on one thread. The SurfaceView, overlays and input geometry stay intact.
  */
-public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stage<Surface> {
+public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage<Surface> {
     private static final String VERTEX = "#version 310 es\n" +
             "uniform mat4 transform; out highp vec2 uv;\n" +
             "void main(){ vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));" +
@@ -38,11 +38,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             "layout(location=0) out highp vec4 in_TEXCOORD0; uniform int orient;" +
             "void main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); vec2 q=p*2.0-1.0;" +
             HdrOutputOrientation.GLSL + "gl_Position=vec4(o,0,1); in_TEXCOORD0=vec4(p,0,0);}";
-    private final HandlerThread thread = new HandlerThread("Video - SGSR", android.os.Process.THREAD_PRIORITY_DISPLAY);
+    private final HandlerThread thread = new HandlerThread("Video - DELOS output", android.os.Process.THREAD_PRIORITY_DISPLAY);
     private final Handler handler;
     // Receives the decoder's frame-available callbacks apart from the GL thread so frames queued behind a long
     // draw are counted as they arrive
-    private final HandlerThread frameThread = new HandlerThread("Video - SGSR frames", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
+    private final HandlerThread frameThread = new HandlerThread("Video - DELOS output frames", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
     private final Handler frameHandler;
     private final FrameQueue frameQueue = new FrameQueue();
     private final Runnable drawTask = this::draw;
@@ -50,10 +50,12 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private final Runnable failure;
     // About a second of frames: a replaced surface recovers within it, a broken pipeline never does
     private static final int MAX_CONSECUTIVE_DRAW_FAILURES = 60;
-    // Only touched on the SGSR thread
+    // Only touched on the DELOS output thread
     private int consecutiveDrawFailures;
     // Sharpen only: the mode number (UpscalerMode.index) of the pass that only sharpens, without scaling
     private static final int SHARPEN_ONLY = UpscalerMode.SHARPEN_ONLY.index();
+    // DELOS Pearl, the upscaler (Pearl, #116): made on the GL thread with its first frame
+    private Pearl pearl;
     private final int width, height;
     private volatile float sharpness;
     private volatile int mode;
@@ -67,11 +69,15 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     // Stage timestamps for measurement (null while off): what the GL thread records and the display timestamps it waits for
     private volatile LatencyStages latencyStages;
     private final DisplayTimestampTracker displayTimestamps = new DisplayTimestampTracker();
-    private final DisplayTimestampTracker.Source sdrTimestampSource = SgsrRenderer::nativeFrameTimestamps;
+    private final DisplayTimestampTracker.Source sdrTimestampSource = DelosOutput::nativeFrameTimestamps;
     private final DisplayTimestampTracker.Source hdrTimestampSource =
             (frameId, out) -> this.hdrOutput != 0 ? nativeHdrFrameTimestamps(this.hdrOutput,(int) frameId,out) : -1;
     private boolean timestampsChecked, sdrTimestamps, statsFrameArmed;
     private long statsFrameArrivalNs;
+    // Interpolation (#191): the picture's own display time is measured when the picture itself is shown (the last step), not
+    // the interpolated frame on its refresh; its arrival and draw start wait here meanwhile (0: none)
+    private boolean deferTiming;
+    private long deferredArrivalNs, deferredDrawStartNs;
     private long statsDrawStartNs;
     // Phase lock: present each drawn frame at its buffer timestamp (the target refresh); GL thread only while drawing
     private volatile boolean presentAtFrameTimestamp;
@@ -88,18 +94,15 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     };
     private volatile float gpuWorkMs;
     private final GpuInFlight.WorkSink gpuWorkSink = ns -> {
-        gpuWorkMs = SgsrPacing.smooth(gpuWorkMs,ns / 1_000_000f);
+        gpuWorkMs = DelosOutputPacing.smooth(gpuWorkMs,ns / 1_000_000f);
         frameQueue.recordGpuWork(ns);
     };
     // The newest frame is held back while the GPU is busy; retried every millisecond until it can be drawn
     private boolean heldFrame, retryPosted;
     private final Runnable retryTask = () -> { retryPosted = false; draw(); };
     private final OverloadDetector overloadDetector = new OverloadDetector();
-    private final FlowGovernor flowGovernor = new FlowGovernor();
     private volatile OverloadListener overloadListener;
     private volatile boolean firstFramePresented;
-    private int highQualityProgram;
-    private int temporalPresentProgram;
     private int supersamplePresentProgram;
     private int sharpenProgram;
     private SharpenMeter sharpenMeter;
@@ -108,9 +111,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     // layer is stream-sized. A switch between this and the other modes needs a new renderer (see isSharpenGeometry).
     private final boolean sharpenGeometry;
     private volatile boolean sharpenActive;
-    private SgsrTemporal temporal;
     private Context diagnosticContext;
-    private boolean diagnosticsChecked;
     private final boolean tenBit;
     private volatile boolean hdrActive;
     // How the P010 layer stores the picture: turned to the panel's orientation for a live switch's stage, which never runs the
@@ -122,7 +123,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private EGLSurface window = EGL14.EGL_NO_SURFACE;
     private SurfaceTexture texture;
     private Surface decoderSurface;
-    private int externalTexture, colorTexture, framebuffer, copyProgram, upscaleProgram;
+    private int externalTexture, colorTexture, framebuffer, copyProgram;
     private int supersampleTexture, supersampleFramebuffer, supersampleWidth, supersampleHeight;
     private int maxTextureSize;
     private final float[] transform = new float[16];
@@ -146,7 +147,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private volatile String arrivalError;
     private final float[] arrivalPose = new float[LaunchArrival.POSE_FLOATS];
     private ArrivalGlPass arrival;
-    private int arrivalTemporalProgram, arrivalPresentProgram, arrivalSharpenProgram;
+    private int arrivalPresentProgram, arrivalSharpenProgram;
     private Runnable arrivalCompletionListener;
     private Choreographer choreographer;
     private boolean arrivalFrameScheduled, arrivalReconstructionDirty, hdrFrameAcquired;
@@ -154,14 +155,14 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private final Choreographer.FrameCallback arrivalTick = this::onArrivalTick;
     private final Runnable arrivalStateChange = this::updateArrivalState;
     private final AtomicBoolean arrivalStatePending = new AtomicBoolean();
-    // Frame generation (FrameGenerator): the multiplier asked for (1 = off) and the display refresh it fills; GL thread state below
+    // Frame generation (Tide): the multiplier asked for (1 = off) and the display refresh it fills; GL thread state below
     private volatile int frameGenMultiplier = 1;
     private volatile long displayPeriodNs;
     // The display's current refresh rate (read for every new picture: the rate read when the stage was made can be a passing one)
     private volatile java.util.function.DoubleSupplier displayRefreshHz;
     // HDR: whether the newest picture went out with a planned display time (phase lock): then its steps do too
     private boolean pictureScheduled;
-    private volatile FrameGenerator frameGen;
+    private volatile Tide frameGen;
     private boolean frameGenUnavailable, frameGenScheduled;
     private long frameGenLogFrames;
     // When the last decoded frame is shown (its requested presentation time): generated steps follow it one refresh apart
@@ -170,7 +171,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     // for a busy GPU
     private int refreshesSinceReal;
     private long realVsyncNs;
-    private long frameGenLate, frameGenBusy, heldPictures;
+    private long frameGenLate, frameGenBusy, heldPictures, lateHolds;
     // A new picture waiting for its slot on the game's grid (0: none), and the latest frame callback's vsync
     private long heldPictureSlotNs, lastCallbackVsyncNs;
     // HDR: the newest picture's present sequence; how long a picture takes from its first callback to the display and a generated
@@ -188,21 +189,21 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private final int[] gapsAfterPicture = new int[6], gapsAfterGenerated = new int[6];
     private final Choreographer.FrameCallback frameGenTick = this::onFrameGenTick;
     // These refer to the latest decoded/reconstructed frame. Display ticks never advance decoding
-    // or temporal history and never rebuild its mip pyramid unless that frame changes.
+    // and never rebuild it unless that frame changes.
     private int cachedSource, cachedProgram, cachedWidth, cachedHeight;
     private int cachedSampledWidth, cachedSampledHeight, cachedQuality;
     private boolean cachedReconstruction;
     private int copyTransformLocation, copySourceLocation;
     private final android.util.SparseArray<ProgramUniforms> programUniforms = new android.util.SparseArray<>();
-    private SgsrDimensions.Plan dimensionsPlan;
+    private DelosOutputDimensions.Plan dimensionsPlan;
     private int plannedWidth, plannedHeight, plannedSupersamplingLevel;
 
     private static final class ProgramUniforms {
         final int viewport, strength, enabled, source, hdr, orient;
         ProgramUniforms(int program) {
             viewport = GLES31.glGetUniformLocation(program,"ViewportInfo[0]");
-            strength = GLES31.glGetUniformLocation(program,"sgsrStrength");
-            enabled = GLES31.glGetUniformLocation(program,"sgsrEnabled");
+            strength = GLES31.glGetUniformLocation(program,"sharpenStrength");
+            enabled = GLES31.glGetUniformLocation(program,"upscalerEnabled");
             source = GLES31.glGetUniformLocation(program,"ps0");
             hdr = GLES31.glGetUniformLocation(program,"hdrMode");
             orient = GLES31.glGetUniformLocation(program,"orient");
@@ -222,11 +223,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
      * {@code attachLater}: built without its window output, for a live switch (OutputStageSwitch): the codec has to leave the
      * window before {@link #attachOutput}; until then the decoded frames are consumed and not shown.
      */
-    public static SgsrRenderer create(Context app, StreamSurfaceHost surfaceHost, Surface output, int width, int height,
+    public static DelosOutput create(Context app, StreamSurfaceHost surfaceHost, Surface output, int width, int height,
                                       int sharpness, int mode, int supersamplingLevel, boolean tenBit,
                                       boolean hdrActive, boolean attachLater, Runnable failure) {
         if (!isSupported(app)) return null;
-        SgsrRenderer renderer = new SgsrRenderer(width, height, sharpness, mode, supersamplingLevel,
+        DelosOutput renderer = new DelosOutput(width, height, sharpness, mode, supersamplingLevel,
                 tenBit, hdrActive, failure, false, attachLater);
         FutureTask<Void> initialize = new FutureTask<>(() -> {
             renderer.initialize(app, surfaceHost, output);
@@ -237,18 +238,18 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             initialize.get(8, TimeUnit.SECONDS);
             return renderer;
         } catch (Exception e) {
-            LimeLog.warning("SGSR unavailable; retaining direct rendering: " + e);
+            LimeLog.warning("DELOS output unavailable; retaining direct rendering: " + e);
             renderer.close();
             return null;
         }
     }
 
     /** Builds only a pbuffer/decoder producer. The codec must redirect before attaching the output. */
-    public static SgsrRenderer createArrival(Context app, Surface output, int width, int height,
+    public static DelosOutput createArrival(Context app, Surface output, int width, int height,
                                              boolean tenBit, boolean hdrActive, Runnable failure) {
         if (!isSupported(app)) throw new IllegalStateException("Stream arrival requires GLES 3.1");
         if (hdrActive && !tenBit) throw new IllegalStateException("HDR arrival requires ten-bit FP16/P010 output");
-        SgsrRenderer renderer = new SgsrRenderer(width,height,0,0,1,tenBit,hdrActive,failure,true,false);
+        DelosOutput renderer = new DelosOutput(width,height,0,0,1,tenBit,hdrActive,failure,true,false);
         FutureTask<Void> initialize = new FutureTask<>(() -> { renderer.initialize(app,null,output); return null; });
         renderer.handler.post(initialize);
         try {
@@ -261,7 +262,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         }
     }
 
-    private SgsrRenderer(int width, int height, int sharpness, int mode, int supersamplingLevel, boolean tenBit,
+    private DelosOutput(int width, int height, int sharpness, int mode, int supersamplingLevel, boolean tenBit,
                          boolean hdrActive, Runnable failure, boolean arrivalOnly, boolean attachLater) {
         this.width = width;
         this.sharpenGeometry = !arrivalOnly && mode == SHARPEN_ONLY;
@@ -319,7 +320,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         displayPeriodNs = hz > 1 ? (long) (1_000_000_000L / hz) : 0L;
     }
     // The previous reading of takeFrameGenRates
-    private FrameGenerator rateGenerator;
+    private Tide rateGenerator;
     private long rateAtNs, ratePictures, rateGenerated;
 
     /**
@@ -327,7 +328,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
      * since the previous call; null while frame generation is not running or on its first reading. Called by the statistics.
      */
     public float[] takeFrameGenRates() {
-        final FrameGenerator generator = frameGen;
+        final Tide generator = frameGen;
         final long now = System.nanoTime();
         if (generator == null) { rateGenerator = null; return null; }
         final long pictures = generator.pictures(), generated = generator.generated();
@@ -382,7 +383,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     public boolean isLaunchArrivalComplete() { return arrivalComplete && arrivalError == null; }
     public String getLaunchArrivalError() { return arrivalError; }
 
-    /** Warm only: the normal SGSR image remains untouched until progress zero is requested. */
+    /** Warm only: the normal DELOS output image remains untouched until progress zero is requested. */
     public void prepareLaunchArrival() {
         if (closed.get()) return;
         handler.post(() -> {
@@ -472,10 +473,10 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 parentClearAfter = 2;
             } else {
                 EGLSurface attached = EGL14.eglCreateWindowSurface(display,eglConfig,outputSurface,new int[]{EGL14.EGL_NONE},0);
-                require(attached != EGL14.EGL_NO_SURFACE,"SGSR output attachment");
+                require(attached != EGL14.EGL_NO_SURFACE,"DELOS output attachment");
                 if (!EGL14.eglMakeCurrent(display,attached,attached,context)) {
                     EGL14.eglDestroySurface(display,attached);
-                    throw new IllegalStateException("SGSR output attachment");
+                    throw new IllegalStateException("DELOS output attachment");
                 }
                 window = attached;
                 EGL14.eglSwapInterval(display,0);
@@ -502,22 +503,22 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             parentClearAfter = 0;
             if (!tenBit) {
                 // Without a pbuffer (no config for both) the context stays current without a surface
-                require(EGL14.eglMakeCurrent(display,pbuffer,pbuffer,context),"SGSR output detachment");
-                require(EGL14.eglDestroySurface(display,window),"SGSR output release");
+                require(EGL14.eglMakeCurrent(display,pbuffer,pbuffer,context),"DELOS output detachment");
+                require(EGL14.eglDestroySurface(display,window),"DELOS output release");
                 window = pbuffer;
             }
         });
     }
 
     private void runOutputChange(Runnable action) {
-        if (closed.get()) throw new IllegalStateException((arrivalOnly ? "Arrival" : "SGSR") + " renderer is closed");
+        if (closed.get()) throw new IllegalStateException((arrivalOnly ? "Arrival" : "DELOS output") + " renderer is closed");
         if (Thread.currentThread() == thread) { action.run(); return; }
         FutureTask<Void> change = new FutureTask<>(() -> { action.run(); return null; });
         handler.post(change);
         try { change.get(500,TimeUnit.MILLISECONDS); }
         catch (Exception e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            String message = (arrivalOnly ? "Stream arrival" : "SGSR") + " surface handover failed: " + e;
+            String message = (arrivalOnly ? "Stream arrival" : "DELOS output") + " surface handover failed: " + e;
             if (arrivalOnly) {
                 arrivalError = message;
                 // Leave the surface operation queued (especially detach), but stop animation now.
@@ -579,9 +580,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         copySourceLocation = GLES31.glGetUniformLocation(copyProgram,"source");
         choreographer = Choreographer.getInstance();
         if (!arrivalOnly) {
-            upscaleProgram = createUpscaleProgram(app,"sgsr/sgsr1.frag",false);
-            highQualityProgram = createUpscaleProgram(app,"sgsr/sgsr1_high.frag",false);
-            supersamplePresentProgram = createUpscaleProgram(app,"sgsr/supersample_present.frag");
+            supersamplePresentProgram = createUpscaleProgram(app,"delos/supersample_present.frag");
         }
         GLES31.glGetIntegerv(GLES31.GL_MAX_TEXTURE_SIZE,size,0);
         maxTextureSize = size[0];
@@ -593,7 +592,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         GLES31.glGenFramebuffers(1,id,0); framebuffer = id[0];
         GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,framebuffer);
         GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER,GLES31.GL_COLOR_ATTACHMENT0,GLES31.GL_TEXTURE_2D,colorTexture,0);
-        require(GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER)==GLES31.GL_FRAMEBUFFER_COMPLETE,"SGSR framebuffer");
+        require(GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER)==GLES31.GL_FRAMEBUFFER_COMPLETE,"DELOS output framebuffer");
         GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,0);
         if (tenBit && !arrivalOnly && !attachLater) {
             clearParent(output);
@@ -610,7 +609,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             frameQueue.onFrameAvailable(System.nanoTime());
             handler.post(drawTask);
         },frameHandler);
-        LimeLog.info("SGSR 1 initialized: " + width + "x" + height + ", sharpness=" + sharpness + ", P010=" + tenBit);
+        LimeLog.info("DELOS output initialized: " + width + "x" + height + ", sharpness=" + sharpness + ", P010=" + tenBit);
     }
 
     /**
@@ -634,7 +633,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 GLES31.glClearColor(0f,0f,0f,1f);
                 GLES31.glClear(GLES31.GL_COLOR_BUFFER_BIT);
                 EGL14.eglSwapBuffers(display,surface);
-            } else LimeLog.warning("SGSR: the stream window could not be cleared");
+            } else LimeLog.warning("DELOS output: the stream window could not be cleared");
         } finally {
             EGL14.eglMakeCurrent(display,window,window,context);
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display,surface);
@@ -645,7 +644,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private void createHdrOutput(Surface output) {
         System.loadLibrary("moonlight-core");
         hdrOutput = nativeCreateHdr(output,hdrTargetWidth,hdrTargetHeight,outputOrientation.swapped,outputOrientation.layerTransform);
-        require(hdrOutput != 0,"Arrival/SGSR requires P010 SurfaceControl output");
+        require(hdrOutput != 0,"Arrival/DELOS output requires P010 SurfaceControl output");
     }
 
     private int createUpscaleProgram(Context app, String asset) throws Exception {
@@ -743,29 +742,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 if (arrivalActive) scheduleArrivalTick();
                 return;
             }
-            if (com.limelight.BuildConfig.DEBUG && !diagnosticsChecked) {
-                diagnosticsChecked = true;
-                if (new java.io.File(diagnosticContext.getFilesDir(), "sgsr-capture-request").exists()) {
-                    int standard=0, high=0;
-                    try {
-                        standard=createUpscaleProgram(diagnosticContext,"sgsr/sgsr1.frag",false);
-                        high=createUpscaleProgram(diagnosticContext,"sgsr/sgsr1_high.frag",false);
-                        SgsrDiagnostics.capture(diagnosticContext,width,height,w,h,externalTexture,colorTexture,
-                                transform,copyProgram,standard,high,sharpness);
-                    } catch (Exception e) { LimeLog.warning("SGSR diagnostic setup failed: "+e); }
-                    finally {
-                        if (standard!=0) GLES31.glDeleteProgram(standard);
-                        if (high!=0) GLES31.glDeleteProgram(high);
-                    }
-                }
-            }
             int quality = mode;
             if (drawnQuality == null || drawnQuality != quality) {
                 drawnQuality = quality;
                 overloadDetector.reset();
-                flowGovernor.reset();
-                if (temporal != null) temporal.reset();
-                LimeLog.info("SGSR quality: " + UpscalerMode.fromIndex(quality).value());
+                LimeLog.info("DELOS output quality: " + UpscalerMode.fromIndex(quality).value());
             }
             final boolean sharpenOnly = quality == SHARPEN_ONLY;
             int internalWidth, internalHeight;
@@ -778,12 +759,12 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 int requestedSupersampling = supersamplingLevel;
                 if (dimensionsPlan == null || plannedWidth != w || plannedHeight != h
                         || plannedSupersamplingLevel != requestedSupersampling) {
-                    dimensionsPlan = SgsrDimensions.plan(width,height,w,h,maxTextureSize,requestedSupersampling);
+                    dimensionsPlan = DelosOutputDimensions.plan(width,height,w,h,maxTextureSize,requestedSupersampling);
                     plannedWidth = w;
                     plannedHeight = h;
                     plannedSupersamplingLevel = requestedSupersampling;
                 }
-                SgsrDimensions.Plan dimensions = dimensionsPlan;
+                DelosOutputDimensions.Plan dimensions = dimensionsPlan;
                 internalWidth = dimensions.internalWidth;
                 internalHeight = dimensions.internalHeight;
                 supersampling = dimensions.isSupersampling();
@@ -798,38 +779,26 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             int source = colorTexture;
             int sampledWidth = width;
             int sampledHeight = height;
-            int selectedProgram = quality == 1 ? highQualityProgram : upscaleProgram;
+            int selectedProgram = supersamplePresentProgram;
             if (sharpenOnly) {
                 try {
-                    if (sharpenProgram == 0) sharpenProgram = createUpscaleProgram(diagnosticContext,"sgsr/sharpen_only.frag");
+                    if (sharpenProgram == 0) sharpenProgram = createUpscaleProgram(diagnosticContext,"delos/sharpen_only.frag");
                 } catch (Exception e) { throw new IllegalStateException("Sharpen only",e); }
                 selectedProgram = sharpenProgram;
-            } else if (UpscalerMode.fromIndex(quality).isTemporal()) {
-                try {
-                    if (temporal == null) temporal = new SgsrTemporal(diagnosticContext,width,height,internalWidth,internalHeight);
-                    if (temporalPresentProgram == 0)
-                        temporalPresentProgram = createUpscaleProgram(diagnosticContext,"sgsr/temporal_present.frag");
-                    source = temporal.render(colorTexture,internalWidth,internalHeight,texture.getTimestamp(),hdrActive,quality == 3,
-                            flowGovernor.reuseFlowThisFrame());
-                    sampledWidth = internalWidth;
-                    sampledHeight = internalHeight;
-                    selectedProgram = temporalPresentProgram;
-                } catch (Exception e) { throw new IllegalStateException("SGSR 2 video",e); }
             } else {
-                // Reuse the supersampling target for spatial reconstruction, then sharpen once at
-                // presentation. Fusing here would repeat the full SGSR kernel for every cross tap.
+                // DELOS Pearl reconstructs at the internal size, then the presentation pass sharpens once
                 ensureSupersampleTarget(internalWidth,internalHeight);
-                GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,supersampleFramebuffer);
-                drawProgram(selectedProgram,colorTexture,internalWidth,internalHeight,width,height,false,
-                        internalWidth>=width && internalHeight>=height);
+                try {
+                    if (pearl == null) pearl = new Pearl(diagnosticContext);
+                } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
+                pearl.render(colorTexture,width,height,supersampleFramebuffer,internalWidth,internalHeight);
                 source = supersampleTexture;
                 sampledWidth = internalWidth;
                 sampledHeight = internalHeight;
-                selectedProgram = supersamplePresentProgram;
             }
             if (outputWidth!=w || outputHeight!=h || dimensionsChanged) {
                 outputWidth=w; outputHeight=h;
-                LimeLog.info("SGSR output: " + width + "x" + height + " -> " + internalWidth + "x" +
+                LimeLog.info("DELOS output: " + width + "x" + height + " -> " + internalWidth + "x" +
                         internalHeight + " -> " + w + "x" + h + (supersampling ? " (supersampling)" : ""));
             }
             cacheFrame(source,selectedProgram,w,h,sampledWidth,sampledHeight,quality,
@@ -840,14 +809,21 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             }
             // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair;
             // a repeat of the game's previous picture gives its refresh to the next generated step
-            FrameGenerator generator = frameGenerator();
-            int kind = FrameGenerator.NEW_PICTURE;
+            Tide generator = frameGenerator();
+            int kind = Tide.NEW_PICTURE;
             if (generator != null) {
                 try {
                     updateDisplayPeriod();
                     kind = generator.onRealFrame(source,sampledWidth,sampledHeight,texture.getTimestamp(),displayPeriodNs);
+                    // Interpolation: the frame shown on this picture's refresh is made now, before its slot is chosen; the
+                    // picture's own arrival waits for its step, whose display time is the picture's
+                    if (kind == Tide.NEW_PICTURE) {
+                        generator.prepareAnchor();
+                        deferredArrivalNs = generator.interpolates() && latencyStages != null ? arrivalNs : 0L;
+                        deferredDrawStartNs = drawStartNs;
+                    }
                     if (++frameGenLogFrames % 600 == 0) LimeLog.info("Frame generation: " + generator.generated() + " generated ("
-                            + frameGenLate + " late, " + frameGenBusy + " GPU busy), " + heldPictures + " pictures held for the grid, "
+                            + frameGenLate + " late, " + frameGenBusy + " GPU busy), " + heldPictures + " pictures held for the grid (" + lateHolds + " late ones to move it), "
                             + generator.repeats() + " repeated frames of "
                             + frameGenLogFrames + "; changed cells " + generator.recentChangedCells() + "; " + generator.generatedChanged()
                             + shownGaps());
@@ -858,13 +834,13 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             statsDrawStartNs = drawStartNs;
             statsFrameArmed = true;
             if (tenBit && generator != null) pollShown();
-            if (kind != FrameGenerator.NEW_PICTURE && generator.paired()) {
+            if (kind != Tide.NEW_PICTURE && generator.paired()) {
                 if (generator.hasStep()) scheduleFrameGen();
                 // No step takes this refresh: a repeat with changed details is shown (the plan stays the picture's)
-                else if (kind == FrameGenerator.UPDATE) presentCachedNormal();
+                else if (kind == Tide.UPDATE) presentCachedNormal();
             } else {
                 // HDR: a picture that would show a refresh before its slot on the game's grid waits for it (pictureSlotNs)
-                final long slot = generator != null && kind == FrameGenerator.NEW_PICTURE ? pictureSlotNs(generator) : 0L;
+                final long slot = generator != null && kind == Tide.NEW_PICTURE ? pictureSlotNs(generator) : 0L;
                 if (slot > 0) {
                     heldPictureSlotNs = slot;
                     heldPictures++;
@@ -872,7 +848,8 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 } else {
                     heldPictureSlotNs = 0L;
                     presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : 0L;
-                    presentCachedNormal();
+                    // Generation that failed on the interpolated frame has stopped: the picture itself was shown
+                    if (!presentPicture(generator)) generator = null;
                     presentTimestampNs = 0L;
                     refreshesSinceReal = 0;
                     realSeq = lastHdrSequence;
@@ -889,7 +866,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             }
             // GPU time from the fences once there is one; the CPU submit time until then
             final float cpuMs=(swapEndNs-drawStartNs)/1_000_000f;
-            frameToSwapMs=SgsrPacing.smooth(frameToSwapMs,cpuMs+gpuWorkMs);
+            frameToSwapMs=DelosOutputPacing.smooth(frameToSwapMs,cpuMs+gpuWorkMs);
             if (sharpenMeter != null) sharpenMeter.tick(swapEndNs,sharpenOnly,sharpenDescription);
             final float elapsedMs=gpuWorkMs>0f ? gpuWorkMs : (swapEndNs-processingStartNs)/1_000_000f;
             gpuTimeMs=gpuTimeMs==0f?elapsedMs:gpuTimeMs*.8f+elapsedMs*.2f;
@@ -900,12 +877,12 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 return;
             }
             // A surface being replaced or lost fails single frames (texture update, swap); only a streak of
-            // them means SGSR itself is broken and the stream must fall back to direct output.
+            // them means the DELOS output itself is broken and the stream must fall back to direct output.
             if (++consecutiveDrawFailures < MAX_CONSECUTIVE_DRAW_FAILURES) {
-                LimeLog.warning("SGSR frame skipped (" + consecutiveDrawFailures + "): " + e);
+                LimeLog.warning("DELOS output frame skipped (" + consecutiveDrawFailures + "): " + e);
                 return;
             }
-            LimeLog.warning("SGSR stopped; recovering to direct output: " + e);
+            LimeLog.warning("DELOS output stopped; recovering to direct output: " + e);
             if (closed.compareAndSet(false,true)) {
                 release();
                 thread.quitSafely();
@@ -960,14 +937,14 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     }
 
     /** The frame generator while frame generation is on (created on first use, null when off or the driver lacks it). GL thread. */
-    private FrameGenerator frameGenerator() {
+    private Tide frameGenerator() {
         int multiplier = frameGenMultiplier;
         if (multiplier <= 1 || displayPeriodNs <= 0 || arrivalOnly) {
             if (frameGen != null) { frameGen.close(); frameGen = null; }
             return null;
         }
         if (frameGen == null && !frameGenUnavailable) {
-            frameGen = FrameGenerator.create(multiplier);
+            frameGen = Tide.create(multiplier);
             frameGenUnavailable = frameGen == null;
             String state = frameGen != null ? "Frame generation on: up to " + multiplier + " frames per game frame"
                     : "Frame generation unavailable: the GPU driver has neither frame extrapolation nor motion estimation";
@@ -986,13 +963,13 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     }
 
     /**
-     * Every refresh between two pictures of the game: the step whose refresh this is (FrameGenerator.nextOffset), counted in display
+     * Every refresh between two pictures of the game: the step whose refresh this is (Tide.nextOffset), counted in display
      * refreshes since the picture was presented. Both present one refresh after their callback, so a step presented on callback k
      * shows k refreshes after the picture. A full GPU or a refresh already gone drops a step (the display keeps the last image).
      */
     private void onFrameGenTick(long frameTimeNanos) {
         frameGenScheduled = false;
-        final FrameGenerator generator = frameGen;
+        final Tide generator = frameGen;
         if (closed.get() || !outputAttached || arrivalIsActive()) return;
         final long period = displayPeriodNs;
         lastCallbackVsyncNs = frameTimeNanos;
@@ -1000,7 +977,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             // The held picture goes out on the callback that shows it on its slot (or on any once generation stopped)
             if (generator != null && frameTimeNanos + generatedLatencyNs < heldPictureSlotNs - period / 2) { scheduleFrameGen(); return; }
             heldPictureSlotNs = 0L;
-            try { presentCachedNormal(); }
+            try { presentPicture(generator); }
             catch (RuntimeException e) { LimeLog.warning("Frame generation: held picture not shown: " + e); return; }
             realSeq = lastHdrSequence;
             realFromDraw = false;
@@ -1055,15 +1032,25 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             if (acquireOutput()) {
                 drawProgram(cachedProgram,image,cachedWidth,cachedHeight,cachedSampledWidth,cachedSampledHeight,true,cachedReconstruction);
                 require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"Frame generation draw");
+                // Interpolation's last step is the picture itself: its display time is the picture's (#191)
+                final boolean timed = generator.stepWasPicture() && deferredArrivalNs > 0L && latencyStages != null;
                 if (tenBit) {
                     // Phase lock: at its planned time; otherwise as soon as it can, which on this callback is the step's refresh
                     int sequence = nativePresentHdr(hdrOutput,hdrActive,scheduled ? target : 0L);
-                    if (sequence > 0) trackShown(sequence,frameTimeNanos);
+                    if (sequence > 0) {
+                        trackShown(sequence,frameTimeNanos);
+                        generator.countPresented();
+                        if (timed) displayTimestamps.add(sequence, deferredArrivalNs, deferredDrawStartNs);
+                    }
                     hdrFrameAcquired = false;
                 } else {
+                    long frameId = timed && sdrTimestamps ? nativeFrameNextId() : -1;
                     EGLExt.eglPresentationTimeANDROID(display,window,target);
                     require(EGL14.eglSwapBuffers(display,window),"Frame generation swap");
+                    generator.countPresented();
+                    if (frameId >= 0) displayTimestamps.add(frameId, deferredArrivalNs, deferredDrawStartNs);
                 }
+                if (timed) deferredArrivalNs = 0L;
             }
         } catch (RuntimeException e) {
             stopFrameGeneration(generator,e);
@@ -1075,9 +1062,10 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     /**
      * HDR, 2× and more: where a new picture belongs on the game's refresh grid, the previous picture's display plus its planned
      * refreshes, when presenting it now would show it at least half a refresh before that (the console's frames arrive with network
-     * jitter); 0 to present it now. A picture is held at most about one refresh: the grid gives way to a later or much earlier one.
+     * jitter); 0 to present it now. A picture is held at most about one refresh: the grid gives way to a much earlier one, and to a
+     * later one except with interpolation, where a late picture is held one refresh more to move the grid.
      */
-    private long pictureSlotNs(FrameGenerator generator) {
+    private long pictureSlotNs(Tide generator) {
         final long period = displayPeriodNs;
         if (!tenBit || pictureScheduled || period <= 0 || !generator.paired() || refreshesSinceReal <= 0 || pictureLatencyNs <= 0 || generatedLatencyNs <= 0
                 || lastCallbackVsyncNs <= 0) return 0L;
@@ -1085,11 +1073,20 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         final long now = System.nanoTime();
         final long nextVsync = lastCallbackVsyncNs + Math.max(0L, (now - lastCallbackVsyncNs + period - 1) / period) * period;
         final long asap = nextVsync + pictureLatencyNs;
-        return asap < slot - period / 2 && asap >= slot - period * 3 / 2 ? slot : 0L;
+        if (asap < slot - period / 2 && asap >= slot - period * 3 / 2) return slot;
+        // Interpolation (#171): the first frame of a pair is made before it is shown, a few milliseconds that, with the network's
+        // jitter, often cross a refresh at 60 fps on 120 Hz. Shown a refresh late it would leave one uneven gap, and the next one
+        // on time another; held one refresh more instead, it moves the grid a refresh later, where the following ones arrive in
+        // time and are held to it
+        if (generator.interpolates() && asap >= slot + period / 2 && asap < slot + period * 3 / 2) {
+            lateHolds++;
+            return asap + period;
+        }
+        return 0L;
     }
 
     /** Generation must never take the stream down: it stops for this stream, the decoded frames keep coming. */
-    private void stopFrameGeneration(FrameGenerator generator, RuntimeException e) {
+    private void stopFrameGeneration(Tide generator, RuntimeException e) {
         LimeLog.warning("Frame generation stopped: " + e);
         DiagLog.w("FrameGen","Frame generation stopped: " + e);
         generator.close();
@@ -1156,8 +1153,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             if (cachedSource == 0) return;
             float progress = arrivalProgress;
             if (!arrivalOnly && progress >= 1f) {
-                // The exact normal SGSR endpoint uses its last temporal/spatial result, without
-                // submitting the same input to temporal history a second time.
+                // The exact normal endpoint uses its last reconstruction, without drawing it again.
                 if (!presentCachedNormal()) return;
             } else {
                 if (arrivalReconstructionDirty) {
@@ -1214,10 +1210,30 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         return true;
     }
 
+    /**
+     * A new picture on its refresh: itself, or with interpolation the first frame between it and the picture before (the picture
+     * comes as the last step). False when generation failed and stopped (the picture itself was shown then).
+     */
+    private boolean presentPicture(Tide generator) {
+        if (generator == null || !generator.interpolates()) { presentCachedNormal(); return true; }
+        final int picture = cachedSource;
+        try {
+            cachedSource = generator.generateAnchor();
+        } catch (RuntimeException e) {
+            stopFrameGeneration(generator,e);
+            presentCachedNormal();
+            return false;
+        }
+        deferTiming = true;
+        try { if (presentCachedNormal()) generator.countAnchorPresented(); }
+        finally { cachedSource = picture; deferTiming = false; }
+        return true;
+    }
+
     private void restoreCachedNormal() {
         if (arrivalOnly || closed.get()) return;
         try { presentCachedNormal(); }
-        catch (RuntimeException e) { LimeLog.warning("SGSR arrival normal-output restore failed: " + e); }
+        catch (RuntimeException e) { LimeLog.warning("DELOS output arrival normal-output restore failed: " + e); }
     }
 
     private void ensureArrival(int w, int h) {
@@ -1231,16 +1247,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private int arrivalRgbProgram(int quality) {
         if (quality == SHARPEN_ONLY) {
             if (arrivalSharpenProgram == 0)
-                arrivalSharpenProgram = createArrivalRgbProgram("sgsr/sharpen_only.frag");
+                arrivalSharpenProgram = createArrivalRgbProgram("delos/sharpen_only.frag");
             return arrivalSharpenProgram;
         }
-        if (UpscalerMode.fromIndex(quality).isTemporal()) {
-            if (arrivalTemporalProgram == 0)
-                arrivalTemporalProgram = createArrivalRgbProgram("sgsr/temporal_present.frag");
-            return arrivalTemporalProgram;
-        }
         if (arrivalPresentProgram == 0)
-            arrivalPresentProgram = createArrivalRgbProgram("sgsr/supersample_present.frag");
+            arrivalPresentProgram = createArrivalRgbProgram("delos/supersample_present.frag");
         return arrivalPresentProgram;
     }
 
@@ -1250,14 +1261,14 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     }
 
     private void presentOutput() {
-        require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"SGSR/arrival draw");
+        require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"DELOS output/arrival draw");
         // Only the frames the draw path presents are timed, not the arrival animation's re-presents
         final LatencyStages stages = statsFrameArmed ? latencyStages : null;
         statsFrameArmed = false;
         if (tenBit) {
             final long submitNs = System.nanoTime();
             // Phase lock: the frame's target refresh, as the SDR path's eglPresentationTimeANDROID; otherwise as soon as possible
-            final long desiredNs = presentTimestampNs != 0L ? SgsrPacing.presentationTimeNs(presentTimestampNs,submitNs) : 0L;
+            final long desiredNs = presentTimestampNs != 0L ? DelosOutputPacing.presentationTimeNs(presentTimestampNs,submitNs) : 0L;
             int sequence = nativePresentHdr(hdrOutput,hdrActive,desiredNs);
             hdrFrameAcquired = false;
             pictureScheduled = desiredNs != 0L;
@@ -1268,7 +1279,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                     gpuInFlight.add(sequence,submitNs,hdrFences);
                     if (frameGen != null) trackShown(sequence,0L);
                 }
-                if (stages != null) displayTimestamps.add(sequence, statsFrameArrivalNs, statsDrawStartNs);
+                if (stages != null) timeShown(sequence);
                 // A live switch's layer is shown by now: the window's stale picture under it can go (see clearParent)
                 if (parentClearAfter > 0 && --parentClearAfter == 0) clearParent(outputSurface);
             }
@@ -1282,13 +1293,14 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 if (fence >= 0) gpuInFlight.add(fence,submitNs,sdrFences);
                 else if (fence == -1) GLES31.glFinish();
             }
-            long frameId = stages != null && sdrTimestamps ? nativeFrameNextId() : -1;
+            // Interpolation: the picture's present is timed when the picture itself is shown
+            long frameId = stages != null && sdrTimestamps && !deferTiming ? nativeFrameNextId() : -1;
             // Phase lock: the frame's target refresh (the HDR SurfaceControl path presents as soon as it can)
             final long presentNowNs = System.nanoTime();
-            final long presentAtNs = presentTimestampNs != 0L ? SgsrPacing.presentationTimeNs(presentTimestampNs,presentNowNs) : presentNowNs;
+            final long presentAtNs = presentTimestampNs != 0L ? DelosOutputPacing.presentationTimeNs(presentTimestampNs,presentNowNs) : presentNowNs;
             EGLExt.eglPresentationTimeANDROID(display,window,presentAtNs);
             lastPresentTargetNs = presentAtNs;
-            require(EGL14.eglSwapBuffers(display,window),"SGSR swap");
+            require(EGL14.eglSwapBuffers(display,window),"DELOS output swap");
             if (frameId >= 0) displayTimestamps.add(frameId, statsFrameArrivalNs, statsDrawStartNs);
         }
         firstFramePresented = true;
@@ -1297,6 +1309,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             firstPresentListener = null;
             listener.run();
         }
+    }
+
+    /** A drawn picture's presentation into the display timestamps; with interpolation the picture's own step is timed instead. */
+    private void timeShown(long frameId) {
+        if (!deferTiming) displayTimestamps.add(frameId, statsFrameArrivalNs, statsDrawStartNs);
     }
 
     private void arrivalFramePresented(float progress) {
@@ -1329,13 +1346,11 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
         arrivalStatePending.set(false);
         arrivalReconstructionDirty = true;
         if (arrival != null) { arrival.close(); arrival = null; }
-        programUniforms.remove(arrivalTemporalProgram);
         programUniforms.remove(arrivalPresentProgram);
         programUniforms.remove(arrivalSharpenProgram);
-        if (arrivalTemporalProgram != 0) GLES31.glDeleteProgram(arrivalTemporalProgram);
         if (arrivalPresentProgram != 0) GLES31.glDeleteProgram(arrivalPresentProgram);
         if (arrivalSharpenProgram != 0) GLES31.glDeleteProgram(arrivalSharpenProgram);
-        arrivalTemporalProgram = arrivalPresentProgram = arrivalSharpenProgram = 0;
+        arrivalPresentProgram = arrivalSharpenProgram = 0;
     }
 
     /**
@@ -1377,7 +1392,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                     picture = new com.limelight.utils.StreamScreenshot.StagePicture(pixels,width,height);
                 }
             } catch (RuntimeException e) {
-                LimeLog.warning("SGSR screenshot read failed: " + e);
+                LimeLog.warning("DELOS output screenshot read failed: " + e);
             }
             final com.limelight.utils.StreamScreenshot.StagePicture read = picture;
             main.post(() -> result.accept(read));
@@ -1403,13 +1418,6 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
     private void onQueueWindow(FrameQueueStats window) {
         if (arrivalOnly) return;
         android.util.Log.d(FrameQueue.TAG,window.describe());
-        if (flowGovernor.onWindow(window)) {
-            String governed = flowGovernor.isReduced()
-                    ? "SGSR 2 under load: the optical flow is recomputed every second frame"
-                    : "SGSR 2 load is back to normal: the optical flow is recomputed every frame";
-            android.util.Log.i(FrameQueue.TAG,governed);
-            DiagLog.i(FrameQueue.TAG,governed);
-        }
         if (overloadDetector.onWindow(window)) {
             String overload = "overload: GPU " + window.gpuAvgMs + " ms per frame at "
                     + window.arrivedPerSecond() + " frames/s, " + window.busySkippedPerSecond()
@@ -1497,7 +1505,7 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
             fs=shader(GLES31.GL_FRAGMENT_SHADER,fragment); p=GLES31.glCreateProgram();
             GLES31.glAttachShader(p,vs); GLES31.glAttachShader(p,fs); GLES31.glLinkProgram(p);
             int[] ok=new int[1]; GLES31.glGetProgramiv(p,GLES31.GL_LINK_STATUS,ok,0);
-            require(ok[0]!=0,"SGSR link: "+GLES31.glGetProgramInfoLog(p));
+            require(ok[0]!=0,"DELOS output link: "+GLES31.glGetProgramInfoLog(p));
             return p;
         } catch (RuntimeException e) { if(p!=0) GLES31.glDeleteProgram(p); throw e; }
         finally { GLES31.glDeleteShader(vs); if(fs!=0) GLES31.glDeleteShader(fs); }
@@ -1539,13 +1547,10 @@ public final class SgsrRenderer implements AutoCloseable, OutputStageSwitch.Stag
                 EGL14.eglMakeCurrent(display,window,window,context);
                 releaseArrival();
                 if(copyProgram!=0) GLES31.glDeleteProgram(copyProgram);
-                if(upscaleProgram!=0) GLES31.glDeleteProgram(upscaleProgram);
-                if(highQualityProgram!=0) GLES31.glDeleteProgram(highQualityProgram);
-                if(temporalPresentProgram!=0) GLES31.glDeleteProgram(temporalPresentProgram);
+                if (pearl != null) { pearl.release(); pearl = null; }
                 if(supersamplePresentProgram!=0) GLES31.glDeleteProgram(supersamplePresentProgram);
                 if(sharpenProgram!=0) GLES31.glDeleteProgram(sharpenProgram);
                 if(sharpenMeter!=null) { sharpenMeter.close(); sharpenMeter=null; }
-                if(temporal!=null) { temporal.close(); temporal=null; }
                 GLES31.glDeleteTextures(2,new int[]{externalTexture,colorTexture},0);
                 if(supersampleTexture!=0) GLES31.glDeleteTextures(1,new int[]{supersampleTexture},0);
                 GLES31.glDeleteFramebuffers(1,new int[]{framebuffer},0);

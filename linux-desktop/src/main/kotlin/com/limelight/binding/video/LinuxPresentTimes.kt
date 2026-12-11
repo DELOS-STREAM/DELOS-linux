@@ -15,6 +15,9 @@ class LinuxPresentTimes {
     private val tracker = DisplayTimestampTracker()
     private val stages = LatencyStages()
     private val present = LongArray(1)
+    private var lastCompleteFrame = Long.MIN_VALUE
+    private var completeTotalNs = 0L
+    private var completeCount = 0
     private val source = DisplayTimestampTracker.Source { _, out ->
         out[0] = -1
         out[1] = -1
@@ -29,9 +32,9 @@ class LinuxPresentTimes {
     @Volatile var refreshHz = -1f
 
     /** The window drew the video frame [frameId] (available at [availableNs]) from [drawStartNs] and swapped it at [swappedNs]. */
-    fun swapped(frameId: Long, availableNs: Long, drawStartNs: Long, swappedNs: Long) {
+    fun swapped(frameId: Long, availableNs: Long, drawStartNs: Long, swappedNs: Long, completeNs: Long = 0L) {
         val expected = estimate?.applyAsLong(swappedNs) ?: return
-        presented(frameId, availableNs, drawStartNs, expected)
+        presented(frameId, availableNs, drawStartNs, expected, completeNs)
     }
 
     /**
@@ -39,8 +42,16 @@ class LinuxPresentTimes {
      * stream window's frames come here with its own pacer's estimate.
      */
     @Synchronized
-    fun presented(frameId: Long, availableNs: Long, drawStartNs: Long, presentNs: Long) {
+    fun presented(frameId: Long, availableNs: Long, drawStartNs: Long, presentNs: Long, completeNs: Long = 0L) {
         if (presentNs <= 0L) return
+        // Count each new picture once: menu redraws must not inflate its complete-to-present delay.
+        if (frameId != lastCompleteFrame) {
+            lastCompleteFrame = frameId
+            if (completeNs > 0L && completeNs <= drawStartNs && drawStartNs <= presentNs) {
+                completeTotalNs += presentNs - completeNs
+                completeCount++
+            }
+        }
         present[0] = presentNs
         tracker.add(frameId, availableNs, drawStartNs)
         tracker.poll(source, stages)
@@ -54,10 +65,13 @@ class LinuxPresentTimes {
     fun take(): Window? {
         val window = tracker.takePresentWindow()
         if (window.intervalsMs().isEmpty() && window.renderMs() < 0f) return null
-        return Window(window.intervalsMs(), window.lowFps(), window.renderMs())
+        val completeMs = if (completeCount > 0) completeTotalNs / (completeCount * 1_000_000f) else -1f
+        completeTotalNs = 0L
+        completeCount = 0
+        return Window(window.intervalsMs(), window.lowFps(), window.renderMs(), completeMs)
     }
 
-    class Window(val intervalsMs: FloatArray, val lowFps: Float, val renderMs: Float)
+    class Window(val intervalsMs: FloatArray, val lowFps: Float, val renderMs: Float, val completeToPresentMs: Float = -1f)
 
     companion object {
         /**

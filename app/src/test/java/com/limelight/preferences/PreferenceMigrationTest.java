@@ -270,8 +270,8 @@ public class PreferenceMigrationTest {
         // Other pads' gyroscope is off: the PC keeps an Xbox pad for them (PadArrival)
         assertFalse(config.gamepadMotionOtherPads);
         assertEquals(0, config.gyroSmoothing);
-        assertFalse(config.sgsrEnabled);
-        assertEquals(UpscalerMode.STANDARD, config.sgsrMode);
+        assertFalse(config.upscalerEnabled);
+        assertEquals(UpscalerMode.PEARL, config.upscalerMode);
         assertFalse(config.asyncDecode);
         assertEquals(PreferenceConfiguration.getDefaultBitrate("1280x720", "60"), config.bitrate);
     }
@@ -292,7 +292,7 @@ public class PreferenceMigrationTest {
 
         PreferenceConfiguration config = read();
 
-        assertEquals(100, config.sgsrSharpness);
+        assertEquals(100, config.upscalerSharpness);
         assertEquals(0, config.gyroSmoothing);
     }
 
@@ -324,5 +324,15 @@ public class PreferenceMigrationTest {
             assertTrue(PreferenceConfiguration.isNativeResolution(size[0] + 1, size[1]));
         }
         assertTrue(PreferenceConfiguration.isNativeResolution(2400, 1080));
+    }
+
+    @Test
+    public void defaultBitrateStaysWithinTheResolutionTable() {
+        // Below the smallest entry it keeps 360p's value, above the largest 4K's, never extrapolating
+        assertEquals(PreferenceConfiguration.getDefaultBitrate("640x360", "60"), PreferenceConfiguration.getDefaultBitrate("320x180", "60"));
+        assertEquals(PreferenceConfiguration.getDefaultBitrate("3840x2160", "60"), PreferenceConfiguration.getDefaultBitrate("7680x4320", "60"));
+        int between = PreferenceConfiguration.getDefaultBitrate("1600x900", "60");
+        assertTrue(between > PreferenceConfiguration.getDefaultBitrate("1280x720", "60"));
+        assertTrue(between < PreferenceConfiguration.getDefaultBitrate("1920x1080", "60"));
     }
 }

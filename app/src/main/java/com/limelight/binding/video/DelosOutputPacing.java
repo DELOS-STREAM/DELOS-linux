@@ -1,16 +1,16 @@
 package com.limelight.binding.video;
 
 /**
- * Pure helpers for making Fast V-Sync aware of the SGSR output stage. The pacer times its release of a decoded
- * frame to a display target, but with SGSR the frame is only on screen after the GL thread has processed it, so
+ * Pure helpers for making Fast V-Sync aware of the DELOS output. The pacer times its release of a decoded
+ * frame to a display target, but with the DELOS output the frame is only on screen after the GL thread has processed it, so
  * the release has to happen that much earlier. Nothing here touches a clock or a thread.
  */
-final class SgsrPacing {
+final class DelosOutputPacing {
     /** Slack on top of the measured time: the estimate is smoothed, the next frame may be a little slower. */
     static final long MARGIN_NS = 500_000L;
     private static final float SMOOTHING = 0.2f;
 
-    private SgsrPacing() { }
+    private DelosOutputPacing() { }
 
     /** Exponential moving average; the first sample (previous 0 or less) is taken as is. */
     static float smooth(float previous, float sample) {
@@ -18,14 +18,14 @@ final class SgsrPacing {
     }
 
     /**
-     * How much earlier than its target a frame should be released: the SGSR time plus a margin, between zero and
-     * half a frame period. Zero (no lead, the behaviour without SGSR) when the time is unknown, not positive or not
+     * How much earlier than its target a frame should be released: the output stage time plus a margin, between zero and
+     * half a frame period. Zero (no lead, the behaviour without the DELOS output) when the time is unknown, not positive or not
      * a number. The cap bounds what a wrong estimate can do: a frame is never released more than half a period
      * early, and a large estimate is the worst case, not an unbounded shift.
      */
-    static long leadNs(long sgsrWorkNs, long framePeriodNs) {
-        if (sgsrWorkNs <= 0L || framePeriodNs <= 0L) return 0L;
-        return Math.min(sgsrWorkNs + MARGIN_NS, framePeriodNs / 2);
+    static long leadNs(long outputWorkNs, long framePeriodNs) {
+        if (outputWorkNs <= 0L || framePeriodNs <= 0L) return 0L;
+        return Math.min(outputWorkNs + MARGIN_NS, framePeriodNs / 2);
     }
 
     /**

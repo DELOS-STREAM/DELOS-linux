@@ -227,21 +227,19 @@
 
     <string name="title_async_decode">非同期デコード</string>
     <string name="summary_async_decode">MediaCodecが、ポーリングではなくコールバックで準備済みのバッファーを渡します。H.264、HEVC、AV1向けで、次回のストリームから適用されます。デコーダーが不安定な場合はオフにしてください。</string>
-    <string name="title_sgsr">アップスケーラー</string>
-    <string name="summary_sgsr">SGSR 1で低解像度のビデオをアップスケールします。OpenGL ES 3.1が必要です。HDRは、対応環境では10ビットのP010出力を使います。ストリームメニューでリアルタイムに切り替えられます。PyroWaveは独自のレンダラーを使います。ストリーム解像度は、ディスプレイ解像度より低いものを選んでください。</string>
-    <string name="title_sgsr_quality">アップスケーラーモード</string>
-    <string name="summary_sgsr_quality">SGSR 1（Qualcomm）は現在のフレームをフィルター処理します。SGSR2-DVは、ビデオ向けの Delos版SGSR 2で、オプティカルフローで動きを検出し、過去のフレームのディテールを再利用します。シャープのみは、ストリームのサイズでシャープ化するだけです。HDRとリアルタイム切り替えは、どのモードでも使えます。</string>
-    <string name="title_sgsr_sharpness">アップスケーラーのシャープネス</string>
-    <string name="summary_sgsr_sharpness">シャープ化の強さを0〜100で指定します。0でシャープ化は無効です。SGSRモードでは、再構築結果を変えない独立した最終処理になり、シャープのみではそれが効果のすべてです。リアルタイムに調整できます。</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">アップスケーラー</string>
+    <string name="summary_sgsr">低い解像度の映像を DELOS Pearl で拡大します。OpenGL ES 3.1 が必要です。HDR では対応していれば 10 ビットの P010 出力を使います。ストリームメニューでいつでも切り替えられます。ストリーム解像度はディスプレイより低く設定してください。</string>
+    <string name="title_sgsr_quality">モード</string>
+    <string name="summary_sgsr_quality">DELOS Pearl は igv によるオープンなニューラルアップスケーラー FSRCNNX をベースにしています。小さなネットワークで各フレームを拡大し、シャープで忠実なディテールを再現します。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
+    <string name="title_sgsr_sharpness">シャープネス</string>
+    <string name="summary_sgsr_sharpness">DELOS Pearl がすでにかけているシャープに追加するシャープ (0〜100)。0 では何も追加しません。シャープのみでは、モード自体の 50% に加算されます。ライブで調整できます。</string>
     <string name="title_sgsr_supersampling_level">スーパーサンプリング品質</string>
     <string name="summary_sgsr_supersampling_level">ストリームがすでにディスプレイと同じ解像度のときの内部サイズです。1080pのストリームから2560 x 1440（1.33倍）または3840 x 2160（2倍）にします。2倍はGPU時間とメモリがより多く必要で、収まらない場合は1.33倍に切り替わります。ストリームメニューでリアルタイムに変更できます。</string>
     <string name="sgsr_supersampling_level_1">1.33×（1440p）</string>
     <string name="sgsr_supersampling_level_2">2×（2160p）</string>
-    <string name="sgsr_quality_standard">SGSR 1（標準）</string>
-    <string name="sgsr_quality_high">SGSR 1（高品質）</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV（標準）</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV（高品質）</string>
     <string name="sgsr_quality_sharpen">シャープのみ</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
     <string name="keyboard_service_label">Delos物理キーボード</string>
     <string name="accessibility_description_text">物理キーボードのショートカットがシステムに横取りされたときにのみ使用します。一部のシステムではAndroidがいくつかのキーボードショートカットを定義して使用しているため、ホストPCにそのまま渡せないことがあります。Delosが入力内容を見たり、パスワードやクレジットカード番号などの個人情報を収集したりすることはありません。</string>

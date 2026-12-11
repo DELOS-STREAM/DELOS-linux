@@ -24,8 +24,7 @@
     <string name="stream_menu_title_commands">Comandos del servidor</string>
     <string name="stream_menu_title_brightness">Brillo</string>
     <string name="stream_menu_title_bitrate">Bitrate del stream</string>
-    <string name="stream_menu_title_supersampling">Supermuestreo</string>
-    <string name="stream_menu_title_upscaler">Escalador</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">Ratón y táctil</string>
     <string name="stream_menu_title_rumble">Sensación de vibración</string>
 

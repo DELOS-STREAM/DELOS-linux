@@ -5,23 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StatsMetricTest {
-    @Test fun eightSectionsAndPinsExposeEveryReadingExactlyOnce() {
-        val pages = statsPages(1000, 12) { it.slots * 10 }
-        assertEquals(8, pages.size)
-        val visible = StatsMetric.pins + pages.flatMap { it.second }
-        assertEquals(33, visible.size)
-        assertEquals(StatsMetric.entries.toSet(), visible.toSet())
-    }
 
-    @Test fun narrowerViewportSplitsPagesWithoutReorderingOrLosingReadings() {
-        val pages = statsPages(148, 8) { it.slots * 10 }
-        assertEquals(listOf(StatsMetric.RECEIVED, StatsMetric.DECODED), pages.first().second)
-        assertEquals(StatsMetric.pages.flatten(), pages.flatMap { it.second })
-        for ((section, metrics) in pages) {
-            assertEquals(true, StatsMetric.pages[section].containsAll(metrics))
-            assertEquals(true, metrics.sumOf { it.slots * 10 } + (metrics.size - 1) * 8 <= 148)
-        }
-    }
 
     @Test fun nullAndInvalidValuesAreNotMeasuredZero() {
         assertEquals("—", statsNumber(null, 1, 999, " ms", Locale.US))
@@ -38,8 +22,12 @@ class StatsMetricTest {
     }
 
     @Test fun decoderNamesFitTheirSlot() {
-        assertEquals("qti.av1", statsDecoderName("c2.qti.av1.decoder"))
-        assertEquals("exynos.hevc", statsDecoderName("OMX.Exynos.hevc.dec".replace("Exynos", "exynos")))
+        assertEquals("Qualcomm", statsDecoderName("c2.qti.av1.decoder"))
+        assertEquals("Qualcomm", statsDecoderName("c2.qti.hevc.decoder.low_latency"))
+        assertEquals("Samsung", statsDecoderName("OMX.Exynos.hevc.dec"))
+        assertEquals("MediaTek", statsDecoderName("c2.mtk.avc.decoder"))
+        assertEquals("Android", statsDecoderName("c2.android.av1.decoder"))
+        assertEquals("Acme", statsDecoderName("c2.acme.hevc.decoder"))
     }
 
     @Test fun readingsUseThePrototypeFormatsAndDashesForWhatWasNotMeasured() {
@@ -57,21 +45,57 @@ class StatsMetricTest {
         assertEquals("—", v[StatsMetric.LOW.ordinal])
         assertEquals("0.53 ms", v[StatsMetric.JITTER.ordinal])
         assertEquals("1.41 ms", v[StatsMetric.DECODE.ordinal])
-        assertEquals("10.4 ms", v[StatsMetric.COMPLETE.ordinal])
+        // The client's 10.44 ms plus half the 3 ms round trip; the PC reports no processing time here
+        assertEquals("11.9 ms", v[StatsMetric.TOTAL.ordinal])
         assertEquals("—", v[StatsMetric.HOST.ordinal])
         assertEquals("—", v[StatsMetric.LOSS.ordinal])
         assertEquals("200 Mb/s", v[StatsMetric.TARGET.ordinal])
         assertEquals("148.2 Mb/s", v[StatsMetric.RECEIVE_RATE.ordinal])
         assertEquals("60 / 120 fps", v[StatsMetric.GAME_SHOWN.ordinal])
-        assertEquals("qti.hevc", v[StatsMetric.DECODER.ordinal])
+        assertEquals("Qualcomm", v[StatsMetric.DECODER.ordinal])
         assertEquals("—", v[StatsMetric.ENCRYPTION.ordinal])
         for (metric in StatsMetric.entries) assertEquals(metric.name, true, v[metric.ordinal].length <= metric.slots)
     }
 
-    @Test fun aPageHoldsAtMostTheAllowedNumberOfReadingsAndLosesNone() {
-        val pages = statsPages(10_000, 12, 4) { it.slots * 10 }
-        assertEquals(true, pages.all { it.second.size <= 4 })
-        assertEquals(StatsMetric.pages.flatten(), pages.flatMap { it.second })
-        assertEquals(listOf(StatsMetric.RECEIVED, StatsMetric.DECODED, StatsMetric.LOW, StatsMetric.JITTER), pages.first().second)
+    @Test fun pinsAndTheRowShowEveryReadingExactlyOnce() {
+        val shown = StatsMetric.pins + statsRow { true }.flatMap { it.second }
+        assertEquals(StatsMetric.entries.size, shown.size)
+        assertEquals(StatsMetric.entries.toSet(), shown.toSet())
     }
+
+    @Test fun theRowRunsOnAfterASwipeHoldAndWrapsWithinOneCopy() {
+        val ticker = StatsTicker()
+        val s = 1_000_000_000L
+        ticker.advance(0L + 1, 50f, 400f)
+        assertEquals(50f, ticker.advance(s + 1, 50f, 400f), .01f)
+        // A swipe right by 80 goes back past the start: the row wraps to the end of the copy
+        ticker.dragging = true
+        ticker.drag(80f)
+        assertEquals(370f, ticker.advance(2 * s, 50f, 400f), .01f)
+        // Lifted at 2 s: it waits five seconds, then runs on
+        ticker.release(2 * s, 5 * s)
+        assertEquals(370f, ticker.advance(6 * s, 50f, 400f), .01f)
+        assertEquals(20f, ticker.advance(8 * s, 50f, 400f), .01f)
+    }
+
+    @Test fun readingsAStreamCannotHaveAreLeftOutAndTheirEmptyGroupWithThem() {
+        // A PC stream without the output stage, DELOS Tide, PyroWave or a host processing report
+        val pc = StreamStats(1920, 1080, 60f, 60f, 60f, "AV1", false, "c2.qti.av1.decoder", null, 0f, 3, 1, 1.4f, 0f,
+            -1f, -1f, -1f, 150000f)
+        val hidden = StatsMetric.entries.filterNot { statsApplicable(it, pc, encrypted = false) }.toSet()
+        assertEquals(setOf(StatsMetric.HOST, StatsMetric.UPSCALE, StatsMetric.GENERATION, StatsMetric.PYROWAVE, StatsMetric.COLOUR,
+            StatsMetric.SHARPEN, StatsMetric.REPAIRS, StatsMetric.KEYFRAME_WAITS, StatsMetric.GAME_SHOWN, StatsMetric.ENCRYPTION), hidden)
+        val row = statsRow { it !in hidden }
+        // Every reading the stream can have, in order, besides the pins
+        assertEquals(StatsMetric.pages.flatten().filterNot { it in hidden }, row.flatMap { it.second })
+        // The three timing sections are one group under the first one's tag; the console's group has nothing left
+        assertEquals(listOf(0, 1, 4, 6, 7), row.map { it.first })
+
+        // The same stream from a PlayStation with DELOS Tide: the console's figures and Tide's readings come back
+        val ps = StreamStats(1920, 1080, 120f, 60f, 120f, "HEVC", true, "c2.qti.hevc.decoder", null, 0f, 3, 1, 1.4f, 0f,
+            2f, 4f, 3f, 150000f, gameFps = 60f, shownFps = 120f).apply { console = ConsoleStats(30000, 0, 0, 0) }
+        for (metric in listOf(StatsMetric.HOST, StatsMetric.GENERATION, StatsMetric.GAME_SHOWN, StatsMetric.REPAIRS, StatsMetric.KEYFRAME_WAITS))
+            assertEquals(metric.name, true, statsApplicable(metric, ps, encrypted = true))
+    }
+
 }

@@ -400,7 +400,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     /** The live value of [setting] as the stream has it now (read when written, so the last change wins). */
     private fun liveValues(setting: MenuSavedSetting): Map<String, Any> = when (setting) {
-        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.sgsrMode.index(), game.prefConfig.sgsrSharpness, upscaler.supersamplingLevel)
+        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.upscalerMode.index(), game.prefConfig.upscalerSharpness, upscaler.supersamplingLevel)
         MenuSavedSetting.GYRO_SMOOTHING -> gyroSmoothingSaveValues(game.prefConfig.gyroSmoothing)
         MenuSavedSetting.FRAME_GEN -> frameGenSaveValues(upscaler.frameGenMultiplier)
         MenuSavedSetting.AMBIENT -> game.ambient.values()
@@ -521,13 +521,13 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
 
         // A TV offers neither the upscaler nor frame generation (SettingsCapabilities hides them in Settings as well)
-        override val upscalerAvailable get() = !com.limelight.shell.ui.isTvDevice(game) && (upscaler.isPyroWave || com.limelight.binding.video.SgsrRenderer.isSupported(game))
+        override val upscalerAvailable get() = !com.limelight.shell.ui.isTvDevice(game) && (upscaler.isPyroWave || com.limelight.binding.video.DelosOutput.isSupported(game))
         override val upscalerRequested get() = upscaler.isUpscalingRequested
         override val upscalerStatus get() = upscaler.upscalingStatus
         override val supersamplingMode get() = upscaler.isSupersamplingMode
         override val supersamplingLevel get() = upscaler.supersamplingLevel
-        override val upscalerMode get() = prefs.sgsrMode.index()
-        override val upscalerSharpness get() = prefs.sgsrSharpness
+        override val upscalerMode get() = prefs.upscalerMode.index()
+        override val upscalerSharpness get() = prefs.upscalerSharpness
         // Every change applies live and is kept as this game's own value (MenuAutoSave, MenuSaveRule)
         override fun setUpscalingEnabled(on: Boolean) { upscaler.setUpscalingEnabled(on); upscalerChanged() }
         override fun setUpscalingMode(mode: Int) { upscaler.setUpscalingMode(mode); upscalerChanged() }

@@ -201,9 +201,9 @@ public final class NanoPacer {
 
 
     /**
-     * Time the output stage spends on a frame after its release (the SGSR GL thread's frame-available to swap time),
+     * Time the output stage spends on a frame after its release (the DELOS output GL thread's frame-available to swap time),
      * in ns; 0 when frames go straight to the display. Fast V-Sync releases the frame that much earlier, see
-     * {@link SgsrPacing}.
+     * {@link DelosOutputPacing}.
      */
     public void setRenderWorkNs(long workNs) { renderWorkNs = Math.max(0L, workNs); }
     private volatile long renderWorkNs = 0L;
@@ -224,7 +224,7 @@ public final class NanoPacer {
 
         int drainedExtra = 0;
 
-        final long leadNs = SgsrPacing.leadNs(renderWorkNs, framePeriodNs);
+        final long leadNs = DelosOutputPacing.leadNs(renderWorkNs, framePeriodNs);
         long targetNs = computeTargetNs(latest.ptsUs, framePeriodNs);
 
         for (;;) {
@@ -232,7 +232,7 @@ public final class NanoPacer {
 
             final long nowNs = clock.getAsLong();
             // The phase bookkeeping keeps the display target; only the moment of the release moves earlier
-            final long releaseNs = SgsrPacing.releaseTimeNs(targetNs, nowNs, leadNs);
+            final long releaseNs = DelosOutputPacing.releaseTimeNs(targetNs, nowNs, leadNs);
             final long remainingNs = releaseNs - nowNs;
             if (remainingNs <= 0L) break;
 

@@ -1,5 +1,30 @@
 # Streaming settings parity
 
+## 2026-12-11 reconciliation with issues #10 and #16
+
+Preview 34 scale/full-range/controller-battery changes remain on the branch.
+The Deck charging-state fix cited in #10 is already in the integrated shared
+baseline; its owner-reported Deck result is not HD 630 acceptance. Clipboard
+privacy remains on the separate branch and is absent here.
+
+Shared sources now match Android fe59c4a18, including the compact statistics row,
+metric applicability and tunnel SDR/HDR line. PC frame completion is paired with
+its own decoded picture and SDR/HDR estimated refresh, then used by Android's
+total formula (client + half RTT + host processing). A missing completion or
+presentation estimate remains unavailable. Redrawing a picture does not add a
+new complete-to-present sample. PlayStation completion is not instrumented and
+its total remains unavailable. Present estimates are not physical panel timings.
+
+No new values are fabricated for unavailable GPU colour/sharpen timings,
+PyroWave backlog or frame generation; unsupported stage readings stay hidden.
+Linux still disables DelosOutput; a future AI model/runtime needs coordination.
+Requirements belong in [model integration contract](LINUX_AI_UPSCALING.md).
+
+Release gaps remain: top-center picture/input/HDR alignment, metered bitrate,
+clipboard integration, Deck stream brightness/zoom/touch controls, PS parking,
+Warp/Warp2, VRR, diagnostics sharing and the complete platform-option visibility
+audit, including key-layout clear-default behavior. Sharing the GUI sources does not establish full functional parity.
+
 This audit covers the Android settings read at PC stream launch and the Linux
 stream adapter on the Preview 34 branch. Android sources and desktop twins are
 unchanged; Linux-specific mappings live in linux-desktop/. Physical application

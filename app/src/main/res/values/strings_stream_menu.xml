@@ -29,8 +29,7 @@
     <string name="stream_menu_title_commands">Server commands</string>
     <string name="stream_menu_title_brightness">Brightness</string>
     <string name="stream_menu_title_bitrate">Stream bitrate</string>
-    <string name="stream_menu_title_supersampling">Supersampling</string>
-    <string name="stream_menu_title_upscaler">Upscaler</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">Mouse and touch</string>
     <string name="stream_menu_title_rumble">Rumble feel</string>
 
@@ -78,7 +77,7 @@
     <string name="stream_menu_upscaler_starting">Starting</string>
     <string name="stream_menu_upscaler_stopping">Stopping</string>
     <string name="stream_menu_upscaler_unavailable">Unavailable</string>
-    <!-- %1$s: the method that runs, such as "SGSR 1 (Normal)" -->
+    <!-- %1$s: the method that runs, such as "DELOS Pearl" -->
     <string name="stream_menu_upscaler_on_mode">On: %1$s</string>
     <string name="stream_menu_upscaler_unavailable_status">Unavailable; direct rendering is active</string>
     <!-- Controller buttons in the stream menu shortcut. The letters (A B X Y), L1 R1 L2 R2 L3 R3 are printed on the pad and are not translated -->

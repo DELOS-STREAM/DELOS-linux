@@ -45,7 +45,7 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         // 4:4:4 is PyroWave-only and is never offered with HDR (the P010 bridge is 4:2:0).
         if (spec.key == "list_pyrowave_chroma" &&
             (state.value["video_format"] != "pyrowave" || state.value["checkbox_enable_hdr"] == true)) return false
-        if (spec.key in UPSCALER_KEYS && caps?.sgsr == false && state.value["video_format"] != "pyrowave") return false
+        if (spec.key in UPSCALER_KEYS && caps?.delosOutput == false && state.value["video_format"] != "pyrowave") return false
         // Sharpen only never scales, so there is no supersampling quality to choose
         if (spec.key == "list_sgsr_supersampling_level" &&
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false

@@ -1,4 +1,21 @@
-# Preview 32 Android interface comparison
+# Android/Linux interface comparison
+
+## 2026-12-11 — shared-shell reconciliation for local Preview 35
+
+The current branch runs the shared Android shell and the in-process Linux stream
+engine. The Preview 32 adapter comparisons below are historical; they do not
+describe the current screen implementation. app/ and shell-desktop/ are synchronized
+from Android fe59c4a18, including the latest compact statistics row, applicability,
+DelosOutput/Tide/Pearl names and tunnel SDR/HDR labels. Linux keeps its existing
+window, input, audio, decoder and HDR presenter adapters. No Linux redesign.
+
+The synchronized JVM statistics tests and new Linux tunnel/timing contract tests
+pass within the 657-test regression run (656 passed, one HDR-window skip, no
+failures/errors). Source sharing and offline tests do not establish physical
+Android/Linux visual equivalence, controller acceptance or live HDR streaming.
+Functional gaps belong in LINUX_STREAM_SETTINGS_PARITY.md; physical procedure
+in LINUX_STREAM_ACCEPTANCE.md. Do not infer that the unsupported output stage or
+future AI model is enabled because Android source/assets are present.
 
 Android source is authoritative. Reviewed 2026-12-02 against Android 1.6.2,
 origin/main b1601e7cc. This is a source/geometry comparison plus Linux Skia

@@ -131,6 +131,7 @@ internal object SearchAliases {
         LINK_TEST_ROW to R.string.settings_search_alias_link_test,
         LINK_USE_ROW to R.string.settings_search_alias_link_use,
         "list_frame_generation" to R.string.subtitle_frame_generation,
+        "checkbox_sgsr" to R.string.subtitle_sgsr,
     )
 
     /** The English and the localized alias words of the row [key], empty when it has none. */

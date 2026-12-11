@@ -111,7 +111,8 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 | Granite (subset) | `b6cffd5ce81f540f0855e6778428483e14763d9b` | vendored with PyroWave | same; original: [Themaister/Granite](https://github.com/Themaister/Granite) | MIT | `Granite-MIT.txt` |
 | volk | `47cddf7ed97b94118a08aacb548a411188e016cc` | vendored with PyroWave | same; original: [zeux/volk](https://github.com/zeux/volk) | MIT | `volk-MIT.txt` |
 | Vulkan-Headers | `6802bb4733b63ed5efd3adb308a6c885ef180ea1` | vendored with PyroWave | same; original: [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT | `Vulkan-Headers.txt` |
-| Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/sgsr/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
+| Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/delos/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
+| FSRCNNX network (DELOS Pearl) | release `1.1` (2017-11-09), `FSRCNNX_x2_8-0-4-1.glsl` | unchanged in `app/src/main/assets/fsrcnnx/`, run by `binding/video/Pearl.java` | [igv/FSRCNN-TensorFlow](https://github.com/igv/FSRCNN-TensorFlow/releases/tag/1.1) | LGPL-3.0-or-later | `FSRCNNX-LGPL-3.0.txt` |
 | HowLongToBeat search flow | howlongtobeatpy 1.0.24, `4275a452b9ccd230b7c2a82b8d1a5d851285eb14` | adapted code | [ScrappyCocco/HowLongToBeat-PythonAPI](https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI) | MIT | `howlongtobeatpy.txt` |
 
 All of it is compiled from source by `ndk-build` (NDK `29.0.14206865`, pinned in `app/build.gradle`).

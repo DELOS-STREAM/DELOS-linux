@@ -3,7 +3,7 @@ package com.limelight.binding.video;
 import java.util.Locale;
 
 /**
- * What the SGSR output stage saw in its last statistics window (about a second): how many frames were waiting when
+ * What the DELOS output saw in its last statistics window (about a second): how many frames were waiting when
  * it started a draw, how old the newest of them already was, how many older frames it skipped because a newer one
  * was ready, how many frames it dropped because the GPU still had too much work in flight, and how long the GPU
  * really took per frame. Immutable; published by {@link FrameQueue}.

@@ -1,7 +1,7 @@
 package com.limelight.binding.video;
 
-/** Pure sizing policy shared by the SGSR renderer and its tests. */
-final class SgsrDimensions {
+/** Pure sizing policy shared by the DELOS output and its tests. */
+final class DelosOutputDimensions {
     static final int MAX_INTERNAL_WIDTH = 3840;
     static final int MAX_INTERNAL_HEIGHT = 3840;
     static final long MAX_INTERNAL_PIXELS = 3840L * 2160L;
@@ -25,7 +25,7 @@ final class SgsrDimensions {
         }
     }
 
-    private SgsrDimensions() {}
+    private DelosOutputDimensions() {}
 
     static Plan plan(int sourceWidth, int sourceHeight, int presentationWidth, int presentationHeight,
                      int maxTextureSize, int supersamplingLevel) {

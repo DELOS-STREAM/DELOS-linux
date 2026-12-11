@@ -36,8 +36,8 @@ data class SettingsCapabilities(
     val hidden: Set<String>,
     // Delos: whether this device can decode PyroWave (PyroWaveRenderer)
     val pyroWave: Boolean = false,
-    // Delos: whether MediaCodec streams can use the SGSR upscaler (OpenGL ES 3.1)
-    val sgsr: Boolean = true,
+    // Delos: whether MediaCodec streams can use the DELOS output upscaler (OpenGL ES 3.1)
+    val delosOutput: Boolean = true,
     // The screen's largest mode in landscape: the shape of the Device native aspect ratio
     val nativeWidth: Int = 0,
     val nativeHeight: Int = 0,
@@ -117,11 +117,11 @@ data class SettingsCapabilities(
                 }
             }
             val pyroWave = device.pyroWave
-            val sgsr = device.sgsr
+            val delosOutput = device.delosOutput
             val hidden = mutableSetOf<String>()
             // A TV hides the upscaler and frame generation (owner, 2026-11-30): its GPU has no room for them at a TV's resolution
             val tv = com.limelight.shell.ui.isTvDevice(activity)
-            if (!sgsr && !pyroWave || tv) {
+            if (!delosOutput && !pyroWave || tv) {
                 hidden += UPSCALER_KEYS
             }
             if (tv) hidden += "list_frame_generation"
@@ -145,7 +145,7 @@ data class SettingsCapabilities(
             return SettingsCapabilities(native.distinctBy { it.value }, maxWidth,
                 modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,
                 hdr10 && main10, device.brokenHdr, device.hevc, device.av1, hidden,
-                pyroWave, sgsr,
+                pyroWave, delosOutput,
                 largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0)
         }
 

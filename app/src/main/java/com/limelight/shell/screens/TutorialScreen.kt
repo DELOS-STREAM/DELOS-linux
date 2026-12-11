@@ -702,7 +702,7 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     var focused by remember { mutableStateOf(start) }
     val labels = listOf(R.string.stream_menu_tile_resume, R.string.stream_menu_tile_keyboard, R.string.stream_menu_tile_overlay, R.string.stream_menu_tile_bitrate,
         R.string.stream_menu_tile_upscaler, R.string.stream_menu_tile_frame_gen, R.string.stream_menu_tile_more, R.string.stream_menu_tile_disconnect, R.string.stream_menu_tile_quit)
-    val icons = listOf(Symbols.RESUME, Symbols.KEYBOARD, Symbols.OVERLAY, Symbols.NETWORK_CHECK, Symbols.UPSCALER, Symbols.FRAME_GENERATION, Symbols.MORE_HORIZ,
+    val icons = listOf(Symbols.RESUME, Symbols.KEYBOARD, Symbols.OVERLAY, Symbols.NETWORK_CHECK, Symbols.DELOS_PEARL, Symbols.DELOS_TIDE, Symbols.MORE_HORIZ,
         Symbols.LOGOUT, Symbols.POWER_SETTINGS_NEW)
     val circles = items.mapIndexed { i, item -> BarCircleSpec(item, icons[i], stringResource(labels[i])) { onPick(item) } }
     if (focus) InitialFocus(requesters.getValue(start))

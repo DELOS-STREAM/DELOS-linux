@@ -3,7 +3,7 @@ package com.limelight.binding.video;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Counts the decoder frames waiting in the SGSR output's SurfaceTexture so the GL thread can skip to the
+ * Counts the decoder frames waiting in the DELOS output's SurfaceTexture so the GL thread can skip to the
  * newest one. The frame-available callback runs on its own thread and calls {@link #onFrameAvailable}; the GL
  * thread asks {@link #pending()} when a draw starts, consumes that many frames with one updateTexImage()
  * each (only the last one is drawn) and reports the draw to {@link #recordDraw}, which keeps the statistics
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * published window (about once a second).
  */
 final class FrameQueue {
-    /** Tag shared with the Sharpen only meter: the SGSR output stage's diagnostics. */
+    /** Tag shared with the Sharpen only meter: the DELOS output's diagnostics. */
     static final String TAG = "DelosSharpen";
     // Far above what a BufferQueue holds; a wrapped slot would only make one frame age wrong
     private static final int RING = 64, MASK = RING - 1;

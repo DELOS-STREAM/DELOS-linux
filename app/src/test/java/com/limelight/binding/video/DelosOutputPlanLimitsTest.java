@@ -7,18 +7,18 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /** Supersampling only for native-size input that fits the GPU's limits, and the PyroWave present line in the stats. */
-public class SgsrPlanLimitsTest {
+public class DelosOutputPlanLimitsTest {
     @Test public void supersamplingNeedsNativeInputAndRoomOnTheGpu() {
-        assertTrue(SgsrDimensions.plan(1920, 1080, 1920, 1080, 16384, 1).isSupersampling());
-        SgsrDimensions.Plan two = SgsrDimensions.plan(1920, 1080, 1920, 1080, 16384, 2);
+        assertTrue(DelosOutputDimensions.plan(1920, 1080, 1920, 1080, 16384, 1).isSupersampling());
+        DelosOutputDimensions.Plan two = DelosOutputDimensions.plan(1920, 1080, 1920, 1080, 16384, 2);
         assertEquals(3840, two.internalWidth);
-        assertFalse("too wide for the texture limit", SgsrDimensions.plan(1920, 1080, 1920, 1080, 2048, 2).isSupersampling());
-        assertFalse("too tall for the texture limit", SgsrDimensions.plan(1080, 1920, 1080, 1920, 2500, 1).isSupersampling());
-        assertFalse("upscaled input is not supersampled", SgsrDimensions.plan(1280, 720, 1920, 1080, 16384, 1).isSupersampling());
-        assertFalse("width matches, height does not", SgsrDimensions.plan(1920, 720, 1920, 1080, 16384, 1).isSupersampling());
-        assertFalse(SgsrDimensions.isNativeInput(1920, 720, 1920, 1080));
-        assertFalse(SgsrDimensions.isNativeInput(1280, 1080, 1920, 1080));
-        assertEquals(1, SgsrDimensions.pyramidSize(4, 5));
+        assertFalse("too wide for the texture limit", DelosOutputDimensions.plan(1920, 1080, 1920, 1080, 2048, 2).isSupersampling());
+        assertFalse("too tall for the texture limit", DelosOutputDimensions.plan(1080, 1920, 1080, 1920, 2500, 1).isSupersampling());
+        assertFalse("upscaled input is not supersampled", DelosOutputDimensions.plan(1280, 720, 1920, 1080, 16384, 1).isSupersampling());
+        assertFalse("width matches, height does not", DelosOutputDimensions.plan(1920, 720, 1920, 1080, 16384, 1).isSupersampling());
+        assertFalse(DelosOutputDimensions.isNativeInput(1920, 720, 1920, 1080));
+        assertFalse(DelosOutputDimensions.isNativeInput(1280, 1080, 1920, 1080));
+        assertEquals(1, DelosOutputDimensions.pyramidSize(4, 5));
     }
 
     @Test public void presentInfoNamesEveryModeAndTransform() {

@@ -10,43 +10,40 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Frame generation, phase 1 (docs/VIDEO_FRAME_GENERATION_RESEARCH.md): between two pictures of the game the SGSR stage shows frames
- * predicted from the two newest ones, so a 30 fps game fills a 60 or 120 Hz display without the latency of interpolation.
+ * DELOS Tide, frame generation (docs/FRAME_GENERATION.md): between two pictures of the game the DELOS output shows frames made
+ * between the two newest ones (interpolation, #171), so a 30 fps game fills a 60 or 120 Hz display; each picture is shown one step
+ * later for it ((1 − 1/steps) of a game frame interval).
  * <p>
- * Two ways to predict, both on the Adreno driver: its frame extrapolation (GL_QCOM_frame_extrapolation), or an own warp of the
- * newest picture along the block motion its motion estimation (GL_QCOM_motion_estimation) finds between the pair. Which one is
- * used follows how well each predicted the game's next picture: every other moving picture, both predict it from the pair before
- * it and the one with the smaller error (relative to simply holding the picture) generates the following steps. The driver tends
- * to follow a moving camera, the warp small objects on a still scene.
+ * The motion comes from the Adreno driver's motion estimation (GL_QCOM_motion_estimation) between the pair, filtered by own passes
+ * (pre-shift, vector median, best of nine, still mask). A driver that offers only its frame extrapolation
+ * (GL_QCOM_frame_extrapolation) predicts the steps past the newest picture instead.
  * <p>
  * The pace is the game's, not the stream's: a decoded frame that repeats the previous one (a 30 fps game in a 60 fps stream), or
  * refines it on fast motion, is recognised and left out of the pair, and a generated frame takes its refresh. Every step comes from
  * the same pair, at t = offset / refreshes of the game's frame interval, spread evenly over its refreshes (at most the chosen
- * multiplier per game frame); a generated frame is never fed back in. GL thread only (SgsrRenderer's), with its context current.
+ * multiplier per game frame); a generated frame is never fed back in. GL thread only (DelosOutput's), with its context current.
  */
-final class FrameGenerator implements AutoCloseable {
+final class Tide implements AutoCloseable {
     private static final int OFFERS_EXTRAPOLATION = 1, OFFERS_MOTION_ESTIMATION = 2;
     private static final int GL_MOTION_ESTIMATION_SEARCH_BLOCK_X_QCOM = 0x8C90, GL_MOTION_ESTIMATION_SEARCH_BLOCK_Y_QCOM = 0x8C91;
     /** The difference grid: cells of 4 × 4 samples each. */
-    private static final int CELLS_X = FrameGenerationDecisions.CELLS_X, CELLS_Y = FrameGenerationDecisions.CELLS_Y;
+    private static final int CELLS_X = TideDecisions.CELLS_X, CELLS_Y = TideDecisions.CELLS_Y;
     /**
      * A cell changed when one of its samples moved by more than about 3 / 255 (the shader scales the largest difference by 8). A frame
      * repeats the previous picture when at most [MAX_CHANGED_CELLS] cells changed (re-encoding noise), or, right after a picture that
      * moved, when fewer than [REFINE_PERCENT] % of the cells that picture changed did: on fast motion the console's encoder sends the
      * repeat as a refinement of the same picture (about 15–20 % of the cells, observed on the Odin), not a new one.
      */
-    private static final int MOVING_PAIR_CELLS = FrameGenerationDecisions.MOVING_PAIR_CELLS;
-    /** The other way must predict this much better (in percent of the current one's error) before it takes over. */
-    private static final int SWITCH_PERCENT = 90;
+    private static final int MOVING_PAIR_CELLS = TideDecisions.MOVING_PAIR_CELLS;
     /** The vector statistics' byte scales (luma px at 255), the change that counts as "the median changed it" (luma px), and how often a pair is measured. */
     private static final int STATS_LENGTH = 64, STATS_CHANGE = 16, STATS_CHANGED_PX = 2, STATS_EVERY = 8;
     /**
      * The driver's search window as its vectors show it (about ±32 × ±27 luma px; the largest length ever returned is their
-     * diagonal): a vector at least this long on an axis is "at the cap". And a fast pair: its mean vector length (luma px).
+     * diagonal): a vector at least this long on an axis is "at the cap".
      */
-    private static final int CAP_X = 30, CAP_Y = 25, FAST_MEAN = 20;
+    private static final int CAP_X = 30, CAP_Y = 25;
 
-    private static final String FULLSCREEN = "#version 310 es\n" +
+    static final String FULLSCREEN = "#version 310 es\n" +
             "void main(){ vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); gl_Position=vec4(p*2.0-1.0,0,1); }";
     // Per cell: R the largest difference (×8, the repeat test), G the mean difference (×4, the prediction error)
     private static final String DIFF = "#version 310 es\n" +
@@ -58,11 +55,91 @@ final class FrameGenerator implements AutoCloseable {
     private static final String LUMA = "#version 310 es\n" +
             "precision highp float; uniform sampler2D src; uniform vec2 outSize; out vec4 color;\n" +
             "void main(){ vec3 c=texture(src,gl_FragCoord.xy/outSize).rgb; color=vec4(dot(c,vec3(0.299,0.587,0.114)),0.0,0.0,1.0); }";
-    // The newest picture, sampled back along the motion: a pixel that moved by v over the pair moves by v·t over the step
+    /**
+     * The newest picture, sampled back along the motion: a pixel that moved by v over the pair moves by v·t over the step. The vector
+     * is read where the content comes from, not at the output pixel: x + v(x)·t = p, solved by two fixed-point steps from p − v(p)·t
+     * (#171 stage 1a), so the leading edge of a moving object advances with it. With [stillOn], pixels the still mask ([STILL])
+     * marks are shown unmoved (stage 1c): standing still explained the pair better than the field's vector there.
+     */
     private static final String WARP = "#version 310 es\n" +
-            "precision highp float; uniform sampler2D src; uniform sampler2D motion; uniform vec2 outSize; uniform vec2 scale;\n" +
-            "uniform float t; out vec4 color;\n" +
-            "void main(){ vec2 uv=gl_FragCoord.xy/outSize; vec2 v=texture(motion,uv).rg*scale; color=texture(src,uv-v*t); }";
+            "precision highp float; uniform sampler2D src; uniform sampler2D motion; uniform sampler2D still; uniform vec2 outSize;\n" +
+            "uniform vec2 scale; uniform float t; uniform int stillOn; out vec4 color;\n" +
+            "void main(){ vec2 uv=gl_FragCoord.xy/outSize; vec2 x=uv-texture(motion,uv).rg*scale*t;\n" +
+            " x=uv-texture(motion,x).rg*scale*t; x=uv-texture(motion,x).rg*scale*t; vec4 c=texture(src,x);\n" +
+            " if(stillOn==1) c=mix(c,texture(src,uv),texture(still,uv).r); color=c; }";
+    /**
+     * Interpolation (#171): the pair's field read where the newer picture's content comes from at [tau] (the warp's two fixed-point
+     * steps), the newer picture moved back by (1 − tau) of it and the older one forward by tau, blended tau : 1 − tau. Where the two
+     * samples clearly disagree (a double image: one of them is hidden in its picture), the one nearer its own picture unmoved
+     * instead of the blend; where the still mask says the content stands still, the two pictures unmoved, blended the same way. Tide bench (Returnal, 30 → 60):
+     * gain over holding 0.48 against the extrapolation's 0.33 on the same field, PSNR +1.9 dB.
+     */
+    private static final String INTERP = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D older; uniform sampler2D newer; uniform sampler2D motion; uniform sampler2D still;\n" +
+            "uniform sampler2D dense; uniform vec2 outSize; uniform vec2 scale; uniform float tau; uniform int stillOn; uniform int denseOn;\n" +
+            "out vec4 color;\n" +
+            "void main(){ vec2 uv=gl_FragCoord.xy/outSize; float b=1.0-tau; vec2 d; vec2 x;\n" +
+            " if(denseOn==1){ d=texture(dense,uv).rg*scale; x=uv+d*b; } else {\n" +
+            "  x=uv+texture(motion,uv).rg*scale*b; x=uv+texture(motion,x).rg*scale*b; d=texture(motion,x).rg*scale; x=uv+d*b; }\n" +
+            " vec4 s0=texture(older,uv-d*tau); vec4 s1=texture(newer,x); vec4 c=mix(s0,s1,tau); vec4 o=texture(older,uv); vec4 n=texture(newer,uv);\n" +
+            " const vec3 Y=vec3(0.299,0.587,0.114); float y0=dot(s0.rgb,Y); float y1=dot(s1.rgb,Y);\n" +
+            " float k=clamp(0.5+(abs(y1-dot(n.rgb,Y))-abs(y0-dot(o.rgb,Y)))*255.0/16.0,0.0,1.0);\n" +
+            " c=mix(c,mix(s1,s0,k),clamp((abs(y0-y1)-16.0/255.0)*255.0/32.0,0.0,1.0));\n" +
+            " if(stillOn==1) c=mix(c,mix(o,n,tau),texture(still,uv).r); color=c; }";
+    /**
+     * Interpolation's dense field (#171): per luma texel, of its block's vector and its eight neighbours' (its own first on a tie),
+     * the one whose two samples agree best at [tau], |older(q − τv) − newer(q + (1 − τ)v)| summed over the 3 × 3 texels q around
+     * it, so vector edges follow the picture's edges inside a block. Centred at the output pixel, read there by INTERP without
+     * fixed-point steps. Tide bench (Odin fields, Returnal 30 → 60, at the skipped frame's true time): gain over holding 0.607 →
+     * 0.629, and the rim around a character the camera orbits a little cleaner.
+     */
+    private static final String DENSE = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D motion; uniform sampler2D older; uniform sampler2D newer; uniform vec2 lumaSize;\n" +
+            "uniform vec2 blockPx; uniform vec2 scale; uniform float tau; out vec4 color;\n" +
+            "float cost(vec2 uv, vec2 d){ float e=0.0; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 q=uv+vec2(x,y)/lumaSize;\n" +
+            "  e+=abs(texture(older,q-d*tau).r-texture(newer,q+d*(1.0-tau)).r); } return e; }\n" +
+            "void main(){ vec2 uv=gl_FragCoord.xy/lumaSize; ivec2 b=ivec2(floor(gl_FragCoord.xy/blockPx)); ivec2 last=textureSize(motion,0)-ivec2(1);\n" +
+            " vec2 best=texelFetch(motion,clamp(b,ivec2(0),last),0).rg; float least=cost(uv,best*scale);\n" +
+            " for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0 && j==0) continue;\n" +
+            "  vec2 v=texelFetch(motion,clamp(b+ivec2(i,j),ivec2(0),last),0).rg; float e=cost(uv,v*scale); if(e<least){ least=e; best=v; } }\n" +
+            " color=vec4(best,0.0,1.0); }";
+    /**
+     * Stage 1c, the zero candidate: per luma texel, whether holding still explains the pair better than the field's vector. Over the
+     * 3 × 3 neighbourhood, the summed |newer − older| against |newer − older moved back by the vector|; still wins by 2/255 per
+     * sample (a soft step from 0 to 2/255 per sample, which the Tide bench preferred to a hard margin of 2). The driver's vectors
+     * never offer "no motion", so a character the camera follows, a HUD element or a still object next to
+     * moving scenery took its neighbours' motion and was dragged. Measured on the Tide bench (Returnal, GTA 6 captures): still
+     * pixels damaged by the warp 12 % -> 8.5 %, the gain over holding unchanged.
+     */
+    private static final String STILL = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D newer; uniform sampler2D older; uniform sampler2D motion; uniform vec2 lumaSize;\n" +
+            "uniform vec2 scale; out vec4 color;\n" +
+            "void main(){ vec2 uv=gl_FragCoord.xy/lumaSize; float e0=0.0; float ev=0.0;\n" +
+            " for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 q=uv+vec2(i,j)/lumaSize; float b=texture(newer,q).r;\n" +
+            "  e0+=abs(b-texture(older,q).r); ev+=abs(b-texture(older,q-texture(motion,q).rg*scale).r); }\n" +
+            " color=vec4(clamp((ev-e0)/(9.0*2.0/255.0),0.0,1.0),0.0,0.0,1.0); }";
+    /**
+     * After the median, each block keeps the vector among its own and its eight neighbours' that explains the block best on the pair
+     * (16 samples of newer against older moved back by the vector, as [CHOOSE] tests): the median picks by agreement only and can
+     * hand a block its neighbours' motion at an edge or under a HUD element. Tide bench: edge gain +0.001..0.004, still pixels
+     * damaged −0.4..−0.5 points (with the soft still step), 169 reads per block.
+     */
+    private static final String BEST = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D motion; uniform sampler2D older; uniform sampler2D newer; uniform vec2 block;\n" +
+            "uniform vec2 scale; out vec4 color;\n" +
+            "float miss(vec2 origin, vec2 v){ float e=0.0; for(int j=0;j<4;j++) for(int i=0;i<4;i++){\n" +
+            "  vec2 uv=origin+(vec2(i,j)*0.25+0.125)*block; e+=abs(texture(newer,uv).r-texture(older,uv-v*scale).r); } return e; }\n" +
+            "void main(){ ivec2 p=ivec2(gl_FragCoord.xy); ivec2 last=textureSize(motion,0)-ivec2(1); vec2 origin=vec2(p)*block;\n" +
+            " vec2 best=texelFetch(motion,p,0).rg; float least=miss(origin,best);\n" +
+            " for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ if(i==0 && j==0) continue;\n" +
+            "  vec2 v=texelFetch(motion,clamp(p+ivec2(i,j),ivec2(0),last),0).rg; float e=miss(origin,v); if(e<least){ least=e; best=v; } }\n" +
+            " color=vec4(best,0.0,1.0); }";
+    // The still mask's soft edge: a 3 × 3 box, read bilinearly by the warp
+    private static final String STILL_SOFT = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D raw; out vec4 color;\n" +
+            "void main(){ ivec2 p=ivec2(gl_FragCoord.xy); ivec2 last=textureSize(raw,0)-ivec2(1); float s=0.0;\n" +
+            " for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) s+=texelFetch(raw,clamp(p+ivec2(i,j),ivec2(0),last),0).r;\n" +
+            " color=vec4(s/9.0,0.0,0.0,1.0); }";
     // The older picture's luma moved by the pre-shift ([SHIFT]'s one texel, luma px), so the estimation finds what is left
     private static final String LUMA_SHIFT = "#version 310 es\n" +
             "precision highp float; uniform sampler2D src; uniform sampler2D shift; uniform vec2 outSize; uniform vec2 scale; out vec4 color;\n" +
@@ -91,7 +168,7 @@ final class FrameGenerator implements AutoCloseable {
     // The block vectors without their outliers: each block takes the vector median of its 3 × 3 neighbourhood, the neighbour's
     // vector (its own first) with the smallest summed distance to the other eight. The result is always a vector the driver
     // measured nearby, never a blend and never "no motion"
-    private static final String MEDIAN = "#version 310 es\n" +
+    static final String MEDIAN = "#version 310 es\n" +
             "precision highp float; uniform sampler2D motion; out vec4 color;\n" +
             "void main(){ ivec2 p=ivec2(gl_FragCoord.xy); ivec2 last=textureSize(motion,0)-ivec2(1); vec2 n[9];\n" +
             " for(int j=0;j<3;j++) for(int i=0;i<3;i++) n[j*3+i]=texelFetch(motion,clamp(p+ivec2(i-1,j-1),ivec2(0),last),0).rg;\n" +
@@ -123,7 +200,8 @@ final class FrameGenerator implements AutoCloseable {
     private int frames;
     private int width, height, internalFormat;
     private long newestTimestampNs;
-    private long intervalNs;
+    // The smoothed game interval that plans the steps, and the newest pair's own interval (TideDecisions.smoothInterval)
+    private long intervalNs, lastIntervalNs;
     private int steps, nextStep, refreshes;
     private final int[] query = new int[1];
     private volatile int multiplier;
@@ -137,10 +215,6 @@ final class FrameGenerator implements AutoCloseable {
     private long dampedPairs;
     // Whether the previous decoded frame repeated or refined its picture
     private boolean lastWasRepeat;
-    // The way that generates: the warp (else the driver's extrapolation), and the two ways' smoothed errors relative to holding
-    private boolean useWarp;
-    private float driverScore = -1f, warpScore = -1f;
-    private long evaluations, switches;
     // For the log
     // Volatile: the statistics read them from the decoder thread
     private volatile long generated, repeats, refinements, pictures;
@@ -149,7 +223,7 @@ final class FrameGenerator implements AutoCloseable {
     private final int[] intervalRefreshes = new int[7];
     private int framebuffer, diffProgram, diffTexture;
     private final ByteBuffer diffPixels = ByteBuffer.allocateDirect(CELLS_X * CELLS_Y * 4).order(ByteOrder.nativeOrder());
-    private final FrameGenerationDecisions.Difference difference = new FrameGenerationDecisions.Difference();
+    private final TideDecisions.Difference difference = new TideDecisions.Difference();
     // The warp: a luma copy per ring slot, the motion between the pair, and the vectors' orientation (found on a moving pair)
     private final int[] luma = new int[2];
     private int lumaWidth, lumaHeight, motion, lumaProgram, warpProgram;
@@ -161,12 +235,10 @@ final class FrameGenerator implements AutoCloseable {
     private int motionFiltered, motionWidth, motionHeight, medianProgram, statsProgram, statsTexture;
     private boolean medianChecked, medianOff, statsOff;
     private ByteBuffer statsPixels;
-    private long motionPairs, statPairs, statBlocks, statChanged, statLengthSum, statCap, stepsDriver, stepsWarp;
+    private long motionPairs, statPairs, statBlocks, statChanged, statLengthSum, statCap, stepsDriver, stepsInterpolated;
     private int statLengthMax, statMaxX, statMaxY;
-    // The estimation's time on the measured pairs, the current pair's mean vector length (luma px, negative while not measured),
-    // and both ways' evaluation errors on fast pairs since the last log line
-    private long estimationNs, estimationCount, fastPairs;
-    private float pairMean = -1f, fastDriver, fastWarp;
+    // The estimation's time on the measured pairs since the last log line
+    private long estimationNs, estimationCount;
     // The second estimate (a steady camera turn beyond the driver's search window): the previous pair's mean vector in one texel
     // (the pre-shift), the older luma moved by it, the estimate from there and the per-block choice between the two estimates;
     // the picture whose field [motionFiltered] holds (negative: none to start from) and whether this pair has both estimates.
@@ -176,20 +248,38 @@ final class FrameGenerator implements AutoCloseable {
     private boolean shiftChecked, preShiftOff, shiftActive;
     private long fieldPicture = -1, shiftedPairs, estimatedPairs, shiftMeasured, keptBlocks, chosenBlocks, secondNs, secondCount;
     private float shiftLengthSum;
+    // Stage 1c's still mask of the current pair at the luma size (raw and softened); off where its shaders cannot run
+    private int stillRaw, still, stillProgram, stillSoftProgram;
+    private boolean stillOff;
+    // The best-of-nine field of the current pair ([BEST]); off where its shader cannot run
+    private int motionBest, bestProgram;
+    private boolean bestOff, bestReady;
+    // Fast camera motion: the wide search, camera fit and ladder (TideCamera); off where it cannot run or the luma is too small
+    private TideCamera camera;
+    private boolean cameraOff, fastReady;
+    // Interpolation: each new picture is shown one step late, the steps before it are made between it and the picture before;
+    // whether the step just generated was the picture itself (not counted as generated)
+    private int interpProgram;
+    // The dense field for interpolation at [denseTau] (negative: not drawn for this pair)
+    private int dense, denseProgram;
+    private boolean denseOff;
+    private float denseTau = -1f;
+    private boolean stepWasPicture;
+    // The output holds the newest pair's first interpolated frame, not yet shown (prepareAnchor)
+    private boolean anchorReady;
     private final ByteBuffer shiftPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
 
-    private FrameGenerator(int multiplier, int offered) {
+    private Tide(int multiplier, int offered) {
         this.multiplier = multiplier;
         this.offered = offered;
-        this.useWarp = (offered & OFFERS_EXTRAPOLATION) == 0;
     }
 
     /** A generator when the driver offers frame extrapolation or motion estimation in the current context, null otherwise. */
-    static FrameGenerator create(int multiplier) {
+    static Tide create(int multiplier) {
         try {
             System.loadLibrary("moonlight-core");
             int offered = nativeInit();
-            return offered != 0 ? new FrameGenerator(multiplier, offered) : null;
+            return offered != 0 ? new Tide(multiplier, offered) : null;
         } catch (UnsatisfiedLinkError e) {
             return null;
         }
@@ -197,9 +287,38 @@ final class FrameGenerator implements AutoCloseable {
 
     void setMultiplier(int multiplier) { this.multiplier = multiplier; }
 
+    /**
+     * Whether the newest picture is shown interpolated (#171; the driver offers motion estimation and there are steps to make): the
+     * refresh it would take shows [generateAnchor] instead, and the picture itself comes as the last step ([generate] returns it).
+     * Each picture is then shown (1 − 1/steps) of a game frame interval later (17 ms at 30 fps with 2×).
+     */
+    boolean interpolates() { return frames >= 2 && steps >= 2 && (offered & OFFERS_MOTION_ESTIMATION) != 0; }
+
+    /**
+     * Interpolation: draws the first frame between the two newest pictures as soon as the newest arrives (the motion takes a few
+     * milliseconds), so that it is ready when the refresh the picture would take comes, held for the game's grid or not.
+     */
+    void prepareAnchor() {
+        if (anchorReady || !interpolates()) return;
+        ensureMotion();
+        drawInterp(TideDecisions.offset(1, refreshes, steps) / (float) refreshes);
+        stepsInterpolated++;
+        anchorReady = true;
+    }
+
+    /** Interpolation: the first frame between the two newest pictures, shown on the refresh the newest one would take. */
+    int generateAnchor() {
+        prepareAnchor();
+        anchorReady = false;
+        return output;
+    }
+
+    /** The interpolated frame shown on a picture's refresh ([generateAnchor]) reached the display queue. */
+    void countAnchorPresented() { generated++; }
+
     int multiplier() { return multiplier; }
 
-    /** Frames generated so far. */
+    /** Generated frames presented so far ([countPresented]). */
     long generated() { return generated; }
 
     /** Decoded frames recognised as repeats of the previous one so far. */
@@ -228,8 +347,8 @@ final class FrameGenerator implements AutoCloseable {
             recentChanged[recentCount++ % recentChanged.length] = changed;
             // A refinement directly follows its picture: after a repeat the next frame is the game's next picture, however little
             // it moved (a slowing camera, a small object on a still scene)
-            boolean refinement = FrameGenerationDecisions.refinement(changed, lastWasRepeat, lastPictureCells);
-            if (FrameGenerationDecisions.repeated(changed, refinement)) {
+            boolean refinement = TideDecisions.refinement(changed, lastWasRepeat, lastPictureCells);
+            if (TideDecisions.repeated(changed, refinement)) {
                 repeats++;
                 lastWasRepeat = true;
                 if (changed == 0) return REPEAT;
@@ -237,73 +356,43 @@ final class FrameGenerator implements AutoCloseable {
                 // a detail that changed is never held back until the next picture
                 if (refinement) refinements++;
                 GLES32.glCopyImageSubData(source, GLES31.GL_TEXTURE_2D, 0, 0, 0, 0, ring[newest], GLES31.GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
-                motionReady = false;
+                motionReady = anchorReady = false;
                 return UPDATE;
             }
             lastPictureCells = changed;
             previousPairError = pairError;
             pairError = holdError;
             // Only a clear slow-down (under 70 %): the difference sum varies a little from pair to pair at a steady speed
-            damping = FrameGenerationDecisions.damping(pairError, previousPairError);
+            damping = TideDecisions.damping(pairError, previousPairError);
             if (damping < 1f) dampedPairs++;
-            // Every other moving picture: which way would have predicted it better from the pair before it
-            if (frames >= 2 && changed >= MOVING_PAIR_CELLS && offered == (OFFERS_EXTRAPOLATION | OFFERS_MOTION_ESTIMATION)
-                    && holdError > 0 && evaluations++ % 2 == 0) {
-                evaluate(source, holdError);
-            }
             // A cut or a sudden start (three times the difference of the pair before): the camera's motion so far says nothing
             // about the next pair, which is estimated without a pre-shift
             if (previousPairError > 0 && pairError > previousPairError * 3L) fieldPicture = -1;
         }
         lastWasRepeat = false;
-        motionReady = false;
+        motionReady = anchorReady = false;
         int slot = newest < 0 ? 0 : 1 - newest;
         GLES32.glCopyImageSubData(source, GLES31.GL_TEXTURE_2D, 0, 0, 0, 0, ring[slot], GLES31.GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
         long interval = frames > 0 ? timestampNs - newestTimestampNs : 0;
         newest = slot;
         newestTimestampNs = timestampNs;
         steps = refreshes = nextStep = 1;
-        if (FrameGenerationDecisions.validPair(frames, interval, periodNs, intervalNs)) {
-            intervalNs = FrameGenerationDecisions.smoothInterval(intervalNs, interval);
+        if (TideDecisions.validPair(frames, interval, periodNs, intervalNs)) {
+            intervalNs = TideDecisions.smoothInterval(intervalNs, interval, lastIntervalNs);
+            lastIntervalNs = interval;
             // The smoothed interval: arrival jitter must not change the plan (and t) from one game frame to the next
-            refreshes = FrameGenerationDecisions.refreshes(intervalNs, periodNs);
-            steps = FrameGenerationDecisions.steps(refreshes, multiplier);
+            refreshes = TideDecisions.refreshes(intervalNs, periodNs);
+            steps = TideDecisions.steps(refreshes, multiplier);
             frames++;
             intervalRefreshes[Math.min(refreshes, intervalRefreshes.length - 1)]++;
         } else {
             // The first frame, or one after a gap: no pair to extrapolate from yet
             frames = 1;
-            intervalNs = 0;
+            intervalNs = lastIntervalNs = 0;
             fieldPicture = -1;
         }
         pictures++;
         return NEW_PICTURE;
-    }
-
-    /**
-     * Both ways predict [next] (the game's new picture) one full interval from the current pair; their errors, relative to holding
-     * the newest picture ([holdError]), are smoothed, and the clearly better way generates from now on.
-     */
-    private void evaluate(int next, int holdError) {
-        int error = nativeExtrapolate(ring[1 - newest], ring[newest], output, 1f);
-        if (error != 0) throw new IllegalStateException("glExtrapolateTex2DQCOM error 0x" + Integer.toHexString(error));
-        diff(output, next);
-        final float driver = diffError / (float) holdError;
-        ensureMotion();
-        if (pairMean < 0f) measureMotion();
-        drawWarp(ring[newest], 1f);
-        diff(output, next);
-        final float warp = diffError / (float) holdError;
-        driverScore = driverScore < 0 ? driver : driverScore * .8f + driver * .2f;
-        warpScore = warpScore < 0 ? warp : warpScore * .8f + warp * .2f;
-        boolean warpBetter = useWarp ? !(driverScore * 100 < warpScore * SWITCH_PERCENT) : warpScore * 100 < driverScore * SWITCH_PERCENT;
-        if (warpBetter != useWarp) switches++;
-        useWarp = warpBetter;
-        if (pairMean >= FAST_MEAN) {
-            fastPairs++;
-            fastDriver += driver;
-            fastWarp += warp;
-        }
     }
 
     /** Whether a generated frame belongs before the next picture. */
@@ -316,27 +405,97 @@ final class FrameGenerator implements AutoCloseable {
      * The refresh after the newest picture that the next step is shown on: the steps spread evenly over the refreshes of one game
      * frame interval (1 .. refreshes − 1).
      */
-    int nextOffset() { return FrameGenerationDecisions.offset(nextStep, refreshes, steps); }
+    int nextOffset() { return TideDecisions.offset(nextStep, refreshes, steps); }
 
     /** The next step is not shown (a decoded frame or a busy GPU came first, or its refresh has passed). */
     void skipStep() { nextStep++; }
 
     /** Generates the next step into the output texture and returns it; a driver error is returned as an exception. */
     int generate() {
+        stepWasPicture = false;
+        anchorReady = false;
+        if (interpolates()) {
+            // Each step shows the content of the next step's time, the last one the newest picture itself
+            final int next = ++nextStep;
+            if (next >= steps) {
+                stepWasPicture = true;
+                return ring[newest];
+            }
+            ensureMotion();
+            drawInterp(TideDecisions.offset(next, refreshes, steps) / (float) refreshes);
+            stepsInterpolated++;
+            return output;
+        }
+        // Without motion estimation: the driver's extrapolation past the newest picture
         float t = nextOffset() / (float) refreshes * damping;
         nextStep++;
-        if (useWarp) {
-            ensureMotion();
-            drawWarp(ring[newest], t);
-            stepsWarp++;
-        } else {
-            int error = nativeExtrapolate(ring[1 - newest], ring[newest], output, t);
-            if (error != 0) throw new IllegalStateException("glExtrapolateTex2DQCOM error 0x" + Integer.toHexString(error));
-            stepsDriver++;
-        }
-        generated++;
+        int error = nativeExtrapolate(ring[1 - newest], ring[newest], output, t);
+        if (error != 0) throw new IllegalStateException("glExtrapolateTex2DQCOM error 0x" + Integer.toHexString(error));
+        stepsDriver++;
         return output;
     }
+
+    /**
+     * A generated frame reached the display queue (#172, S1): only these count, so the overlay's generated rate is frames handed
+     * to the compositor, not frames drawn and then dropped for want of an output buffer.
+     */
+    void countPresented() { if (!stepWasPicture) generated++; }
+
+    /** Whether the step [generate] returned last was the newest picture itself (interpolation's last step). */
+    boolean stepWasPicture() { return stepWasPicture; }
+
+    // ---- The DELOS Tide bench (debug instrumentation TideDumpInstrumentation, #171): today's outputs of the newest pair ----
+
+    /** Whether the driver offers frame extrapolation (the driver way) in this context. */
+    boolean benchHasDriver() { return (offered & OFFERS_EXTRAPOLATION) != 0; }
+
+    /** Whether the driver offers motion estimation (the warp way). */
+    boolean benchHasWarp() { return (offered & OFFERS_MOTION_ESTIMATION) != 0; }
+
+    /** The damping of the newest pair (the share of each step it extrapolates). */
+    float benchDamping() { return damping; }
+
+    /** The driver's extrapolation of the newest pair by [t] into the output texture, which it returns. */
+    int benchDriver(float t) {
+        int error = nativeExtrapolate(ring[1 - newest], ring[newest], output, t);
+        if (error != 0) throw new IllegalStateException("glExtrapolateTex2DQCOM error 0x" + Integer.toHexString(error));
+        return output;
+    }
+
+    /** The interpolation between the newest pair at [tau] into the output texture, which it returns (estimates the field first). */
+    int benchInterp(float tau) {
+        ensureMotion();
+        drawInterp(tau);
+        return output;
+    }
+
+    /** The warp of the newest pair by [t] into the output texture, which it returns (estimates the pair's field first). */
+    int benchWarp(float t) {
+        ensureMotion();
+        drawWarp(ring[newest], t, true);
+        return output;
+    }
+
+    /**
+     * The field the warp samples (after the pre-shift choice and the median), oriented and in luma px, as x, y per block row by row
+     * from the first texture row; with [benchFieldInfo] its size, the luma size and the search block.
+     */
+    float[] benchField() {
+        ensureMotion();
+        int field = warpField();
+        bindTarget(field, motionWidth, motionHeight);
+        java.nio.FloatBuffer pixels = ByteBuffer.allocateDirect(motionWidth * motionHeight * 16).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        GLES31.glReadPixels(0, 0, motionWidth, motionHeight, GLES31.GL_RGBA, GLES31.GL_FLOAT, pixels);
+        float[] out = new float[motionWidth * motionHeight * 2];
+        for (int i = 0; i < motionWidth * motionHeight; i++) {
+            out[i * 2] = pixels.get(i * 4) * signX;
+            out[i * 2 + 1] = pixels.get(i * 4 + 1) * signY;
+        }
+        return out;
+    }
+
+    /** motionWidth, motionHeight, lumaWidth, lumaHeight, blockX, blockY, pre-shift used (1/0). */
+    int[] benchFieldInfo() { return new int[]{motionWidth, motionHeight, lumaWidth, lumaHeight, blockX, blockY, shiftActive ? 1 : 0}; }
 
     /**
      * For the log: the way in use, both ways' errors relative to holding the picture, the game's frame intervals in refreshes, and,
@@ -345,13 +504,12 @@ final class FrameGenerator implements AutoCloseable {
      * the driver's search cap and its largest vector per axis in luma px); the estimation's time; both ways' errors on fast pairs.
      */
     String generatedChanged() {
-        StringBuilder out = new StringBuilder().append(useWarp ? "warp" : "driver").append(" (errors vs hold: driver ")
-                .append(Math.round(driverScore * 100) / 100f).append(", warp ").append(Math.round(warpScore * 100) / 100f)
-                .append("; switches ").append(switches).append("), refinements ").append(refinements).append(", damped pairs ")
+        StringBuilder out = new StringBuilder().append((offered & OFFERS_MOTION_ESTIMATION) != 0 ? "interpolation" : "driver extrapolation")
+                .append(", refinements ").append(refinements).append(", damped pairs ")
                 .append(dampedPairs).append(", intervals");
         for (int i = 1; i < intervalRefreshes.length; i++) out.append(' ').append(i).append(':').append(intervalRefreshes[i]);
         out.append(", format 0x").append(Integer.toHexString(internalFormat));
-        out.append(", steps driver ").append(stepsDriver).append(" warp ").append(stepsWarp);
+        out.append(", steps interpolated ").append(stepsInterpolated).append(" driver ").append(stepsDriver);
         if (medianOff) out.append(", vector median off");
         else if (statBlocks > 0) {
             // Byte values back to luma px, then to picture px (the luma is about half the picture's size)
@@ -376,13 +534,12 @@ final class FrameGenerator implements AutoCloseable {
                     * width / Math.max(1, lumaWidth) / shiftMeasured * 10) / 10f).append(" px");
             if (chosenBlocks > 0) out.append(", unshifted kept ").append(Math.round(keptBlocks * 1000f / chosenBlocks) / 10f).append(" %");
         }
-        out.append(", fast pairs ").append(fastPairs);
-        if (fastPairs > 0) out.append(": driver ").append(Math.round(fastDriver / fastPairs * 100) / 100f).append(" warp ")
-                .append(Math.round(fastWarp / fastPairs * 100) / 100f);
-        stepsDriver = stepsWarp = statPairs = statBlocks = statChanged = statLengthSum = statCap = estimationNs = estimationCount = fastPairs = 0;
+        if (camera != null) out.append(", camera search on ").append(camera.fastPairs()).append(" of ").append(camera.pairs()).append(" pairs");
+        if (cameraOff) out.append(", camera search off");
+        stepsDriver = stepsInterpolated = statPairs = statBlocks = statChanged = statLengthSum = statCap = estimationNs = estimationCount = 0;
         shiftedPairs = estimatedPairs = shiftMeasured = keptBlocks = chosenBlocks = secondNs = secondCount = 0;
         statLengthMax = statMaxX = statMaxY = 0;
-        fastDriver = fastWarp = shiftLengthSum = 0f;
+        shiftLengthSum = 0f;
         return out.toString();
     }
 
@@ -398,9 +555,10 @@ final class FrameGenerator implements AutoCloseable {
     void reset() {
         frames = 0;
         newest = -1;
-        intervalNs = 0;
+        intervalNs = lastIntervalNs = 0;
         steps = refreshes = nextStep = 1;
-        motionReady = false;
+        motionReady = anchorReady = false;
+        if (camera != null) camera.forget();
         fieldPicture = -1;
     }
 
@@ -413,6 +571,8 @@ final class FrameGenerator implements AutoCloseable {
      */
     private void ensureMotion() {
         if (motionReady) return;
+        bestReady = fastReady = false;
+        denseTau = -1f;
         drawLuma(newest);
         drawLuma(1 - newest);
         shiftActive = prepareShift();
@@ -449,12 +609,88 @@ final class FrameGenerator implements AutoCloseable {
                 shiftedPairs++;
             }
         }
-        pairMean = -1f;
         filterMotion();
         fieldPicture = medianOff ? -1 : pictures;
         if (measured) measureMotion();
         motionReady = true;
         if (!oriented) orient();
+        drawBest();
+        drawFast();
+        drawStill();
+    }
+
+    /** On a fast pair, the camera's ladder over the best-of-nine field (TideCamera). */
+    private void drawFast() {
+        if (cameraOff) return;
+        try {
+            if (camera == null) {
+                camera = new TideCamera(lumaWidth, lumaHeight, motionWidth, motionHeight, blockX, blockY);
+                if (!camera.usable()) {
+                    cameraOff = true;
+                    return;
+                }
+            }
+            fastReady = camera.draw(warpField(), luma[1 - newest], luma[newest], signX, signY, FULLSCREEN, MEDIAN);
+        } catch (RuntimeException e) {
+            // The warp goes on with the best-of-nine field
+            cameraOff = true;
+            fastReady = false;
+            LimeLog.warning("Frame generation: fast camera search off: " + e.getMessage());
+        }
+    }
+
+    /** The field the warp samples: the best of nine after the median, the median's, or the driver's own where those cannot run. */
+    private int warpField() { return fastReady ? camera.field() : bestReady ? motionBest : medianOff ? motion : motionFiltered; }
+
+    /** The best-of-nine field of the current pair (after the orientation, which its vectors need). */
+    private void drawBest() {
+        if (bestOff) return;
+        try {
+            if (bestProgram == 0) bestProgram = DelosOutput.program(FULLSCREEN, BEST);
+            int source = warpField();
+            bindTarget(motionBest, motionWidth, motionHeight);
+            GLES31.glUseProgram(bestProgram);
+            sampler(bestProgram, 0, "motion", source);
+            sampler(bestProgram, 1, "older", luma[1 - newest]);
+            sampler(bestProgram, 2, "newer", luma[newest]);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(bestProgram, "block"), blockX / (float) lumaWidth, blockY / (float) lumaHeight);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(bestProgram, "scale"), signX / lumaWidth, signY / lumaHeight);
+            GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
+            GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
+            bestReady = true;
+        } catch (RuntimeException e) {
+            // The warp goes on with the median's field
+            bestOff = true;
+            LimeLog.warning("Frame generation: best-of-nine off: " + e.getMessage());
+        }
+    }
+
+    /** Stage 1c: the still mask of the current pair (after the orientation, which its vectors need). */
+    private void drawStill() {
+        if (stillOff) return;
+        try {
+            if (stillProgram == 0) {
+                stillProgram = DelosOutput.program(FULLSCREEN, STILL);
+                stillSoftProgram = DelosOutput.program(FULLSCREEN, STILL_SOFT);
+            }
+            bindTarget(stillRaw, lumaWidth, lumaHeight);
+            GLES31.glUseProgram(stillProgram);
+            sampler(stillProgram, 0, "newer", luma[newest]);
+            sampler(stillProgram, 1, "older", luma[1 - newest]);
+            sampler(stillProgram, 2, "motion", warpField());
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(stillProgram, "lumaSize"), lumaWidth, lumaHeight);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(stillProgram, "scale"), signX / lumaWidth, signY / lumaHeight);
+            GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
+            bindTarget(still, lumaWidth, lumaHeight);
+            GLES31.glUseProgram(stillSoftProgram);
+            sampler(stillSoftProgram, 0, "raw", stillRaw);
+            GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
+            GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
+        } catch (RuntimeException e) {
+            // The warp goes on without the mask
+            stillOff = true;
+            LimeLog.warning("Frame generation: still mask off: " + e.getMessage());
+        }
     }
 
     /**
@@ -464,7 +700,7 @@ final class FrameGenerator implements AutoCloseable {
     private void filterMotion() {
         if (medianOff) return;
         try {
-            if (medianProgram == 0) medianProgram = SgsrRenderer.program(FULLSCREEN, MEDIAN);
+            if (medianProgram == 0) medianProgram = DelosOutput.program(FULLSCREEN, MEDIAN);
             bindTarget(motionFiltered, motionWidth, motionHeight);
             if (!medianChecked) {
                 medianChecked = true;
@@ -492,9 +728,9 @@ final class FrameGenerator implements AutoCloseable {
     private boolean prepareShift() {
         if (preShiftOff || medianOff || !oriented || fieldPicture < 0 || pictures - fieldPicture > 1) return false;
         try {
-            if (shiftProgram == 0) shiftProgram = SgsrRenderer.program(FULLSCREEN, SHIFT);
-            if (lumaShiftProgram == 0) lumaShiftProgram = SgsrRenderer.program(FULLSCREEN, LUMA_SHIFT);
-            if (chooseProgram == 0) chooseProgram = SgsrRenderer.program(FULLSCREEN, CHOOSE);
+            if (shiftProgram == 0) shiftProgram = DelosOutput.program(FULLSCREEN, SHIFT);
+            if (lumaShiftProgram == 0) lumaShiftProgram = DelosOutput.program(FULLSCREEN, LUMA_SHIFT);
+            if (chooseProgram == 0) chooseProgram = DelosOutput.program(FULLSCREEN, CHOOSE);
             bindTarget(shiftTexture, 1, 1);
             if (!shiftChecked) {
                 shiftChecked = true;
@@ -531,7 +767,7 @@ final class FrameGenerator implements AutoCloseable {
     }
 
     /** [texture] on texture unit [unit] as [program]'s sampler [name]. */
-    private static void sampler(int program, int unit, String name, int texture) {
+    static void sampler(int program, int unit, String name, int texture) {
         GLES31.glActiveTexture(GLES31.GL_TEXTURE0 + unit);
         GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, texture);
         GLES31.glUniform1i(GLES31.glGetUniformLocation(program, name), unit);
@@ -554,14 +790,14 @@ final class FrameGenerator implements AutoCloseable {
     }
 
     /**
-     * The current pair's vectors into the log's counts and [pairMean]: a byte picture of lengths, changes and the plain
+     * The current pair's vectors into the log's counts: a byte picture of lengths, changes and the plain
      * estimate's components, read back (one texel per block), then the shift and the choice of a pair that has both estimates.
      * Not without the median: the counts describe the filtered field.
      */
     private void measureMotion() {
         if (statsOff || medianOff) return;
         try {
-            if (statsProgram == 0) statsProgram = SgsrRenderer.program(FULLSCREEN, STATS);
+            if (statsProgram == 0) statsProgram = DelosOutput.program(FULLSCREEN, STATS);
         } catch (RuntimeException e) {
             statsOff = true;
             LimeLog.warning("Frame generation: vector statistics off: " + e);
@@ -599,7 +835,6 @@ final class FrameGenerator implements AutoCloseable {
         statLengthSum += lengths;
         statBlocks += blocks;
         statPairs++;
-        pairMean = lengths * (STATS_LENGTH / 255f) / blocks;
         if (shiftActive) {
             // Which blocks kept the plain estimate
             GLES31.glUniform1i(GLES31.glGetUniformLocation(statsProgram, "what"), 2);
@@ -622,7 +857,7 @@ final class FrameGenerator implements AutoCloseable {
 
     /** The luma of ring slot [slot] into its luma texture, at the motion estimation's size. */
     private void drawLuma(int slot) {
-        if (lumaProgram == 0) lumaProgram = SgsrRenderer.program(FULLSCREEN, LUMA);
+        if (lumaProgram == 0) lumaProgram = DelosOutput.program(FULLSCREEN, LUMA);
         if (luma[0] == 0) allocateWarp();
         bindTarget(luma[slot], lumaWidth, lumaHeight);
         GLES31.glUseProgram(lumaProgram);
@@ -647,7 +882,7 @@ final class FrameGenerator implements AutoCloseable {
             for (float sy = -1f; sy <= 1f; sy += 2f) {
                 signX = sx;
                 signY = sy;
-                drawWarp(ring[1 - newest], 1f);
+                drawWarp(ring[1 - newest], 1f, false);
                 diff(output, ring[newest]);
                 if (diffError < best) { best = diffError; bestX = sx; bestY = sy; }
             }
@@ -658,23 +893,73 @@ final class FrameGenerator implements AutoCloseable {
         LimeLog.info("Frame generation: motion vectors oriented " + bestX + "," + bestY + " (error " + best + " of " + moved + ")");
     }
 
-    /** [source] warped [t] pair intervals along the motion into the output texture. */
-    private void drawWarp(int source, float t) {
-        if (warpProgram == 0) warpProgram = SgsrRenderer.program(FULLSCREEN, WARP);
+    /** [source] warped [t] pair intervals along the motion into the output texture; [held] applies the still mask (the newest picture). */
+    private void drawWarp(int source, float t, boolean held) {
+        if (warpProgram == 0) warpProgram = DelosOutput.program(FULLSCREEN, WARP);
         bindTarget(output, width, height);
         GLES31.glUseProgram(warpProgram);
         GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
         GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, source);
         GLES31.glUniform1i(GLES31.glGetUniformLocation(warpProgram, "src"), 0);
         GLES31.glActiveTexture(GLES31.GL_TEXTURE1);
-        // The median's field; the driver's own where the median cannot run
-        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, medianOff ? motion : motionFiltered);
+        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, warpField());
         GLES31.glUniform1i(GLES31.glGetUniformLocation(warpProgram, "motion"), 1);
+        GLES31.glActiveTexture(GLES31.GL_TEXTURE2);
+        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, still);
+        GLES31.glUniform1i(GLES31.glGetUniformLocation(warpProgram, "still"), 2);
+        GLES31.glUniform1i(GLES31.glGetUniformLocation(warpProgram, "stillOn"), held && !stillOff && still != 0 ? 1 : 0);
         GLES31.glUniform2f(GLES31.glGetUniformLocation(warpProgram, "outSize"), width, height);
         GLES31.glUniform2f(GLES31.glGetUniformLocation(warpProgram, "scale"), signX / lumaWidth, signY / lumaHeight);
         GLES31.glUniform1f(GLES31.glGetUniformLocation(warpProgram, "t"), t);
         GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
         GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
+    }
+
+    /** The frame at [tau] between the two newest pictures into the output texture ([INTERP]). */
+    private void drawInterp(float tau) {
+        final boolean denseOn = drawDense(tau);
+        if (interpProgram == 0) interpProgram = DelosOutput.program(FULLSCREEN, INTERP);
+        bindTarget(output, width, height);
+        GLES31.glUseProgram(interpProgram);
+        sampler(interpProgram, 0, "older", ring[1 - newest]);
+        sampler(interpProgram, 1, "newer", ring[newest]);
+        sampler(interpProgram, 2, "motion", warpField());
+        sampler(interpProgram, 3, "still", still);
+        sampler(interpProgram, 4, "dense", dense);
+        GLES31.glUniform1i(GLES31.glGetUniformLocation(interpProgram, "stillOn"), !stillOff && still != 0 ? 1 : 0);
+        GLES31.glUniform1i(GLES31.glGetUniformLocation(interpProgram, "denseOn"), denseOn ? 1 : 0);
+        GLES31.glUniform2f(GLES31.glGetUniformLocation(interpProgram, "outSize"), width, height);
+        GLES31.glUniform2f(GLES31.glGetUniformLocation(interpProgram, "scale"), signX / lumaWidth, signY / lumaHeight);
+        GLES31.glUniform1f(GLES31.glGetUniformLocation(interpProgram, "tau"), tau);
+        GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
+        GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
+    }
+
+    /** The dense field of the current pair at [tau] (once per pair and time); false where it cannot run (INTERP reads the blocks). */
+    private boolean drawDense(float tau) {
+        if (denseOff) return false;
+        if (tau == denseTau) return true;
+        try {
+            if (denseProgram == 0) denseProgram = DelosOutput.program(FULLSCREEN, DENSE);
+            bindTarget(dense, lumaWidth, lumaHeight);
+            GLES31.glUseProgram(denseProgram);
+            sampler(denseProgram, 0, "motion", warpField());
+            sampler(denseProgram, 1, "older", luma[1 - newest]);
+            sampler(denseProgram, 2, "newer", luma[newest]);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(denseProgram, "lumaSize"), lumaWidth, lumaHeight);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(denseProgram, "blockPx"), blockX, blockY);
+            GLES31.glUniform2f(GLES31.glGetUniformLocation(denseProgram, "scale"), signX / lumaWidth, signY / lumaHeight);
+            GLES31.glUniform1f(GLES31.glGetUniformLocation(denseProgram, "tau"), tau);
+            GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
+            GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
+            denseTau = tau;
+            return true;
+        } catch (RuntimeException e) {
+            // Interpolation goes on with the block field
+            denseOff = true;
+            LimeLog.warning("Frame generation: dense field off: " + e.getMessage());
+            return false;
+        }
     }
 
     /**
@@ -683,7 +968,7 @@ final class FrameGenerator implements AutoCloseable {
      */
     private void diff(int a, int b) {
         if (diffProgram == 0) {
-            diffProgram = SgsrRenderer.program(FULLSCREEN, DIFF);
+            diffProgram = DelosOutput.program(FULLSCREEN, DIFF);
             diffTexture = texture(GLES31.GL_RGBA8, CELLS_X, CELLS_Y);
         }
         bindTarget(diffTexture, CELLS_X, CELLS_Y);
@@ -756,14 +1041,23 @@ final class FrameGenerator implements AutoCloseable {
         motionChosen = texture(GLES30.GL_RGBA16F, motionWidth, motionHeight);
         motionFiltered = texture(GLES30.GL_RGBA16F, motionWidth, motionHeight);
         shiftTexture = texture(GLES30.GL_RGBA16F, 1, 1);
+        motionBest = texture(GLES30.GL_RGBA16F, motionWidth, motionHeight);
+        dense = texture(GLES30.GL_RGBA16F, lumaWidth, lumaHeight);
+        stillRaw = texture(GLES30.GL_R8, lumaWidth, lumaHeight);
+        still = texture(GLES30.GL_R8, lumaWidth, lumaHeight);
         LimeLog.info("Frame generation warp: luma " + lumaWidth + "x" + lumaHeight + ", search block " + blockX + "x" + blockY);
     }
 
     private void deleteFrames() {
         if (ring[0] != 0) GLES31.glDeleteTextures(3, new int[]{ring[0], ring[1], output}, 0);
         ring[0] = ring[1] = output = 0;
-        if (luma[0] != 0) GLES31.glDeleteTextures(8, new int[]{luma[0], luma[1], lumaShifted, motion, motionShifted, motionChosen, motionFiltered, shiftTexture}, 0);
-        luma[0] = luma[1] = lumaShifted = motion = motionShifted = motionChosen = motionFiltered = shiftTexture = 0;
+        if (luma[0] != 0) GLES31.glDeleteTextures(12, new int[]{luma[0], luma[1], lumaShifted, motion, motionShifted, motionChosen, motionFiltered, shiftTexture, stillRaw, still, motionBest, dense}, 0);
+        luma[0] = luma[1] = lumaShifted = motion = motionShifted = motionChosen = motionFiltered = shiftTexture = stillRaw = still = motionBest = dense = 0;
+        denseTau = -1f;
+        bestReady = false;
+        if (camera != null) camera.close();
+        camera = null;
+        fastReady = false;
         fieldPicture = -1;
         // The statistics picture has the motion field's size
         if (statsTexture != 0) GLES31.glDeleteTextures(1, new int[]{statsTexture}, 0);
@@ -774,7 +1068,7 @@ final class FrameGenerator implements AutoCloseable {
     @Override
     public void close() {
         deleteFrames();
-        for (int program : new int[]{diffProgram, lumaProgram, warpProgram, medianProgram, statsProgram, shiftProgram, lumaShiftProgram, chooseProgram}) if (program != 0) GLES31.glDeleteProgram(program);
+        for (int program : new int[]{diffProgram, lumaProgram, warpProgram, medianProgram, statsProgram, shiftProgram, lumaShiftProgram, chooseProgram, stillProgram, stillSoftProgram, bestProgram, interpProgram, denseProgram}) if (program != 0) GLES31.glDeleteProgram(program);
         if (diffTexture != 0) GLES31.glDeleteTextures(1, new int[]{diffTexture}, 0);
         if (framebuffer != 0) GLES31.glDeleteFramebuffers(1, new int[]{framebuffer}, 0);
         diffProgram = lumaProgram = warpProgram = medianProgram = statsProgram = shiftProgram = lumaShiftProgram = chooseProgram = diffTexture = framebuffer = 0;
@@ -786,7 +1080,7 @@ final class FrameGenerator implements AutoCloseable {
 }
 
 /** CPU decisions shared by the renderer and deterministic JVM tests; no GL context or native library. */
-final class FrameGenerationDecisions {
+final class TideDecisions {
     static final int CELLS_X = 64, CELLS_Y = 36;
     static final int MOVING_PAIR_CELLS = 60;
     private static final int CHANGED_LEVEL = 24, MAX_CHANGED_CELLS = CELLS_X * CELLS_Y / 200, REFINE_PERCENT = 35;
@@ -813,24 +1107,53 @@ final class FrameGenerationDecisions {
         return changed <= MAX_CHANGED_CELLS || refinement;
     }
 
+    /**
+     * Shortens a pair's steps when its picture difference fell to under half of the previous pair's: motion that is stopping
+     * (#172, S4). The difference follows texture as much as speed, so camera motion with a varying speed (stick, mouse) kept
+     * crossing the earlier 70 % mark and its steps fell short, a snap at the game's rate. From the full way at half the previous
+     * difference down to 60 % of the way when the picture stops changing.
+     */
     static float damping(int error, int previousError) {
-        return previousError > 0 && error * 10 < previousError * 7 ? Math.max(.3f, error / (float) previousError) : 1f;
+        return previousError > 0 && error * 2 < previousError ? .6f + .8f * error / previousError : 1f;
     }
 
     static boolean validPair(int frames, long interval, long period, long previousInterval) {
         return frames > 0 && interval > 0 && period > 0 && (previousInterval == 0 || interval <= previousInterval * MAX_GAP_INTERVALS);
     }
 
-    static long smoothInterval(long previous, long interval) {
-        return previous == 0 ? interval : (previous * 3 + interval) / 4;
+    /**
+     * The game interval that plans the steps (#171): the smoothed one updated with the newest pair's [interval]. A 30 fps game
+     * misses its frame now and then (a picture one stream frame late, 50 ms instead of 33 in a 60 fps stream, about once a second
+     * in a PS5 capture), and arrival jitter is large against a 60 fps interval. An interval more than a quarter off the smoothed
+     * one is such a late or early picture and is left out, so it does not plan the next game frames for 5 refreshes instead of 4
+     * (uneven steps and gaps). Two such intervals in a row on the same side that agree with each other ([previousInterval], the
+     * pair before) are the game's new rate (30 to 60, after a menu, the first pairs): the plan follows them at once.
+     */
+    static long smoothInterval(long smoothed, long interval, long previousInterval) {
+        if (smoothed == 0) return interval;
+        final int side = side(interval, smoothed);
+        if (side == 0) return (smoothed * 3 + interval) / 4;
+        return previousInterval > 0 && side(previousInterval, smoothed) == side && side(interval, previousInterval) == 0 ? interval : smoothed;
+    }
+
+    /** -1, 0 or 1: [interval] more than a quarter shorter than [reference], within a quarter of it, more than a quarter longer. */
+    private static int side(long interval, long reference) {
+        return interval * 4 > reference * 5 ? 1 : interval * 4 < reference * 3 ? -1 : 0;
     }
 
     static int refreshes(long interval, long period) {
         return Math.max(1, Math.round(interval / (float) period));
     }
 
+    /**
+     * Frames per game frame: the multiplier, capped by the refreshes the game frame spans, and lowered to the largest count that
+     * spreads evenly over them when there is one above 1 (#172, S2): 3x of a 30 fps game on a 120 Hz panel would show its
+     * frames at refreshes 0, 1, 3, a hold and a double jump every game frame, so it shows 2x (0, 2) instead.
+     */
     static int steps(int refreshes, int multiplier) {
-        return Math.min(refreshes, multiplier);
+        int most = Math.min(refreshes, multiplier);
+        for (int even = most; even > 1; even--) if (refreshes % even == 0) return even;
+        return most;
     }
 
     static int offset(int nextStep, int refreshes, int steps) {

@@ -42,6 +42,9 @@ fun cssRadialCircle(center: Offset, size: Size, vararg stops: Pair<Float, Color>
     return Brush.radialGradient(*stops, center = center, radius = r.coerceAtLeast(1f))
 }
 
+/** The first color (hue) of a game's placeholder art, from its name; the second is 35° further. */
+fun placeholderHue(name: String): Float = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
+
 /**
  * Procedural placeholder art for a game (the prototype's `.art`): used as cover and game background
  * until the SteamGridDB images exist. [hue] and [hue2] are the two colors of the game.
