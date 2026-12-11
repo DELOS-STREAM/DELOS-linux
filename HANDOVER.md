@@ -1,21 +1,42 @@
 # Linux session handover
 
-## Resumed publication audit — current
+## Preview 39 — final publication preparation
 
-Privacy remediation and rebuilt candidate tests pass. Publication remains held
-for replacement native-library acceptance, final JVM/Skia notice integration and
-complete corresponding-source packaging. Of 103 recipes including JDK, 102 are
-now authenticated; all 132 copied libraries match signed package bytes. Exact
-remaining requirements, candidate paths and limits are maintained in
-[the current publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
-Original/rebuilt candidates remain preserved. No remote writes have occurred.
-Zstd completed all four upstream tests; both source replacements now pass ABI,
-privacy and C/Fortran OpenMP functional checks. The all-format JVM/Skia supplement
-and guarded replacement packaging are integrated. Final artifact/source packaging
-and changed-artifact validation remain. Rebuild 3 was held for an accidentally
-packaged Python cache; archive exclusions and a delivered-artifact regression
-check now address it. Preserve rebuild 3 and package into a fresh directory. Do not publish the existing candidates
-as licensing-cleared. Earlier sections below are historical checkpoints.
+Final validated candidates: `linux-desktop/build/distributions/preview39-rebuild4`.
+Original Preview 39, held rebuilds 1–3 and all Preview 34/35 rollback packages are
+preserved. Work remains in DELOS-settings-parity; the other checkout is untouched.
+
+Completed: native compiler-path remediation; Python-cache archive exclusion and
+artifact regression; exact native/JDK/static Rust source closure; 143 JVM/Skia
+notices; guarded same-version Zstd/OpenMP source replacements. No worker rebuild,
+system installation, unrelated service change, speculative runtime or model work.
+Detailed source hashes/provenance and limits: [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+
+Validation: 674 passed/one HDR-window skip/zero failures; old app/native JAR entries
+unchanged. Fifteen packaging regressions, four Zstd upstream tests and C/Fortran
+OpenMP checks pass. Portable/Arch cache/privacy, runtime/JNI/launcher checks pass.
+Final Flatpak import/export, independent Valve WSI ABI, all native/notice hashes,
+800p codec controls and strict 240/240 GPU delivery/draw pass with no CPU maps or
+transfers; available-to-draw p95 0.94 ms. Thresholds remain unchanged.
+
+Packages retain standard Preview 39 filenames inside rebuild4: portable tar.gz,
+Arch package under arch/, SteamOS Flatpak; recursive DELOS sources, native/GCC,
+Rust and OpenJDK source archives; matching sidecars and Steam Deck guide.
+Final recursive source generation/seal and authorized push/pre-release publication
+are next, then compare every uploaded digest. Use linux/linux-native and a new
+preview-39 tag only, pre-release=true/latest=false. Publication evidence will be
+recorded separately; this checkpoint claims no remote write.
+
+Physical acceptance remains pending: matched HD630 Preview 34/35/39/Moonlight,
+overlay enabled/disabled, slowdown/recovery, Deck LCD/OLED Desktop/Gaming modes,
+controls, AMD decode, 800p60/90 where supported, suspend/resume/reconnect and HDR.
+Recovery is **No deliberate change / unsure**. The Intel monitor cannot test HDR.
+No 1.7 release readiness or full functional/GUI parity is claimed. Use the shipped
+Steam Deck guide; never disable SteamOS read-only mode. Existing #10/#16 capability
+gaps remain listed below/in release notes; new upstream Auto surround is deferred.
+Coordinate Michal's model/format/runtime requirements before AI integration.
+
+## Historical checkpoints — superseded by the current audit
 
 ## Preview 39 — local development candidate, 2026-12-11
 

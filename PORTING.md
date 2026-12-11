@@ -2461,3 +2461,17 @@ Integrated 143 versioned JVM/Skia notice files and strict two-library replacemen
 guards; fifteen packaging regressions pass. No system installation, worker rebuild
 or remote write. Final changed artifacts/source offering remain pending;
 [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) owns current gates.
+
+## 2026-12-11 — final Preview 39 source/privacy candidate verified
+
+Rebuild4 portable/Arch runtime/cache/privacy checks pass. Imported SteamOS commit
+2edc92c969ec6881e969d5569334f92e446ced4c18192bd0ee32acd97b1314e0 matches export;
+130 signed-package libraries plus two source-built replacements and all notices
+verify. 800p controls pass. Strict GPU: 240 delivered/drawn, no CPU maps/transfers,
+p95 0.94 ms, CPU27%. Every old app/native JAR entry is unchanged, preserving the
+674 passed/one skip/zero failures full-suite evidence. Fifteen packaging tests,
+four upstream Zstd tests and C/Fortran OpenMP checks pass. Curated native/GCC
+sources verify 350 files and Rust archives all 916 locked crates. Source/license
+and privacy gates are remediated; exact release source/seal and authorized remote
+publication verification follow. No remote write at this checkpoint. See current
+[audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) and [handover](HANDOVER.md).

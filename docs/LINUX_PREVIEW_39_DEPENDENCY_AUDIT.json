@@ -1,5 +1,5 @@
 {
-  "status": "publication held; replacement dependency validation and final legal integration pending",
+  "status": "final rebuild4 source/license/privacy and changed-artifact gates passed; exact release source/seal and publication verification next",
   "packages": [
     {
       "package": "aom",
@@ -10,7 +10,8 @@
       "expectedRecipeSha256": "548256378a4b2a97eb8491efe701fee6144d0f5f4ccc76119efe6fb8f44bc20e",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/aom/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "brotli",
@@ -21,7 +22,8 @@
       "expectedRecipeSha256": "76b5c10ed1063044a5c0a5bd6adea6493e9a1121ae11ca89300a8e01f162e58d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/brotli/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "bzip2",
@@ -32,7 +34,8 @@
       "expectedRecipeSha256": "d180aabc989a1b2de78552cc11e013f40e1abf86976f4c32c3d1c806619c0dd1",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/bzip2/-/raw/da697b2bf804ea350c9cfd0286bb4b78ee4df702/PKGBUILD",
-      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified"
+      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "cairo",
@@ -43,7 +46,8 @@
       "expectedRecipeSha256": "340279f2af83e95d56c2bfa95d177abfa04f2971fc40fd7254359f1b7bba74e8",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/cairo/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "cjson",
@@ -54,7 +58,8 @@
       "expectedRecipeSha256": "ea5a55d5da29673406fdbd09f5d7b0aff151bf233ff791d78352ea9739c6af16",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/cjson/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "curl",
@@ -65,7 +70,8 @@
       "expectedRecipeSha256": "698421e84203d3c78269150d2f79a59aea0e31bf332757d959361b07826685e5",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/curl/-/raw/8.23.0-2/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "dav1d",
@@ -76,7 +82,8 @@
       "expectedRecipeSha256": "6dba3a19e49c448bfea4e7531c67d5f059dcbdd1278f403543dd11a6b7c2bb4f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/dav1d/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "dbus",
@@ -87,7 +94,8 @@
       "expectedRecipeSha256": "796fc6ada7bae042cbc143f67d4a244059584f8b066008d17297fa01876b64eb",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/dbus/-/raw/1.16.4-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "e2fsprogs",
@@ -98,7 +106,8 @@
       "expectedRecipeSha256": "074cf853cfbc72b16bb852449f51c7dac684772216449a05418b546836512913",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/e2fsprogs/-/raw/1.47.4-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "expat",
@@ -109,7 +118,8 @@
       "expectedRecipeSha256": "796db74ad100a8a63a2fac5faffb0f1fcbb85ee97e0a3bc035582b301cd531f2",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/expat/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "ffmpeg",
@@ -120,7 +130,8 @@
       "expectedRecipeSha256": "6e929f587c666dc89ae726d1ed55fb516028aabf98492aa429357ea109275e4d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/ffmpeg/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "flac",
@@ -131,7 +142,8 @@
       "expectedRecipeSha256": "ad16b22bca7bea856abffb258cc124f2ec13762c9703a580f77219225d9c3cd9",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/flac/-/raw/1.5.0-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "fontconfig",
@@ -142,7 +154,8 @@
       "expectedRecipeSha256": "9b9326301f1d880d39f1ceb87ac55b8d11a42f44b1addebddeee9cda5c8f0c98",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/fontconfig/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "freetype2",
@@ -153,7 +166,8 @@
       "expectedRecipeSha256": "45b22896dfc66b64064460d9042b147fbc9bf67f6d3cf9d52015564a2ddd794d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/freetype2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "fribidi",
@@ -164,7 +178,8 @@
       "expectedRecipeSha256": "915274ea52f016a7dde5fd56371347087e0ae67174efd0304f66b484386783fe",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/fribidi/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "gamescope",
@@ -175,7 +190,8 @@
       "expectedRecipeSha256": "7684d4cb353637bc582258409373aa99c1661fa51b406f0a2cda2da9092b75f7",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/handheld/gamescope/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "gdk-pixbuf2",
@@ -186,7 +202,8 @@
       "expectedRecipeSha256": "c25151e67bd87eecbc363cf46aaa0596968b96a892f10cc9a3675343368564d8",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gdk-pixbuf2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "glib2",
@@ -197,7 +214,8 @@
       "expectedRecipeSha256": "3a2a1ea0869313f3141aa3aaaf01ab109e490bc94fedd86b61b715b47eab158e",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glib2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "glslang",
@@ -208,7 +226,8 @@
       "expectedRecipeSha256": "53101633dce9782da6b2f62954de44802acd5dbfeec58397c5b293b3549f10f7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glslang/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "glycin",
@@ -219,7 +238,8 @@
       "expectedRecipeSha256": "649c8869cb952589e773b7830f6a660de789c3fb90118af59c7d00d5c2942adb",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glycin/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "gmp",
@@ -230,7 +250,8 @@
       "expectedRecipeSha256": "f58db12200ce55d5c400800084556f42408bae4740c9fdaf8a91569cef780c98",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gmp/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "gnutls",
@@ -241,7 +262,8 @@
       "expectedRecipeSha256": "144263287d1d3af40a004443b72cf71c1fb1c9e464606be735d42c21db8b958b",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gnutls/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "graphite",
@@ -252,7 +274,8 @@
       "expectedRecipeSha256": "69152eb0696c8e89ab24fca14a0c4e2f742a29d6cb7d0ed76c4bf72ed777da50",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/graphite/-/raw/adf91c6765108284ad70af1ad3b941e217f6b3d2/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "gsm",
@@ -263,7 +286,8 @@
       "expectedRecipeSha256": "aabc399f6baf14a2aa00452d0e088c3508fed641fe83805c0b647895e239e277",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gsm/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "harfbuzz",
@@ -274,7 +298,8 @@
       "expectedRecipeSha256": "3f05f02627e415a61b2f17873b6fdca0020a5fe1b1cd1c37d140c98edf67b224",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/harfbuzz/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "highway",
@@ -285,7 +310,8 @@
       "expectedRecipeSha256": "7b6aaed83fd50fc9fd930db4e6be1dc5e8cb3c5da55e8530616d8abc55bfc2d1",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/highway/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "icu",
@@ -296,7 +322,8 @@
       "expectedRecipeSha256": "29696bd0b2c41f80953852d5db169cd99a37d19c321d9870a2af32d4c9e5cabb",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/icu/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "keyutils",
@@ -307,7 +334,8 @@
       "expectedRecipeSha256": "3188085cc215b2355436af38984d551bea2168b194052c538b166f4bfcc29af5",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/keyutils/-/raw/1.6.3-4/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "krb5",
@@ -318,7 +346,8 @@
       "expectedRecipeSha256": "67dd43299a7c75781c8cde3caa74788e76783e87e9c90d05f6fe06f32a1a238f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/krb5/-/raw/1.22.2-2/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "lame",
@@ -329,7 +358,8 @@
       "expectedRecipeSha256": "109d20f541526ad47e69dbb042ee2906adef393a31d00cd58d5e052e7dba21d5",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/lame/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "lcms2",
@@ -340,7 +370,8 @@
       "expectedRecipeSha256": "7a09174ee58c233dbb9bc6e733edb361ff2a78249d54be3f96f1b78fd1560cd2",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/lcms2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "leancrypto",
@@ -351,7 +382,8 @@
       "expectedRecipeSha256": "910d83948600c57d28a41bf649d0b8775dd8448a2e7e1fce6bfde13541d60220",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/leancrypto/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libasyncns",
@@ -362,7 +394,8 @@
       "expectedRecipeSha256": "c3406297b1bf539da442e3e35cb43f47652d6adaac487028012fda4f9e48d122",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libasyncns/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libbluray",
@@ -373,7 +406,8 @@
       "expectedRecipeSha256": "4531e71fb573b471add585cdf4504642a551afb05f5a70d4a60e697ee412916b",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libbluray/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libdatrie",
@@ -384,7 +418,8 @@
       "expectedRecipeSha256": "5b26c8e2fc0c43808a38bf42320afa14c5dc06ba63496da3632881cc339063e1",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libdatrie/-/raw/0.2.14-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libdovi",
@@ -395,7 +430,8 @@
       "expectedRecipeSha256": "d73d747fe1ff95f9ee6757c1a78247cdb0668961e7d3e3eebd3f50ccc0c34c3c",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libdovi/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libdvdnav",
@@ -406,7 +442,8 @@
       "expectedRecipeSha256": "2f1582afd7ab1d19bb45904df934ea5e84a590cf7cdcdbc42fb560a66c01dfac",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libdvdnav/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libdvdread",
@@ -417,7 +454,8 @@
       "expectedRecipeSha256": "63324307f803970fdfca0fc26b5c3efa1f2595b282c1354b6af4b8217a299c53",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libdvdread/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libffi",
@@ -428,7 +466,8 @@
       "expectedRecipeSha256": "26d7440dce05433ec120be9776734f16d1104dfa288a2347206f282c09f77db7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libffi/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libgomp",
@@ -439,7 +478,8 @@
       "expectedRecipeSha256": "047dd10684167b8f915f97a9e7fb64ee84feb0ba66f6a8b9c15c5d1a179aaa9c",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/toolchain/gcc/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "superseded; original input not shipped in final candidate"
     },
     {
       "package": "libidn2",
@@ -450,7 +490,8 @@
       "expectedRecipeSha256": "b9f408c4e47e5c30976c35ecffe122e56cfa24e65286537596dfb063868408a6",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libidn2/-/raw/2.3.8-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libjxl",
@@ -461,7 +502,8 @@
       "expectedRecipeSha256": "48fd02653bea2f70a0b9762c5d5bad8fa5a7463541433d2664e4c5c730775747",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libjxl/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libmodplug",
@@ -472,7 +514,8 @@
       "expectedRecipeSha256": "c0f95969f14c276a649a07b2d6035f8033c1762120a5da8b3221b40b78054a52",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libmodplug/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libnghttp2",
@@ -483,7 +526,8 @@
       "expectedRecipeSha256": "f556cd3b6fd9029796ce7c54ea8720ce4f1e59162c2458c9ad804c9787ca9bb8",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libnghttp2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libnghttp3",
@@ -494,7 +538,8 @@
       "expectedRecipeSha256": "4b9942d88dc922da868bb32971138620313cf58120467976bd91c03c73e8039f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libnghttp3/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libngtcp2",
@@ -505,7 +550,8 @@
       "expectedRecipeSha256": "8dc860233a9a46d5cca88569bc4db27c1f4aaff11fe82f02df8cc9df91e6a723",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libngtcp2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libogg",
@@ -516,7 +562,8 @@
       "expectedRecipeSha256": "28fdb675a8036c11617670ea0fccda87b88882175f75121c575a498d2b1c4db0",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libogg/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libopenmpt",
@@ -527,7 +574,8 @@
       "expectedRecipeSha256": "1b4054efc50f505c65034f0d34478c6f994194d870e6b071383a4073e2435c2b",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libopenmpt/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libp11-kit",
@@ -538,7 +586,8 @@
       "expectedRecipeSha256": "d133df8c15be23e989ca2d7b3f40f981569841fa102d8fdd6fac848872e429e0",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/p11-kit/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libpgm",
@@ -549,7 +598,8 @@
       "expectedRecipeSha256": "d3cd0b6d4e3117ce8fd7896a04b59706b4ae8a77dd79fd5625270c240534b56a",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libpgm/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libplacebo",
@@ -560,7 +610,8 @@
       "expectedRecipeSha256": "479490f13af28a7cdb5b7f19ecd32e5a04cdbceda292358fbea3044f0c0b027f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libplacebo/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libpng",
@@ -571,7 +622,8 @@
       "expectedRecipeSha256": "c1c09ffd9d23be1b5b5f7b077b453fe962cacf3cac5cffa65ae261e5700c98d2",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libpng/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libpsl",
@@ -582,7 +634,8 @@
       "expectedRecipeSha256": "5d14570757fd06254276210db716cb6730b523b0b96d7ef54387589a6866b043",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libpsl/-/raw/1b4d61bc1a921b3bed7025b3590725f9ba4332cc/PKGBUILD",
-      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified"
+      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libpulse",
@@ -593,7 +646,8 @@
       "expectedRecipeSha256": "fff6041058d1ca9855933b3ba6f0eb23cfde3c123ea53cbc5e5812599a824872",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pulseaudio/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "librist",
@@ -604,7 +658,8 @@
       "expectedRecipeSha256": "e24f5d48e0d040f38b2c6095cbba0a75f065e4aa011f46df6e880d831493e9de",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/librist/-/raw/main/PKGBUILD",
-      "recipeDerivation": "unchanged Arch"
+      "recipeDerivation": "unchanged Arch",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "librsvg",
@@ -615,7 +670,8 @@
       "expectedRecipeSha256": "0b0be627a35b27361151a7961b4eaca99ff37399713a2416dabcbfecb172f389",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/librsvg/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libseccomp",
@@ -626,7 +682,8 @@
       "expectedRecipeSha256": "3f42111b18efd7fe57377951a133eeae08bf1da22934035e1bdc0c00c020a074",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libseccomp/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libsndfile",
@@ -637,7 +694,8 @@
       "expectedRecipeSha256": "d579b0d1a12b592e600b75dc044bfdd134c8a8908ca55ec7abe1857410e99099",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libsndfile/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libsodium",
@@ -648,7 +706,8 @@
       "expectedRecipeSha256": "0069d25f61a8ea7233d587228961aea295494d034a5f2d49dfb41db7c5d5ad1e",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libsodium/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libsoxr",
@@ -659,7 +718,8 @@
       "expectedRecipeSha256": "3f6e88fa6bb389e16a8d1ac900c152e08e5bc30abf74816d39d313c21dc7a63e",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libsoxr/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libssh",
@@ -670,7 +730,8 @@
       "expectedRecipeSha256": "ad0f96b73f3fb65f32023bf176d40ecd627589847a89aecb3276ccc7fdba979d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libssh/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libssh2",
@@ -681,7 +742,8 @@
       "expectedRecipeSha256": "a612c97a90dcd2603b265d1cef47744724dd769674dc53cd24352b396c9a478b",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libtasn1",
@@ -692,7 +754,8 @@
       "expectedRecipeSha256": "7153361d9490c263b7ad5822bfb351542f00cf57cc82beae625abad0ad968138",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libtasn1/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libthai",
@@ -703,7 +766,8 @@
       "expectedRecipeSha256": "3b112590252efbf43c5ae86bf1a96dc71e4aa839b42a2f92c3043530e39e3520",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libthai/-/raw/0.1.30-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libtheora",
@@ -714,7 +778,8 @@
       "expectedRecipeSha256": "2f247fae2ceac22219d518c372f1d6dd5cc0916ae2f0f506ef212ffa06ec7144",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libtheora/-/raw/56ea9d25f270626b01921229eaeace4a8f31b12c/PKGBUILD",
-      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified"
+      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libunistring",
@@ -725,7 +790,8 @@
       "expectedRecipeSha256": "ce53513eddc96c2ecc60ef1f253edd896b75b55af0c40ee7bb30a9febf7be92f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libunistring/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libunwind",
@@ -736,7 +802,8 @@
       "expectedRecipeSha256": "d5baf4bf7e4c1f3f8d4f2ba3f992c8f09acbdc44f6295e8b9fbc7b5eed0b7c40",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libunwind/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libvdpau",
@@ -747,7 +814,8 @@
       "expectedRecipeSha256": "a445390e8f841ed08928034447b88f3feceb44655b942a72f19ffb692ae75733",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libvdpau/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libvorbis",
@@ -758,7 +826,8 @@
       "expectedRecipeSha256": "b368092d5c0accca888055eef0194d065c97f9ab8bea8ad370ac0976bcffd58f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libvorbis/-/raw/c8096c79b9437efbb6d6dab45cae35e452bb8409/PKGBUILD",
-      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified"
+      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libvpl",
@@ -769,7 +838,8 @@
       "expectedRecipeSha256": "f99a01eac58240ede85b755555bd1edcb98045127ac105b0b65786a64a69dc5d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libvpl/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libvpx",
@@ -780,7 +850,8 @@
       "expectedRecipeSha256": "4964ecd1a9b3dbe230b0fad36242f4c037f2ba0d4091042905ec764126b3f99f",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libvpx/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libwebp",
@@ -791,7 +862,8 @@
       "expectedRecipeSha256": "b6c0a7b3d803e0eca0d835951fac7b70566dd93e9b106f4169b8a5193474eb0e",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libwebp/-/raw/1.6.0-2/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "libxml2",
@@ -802,7 +874,8 @@
       "expectedRecipeSha256": "ed0e62872f6050d2fc0cc09c6340006a8334aea8489725c3decdd82db6a421a3",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libxml2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "lz4",
@@ -813,7 +886,8 @@
       "expectedRecipeSha256": "f2b53edc57a832cba1689a26e4d179f00012fb7b08ecb568a14e2ce912fa9c0a",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/3f5d134eff4394bedc0f8070b59400a74098ad44/lz4/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "mbedtls3",
@@ -824,7 +898,8 @@
       "expectedRecipeSha256": "015d09949ae5d541fb1c021c6d3a3d30633bcfbf5fdf15472ac18fbfcd769d73",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/mbedtls3/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "mpg123",
@@ -835,7 +910,8 @@
       "expectedRecipeSha256": "272042913be5eb01b13dfa3e157987a374a092a37ba96d768ba03445b69ef1cf",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/mpg123/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "nettle",
@@ -846,7 +922,8 @@
       "expectedRecipeSha256": "53f99534e638552381f399904f5d0fe00eb8ed0fabe0daf8f3321b666d82b176",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/nettle/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "ocl-icd",
@@ -857,7 +934,8 @@
       "expectedRecipeSha256": "efe58c0a272113493f8bfb234d5a9c641de9c3590337129724998de5e98addb0",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/ocl-icd/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "opencore-amr",
@@ -868,7 +946,8 @@
       "expectedRecipeSha256": "9ebdc7e8996c0a036b111fa2de20a44c619c0aee7fea0d5fd86832b21e85f270",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/opencore-amr/-/raw/9bf09dcd63699d6808f585773ba51f65b008881f/PKGBUILD",
-      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified"
+      "recipeDerivation": "installed pkgrel; exact complete SHA256 verified",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "openjpeg2",
@@ -879,7 +958,8 @@
       "expectedRecipeSha256": "c668d0037de415b16a82b7e0b41fb7b7fd83e614f40c04dc055ec63f7791f4e7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/openjpeg2/-/raw/385b15d039a9a9659d30b9e3261943726222257e/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "openssl",
@@ -890,7 +970,8 @@
       "expectedRecipeSha256": "5545042d9766196f199d3de9d0998c9c1c8076e7010963866700e1c63a2e13e7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/openssl/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "opus",
@@ -901,7 +982,8 @@
       "expectedRecipeSha256": "919bdf30c4650ae534e706d706b1f15eb5fef431a431d12648881fb054f0abd0",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/opus/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "pango",
@@ -912,7 +994,8 @@
       "expectedRecipeSha256": "1b39c1de43d4b4c47ea57736871a2c44e9293a961a424e3452fb0f10ff54cea8",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pango/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "pcre2",
@@ -923,7 +1006,8 @@
       "expectedRecipeSha256": "b614abc2772b1f0507573ab2659ca74d7b35e9d36e02a85643b946b4d86e25d7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pcre2/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "pixman",
@@ -934,7 +1018,8 @@
       "expectedRecipeSha256": "58754da0b35c907ccb353cf5f7f5f62c146b5d5b518e5cc625a7dedeedd60f15",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pixman/-/raw/0.46.4-1/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "rav1e",
@@ -945,7 +1030,8 @@
       "expectedRecipeSha256": "6359921a3b0bb2b85d5cf3fb22643cd52841bb4420e977d4eef73fded66aee81",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/rav1e/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "sdl2-compat",
@@ -956,7 +1042,8 @@
       "expectedRecipeSha256": "54404723998516b2c4078f7a68a1f254e618e4ab60edc53723c634ad2dacbf26",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/sdl2-compat/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "shaderc",
@@ -967,7 +1054,8 @@
       "expectedRecipeSha256": "8ecd98c243fea20355db59905e5d21ff78cbf55b166ad6d7d2d675c05442757d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/shaderc/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "snappy",
@@ -978,7 +1066,8 @@
       "expectedRecipeSha256": "82478effdd25d06c6201b32ded0fdcf4782017a21938d5799873b2ec03bf5ff1",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/snappy/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "speex",
@@ -989,7 +1078,8 @@
       "expectedRecipeSha256": "dc31956e50012513d92da736eba064cd10494f819d2cb9e23b5458c641531da7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/speex/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "spirv-tools",
@@ -1000,7 +1090,8 @@
       "expectedRecipeSha256": "2fadcd6cefe3a1272235a26ad585b31385b0096e9f6bf0c4d080f47efa60b2d7",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/spirv-tools/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "srt",
@@ -1011,7 +1102,8 @@
       "expectedRecipeSha256": "22942dc49c7f116aa0c4d712d05002acaf0734b74cfe0dc682f8c23e1c721027",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/srt/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "svt-av1",
@@ -1022,7 +1114,8 @@
       "expectedRecipeSha256": "0eb98d7434a4c2b7372df949a7947f26514a12cc93b78650b802a0554db42f81",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/svt-av1/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "systemd-libs",
@@ -1033,7 +1126,8 @@
       "expectedRecipeSha256": "5866a4ba79ed3f7c4086b01c8be387d66df1eef667b2d265e5ae2029a7132b17",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/systemd/-/raw/262.2-1/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "util-linux-libs",
@@ -1044,7 +1138,8 @@
       "expectedRecipeSha256": "75564dd4b41f36524de45589945b1d2632b9b35a884656cce57a9b248e9d9262",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/util-linux/-/raw/main/PKGBUILD",
-      "recipeDerivation": "Arch with installed pkgrel"
+      "recipeDerivation": "Arch with installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "x264",
@@ -1055,7 +1150,8 @@
       "expectedRecipeSha256": "b51bfae893008afc2fa302f05e7232402bbf18034f3fa3aaa1133a9a012104d6",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/x264/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "x265",
@@ -1066,7 +1162,8 @@
       "expectedRecipeSha256": "273222bcd6ef9563ca8cf67c115463ec5d28060e082e612311c256a5de60331d",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/x265/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "xvidcore",
@@ -1077,7 +1174,8 @@
       "expectedRecipeSha256": "83be0b2beb2c2ac0c5c13a78d73f0ff35cc92a96fd776d0e5021592258e40fc5",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/xvidcore/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "xz",
@@ -1088,7 +1186,8 @@
       "expectedRecipeSha256": "6e612204def94bb0de40eca06b2e8ece341233eecf99297dee1df69a4b7c5c17",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/xz/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "zeromq",
@@ -1099,7 +1198,8 @@
       "expectedRecipeSha256": "a63e1f7fbdef324cdb5bad51b2fae459a6df55ff3d78c52088780fd4d6cd4c06",
       "status": "recipe hash verified",
       "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/zeromq/-/raw/main/PKGBUILD",
-      "recipeDerivation": "installed pkgrel"
+      "recipeDerivation": "installed pkgrel",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "zlib-ng-compat",
@@ -1110,7 +1210,8 @@
       "expectedRecipeSha256": "595e556eb584157adfd3a47739fc80c2af45291573fc7275e15bd92c945efca0",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/zlib-ng/zlib-ng/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     },
     {
       "package": "zstd",
@@ -1120,7 +1221,8 @@
       "pkgbase": "zstd",
       "expectedRecipeSha256": "eef3d7ba40391e893a20e64f2f6c3a5c93e452983c5c2da15a2bfbfd2cc2e3cf",
       "status": "exact recipe unresolved",
-      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/zstd/-/raw/main/PKGBUILD"
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/zstd/-/raw/main/PKGBUILD",
+      "publicationUse": "superseded; original input not shipped in final candidate"
     },
     {
       "package": "jdk17-openjdk",
@@ -1130,7 +1232,8 @@
       "expectedRecipeSha256": "23335eaf19d1e9fd12a5509f6c707d66cc35a07f41c5a81e57da7106dd7bff58",
       "status": "recipe hash verified",
       "recipeUrl": "https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/java/java17-openjdk/PKGBUILD",
-      "recipeDerivation": "exact"
+      "recipeDerivation": "exact",
+      "publicationUse": "retained; source/recipe verified"
     }
   ],
   "signedPackageProof": [
@@ -3079,7 +3182,8 @@
       "filename": "gcc.source.tar",
       "sha256": "5c07f5e672f9cad47015ee1d7dd36368e659dc8fadbc5e01b3fcaebc4f690d9f",
       "bytes": 971591680,
-      "gitArchiveContext": "Exact makepkg sanitization: core.abbrev=no; info/attributes disables export-ignore and export-subst"
+      "gitArchiveContext": "Exact makepkg sanitization: core.abbrev=no; info/attributes disables export-ignore and export-subst",
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libgomp",
@@ -3091,7 +3195,8 @@
       "sha256": "7b09ec947f90b98315397af675369a1e3dfc527fa70013062e6e85c4be0275ab",
       "filename": "c89",
       "bytes": 227,
-      "verifiedAlternateUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc/-/raw/main/c89"
+      "verifiedAlternateUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc/-/raw/main/c89",
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libgomp",
@@ -3103,7 +3208,8 @@
       "sha256": "44ea973558842f3f4bd666bdaf6e810fd7b7c7bd36b5cc4c69f93d2cd0124fc7",
       "filename": "c99",
       "bytes": 218,
-      "verifiedAlternateUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc/-/raw/main/c99"
+      "verifiedAlternateUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc/-/raw/main/c99",
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libgomp",
@@ -3114,7 +3220,8 @@
       "status": "declared integrity verified",
       "filename": "gcc-ada-repro.patch",
       "sha256": "1773f5137f08ac1f48f0f7297e324d5d868d55201c03068670ee4602babdef2f",
-      "bytes": 604
+      "bytes": 604,
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libgomp",
@@ -3122,7 +3229,8 @@
       "declaredChecksums": {
         "sha256": "838e14d4ef76079107a5373316598025915eaf747a10522ec9f8842125ca9a8e"
       },
-      "status": "declared source checksum mismatch"
+      "status": "declared source checksum mismatch",
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libgomp",
@@ -3133,7 +3241,8 @@
       "status": "declared integrity verified",
       "filename": "gcc-16-comp-goto-profile.patch",
       "sha256": "244e93237b5d1942e9bae6a6ebc550330efc0c2e4d495f9122727b798889903d",
-      "bytes": 6361
+      "bytes": 6361,
+      "publicationUse": "historical original distribution build; superseded"
     },
     {
       "package": "libidn2",
@@ -4870,5 +4979,49 @@
   "rustSummary": {
     "verifiedCrates": 916,
     "gitDependencies": 0
+  },
+  "finalCandidate": {
+    "directory": "linux-desktop/build/distributions/preview39-rebuild4",
+    "signedLibraries": 130,
+    "signedPackages": 100,
+    "reviewedSourceReplacements": [
+      {
+        "component": "zstd",
+        "version": "1.6.0",
+        "soname": "libzstd.so.1",
+        "library": "libzstd.so.1.6.0",
+        "sha256": "97a4636d3d5390373783820dcb62e751741bbf5a06369c218cc0e16a8e8ee087",
+        "replacesSha256": "3adfc405f3fad1c8ae46e802472cea87914612015e42e81a4b2b8a184edc29b0",
+        "exportsPreserved": true,
+        "sourceArchive": "zstd-1.6.0.tar.zst",
+        "sourceSha256": "2ca30d45c7a61f255e17024373f7fe75b6403b2ade6b21220c1472964d8a466a",
+        "recipe": "build-reviewed-native.py",
+        "recipeSha256": "8e2f41ce1b0e2fa1ee873efef5bea837af649b1c5487bf29b1785af707de4959"
+      },
+      {
+        "component": "libgomp",
+        "version": "16.2.1",
+        "soname": "libgomp.so.1",
+        "library": "libgomp.so.1.0.0",
+        "sha256": "6077200b0ff3d89577bcb4b96e727f0a317da59d51f13da2a6f95fa6dee37074",
+        "replacesSha256": "217499c1bb0aa01ae0157c5aee15469ad598167b0533b9c3b6605e966030f7aa",
+        "exportsPreserved": true,
+        "sourceArchive": "gcc.source.tar",
+        "sourceSha256": "5c07f5e672f9cad47015ee1d7dd36368e659dc8fadbc5e01b3fcaebc4f690d9f",
+        "recipe": "build-reviewed-native.py",
+        "recipeSha256": "8e2f41ce1b0e2fa1ee873efef5bea837af649b1c5487bf29b1785af707de4959"
+      }
+    ],
+    "nativeSourceVerifiedFiles": 350,
+    "retainedSourceInputs": 216,
+    "rustCrates": 916,
+    "jvmSkiaNoticeFiles": 143,
+    "flatpakCommit": "2edc92c969ec6881e969d5569334f92e446ced4c18192bd0ee32acd97b1314e0",
+    "gpuFramesDelivered": 240,
+    "gpuFramesDrawn": 240,
+    "cpuMappings": 0,
+    "cpuTransfers": 0,
+    "availableToDrawP95Ms": 0.94,
+    "physicalAcceptance": "pending"
   }
 }

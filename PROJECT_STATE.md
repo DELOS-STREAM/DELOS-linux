@@ -1,8 +1,9 @@
 # Current Linux project state
 
 Current publication state is owned by [the resumed audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
-Privacy is remediated in rebuilt candidates; source/license integration is still
-pending. Historical preflight sections below are superseded by that audit.
+Final rebuild4 passes privacy, corresponding-source integration and changed-artifact
+validation. Exact recursive source/seal and authorized publication verification are
+next. Physical acceptance remains pending. Historical checkpoints below are superseded.
 
 ## 2026-12-11 — Preview 39 publication preflight held
 

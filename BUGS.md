@@ -1,5 +1,14 @@
 # Linux port bug status
 
+## Preview 39 — packaging privacy/source defects corrected
+
+Native assertion paths and an accidentally copied Python bytecode cache exposed
+local build paths. Prefix mapping, archive cache exclusions and a delivered-artifact
+negative/positive regression correct both. Incomplete source/notice records are
+closed in rebuild4 with authenticated retained inputs and two reviewed native
+source builds. Original candidates remain preserved/held. Current evidence and
+publication gates: [audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+
 ## Preview 35 — physical performance discrepancy (release blocker)
 
 Maintainer gameplay/controller success does not clear the large HEVC FPS/latency

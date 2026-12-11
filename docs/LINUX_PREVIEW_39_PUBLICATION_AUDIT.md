@@ -1,39 +1,100 @@
 # Preview 39 publication audit
 
-## Final archive privacy correction
+## Final rebuilt candidate — automated gates passed
 
-Rebuild 3 exposed a Python test bytecode cache copied from package/linux, retaining
-a local co_filename path. Preserve that candidate; it is not publishable. The
-portable task now excludes all __pycache__ directories and .pyc/.pyo files. The
-shared portable/Arch smoke check inspects archive membership before extraction
-and rejects Python build caches. This closes an additional confirmed privacy
-defect without recompiling application/native code or repeating upstream tests.
-Final packages must use a new rebuild directory. Native/GCC/Rust source archives
-from rebuild 3 passed independent streaming verification of all 350 curated files
-and all 916 crate hashes; those unchanged assets can be reused.
+Final assets are in `linux-desktop/build/distributions/preview39-rebuild4`.
+Original Preview 39, rebuilds 1–3 and all rollback packages are preserved.
+The maintainer authorizes publication as an experimental pre-release, latest=false.
+Final recursive source/seal and remote publication verification are the next steps;
+no remote write has occurred at this checkpoint. Older findings below are history.
 
-## Accepted source replacements — current
+### Confirmed defects and corrections
 
-Zstd upstream fullbench, fuzzer, zstreamtest and playTests all passed. The latter
-three completed in 1086.63 seconds; fullbench took 143.20 seconds in the original
-invocation. No passed test was repeated. Zstd and libgomp now pass complete
-versioned export preservation, private-path absence, SONAME/dependency checks,
-and C OpenMP reduction/tasks/locks plus a Fortran parallel-reduction check.
-The rebuilt libgomp requires only libc. No unsupported device/offload pass is claimed.
+- First-party native assertions embedded twelve personal build paths. Compiler
+  file-prefix mapping removes them; the real two-root fixture/negative control
+  and the rebuilt required-GPU suite pass.
+- Portable packaging copied a Python test cache retaining an absolute co_filename.
+  Rebuild 3 is held. Exclude Python bytecode/cache trees; the artifact regression
+  rejects rebuild 3 and passes the new portable and Arch archives.
+- Existing native notices did not establish corresponding-source closure. Final
+  SteamOS distinguishes 130 libraries from 100 authenticated signed packages and
+  two same-version reviewed source builds. The superseded Zstd recipe and GCC
+  compiler patch remain explicitly unverified and are not used/shipped as inputs.
+- Versioned JVM/Skia and static Rust notices were incomplete. All three formats
+  now retain 143 JVM/Skia supplement files; SteamOS retains 916 crate collections,
+  package notices, standard SPDX terms and explicit source-access/MPL data notice.
 
-The rejected OpenMP attempts omitted Fortran wrappers because standalone configure
-uses GFORTRAN, not FC alone. The accepted build uses matching privately extracted
-Fortran tools and the existing host linker plugin; no system installation occurred.
-The actual recipe is `linux-desktop/package/flatpak/build-reviewed-native.py`.
-It uses the authenticated unpatched GCC base and independently publisher-verified
-Zstd 1.6.0 source. Neither unresolved original input is relabeled verified.
+### Source and redistribution evidence
 
-143 JVM/Skia notice files are integrated through the common runtime resources.
-The Flatpak packager accepts only the two reviewed source replacements, checks
-source/recipe/binary digests, baseline identity, ABI exports and dependencies.
-Fifteen packaging regressions pass. Standard SPDX texts are retained alongside
-package-specific native notices. Final artifact/source packaging and checks remain
-pending; publication is still held and no remote writes have occurred.
+100 retained package recipes match authenticated build-record hashes. Their 216
+source inputs match the declared checksums or exact parent gitlinks. Native/GCC
+source archives independently match all 350 curated files as a combined offering.
+The 916 archived Rust crates match all four original lockfiles. Exact compiled
+Public Suffix List data matches libpsl's embedded SHA1 and retains MPL-2.0 terms.
+Detached upstream signatures are auxiliary recipe inputs; no independent author-key
+verification of every signature is claimed. Code integrity rests on authenticated
+recipe checksums and exact gitlink identities.
+
+Zstd 1.6.0 source SHA256 is
+`2ca30d45c7a61f255e17024373f7fe75b6403b2ade6b21220c1472964d8a466a`;
+GCC base source SHA256 is
+`5c07f5e672f9cad47015ee1d7dd36368e659dc8fadbc5e01b3fcaebc4f690d9f`.
+The committed standalone recipe applies no GCC compiler patches. Both libraries
+preserve all original versioned exports, contain no local home paths and introduce
+no unaccounted dependencies; libgomp needs only libc. All four Zstd upstream tests
+passed without repeating fullbench. C OpenMP reduction/tasks/locks and Fortran
+parallel reduction passed; no full DejaGNU or hardware offload pass is claimed.
+
+Exact OpenJDK source, recipe, support files and signed-jmod provenance are in the
+unchanged openjdk17-source asset. Rebuild 1 freshly constructed the runtime from
+verified inputs; later artifacts reuse that runtime. No whole-JDK bit-for-bit
+reproducibility claim is made for generated java.lang.invoke classes.
+
+Private audit working directories/logs, keyrings, rejected inputs and build-only
+Fortran tools are excluded. Only curated public source payloads are offered.
+Licensing inspection retains GPL/exception texts, selected Apache/FTL alternatives,
+permissive notices and MPL data source access. FFmpeg's verified recipe enables
+GPL/version3 and contains no enable-nonfree. Source-package URLs alone are not
+used as a substitute for the actual provided payloads and patches.
+
+### Final artifact validation
+
+- Full rebuilt-native suite: 674 passed, one HDR-window skip, zero failures/errors.
+  Every old application/native JAR entry is byte-identical in the final package;
+  only the verified notice resources were added. Do not rerun this unchanged suite.
+- Fifteen packaging regressions pass. Delivered portable/Arch archives reject
+  caches and pass executable modes, ProcessBuilder, JNI/core/SDL and root/bin/PATH/
+  symlink checks. Arch application JAR matches portable; metadata privacy passes.
+- Portable scan: 331 files and 26,251 nested JAR entries, no local home paths,
+  caches, private configuration/log files or high-confidence credential pattern.
+  New committed-file pattern scan covered 155 changed paths. These are bounded
+  checks plus public-input provenance, not a universal secret-detection claim.
+- Final SteamOS export/import is exactly
+  `2edc92c969ec6881e969d5569334f92e446ced4c18192bd0ee32acd97b1314e0`.
+  All 132 native hashes, 916 Rust and 143 JVM/Skia notice collections match.
+  Complete delivered-file/nested-JAR path/cache checks pass. Pristine checkout has
+  no test tooling or fixture directories; broad host-OS access remains absent.
+- Independent Valve WSI/Vulkan loader ABI passes. 800p HEVC hardware/software
+  controls each deliver 120/120 with no drops/errors and matching image checksum.
+- Strict imported 1080p60 GPU fixture: 240 delivered/drawn, zero CPU maps/transfers,
+  available-to-draw p95 0.94 ms, process CPU 27%, decode 0.61 ms/hand-off 0.63 ms.
+  Existing thresholds are unchanged. This is not physical streaming acceptance.
+
+### Publication and remaining acceptance
+
+Push only `linux-native` and the new `preview-39` tag to the official Linux remote;
+never push Android or main. Remote main remains `9f26ae9805e2eff710a0f83fb9f668f11a17822e`;
+linux-native `24f13c83f102e5989be1a5f4f4e01b29d8658cd0` is an ancestor. Account
+has push/maintain permission. No tag collision was found. Final recheck/seal and
+uploaded digest verification remain mandatory. Runtime source is `865f497a0`;
+subsequent release-evidence commits change documentation only. The recursive
+source asset must match the exact tagged release snapshot, including gitlinks.
+
+Physical HD630 discrepancy/recovery, matched Moonlight/Preview 34/35/39 tests,
+overlay on/off, Steam Deck LCD/OLED/AMD, controller modes, suspend/resume and HDR
+remain pending and block 1.7 acceptance. Recovery is **No deliberate change / unsure**.
+Issue #10/#16 gaps and new upstream Auto surround remain documented/deferred;
+no 1:1 physical parity, unsupported offload or AI integration is claimed.
 
 ## Previous resumed compliance checkpoint (superseded where noted)
 
