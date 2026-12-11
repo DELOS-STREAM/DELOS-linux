@@ -28,6 +28,12 @@ zero failures/errors, 7m 20s with required-GPU validation enabled. Measured HEVC
 the new local candidate; 36/37 remain intermediate preserved builds. Both portable/Arch extracted runtime, JNI/core/SDL, ProcessBuilder and
 launcher/symlink checks pass. Final source/checksum evidence belongs in PORTING.md.
 
+Implementation/source revision: `56c3ab28c793a6edef10ecbc610b2befc2781dc4`.
+Preview 38 portable, Arch and exact recursive source archives have verified
+relative-name SHA256 sidecars. Source verification checked all 3,750 blobs and
+modes. Package/source paths are in PORTING.md. The assigned worktree is committed
+locally; no push, tag or publication. Prior Preview 35 handover below is historical.
+
 Next physical action, when the maintainer is ready: matched Preview 34/35/new
 candidate/Moonlight runs with overlay enabled and disabled, actual active routes,
 raw counts, pacing and remote desktop state recorded. Keep the 1.7.0 acceptance

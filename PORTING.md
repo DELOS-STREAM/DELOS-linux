@@ -55,6 +55,15 @@ No installation. Artifact paths:
 - `linux-desktop/build/distributions/delos-linux-1.6.3-preview-38-x86_64.tar.gz`
 - `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-38-x86_64.pkg.tar.zst`
 
+Implementation/source commit: `56c3ab28c793a6edef10ecbc610b2befc2781dc4`.
+Exact recursive source archive:
+`linux-desktop/build/distributions/delos-linux-1.6.3-preview-38-source.tar.gz`.
+Independent source verification checked all 3,750 committed blobs and executable
+modes, including recursive gitlinks. Portable, Arch and source relative-name
+SHA256 sidecars pass. Documentation link/anchor check: ten files, no broken
+links/anchors or structure warnings. All work committed locally; nothing pushed
+or published. Physical acceptance and delayed-output correlation remain pending.
+
 New diagnostics preserve combined decode timing while splitting queue/preparation
 and codec work. Active decoder label, raw route logging, output/delivery counts
 and coalesced decoder status updates have regression coverage. Existing pixel
