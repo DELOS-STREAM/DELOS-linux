@@ -64,6 +64,46 @@ retained. Recovery remains **No deliberate change / unsure**. No live stream,
 installation, system/service change, push, merge, tag or publication. Physical
 acceptance stays pending; no tester is contacted without instruction.
 
+### Final Preview 39 artifact verification
+
+Application/packaging source commit:
+`922bcf590e64d1874f468891a79535b0a95c252a`. The exact recursive source archive
+independently matches all 3,767 committed blobs and executable modes, including
+gitlinks. Portable, Arch, SteamOS Flatpak and source relative-name SHA256 sidecars
+pass. Preserved Preview 34/35 portable/Arch and available source sidecars still
+pass; Preview 38 packages/source also reverify. No previous artifact was replaced.
+
+Final SteamOS export/import OSTree commit:
+`53447829494c78e499b27176e5a62158568fe2345a992895b406e73e469a7078`.
+Imported the bundle into a new local repository, checked out a separate copy and
+compared the exact commit, internal WSI path, narrow permissions and all 132
+recorded native dependency hashes/provenance rows. No Qt library is bundled.
+The temporary WSI ABI test binary is absent from exported contents. No app was
+installed. The verifier initially needed explicit initialization of its empty
+OSTree repository; this was a harness correction, not a bundle rewrite.
+
+Imported-artifact codec checks: 120 synthetic HEVC 1280×800 frames decoded and
+delivered with VAAPI, and separately with explicit software decode; zero drops
+or errors, all frame identities retained, identical content checksum. This is
+unpaced codec functionality, not an 800p60/90 physical streaming pass.
+
+Imported-artifact strict GPU test: JNI loaded explicitly from the imported JAR,
+no skipped assumptions, independent warmup/measured 240-frame HEVC runs,
+unchanged delivery/draw/p95 limits. Final measured 1920×1080/60 run:
+240 decoded/delivered/drawn, all GPU; no CPU mappings/transfers; combined decode
+0.60 ms, hand-off 0.62 ms, available-to-draw p95 2.39 ms, process CPU 25%.
+The initial extra harness lacked the packaged launcher's native library setup;
+corrected it and used the exact launcher environment. Real FFmpeg fixture
+encoder/test-class additions exist only in the disposable verification checkout,
+not the exported app, and do not replace decoder/graphics dependencies. This is
+Intel/Freedesktop 26.08 component rendering, not physical SteamOS/AMD/OLED output,
+streaming latency or an explanation of spontaneous recovery.
+
+Final paths and physical instructions are consolidated in HANDOVER.md and
+linux-desktop/package/linux/STEAMOS_TESTING.md. Physical performance discrepancy,
+remaining shared-contract parity, polling accounting and public dependency
+source/build-recipe review remain open. No push, publication or release.
+
 ## Preview 35 performance investigation — 2026-12-11
 
 Current acceptance blocker and measurement definitions are owned by

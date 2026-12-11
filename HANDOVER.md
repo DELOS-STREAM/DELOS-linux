@@ -48,7 +48,7 @@ still blocks 1.7.0 acceptance. No live Sunshine or PlayStation stream was starte
 | Android Pearl reference | 16 arithmetic/shader tests passed with source-extracted asset-path constants; no Android GLES compile/run |
 | Tracked binary manifest | 776 binaries match saved hashes |
 | Extracted portable and Arch | Java/ProcessBuilder, JNI/core/SDL and launcher/PATH/symlink checks pass |
-| Flatpak preflight | ProcessBuilder, bundled engine/SDL and independent WSI loader ABI pass; final export/source verification follows |
+| Final SteamOS bundle | Export/import commit matches; WSI ABI, engine/SDL, 800p HEVC VAAPI/software and strict 1080p60 GPU rendering pass on Intel/Freedesktop 26.08 |
 
 Existing draw/FPS/p95 thresholds and build memory/job caps are unchanged. These
 are automated component/container checks, not physical streaming acceptance.
@@ -60,12 +60,17 @@ Dated commands/results and source/archive evidence belong in [PORTING.md](PORTIN
 | --- | --- |
 | CachyOS portable | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-x86_64.tar.gz` |
 | CachyOS Arch | `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst` |
-| SteamOS test bundle (final export pending at this source checkpoint) | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak` |
-| Exact recursive source (final archive pending at this source checkpoint) | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-source.tar.gz` |
+| SteamOS test bundle | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak` |
+| Exact recursive source | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-source.tar.gz` |
 
 Use matching relative-name `.sha256` sidecars. Never overwrite rollback packages.
 Implementation commits: `1081effec` (Android sync), `1241088e6` (Linux fixes).
-Packaging/source revision and final verification are recorded after export.
+Application/packaging source: `922bcf590e64d1874f468891a79535b0a95c252a`.
+All four Preview 39 sidecars verify. Source verification matched all 3,767
+committed recursive blobs/modes. The final Flatpak imported to its exact exported
+OSTree commit; all 132 native dependency hashes match. Preview 34/35 portable/Arch
+and available source sidecars reverified. Final documentation follows that source
+checkpoint; no code/package rebuild or older-asset overwrite was needed.
 
 ## Remaining release blockers and acceptance
 

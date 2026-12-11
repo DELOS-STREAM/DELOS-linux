@@ -17,6 +17,14 @@ linux-desktop/package/flatpak -p 'test_*.py'`. Container media/graphics checks a
 separate evidence from SteamOS hardware. The physical matrix and installation
 are in [the Deck tester guide](linux-desktop/package/linux/STEAMOS_TESTING.md).
 
+The final Flatpak is additionally imported into an independent checkout before
+its synthetic codec/GPU checks. Explicitly load JNI from the imported JAR, apply
+the packaged launcher's library environment, and reject skipped assumptions.
+Fixture generators/test classes may be added only to that disposable checkout;
+never alter the exported bundle or replace its decoder/graphics dependencies.
+The current run passes both VAAPI/software 800p decode and the existing strict
+1080p60 GPU regression on Intel. This does not validate SteamOS or AMD/OLED.
+
 ## Performance discrepancy regression — 2026-12-11
 
 `NativeStreamLinuxTest.hevc1080p60GpuDeliveryDoesNotSilentlyFallBack` is opt-in via

@@ -1,6 +1,6 @@
 # Current Linux project state
 
-## 2026-12-11 — Preview 39 readiness checkpoint
+## 2026-12-11 — local Preview 39 built and verified
 
 Local Preview 39 completes the current automated fixes and portable/Arch checks:
 674 passed, one HDR-window skip, zero failures/errors. Android app/shared shell
@@ -8,8 +8,10 @@ match 3f6a6b03d. Delayed frame provenance, top-center SDR/input/HDR geometry,
 metered bitrate and clipboard privacy are corrected. Actual Compose pixels,
 fresh-load settings and required-GPU HEVC have regression coverage.
 
-SteamOS Flatpak preflight passes native/ProcessBuilder and independent Valve WSI
-loader-ABI checks; final export/source evidence follows in HANDOVER/PORTING.
+The final SteamOS Flatpak passes exact export/import, native/ProcessBuilder,
+independent Valve WSI loader ABI, VAAPI/software HEVC and strict GPU checks on
+Intel/Freedesktop 26.08. Four archives and their sidecars verify; the exact source
+archive matches 3,767 committed recursive blobs/modes. Evidence: HANDOVER/PORTING.
 The [consolidated handover](HANDOVER.md) owns package paths, remaining parity gaps,
 physical acceptance and next actions. [SteamOS notes](docs/LINUX_STEAMOS.md) separate
 Deck-specific limits; no AMD/OLED hardware pass is claimed. Earlier checkpoint

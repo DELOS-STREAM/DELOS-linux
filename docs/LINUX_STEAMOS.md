@@ -56,6 +56,27 @@ input checksums, plus preservation of existing bundles/sidecars. Preview 39 pref
 records 132 native dependencies. Final bundle/container results belong in PORTING.md.
 These are CachyOS-hosted container checks, not a Steam Deck hardware pass.
 
+Final Preview 39 export was independently imported into a separate local
+repository/checkout. The OSTree commit matches exactly, the metadata has the
+internal WSI path and narrow socket permission without host-OS access, and all
+132 dependency hashes/provenance rows match. The build-only ABI probe is absent
+from the exported app. The imported artifact decodes/delivers 120 synthetic
+1280×800 HEVC frames with VAAPI and software controls, with identical content
+checksums, no drops and no decoder errors.
+
+A separate one-method JUnit harness explicitly loads JNI from the imported JAR
+and runs the existing required-GPU 1080p60 regression, with unchanged delivery,
+draw and p95 limits. It passes: 240 measured GPU deliveries/draws and no CPU
+mappings/transfers. The host's existing FFmpeg encoder and test classes were
+added only to this disposable verification checkout for fixture generation; they
+are not app dependencies or exported contents. The initial harness omitted the
+packaged launcher's library environment; the corrected harness uses that exact
+setup and rejects skipped assumptions. This is Intel/container evidence, not
+SteamOS, AMD, gamescope presentation or OLED HDR physical acceptance.
+
+Application/packaging source is 922bcf590; exact artifact/commit and source
+verification are recorded in PORTING.md. All four archive sidecars pass.
+
 ### Not verified
 
 SteamOS installation, Desktop/Gaming Mode focus, built-in controller/Steam Input,
