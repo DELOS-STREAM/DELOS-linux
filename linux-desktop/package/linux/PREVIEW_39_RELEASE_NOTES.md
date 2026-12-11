@@ -1,7 +1,8 @@
 # DELOS Linux Preview 39 — experimental testing release
 
-Draft release notes. **Not published:** privacy/source audit gates remain open.
-This is a development preview, not 1.7.0 final or a stable-release recommendation.
+This is an experimental development preview. Physical performance, intermittent
+slowdown/recovery, Steam Deck LCD/OLED and HDR acceptance remain outstanding.
+It is not 1.7.0 final or a stable-release recommendation.
 
 ## Fixes
 
@@ -20,6 +21,18 @@ This is a development preview, not 1.7.0 final or a stable-release recommendatio
   and Codex's exception-redaction follow-up. KDE's sensitive hint is advisory.
 - Synchronize Android sources to `3f6a6b03d`; no AI model training or new inference
   runtime is included. Linux Pearl output remains disabled pending integration.
+
+## Source and distribution remediation
+
+- Remove first-party local compiler paths through file-prefix mapping.
+- Retain versioned JVM/Skia, static Rust and native dependency notices.
+- Provide exact recursive DELOS/worker sources, authenticated distribution
+  recipes/payloads, 916 checksum-pinned Rust crates, exact OpenJDK sources and
+  the compiled public-suffix dataset.
+- Replace two incompletely documented distribution libraries with reviewed,
+  same-version Zstd/OpenMP source builds. All four Zstd upstream tests pass;
+  versioned exports and C/Fortran OpenMP checks pass. The unresolved original
+  recipe/patch is superseded, not represented as verified.
 
 ## Automated validation
 
@@ -59,6 +72,6 @@ physical parity acceptance. Coordinate Michal's future model/runtime requirement
 before choosing an AI inference runtime.
 
 Preserve Preview 34/35 and other rollback packages. No stable promotion, 1.7.0
-final release or physical acceptance is implied. Existing Preview 39 artifacts
-remain held for privacy and corresponding-source clearance; see the
-[publication audit](../../../docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+final release or physical acceptance is implied. The release assets are the rebuilt candidates with their matching source
+offering and relative-name SHA256 sidecars. Preserve earlier local builds.
+See the repository publication audit for the detailed provenance and limits.

@@ -1,9 +1,9 @@
 # Steam Deck tester guide
 
-Preview 39 is a local development candidate. It has not been physically accepted
-on Steam Deck. Obtain the package and matching SHA256 sidecar from Lee after he
-approves sharing them. Nothing is published automatically. Keep Preview 34/35
-and their sidecars; never replace a working installation or delete its data.
+Preview 39 is an experimental testing pre-release. It has not been physically
+accepted on Steam Deck. Obtain the bundle and matching SHA256 sidecar from the
+official DELOS-STREAM/DELOS-linux Preview 39 GitHub release when available. Keep
+Preview 34/35 and their sidecars; preserve working installations and their data.
 
 ## Install in Desktop Mode
 
