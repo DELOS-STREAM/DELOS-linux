@@ -23,6 +23,8 @@ public:
     void cleanup();
     void submit(const unsigned char* packet, int length);
     std::string backendName() const;
+    /** The stream's channels as it plays them (before a fold to stereo for a stereo output); 0 while nothing plays. */
+    int streamChannels() const;
     /**
      * PCM playback without the Opus decoder (a PlayStation stream decodes its own audio; a DualSense's voice coils): 16-bit
      * [channels] at [sampleRate] on the default sink, or on the sink whose name or description contains [sinkMatch] and that has

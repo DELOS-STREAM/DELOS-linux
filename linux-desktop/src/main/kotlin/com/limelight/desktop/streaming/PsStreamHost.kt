@@ -113,6 +113,9 @@ internal class PsAudioOutput : AudioRenderer {
     @Volatile private var output: NativePsMedia.PcmOutput? = null
     private var channels = 2
 
+    /** The console sound's channels while the output is open, 0 otherwise (the statistics overlay's Audio reading). */
+    val playingChannels: Int get() = if (output != null) channels else 0
+
     override fun setup(audioConfiguration: MoonBridge.AudioConfiguration, sampleRate: Int, samplesPerFrame: Int): Int {
         channels = audioConfiguration.channelCount
         output = NativePsMedia.openPcm(sampleRate, channels)

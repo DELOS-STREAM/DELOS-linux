@@ -17,6 +17,10 @@ internal object SystemVolume {
     @Volatile private var handle = 0L
     private var thread: Thread? = null
 
+    /** The default sink's channel count, 0 while none is known: what Auto surround asks the PC for (SurroundAuto). */
+    @Volatile var outputChannels = 0
+        private set
+
     /** The volume keys' way to the sink, attached while a sink is known. */
     private val control = VolumeController.Control { percent -> handle.takeIf { it != 0L }?.let { setVolume(it, percent) } }
 
@@ -41,6 +45,7 @@ internal object SystemVolume {
     fun stop() {
         val closing = handle.takeIf { it != 0L } ?: return
         handle = 0L
+        outputChannels = 0
         VolumeController.get().attach(null)
         close(closing)
         val follower = thread
@@ -60,6 +65,7 @@ internal object SystemVolume {
             if (sequence < 0) return
             if (sequence == seen) continue
             seen = sequence
+            outputChannels = if (reading[READY] != 0) reading[CHANNELS] else 0
             val output = output(reading)
             if ((output != null) != ready) {
                 ready = output != null
@@ -116,13 +122,14 @@ internal object SystemVolume {
     private const val STOP_MS = 2_000L
 
     // The native reading (system_volume.cpp)
-    private const val FIELDS = 6
+    private const val FIELDS = 7
     private const val READY = 0
     private const val PERCENT = 1
     private const val MUTED = 2
     private const val BUS = 3
     private const val PORT_TYPE = 4
     private const val PORT_NAMED = 5
+    private const val CHANNELS = 6
     internal const val BUS_BLUETOOTH = 1
     internal const val BUS_USB = 2
 

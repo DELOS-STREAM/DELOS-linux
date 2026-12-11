@@ -200,6 +200,9 @@ class NativeMoonlightConnection(
         AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt(), it.getOrElse(8) { 0L })
     }
 
+    /** The stream's channels while its sound plays, 0 otherwise (the statistics overlay's Audio reading). */
+    fun audioChannels(): Int = nativeAudioChannels()
+
     /** Releases every key and mouse button still held by the native stream input bridge. */
     fun releaseForwardedInput() = nativeReleaseForwardedInput()
 
@@ -252,6 +255,7 @@ class NativeMoonlightConnection(
     private external fun nativeSendMouseHScroll(amount: Int)
     private external fun nativeVideoStats(): LongArray?
     private external fun nativeAudioStats(): LongArray?
+    private external fun nativeAudioChannels(): Int
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001
