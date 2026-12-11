@@ -2208,3 +2208,14 @@ Android-owned source identical. Final checks: 12 changed documents have no broke
 structure warnings; verify-binaries.sh confirms all 776 tracked binaries match
 the manifest. Exact app/ and shell-desktop/ staged comparison to origin/main
 fe59c4a18 is empty.
+
+
+Implementation committed locally as c3cf641c72448997f45beda3512b6855985ba9c2
+on bugfix/10-settings-parity. The worktree was clean after that commit and the
+original checkout's dirty-path inventory was rechecked unchanged. No push or tag.
+`package-source.py .../delos-linux-1.6.3-preview-35-source.tar.gz --revision c3cf641c7`
+created the corresponding recursive sources with a relative-name sidecar.
+Independent archive verification passed all 3,747 committed blobs and modes,
+including recursive gitlinks, with no missing, duplicate or unexpected files.
+Its SHA256 sidecar verifies. This subsequent documentation-only evidence update
+does not change the tested code or any existing archive.

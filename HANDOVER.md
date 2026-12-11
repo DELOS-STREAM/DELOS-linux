@@ -2,7 +2,8 @@
 
 ## 2026-12-11 — local Preview 35, 1.7 acceptance still pending
 
-Continue `bugfix/10-settings-parity`. The starting worktree was clean at a7ca6ee3f;
+Continue `bugfix/10-settings-parity`; implementation commit c3cf641c7.
+The starting worktree was clean at a7ca6ee3f;
 4567858b8 / 0bad90a4b are present. Fetched linux/main remains 9f26ae980, four
 commits behind that starting point. This is the shared shell/in-process engine.
 The original linux-native dirty-path inventory is unchanged. Preview 34 and
@@ -27,6 +28,8 @@ no worker rebuild, threshold weakening, installation or system changes.
 Local packages:
 - `linux-desktop/build/distributions/delos-linux-1.6.3-preview-35-x86_64.tar.gz`
 - `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-35-x86_64.pkg.tar.zst`
+- `linux-desktop/build/distributions/delos-linux-1.6.3-preview-35-source.tar.gz`
+  (exact c3cf641c7 plus recursive gitlinks; 3,747 blob/mode checks pass).
 
 No branch push, merge, tag or publication. Work stays on the assigned bugfix
 branch; the standing remote-write restriction permits only linux-native, while
