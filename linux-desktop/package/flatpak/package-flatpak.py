@@ -98,7 +98,28 @@ def verify_revision(revision, repository=None):
     return revision
 
 
-def prepare(archive, work, revision):
+def copy_verified_notices(source, destination):
+    source = source.resolve(strict=True)
+    if any(p.is_symlink() for p in source.rglob('*')):
+        raise ValueError('Dependency notice symlinks are not permitted')
+    manifest = json.loads((source / 'manifest.json').read_text())
+    declared = manifest['files']
+    if destination.exists():
+        raise ValueError('Preserve existing dependency notices')
+    for name, digest in declared.items():
+        relative = Path(name)
+        if relative.is_absolute() or not relative.parts or '..' in relative.parts:
+            raise ValueError('Unsafe dependency notice path')
+        path = source / relative
+        if path.is_symlink() or not path.resolve(strict=True).is_relative_to(source) or sha256(path) != digest:
+            raise ValueError('Dependency notice integrity mismatch')
+    actual = {str(p.relative_to(source)) for p in source.rglob('*') if p.is_file()}
+    if actual != set(declared) | {'manifest.json'}:
+        raise ValueError('Dependency notice inventory mismatch')
+    shutil.copytree(source, destination, symlinks=False)
+
+
+def prepare(archive, work, revision, dependency_notices=None):
     app_version, preview = verify_archive(archive)
     verify_revision(revision)
     work.mkdir(parents=True, exist_ok=False)
@@ -159,6 +180,8 @@ def prepare(archive, work, revision):
                     runtime=RUNTIME, runtimeCommit=subprocess.check_output(['flatpak', 'info', '--show-commit', RUNTIME], text=True).strip(),
                     excluded='libc and graphics/driver ABI supplied by runtime extensions', libraries=manifest)
     (license_root / 'native-dependencies.json').write_text(json.dumps(metadata, indent=2) + '\n')
+    if dependency_notices is not None:
+        copy_verified_notices(dependency_notices, license_root / 'rust-components')
     (license_root / 'README.txt').write_text('Native dependencies copied from the recorded installed Arch/CachyOS packages.\n'
         'This local test bundle is not a Flathub release. Review dependency build recipes and corresponding sources before public distribution.\n'
         'The application and recursive native engine sources are in the matching DELOS source archive.\n')
@@ -218,11 +241,12 @@ def main():
     parser.add_argument('--work-dir', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--revision', required=True)
+    parser.add_argument('--dependency-notices', type=Path)
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists() or Path(str(output) + '.sha256').exists():
         parser.error('Preserve existing bundles: use a new preview name')
-    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision)
+    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision, args.dependency_notices)
     repo = args.work_dir.resolve() / 'repository'
     run('flatpak', 'build-export', repo, args.work_dir.resolve(), 'preview-' + preview)
     temporary = output.with_name(output.name + '.partial')

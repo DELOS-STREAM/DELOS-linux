@@ -1,5 +1,21 @@
 # SteamOS packaging and acceptance
 
+## Preview 39 source-compliance remediation
+
+Same-preview rebuilds preserve the original sealed packages. Native compiler
+prefix mapping removes the maintainer checkout paths; source provenance is
+validated before Flatpak preparation. The optional `--dependency-notices` input
+copies a fully inventoried, checksum-verified notice tree and rejects corruption,
+path traversal, symlinks and pre-existing outputs.
+
+`package/flatpak/generate-rust-notices.py` retains upstream notices/Cargo metadata
+from checksum-pinned crate archives. It includes the entire verified archive
+when separate notice files are absent, and preserves a conservative lockfile
+superset rather than asserting that every target/test crate is linked. This
+closes the discovered attribution omission without declaring the overall native
+source/license audit complete. Current blockers and immutable candidate paths
+are owned by [the publication audit](LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+
 ## Purpose
 
 Provide a local x86_64 Steam Deck test package without changing SteamOS's

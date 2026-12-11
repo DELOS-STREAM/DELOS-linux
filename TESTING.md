@@ -2,6 +2,13 @@
 
 ## Preview 39 reproducible publication rebuild
 
+The Flatpak packager has thirteen Python checks covering source-commit existence,
+notice hashes/inventory, directory symlink/traversal rejection, immutable outputs,
+crate copyright retention and full-source fallback. Run the existing discovery
+command in the SteamOS section. This validates packaging behavior, not a legal
+clearance or physical streaming acceptance.
+
+
 Run `python3 -m unittest discover -s linux-desktop/package/linux -p
 'test_reproducible_paths.py'`. The real CMake policy compiles a fixture in two
 source roots; relative `__FILE__`, absence of either root and identical executable

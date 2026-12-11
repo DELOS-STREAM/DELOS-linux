@@ -15,6 +15,47 @@ spec.loader.exec_module(module)
 
 
 class FlatpakPackageTest(unittest.TestCase):
+    def test_dependency_notices_are_copied_only_after_full_integrity_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'notices'
+            source.mkdir()
+            (source / 'LICENSE').write_text('copyright fixture')
+            digest = hashlib.sha256((source / 'LICENSE').read_bytes()).hexdigest()
+            (source / 'manifest.json').write_text(module.json.dumps({'files': {'LICENSE': digest}}))
+            module.copy_verified_notices(source, root / 'copied')
+            self.assertEqual('copyright fixture', (root / 'copied/LICENSE').read_text())
+            with self.assertRaisesRegex(ValueError, 'Preserve existing'):
+                module.copy_verified_notices(source, root / 'copied')
+            (source / 'LICENSE').write_text('corrupted')
+            with self.assertRaisesRegex(ValueError, 'integrity mismatch'):
+                module.copy_verified_notices(source, root / 'rejected')
+            self.assertFalse((root / 'rejected').exists())
+
+    def test_dependency_notice_directory_symlinks_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'notices'
+            source.mkdir()
+            (source / 'manifest.json').write_text(module.json.dumps({'files': {}}))
+            outside = root / 'outside'
+            outside.mkdir()
+            (outside / 'private-fixture').write_text('must not be copied')
+            (source / 'escape').symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlinks'):
+                module.copy_verified_notices(source, root / 'rejected')
+            self.assertFalse((root / 'rejected').exists())
+
+    def test_dependency_notice_paths_cannot_escape_the_verified_tree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'notices'
+            source.mkdir()
+            (source / 'manifest.json').write_text(module.json.dumps({'files': {'../outside': 'a' * 64}}))
+            with self.assertRaisesRegex(ValueError, 'Unsafe dependency notice path'):
+                module.copy_verified_notices(source, root / 'rejected')
+            self.assertFalse((root / 'rejected').exists())
+
     def test_source_revision_must_be_an_existing_exact_commit(self):
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run(['git', 'init', '--quiet', directory], check=True)

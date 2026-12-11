@@ -1,5 +1,16 @@
 # DELOS native Linux port
 
+## Preview 39 static Rust attribution — 2026-12-11
+
+Four integrity-verified native-source lockfiles identify 916 distinct crate
+archives; all 916 match their lockfile SHA256. The copied distribution license
+directories omit this static dependency detail. Added source-driven notice
+retention, including full verified source when separate notice files are absent,
+and a hash/inventory gate before inclusion in Flatpak. Thirteen packager/generator
+regressions pass, including source corruption and traversal/symlink rejection.
+Original verified packages remain unchanged; overall source/license gates remain
+independent of this packaging fix. No publication or broader binary-license pass.
+
 ## Preview 39 Flatpak provenance guard — 2026-12-11
 
 A local remediated Flatpak attempt received an incorrectly transcribed full
