@@ -1,5 +1,26 @@
 # Preview 39 publication audit
 
+## Published and verified — 2026-12-11
+
+[Preview 39 experimental pre-release](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39)
+is published, draft=false/prerelease=true, with latest disabled. The annotated tag
+dereferences to `e292287e6ed4e2c210deb8acefa0640faa865555`, the exact recursively
+verified source snapshot (3,919 blobs/modes). All 20 uploaded asset names, sizes,
+states and GitHub SHA256 digests match the sealed local bytes: see the complete
+[published asset evidence](LINUX_PREVIEW_39_PUBLISHED_ASSETS.json). Total uploaded
+bytes: 1,528,862,179. Main remains unchanged and releases/latest still returns
+404, preserving the absence of a stable release. Only linux-native/new preview
+tag were pushed. Subsequent evidence commits are documentation only and do not
+move the immutable tag or change any asset.
+
+Publication blockers are resolved for these rebuilt assets. Physical performance,
+recovery, Deck LCD/OLED/AMD/controller/suspend and HDR acceptance remain pending.
+No 1.7 final or physical parity acceptance is claimed. Development stops for
+maintainer testing; source/package paths and instructions are in HANDOVER.md.
+
+The following final-candidate/preflight sections are dated preparation evidence;
+their next-step language is superseded by this verified publication record.
+
 ## Final rebuilt candidate — automated gates passed
 
 Final assets are in `linux-desktop/build/distributions/preview39-rebuild4`.

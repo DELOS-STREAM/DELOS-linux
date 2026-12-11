@@ -2475,3 +2475,15 @@ sources verify 350 files and Rust archives all 916 locked crates. Source/license
 and privacy gates are remediated; exact release source/seal and authorized remote
 publication verification follow. No remote write at this checkpoint. See current
 [audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) and [handover](HANDOVER.md).
+
+## 2026-12-11 — Preview 39 pre-release published and verified
+
+Published experimental [Preview 39](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39),
+latest=false, prerelease=true, draft=false. New immutable annotated tag points to
+e292287e6ed4e2c210deb8acefa0640faa865555; linux-native was fast-forwarded, main
+unchanged, latest-stable endpoint remains 404. All 20 uploaded assets (1,528,862,179
+bytes) match sealed local SHA256, names/sizes/uploaded states. Evidence:
+[asset verification](docs/LINUX_PREVIEW_39_PUBLISHED_ASSETS.json). Original/held
+packages and rollback artifacts remain preserved. Source/privacy publication gates
+resolved; physical performance/recovery, Deck and HDR still pending. No 1.7 final,
+worker rebuild, system changes or independent AI work. Stop for maintainer tests.

@@ -1,9 +1,12 @@
 # Current Linux project state
 
-Current publication state is owned by [the resumed audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
-Final rebuild4 passes privacy, corresponding-source integration and changed-artifact
-validation. Exact recursive source/seal and authorized publication verification are
-next. Physical acceptance remains pending. Historical checkpoints below are superseded.
+Preview 39 is published as an experimental pre-release with latest disabled:
+https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
+All 20 uploaded assets match sealed local SHA256 digests. Source/privacy gates
+are resolved for rebuild4; physical performance/recovery, Deck and HDR acceptance
+remain pending. Development stops for maintainer testing. Current evidence:
+[publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) and [handover](HANDOVER.md).
+Historical checkpoints below are superseded by the verified publication record.
 
 ## 2026-12-11 — Preview 39 publication preflight held
 

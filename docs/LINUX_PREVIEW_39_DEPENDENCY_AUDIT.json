@@ -1,5 +1,5 @@
 {
-  "status": "final rebuild4 source/license/privacy and changed-artifact gates passed; exact release source/seal and publication verification next",
+  "status": "Preview 39 published; all 20 uploaded SHA256 digests verified; physical acceptance pending",
   "packages": [
     {
       "package": "aom",
@@ -5023,5 +5023,12 @@
     "cpuTransfers": 0,
     "availableToDrawP95Ms": 0.94,
     "physicalAcceptance": "pending"
+  },
+  "publication": {
+    "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39",
+    "releaseCommit": "e292287e6ed4e2c210deb8acefa0640faa865555",
+    "publishedAt": "2026-12-11T20:57:05Z",
+    "verifiedAssets": 20,
+    "evidence": "LINUX_PREVIEW_39_PUBLISHED_ASSETS.json"
   }
 }

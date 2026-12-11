@@ -1,5 +1,38 @@
 # Linux session handover
 
+## Preview 39 published — maintainer physical acceptance next
+
+Download: https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
+
+Experimental pre-release, latest disabled. Tag/source commit:
+`e292287e6ed4e2c210deb8acefa0640faa865555`. All 20 uploaded assets match their
+sealed local SHA256 digests, names and sizes;
+[full verification](docs/LINUX_PREVIEW_39_PUBLISHED_ASSETS.json). Main and stable
+status are unchanged. No tag/asset replacement or 1.7 final publication.
+
+Local release assets: `linux-desktop/build/distributions/preview39-rebuild4`,
+with Arch package in `arch/`. Portable, Arch, SteamOS bundle, recursive DELOS/worker
+sources, native/GCC/Rust/OpenJDK sources, guide and checksum files are uploaded.
+All original/held Preview 39 and rollback packages remain preserved. The other
+checkout and unrelated projects/services are untouched. Publication privacy and
+corresponding-source blockers are resolved; see the audit for exact evidence.
+
+Automated results remain 674 passed/one HDR-window skip/zero failures. Final strict
+GPU validation delivers/draws 240/240 with no CPU maps/transfers, p95 0.94 ms.
+Fifteen packaging regressions, all four Zstd upstream tests, C/Fortran OpenMP,
+portable/Arch runtime/privacy and imported SteamOS/Valve WSI checks pass.
+
+Stop development for physical acceptance. Use the attached Steam Deck guide for
+Desktop/Gaming Mode, built-in controls, AMD decode, 800p60/90 as supported, OLED
+HDR and suspend/resume/reconnect/statistics. On HD630 compare Preview 34/35/39 and
+Moonlight with matched settings and overlay on/off. Recovery remains **No
+deliberate change / unsure**. Physical slowdown/recovery, Deck and HDR remain
+release blockers; current Intel monitor cannot test HDR. Existing #10/#16 parity
+gaps/new Auto surround and Michal model/runtime coordination are still pending.
+
+The sections below preserve preparation evidence; publication next steps in them
+are superseded by this current record.
+
 ## Preview 39 — final publication preparation
 
 Final validated candidates: `linux-desktop/build/distributions/preview39-rebuild4`.
