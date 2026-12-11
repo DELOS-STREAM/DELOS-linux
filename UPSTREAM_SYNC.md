@@ -1,5 +1,14 @@
 # Android upstream synchronization
 
+## 2026-12-11 — final source-compliance fetch
+
+Fetched `f1ba78a8f45ee5425fb66c80ae0dbe2100b0f5e3`. Reviewed its Auto surround,
+audio reading, Android renderer/device/spatializer and shared settings changes.
+This is a functional audio feature, not a source/privacy remediation. Defer it
+to the next functional preview with output-device negotiation and GUI tests;
+Preview 39 retains reviewed app/shared `3f6a6b03d`. No blind merge or worker rebuild.
+
+
 ## 2026-12-11 — Preview 39 reproducible rebuild review
 
 Fetched Android main `0f4923fc7e7734ea27fcf916593fbb49f6d54a7f` and Linux refs.

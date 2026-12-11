@@ -15,6 +15,42 @@ spec.loader.exec_module(module)
 
 
 class FlatpakPackageTest(unittest.TestCase):
+    def test_source_replacements_reject_extra_libraries_before_reading_payloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'manifest.json').write_text(module.json.dumps({'components': [{'soname': 'libc.so.6'}]}))
+            with self.assertRaisesRegex(ValueError, 'exactly the reviewed libraries'):
+                module.verified_source_replacements(root, {})
+
+    def test_source_replacement_proof_detects_corruption_escape_and_changed_baseline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / 'baseline'
+            baseline.write_bytes(b'original')
+            rows = []
+            for soname, (component, source_hash) in module.SOURCE_REPLACEMENTS.items():
+                library = root / soname
+                library.write_bytes(b'\x7fELFfixture')
+                rows.append(dict(soname=soname, component=component, sourceSha256=source_hash,
+                                 replacesSha256=module.sha256(baseline), library=soname,
+                                 sha256=module.sha256(library), sourceArchive='source', recipe='recipe',
+                                 recipeSha256='0' * 64))
+            manifest = root / 'manifest.json'
+            def check(message, libraries=None):
+                manifest.write_text(module.json.dumps({'components': rows}))
+                with self.assertRaisesRegex(ValueError, message):
+                    module.verified_source_replacements(root, libraries or {n: baseline for n in module.SOURCE_REPLACEMENTS})
+            original = dict(rows[0])
+            rows[0]['library'] = '../outside'
+            check('Unsafe source replacement path')
+            rows[0] = dict(original)
+            (root / rows[0]['library']).write_bytes(b'corrupted')
+            check('integrity mismatch')
+            rows[0] = dict(original, replacesSha256='0' * 64)
+            check('baseline library changed')
+            rows[0] = dict(original, sourceSha256='0' * 64)
+            check('Unreviewed replacement source')
+
     def test_dependency_notices_are_copied_only_after_full_integrity_validation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

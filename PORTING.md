@@ -2452,3 +2452,12 @@ Independent archive verification passed all 3,747 committed blobs and modes,
 including recursive gitlinks, with no missing, duplicate or unexpected files.
 Its SHA256 sidecar verifies. This subsequent documentation-only evidence update
 does not change the tested code or any existing archive.
+
+## 2026-12-11 — Preview 39 source replacements accepted
+
+All four Zstd upstream tests passed without repeating fullbench. Complete versioned
+exports/private-path/dependency checks and C/Fortran OpenMP runtime checks pass.
+Integrated 143 versioned JVM/Skia notice files and strict two-library replacement
+guards; fifteen packaging regressions pass. No system installation, worker rebuild
+or remote write. Final changed artifacts/source offering remain pending;
+[publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) owns current gates.

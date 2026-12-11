@@ -9,8 +9,10 @@ now authenticated; all 132 copied libraries match signed package bytes. Exact
 remaining requirements, candidate paths and limits are maintained in
 [the current publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
 Original/rebuilt candidates remain preserved. No remote writes have occurred.
-The interrupted source build is being resumed without rerunning its passed
-fullbench or changing test thresholds. Do not publish the existing candidates
+Zstd completed all four upstream tests; both source replacements now pass ABI,
+privacy and C/Fortran OpenMP functional checks. The all-format JVM/Skia supplement
+and guarded replacement packaging are integrated. Final artifact/source packaging
+and changed-artifact validation remain. Do not publish the existing candidates
 as licensing-cleared. Earlier sections below are historical checkpoints.
 
 ## Preview 39 — local development candidate, 2026-12-11

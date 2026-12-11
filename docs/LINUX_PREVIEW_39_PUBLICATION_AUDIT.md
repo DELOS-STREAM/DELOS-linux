@@ -1,6 +1,29 @@
 # Preview 39 publication audit
 
-## Resumed compliance checkpoint
+## Accepted source replacements — current
+
+Zstd upstream fullbench, fuzzer, zstreamtest and playTests all passed. The latter
+three completed in 1086.63 seconds; fullbench took 143.20 seconds in the original
+invocation. No passed test was repeated. Zstd and libgomp now pass complete
+versioned export preservation, private-path absence, SONAME/dependency checks,
+and C OpenMP reduction/tasks/locks plus a Fortran parallel-reduction check.
+The rebuilt libgomp requires only libc. No unsupported device/offload pass is claimed.
+
+The rejected OpenMP attempts omitted Fortran wrappers because standalone configure
+uses GFORTRAN, not FC alone. The accepted build uses matching privately extracted
+Fortran tools and the existing host linker plugin; no system installation occurred.
+The actual recipe is `linux-desktop/package/flatpak/build-reviewed-native.py`.
+It uses the authenticated unpatched GCC base and independently publisher-verified
+Zstd 1.6.0 source. Neither unresolved original input is relabeled verified.
+
+143 JVM/Skia notice files are integrated through the common runtime resources.
+The Flatpak packager accepts only the two reviewed source replacements, checks
+source/recipe/binary digests, baseline identity, ABI exports and dependencies.
+Fifteen packaging regressions pass. Standard SPDX texts are retained alongside
+package-specific native notices. Final artifact/source packaging and checks remain
+pending; publication is still held and no remote writes have occurred.
+
+## Previous resumed compliance checkpoint (superseded where noted)
 
 Publication remains held. The original privacy failure has been fixed in the
 rebuilt candidates; the historical findings below describe sealed original

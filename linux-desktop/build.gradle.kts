@@ -114,6 +114,7 @@ tasks.processResources {
     from("../app/src/main/res/values/strings_devices.xml") { into("delos") }
     from("../app/src/main/res/values/strings_settings_help.xml") { into("delos") }
     from("../LICENSE") { into("licenses/delos") }
+    from("package/linux/runtime-licenses") { into("licenses/linux-runtime") }
     from("../app/src/main/assets/licenses") { into("licenses/upstream") }
     from("../app/src/main/assets/avatars") { into("avatars") }
     from("../app/src/main/assets/artwork") { into("artwork") }

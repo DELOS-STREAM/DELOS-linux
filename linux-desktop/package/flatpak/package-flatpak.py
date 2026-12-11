@@ -119,7 +119,60 @@ def copy_verified_notices(source, destination):
     shutil.copytree(source, destination, symlinks=False)
 
 
-def prepare(archive, work, revision, dependency_notices=None):
+
+# Only these two reviewed source replacements are allowed. Runtime/graphics ABI
+# libraries remain supplied by Flatpak and its driver extensions.
+SOURCE_REPLACEMENTS = {
+    'libzstd.so.1': ('zstd', '2ca30d45c7a61f255e17024373f7fe75b6403b2ade6b21220c1472964d8a466a'),
+    'libgomp.so.1': ('libgomp', '5c07f5e672f9cad47015ee1d7dd36368e659dc8fadbc5e01b3fcaebc4f690d9f'),
+}
+
+
+def verified_source_replacements(directory, libraries):
+    if directory is None:
+        return {}
+    directory = directory.resolve(strict=True)
+    proof = json.loads((directory / 'manifest.json').read_text())
+    rows = proof['components']
+    if len(rows) != len(SOURCE_REPLACEMENTS) or {r['soname'] for r in rows} != set(SOURCE_REPLACEMENTS):
+        raise ValueError('Source replacements must contain exactly the reviewed libraries')
+    result = {}
+    for row in rows:
+        name = row['soname']
+        component, source_digest = SOURCE_REPLACEMENTS[name]
+        if row['component'] != component or row['sourceSha256'] != source_digest:
+            raise ValueError('Unreviewed replacement source')
+        if name not in libraries or sha256(libraries[name]) != row['replacesSha256']:
+            raise ValueError('Replacement baseline library changed')
+        paths = {}
+        for key, digest_key in [('library', 'sha256'), ('sourceArchive', 'sourceSha256'), ('recipe', 'recipeSha256')]:
+            relative = Path(row[key])
+            if relative.is_absolute() or '..' in relative.parts:
+                raise ValueError('Unsafe source replacement path')
+            path = directory / relative
+            if path.is_symlink() or not path.resolve(strict=True).is_relative_to(directory) or sha256(path) != row[digest_key]:
+                raise ValueError('Source replacement integrity mismatch')
+            paths[key] = path
+        data = paths['library'].read_bytes()
+        if not data.startswith(b'\x7fELF') or b'/home/lee/' in data:
+            raise ValueError('Replacement ELF/privacy validation failed')
+        dynamic = subprocess.check_output(['readelf', '-d', str(paths['library'])], text=True)
+        if f'[{name}]' not in dynamic or 'RPATH' in dynamic or 'RUNPATH' in dynamic:
+            raise ValueError('Replacement ELF dynamic identity mismatch')
+        # Export comparison includes symbol versions; a plain name match is insufficient.
+        def exports(path):
+            output = subprocess.check_output(['nm', '-D', '--defined-only', '--format=posix', str(path)], text=True)
+            return {line.split()[0] for line in output.splitlines() if line.split()}
+        if not exports(libraries[name]).issubset(exports(paths['library'])):
+            raise ValueError('Replacement ABI exports missing')
+        needed = re.findall(r'NEEDED.*\[([^]]+)\]', dynamic)
+        if any(n not in libraries and not RUNTIME_LIBRARY.match(n) for n in needed):
+            raise ValueError('Replacement introduces an unaccounted dependency')
+        result[name] = dict(row, path=paths['library'])
+    return result
+
+
+def prepare(archive, work, revision, dependency_notices=None, source_replacements=None):
     app_version, preview = verify_archive(archive)
     verify_revision(revision)
     work.mkdir(parents=True, exist_ok=False)
@@ -160,6 +213,7 @@ def prepare(archive, work, revision, dependency_notices=None):
     if not wsi.is_file():
         raise ValueError('SteamOS HDR test bundle requires the independently packaged Valve gamescope WSI layer')
     libraries[wsi.name] = wsi.resolve()
+    replacements = verified_source_replacements(source_replacements, libraries)
     owners = package_owners(sorted(set(libraries.values())))
     native = files / 'lib/delos-native'
     native.mkdir()
@@ -168,11 +222,18 @@ def prepare(archive, work, revision, dependency_notices=None):
     details = package_details(packages)
     for name, path in sorted(libraries.items()):
         package, version = owners[path]
-        shutil.copy2(path, native / name)
-        manifest.append(dict(soname=name, sha256=sha256(native / name), package=package, version=version, **details[package]))
+        replacement = replacements.get(name)
+        shutil.copy2(replacement['path'] if replacement else path, native / name)
+        if replacement:
+            record = {k: v for k, v in replacement.items() if k not in ('path', 'library')}
+            manifest.append(dict(record, buildOrigin='DELOS verified-source rebuild',
+                                 supersededDistributionPackage=package,
+                                 licenses=details[package]['licenses']))
+        else:
+            manifest.append(dict(soname=name, sha256=sha256(native / name), package=package, version=version, **details[package]))
     license_root = app / 'licenses/flatpak-native'
     license_root.mkdir(parents=True)
-    for package in ['common', *packages]:
+    for package in ['spdx', *packages]:
         source = Path('/usr/share/licenses') / package
         if source.is_dir():
             shutil.copytree(source, license_root / package, symlinks=False)
@@ -242,11 +303,12 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--revision', required=True)
     parser.add_argument('--dependency-notices', type=Path)
+    parser.add_argument('--source-replacements', type=Path)
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists() or Path(str(output) + '.sha256').exists():
         parser.error('Preserve existing bundles: use a new preview name')
-    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision, args.dependency_notices)
+    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision, args.dependency_notices, args.source_replacements)
     repo = args.work_dir.resolve() / 'repository'
     run('flatpak', 'build-export', repo, args.work_dir.resolve(), 'preview-' + preview)
     temporary = output.with_name(output.name + '.partial')
