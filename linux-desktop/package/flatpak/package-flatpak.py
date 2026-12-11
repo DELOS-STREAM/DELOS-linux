@@ -243,9 +243,15 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
     (license_root / 'native-dependencies.json').write_text(json.dumps(metadata, indent=2) + '\n')
     if dependency_notices is not None:
         copy_verified_notices(dependency_notices, license_root / 'rust-components')
-    (license_root / 'README.txt').write_text('Native dependencies copied from the recorded installed Arch/CachyOS packages.\n'
-        'This local test bundle is not a Flathub release. Review dependency build recipes and corresponding sources before public distribution.\n'
-        'The application and recursive native engine sources are in the matching DELOS source archive.\n')
+    (license_root / 'README.txt').write_text('Native dependency identities, license declarations and hashes are recorded in native-dependencies.json.\n'
+        'Distribution-built libraries and any reviewed DELOS source replacements are distinguished in that manifest.\n'
+        'Exact source archives, patches, recipes and source-built replacement instructions accompany Preview 39 at:\n'
+        'https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39\n'
+        'The native-source and gcc-source assets form one corresponding-source collection; rust-source contains locked static crates.\n'
+        'The openjdk17-source asset covers Java; the recursive DELOS source asset contains application/native engine sources and build controls.\n'
+        'libpsl incorporates Public Suffix List data under MPL-2.0. Exact data and original license are in native-source/publicsuffix-list.\n'
+        'Standard license texts are in spdx; package-specific copyright/exception notices and static Rust notices are retained here.\n'
+        'This is an experimental SteamOS testing bundle, not a Flathub or stable release.\n')
     bin_dir = files / 'bin'
     bin_dir.mkdir()
     launcher = bin_dir / 'delos-linux-preview'
