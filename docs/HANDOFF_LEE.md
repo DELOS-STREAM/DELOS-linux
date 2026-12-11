@@ -64,6 +64,10 @@ preview line with its own UI and the worker. They are history; where they disagr
 - **Threads.** The UI thread only records Skia pictures; the presenter thread is the only Vulkan user and replays them
   (no lock-order deadlocks by construction). A watchdog thread ends a stream whose HDR window gets no frames, and logs
   where the UI thread is stuck.
+- **Interface dump** ([#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12)). `DELOS_HDR_DUMP_INTERFACE=<directory>`
+  saves every interface picture the HDR window gets, drawn again by Skia on the GPU (`-gpu.png`) and on the CPU (`-cpu.png`);
+  the newest 120 pairs stay, so after a stream they show the exit portal's first phase. Diagnostics only: it reads back on the
+  presenter thread.
 - **No silent fallback.** A frame the HDR window refuses is counted and logged, never shown in the DELOS window.
 - **Shader warm-up.** A `Warmer` draws every pass the window will need off screen before the reveal; compiled shaders are
   cached in `$XDG_CACHE_HOME/delos/hdr-shaders.cache`. First picture: 2–4 ms after the reveal (was about 210 ms).
