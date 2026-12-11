@@ -1,5 +1,22 @@
 # DELOS native Linux port
 
+## Preview 39 authorized publication audit — 2026-12-11
+
+Reverified official remote, waspsoton push/maintain access, clean committed
+snapshot, all four package checksums, 3,767 recursive source blobs/modes and JUnit
+674 pass / one skip / zero failures/errors. Pristine Flatpak export retains
+132/132 recorded library hashes and excludes added test fixtures. Arch native
+bridge matches portable. No new build or physical stream was run.
+
+Publication preflight failed the native-path privacy gate and incomplete exact
+external dependency/JDK source clearance. Bounded cached-build-record recipe
+audit: 50 verified, 42 missing records, 10 current-recipe mismatches. Seven full
+GnuTLS key-pattern hits match public 3.8.14 self-tests; no leaked pairing-key
+claim follows. Findings and immutable asset hashes are owned by
+[publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md). Local release-note
+draft prepared; no merge, push, tag, upload or publication. Original packages,
+rollback assets and the other checkout remain preserved.
+
 ## Preview 39 automated readiness checkpoint — 2026-12-11
 
 Source sync `1081effec` carries Android 99fd61d72 / 3f6a6b03d by Claude / Meitoncz,

@@ -11,6 +11,18 @@ Recovery remains **No deliberate change / unsure**. No overlay, remote desktop
 or setting change is assigned as its cause. The physical performance discrepancy
 still blocks 1.7.0 acceptance. No live Sunshine or PlayStation stream was started.
 
+## Publication preflight — 2026-12-11
+
+Explicit Preview 39 push/pre-release approval is recorded, but publication is
+held: embedded native build paths fail the release privacy rule, and exact
+external dependency/JDK corresponding-source clearance is incomplete. Remote,
+permissions, clean snapshot, all four checksums, recursive source and test totals
+were reverified. No remote write, merge or tag was made. Details and bounded
+recipe results: [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+The [release-note draft](linux-desktop/package/linux/PREVIEW_39_RELEASE_NOTES.md)
+is ready for review. Existing packages remain immutable; do not upload them as
+privacy/license-cleared or overwrite them during remediation.
+
 ## Completed fixes
 
 - Retain Preview 38's active decoder label, actual output/delivery counts,

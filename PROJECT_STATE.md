@@ -1,5 +1,13 @@
 # Current Linux project state
 
+## 2026-12-11 — Preview 39 publication preflight held
+
+The maintainer explicitly authorized experimental pre-release publication.
+Privacy and corresponding-source verification did not clear the current sealed
+artifacts; no remote writes were made. [Publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md)
+owns the findings, checksums, recipe results and remediation boundaries. Existing
+automated results below remain valid; release readiness is not established.
+
 ## 2026-12-11 — local Preview 39 built and verified
 
 Local Preview 39 completes the current automated fixes and portable/Arch checks:

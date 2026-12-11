@@ -1,0 +1,953 @@
+{
+  "preview": 39,
+  "date": "2026-12-11",
+  "status": "publication held: privacy and corresponding-source checks incomplete",
+  "applicationSourceRevision": "922bcf590e64d1874f468891a79535b0a95c252a",
+  "recipeAuditScope": "Public Arch main recipe compared with cached package BUILDINFO; exact installed pkgrel substitution is accepted only if the full SHA256 matches. Missing records and mismatches are unresolved, not findings of a license violation.",
+  "packages": [
+    {
+      "package": "aom",
+      "version": "3.15.3-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://aomedia.org/",
+      "pkgbase": "aom",
+      "expectedRecipeSha256": "548256378a4b2a97eb8491efe701fee6144d0f5f4ccc76119efe6fb8f44bc20e",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/aom/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "brotli",
+      "version": "1.2.1-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/google/brotli",
+      "pkgbase": "brotli",
+      "expectedRecipeSha256": "76b5c10ed1063044a5c0a5bd6adea6493e9a1121ae11ca89300a8e01f162e58d",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/brotli/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "bzip2",
+      "version": "1.0.8-6.1",
+      "licenses": "BSD",
+      "sourceProject": "https://sourceware.org/bzip2/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "cairo",
+      "version": "1.18.6-1.1",
+      "licenses": "LGPL-2.1-only OR MPL-1.1",
+      "sourceProject": "https://cairographics.org/",
+      "pkgbase": "cairo",
+      "expectedRecipeSha256": "340279f2af83e95d56c2bfa95d177abfa04f2971fc40fd7254359f1b7bba74e8",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/cairo/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "cjson",
+      "version": "1.7.19-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/DaveGamble/cJSON",
+      "pkgbase": "cjson",
+      "expectedRecipeSha256": "ea5a55d5da29673406fdbd09f5d7b0aff151bf233ff791d78352ea9739c6af16",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/cjson/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "curl",
+      "version": "8.23.0-2.1",
+      "licenses": "curl",
+      "sourceProject": "https://curl.se/",
+      "pkgbase": "curl",
+      "expectedRecipeSha256": "698421e84203d3c78269150d2f79a59aea0e31bf332757d959361b07826685e5",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/curl/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "dav1d",
+      "version": "1.5.5-1.1",
+      "licenses": "BSD-2-Clause",
+      "sourceProject": "https://code.videolan.org/videolan/dav1d",
+      "pkgbase": "dav1d",
+      "expectedRecipeSha256": "6dba3a19e49c448bfea4e7531c67d5f059dcbdd1278f403543dd11a6b7c2bb4f",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/dav1d/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "dbus",
+      "version": "1.16.4-1.1",
+      "licenses": "AFL-2.1 OR GPL-2.0-or-later",
+      "sourceProject": "https://www.freedesktop.org/wiki/Software/dbus/",
+      "pkgbase": "dbus",
+      "expectedRecipeSha256": "796fc6ada7bae042cbc143f67d4a244059584f8b066008d17297fa01876b64eb",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/dbus/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "e2fsprogs",
+      "version": "1.47.4-1.1",
+      "licenses": "GPL  LGPL  MIT",
+      "sourceProject": "http://e2fsprogs.sourceforge.net",
+      "status": "no cached build record"
+    },
+    {
+      "package": "expat",
+      "version": "2.11.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://libexpat.github.io/",
+      "pkgbase": "expat",
+      "expectedRecipeSha256": "796db74ad100a8a63a2fac5faffb0f1fcbb85ee97e0a3bc035582b301cd531f2",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/expat/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "ffmpeg",
+      "version": "2:9.1-2.1",
+      "licenses": "GPL-3.0-only",
+      "sourceProject": "https://ffmpeg.org",
+      "pkgbase": "ffmpeg",
+      "expectedRecipeSha256": "6e929f587c666dc89ae726d1ed55fb516028aabf98492aa429357ea109275e4d",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/ffmpeg/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "flac",
+      "version": "1.5.0-1.2",
+      "licenses": "BSD-3-Clause  GPL-2.0-or-later",
+      "sourceProject": "https://xiph.org/flac/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "fontconfig",
+      "version": "2:2.18.4-1.1",
+      "licenses": "HPND AND Unicode-DFS-2016",
+      "sourceProject": "https://www.freedesktop.org/wiki/Software/fontconfig/",
+      "pkgbase": "fontconfig",
+      "expectedRecipeSha256": "9b9326301f1d880d39f1ceb87ac55b8d11a42f44b1addebddeee9cda5c8f0c98",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/fontconfig/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "freetype2",
+      "version": "2.15.0-1.1",
+      "licenses": "FTL OR GPL-2.0-or-later",
+      "sourceProject": "https://www.freetype.org/",
+      "pkgbase": "freetype2",
+      "expectedRecipeSha256": "45b22896dfc66b64064460d9042b147fbc9bf67f6d3cf9d52015564a2ddd794d",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/freetype2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "fribidi",
+      "version": "1.0.18-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://github.com/fribidi/fribidi",
+      "pkgbase": "fribidi",
+      "expectedRecipeSha256": "915274ea52f016a7dde5fd56371347087e0ae67174efd0304f66b484386783fe",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/fribidi/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "gamescope",
+      "version": "3.17.0-1",
+      "licenses": "BSD-2-Clause  BSD-3-Clause  LicenseRef-Reshade",
+      "sourceProject": "https://github.com/ValveSoftware/gamescope",
+      "pkgbase": "gamescope",
+      "expectedRecipeSha256": "7684d4cb353637bc582258409373aa99c1661fa51b406f0a2cda2da9092b75f7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gamescope/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "gdk-pixbuf2",
+      "version": "2.44.8-1.1",
+      "licenses": "LGPL-2.0-or-later",
+      "sourceProject": "https://gitlab.gnome.org/GNOME/gdk-pixbuf",
+      "pkgbase": "gdk-pixbuf2",
+      "expectedRecipeSha256": "c25151e67bd87eecbc363cf46aaa0596968b96a892f10cc9a3675343368564d8",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gdk-pixbuf2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "glib2",
+      "version": "2.90.2-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://gitlab.gnome.org/GNOME/glib",
+      "pkgbase": "glib2",
+      "expectedRecipeSha256": "3a2a1ea0869313f3141aa3aaaf01ab109e490bc94fedd86b61b715b47eab158e",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glib2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "glslang",
+      "version": "1:1.4.363.0-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://github.com/KhronosGroup/glslang",
+      "pkgbase": "glslang",
+      "expectedRecipeSha256": "53101633dce9782da6b2f62954de44802acd5dbfeec58397c5b293b3549f10f7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glslang/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "glycin",
+      "version": "2.2.6-2.1",
+      "licenses": "MPL-2.0 OR LGPL-2.1-or-later",
+      "sourceProject": "https://gnome.pages.gitlab.gnome.org/glycin/",
+      "pkgbase": "glycin",
+      "expectedRecipeSha256": "649c8869cb952589e773b7830f6a660de789c3fb90118af59c7d00d5c2942adb",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/glycin/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "gmp",
+      "version": "6.3.0-3.1",
+      "licenses": "GPL-2.0-or-later  LGPL-3.0-or-later",
+      "sourceProject": "https://gmplib.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "gnutls",
+      "version": "3.8.14-1.1",
+      "licenses": "GPL-3.0-or-later AND LGPL-2.1-or-later",
+      "sourceProject": "https://www.gnutls.org/",
+      "pkgbase": "gnutls",
+      "expectedRecipeSha256": "144263287d1d3af40a004443b72cf71c1fb1c9e464606be735d42c21db8b958b",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gnutls/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "graphite",
+      "version": "1:1.3.15-1",
+      "licenses": "LGPL-2.1-or-later OR MPL-2.0 OR GPL-2.0-or-later",
+      "sourceProject": "https://graphite.sil.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "gsm",
+      "version": "1.0.24-1.1",
+      "licenses": "custom",
+      "sourceProject": "https://www.quut.com/gsm/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "harfbuzz",
+      "version": "15.2.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://harfbuzz.github.io/",
+      "pkgbase": "harfbuzz",
+      "expectedRecipeSha256": "3f05f02627e415a61b2f17873b6fdca0020a5fe1b1cd1c37d140c98edf67b224",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/harfbuzz/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "highway",
+      "version": "1.4.0-1.1",
+      "licenses": "Apache-2.0 OR BSD-3-Clause",
+      "sourceProject": "https://github.com/google/highway/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "icu",
+      "version": "78.3-1.1",
+      "licenses": "LicenseRef-Unicode-3.0  BSD-2-Clause  BSD-3-Clause  NAIST-2003",
+      "sourceProject": "https://icu.unicode.org",
+      "status": "no cached build record"
+    },
+    {
+      "package": "keyutils",
+      "version": "1.6.3-4.1",
+      "licenses": "GPL-2.0-or-later  LGPL-2.1-or-later",
+      "sourceProject": "https://www.kernel.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "krb5",
+      "version": "1.22.2-2.1",
+      "licenses": "custom",
+      "sourceProject": "https://web.mit.edu/kerberos/",
+      "pkgbase": "krb5",
+      "expectedRecipeSha256": "67dd43299a7c75781c8cde3caa74788e76783e87e9c90d05f6fe06f32a1a238f",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/krb5/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "lame",
+      "version": "4.0-1.1",
+      "licenses": "LGPL-2.0-only",
+      "sourceProject": "http://lame.sourceforge.net/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "lcms2",
+      "version": "2.20-1.1",
+      "licenses": "MIT",
+      "sourceProject": "http://www.littlecms.com/",
+      "pkgbase": "lcms2",
+      "expectedRecipeSha256": "7a09174ee58c233dbb9bc6e733edb361ff2a78249d54be3f96f1b78fd1560cd2",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/lcms2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "leancrypto",
+      "version": "1.9.1-1.1",
+      "licenses": "GPL-2.0-or-later  LicenseRef-BSDvariant  LicenseRef-leancrypto",
+      "sourceProject": "https://leancrypto.org",
+      "pkgbase": "leancrypto",
+      "expectedRecipeSha256": "910d83948600c57d28a41bf649d0b8775dd8448a2e7e1fce6bfde13541d60220",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/leancrypto/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libasyncns",
+      "version": "1:0.8+r3+g68cd5af-3.2",
+      "licenses": "LGPL",
+      "sourceProject": "https://0pointer.net/lennart/projects/libasyncns/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libbluray",
+      "version": "1.5.1-1.1",
+      "licenses": "LGPL-2.1-only",
+      "sourceProject": "https://www.videolan.org/developers/libbluray.html",
+      "pkgbase": "libbluray",
+      "expectedRecipeSha256": "4531e71fb573b471add585cdf4504642a551afb05f5a70d4a60e697ee412916b",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libbluray/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libdatrie",
+      "version": "0.2.14-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://linux.thai.net/projects/datrie",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libdovi",
+      "version": "3.4.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/quietvoid/dovi_tool/tree/main/dolby_vision",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libdvdnav",
+      "version": "7.0.0-1.1",
+      "licenses": "GPL-2.0-or-later",
+      "sourceProject": "https://www.videolan.org/developers/libdvdnav.html",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libdvdread",
+      "version": "7.1.1-1.1",
+      "licenses": "GPL-2.0-or-later",
+      "sourceProject": "https://www.videolan.org/developers/libdvdnav.html",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libffi",
+      "version": "3.8.3-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://sourceware.org/libffi/",
+      "pkgbase": "libffi",
+      "expectedRecipeSha256": "26d7440dce05433ec120be9776734f16d1104dfa288a2347206f282c09f77db7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libffi/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libgomp",
+      "version": "16.2.1+r501+g4c5507b1d4e9-1",
+      "licenses": "GPL-3.0-or-later WITH GCC-exception-3.1  GFDL-1.3-or-later",
+      "sourceProject": "https://gcc.gnu.org",
+      "pkgbase": "gcc",
+      "expectedRecipeSha256": "047dd10684167b8f915f97a9e7fb64ee84feb0ba66f6a8b9c15c5d1a179aaa9c",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/gcc/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "libidn2",
+      "version": "2.3.8-1.1",
+      "licenses": "GPL2  LGPL3",
+      "sourceProject": "https://www.gnu.org/software/libidn/#libidn2",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libjxl",
+      "version": "0.13.0-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://jpeg.org/jpegxl/",
+      "pkgbase": "libjxl",
+      "expectedRecipeSha256": "48fd02653bea2f70a0b9762c5d5bad8fa5a7463541433d2664e4c5c730775747",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libjxl/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libmodplug",
+      "version": "0.8.9.2-1.1",
+      "licenses": "LicenseRef-PublicDomain",
+      "sourceProject": "https://github.com/Konstanty/libmodplug",
+      "pkgbase": "libmodplug",
+      "expectedRecipeSha256": "c0f95969f14c276a649a07b2d6035f8033c1762120a5da8b3221b40b78054a52",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libmodplug/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libnghttp2",
+      "version": "1.71.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://nghttp2.org/",
+      "pkgbase": "libnghttp2",
+      "expectedRecipeSha256": "f556cd3b6fd9029796ce7c54ea8720ce4f1e59162c2458c9ad804c9787ca9bb8",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libnghttp2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libnghttp3",
+      "version": "1.19.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/ngtcp2/nghttp3",
+      "pkgbase": "libnghttp3",
+      "expectedRecipeSha256": "4b9942d88dc922da868bb32971138620313cf58120467976bd91c03c73e8039f",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libnghttp3/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libngtcp2",
+      "version": "1.26.0-2.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/ngtcp2/ngtcp2",
+      "pkgbase": "libngtcp2",
+      "expectedRecipeSha256": "8dc860233a9a46d5cca88569bc4db27c1f4aaff11fe82f02df8cc9df91e6a723",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libngtcp2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libogg",
+      "version": "1.3.6-1.1",
+      "licenses": "BSD",
+      "sourceProject": "https://www.xiph.org/ogg/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libopenmpt",
+      "version": "0.8.10-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://lib.openmpt.org/libopenmpt/",
+      "pkgbase": "libopenmpt",
+      "expectedRecipeSha256": "1b4054efc50f505c65034f0d34478c6f994194d870e6b071383a4073e2435c2b",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libopenmpt/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libp11-kit",
+      "version": "0.26.6-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://p11-glue.freedesktop.org",
+      "pkgbase": "p11-kit",
+      "expectedRecipeSha256": "d133df8c15be23e989ca2d7b3f40f981569841fa102d8fdd6fac848872e429e0",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/p11-kit/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libpgm",
+      "version": "5.3.128-4.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://github.com/steve-o/openpgm",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libplacebo",
+      "version": "7.387.0-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://github.com/haasn/libplacebo",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libpng",
+      "version": "1.6.59-1.1",
+      "licenses": "libpng-2.0",
+      "sourceProject": "http://www.libpng.org/pub/png/libpng.html",
+      "pkgbase": "libpng",
+      "expectedRecipeSha256": "c1c09ffd9d23be1b5b5f7b077b453fe962cacf3cac5cffa65ae261e5700c98d2",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libpng/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libpsl",
+      "version": "0.21.5-2.1",
+      "licenses": "MIT",
+      "sourceProject": "https://github.com/rockdaboot/libpsl",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libpulse",
+      "version": "17.0+r134+g77d25a1e6-2.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://www.freedesktop.org/wiki/Software/PulseAudio/",
+      "pkgbase": "pulseaudio",
+      "expectedRecipeSha256": "fff6041058d1ca9855933b3ba6f0eb23cfde3c123ea53cbc5e5812599a824872",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pulseaudio/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "librist",
+      "version": "0.2.20-1",
+      "licenses": "BSD-2-Clause",
+      "sourceProject": "https://code.videolan.org/rist/librist/",
+      "pkgbase": "librist",
+      "expectedRecipeSha256": "e24f5d48e0d040f38b2c6095cbba0a75f065e4aa011f46df6e880d831493e9de",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/librist/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "unchanged Arch"
+    },
+    {
+      "package": "librsvg",
+      "version": "2:2.63.4-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://gitlab.gnome.org/GNOME/librsvg",
+      "pkgbase": "librsvg",
+      "expectedRecipeSha256": "0b0be627a35b27361151a7961b4eaca99ff37399713a2416dabcbfecb172f389",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/librsvg/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libseccomp",
+      "version": "2.6.2-1.1",
+      "licenses": "LGPL-2.1-only",
+      "sourceProject": "https://github.com/seccomp/libseccomp",
+      "pkgbase": "libseccomp",
+      "expectedRecipeSha256": "3f42111b18efd7fe57377951a133eeae08bf1da22934035e1bdc0c00c020a074",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libseccomp/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libsndfile",
+      "version": "1.2.2-4.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://libsndfile.github.io/libsndfile/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libsodium",
+      "version": "1.0.22-1.1",
+      "licenses": "custom:ISC",
+      "sourceProject": "https://github.com/jedisct1/libsodium",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libsoxr",
+      "version": "0.1.3-5.1",
+      "licenses": "LGPL-2.1-only  LicenseRef-soxr",
+      "sourceProject": "https://sourceforge.net/p/soxr/wiki/Home/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libssh",
+      "version": "0.12.2-2.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://www.libssh.org/",
+      "pkgbase": "libssh",
+      "expectedRecipeSha256": "ad0f96b73f3fb65f32023bf176d40ecd627589847a89aecb3276ccc7fdba979d",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libssh/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libssh2",
+      "version": "1.11.1-8.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://www.libssh2.org/",
+      "pkgbase": "libssh2",
+      "expectedRecipeSha256": "a612c97a90dcd2603b265d1cef47744724dd769674dc53cd24352b396c9a478b",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libssh2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libtasn1",
+      "version": "4.21.0-1.1",
+      "licenses": "GPL-3.0-or-later  LGPL-2.1-or-later  GFDL-1.3-or-later",
+      "sourceProject": "https://www.gnu.org/software/libtasn1/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libthai",
+      "version": "0.1.30-1.1",
+      "licenses": "LGPL-2.1-or-later",
+      "sourceProject": "https://linux.thai.net/projects/libthai",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libtheora",
+      "version": "1.2.0-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://www.theora.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libunistring",
+      "version": "1.5-1.1",
+      "licenses": "GPL-2.0-or-later  LGPL-3.0-or-later",
+      "sourceProject": "https://www.gnu.org/software/libunistring/",
+      "pkgbase": "libunistring",
+      "expectedRecipeSha256": "ce53513eddc96c2ecc60ef1f253edd896b75b55af0c40ee7bb30a9febf7be92f",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libunistring/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libunwind",
+      "version": "1.8.3-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://www.nongnu.org/libunwind/",
+      "pkgbase": "libunwind",
+      "expectedRecipeSha256": "d5baf4bf7e4c1f3f8d4f2ba3f992c8f09acbdc44f6295e8b9fbc7b5eed0b7c40",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libunwind/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libvdpau",
+      "version": "1.5-4.1",
+      "licenses": "MIT",
+      "sourceProject": "https://www.freedesktop.org/wiki/Software/VDPAU/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libvorbis",
+      "version": "1.3.7-4.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://www.xiph.org/vorbis/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libvpl",
+      "version": "2.17.0-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://intel.github.io/libvpl/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libvpx",
+      "version": "1.17.0-1.1",
+      "licenses": "custom:BSD",
+      "sourceProject": "https://www.webmproject.org/",
+      "pkgbase": "libvpx",
+      "expectedRecipeSha256": "4964ecd1a9b3dbe230b0fad36242f4c037f2ba0d4091042905ec764126b3f99f",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libvpx/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "libwebp",
+      "version": "1.6.0-2.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://developers.google.com/speed/webp/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "libxml2",
+      "version": "2.15.4-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home",
+      "pkgbase": "libxml2",
+      "expectedRecipeSha256": "ed0e62872f6050d2fc0cc09c6340006a8334aea8489725c3decdd82db6a421a3",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/libxml2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "lz4",
+      "version": "1:1.11.1-2",
+      "licenses": "GPL-2.0-or-later",
+      "sourceProject": "https://lz4.github.io/lz4/",
+      "pkgbase": "lz4",
+      "expectedRecipeSha256": "f2b53edc57a832cba1689a26e4d179f00012fb7b08ecb568a14e2ce912fa9c0a",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/lz4/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "mbedtls3",
+      "version": "3.6.8-1.1",
+      "licenses": "Apache-2.0",
+      "sourceProject": "https://tls.mbed.org",
+      "pkgbase": "mbedtls3",
+      "expectedRecipeSha256": "015d09949ae5d541fb1c021c6d3a3d30633bcfbf5fdf15472ac18fbfcd769d73",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/mbedtls3/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "mpg123",
+      "version": "1.34.1-1.1",
+      "licenses": "LGPL-2.1-only",
+      "sourceProject": "https://mpg123.de/",
+      "pkgbase": "mpg123",
+      "expectedRecipeSha256": "272042913be5eb01b13dfa3e157987a374a092a37ba96d768ba03445b69ef1cf",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/mpg123/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "nettle",
+      "version": "4.0-1.1",
+      "licenses": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+      "sourceProject": "https://www.lysator.liu.se/~nisse/nettle",
+      "status": "no cached build record"
+    },
+    {
+      "package": "ocl-icd",
+      "version": "2.3.5-1.1",
+      "licenses": "BSD-2-Clause",
+      "sourceProject": "https://github.com/OCL-dev/ocl-icd",
+      "status": "no cached build record"
+    },
+    {
+      "package": "opencore-amr",
+      "version": "0.1.6-2.1",
+      "licenses": "Apache",
+      "sourceProject": "https://sourceforge.net/projects/opencore-amr/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "openjpeg2",
+      "version": "2.5.4-1.1",
+      "licenses": "BSD-2-Clause  MIT",
+      "sourceProject": "https://github.com/uclouvain/openjpeg",
+      "status": "no cached build record"
+    },
+    {
+      "package": "openssl",
+      "version": "4.1.1-1.1",
+      "licenses": "Apache-2.0",
+      "sourceProject": "https://www.openssl.org",
+      "pkgbase": "openssl",
+      "expectedRecipeSha256": "5545042d9766196f199d3de9d0998c9c1c8076e7010963866700e1c63a2e13e7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/openssl/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "opus",
+      "version": "1.6.1-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://www.opus-codec.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "pango",
+      "version": "1:1.59.0-1.1",
+      "licenses": "LGPL-2.0-or-later",
+      "sourceProject": "https://www.pango.org/",
+      "pkgbase": "pango",
+      "expectedRecipeSha256": "1b39c1de43d4b4c47ea57736871a2c44e9293a961a424e3452fb0f10ff54cea8",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pango/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "pcre2",
+      "version": "10.49-1.1",
+      "licenses": "BSD-2-Clause  BSD-3-Clause WITH PCRE2-exception",
+      "sourceProject": "https://github.com/PCRE2Project/pcre2",
+      "pkgbase": "pcre2",
+      "expectedRecipeSha256": "b614abc2772b1f0507573ab2659ca74d7b35e9d36e02a85643b946b4d86e25d7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/pcre2/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "pixman",
+      "version": "0.46.4-1.1",
+      "licenses": "MIT",
+      "sourceProject": "https://gitlab.freedesktop.org/pixman/pixman",
+      "status": "no cached build record"
+    },
+    {
+      "package": "rav1e",
+      "version": "0.8.1-3.1",
+      "licenses": "BSD-2-Clause",
+      "sourceProject": "https://github.com/xiph/rav1e/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "sdl2-compat",
+      "version": "2.32.74-1.1",
+      "licenses": "Zlib",
+      "sourceProject": "https://github.com/libsdl-org/sdl2-compat",
+      "pkgbase": "sdl2-compat",
+      "expectedRecipeSha256": "54404723998516b2c4078f7a68a1f254e618e4ab60edc53723c634ad2dacbf26",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/sdl2-compat/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "shaderc",
+      "version": "2026.4-1.1",
+      "licenses": "Apache-2.0",
+      "sourceProject": "https://github.com/google/shaderc",
+      "pkgbase": "shaderc",
+      "expectedRecipeSha256": "8ecd98c243fea20355db59905e5d21ff78cbf55b166ad6d7d2d675c05442757d",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/shaderc/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "snappy",
+      "version": "1.3.1-1.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://github.com/google/snappy",
+      "pkgbase": "snappy",
+      "expectedRecipeSha256": "82478effdd25d06c6201b32ded0fdcf4782017a21938d5799873b2ec03bf5ff1",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/snappy/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "speex",
+      "version": "1.2.1-3.1",
+      "licenses": "BSD-3-Clause",
+      "sourceProject": "https://www.speex.org/",
+      "pkgbase": "speex",
+      "expectedRecipeSha256": "dc31956e50012513d92da736eba064cd10494f819d2cb9e23b5458c641531da7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/speex/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "spirv-tools",
+      "version": "1:1.4.363.0-1.1",
+      "licenses": "Apache-2.0",
+      "sourceProject": "https://www.khronos.org/spirv/",
+      "pkgbase": "spirv-tools",
+      "expectedRecipeSha256": "2fadcd6cefe3a1272235a26ad585b31385b0096e9f6bf0c4d080f47efa60b2d7",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/spirv-tools/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "srt",
+      "version": "1.5.7-3.1",
+      "licenses": "MPL-2.0",
+      "sourceProject": "https://www.srtalliance.org/",
+      "pkgbase": "srt",
+      "expectedRecipeSha256": "22942dc49c7f116aa0c4d712d05002acaf0734b74cfe0dc682f8c23e1c721027",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/srt/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "svt-av1",
+      "version": "4.3.0-1",
+      "licenses": "BSD  custom: Alliance for Open Media Patent License 1.0",
+      "sourceProject": "https://gitlab.com/AOMediaCodec/SVT-AV1",
+      "pkgbase": "svt-av1",
+      "expectedRecipeSha256": "0eb98d7434a4c2b7372df949a7947f26514a12cc93b78650b802a0554db42f81",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/svt-av1/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "systemd-libs",
+      "version": "262.2-1",
+      "licenses": "LGPL-2.1-or-later  CC0-1.0  GPL-2.0-or-later WITH Linux-syscall-note",
+      "sourceProject": "https://www.github.com/systemd/systemd",
+      "pkgbase": "systemd",
+      "expectedRecipeSha256": "5866a4ba79ed3f7c4086b01c8be387d66df1eef667b2d265e5ae2029a7132b17",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/systemd/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "util-linux-libs",
+      "version": "2.42.4-1.1",
+      "licenses": "BSD-2-Clause  BSD-3-Clause  BSD-4-Clause-UC  GPL-2.0-only  GPL-2.0-or-later  GPL-3.0-or-later  ISC  LGPL-2.1-or-later  LicenseRef-PublicDomain",
+      "sourceProject": "https://github.com/util-linux/util-linux",
+      "pkgbase": "util-linux",
+      "expectedRecipeSha256": "75564dd4b41f36524de45589945b1d2632b9b35a884656cce57a9b248e9d9262",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/util-linux/-/raw/main/PKGBUILD",
+      "status": "recipe hash verified",
+      "recipeDerivation": "Arch with installed pkgrel"
+    },
+    {
+      "package": "x264",
+      "version": "3:0.165.r3222.b35605a-2.1",
+      "licenses": "GPL-2.0-only",
+      "sourceProject": "https://www.videolan.org/developers/x264.html",
+      "status": "no cached build record"
+    },
+    {
+      "package": "x265",
+      "version": "4.3-1.1",
+      "licenses": "GPL-2.0-or-later",
+      "sourceProject": "https://www.x265.org/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "xvidcore",
+      "version": "1.3.7-4.1",
+      "licenses": "GPL-2.0-only",
+      "sourceProject": "https://www.xvid.com/",
+      "status": "no cached build record"
+    },
+    {
+      "package": "xz",
+      "version": "5.8.5-2",
+      "licenses": "GPL  LGPL  custom",
+      "sourceProject": "https://tukaani.org/xz/",
+      "pkgbase": "xz",
+      "expectedRecipeSha256": "6e612204def94bb0de40eca06b2e8ece341233eecf99297dee1df69a4b7c5c17",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/xz/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    },
+    {
+      "package": "zeromq",
+      "version": "4.3.5-3.1",
+      "licenses": "MPL-2.0",
+      "sourceProject": "http://www.zeromq.org",
+      "status": "no cached build record"
+    },
+    {
+      "package": "zlib-ng-compat",
+      "version": "2.3.3-2",
+      "licenses": "Zlib",
+      "sourceProject": "https://github.com/zlib-ng/zlib-ng",
+      "status": "no cached build record"
+    },
+    {
+      "package": "zstd",
+      "version": "1.6.0-2",
+      "licenses": "BSD-3-Clause  GPL-2.0-only",
+      "sourceProject": "https://facebook.github.io/zstd/",
+      "pkgbase": "zstd",
+      "expectedRecipeSha256": "eef3d7ba40391e893a20e64f2f6c3a5c93e452983c5c2da15a2bfbfd2cc2e3cf",
+      "recipeUrl": "https://gitlab.archlinux.org/archlinux/packaging/packages/zstd/-/raw/main/PKGBUILD",
+      "status": "recipe mismatch"
+    }
+  ]
+}

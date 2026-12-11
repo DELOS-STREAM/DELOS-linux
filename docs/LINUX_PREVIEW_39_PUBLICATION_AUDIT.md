@@ -1,0 +1,127 @@
+# Preview 39 publication audit
+
+Publication is **held**. The maintainer authorized the reviewed Preview 39 push
+and experimental pre-release on 2026-12-11, conditional on privacy, source and
+redistribution checks. Those checks are not all satisfied. No push, tag, draft,
+asset upload, merge or release was performed by this audit.
+
+## Target and snapshot
+
+Official `linux` fetch/push URL is
+`https://github.com/DELOS-STREAM/DELOS-linux.git`. GitHub identifies the account
+as `waspsoton` with push and maintain permissions, not admin. The repository is
+not archived; its default branch is `main`. Remote main is
+`9f26ae9805e2eff710a0f83fb9f668f11a17822e`; remote linux-native is
+`24f13c83f102e5989be1a5f4f4e01b29d8658cd0`. No `preview-39` tag or pre-release
+exists. Existing latest listed development pre-release is Preview 32.
+
+Audited worktree branch is `bugfix/10-settings-parity`. It was clean at
+`d3cac706cf9df909d436878e892ec85b6e0d4db3`; all application changes were committed.
+Application/packaging source used by the existing archives is
+`922bcf590e64d1874f468891a79535b0a95c252a`; later commits are documentation.
+The recursive source archive was reverified against all 3,767 blobs and modes.
+No branch was changed or merged. The intended publication branch is `linux-native`
+under the maintainer-provided workspace instruction, which takes precedence over
+the repository's older main-only release text. The audited snapshot descends from
+remote linux-native and could fast-forward it without changing main; recheck that
+ancestry and the remote SHA immediately before any future authorized push.
+Authorization to publish does not waive failed checks.
+
+## Asset integrity
+
+All four existing sidecars were independently recalculated and match. Relative
+paths are owned by [the handover](../HANDOVER.md). This table records immutable
+local bytes; no uploaded-asset hash verification can be claimed.
+
+| Asset | Bytes | SHA256 |
+| --- | ---: | --- |
+| `delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst` | 89042544 | `41685de33fd5de2c67b9aebacdb35d5022165094083ea6308843308de572f581` |
+| `delos-linux-1.6.3-preview-39-source.tar.gz` | 35138294 | `5cac2251451441df7009eb3c42c01041ab30b1310e790b28d94e0eb4faf68924` |
+| `delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak` | 147190648 | `af72cad69616c1a5eb395d13b3410a4f64d028eeb998d575535fadd6ce312496` |
+| `delos-linux-1.6.3-preview-39-x86_64.tar.gz` | 96581627 | `53cd0167288680e83d272da1f75b4fbaa65cc7ee7eb68a7db4e05e025ace8c2c` |
+
+The pristine Flatpak export was checked out independently from OSTree commit
+`53447829494c78e499b27176e5a62158568fe2345a992895b406e73e469a7078`.
+All 132 dependency hashes match its inventory. The earlier media-test checkout
+contains added fixture tooling and must not be used as a release directory.
+The pristine export contains no `files/validation` directory. The Arch app JAR's
+native bridge matches the portable bridge exactly. No Arch member names indicate
+personal logs, local.properties, keystores or PKCS#12 configuration.
+
+JUnit reports independently total 675: 674 passed, one skipped, zero failures or
+errors. This audit did not rerun or broaden physical performance claims.
+
+## Privacy gate
+
+Pattern scans covered portable/source archive contents (including nested JARs),
+the pristine Flatpak content and the twelve new commit trees relative to the
+reviewed remote-main baseline. No high-confidence credential pattern was found
+in those twelve commit trees. This is not proof that every possible secret or
+identifier is absent; it is a bounded audit, not a blanket privacy certification.
+
+A confirmed release-policy failure is the first-party native bridge's embedded
+maintainer home/build paths in PyroWave/Granite assertion strings. Twelve distinct
+paths occur in the portable, Arch and Flatpak bridge. The binary has no `.debug`
+sections; stripping debug information alone cannot fix these strings. Preserve
+existing archives. A future sanitized build needs compiler file/macro-prefix
+mapping for the native compilation, artifact-level regression coverage, required
+GPU checks and uniquely named replacement artifacts with exact source provenance.
+Do not patch strings blindly, overwrite Preview 39 archives, remove attribution,
+edit Android-owned sources or rebuild the pinned worker.
+
+Other pattern hits were distinguished from private material: the source's
+`.env.example` is a template; scrubber tests intentionally exercise local-path
+redaction; vendored/prebuilt libraries carry upstream compiler paths. GnuTLS has
+seven complete embedded key blocks, all byte-identical to public cryptographic
+self-tests in the upstream 3.8.14 `lib/crypto-selftests-pk.c`. Do not describe
+those public vectors or PEM format marker strings as leaked pairing keys. No
+private key contents or personal diagnostic logs are recorded in this report.
+
+## Dependency/source gate
+
+The Flatpak copies 132 libraries from 102 installed distribution packages. License
+texts, hashes and general project URLs are retained, but project URLs alone do
+not establish complete corresponding sources for these exact binaries. The DELOS
+recursive source archive does not include the externally copied distribution
+sources. Exact JDK source/build provenance also needs clearance for the jlink
+runtime; its legal notices are present, but the minimized release metadata alone
+is not a full build provenance record.
+
+The bounded recipe audit matched 50 package recipes to cached `.BUILDINFO`
+hashes; 42 have no exact cached build record and 10 differ from the current
+recipe even after substituting the installed pkgrel. A mismatch may reflect a
+historical or CachyOS-specific recipe, not necessarily a bad binary. Full
+machine-readable results are in [the dependency audit](LINUX_PREVIEW_39_DEPENDENCY_AUDIT.json).
+No recipe was executed and no package was installed. No source-availability or
+redistribution pass is claimed for the remaining packages.
+
+FFmpeg `2:9.1-2.1` is a positive example: substituting `pkgrel=2.1` into the public
+Arch 9.1-2 recipe exactly reproduces the installed recipe SHA256
+`6e929f587c666dc89ae726d1ed55fb516028aabf98492aa429357ea109275e4d`.
+Its source includes tag `n9.1` and a Chromium patch; both must accompany a complete
+source offering with the verified build recipe. Do not substitute an unmodified
+upstream tarball for a patched distribution build.
+
+Valve WSI's package LICENSE retains Valve/NVIDIA BSD-2-Clause text, OpenColorIO
+BSD-3-Clause text and the ReShade notice. That notice inspection and loader ABI
+check do not clear every dependency. Before public redistribution, resolve exact
+recipes/patches and corresponding sources where required, including applicable
+static dependencies, preserve notices and provide the required source access.
+See [FFmpeg legal guidance](https://ffmpeg.org/legal.html) and
+[GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
+Do not request a waiver of third-party license obligations.
+
+## Prepared release material and remaining acceptance
+
+[Release notes](../linux-desktop/package/linux/PREVIEW_39_RELEASE_NOTES.md) are a
+local draft with requested results, limitations and credit. The existing
+[Steam Deck guide](../linux-desktop/package/linux/STEAMOS_TESTING.md) remains the
+installation/testing reference. Neither is a published release announcement.
+When gates pass, prepare exact corresponding sources, a separately named tester
+guide and relative-name SHA256 sidecars, publish with pre-release enabled and
+latest disabled, then verify every remote asset digest against local bytes.
+
+Physical HD 630 performance and intermittent slowdown/recovery, Deck LCD/OLED,
+AMD, HDR, suspend/resume and reconnection remain outstanding. Recovery is
+**No deliberate change / unsure**. Physical acceptance remains separate from
+this failed publication preflight and from automated GPU validation.
