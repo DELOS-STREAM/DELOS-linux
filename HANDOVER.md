@@ -11,6 +11,15 @@ Recovery remains **No deliberate change / unsure**. No overlay, remote desktop
 or setting change is assigned as its cause. The physical performance discrepancy
 still blocks 1.7.0 acceptance. No live Sunshine or PlayStation stream was started.
 
+## Authorized publication remediation — in progress
+
+Compiler prefix mapping is implemented and regression-covered, including a
+failing negative control. Full rebuilt-native suite passes again: 674 passed,
+one HDR-window skip, zero failures/errors; strict measured GPU delivery/draw is
+240/240 with no CPU mappings/transfers. Same-preview outputs now support isolated
+artifact directories, preserving sealed originals. Package rebuild/checks and
+source/licensing clearance still determine publication; no remote write yet.
+
 ## Publication preflight — 2026-12-11
 
 Explicit Preview 39 push/pre-release approval is recorded, but publication is

@@ -19,7 +19,7 @@ archive_sha256=$(sha256sum "$archive" | cut -d ' ' -f1)
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/delos-arch-package.XXXXXX")
 trap 'rm -rf -- "$build_dir"' EXIT
 cp "$script_dir/PKGBUILD" "$build_dir/PKGBUILD"
-package_destination="$repo_root/linux-desktop/build/distributions/arch"
+package_destination="${DELOS_ARCH_OUTPUT_DIR:-$repo_root/linux-desktop/build/distributions/arch}"
 mkdir -p "$package_destination"
 DELOS_REPO_ROOT="$repo_root" DELOS_ARCHIVE_PATH="$archive" DELOS_ARCHIVE_SHA256="$archive_sha256" \
     PKGDEST="$package_destination" makepkg --nodeps --noconfirm --dir "$build_dir"

@@ -1,5 +1,25 @@
 # DELOS native Linux port
 
+## Preview 39 compiler-path remediation — 2026-12-11
+
+Native CMake now maps the checkout prefix to `.` at compilation for first-party
+and statically linked PyroWave/Granite objects. The real two-root compiler test
+passes with identical executable bytes and relative `__FILE__`; disabling the
+policy makes that test fail. Rebuilt JNI no longer contains the maintainer home
+prefix. No Android source or pinned worker change.
+
+Full required-GPU `test jar`, serial offline wrapper: 9m 46s, 674 passed, one
+HDR-window skip, zero failures/errors. Measured HEVC GPU regression:
+240 deliveries/draws, no CPU mappings/transfers, decode 0.28 ms, hand-off 0.63 ms,
+available-to-draw p95 2.94 ms, CPU 15%. Warmup is excluded from those measurements.
+These are synthetic checks, not physical acceptance. Five Flatpak packager
+regressions and the new compiler-path regression pass; thresholds are unchanged.
+
+`previewArtifactDirectory` isolates same-preview portable outputs;
+`DELOS_ARCH_OUTPUT_DIR` isolates Arch output. Original Preview 39 and rollback
+packages remain preserved. Source provenance investigation and rebuilt-package
+acceptance continue under the existing publication approval; no remote writes.
+
 ## Preview 39 authorized publication audit — 2026-12-11
 
 Reverified official remote, waspsoton push/maintain access, clean committed

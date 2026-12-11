@@ -291,7 +291,13 @@ compose.desktop {
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
 val previewDirectoryName = "delos-linux-$appVersion-preview-$previewVersion-x86_64"
-val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
+// A same-preview remediation gets an isolated directory; never overwrite verified assets.
+val previewArtifactDirectory = providers.gradleProperty("previewArtifactDirectory").orNull
+previewArtifactDirectory?.let {
+    require(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]*"))) { "Use one safe artifact directory name" }
+}
+val previewDistributions = "distributions" + (previewArtifactDirectory?.let { "/$it" } ?: "")
+val linuxTarball = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz")
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
     inputs.file("package/linux/delos-linux-preview.sh")
@@ -333,7 +339,7 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
     }
     into(previewDirectoryName)
     archiveFileName.set("$previewDirectoryName.tar.gz")
-    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    destinationDirectory.set(layout.buildDirectory.dir(previewDistributions))
     compression = Compression.GZIP
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
@@ -351,7 +357,7 @@ tasks.register<Exec>("packagedRuntimeSmoke") {
 tasks.register("writeLinuxTarChecksum") {
     dependsOn(packageLinuxTar)
     inputs.file(linuxTarball)
-    val checksumFile = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz.sha256")
+    val checksumFile = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz.sha256")
     outputs.file(checksumFile)
     doLast {
         val archive = linuxTarball.get().asFile

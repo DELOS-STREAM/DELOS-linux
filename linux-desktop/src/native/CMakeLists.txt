@@ -13,6 +13,7 @@ pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl glesv2 libdrm libva libva-drm
 pkg_check_modules(GLX REQUIRED IMPORTED_TARGET gl x11)
 
 get_filename_component(DELOS_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+include("${CMAKE_CURRENT_LIST_DIR}/reproducible-paths.cmake")
 find_library(MOONLIGHT_COMMON_C_LIBRARY
     NAMES moonlight-common-c
     PATHS "${DELOS_REPO_ROOT}/build-linux/core"

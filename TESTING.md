@@ -1,5 +1,19 @@
 # Linux testing
 
+## Preview 39 reproducible publication rebuild
+
+Run `python3 -m unittest discover -s linux-desktop/package/linux -p
+'test_reproducible_paths.py'`. The real CMake policy compiles a fixture in two
+source roots; relative `__FILE__`, absence of either root and identical executable
+bytes are required. This proves the compiler mapping, not reproducibility of the
+entire application/JDK/dependency closure. Scan the final native JAR separately.
+
+Use `-PpreviewArtifactDirectory=preview39-rebuild1` for a same-preview remediation.
+It accepts one safe directory component and keeps archive names/internal roots
+unchanged, so existing Flatpak/Arch consumers still work. Pass
+`DELOS_ARCH_OUTPUT_DIR` for the corresponding isolated Arch directory. Existing
+archive refusal checks and the pinned worker policy remain in force.
+
 ## Preview 39 checks and SteamOS acceptance
 
 New real-codec regression exercises H.264 B-frame output and flush, requiring all

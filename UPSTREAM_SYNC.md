@@ -1,5 +1,16 @@
 # Android upstream synchronization
 
+## 2026-12-11 — Preview 39 reproducible rebuild review
+
+Fetched Android main `0f4923fc7e7734ea27fcf916593fbb49f6d54a7f` and Linux refs.
+Since the Preview 39 `3f6a6b03d` checkpoint, Android added/reverted a PlayStation
+fixed-bitrate switch (`939b77f90`, `0f4923fc7`). Remaining changes concern PS loss
+reports and documentation; they do not fix compiler paths or dependency source
+provenance. Defer that functional integration to the next functional preview;
+this authorized Preview 39 remediation preserves its reviewed app/shared source
+checkpoint and changes only native build/packaging and publication materials.
+No blind merge, Android source edit, worker rebuild or new model/runtime.
+
 ## 2026-12-11 — final Preview 39 review advanced to 3f6a6b03d
 
 The final fetch advanced Android from fe59c4a18 to 3f6a6b03d through 99fd61d72
