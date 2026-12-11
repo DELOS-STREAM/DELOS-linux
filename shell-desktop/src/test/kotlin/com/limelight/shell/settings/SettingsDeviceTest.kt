@@ -55,6 +55,10 @@ class SettingsDeviceTest {
         val unsupported = setOf(
             "pref_low_latency_frame_balance", "checkbox_ultra_low_latency", "checkbox_async_decode",
             "list_frame_generation", "checkbox_enable_audiofx", "checkbox_low_latency_audio",
+            // Android-only display and input switches (DELOS-STREAM/DELOS-linux#10)
+            "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_fullexdisplay",
+            "checkbox_enforce_display_mode", "checkbox_reduce_refresh_rate", "checkbox_enable_joyconfix",
+            "checkbox_force_qwerty", "checkbox_enable_commit_text", "checkbox_ignore_synth_events",
         )
         val available = setOf("list_resolution", "list_audio_config", "checkbox_host_audio", "video_format",
             "checkbox_prevent_packet_loss", "frame_pacing")
