@@ -173,13 +173,14 @@ class NativeMoonlightConnection(
         val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long, val handOffNanos: Long = 0,
         val receivedBytes: Long = 0, val arrivalGaps: Long = 0, val arrivalGapMicros: Long = 0, val arrivalGapSquares: Long = 0,
         val hostLatencyFrames: Long = 0, val hostLatencyTenthsMs: Long = 0,
+        val decodeQueueNanos: Long = -1, val decodeWorkNanos: Long = -1, val outputFrames: Long = -1,
     ) {
         companion object {
             /** The numbers in nativeVideoStats' order. */
             fun of(values: LongArray?): VideoStats {
                 if (values == null) return VideoStats(0, 0, 0, 0)
                 return VideoStats(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8],
-                    values[9], values[10])
+                    values[9], values[10], values.getOrElse(11) { -1 }, values.getOrElse(12) { -1 }, values.getOrElse(13) { -1 })
             }
         }
     }

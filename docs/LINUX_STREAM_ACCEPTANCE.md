@@ -1,5 +1,28 @@
 # HD 630 streaming comparison
 
+## Current blocker matrix — 2026-12-11
+
+Recovery is **No deliberate change / unsure**. Controlled overlay-on/off testing
+will happen later; do not attribute the observed recovery to a particular action.
+For this discrepancy, use the reported HEVC 1920x1080, SDR, 60 fps, nominal 10 Mbps
+configuration in place of the older H.264/20 Mbps baseline below. Confirm both
+clients actually negotiate equivalent codec, resolution, frame rate and bitrate.
+
+Compare preserved Preview 34, Preview 35, the new candidate and installed
+Moonlight 6.2.0, each with statistics enabled and disabled. Warm up 30 seconds and
+measure 120 seconds in A/B/B/A order, repeated three times. Record actual display
+refresh/scale, source motion/FPS, decoder and render route, pacing, audio,
+fullscreen, menu/focus state and remote desktop presence for every run. Any
+intentional remote desktop change must be agreed and recorded, never inferred.
+Use identical conditions within a comparison; a different remote desktop state
+is a separate controlled condition. Record raw submitted/decoded/delivered/drawn
+counts and sequence gaps alongside CPU/GPU use and pacing. Separate timing
+boundaries before comparing values. The monitor cannot provide HDR acceptance.
+
+No live streaming was initiated by the agent. Keep the release acceptance blocker
+open until the discrepancy is explained and resolved; see
+[the owning audit](LINUX_PERFORMANCE_DISCREPANCY.md).
+
 This procedure requires the maintainer's local desktop and a paired host. No live
 stream has been started for this development session. Automated offscreen tests
 are separate evidence and cannot establish playback, audio or input acceptance.

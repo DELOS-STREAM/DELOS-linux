@@ -1,5 +1,20 @@
 # Linux testing
 
+## Performance discrepancy regression — 2026-12-11
+
+`NativeStreamLinuxTest.hevc1080p60GpuDeliveryDoesNotSilentlyFallBack` is opt-in via
+`DELOS_TEST_REQUIRE_GPU_FRAMES=1`. Use the verified local desktop DISPLAY and
+XAUTHORITY without printing credentials. It requires a real render context,
+independent 240-frame warmup and measured 240-frame 1920x1080/60 HEVC fixtures,
+and asserts GPU delivery rather than silently accepting CPU fallback. Existing
+90% draw and p95 below two refresh intervals remain unchanged. This is automated
+rendering evidence, not physical streaming or proof of overlay cost.
+
+The saturated-slot regression covers paced/unpaced transitions and the disabled
+GPU-path CPU fallback. Statistics tests distinguish actual decoded outputs,
+deliveries and positive sequence gaps, including 64-bit queue/work timings.
+See [the audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md) for scope and limitations.
+
 Use the smallest check that can disprove the assigned change. Release verification
 uses the complete Linux suite and both extracted package formats; see
 [RELEASE_PROCESS.md](RELEASE_PROCESS.md). Always distinguish compilation,

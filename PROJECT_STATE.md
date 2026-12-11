@@ -1,5 +1,20 @@
 # Current Linux project state
 
+## 2026-12-11 — physical performance blocker takes priority
+
+Preview 35 launches, connects, plays 1080p and accepts Xbox Elite Series 2 input
+according to the maintainer, but its large reported HEVC discrepancy against
+Moonlight blocks 1.7.0 acceptance. Recovery is **No deliberate change / unsure**.
+The monitor does not support physical HDR testing. Current evidence, telemetry
+defects, GPU-slot pressure reproduction and remaining checks belong in
+[performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md).
+
+Diagnostic fixes and local Preview 38 full regression passed: 662 passed, one
+HDR-window skip, zero failures/errors. Required-GPU HEVC: 240/240 GPU deliveries
+and draws. Preserve Preview 34/35 and retain thresholds. Matched live and overlay-on/off reproduction is
+for later; no agent live stream has been started. Publication needs approval.
+The Preview 35 preparation summary below is historical development evidence.
+
 2026-12-11: local Preview 35 is built and validated on `bugfix/10-settings-parity`,
 continuing the verified Preview 34 baseline. Current changes, package names,
 checks, limits and next action: [HANDOVER.md](HANDOVER.md). Dated evidence:

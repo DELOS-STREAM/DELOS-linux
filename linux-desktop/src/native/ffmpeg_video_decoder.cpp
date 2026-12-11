@@ -492,6 +492,8 @@ int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfacePr
                   FfmpegVideoDecoder::Diagnostics& stats) {
     int result = 0;
     while ((result = avcodec_receive_frame(state->codecContext, state->decodedFrame)) >= 0) {
+        ++framesDecoded;
+        ++stats.framesDecoded;
         // Decoding ends here (Moonlight Qt counts up to avcodec_receive_frame too); the hand-off to the window is timed apart
         const auto handOff = std::chrono::steady_clock::now();
         const bool handed = convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented, directFrameSubmit,
@@ -503,8 +505,6 @@ int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfacePr
             av_frame_unref(state->decodedFrame);
             return AVERROR(EIO);
         }
-        ++framesDecoded;
-        ++stats.framesDecoded;
         av_frame_unref(state->decodedFrame);
     }
     return result == AVERROR(EAGAIN) || result == AVERROR_EOF ? 0 : result;
@@ -597,4 +597,9 @@ void FfmpegVideoDecoder::close() {
     hardwareRequested = false;
     backend = "closed";
     stats = {};
+}
+
+const char* FfmpegVideoDecoder::codecName() const {
+    return impl != nullptr && impl->codecContext != nullptr && impl->codecContext->codec != nullptr
+        ? impl->codecContext->codec->name : "unavailable";
 }

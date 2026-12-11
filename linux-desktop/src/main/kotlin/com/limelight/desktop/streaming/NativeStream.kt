@@ -1001,7 +1001,7 @@ internal class NativeStream(
         val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
         stats?.update(StreamStats(
             width, height, prefConfig.fps,
-            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, renderer.decoderStatus.value, null,
+            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), null,
             window.lossPercent ?: -1f, rttMs, rttVarianceMs,
             window.decodeMs ?: 0f, 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
@@ -1044,6 +1044,8 @@ internal class NativeStream(
         if (onePercentLow >= 0f) values["onePercentLowFps"] = onePercentLow.toDouble()
         // A metric the window could not measure is left out, never recorded as 0 (it would pull the averages down)
         window.decodeMs?.let { values["decodeMs"] = it.toDouble() }
+        window.decodeQueueMs?.let { values["decodeQueueMs"] = it.toDouble() }
+        window.decodeWorkMs?.let { values["decodeWorkMs"] = it.toDouble() }
         // The engine's own step after decoding (GPU conversion or CPU plane copy), which Moonlight Qt's decoding time has no part of
         window.handOffMs?.let { values["handOffMs"] = it.toDouble() }
         // The engine's frame wait: a decoded frame until the window began drawing it (avail->draw), Moonlight Qt's frame queue delay
@@ -1060,6 +1062,11 @@ internal class NativeStream(
         }
         val sample = abWindows.add(values) ?: return
         liveConnection?.audioStats()?.let { DiagLog.i("Stream", audioLog.line(it)) }
+        DiagLog.i("Stream", "Video configuration: width=${prefConfig.width} height=${prefConfig.height} fps=${prefConfig.fps} bitrateKbps=${prefConfig.bitrate} scalePercent=${prefConfig.resolutionScaleFactor} framePacing=${prefConfig.framePacing} hdrRequested=${prefConfig.enableHdr} overlayRequested=${prefConfig.enablePerfOverlay} activeFormat=0x${renderer.videoFormat.toString(16)}")
+        val counts = renderer.renderCounters()
+        liveConnection?.videoStats()?.let { raw ->
+            DiagLog.i("Stream", "Video counters: submitted=${raw.receivedUnits} timed=${raw.decodedUnits} decoded=${raw.outputFrames} sequenceGaps=${raw.lostFrames} composeDelivered=${counts.delivered} composeGpuDelivered=${counts.gpuDelivered} composeDrawn=${counts.composeDrawCallbacks} skipped=${counts.skippedComposeFrames}")
+        }
         val cpu = abCpu.sample()
         val full = if (cpu != null) sample + ("cpuPct" to cpu) else sample
         abSummary.add(full)
@@ -1227,7 +1234,8 @@ internal class NativeStream(
  */
 internal class StatsWindow {
     class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float?, val lossPercent: Float?, val receivedFps: Float,
-                 val handOffMs: Float?, val receiveMbps: Float? = null, val jitterMs: Float? = null, val hostMs: Float? = null)
+                 val handOffMs: Float?, val receiveMbps: Float? = null, val jitterMs: Float? = null, val hostMs: Float? = null,
+                 val decodeQueueMs: Float? = null, val decodeWorkMs: Float? = null)
 
     private var atNanos = Long.MIN_VALUE
     private var delivered = 0L
@@ -1243,7 +1251,8 @@ internal class StatsWindow {
         val gaps = video.arrivalGaps - this.video.arrivalGaps
         val hostFrames = video.hostLatencyFrames - this.video.hostLatencyFrames
         val window = if (seconds <= 0f) null else Window(
-            incomingFps = (delivered - this.delivered) / seconds,
+            incomingFps = if (video.outputFrames >= 0 && this.video.outputFrames >= 0)
+                (video.outputFrames - this.video.outputFrames) / seconds else (delivered - this.delivered) / seconds,
             receivedFps = received / seconds,
             renderingFps = (drawn - this.drawn) / seconds,
             decodeMs = if (decodedUnits > 0) (video.decodeNanos - this.video.decodeNanos) / decodedUnits / 1e6f else null,
@@ -1253,6 +1262,10 @@ internal class StatsWindow {
             receiveMbps = if (received > 0) (video.receivedBytes - this.video.receivedBytes) * 8f / 1e6f / seconds else null,
             jitterMs = if (gaps >= 2) arrivalDeviationMs(gaps, video.arrivalGapMicros - this.video.arrivalGapMicros,
                 video.arrivalGapSquares - this.video.arrivalGapSquares) else null,
+            decodeQueueMs = if (decodedUnits > 0 && video.decodeQueueNanos >= 0 && this.video.decodeQueueNanos >= 0)
+                (video.decodeQueueNanos - this.video.decodeQueueNanos) / decodedUnits / 1e6f else null,
+            decodeWorkMs = if (decodedUnits > 0 && video.decodeWorkNanos >= 0 && this.video.decodeWorkNanos >= 0)
+                (video.decodeWorkNanos - this.video.decodeWorkNanos) / decodedUnits / 1e6f else null,
             // The PC's processing time in its tenths of a millisecond (MediaCodecDecoderRenderer's host latency)
             hostMs = if (hostFrames > 0) (video.hostLatencyTenthsMs - this.video.hostLatencyTenthsMs) / 10f / hostFrames else null,
         )

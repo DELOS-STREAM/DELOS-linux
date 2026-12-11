@@ -114,6 +114,9 @@ std::atomic<bool> g_video_accepting{false};
 // The statistics panel's decode time (submit to converted frame) and the frames the network lost (gaps in frame numbers).
 std::atomic<uint64_t> g_decode_ns_total{0};
 std::atomic<uint64_t> g_decode_units_timed{0};
+std::atomic<uint64_t> g_decode_queue_ns{0};
+std::atomic<uint64_t> g_decode_work_ns{0};
+std::atomic<uint64_t> g_output_frames{0};
 // Decoded frame to the window's hand (GPU conversion or CPU plane copy and the renderer's callback), outside the decode time
 std::atomic<uint64_t> g_hand_off_ns_total{0};
 std::atomic<uint64_t> g_frames_lost{0};
@@ -155,7 +158,7 @@ void logVideoCounters(const char* reason) {
     const uint64_t delivered = g_video_frames_delivered.load();
     const uint64_t deliveredDelta = delivered >= g_previous_delivered_frames ? delivered - g_previous_delivered_frames : delivered;
     std::fprintf(stderr,
-        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld decodeFps=%.2f deliveryFps=%.2f packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu gpuFrames=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu\n",
+        "[DELOS video ts=%lld session=%s] counters reason=%s intervalMs=%lld decodeFps=%.2f deliveryFps=%.2f packetsReceived=%llu decodeUnitsSubmitted=%llu decodedFrames=%llu directFramesHandled=%llu hwMap=%llu/%llu hwTransfer=%llu/%llu deliveredFrames=%llu droppedUnits=%llu droppedFrames=%llu errors=%llu\n",
         logTimestampMs(), g_session_id.c_str(), reason, static_cast<long long>(intervalMs),
         decodedDelta / intervalSeconds, deliveredDelta / intervalSeconds,
         static_cast<unsigned long long>(g_video_packets_received.load()),
@@ -229,6 +232,18 @@ int choosePacedSlot(int preferred, bool gpu) {
 
 int choosePacedCpuSlot(int preferred) { return choosePacedSlot(preferred, false); }
 
+struct GpuSlotChoice { bool paced; int slot; };
+GpuSlotChoice chooseGpuSlot() {
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return {true, -1};
+    const jboolean paced = env->CallBooleanMethod(g_renderer, g_video_uses_paced_slots);
+    if (env->ExceptionCheck()) { finishCallback(env); return {true, -1}; }
+    if (paced != JNI_TRUE) return {false, -1}; // The unpaced converter chooses its own slot.
+    const jint slot = env->CallIntMethod(g_renderer, g_video_choose_slot, -1, JNI_TRUE);
+    if (env->ExceptionCheck()) { finishCallback(env); return {true, -1}; }
+    return {true, slot};
+}
+
 /**
  * A VA-API frame as it is: to the HDR presenter's window during an HDR stream (hdr_presenter_bridge.h), to Lee's EGL window when
  * that presentation runs, else into a GPU slot the DELOS window's GL reads (video_gl_frames.h). False sends it through the CPU instead.
@@ -273,10 +288,16 @@ bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int
         return true;
     }
     if (g_video_presentation != "compose" || g_renderer == nullptr || g_video_gpu_present == nullptr) return false;
+    // Unsupported or disabled direct rendering must retain CPU fallback, even if old GPU slots are held.
+    if (!DelosGlFrames::enabled() || frame->format != AV_PIX_FMT_VAAPI || frame->hw_frames_ctx == nullptr) return false;
     uint64_t generation = 0;
-    const int preferredSlot = g_video_surface.chooseSlot ? choosePacedSlot(-1, true) : -1;
-    if (g_video_surface.chooseSlot && preferredSlot < 0) return false;
-    const int slot = DelosGlFrames::convert(frame, colorSpace, generation, preferredSlot);
+    const auto choice = chooseGpuSlot();
+    if (choice.paced && choice.slot < 0) {
+        // The GPU path is supported but full. Consume this presentation drop; a CPU copy would bypass its capacity limit.
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    const int slot = DelosGlFrames::convert(frame, colorSpace, generation, choice.slot);
     if (slot < 0) return false;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return false;
@@ -287,7 +308,7 @@ bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int
     if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
     else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
     // A paced renderer can decline a full queue. Do not copy the same decoded hardware frame again through the CPU path.
-    return delivered || g_video_surface.chooseSlot != nullptr;
+    return delivered || choice.paced;
 }
 
 void listenerVoid(jmethodID method, jint value) {
@@ -483,9 +504,13 @@ bool presentVideoFrame(int slot, int width, int height, int frameNumber, int64_t
 
 void reportDecoderStatusIfChanged() {
     if ((g_video_decoder == nullptr && g_pyrowave_status.empty()) || g_video_decoder_status == nullptr || g_renderer == nullptr) return;
-    const std::string& current = g_video_decoder != nullptr ? g_video_decoder->backendName() : g_pyrowave_status;
-    if (current == g_last_reported_decoder_status) return;
-    g_last_reported_decoder_status = current;
+    const std::string current = g_video_decoder != nullptr
+        ? std::string("ffmpeg=") + g_video_decoder->codecName() + " " + g_video_decoder->backendName() : g_pyrowave_status;
+    // A growing hardware-frame count confirms output, but is not a decoder-path change on every frame.
+    const auto framesAt = current.find(" hardware-frames=");
+    const std::string state = framesAt == std::string::npos ? current : current.substr(0, framesAt) + " hardware-frames=confirmed";
+    if (state == g_last_reported_decoder_status) return;
+    g_last_reported_decoder_status = state;
     JNIEnv* env = callbackEnv();
     if (env == nullptr) return;
     jstring status = env->NewStringUTF(current.c_str());
@@ -581,6 +606,7 @@ int submitPyroWave(PDECODE_UNIT unit) {
         g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
         return DR_OK;
     }
+    g_output_frames.fetch_add(1, std::memory_order_relaxed);
     bool delivered = false;
     bool decoded = false;
     if (DelosGlFrames::enabled() && g_video_presentation == "compose" && g_renderer != nullptr && g_video_gpu_present != nullptr) {
@@ -630,6 +656,8 @@ int submitPyroWave(PDECODE_UNIT unit) {
     const auto submitNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now() - started).count());
     g_decode_ns_total.fetch_add(queuedNs + submitNs, std::memory_order_relaxed);
+    g_decode_queue_ns.fetch_add(queuedNs, std::memory_order_relaxed);
+    g_decode_work_ns.fetch_add(submitNs, std::memory_order_relaxed);
     g_decode_units_timed.fetch_add(1, std::memory_order_relaxed);
     if (!g_first_video_frame_logged.exchange(true)) {
         std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] first decoded video frame: %dx%d backend=%s (%s)\n",
@@ -657,6 +685,9 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_frames_dropped.store(0);
     g_decode_ns_total.store(0);
     g_decode_units_timed.store(0);
+    g_decode_queue_ns.store(0);
+    g_decode_work_ns.store(0);
+    g_output_frames.store(0);
     g_hand_off_ns_total.store(0);
     g_frames_lost.store(0);
     g_video_bytes_received.store(0);
@@ -771,6 +802,7 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     const uint64_t nowUs = LiGetMicroseconds();
     const uint64_t queuedNs = unit->enqueueTimeUs != 0 && unit->enqueueTimeUs <= nowUs ? (nowUs - unit->enqueueTimeUs) * 1000 : 0;
     const uint64_t handOffBefore = g_video_decoder->diagnostics().handOffNanos;
+    const int framesBefore = g_video_decoder->decodedFrameCount();
     const auto decodeStarted = std::chrono::steady_clock::now();
     const int result = g_video_decoder->submit(g_decode_buffer.data(), length, unit->frameNumber, unit->frameType,
         static_cast<int64_t>(unit->presentationTimeUs), unit->hdrActive, unit->colorspace);
@@ -778,7 +810,11 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
         std::chrono::steady_clock::now() - decodeStarted).count());
     const uint64_t handOffAfter = g_video_decoder->diagnostics().handOffNanos;
     const uint64_t handOffNs = handOffAfter >= handOffBefore ? handOffAfter - handOffBefore : handOffAfter;
-    g_decode_ns_total.fetch_add(queuedNs + submitNs - std::min(handOffNs, submitNs), std::memory_order_relaxed);
+    const uint64_t workNs = submitNs - std::min(handOffNs, submitNs);
+    g_decode_ns_total.fetch_add(queuedNs + workNs, std::memory_order_relaxed);
+    g_decode_queue_ns.fetch_add(queuedNs, std::memory_order_relaxed);
+    g_decode_work_ns.fetch_add(workNs, std::memory_order_relaxed);
+    g_output_frames.fetch_add(static_cast<uint64_t>(std::max(0, g_video_decoder->decodedFrameCount() - framesBefore)), std::memory_order_relaxed);
     g_hand_off_ns_total.fetch_add(handOffNs, std::memory_order_relaxed);
     g_decode_units_timed.fetch_add(1, std::memory_order_relaxed);
     reportDecoderStatusIfChanged();
@@ -1641,7 +1677,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendMouseHS
 // squares in µs) and the PC's processing time (frames reporting it, total in tenths of a millisecond).
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(JNIEnv* env, jobject) {
-    const jlong values[11] = {
+    const jlong values[14] = {
         static_cast<jlong>(g_decode_ns_total.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_decode_units_timed.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_video_decode_units_submitted.load(std::memory_order_relaxed)),
@@ -1653,9 +1689,12 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
         static_cast<jlong>(g_arrival_gap_us_squares.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_host_latency_frames.load(std::memory_order_relaxed)),
         static_cast<jlong>(g_host_latency_total.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_decode_queue_ns.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_decode_work_ns.load(std::memory_order_relaxed)),
+        static_cast<jlong>(g_output_frames.load(std::memory_order_relaxed)),
     };
-    jlongArray result = env->NewLongArray(11);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 11, values);
+    jlongArray result = env->NewLongArray(14);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 14, values);
     return result;
 }
 

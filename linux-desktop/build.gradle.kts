@@ -18,7 +18,7 @@ val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
         Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
     }
 }
-val previewVersion = "35"
+val previewVersion = "38"
 version = "$appVersion-linux-preview-$previewVersion"
 
 kotlin { jvmToolchain(17) }

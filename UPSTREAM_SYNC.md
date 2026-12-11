@@ -1,5 +1,17 @@
 # Android upstream synchronization
 
+## 2026-12-11 — performance investigation review
+
+Refetched Android tags/pruned refs before the next local candidate. The previous
+review baseline is fe59c4a18; shared app/ and shell-desktop/ remain unchanged by
+this Linux-only investigation. No merge or rebase. The new counter/decoder-label,
+GPU-slot and memory-import changes belong to Linux adapters/native rendering.
+The applicable linear-import correction is carried from existing local commit
+8c1dc3a067bc34245bff1303fce29a0d6699074e (Codex, committed by waspsoton),
+without its older branch's unrelated files or test-threshold changes. Existing
+readback conformance and CPU fallback remain enabled. Physical benefits require
+matched testing; no upstream/shared UI feature is excluded by these fixes.
+
 ## 2026-12-11 — 1.7 preparation shared-source synchronization
 
 Verified the clean local Preview 34 branch at a7ca6ee3f and its 4567858b8 /

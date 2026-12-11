@@ -1,5 +1,67 @@
 # DELOS native Linux port
 
+## Preview 35 performance investigation — 2026-12-11
+
+Current acceptance blocker and measurement definitions are owned by
+[the performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md). The maintainer's
+recovery account is **No deliberate change / unsure**; no overlay, remote desktop
+or settings action is inferred. Live reproduction is deferred. HDR physical
+acceptance is unavailable on the current SDR monitor. No live Sunshine stream,
+installation, push, merge, tag or publication was performed.
+
+Started clean at c92e63cea in DELOS-settings-parity / bugfix/10-settings-parity.
+The original checkout's dirty-path inventory remains unchanged. Preview 34/35
+portable, Arch and available source sidecars reverify; intermediate local 36
+portable and 37 portable/Arch are retained, not overwritten. Android tags/pruned
+refs refetched: origin/main remains fe59c4a18; app/ and shell-desktop/ match it.
+The shared shell/in-process engine and native common C/PyroWave are preserved;
+there is no worker rebuild or model/runtime selection.
+
+Evidence before the final import correction:
+- 27 initial telemetry/native tests passed in 5m 25s, no skips/failures.
+- Paced GPU saturation regression failed before the capacity correction:
+  24 HEVC 1080p60 units produced 24 CPU mappings/slot requests and deliveries.
+  Corrected paced cases have zero CPU copies; unpaced transitions and disabled
+  direct rendering retain delivery through their supported route.
+- Intermediate full suites: 661 total / 660 passed / one HDR skip (9m 36s),
+  then 662 total / 661 passed / one HDR skip (7m 43s). Follow-up 29 targeted
+  tests passed, no skips. Preview 37 portable/Arch built; portable runtime smoke
+  passed. These are intermediate results, superseded by the final checks below.
+- Preserved Preview 34 and 35 each decoded/delivered all 120 synthetic HEVC
+  1080p60 frames with VA-API (120 mappings), no decoder errors/drops; software
+  controls also passed. This tests packaged codec functionality, not live route,
+  loss, overlay overhead or comparable per-frame latency.
+- Required-GPU 240-frame HEVC regression failed before the import fix: only
+  2/240 GPU deliveries, decode 0.48 ms, hand-off 9.44 ms, CPU 75%. The existing
+  readback gate rejected the import and fell back to CPU planes.
+- Reviewed local 8c1dc3a06 and carried only its linear texture-layout fix,
+  adapted to today's shared import helper. Same regression then passed in
+  1m 48s: GPU 240/240, drawn 240, hand-off 0.70 ms, decode 0.57 ms,
+  availability-to-draw p95 1.11 ms, CPU 31%. No CPU mappings or transfers.
+  These are independent synthetic warmup/measured runs, not physical streaming.
+
+Final candidate command: `DELOS_TEST_REQUIRE_GPU_FRAMES=1` with the desktop
+wrapper `test writeLinuxTarChecksum --offline --console=plain --no-daemon
+--max-workers=1` in the verified desktop environment. Completed successfully in
+7m 20s: 663 total, 662 passed, one HDR-window skip, zero failures/errors.
+The new measured HEVC regression delivered/drew all 240 frames on the GPU,
+0.56 ms combined decode, 0.65 ms hand-off, 2.53 ms availability-to-draw p95,
+24% CPU and zero CPU mappings/transfers. Performance thresholds unchanged.
+Portable Preview 38 built; Preview 36/37 remain intermediate local artifacts.
+
+Preview 38 Arch packaging completed. Both extracted formats passed executable
+modes, ProcessBuilder, JNI/adjacent core/SDL and launcher/PATH/symlink checks.
+No installation. Artifact paths:
+- `linux-desktop/build/distributions/delos-linux-1.6.3-preview-38-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-38-x86_64.pkg.tar.zst`
+
+New diagnostics preserve combined decode timing while splitting queue/preparation
+and codec work. Active decoder label, raw route logging, output/delivery counts
+and coalesced decoder status updates have regression coverage. Existing pixel
+conformance, unsupported-hardware CPU fallback, draw percentage and p95 bounds
+are retained. Timing correlation with delayed/reordered FFmpeg output remains
+unvalidated. Keep the physical release blocker open.
+
 ## Preview 32 publication verified — 2026-12-02
 
 Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)

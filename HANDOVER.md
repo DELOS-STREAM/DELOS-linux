@@ -1,5 +1,38 @@
 # Linux session handover
 
+## 2026-12-11 — performance investigation, physical blocker remains
+
+Supersedes the current-action portion of the Preview 35 handover below. Continue
+in `DELOS-settings-parity`, `bugfix/10-settings-parity`; baseline c92e63cea was
+clean. Preserve the unrelated dirty original checkout and Preview 34/35 rollback
+packages. No push, publication, installation or release is authorized.
+
+Recovery is recorded as **No deliberate change / unsure**. Do not infer overlay,
+remote desktop or settings changes caused it. Overlay on/off reproduction is
+deferred by the maintainer. No live stream was started during this investigation.
+The owning evidence, counter definitions, confirmed defects and unresolved limits
+are in [the performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md).
+
+Linux-only candidate changes distinguish active decoder from requested decoder,
+actual decoder outputs from deliveries, and core queue from codec work. Status
+callbacks no longer repeat for every hardware frame. Saturated paced GPU slots
+drop presentation instead of copying the same frame through CPU planes; dynamic
+pacing changes and unsupported-path fallback have regression coverage. The
+previous local linear GL import fix (8c1dc3a06) is carried selectively,
+with a required-GPU 1080p60 HEVC regression that fails on the baseline import.
+No Android-owned source or worker rebuild is involved.
+
+Final full run and portable build: 663 tests / 662 passed / one HDR-window skip,
+zero failures/errors, 7m 20s with required-GPU validation enabled. Measured HEVC
+240 decoded/delivered/drawn, all GPU, no CPU mappings/transfers. Preview 38 is
+the new local candidate; 36/37 remain intermediate preserved builds. Both portable/Arch extracted runtime, JNI/core/SDL, ProcessBuilder and
+launcher/symlink checks pass. Final source/checksum evidence belongs in PORTING.md.
+
+Next physical action, when the maintainer is ready: matched Preview 34/35/new
+candidate/Moonlight runs with overlay enabled and disabled, actual active routes,
+raw counts, pacing and remote desktop state recorded. Keep the 1.7.0 acceptance
+blocker open. HDR physical acceptance is unavailable on the SDR monitor.
+
 ## 2026-12-11 — local Preview 35, 1.7 acceptance still pending
 
 Continue `bugfix/10-settings-parity`; implementation commit c3cf641c7.

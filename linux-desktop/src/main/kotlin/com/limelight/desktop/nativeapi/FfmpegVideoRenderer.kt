@@ -150,7 +150,16 @@ class FfmpegVideoRenderer(
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
 
+    private var decoderEvidence = ""
+
     override fun onDecoderStatus(description: String) {
+        val label = linuxDecoderLabel(description)
+        val evidence = label + "/" + description.contains("hardware-frames=")
+        if (evidence != decoderEvidence) {
+            decoderEvidence = evidence
+            com.limelight.diag.DiagLog.i("Stream", "Decoder: $description")
+        }
+        // Keep the raw status for route detection; the overlay adapts its label at the statistics boundary.
         mutableDecoderStatus.value = description
     }
 

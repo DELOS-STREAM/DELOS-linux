@@ -280,4 +280,22 @@ class NativeStreamTest {
         assertFalse(combos.onKey(ShellKeys.KEYCODE_C, true, StreamKeyCombos.modifierMaskOf(ShellKeys.KEYCODE_C)))
         assertEquals(StreamKeyCombos.MODIFIER_CTRL, combos.modifiers)
     }
+    @Test fun decodedFramesAreIndependentOfDeliveryAndDecodeWaitIsNotCodecWork() {
+        val window = StatsWindow()
+        fun counters(frames: Long) = NativeMoonlightConnection.VideoStats(
+            decodeNanos = frames * 101_000_000L, decodedUnits = frames, receivedUnits = frames, lostFrames = 0,
+            decodeQueueNanos = frames * 100_000_000L, decodeWorkNanos = frames * 1_000_000L, outputFrames = frames)
+        assertNull(window.next(0L, 0, 0, counters(0)))
+        val sample = window.next(1_000_000_000L, 45, 44, counters(60))!!
+        assertEquals(60f, sample.receivedFps)
+        assertEquals(60f, sample.incomingFps)
+        assertEquals(44f, sample.renderingFps)
+        assertEquals(101f, sample.decodeMs)
+        assertEquals(100f, sample.decodeQueueMs)
+        assertEquals(1f, sample.decodeWorkMs)
+        assertEquals(0f, sample.lossPercent)
+        val idle = window.next(2_000_000_000L, 45, 44, counters(60))!!
+        assertNull(idle.decodeWorkMs)
+        assertNull(idle.decodeQueueMs)
+    }
 }

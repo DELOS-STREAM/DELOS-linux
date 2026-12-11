@@ -31,7 +31,7 @@ public:
     /** A frame is in [slot]; [colorSpace] is Moonlight's COLORSPACE_* of its pixels and [fullRange] their range. */
     using FramePresented = std::function<bool(int slot, int width, int height, int frameNumber,
                                                int64_t presentationTimeUs, bool hdr, int colorSpace, bool fullRange)>;
-    /** Takes a hardware frame as it is (no CPU copy); false hands it to the CPU path. [colorSpace] is the stream's. */
+    /** Handles a hardware frame without a CPU copy, including an intentional presentation drop; false asks for CPU fallback. */
     using DirectFrameSubmit = std::function<bool(const AVFrame* frame, int frameNumber, int64_t presentationTimeUs, int colorSpace)>;
 
     struct Diagnostics {
@@ -68,6 +68,7 @@ public:
     void close();
 
     bool usingHardware() const;
+    const char* codecName() const;
     const std::string& backendName() const { return backend; }
     int decodedFrameCount() const { return framesDecoded; }
     const Diagnostics& diagnostics() const { return stats; }

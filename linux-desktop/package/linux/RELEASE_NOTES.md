@@ -1,3 +1,82 @@
+# Preview 38 — local performance investigation candidate
+
+The Preview 35 discrepancy remains a 1.7.0 acceptance blocker. Recovery is
+**No deliberate change / unsure**. No overlay, remote desktop or settings action
+is assumed to explain it. Controlled physical reproduction remains pending.
+
+Includes the decoder label/count/timing diagnostics and paced GPU-capacity fix
+from the intermediate local candidates below. Adds the reviewed linear GL
+import correction from local 8c1dc3a06 (Codex / waspsoton). It fixes a reproduced
+1080p60 HEVC readback failure that forced CPU fallback. The required-GPU test
+failed before correction and passes with all 240 measured frames on the GPU.
+The conformance gate, CPU fallback and performance thresholds are retained.
+This synthetic result does not establish the physical incident's cause.
+
+Preview 34/35 and intermediate 36/37 packages are preserved. Use this candidate
+for the later matched comparison. HDR physical testing is unavailable on the
+current monitor. Delayed/reordered FFmpeg correlation remains unvalidated.
+No publication, installation or release approval is implied. Evidence and limits:
+PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md.
+
+---
+
+# Preview 37 — local performance investigation build
+
+The Preview 35 versus Moonlight discrepancy remains a 1.7.0 acceptance blocker.
+Recovery is recorded as no deliberate change / unsure. This build corrects
+telemetry and a reproduced GPU-capacity fallback defect; it does not establish
+the cause of the physical slowdown or spontaneous recovery.
+
+The overlay shows the selected decoder backend while route diagnostics retain
+full details. New diagnostic samples distinguish decoder queue/preparation from
+codec work, actual decoder output from presentation, raw frame counts and the
+requested stream/overlay configuration. Decoder status notifications track path
+changes and first hardware confirmation instead of every growing frame count.
+
+Full paced GPU slots consume a presentation drop instead of copying the same
+frame through CPU planes. Current pacing state is checked after mode changes;
+unpaced slot selection and unsupported-path CPU fallback remain available.
+The regression uses synthetic 1080p60 HEVC and tests both pacing transitions.
+
+Preview 34/35 remain rollback packages. Preview 36 is an intermediate local
+candidate; use Preview 37 for the controlled diagnostic reproduction. Performance
+thresholds are unchanged. Physical overlay on/off and matched client comparisons
+remain pending. The current monitor cannot provide HDR physical acceptance.
+Delayed/reordered FFmpeg frame correlation remains unvalidated. Validation and
+limits belong in PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md.
+No publication, installation or release approval is implied.
+
+---
+
+# Preview 36 — local performance investigation build
+
+The Preview 35 versus Moonlight discrepancy remains a 1.7.0 acceptance blocker.
+The maintainer reports no deliberate change / unsure when performance recovered.
+This build does not claim that overlay use or a settings change caused recovery.
+
+The decoder field now shows the selected backend, and diagnostics identify the
+FFmpeg codec and first hardware output. Decoded counts actual decoder outputs
+instead of frames delivered to presentation. Diagnostic samples separate core
+queue/preparation time from codec work, retain combined decode timing, and log
+raw counts plus requested stream/overlay settings. Decode timing is not simply
+hardware execution time; estimated presentation is not measured panel latency.
+
+A full GPU presentation queue now drops that presentation instead of copying the
+same hardware frame through CPU planes. A real synthetic 1080p60 HEVC regression
+reproduced 24 unnecessary CPU requests for 24 refused GPU slots before the fix.
+Unsupported direct-render paths still use the existing CPU fallback. Decoder
+status notifications no longer fire for every growing hardware-frame count.
+
+Existing performance thresholds remain unchanged. Validation evidence and limits
+belong in PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md. Preview 34 and 35
+packages are preserved. Matched live Preview 34/35/36 and Moonlight runs, overlay
+on/off, actual live decoder/copy paths and spontaneous recovery remain unresolved.
+The current monitor cannot provide physical HDR acceptance. Delayed/reordered
+FFmpeg output correlation is not validated by the no-B-frame fixtures.
+No publication, installation or release approval is implied by this local build.
+
+---
+
 # Preview 35 — local 1.7 preparation package
 
 The shared Android interface is synchronized to fe59c4a18. Compact statistics use

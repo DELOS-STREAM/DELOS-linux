@@ -1,5 +1,13 @@
 # Linux port bug status
 
+## Preview 35 — physical performance discrepancy (release blocker)
+
+Maintainer gameplay/controller success does not clear the large HEVC FPS/latency
+discrepancy against Moonlight. Recovery is recorded as **No deliberate change /
+unsure**. Evidence, definitions, corrections and unresolved checks belong in
+[performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md). Preserve Preview 34/35;
+retain thresholds and publication approval gate. Physical HDR is unavailable.
+
 ## 2026-12-11 — repeated discovery and offline polling investigation
 
 The live shell uses shell-desktop's ComputerManagerService/JmDNSDiscoveryAgent

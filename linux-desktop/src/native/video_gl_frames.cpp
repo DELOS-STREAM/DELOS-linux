@@ -255,6 +255,9 @@ GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicate
     if (!failed) {
         glGenTextures(1, &texture);
         glBindTexture(GL_TEXTURE_2D, texture);
+        // The dedicated-allocation hint does not select texture layout; linear VA-API exports need explicit linear storage.
+        if (!dedicated)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_TILING_EXT, GL_LINEAR_TILING_EXT);
         g_gl.texStorageMem2D(GL_TEXTURE_2D, 1, GL_RGBA8, width, height, memory, offset);
         failed = glGetError() != GL_NO_ERROR;
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
