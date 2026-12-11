@@ -85,4 +85,5 @@ and claim the live shared shell is fixed.
 PS parking requires the shared lifecycle contract; normal focus-loss input
 release is implemented but is not park/resume. Diagnostics export still uses
 the desktop file/editor route rather than a share sheet. These are real remaining
-functional gaps, not physical test passes. Steam Deck/SteamOS acceptance remains physical and unverified.
+functional gaps, not physical test passes. Steam Deck/SteamOS packaging and
+acceptance are separate in [SteamOS notes](LINUX_STEAMOS.md).

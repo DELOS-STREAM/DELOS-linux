@@ -398,3 +398,18 @@ Upstream artifact `9833932661` (`moonlight-android-deps.zip`) is downloaded agai
 `354ad373cd160cb18a863e04222a16d13cfa49647c6c1fe3f3d5665ba03efbd8`.
 Comparison with `cmp` finds all eight `.a` files byte-identical to the tracked libraries. The owner keeps copies
 outside the repository. This preserves the upstream artifact comparison, not a source rebuild or build attestation.
+
+## Local Linux SteamOS test bundle dependencies
+
+The Flatpak packager records generated native dependencies by SONAME, installed
+Arch/CachyOS package/version, source-project URL, license declaration and SHA256
+in `licenses/flatpak-native/native-dependencies.json`, with package/common license
+texts. These generated binaries are not tracked. libc/C++/graphics loaders and
+GPU drivers come from Freedesktop Platform 26.08 and its graphics extensions.
+The standalone Valve gamescope WSI layer comes from gamescope 3.17.0-1, source
+[ValveSoftware/gamescope](https://github.com/ValveSoftware/gamescope), package
+licenses BSD-2-Clause/BSD-3-Clause/LicenseRef-Reshade; its LICENSE is included.
+No Moonlight Qt binary is bundled or used at runtime. Corresponding distro build
+recipes/source review is a public-distribution gate; this is a local test bundle,
+not a reproducible SDK/Flathub release. Exact archive/source verification and
+physical limits are recorded in PORTING.md and [SteamOS notes](LINUX_STEAMOS.md).

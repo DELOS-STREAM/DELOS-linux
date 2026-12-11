@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import hashlib
+import contextlib
+import io
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('package_flatpak', Path(__file__).with_name('package-flatpak.py'))
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class FlatpakPackageTest(unittest.TestCase):
+    def test_core_runtime_and_graphics_libraries_are_never_bundled_from_the_host(self):
+        for name in ('libc.so.6', 'libm.so.6', 'libmvec.so.1', 'libpthread.so.0', 'libstdc++.so.6', 'libgcc_s.so.1',
+                     'libGL.so.1', 'libEGL.so.1', 'libGLX.so.0', 'libGLdispatch.so.0', 'libvulkan.so.1',
+                     'libdrm_amdgpu.so.1', 'libva.so.2', 'libva-drm.so.2', 'libgbm.so.1', 'libX11.so.6',
+                     'libxcb.so.1', 'libwayland-client.so.0'):
+            self.assertIsNotNone(module.RUNTIME_LIBRARY.match(name), name)
+        for name in ('libavcodec.so.63', 'libswscale.so.10', 'libplacebo.so.349', 'libopus.so.0', 'libSDL2-2.0.so.0'):
+            self.assertIsNone(module.RUNTIME_LIBRARY.match(name), name)
+
+    def test_unresolved_native_dependency_is_a_build_failure(self):
+        with self.assertRaisesRegex(ValueError, 'Unresolved native dependency'):
+            module.linked_libraries('libavcodec.so.63 => not found')
+
+    def test_ldd_collects_sonames_without_host_paths_in_the_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            library = Path(directory) / 'actual.so.1'
+            library.write_bytes(b'native fixture')
+            result = module.linked_libraries(f' libavcodec.so.63 => {library} (0x123)\n libGL.so.1 => {library} (0x345)')
+            self.assertEqual({'libavcodec.so.63': library}, result)
+            with self.assertRaisesRegex(ValueError, 'Invalid dependency soname'):
+                module.linked_libraries(f' ../../other.so => {library} (0x123)')
+
+    def test_existing_bundle_or_sidecar_is_preserved_before_preparation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for existing in ('bundle.flatpak', 'bundle.flatpak.sha256'):
+                target = root / existing
+                target.write_bytes(b'preserved rollback')
+                argv = ['package-flatpak.py', str(root / 'input.tar.gz'), '--work-dir', str(root / 'work'),
+                        '--output', str(root / 'bundle.flatpak'), '--revision', 'a' * 40]
+                with patch('sys.argv', argv), patch.object(module, 'prepare') as prepare, contextlib.redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as error:
+                        module.main()
+                    self.assertEqual(2, error.exception.code)
+                    prepare.assert_not_called()
+                self.assertEqual(b'preserved rollback', target.read_bytes())
+                target.unlink()
+
+    def test_input_archive_must_have_an_exact_relative_checksum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'delos-linux-1.6.3-preview-39-x86_64.tar.gz'
+            archive.write_bytes(b'archive fixture')
+            sidecar = Path(str(archive) + '.sha256')
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            sidecar.write_text(f'{digest}  {archive.name}\n')
+            self.assertEqual(('1.6.3', '39'), module.verify_archive(archive))
+            sidecar.write_text(f'{digest}  ../{archive.name}\n')
+            with self.assertRaisesRegex(ValueError, 'relative sidecar'):
+                module.verify_archive(archive)
+            sidecar.write_text(f'{digest}  {archive.name}\n')
+            archive.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                module.verify_archive(archive)
+
+
+if __name__ == '__main__':
+    unittest.main()

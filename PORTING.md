@@ -1,5 +1,69 @@
 # DELOS native Linux port
 
+## Preview 39 automated readiness checkpoint — 2026-12-11
+
+Source sync `1081effec` carries Android 99fd61d72 / 3f6a6b03d by Claude / Meitoncz,
+with exact app/ and shell-desktop/ equality, current Pearl documentation and
+obsolete FSRCNNX license removal. New Pearl arithmetic/shader reference: 16 pass
+in 0.599 s using cached JUnit and source-extracted asset-path constants only.
+The initial direct compile lacked the Android Pearl class; the limited harness
+is not an Android GLES build or GPU acceptance. Linux output remains disabled;
+no model training or inference runtime is selected.
+
+Linux fixes `1241088e6`: packet-owned FFmpeg metadata through reorder/flush,
+route diagnostics, full SDR/input/HDR top-center geometry (API 9), metered bitrate
+with a bounded read-only NetworkManager query, and PR #15 / 5119de26a clipboard
+privacy (waspsoton / ChatGPT) plus Codex 458c5a4a6 redaction. Fresh contexts verify
+clear-default special keys retain imports. Remaining requirements and physical
+acceptance are owned by settings parity, performance audit and SteamOS notes.
+
+Regression evidence:
+- Before metadata correction a real H.264 B-frame fixture decoded/delivered 36
+  frames but retained only 34 identities; the regression failed. It now requires
+  all 36, actual reordering and matching timestamps, including flush. Existing
+  H.264/HEVC auto/software lifecycles also check distinct packet identities.
+- Native placement's negative control (original centered behavior ignoring the
+  top flag) fails the top/FILL assertions. The corrected native regression and
+  actual Compose pixel/letterbox checks pass with centered controls retained.
+  A new test initially compared an exact floating-point zero against -0.000061
+  pixels; only that new geometry assertion uses 0.001 pixel tolerance. Existing
+  performance thresholds are unchanged.
+- Final targeted run: 24 passed, no failures/skips, 2m 24s. Seven clipboard tests
+  use synthetic text and verify the sensitive hint and exception redaction.
+- Full `test writeLinuxTarChecksum packagedRuntimeSmoke` with
+  `DELOS_TEST_REQUIRE_GPU_FRAMES=1 --offline --console=plain --no-daemon
+  --max-workers=1`: 675 total, 674 passed, one HDR-window skip, zero failures/errors,
+  9m 26s. Native jobs at most two, existing heap caps, no clean or worker rebuild.
+- Required-GPU measured HEVC 1920×1080/60: submitted/decoded/delivered/drawn 240,
+  all GPU; zero mappings/transfers; combined decode 0.58 ms, hand-off 0.64 ms,
+  available-to-draw p95 2.59 ms, process CPU 24%. Independent warmup/measurement,
+  synthetic content; not live streaming or physical latency.
+- Five Flatpak Python regressions pass. Binary manifest: 776 matching entries.
+  Twelve changed-document link/anchor checks pass. No FSRCNNX file remains in
+  the Preview 39 JAR (only an empty directory); all three current Pearl shaders
+  are present.
+
+Portable and Arch Preview 39 built; both extracted formats pass Java executable
+modes, ProcessBuilder, JNI/adjacent core/SDL and launcher/PATH/symlink checks.
+Flatpak preflight in Freedesktop Platform 26.08 passes ProcessBuilder, bundled
+engine/SDL and the independent Valve WSI library's Vulkan-loader ABI negotiation.
+It records 132 native dependencies with package versions/hashes/licenses. The
+preflight opens no window or compositor. It does not validate OLED HDR output.
+
+Automatic approval review rejected broad Flatpak host-OS/gamescope filesystem
+access. The accepted safer alternative bundles Valve's independent WSI library
+and allows one graphics IPC socket, without host-OS/home access. No workaround
+exposes the rejected host library tree. The final export and exact source/archive
+checks follow in the evidence below; public dependency build recipes/source
+review remains pending.
+
+Original checkout's dirty-path inventory is unchanged. Preview 34/35/36/37/38
+archives are preserved. Only disposable test extraction copies from the completed
+package A/B harness were removed; original archives, harness and result log were
+retained. Recovery remains **No deliberate change / unsure**. No live stream,
+installation, system/service change, push, merge, tag or publication. Physical
+acceptance stays pending; no tester is contacted without instruction.
+
 ## Preview 35 performance investigation — 2026-12-11
 
 Current acceptance blocker and measurement definitions are owned by

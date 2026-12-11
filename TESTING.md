@@ -1,5 +1,22 @@
 # Linux testing
 
+## Preview 39 checks and SteamOS acceptance
+
+New real-codec regression exercises H.264 B-frame output and flush, requiring all
+36 packet identities and actual reordering; auto/software H.264/HEVC lifecycle
+fixtures also check provenance. Native `videoPlacementSmoke` tests HDR geometry
+without a display; JVM mapping and fresh-load preferences cover the same top
+alignment, with FIT/FILL/STRETCH controls. Metered-state parsing and persisted
+launch bitrate, special-key clear/default/import reload, and seven clipboard
+privacy/redaction cases are covered. Existing FPS/draw/p95 thresholds remain.
+
+Run the full Linux suite with `DELOS_TEST_REQUIRE_GPU_FRAMES=1` on this verified
+HD 630 desktop. One wrapper/worker, native jobs at most two; no clean or worker
+rebuild. The separate packager tests are `python3 -m unittest discover -s
+linux-desktop/package/flatpak -p 'test_*.py'`. Container media/graphics checks are
+separate evidence from SteamOS hardware. The physical matrix and installation
+are in [the Deck tester guide](linux-desktop/package/linux/STEAMOS_TESTING.md).
+
 ## Performance discrepancy regression — 2026-12-11
 
 `NativeStreamLinuxTest.hevc1080p60GpuDeliveryDoesNotSilentlyFallBack` is opt-in via

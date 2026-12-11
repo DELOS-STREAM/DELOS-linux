@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Prepare a local SteamOS test bundle from a verified portable archive; never installs or publishes."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tarfile
+import zipfile
+
+APP_ID = 'io.github.delos_stream.DelosPreview'
+RUNTIME = 'org.freedesktop.Platform/x86_64/26.08'
+# libc and the graphics/driver ABI come from the Flatpak runtime and its GPU extensions.
+RUNTIME_LIBRARY = re.compile(r'^(?:ld-linux|lib(?:c|m|mvec|dl|pthread|rt|util|resolv|anl|BrokenLocale|stdc\+\+|gcc_s|nss_[^.]*)\.so(?:\.|$)|lib(?:EGL|GL|GLX|GLdispatch|GLESv[12]|OpenGL|vulkan|drm[^.]*|va(?:-drm|-x11)?|gbm|wayland[^.]*|X[^.]*|xcb[^.]*)\.so(?:\.|$))')
+
+
+def sha256(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_archive(archive):
+    text = Path(str(archive) + '.sha256').read_text().strip()
+    digest, name = text.split(maxsplit=1)
+    if name != archive.name or digest != sha256(archive):
+        raise ValueError('Portable archive checksum or relative sidecar name does not match')
+    match = re.fullmatch(r'delos-linux-(\d+\.\d+\.\d+)-preview-(\d+)-x86_64.tar.gz', archive.name)
+    if not match:
+        raise ValueError('Expected a uniquely versioned x86_64 portable archive')
+    return match.groups()
+
+
+def linked_libraries(text):
+    result = {}
+    for line in text.splitlines():
+        if '=> not found' in line:
+            raise ValueError('Unresolved native dependency: ' + line.strip())
+        match = re.match(r'\s*(\S+) => (/\S+) ', line)
+        if match and not RUNTIME_LIBRARY.match(match[1]):
+            name, filename = match.groups()
+            path = Path(filename).resolve(strict=True)
+            if Path(name).name != name:
+                raise ValueError('Invalid dependency soname')
+            result[name] = path
+    return result
+
+
+def package_owners(paths):
+    env = dict(os.environ, LC_ALL='C')
+    output = subprocess.check_output(['pacman', '-Qo', '--', *map(str, paths)], text=True, env=env)
+    owners = {}
+    for line in output.splitlines():
+        match = re.fullmatch(r'(.+) is owned by (\S+) (\S+)', line)
+        if not match:
+            raise ValueError('Unrecognised package ownership record')
+        filename, package, version = match.groups()
+        owners[Path(filename)] = (package, version)
+    if set(owners) != set(paths):
+        raise ValueError('Every bundled native dependency must have package provenance')
+    return owners
+
+
+def package_details(packages):
+    output = subprocess.check_output(['pacman', '-Qi', '--', *packages], text=True, env=dict(os.environ, LC_ALL='C'))
+    details = {}
+    for record in output.split('\n\n'):
+        fields = {}
+        for line in record.splitlines():
+            key, separator, value = line.partition(' : ')
+            if separator:
+                fields[key.strip()] = value.strip()
+        if 'Name' in fields:
+            details[fields['Name']] = dict(sourceProject=fields.get('URL', 'unknown'),
+                licenses=fields.get('Licenses', 'unknown'),
+                buildOrigin='Installed Arch/CachyOS package; corresponding build recipes require publication review')
+    if set(details) != set(packages):
+        raise ValueError('Native package licensing metadata is incomplete')
+    return details
+
+
+def run(*args, **kwargs):
+    subprocess.run(list(map(str, args)), check=True, **kwargs)
+
+
+def prepare(archive, work, revision):
+    app_version, preview = verify_archive(archive)
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise ValueError('Record the exact committed source revision')
+    work.mkdir(parents=True, exist_ok=False)
+    files = work / 'files'
+    files.mkdir()
+    extracted = work / 'portable'
+    with tarfile.open(archive) as source:
+        source.extractall(extracted, filter='data')
+    image = extracted / archive.name.removesuffix('.tar.gz')
+    app = files / 'lib/delos'
+    app.parent.mkdir(parents=True)
+    image.rename(app)
+    # Read dependencies from the shipped native bytes, never a different worktree/build.
+    roots = work / 'native-roots'
+    roots.mkdir()
+    for jar in sorted((app / 'lib/app').glob('*.jar')):
+        with zipfile.ZipFile(jar) as source:
+            for entry in source.namelist():
+                if entry.startswith('native/linux-x86_64/') and entry.endswith('.so'):
+                    name = Path(entry).name
+                    if (roots / name).exists():
+                        raise ValueError('Duplicate packaged native library: ' + name)
+                    (roots / name).write_bytes(source.read(entry))
+                    (roots / name).chmod(0o755)
+    if not (roots / 'libdelos-core-bridge.so').is_file() or not (roots / 'libmoonlight-common-c.so').is_file():
+        raise ValueError('Portable archive lacks its in-process native engine')
+    env = dict(os.environ, LC_ALL='C', LD_LIBRARY_PATH=str(roots))
+    libraries = {}
+    for library in sorted(roots.glob('*.so')):
+        linked = subprocess.check_output(['ldd', str(library)], text=True, env=env)
+        for name, path in linked_libraries(linked).items():
+            if path.parent != roots.resolve():
+                if name in libraries and libraries[name] != path:
+                    raise ValueError('Conflicting native dependency: ' + name)
+                libraries[name] = path
+    # Package the independent Valve WSI layer; do not expose the host OS library tree.
+    wsi = Path('/usr/lib/libVkLayer_FROG_gamescope_wsi_x86_64.so')
+    if not wsi.is_file():
+        raise ValueError('SteamOS HDR test bundle requires the independently packaged Valve gamescope WSI layer')
+    libraries[wsi.name] = wsi.resolve()
+    owners = package_owners(sorted(set(libraries.values())))
+    native = files / 'lib/delos-native'
+    native.mkdir()
+    manifest = []
+    packages = sorted(set(package for package, _ in owners.values()))
+    details = package_details(packages)
+    for name, path in sorted(libraries.items()):
+        package, version = owners[path]
+        shutil.copy2(path, native / name)
+        manifest.append(dict(soname=name, sha256=sha256(native / name), package=package, version=version, **details[package]))
+    license_root = app / 'licenses/flatpak-native'
+    license_root.mkdir(parents=True)
+    for package in ['common', *packages]:
+        source = Path('/usr/share/licenses') / package
+        if source.is_dir():
+            shutil.copytree(source, license_root / package, symlinks=False)
+    metadata = dict(sourceRevision=revision, inputArchive=archive.name, inputSha256=sha256(archive),
+                    runtime=RUNTIME, runtimeCommit=subprocess.check_output(['flatpak', 'info', '--show-commit', RUNTIME], text=True).strip(),
+                    excluded='libc and graphics/driver ABI supplied by runtime extensions', libraries=manifest)
+    (license_root / 'native-dependencies.json').write_text(json.dumps(metadata, indent=2) + '\n')
+    (license_root / 'README.txt').write_text('Native dependencies copied from the recorded installed Arch/CachyOS packages.\n'
+        'This local test bundle is not a Flathub release. Review dependency build recipes and corresponding sources before public distribution.\n'
+        'The application and recursive native engine sources are in the matching DELOS source archive.\n')
+    bin_dir = files / 'bin'
+    bin_dir.mkdir()
+    launcher = bin_dir / 'delos-linux-preview'
+    launcher.write_text('#!/bin/sh\nexport LD_LIBRARY_PATH="/app/lib/delos-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+                        'exec /app/lib/delos/bin/delos-linux-preview "$@"\n')
+    launcher.chmod(0o755)
+    share = files / 'share'
+    desktop = share / 'applications' / f'{APP_ID}.desktop'
+    desktop.parent.mkdir(parents=True)
+    desktop.write_text('[Desktop Entry]\nType=Application\nName=DELOS Linux Preview\n'
+        f'Exec=delos-linux-preview %u\nIcon={APP_ID}\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\n')
+    icon_source = app / 'lib/delos-linux-preview.png'
+    header = icon_source.read_bytes()[:24]
+    if header[:8] != b'\x89PNG\r\n\x1a\n':
+        raise ValueError('Portable app image has no valid application icon')
+    width, height = struct.unpack('>II', header[16:24])
+    icon = share / f'icons/hicolor/{width}x{height}/apps' / f'{APP_ID}.png'
+    icon.parent.mkdir(parents=True)
+    shutil.copy2(icon_source, icon)
+    layer_dir = share / 'vulkan/implicit_layer.d'
+    layer_dir.mkdir(parents=True)
+    layer = dict(file_format_version='1.0.0', layer=dict(
+        name='VK_LAYER_FROG_gamescope_wsi_x86_64', type='GLOBAL', api_version='1.3.221',
+        library_path='/app/lib/delos-native/libVkLayer_FROG_gamescope_wsi_x86_64.so', implementation_version='1',
+        description='Gamescope WSI (x86_64)',
+        functions=dict(vkNegotiateLoaderLayerInterfaceVersion='vkNegotiateLoaderLayerInterfaceVersion'),
+        enable_environment=dict(ENABLE_GAMESCOPE_WSI='1'), disable_environment=dict(DISABLE_GAMESCOPE_WSI='1')))
+    (layer_dir / 'VkLayer_FROG_gamescope_wsi.x86_64.json').write_text(json.dumps(layer, indent=2) + '\n')
+    (work / 'metadata').write_text(f'[Application]\nname={APP_ID}\nruntime={RUNTIME}\nsdk=org.freedesktop.Sdk/x86_64/26.08\ncommand=delos-linux-preview\n')
+    run('flatpak', 'build-finish', '--command=delos-linux-preview', '--share=network', '--share=ipc',
+        '--socket=x11', '--socket=wayland', '--socket=pulseaudio', '--device=all',
+        '--unset-env=LIBVA_DRIVER_NAME', '--unset-env=LIBVA_DRIVERS_PATH',
+        '--filesystem=xdg-pictures/DELOS:create', '--filesystem=xdg-download:rw',
+        '--filesystem=xdg-run/gamescope-0:ro',
+        '--system-talk-name=org.freedesktop.NetworkManager', work)
+    for smoke in ('--process-builder-smoke', '--bundle-smoke'):
+        run('flatpak', 'build', '--runtime', '--readonly', work, '/app/bin/delos-linux-preview', smoke)
+    probe = files / 'libexec/delos-wsi-probe'
+    probe.parent.mkdir()
+    try:
+        run('cc', '-std=c11', '-O2', '-Wall', '-Wextra', Path(__file__).with_name('wsi_probe.c'), '-ldl', '-o', probe)
+        run('flatpak', 'build', '--runtime', '--readonly', work, '/app/libexec/delos-wsi-probe',
+            '/app/lib/delos-native/libVkLayer_FROG_gamescope_wsi_x86_64.so')
+    finally:
+        probe.unlink(missing_ok=True)
+        probe.parent.rmdir()
+    print(f'Prepared {APP_ID} preview-{preview}: {len(manifest)} recorded non-graphics libraries', flush=True)
+    return preview
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('portable', type=Path)
+    parser.add_argument('--work-dir', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--revision', required=True)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    if output.exists() or Path(str(output) + '.sha256').exists():
+        parser.error('Preserve existing bundles: use a new preview name')
+    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision)
+    repo = args.work_dir.resolve() / 'repository'
+    run('flatpak', 'build-export', repo, args.work_dir.resolve(), 'preview-' + preview)
+    temporary = output.with_name(output.name + '.partial')
+    if temporary.exists():
+        parser.error('Existing partial bundle needs inspection; do not overwrite it')
+    try:
+        run('flatpak', 'build-bundle', '--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo',
+            repo, temporary, APP_ID, 'preview-' + preview)
+        # Atomic, exclusive publication to the local output path; no existing archive can be replaced.
+        os.link(temporary, output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    with Path(str(output) + '.sha256').open('x') as sidecar:
+        sidecar.write(f'{sha256(output)}  {output.name}\n')
+    print('Created local bundle:', output.name)
+
+
+if __name__ == '__main__':
+    main()

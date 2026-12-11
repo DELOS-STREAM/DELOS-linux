@@ -1,5 +1,25 @@
 # Current Linux project state
 
+## 2026-12-11 — Preview 39 readiness checkpoint
+
+Local Preview 39 completes the current automated fixes and portable/Arch checks:
+674 passed, one HDR-window skip, zero failures/errors. Android app/shared shell
+match 3f6a6b03d. Delayed frame provenance, top-center SDR/input/HDR geometry,
+metered bitrate and clipboard privacy are corrected. Actual Compose pixels,
+fresh-load settings and required-GPU HEVC have regression coverage.
+
+SteamOS Flatpak preflight passes native/ProcessBuilder and independent Valve WSI
+loader-ABI checks; final export/source evidence follows in HANDOVER/PORTING.
+The [consolidated handover](HANDOVER.md) owns package paths, remaining parity gaps,
+physical acceptance and next actions. [SteamOS notes](docs/LINUX_STEAMOS.md) separate
+Deck-specific limits; no AMD/OLED hardware pass is claimed. Earlier checkpoint
+sections below are historical and do not override the Preview 39 handover.
+
+The physical discrepancy and intermittent recovery still block 1.7 acceptance.
+Recovery is **No deliberate change / unsure**; overlay on/off testing waits for
+the maintainer. Preview 34/35 rollback packages and the other checkout's dirty
+work are preserved. No pushes, publication, installation or model/runtime choice.
+
 ## 2026-12-11 — physical performance blocker takes priority
 
 Preview 35 launches, connects, plays 1080p and accepts Xbox Elite Series 2 input
