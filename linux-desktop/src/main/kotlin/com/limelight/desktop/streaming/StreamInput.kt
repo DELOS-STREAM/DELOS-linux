@@ -383,7 +383,7 @@ internal class StreamInput(
     fun pointerAt(x: Float, y: Float, viewWidth: Float, viewHeight: Float, frameWidth: Int, frameHeight: Int, mode: PreferenceConfiguration.ScaleMode) {
         if (!mouseToHost || SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
         val live = stream.liveConnection ?: return
-        val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode) ?: return
+        val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode, stream.prefConfig.alignDisplayTopCenter) ?: return
         live.sendMousePosition(point.x, point.y, frameWidth, frameHeight)
     }
 

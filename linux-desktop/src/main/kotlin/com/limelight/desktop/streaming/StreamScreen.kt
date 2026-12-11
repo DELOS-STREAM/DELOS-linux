@@ -133,6 +133,7 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
 private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) {
     val renderer = stream.renderer
     val mode = stream.scaleMode
+    val alignTop = stream.prefConfig.alignDisplayTopCenter
     val input = stream.input
     var size by remember { mutableStateOf(IntSize.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -143,7 +144,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
         .onSizeChanged { size = it }
         .onGloballyPositioned { origin = it.positionInRoot() }
         .pointerHoverIcon(cursor)
-        .pointerInput(stream) {
+        .pointerInput(stream, mode, alignTop) {
             val warp = PointerWarp()
             awaitPointerEventScope {
                 while (true) {
@@ -165,7 +166,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                         }
                         val swiped = swipeKind != null &&
                             input.touch(swipeKind, event.changes.count { it.pressed }, finger.position.x, finger.position.y, size.height, density)
-                        val area = current?.let { VideoPointerMapper.area(size.width.toFloat(), size.height.toFloat(), it.width, it.height, mode) }
+                        val area = current?.let { VideoPointerMapper.area(size.width.toFloat(), size.height.toFloat(), it.width, it.height, mode, alignTop) }
                         if (!swiped && area != null) {
                             val contacts = event.changes.map {
                                 StreamTouch.Contact((it.id.value and 0xFFFF_FFFFL).toInt(), it.position.x, it.position.y, it.pressed,
@@ -197,7 +198,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                 }
             }
         }) {
-        if (!hdr) StreamFrames(renderer, mode, { stream.ambient }, Modifier.fillMaxSize())
+        if (!hdr) StreamFrames(renderer, mode, { stream.ambient }, Modifier.fillMaxSize(), alignTop)
     }
 }
 
@@ -209,7 +210,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
  */
 @Composable
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, ambient: () -> AmbientSettings,
-                          modifier: Modifier = Modifier) {
+                          modifier: Modifier = Modifier, alignTop: Boolean = false) {
     val frame = renderer.frame.collectAsState()
     val arrival = renderer.arrival.progress.collectAsState()
     val copy = renderer.copyRequested.collectAsState()
@@ -236,7 +237,7 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
         // The window draws the stream now: from here its frames are paced for it
         pacer.attach()
         try {
-            pacer.drawableFrame()?.let { drawFrame(renderer, it, mode, settings) }
+            pacer.drawableFrame()?.let { drawFrame(renderer, it, mode, settings, alignTop) }
         } finally {
             pacer.pictureDrawn()
         }
@@ -248,10 +249,10 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
  * the bars around it get Ambient mode's fill as [ambient] asks.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
-    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode, ambient: AmbientSettings,
+    renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode, ambient: AmbientSettings, alignTop: Boolean,
 ) {
     val drawStart = System.nanoTime()
-    val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode) ?: return
+    val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode, alignTop) ?: return
     val destination = Rect.makeXYWH(area.left, area.top, area.width, area.height)
     renderer.beginComposeDraw(frame)
     try {

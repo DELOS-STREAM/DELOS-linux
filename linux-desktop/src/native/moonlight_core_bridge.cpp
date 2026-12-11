@@ -1096,6 +1096,10 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     uint64_t sampledPixels = 0;
     uint64_t variedFrames = 0;
     uint64_t previousFrameHash = 0;
+    std::map<int, int> frameNumbers;
+    int previousFrameNumber = 0;
+    int reorderedFrames = 0;
+    int invalidFrameMetadata = 0;
     FfmpegVideoDecoder decoder(
         [&](int width, int height, FfmpegVideoSurface& surface) {
             const int chromaWidth = (width + 1) / 2;
@@ -1115,7 +1119,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
             }
             return true;
         },
-        [&](int slot, int, int, int, int64_t, bool, int, bool) -> bool {
+        [&](int slot, int, int, int number, int64_t ptsUs, bool, int, bool) -> bool {
+            ++frameNumbers[number];
+            if (number < previousFrameNumber) ++reorderedFrames;
+            previousFrameNumber = number;
+            if (ptsUs != static_cast<int64_t>(number) * 83333 || number <= 0) ++invalidFrameMetadata;
             if (slot < 0 || slot >= FfmpegVideoSurface::kSlots) return false;
             const int chromaWidth = (imageWidth + 1) / 2;
             uint64_t frameHash = 1469598103934665603ULL;
@@ -1183,8 +1191,8 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
     avcodec_free_context(&parserContext);
     if (decoder.flush() < 0 || decoder.decodedFrameCount() == 0 || visibleSamples == 0 || variedFrames < 2) return nullptr;
     const auto& stats = decoder.diagnostics();
-    char result[384]{};
-    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d contentChecksum=%016llx pictureSamples=%llu visibleSamples=%llu variedContentFrames=%llu",
+    char result[512]{};
+    std::snprintf(result, sizeof(result), "backend=%s frames=%d delivered=%llu dropped=%llu packets=%llu hw-map=%llu/%llu hw-transfer=%llu/%llu errors=%llu size=%dx%d contentChecksum=%016llx pictureSamples=%llu visibleSamples=%llu variedContentFrames=%llu uniqueFrameNumbers=%zu reorderedFrames=%d invalidFrameMetadata=%d",
                   decoder.backendName().c_str(), decoder.decodedFrameCount(),
                   static_cast<unsigned long long>(stats.framesDelivered),
                   static_cast<unsigned long long>(stats.droppedFrames),
@@ -1198,7 +1206,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeVideoSmoke(JNIEnv
                   static_cast<unsigned long long>(checksum),
                   static_cast<unsigned long long>(sampledPixels),
                   static_cast<unsigned long long>(visibleSamples),
-                  static_cast<unsigned long long>(variedFrames));
+                  static_cast<unsigned long long>(variedFrames), frameNumbers.size(), reorderedFrames, invalidFrameMetadata);
     return env->NewStringUTF(result);
 }
 

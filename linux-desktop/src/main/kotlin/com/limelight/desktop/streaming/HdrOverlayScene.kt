@@ -138,7 +138,7 @@ internal class HdrOverlayScene(
     private fun pushAmbient(drawable: IntSize) {
         val picture = window.pictureSize()
         val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
-        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
+        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode, stream.prefConfig.alignDisplayTopCenter)
         ambient.update(stream.ambient, drawable.width.toFloat(), drawable.height.toFloat(),
             area?.let { com.limelight.binding.video.AmbientRect(it.left, it.top, it.width, it.height) })
     }

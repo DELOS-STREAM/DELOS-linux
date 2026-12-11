@@ -7,6 +7,8 @@ discrepancy against Moonlight. Recovery is recorded as **No deliberate change /
 unsure**. Evidence, definitions, corrections and unresolved checks belong in
 [performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md). Preserve Preview 34/35;
 retain thresholds and publication approval gate. Physical HDR is unavailable.
+Preview 39 corrects delayed/reordered frame provenance and retains route changes
+in diagnostics. Synthetic/native checks pass; the physical cause is unresolved.
 
 ## 2026-12-11 — repeated discovery and offline polling investigation
 

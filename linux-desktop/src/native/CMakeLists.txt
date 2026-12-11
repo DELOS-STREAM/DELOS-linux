@@ -199,3 +199,7 @@ if(DELOS_HDR)
     set_target_properties(delos-hdr-smoke PROPERTIES BUILD_RPATH "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
 endif()
 
+
+# Pure placement regression: no display, driver or HDR-capable monitor is needed.
+add_executable(delos-video-placement-smoke video_placement_smoke.cpp)
+target_compile_features(delos-video-placement-smoke PRIVATE cxx_std_17)

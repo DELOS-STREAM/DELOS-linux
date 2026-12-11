@@ -1,3 +1,46 @@
+# Preview 39 — local Linux and SteamOS test candidate
+
+Preserves Preview 34/35 rollback packages and the Preview 38 performance fixes.
+This candidate remains blocked on physical acceptance of the Preview 35 versus
+Moonlight discrepancy. Recovery is **No deliberate change / unsure**. No overlay,
+remote desktop or settings action is assigned as its cause.
+
+Confirmed fixes and parity work:
+- FFmpeg packet-owned metadata keeps delayed/reordered decoded pictures paired
+  with their own identity/timestamp through flush; a B-frame regression fails
+  before correction and passes after. Route transitions reach diagnostic logs.
+- Top-center alignment now reaches SDR drawing, mouse/touch mapping and HDR
+  crop/screenshot/ambient placement. FIT/FILL/STRETCH native/JVM checks retain
+  centered controls. HDR API version 9 records the new placement semantics.
+- NetworkManager's read-only metered state selects Android's saved metered
+  bitrate; unknown/unavailable state preserves the normal bitrate. Request and
+  statistics use the launch/host-confirmed target.
+- Clipboard privacy carries PR #15 / 5119de26a by waspsoton / ChatGPT and Codex's
+  458c5a4a6 redaction follow-up. The KDE hint is advisory; it is not clipboard
+  access control. Clear-default special keys already work; fresh-load coverage
+  now verifies defaults and imports.
+
+A separate local SteamOS Flatpak bundle uses Freedesktop 26.08 and the independent
+Valve gamescope WSI layer. It does not use Moonlight Qt at runtime or expose the
+host OS tree. First installation may download the runtime/graphics extensions.
+Portable/Arch CachyOS packaging remains available. See STEAMOS_TESTING.md for
+Desktop/Gaming Mode installation, 800p60/90, built-in controls, AMD VAAPI, OLED
+HDR, suspend/resume, reconnect and statistics tests.
+
+Not verified: Steam Deck LCD/OLED hardware, actual AMD decode/rendering, Game Mode
+HDR/WSI compatibility, suspend/resume and live reconnect, matched overlay on/off
+cost, physical latency and the cause of intermittent degradation/recovery.
+Deck brightness/zoom/direct-touch menu controls, PS parking, Warp/Warp2, VRR,
+diagnostics sharing and Android-only settings visibility remain parity gaps.
+Shared app/ and shell-desktop/ match Android 3f6a6b03d. No AI model/runtime is
+selected or trained. Native bundle dependency build recipes/source provenance
+need public-distribution review. Performance thresholds are unchanged.
+
+Full results, artifact/source checks and limits are recorded in PORTING.md and
+HANDOVER.md. No installation, push, tag, publication or release approval is implied.
+
+---
+
 # Preview 38 — local performance investigation candidate
 
 The Preview 35 discrepancy remains a 1.7.0 acceptance blocker. Recovery is

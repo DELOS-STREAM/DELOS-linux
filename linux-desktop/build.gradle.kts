@@ -18,7 +18,7 @@ val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
         Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
     }
 }
-val previewVersion = "38"
+val previewVersion = "39"
 version = "$appVersion-linux-preview-$previewVersion"
 
 kotlin { jvmToolchain(17) }
@@ -204,6 +204,12 @@ tasks.named("test") { dependsOn(surroundSmoke) }
 // The HDR presenter's check (DELOS-STREAM/DELOS-linux#7): a P010 HDR10 test picture through its mapping and renderer without a window,
 // skipped where there is no Vulkan device. `-PhdrSmokeWindow` also shows it in the stream window's HDR10 swapchain for two seconds
 // (in a desktop or gamescope session); without it the tests never open a window.
+val videoPlacementSmoke = tasks.register<Exec>("videoPlacementSmoke") {
+    dependsOn(buildNativeAdapters)
+    commandLine(nativeBuildDirectory.get().file("delos-video-placement-smoke").asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(videoPlacementSmoke) }
+
 val hdrSmoke = tasks.register<Exec>("hdrSmoke") {
     dependsOn(buildNativeAdapters)
     val window = providers.gradleProperty("hdrSmokeWindow").isPresent

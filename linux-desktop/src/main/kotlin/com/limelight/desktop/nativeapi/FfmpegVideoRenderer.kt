@@ -140,7 +140,10 @@ class FfmpegVideoRenderer(
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
-    private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
+    private val pathLog = VideoPathLog {
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it")
+        com.limelight.diag.DiagLog.i("Stream", it)
+    }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
     private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()

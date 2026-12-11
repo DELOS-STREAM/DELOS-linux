@@ -26,6 +26,15 @@ extern "C" {
 #include <thread>
 #include <vector>
 
+namespace {
+struct FrameMetadata {
+    int number;
+    int64_t ptsUs;
+    bool hdr;
+    int colorSpace;
+};
+}
+
 struct FfmpegVideoDecoder::Impl {
     AVCodecContext* codecContext = nullptr;
     AVBufferRef* hardwareDevice = nullptr;
@@ -46,8 +55,6 @@ struct FfmpegVideoDecoder::Impl {
     int width = 0;
     int height = 0;
     int frameSlot = 0;
-    int lastFrameNumber = 0;
-    int64_t lastPtsUs = 0;
     bool lastHdr = false;
     int lastColorSpace = 0;
 };
@@ -175,7 +182,8 @@ bool openCodec(FfmpegVideoDecoder::Impl* state, AVHWDeviceType hardwareType) {
     if (state->codecContext == nullptr) return false;
     state->codecContext->width = state->width;
     state->codecContext->height = state->height;
-    state->codecContext->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    // FFmpeg must carry the submitting packet's identity through delayed/reordered output.
+    state->codecContext->flags |= AV_CODEC_FLAG_LOW_DELAY | AV_CODEC_FLAG_COPY_OPAQUE;
     state->codecContext->thread_type = FF_THREAD_SLICE;
     state->codecContext->thread_count = preferHardware ? 1 : std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 4);
     state->codecContext->opaque = state;
@@ -487,17 +495,21 @@ bool convertDecodedFrame(FfmpegVideoDecoder::Impl* state, const AVFrame* decoded
 
 int receiveFrames(FfmpegVideoDecoder::Impl* state, FfmpegVideoDecoder::SurfaceProvider& surfaceProvider,
                   FfmpegVideoDecoder::FramePresented& framePresented,
-                  FfmpegVideoDecoder::DirectFrameSubmit& directFrameSubmit, int frameNumber,
-                  int64_t ptsUs, bool hdr, int colorSpace, int& frameSlot, int& framesDecoded,
+                  FfmpegVideoDecoder::DirectFrameSubmit& directFrameSubmit, int& frameSlot, int& framesDecoded,
                   FfmpegVideoDecoder::Diagnostics& stats) {
     int result = 0;
     while ((result = avcodec_receive_frame(state->codecContext, state->decodedFrame)) >= 0) {
         ++framesDecoded;
         ++stats.framesDecoded;
+        // Missing provenance cannot borrow a newer frame's completion timestamp.
+        const FrameMetadata unknown{0, AV_NOPTS_VALUE, state->lastHdr, state->lastColorSpace};
+        const auto* buffer = state->decodedFrame->opaque_ref;
+        const FrameMetadata& metadata = buffer != nullptr && buffer->size == sizeof(FrameMetadata)
+            ? *reinterpret_cast<const FrameMetadata*>(buffer->data) : unknown;
         // Decoding ends here (Moonlight Qt counts up to avcodec_receive_frame too); the hand-off to the window is timed apart
         const auto handOff = std::chrono::steady_clock::now();
         const bool handed = convertDecodedFrame(state, state->decodedFrame, surfaceProvider, framePresented, directFrameSubmit,
-                                                frameNumber, ptsUs, hdr, colorSpace, frameSlot, stats);
+                                                metadata.number, metadata.ptsUs, metadata.hdr, metadata.colorSpace, frameSlot, stats);
         stats.handOffNanos += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - handOff).count());
         if (!handed) {
@@ -520,13 +532,17 @@ int submitPacket(FfmpegVideoDecoder::Impl* state, const uint8_t* data, int lengt
     packet.data = const_cast<uint8_t*>(data);
     packet.size = length;
     packet.pts = ptsUs;
+    packet.opaque_ref = av_buffer_alloc(sizeof(FrameMetadata));
+    if (packet.opaque_ref == nullptr) return AVERROR(ENOMEM);
+    *reinterpret_cast<FrameMetadata*>(packet.opaque_ref->data) = {frameNumber, ptsUs, hdr, colorSpace};
     int result = avcodec_send_packet(state->codecContext, &packet);
     if (result == AVERROR(EAGAIN)) {
-        result = receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
+        result = receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameSlot, framesDecoded, stats);
         if (result == 0) result = avcodec_send_packet(state->codecContext, &packet);
     }
+    av_packet_unref(&packet); // the decoder retains its own opaque reference for later output
     if (result < 0) return result;
-    return receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameNumber, ptsUs, hdr, colorSpace, frameSlot, framesDecoded, stats);
+    return receiveFrames(state, surfaceProvider, framePresented, directFrameSubmit, frameSlot, framesDecoded, stats);
 }
 } // namespace
 
@@ -536,8 +552,6 @@ int FfmpegVideoDecoder::submit(const uint8_t* data, size_t length, int frameNumb
     if (impl->codecContext == nullptr || data == nullptr || length == 0 || length > static_cast<size_t>(INT_MAX)) return DR_NEED_IDR;
     const int before = framesDecoded;
     ++stats.packetsSubmitted;
-    impl->lastFrameNumber = frameNumber;
-    impl->lastPtsUs = presentationTimeUs;
     impl->lastHdr = hdr;
     impl->lastColorSpace = colorSpace;
     int result = submitPacket(impl, data, static_cast<int>(length), provideSurface, presentFrame, submitDirectFrame,
@@ -575,13 +589,11 @@ int FfmpegVideoDecoder::flush() {
     if (impl->codecContext == nullptr) return 0;
     int result = avcodec_send_packet(impl->codecContext, nullptr);
     if (result == AVERROR(EAGAIN)) {
-        result = receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->lastFrameNumber,
-            impl->lastPtsUs, impl->lastHdr, impl->lastColorSpace, impl->frameSlot, framesDecoded, stats);
+        result = receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->frameSlot, framesDecoded, stats);
         if (result == 0) result = avcodec_send_packet(impl->codecContext, nullptr);
     }
     if (result < 0 && result != AVERROR_EOF) return result;
-    return receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->lastFrameNumber,
-        impl->lastPtsUs, impl->lastHdr, impl->lastColorSpace, impl->frameSlot, framesDecoded, stats);
+    return receiveFrames(impl, provideSurface, presentFrame, submitDirectFrame, impl->frameSlot, framesDecoded, stats);
 }
 
 bool FfmpegVideoDecoder::usingHardware() const {

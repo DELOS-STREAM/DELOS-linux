@@ -40,6 +40,23 @@ class StreamingPreferencesTest {
         }
     }
 
+    @Test fun topAlignmentSurvivesFreshPreferenceLoads() = withPreferences { prefs, read ->
+        assertEquals(false, read().alignDisplayTopCenter)
+        for (enabled in listOf(true, false, true)) {
+            prefs.edit().putBoolean("checkbox_enable_view_top_center", enabled).apply()
+            assertEquals(enabled, read().alignDisplayTopCenter)
+        }
+    }
+
+    @Test fun persistedMeteredBitrateAppliesOnlyToMeteredLaunches() = withPreferences { prefs, read ->
+        prefs.edit().putInt("seekbar_bitrate_kbps", 20_000).apply()
+        assertEquals(20_000, NativeStream.streamRequest(read(), attachedPads = 0).bitrateKbps)
+        assertEquals(5_000, NativeStream.streamRequest(read(), attachedPads = 0, metered = true).bitrateKbps)
+        prefs.edit().putInt("seekbar_metered_bitrate_kbps", 7_000).apply()
+        assertEquals(7_000, NativeStream.streamRequest(read(), attachedPads = 0, metered = true).bitrateKbps)
+        assertEquals(20_000, NativeStream.streamRequest(read(), attachedPads = 0, metered = false).bitrateKbps)
+    }
+
     private fun withPreferences(test: (JsonSharedPreferences, () -> PreferenceConfiguration) -> Unit) {
         assertTrue(NativeMoonlightCore.load())
         val directory = Files.createTempDirectory("stream-prefs").toFile()

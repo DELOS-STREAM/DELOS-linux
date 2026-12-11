@@ -4,10 +4,11 @@
 
 Preview 34 scale/full-range/controller-battery changes remain on the branch.
 The Deck charging-state fix cited in #10 is already in the integrated shared
-baseline; its owner-reported Deck result is not HD 630 acceptance. Clipboard
-privacy remains on the separate branch and is absent here.
+baseline; its owner-reported Deck result is not HD 630 acceptance. Preview 39 selectively integrates the reviewed Linux clipboard privacy PR #15
+and follow-up 458c5a4a6; compatible KDE managers receive the sensitive hint and
+clipboard exception details are kept out of logs/toasts.
 
-Shared sources now match Android fe59c4a18, including the compact statistics row,
+Shared sources now match Android 3f6a6b03d, including the compact statistics row,
 metric applicability and tunnel SDR/HDR line. PC frame completion is paired with
 its own decoded picture and SDR/HDR estimated refresh, then used by Android's
 total formula (client + half RTT + host processing). A missing completion or
@@ -20,10 +21,14 @@ PyroWave backlog or frame generation; unsupported stage readings stay hidden.
 Linux still disables DelosOutput; a future AI model/runtime needs coordination.
 Requirements belong in [model integration contract](LINUX_AI_UPSCALING.md).
 
-Release gaps remain: top-center picture/input/HDR alignment, metered bitrate,
-clipboard integration, Deck stream brightness/zoom/touch controls, PS parking,
-Warp/Warp2, VRR, diagnostics sharing and the complete platform-option visibility
-audit, including key-layout clear-default behavior. Sharing the GUI sources does not establish full functional parity.
+Preview 39 implements top-center picture/input/HDR placement and NetworkManager
+metered bitrate selection, with fresh-load regressions. Clear-default special
+keys are already implemented by shared SpecialKeys; a fresh-context integration
+test now verifies defaults clear/restore while imported shortcuts remain.
+Physical acceptance of those paths remains pending.
+
+Release gaps remain: Deck stream brightness/zoom/direct-touch controls, PS parking,
+Warp/Warp2, VRR, diagnostics sharing and Android-only platform-option visibility. Sharing the GUI sources does not establish full functional parity.
 
 This audit covers the Android settings read at PC stream launch and the Linux
 stream adapter on the Preview 34 branch. Android sources and desktop twins are
@@ -44,9 +49,9 @@ by the host is a separate acceptance step (LINUX_STREAM_ACCEPTANCE.md).
 | Controller battery reports | ControllerHandler.java:4009 | Preview 34 forwards persisted checkbox_gamepad_enable_battery_report before forwarding starts; native reporting gate suppresses initial and periodic reports when off; default on; console sink never gets PC battery reports |
 | Rumble | RumblePreferences / RumbleTranslator | Existing native pad sink and translator tests unchanged |
 | Absolute/relative pointer, local cursor, touch mode | Android pointer handlers | Existing StreamInput / StreamTouch adapters; no new alignment behavior |
-| Clipboard privacy | StreamClipboardSync.java | Separate PR #15 branch and follow-up 458c5a4a6; deliberately absent from settings packages |
-| Display top-center alignment | DelosStreamActivity.java:473 | Still incomplete: Linux picture/pointer geometry and HDR presentation need one consistent mapping; no partial drawing-only change made |
-| Metered-network bitrate | DelosStreamActivity.java:746 | Still incomplete: Linux request uses bitrate, without NetworkManager metered-state detection |
+| Clipboard privacy | StreamClipboardSync.java:179–187 | Preview 39 carries PR #15 / 5119de26a and 458c5a4a6: KDE hint with synthetic regression; no exception payload logging; manager/device acceptance pending |
+| Display top-center alignment | DelosStreamActivity.java:473–475; StreamContainer.onMeasure | Preview 39 applies the preference to SDR drawing, mouse/touch, HDR crop/screenshot/ambient geometry; native/JVM FIT/FILL/STRETCH regressions; physical acceptance pending |
+| Metered-network bitrate | DelosStreamActivity.java:545–547, 746; PreferenceConfiguration.java:822–825 | Preview 39 reads global NetworkManager Metered on the connection thread, bounded 750 ms; YES/GUESS_YES select meteredBitrate, unknown/unavailable preserve normal bitrate; fresh-load tests |
 | Upscaler / frame generation | Android Vulkan renderer | Existing Linux capability exclusions retained; newer upstream Pearl/core-pointer work not imported in this session |
 | Android-only orientation, display and IME options | shared SettingsDevice / SettingsCapabilities | Desktop capability layer owns visibility; no new platform-specific options exposed or shared sources edited; complete visibility parity remains a separate upstream-owned gap |
 
@@ -56,3 +61,28 @@ option through the same setter and native reporting predicate used by streaming.
 These tests do not simulate a real host accepting a colour-range request or a
 physical controller emitting battery events. Existing resolution-scale and
 surround tests remain independent regressions.
+
+## Shared-contract limits after the Preview 39 audit
+
+Issues #10 (body and both comments) and #16 (body, no comments) were reread on
+2026-12-11; their remote state is unchanged. No issue was edited or closed.
+Shared app/ and shell-desktop/ still match Android 3f6a6b03d. The source-level
+statistics row, applicability, DelosOutput/Tide/Pearl naming and tunnel labels
+are present. Linux reports available stages and hides genuinely absent timings;
+there is no fabricated GPU timer or AI runtime. Delayed decoder provenance is
+now fixed; physical total-latency and overlay cost still need acceptance.
+
+The shared StreamMenu explicitly returns touchscreen=false and
+screenBrightnessAvailable=false. Linux cannot expose handheld brightness, zoom
+or direct-touch sensitivity through that contract without changing the
+Android-owned twins. The settings capability implementation hides VRR, Warp,
+upscaler/frame generation, unsupported touch features and haptics, but does not
+establish all #10 Android-only visibility requirements. Orientation, external
+display policy, Android IME/event switches, second-display role and Material You
+need an Android-first applicability change. Do not fix a legacy diagnostic UI
+and claim the live shared shell is fixed.
+
+PS parking requires the shared lifecycle contract; normal focus-loss input
+release is implemented but is not park/resume. Diagnostics export still uses
+the desktop file/editor route rather than a share sheet. These are real remaining
+functional gaps, not physical test passes. Steam Deck/SteamOS acceptance remains physical and unverified.

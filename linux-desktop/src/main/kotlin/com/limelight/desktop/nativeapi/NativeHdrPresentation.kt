@@ -74,18 +74,20 @@ object NativeHdrPresentation {
         return support
     }
 
+    internal fun placementMode(scaleMode: Int, alignTop: Boolean): Int = scaleMode or if (alignTop) 0x100 else 0
+
     /**
      * Opens the stream window, hidden and full screen on the display whose bounds are [display] (x, y, width, height), and starts its
      * presenter for a stream at [fps]; [scaleMode] is the video scale mode's ordinal. Once shown, the window stays clear for the
      * window manager's opening animation ([HdrReveal]). Returns what it reports, null when it failed.
      */
-    fun open(width: Int, height: Int, fps: Int, scaleMode: Int, display: IntArray?): String? {
+    fun open(width: Int, height: Int, fps: Int, scaleMode: Int, display: IntArray?, alignTop: Boolean = false): String? {
         if (!load()) return null
         val line = SdlThread.call { nativeOpenWindow(width, height, display) } ?: return null
         System.err.println("[DELOS HDR] open: $line")
         if (!line.startsWith("1|")) return null
         val driver = line.substringAfter("driver=", "").substringBefore(' ')
-        if (nativeStart(fps, scaleMode, HdrReveal.delayMs(driver))) return line.substringAfter('|')
+        if (nativeStart(fps, placementMode(scaleMode, alignTop), HdrReveal.delayMs(driver))) return line.substringAfter('|')
         SdlThread.call { nativeCloseWindow() }
         return null
     }

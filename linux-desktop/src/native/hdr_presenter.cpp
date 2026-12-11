@@ -8,6 +8,7 @@
 // presenter's device, on the presenter's own thread (the interface's renderer replays the UI thread's recorded pictures), so only
 // that thread ever uses the device.
 #include "hdr_presenter_api.h"
+#include "video_placement.h"
 #include "hdr_session.h"
 #include "hdr_presenter_smoke.h"
 
@@ -311,33 +312,8 @@ private:
  * Where the picture goes in the target (the video scale modes of [ScaleMode] and VideoPointerMapper.area): FIT keeps its shape inside
  * (black bars), FILL keeps its shape and covers the target (the source is cropped), STRETCH fills it.
  */
-void place(pl_rect2df& source, pl_rect2df& target, int scaleMode) {
-    constexpr int kFill = 1;
-    constexpr int kStretch = 2;
-    const float sourceWidth = source.x1 - source.x0;
-    const float sourceHeight = source.y1 - source.y0;
-    const float targetWidth = target.x1 - target.x0;
-    const float targetHeight = target.y1 - target.y0;
-    if (scaleMode == kStretch || sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) return;
-    const float sx = targetWidth / sourceWidth;
-    const float sy = targetHeight / sourceHeight;
-    if (scaleMode == kFill) {
-        const float scale = std::max(sx, sy);
-        const float visibleWidth = targetWidth / scale;
-        const float visibleHeight = targetHeight / scale;
-        source.x0 += (sourceWidth - visibleWidth) / 2;
-        source.y0 += (sourceHeight - visibleHeight) / 2;
-        source.x1 = source.x0 + visibleWidth;
-        source.y1 = source.y0 + visibleHeight;
-        return;
-    }
-    const float scale = std::min(sx, sy);
-    const float width = sourceWidth * scale;
-    const float height = sourceHeight * scale;
-    target.x0 += (targetWidth - width) / 2;
-    target.y0 += (targetHeight - height) / 2;
-    target.x1 = target.x0 + width;
-    target.y1 = target.y0 + height;
+void place(pl_rect2df& source, pl_rect2df& target, int placement) {
+    DelosVideoPlacement::place(source, target, placement);
 }
 
 /** Attaches the host's mastering and light-level metadata unless the bitstream brought its own (Moonlight Qt's ffmpeg.cpp). */

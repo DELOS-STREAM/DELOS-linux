@@ -85,3 +85,15 @@ The stored resolution scale is passed unchanged to the PC launch request as
 `scaleFactor`, matching Android `DelosStreamActivity.java:743`. Its supported
 range is 20–200 percent and its default is 100 percent, matching Android
 `preferences.xml`. The stream dimensions remain separate from this host setting.
+
+## Preview 39 clipboard privacy integration
+
+Carries [PR #15](https://github.com/DELOS-STREAM/DELOS-linux/pull/15) by
+[@waspsoton](https://github.com/waspsoton) / ChatGPT (5119de26a) plus Codex's
+458c5a4a6 redaction follow-up. Android StreamClipboardSync.java:179–187 is the
+reference. Hide clipboard content adds the KDE password-manager hint `secret`
+without changing the text. It is a manager hint, not access control. Exceptions,
+causes and transferred text are not logged or appended to toasts. Seven synthetic
+clipboard regressions pass; current KDE/Game Mode manager behavior and real
+streaming remain pending. Shared SpecialKeys already honours clear-default;
+fresh-context persistence tests cover clearing/restoring defaults with imports.

@@ -212,3 +212,12 @@ the same commit.
 A stream on Linux runs in DELOS's own process (the in-process engine). The paired client key and the pinned host
 certificate stay in that process: no other process receives them and no temporary profile is written. Code:
 `linux-desktop/.../streaming/NativeStream.kt`.
+
+### Linux metered state
+
+At PC stream launch Linux reads only NetworkManager's global `Metered` property
+using `org.freedesktop.DBus.Properties.Get` on the system bus. It does not read
+connection names, addresses or credentials, or change a connection. Missing
+service/tool/permission and a 750 ms timeout return unknown. Diagnostics retain
+only the state enum and requested bitrate. This maps Android's metered bitrate
+selection to Linux without adding a network listener or internet endpoint.

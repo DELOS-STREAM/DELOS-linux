@@ -97,6 +97,8 @@ internal class NativeStream(
     /** The window's keys, pointer and pads while the stream runs. */
     val input = StreamInput(this)
 
+    @Volatile private var requestedBitrateKbps: Int? = null
+
     /** The HDR stream window while this stream is HDR ([HdrStreamWindow]); null for an SDR stream. */
     @Volatile private var hdrWindow: HdrStreamWindow? = null
 
@@ -204,7 +206,11 @@ internal class NativeStream(
             val hdrStream = hdrWindow != null
             hdrWindow.let { window -> runOnUiThread { hdrStreamWindow = window; entrance.decided(window != null) } }
             configureWindowPacing(hdrStream, pyroWave)
-            val request = streamRequest(prefConfig, hdr = hdrStream)
+            val metered = LinuxMeteredNetwork.read()
+            val request = streamRequest(prefConfig, hdr = hdrStream, metered = metered.metered)
+            requestedBitrateKbps = request.bitrateKbps
+            DiagLog.i("Stream", "Network meteredState=$metered launchBitrateKbps=${request.bitrateKbps}")
+            if (metered.metered) runOnUiThread { DelosToast.show(this, getString(R.string.conn_metered), DelosToast.LONG) }
             loader?.setMessage(target.appName)
             val host = target.host
             val transport = LinuxGameStreamTransport(
@@ -733,7 +739,7 @@ internal class NativeStream(
         // A console keeps its bitrate (PsConnection throws FileNotFoundException: the menu says the host does not support it)
         console?.let { return it.setRuntimeBitrate(kbps) }
         val open = synchronized(lock) { transport } ?: throw IllegalStateException("The stream is not connected")
-        return open.setRuntimeBitrate(kbps)
+        return open.setRuntimeBitrate(kbps).also { requestedBitrateKbps = it }
     }
 
     /**
@@ -1015,7 +1021,7 @@ internal class NativeStream(
                 window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToPresentMs ?: -1f, presents?.lowFps ?: -1f,
                 window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
                 LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, Math.round(prefConfig.fps)), latency?.avgMs,
-                presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, prefConfig.bitrate, null,
+                presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, requestedBitrateKbps ?: prefConfig.bitrate, null,
             )
         })
     }
@@ -1062,7 +1068,7 @@ internal class NativeStream(
         }
         val sample = abWindows.add(values) ?: return
         liveConnection?.audioStats()?.let { DiagLog.i("Stream", audioLog.line(it)) }
-        DiagLog.i("Stream", "Video configuration: width=${prefConfig.width} height=${prefConfig.height} fps=${prefConfig.fps} bitrateKbps=${prefConfig.bitrate} scalePercent=${prefConfig.resolutionScaleFactor} framePacing=${prefConfig.framePacing} hdrRequested=${prefConfig.enableHdr} overlayRequested=${prefConfig.enablePerfOverlay} activeFormat=0x${renderer.videoFormat.toString(16)}")
+        DiagLog.i("Stream", "Video configuration: width=${prefConfig.width} height=${prefConfig.height} fps=${prefConfig.fps} bitrateKbps=${requestedBitrateKbps ?: prefConfig.bitrate} scalePercent=${prefConfig.resolutionScaleFactor} framePacing=${prefConfig.framePacing} hdrRequested=${prefConfig.enableHdr} overlayRequested=${prefConfig.enablePerfOverlay} activeFormat=0x${renderer.videoFormat.toString(16)}")
         val counts = renderer.renderCounters()
         liveConnection?.videoStats()?.let { raw ->
             DiagLog.i("Stream", "Video counters: submitted=${raw.receivedUnits} timed=${raw.decodedUnits} decoded=${raw.outputFrames} sequenceGaps=${raw.lostFrames} composeDelivered=${counts.delivered} composeGpuDelivered=${counts.gpuDelivered} composeDrawn=${counts.composeDrawCallbacks} skipped=${counts.skippedComposeFrames}")
@@ -1153,13 +1159,13 @@ internal class NativeStream(
          * The request the PC gets (the profile's video settings, plus the audio channels, the virtual display and the gamepad mask
          * Android sends): [attachedPads] are the controllers attached now; [hdr] asks for an HDR stream (the HDR stream window is open).
          */
-        fun streamRequest(prefs: PreferenceConfiguration, attachedPads: Int = SdlController.connectedControllers(), hdr: Boolean = false): LinuxStreamRequest {
+        fun streamRequest(prefs: PreferenceConfiguration, attachedPads: Int = SdlController.connectedControllers(), hdr: Boolean = false, metered: Boolean = false): LinuxStreamRequest {
             val channels = prefs.audioConfiguration?.channelCount ?: 2
             return LinuxStreamRequest(
                 width = prefs.width,
                 height = prefs.height,
                 framesPerSecond = prefs.fps.roundToInt(),
-                bitrateKbps = prefs.bitrate,
+                bitrateKbps = if (metered) prefs.meteredBitrate else prefs.bitrate,
                 resolutionScalePercent = prefs.resolutionScaleFactor,
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,

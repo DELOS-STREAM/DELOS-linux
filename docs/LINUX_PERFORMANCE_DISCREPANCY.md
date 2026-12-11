@@ -48,9 +48,14 @@ uses the same positive frame-number-gap method and includes gaps in totalFrames;
 DELOS loss = gaps/(submitted + gaps). Queue overflow, discontinuities and network
 loss are not separated by this arithmetic. Render + sync here uses an estimated
 next refresh; it is not directly equivalent to every Moonlight rendering metric.
-Decode/present correlation for delayed/reordered FFmpeg output also needs review:
-receiveFrames currently forwards the latest submit's metadata, not AVFrame PTS.
-Do not assume B-frame/delayed-output timing has been validated by no-B-frame tests.
+The Preview 38 decoder forwarded the latest submit's metadata for delayed or
+reordered output. Preview 39 corrects that confirmed correlation defect using
+FFmpeg-owned packet metadata (COPY_OPAQUE) through receive/flush. A software
+H.264 B-frame fixture decoded/delivered 36 frames but retained only 34 distinct
+identities before the fix; the corrected regression requires all 36, real output
+reordering and matching timestamps. Auto/software H.264 and HEVC fixtures also
+require unique identities. This corrects provenance, not the physical panel-time
+estimate or all differences between clients' timing boundaries.
 
 Confirmed telemetry defects: the overlay abbreviates the long request-first
 backend string, and Decoded used delivered frames instead of decoder outputs.
@@ -103,6 +108,21 @@ number gaps. Host FFmpeg is 2:9.1-2.1, libva 2.24.1-1.1, intel-media-driver
 26.3.5-1.1 and Mesa 3:26.3.1-5. These versions are observations, not equivalent
 runtime dependencies or proof of identical live conditions.
 
+## Intermittent recovery and Preview 39 diagnostics
+
+Native GL fallback disables GPU delivery for the rest of that session. That
+mechanism alone does not explain recovery within the one recorded connection.
+Queue/scheduling pressure, overlay/remote desktop workload and decoder route
+changes require matched evidence; none is assigned as the cause. Route-transition
+messages now go to the normal diagnostic log as well as stderr. Configuration
+samples retain the launch/host-confirmed requested bitrate, including metered
+selection, rather than always printing the normal preference.
+
+The recovery account remains **No deliberate change / unsure**. No physical
+stream or uncontrolled host connection was started. The later matched matrix is
+unchanged. Preview 38's delayed-output limitation is superseded by the proven
+metadata correction above; physical acceptance remains blocked.
+
 ## Verification
 
 Initial telemetry/counter/status regression run: 27 passed, no failures/skips,
@@ -123,12 +143,18 @@ fixture observations with independent warmup; no physical throughput or panel
 latency claim follows. Preview 38 is a local unpublished diagnostic candidate;
 Preview 36/37 are preserved intermediate builds. Android remains fe59c4a18.
 
+Preview 39 full regression: 675 total / 674 passed / one HDR-window skip,
+zero failures/errors, 9m 26s with required-GPU validation. Actual Compose pixel
+placement and centered controls pass alongside the native/JVM geometry tests.
+Both portable/Arch extracted runtime checks pass. Exact commands and the measured
+HEVC sample belong in PORTING.md. These checks do not clear physical acceptance.
+
 ### Not verified
 
 Equivalent live bitrate/FPS/pacing/scale/audio/fullscreen/source and remote desktop
 conditions; actual live VA-API path; matched Preview 34/35 runs; overlay on/off
 cost; the cause of spontaneous recovery; true network versus client drops;
-HEVC GPU import/copy/presentation under the physical failing workload; delayed
-frame correlation; physical panel latency. No live stream started by the agent.
+HEVC GPU import/copy/presentation under the physical failing workload; physical
+panel latency. No live stream started by the agent.
 Use [controlled acceptance](LINUX_STREAM_ACCEPTANCE.md) after exclusive PC access
 is agreed. Keep the blocker open until matched evidence explains and resolves it.
