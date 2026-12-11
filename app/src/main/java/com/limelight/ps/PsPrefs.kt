@@ -86,14 +86,22 @@ object PsPrefs {
     const val UNLOCK_BITRATE = "ps_unlock_bitrate"
 
     /**
-     * The range of a fixed bitrate. Remote Play takes the bitrate as a ceiling; a PS5 at 1080p60 is reported to send about 30–50 Mbit/s
-     * at most (protocol spec, 9 [UNVERIFIED]), so more is not guaranteed to change the picture: it is offered only unlocked.
+     * The range of a fixed bitrate. Remote Play takes the bitrate as a ceiling. The locked maximum rests on early reports of 30–50
+     * Mbit/s from a PS5 at 1080p60; newer ones see the console's target follow a request up to about 100 Mbit/s (protocol spec 7.2,
+     * #190, not yet measured here), so more than 50 is offered only unlocked.
      */
     const val MIN_BITRATE_KBPS = 2_000
     const val MAX_BITRATE_KBPS = 50_000
     const val UNLOCKED_MAX_BITRATE_KBPS = 200_000
 
     fun autoBitrate(prefs: SharedPreferences): Boolean = prefs.getBoolean(AUTO_BITRATE, true)
+
+    /** What the stream's congestion reports tell the console about loss, from the bitrate settings. */
+    fun lossReport(prefs: SharedPreferences): PsLossReport = when {
+        !autoBitrate(prefs) -> PsLossReport.HELD
+        prefs.getBoolean(VISIBLE_LOSS, true) -> PsLossReport.VISIBLE
+        else -> PsLossReport.MEASURED
+    }
 
     /** The most a fixed bitrate may be: [MAX_BITRATE_KBPS], or [UNLOCKED_MAX_BITRATE_KBPS] when unlocked. */
     fun maxBitrateKbps(prefs: SharedPreferences): Int =

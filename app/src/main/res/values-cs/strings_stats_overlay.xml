@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">Hra / zobrazeno</string>
     <string name="stats_overlay_encryption">Šifrování</string>
+    <string name="stats_overlay_audio">Zvuk</string>
+    <string name="stats_overlay_audio_spatial">prostorový</string>
     <string name="stats_overlay_active">Zap</string>
     <string name="stats_overlay_inactive">Vyp</string>
     <string name="stats_overlay_format">Formát a výstup</string>

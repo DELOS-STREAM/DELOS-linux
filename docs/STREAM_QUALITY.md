@@ -10,17 +10,17 @@ applicability and remaining gaps are in [settings parity](LINUX_STREAM_SETTINGS_
 ## Purpose
 
 What Delos does to the quality, smoothness and latency of a stream on the device: bitrate changes during a stream,
-Phase lock, Fast V-Sync and decoding, encryption, the link test and bitrate recommendation, the SGSR upscalers,
+Phase lock, Fast V-Sync and decoding, encryption, the link test and bitrate recommendation, the upscaler,
 DELOS Tide frame generation, Ambient mode, variable refresh rate, gyro smoothing and the latency work. Each section specifies the current behavior.
 
 ## Scope
 
 | Covered here | Specified elsewhere |
 |---|---|
-| Runtime bitrate, Fast V-Sync, asynchronous decoding, thread scheduling | SGSR2-DV in depth: [SGSR2_VIDEO.md](SGSR2_VIDEO.md) |
+| Runtime bitrate, Fast V-Sync, asynchronous decoding, thread scheduling | The removed SGSR2-DV: [SGSR2_VIDEO.md](SGSR2_VIDEO.md) |
 | Stream encryption as the stream negotiates it | The security model as a whole: [SECURITY.md](../SECURITY.md) |
 | PyroWave diagnostics, link guidance and the link test | The rows and pages that show these settings: [GUI.md](GUI.md), [SETTINGS.md](SETTINGS.md) |
-| SGSR 1, Sharpen only, supersampling, variable refresh rate, gyro smoothing, latency | Rumble: [RUMBLE.md](RUMBLE.md) |
+| DELOS Pearl, Sharpen only, supersampling, variable refresh rate, gyro smoothing, latency | Rumble: [RUMBLE.md](RUMBLE.md); DELOS Pearl in depth: [PEARL.md](PEARL.md) |
 
 What was checked on a device, and when, is in the "Evidence" sections at the end. Ideas taken from other projects
 are credited in [CREDITS.md](CREDITS.md).
@@ -196,10 +196,10 @@ Surface or EGL object.
   expiries in a row it is released at once ("forced"), so a wake-up that is systematically late
   cannot freeze the picture.
 - **Inputs**: the work budget is a slowly decaying peak of the measured time from the frame (or
-  the wake-up for its refresh) to the return of the release, plus SGSR's frame-to-swap time, at
+  the wake-up for its refresh) to the return of the release, plus the DELOS output's frame-to-swap time, at
   most half a period; the expected arrival is the decoder output cadence (smoothed interval,
   stalls ignored, unknown after two silent intervals).
-- **SGSR**: the codec's release timestamp becomes the SurfaceTexture timestamp; with Phase lock the
+- **DELOS output**: the codec's release timestamp becomes the SurfaceTexture timestamp; with Phase lock the
   SDR swap passes it to `eglPresentationTimeANDROID` (now if already due or more than 100 ms
   ahead). The HDR SurfaceControl output presents as soon as the GL thread is done.
 - **Reset**: codec flush/restart/reset (the held buffer is forgotten while the renderer thread is
@@ -213,7 +213,7 @@ direct output also presented frames (the codec's frame-rendered callback), repea
 (elapsed refreshes minus presented frames), late frames (presented more than half a refresh after
 their target; Fast V-Sync's target is Nano Pacer's), unshown frames (released but replaced before
 the display), the presentation offset to the target, submit-to-present and decoder-to-present
-times. With SGSR the presentation figures come from `DelosLatency` (`avail->present`). Phase lock
+times. With the DELOS output the presentation figures come from `DelosLatency` (`avail->present`). Phase lock
 adds its decisions per second (draws, parks, expires, skipped and forced refreshes) and the work
 budget. Decision counters are not measured panel presentations.
 
@@ -308,7 +308,7 @@ threads run, not what they do. Nothing in moonlight-common-c is modified. The co
 ### Big cores
 
 1. Threads announce themselves with `LatencyThreads.register(tid)`: the receive thread, the MediaCodec
-   `Video - Renderer` thread, the `CodecAsync` callback thread and the `Video - SGSR` GL thread.
+   `Video - Renderer` thread, the `CodecAsync` callback thread and the `Video - DELOS output` GL thread.
 2. Each registered thread gets a `sched_setaffinity` mask of the high-capacity cores: every core with at least 60 %
    of the biggest core's `cpu_capacity` (the gold and prime cores of a Snapdragon 8 Gen 2).
 3. The kernel still picks the core inside the mask. Nothing is pinned to the little cores.
@@ -323,7 +323,7 @@ threads run, not what they do. Nothing in moonlight-common-c is modified. The co
 | Target work duration | 0.6 x the frame period (5.0 ms at 120 FPS) |
 | Lifetime | Only from the decoder's start to its stop or pause |
 | Reported work | The receive thread's time per decode unit, as the mean of four frames. It is measured natively around the submit callback, so MediaCodec and PyroWave are both covered |
-| Late registration | A session takes its threads at creation, so it is re-created when a thread registers later (a codec reset starting a new `CodecAsync` or SGSR thread) |
+| Late registration | A session takes its threads at creation, so it is re-created when a thread registers later (a codec reset starting a new `CodecAsync` or DELOS output thread) |
 | No support or an API failure | Logged once; the stream goes on without the session |
 | Frame rate | The stream's frame rate is fixed for a connection. `LatencyThreads.setFrameRate` moves the target if a live change is ever added |
 
@@ -669,46 +669,38 @@ DELOS for Linux's graphics architecture.
 
 ## Frame generation
 
-[DELOS Tide](FRAME_GENERATION.md) runs in the MediaCodec SGSR stage for PC and PlayStation streams;
+[DELOS Tide](FRAME_GENERATION.md) runs in the MediaCodec DELOS output for PC and PlayStation streams;
 PyroWave does not support it. With Tide on and Upscaler Off, the stage remains as a sharpen-only
 pass-through with zero sharpness, not SGSR reconstruction. The Frame generation page saves its choice
 only for the current PC stream; PlayStation saves it in `PsPrefs`. Per-app Settings can store the key.
 See the linked specification for capability
 checks, multipliers and limitations.
 
-## Snapdragon Game Super Resolution 1
+## Upscaler: DELOS Pearl
 
-The official Qualcomm SGSR 1 spatial shader works with the final streamed image; temporal SGSR 2
-requires game-engine inputs that a streaming client does not receive. The shader is vendored from
-SnapdragonGameStudios/snapdragon-gsr at `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e`, under BSD-3-Clause.
-Its copyright remains in the shader and the full license is bundled as `assets/licenses/sgsr.txt`.
-Delos enables edge-direction filtering, exposes sharpening strength and bypasses reconstruction when
-downscaling. The optional setting requires OpenGL ES 3.1.
+Since 2026-12-06 the upscaler is called **DELOS Pearl** (owner: the feature carries the name, like DELOS Tide; the
+subtitle under the name says "Upscaler"). Its modes are **Pearl** (setting value `pearl`) and
+[Sharpen only](#sharpen-only-mode). Pearl is DELOS's own edge-adaptive upscaler with a deblocking pre-pass and a
+noise-gated sharpen (owner, 2026-12-11, after the MetalFX study; it replaced the FSRCNNX network Pearl ran from
+2026-12-06), steered per pixel by a tiny trained network at half the stream's size that picks how strongly each part
+of the picture is deblocked, smoothed, sharpened and lifted (owner, 2026-12-11: run `g6r`; the weights are one
+generated file, `assets/delos/pearl_net.json`, so a retrained net replaces them without code changes); its pipeline,
+constants, cost and evidence are in [PEARL.md](PEARL.md). The SGSR 1 and SGSR2-DV modes were
+removed with Pearl's arrival (owner, 2026-12-06: one winning upscaler, as DELOS Tide is the one frame generator); a stored
+`standard`, `high`, `temporal` or `temporal-quality` reads as Pearl. SGSR2-DV's design and measurements stay in
+[SGSR2_VIDEO.md](SGSR2_VIDEO.md) as a record. The setting requires OpenGL ES 3.1; Pearl also needs float colour buffers
+(OpenGL ES 3.2 or `EXT_color_buffer_half_float`) for the net.
 
-The **Quality** choice offers Standard (the original mobile edge-direction shader) and **High Quality**.
-The latter ports `SGSR_TARGET_HIGH_QUALITY` from Qualcomm's official Unity package at
-`ab685c993ebd0f65a762c6e28f64f124c7f12532`, `Shaders/v1/sgsr.hlsl` (BSD-3-Clause). It uses RGB-derived
-luma, a 4/255 edge threshold and two weighted estimates blended 60% edge / 40% smooth. This is a
-different spatial filter, not just a higher sharpening value. Delos uses full precision for this
-shader and guards zero variance. It shares HDR/P010 conversion, output size and geometry with
-Standard. Both programs compile at initialization; live switching selects the next frame's program
-without resetting the decoder. Sharpness remains independent. GPU cost/visual gain require Odin
-acceptance. The choice is available globally, per game and session-only in Stream menu → Upscaler.
-
-SGSR 2 is not integrated: its color/depth/velocity, camera transforms and jitter inputs are unavailable
-from the decoded stream. Substituting zero motion is not correct for moving video; deriving optical
-flow and replacing its other assumptions would be separate video reconstruction work.
-
-`SgsrRenderer` owns its EGL context on a dedicated thread. MediaCodec renders into a SurfaceTexture;
-a first pass resolves its transform/crop to a 2D image, then SGSR reconstructs at the display size.
+`DelosOutput` owns its EGL context on a dedicated thread. MediaCodec renders into a SurfaceTexture;
+a first pass resolves its transform/crop to a 2D image, then Pearl reconstructs and sharpens at the internal size.
 SDR uses an RGBA8 intermediate and the final SurfaceView. The SurfaceView retains aspect-ratio and
 input geometry, while interface/statistics/virtual-controls overlays remain outside the filter.
 The surface is sized when the stream starts from the requested HDR; if the host then settles on 8-bit
-video, the decoder asks `DelosStreamActivity` to give the surface its layout size before creating the SGSR stage.
+video, the decoder asks `DelosStreamActivity` to give the surface its layout size before creating the output stage.
 
 Ten-bit video uses an RGBA16F intermediate and **P010 AHardwareBuffer** output, via a child
 SurfaceControl. This is required on the Odin: labeling an RGB layer as HDR is insufficient on its
-display stack. The SGSR fragment output converts encoded RGB into limited-range BT.2020 YCbCr for
+display stack. The output stage's last fragment pass converts encoded RGB into limited-range BT.2020 YCbCr for
 HDR (BT.709 when the host switches to SDR). Surface transactions carry the BT.2020 PQ dataspace and no
 static metadata: the decoder's own output on the window carries none (the Odin's Qualcomm decoders; a
 PlayStation stream has none at all), and a layer with different metadata is tone-mapped differently, a
@@ -722,7 +714,7 @@ when none is available it drops a frame rather than overwriting a held buffer. G
 currently synchronized with `glFinish()` before submitting the buffer; there is no CPU pixel copy.
 This extra GPU synchronization must be measured on the device, not assumed free.
 
-**Stream menu → Upscaler** contains live On/Off, mode and sharpness controls. MediaCodec toggling
+**Stream menu → DELOS Pearl** contains live On/Off, mode and sharpness controls. MediaCodec toggling
 switches the output stage live, without a decoder reset or IDR (`OutputStageSwitch`): the stage is built
 off the codec's threads, then the stage's EGL output leaves the window, `MediaCodec.setOutputSurface` moves
 the codec (into the new stage's SurfaceTexture or onto the window) and the new stage's output connects last,
@@ -742,27 +734,27 @@ sharpness and supersampling level are saved as the running app's own values (see
 [PER_APP_SETTINGS.md](PER_APP_SETTINGS.md#the-stream-menu-saves-to-the-running-app)). Bitrate changes are not written.
 A stream started without its launch identity writes to the profile.
 
-Both renderers implement SGSR 1 (Normal), SGSR 1 (Quality), SGSR2-DV and SGSR2-DV (Quality), and
-the [Sharpen only mode](#sharpen-only-mode).
-PyroWave uses native Vulkan shaders rather than the GLES stage. Spatial modes use distinct Qualcomm
-Standard/HQ kernels; temporal Quality adds a separate reactive activation pass and tighter YCoCg
-history clipping. All modes retain FP16 intermediates and use the existing HDR/P010 bridge.
-Independent bounded sharpening runs only during presentation; zero bypasses the sharpening filter,
-and Off disables reconstruction and sharpening. With Tide on, the MediaCodec stage stays for frame generation
+PyroWave uses native Vulkan shaders rather than the GLES stage and has no Pearl yet: while Pearl is chosen it
+upscales with its SGSR 1 (Normal) pass (`MediaCodecDecoderRenderer.getRequestedPyroWaveUpscalingMode`); the
+Vulkan port of Pearl replaces it. All modes retain FP16 intermediates and use the existing HDR/P010 bridge.
+On MediaCodec streams Pearl sharpens inside its own detail pass at the stream size (the Sharpness setting strengthens it);
+PyroWave's independent bounded sharpening runs during presentation. Zero adds no extra sharpening, and Off disables
+reconstruction and sharpening. With Tide on, the MediaCodec stage stays for frame generation
 as a zero-sharpness pass-through. Unsupported GPU-P010 processing reports direct rendering, not a false active mode.
 
-The statistics overlay includes the measured post-decoding processing time for every SGSR variant in
+The statistics overlay includes the measured post-decoding processing time of the upscaler in
 both renderers and adds it to total latency. MediaCodec uses smoothed wall time around a successful
-SGSR draw; PyroWave uses its Vulkan draw timestamps. This is processing cost, not a claim of complete
+upscaler draw; PyroWave uses its Vulkan draw timestamps. This is processing cost, not a claim of complete
 input-to-photon latency.
 
-### SGSR 1 reconstruction gain and Sharpness
+### Sharpness
 
-SGSR 1 **Standard and High Quality use the official fixed reconstruction gain of 2.0** in both
-MediaCodec/GLES and PyroWave/Vulkan. The gains used before, and the audit, are in
-[Evidence (2026-11-07): SGSR 1 reconstruction gain and Sharpness](#evidence-2026-11-07-sgsr-1-reconstruction-gain-and-sharpness).
-
-Sharpness controls only an independent final bounded cross filter in both SGSR 1 pipelines.
+On MediaCodec streams Sharpness strengthens DELOS Pearl's detail pass at the stream size, on top of Pearl's own look: 0
+keeps the net's own strengths, 100 adds 0.3 to its sharpen strength (capped at 1.4) and 0.15 to its clarity at every
+pixel, linear in between ([PEARL.md](PEARL.md#sharpness)); the presentation pass
+after Pearl only resamples. On PyroWave streams it still controls
+the independent final bounded cross filter after the SGSR 1 pass, with the values below from SGSR 1 (see
+[Evidence (2026-11-07): SGSR 1 reconstruction gain and Sharpness](#evidence-2026-11-07-sgsr-1-reconstruction-gain-and-sharpness)).
 
 | Quantity | Value |
 |---|---|
@@ -772,28 +764,22 @@ Sharpness controls only an independent final bounded cross filter in both SGSR 1
 | Correction coefficient | `0.375*s` (`0.1875` at 50%, `0.375` at 100%) |
 | Correction limit of each channel | `min(0.06, 0.25*localRange)`, with the local-range and output clamps |
 
-**0 bypasses only the final sharpener: fixed-gain SGSR 1 reconstruction remains active.** Upscaler Off bypasses
-both. The milder final-filter mapping is intended to add gentle sharpening to full-gain reconstruction
-**[INFERENCE]**; it is not RCAS equivalence or device acceptance. The mapping does not change SGSR2-DV/Video
-Quality or Sharpen only's CAS mapping.
+**0 bypasses only the final sharpener: the reconstruction remains active.** Upscaler Off bypasses
+both. The mapping does not change Sharpen only's CAS mapping.
 
-GLES reuses the supersampling RGB target for one reconstruction draw and a separate cross-filter presentation
-draw, avoiding five complete reconstruction evaluations per output pixel. Ordinary spatial upscaling therefore
-also needs the intermediate when final filtering is active, although no additional target type exists. HDR
-reconstruction remains encoded RGB/PQ until the final P010 conversion. Native uses its compute intermediate and
-final presentation/pack pass. Extra GLES storage, bandwidth and GPU cost are not measured. The comparison that
-checks this mapping is in
+For PyroWave, Native uses its compute intermediate and final presentation/pack pass. The comparison that checks this
+mapping is in
 [SGSR 1 gain and Sharpness device procedure (not run)](#sgsr-1-gain-and-sharpness-device-procedure-not-run).
 
 ### Sharpen only mode
 
-Issue [#67](https://github.com/DELOS-STREAM/DELOS-android/issues/67). **Sharpen only** is a fifth Upscaler mode (setting value
-`sharpen`, Mode row position 5) for sharpness without scaling: the internal size is the stream's resolution whatever
+Issue [#67](https://github.com/DELOS-STREAM/DELOS-android/issues/67). **Sharpen only** is the second Upscaler mode (setting value
+`sharpen`, Mode row position 2) for sharpness without scaling: the internal size is the stream's resolution whatever
 the supersampling level, and the only picture change is one contrast-adaptive sharpen pass using the existing
-sharpness value (0 leaves the picture unchanged). The Sharpness slider keeps working in every other mode as before.
+sharpness value (0 leaves the picture unchanged).
 The Enabled toggle, the Mode row and Sharpness work live; the supersampling quality has no meaning in this mode, so
 the stream menu hides that row and Settings disables it with "Not used by Sharpen only.". The mode is saved and
-restored globally and per game like the others (`list_sgsr_quality=sharpen`); older builds read the value as Standard.
+restored globally and per game like the others (`list_sgsr_quality=sharpen`);
 
 **Algorithm.** SGSR 1 at a scale factor of 1 is not a plain sharpen (it is an edge-directed resample of the luma with
 a Lanczos kernel), so the mode has its own pass: FidelityFX CAS (contrast adaptive sharpening, AMD, MIT) on the
@@ -812,7 +798,7 @@ shaders evaluate the same steps and must be kept in step with it.
 
 | Pipeline | Where | Passes per frame |
 | --- | --- | --- |
-| OpenGL ES (MediaCodec) | `assets/sgsr/sharpen_only.frag`, drawn by `SgsrRenderer` | the existing OES to 2D copy, then the sharpen pass straight into the window or the P010 layer |
+| OpenGL ES (MediaCodec) | `assets/delos/sharpen_only.frag`, drawn by `DelosOutput` | the existing OES to 2D copy, then the sharpen pass straight into the window or the P010 layer |
 | Vulkan (PyroWave) | `shaders/sgsr_sharpen.glsl` (`contrastAdaptive`) in `sgsr_present.frag` / `sgsr_pack.frag`; mode 5 of `sgsr_spatial.comp` | a YCbCr to RGB compute pass into the existing FP16 image at stream size, then the sharpen present (or P010 pack) pass |
 
 Both are GPU-only and keep FP16 intermediates, the P010/PQ HDR output and the launch arrival pass of the SGSR modes
@@ -850,7 +836,7 @@ the visual result, and the shader compile on the Adreno 740 are verified only by
 
 ### Native-resolution supersampling
 
-For all four SGSR modes, a stream already matching the display uses supersampling instead of
+With Pearl, a stream already matching the display uses supersampling instead of
 same-resolution reconstruction. The live stream menu calls this mode **Supersampling** and offers two
 levels, session-only unless saved: `1.33x` (stored value 1; the earlier label 1x is recorded in
 [Evidence (2026-11-07): decisions](#evidence-2026-11-07-decisions)) reconstructs 1920x1080 into 2560x1440, while
@@ -865,7 +851,7 @@ stored value reads as 1.33x, and a 2x that does not fit falls back to 1.33x exac
 
 The sizing policy tolerates a two-pixel Surface aspect-fit difference, checks the GPU texture limit,
 and caps the internal target at 3840x2160. Native 4K therefore never attempts an unsafe 8K target.
-Changing the level live resets only temporal history and size-dependent SGSR resources, not the
+Changing the level live resets only size-dependent upscaler resources, not the
 network stream or decoder. PyroWave recreates those Vulkan resources after its current frame fence and
 falls back from `2x` to `1.33x` if the larger allocation fails. The stream menu row shows the level in
 effect, which is the request at once and `1.33x` after such a fallback, so one D-pad press moves it; it
@@ -1010,17 +996,17 @@ None of the mechanisms changes the picture, adds a setting or touches moonlight-
 
 | No. | Mechanism | Where | Expected gain [INFERENCE] |
 |---|---|---|---|
-| 1 | Newest frame only in the SGSR GL thread | `SgsrRenderer.draw`, `FrameQueue` | About 0 ms while the output keeps up. When the GPU work per frame exceeds the frame interval (SGSR 2 at 1x or 2x at 120 FPS, 4K supersampling) it removes the 1-3 queued frames, 8-25 ms. The depth depends on the codec's buffer count, which was not read. It costs frames per second only in that overloaded state |
-| 2 | Fast V-Sync aware of the output stage | `NanoPacer.waitAndDrainLatest`, `SgsrPacing` | 0 to a few ms: it avoids a missed latch for a share of the frames (up to 8.3 ms each) with Fast V-Sync and SGSR. On the SDR path the estimate is CPU submit time and underestimates GPU completion; the cap bounds the damage of a wrong estimate |
+| 1 | Newest frame only in the DELOS output GL thread | `DelosOutput.draw`, `FrameQueue` | About 0 ms while the output keeps up. When the GPU work per frame exceeds the frame interval (SGSR 2 at 1x or 2x at 120 FPS, 4K supersampling) it removes the 1-3 queued frames, 8-25 ms. The depth depends on the codec's buffer count, which was not read. It costs frames per second only in that overloaded state |
+| 2 | Fast V-Sync aware of the output stage | `NanoPacer.waitAndDrainLatest`, `DelosOutputPacing` | 0 to a few ms: it avoids a missed latch for a share of the frames (up to 8.3 ms each) with Fast V-Sync and the DELOS output. On the SDR path the estimate is CPU submit time and underestimates GPU completion; the cap bounds the damage of a wrong estimate |
 | 3 | HDR output without `glFinish` | `sgsr_hdr_output.cpp` | 0.2-0.5 ms (one wake after the GPU is idle), and the next frame's `updateTexImage` and command recording overlap the previous frame's GPU work |
-| 4 | GPU work in flight bounded to two frames | `GpuInFlight`, `SgsrRenderer.draw`, `sgsr_frame_timestamps.cpp` | Bounds the 70-140 ms measured with SGSR 2 at 4K to about 20 ms |
-| 5 | Honest GPU time | `GpuInFlight`, `SgsrRenderer` | None; the numbers mean what they say |
-| 6 | Overload notice and load governor | `OverloadDetector`, `FlowGovernor`, `SgsrTemporal.render` | Under load: about 10-15 % less GPU time for SGSR 2. [INFERENCE] |
-| 7 | GL thread priority and EGL context priority | `SgsrRenderer` | None |
+| 4 | GPU work in flight bounded to two frames | `GpuInFlight`, `DelosOutput.draw`, `sgsr_frame_timestamps.cpp` | Bounds the 70-140 ms measured with SGSR 2 at 4K to about 20 ms |
+| 5 | Honest GPU time | `GpuInFlight`, `DelosOutput` | None; the numbers mean what they say |
+| 6 | Overload notice | `OverloadDetector` | Tells the player when the upscaler cannot keep up |
+| 7 | GL thread priority and EGL context priority | `DelosOutput` | None |
 | 8 | PyroWave present observability | `pyrowave_renderer.cpp` | None by itself; it shows whether MAILBOX is used and whether the compositor rotates |
-| 9 | Stage timestamps | `LatencyStages`, `SgsrRenderer`, `sgsr_frame_timestamps.cpp` | None; measurement only |
+| 9 | Stage timestamps | `LatencyStages`, `DelosOutput`, `sgsr_frame_timestamps.cpp` | None; measurement only |
 
-#### 1. Newest frame only in the SGSR GL thread
+#### 1. Newest frame only in the DELOS output GL thread
 
 1. The frame-available callback runs on its own thread and counts queued frames (`FrameQueue`).
 2. A draw consumes every waiting frame with one `updateTexImage()` each and draws only the newest, so a stale frame
@@ -1032,9 +1018,9 @@ None of the mechanisms changes the picture, adds a setting or touches moonlight-
 
 #### 2. Fast V-Sync aware of the output stage
 
-1. The pacer releases a frame earlier by the smoothed frame-available-to-swap time of the SGSR GL thread plus
+1. The pacer releases a frame earlier by the smoothed frame-available-to-swap time of the DELOS output GL thread plus
    0.5 ms, capped at half a frame period and never before now.
-2. The phase bookkeeping keeps the display target (`SgsrPacing`, `NanoPacer`).
+2. The phase bookkeeping keeps the display target (`DelosOutputPacing`, `NanoPacer`).
 3. Latency mode is untouched.
 4. Balanced's render-time release (#173) is not adjusted: the GL thread draws the frame at once and presents it at the
    frame's render timestamp.
@@ -1083,21 +1069,17 @@ The device finding behind this bound is in
 2. The figure is not CPU submit time and not a backlog-dominated wall time.
 3. Until the first fence is read, or without fences, it is the CPU submit time.
 
-#### 6. Overload notice and load governor
+#### 6. Overload notice
 
 | Part | Condition | Action |
 |---|---|---|
 | Overload notice | Two consecutive seconds with the GPU time above 90 % of the frame period, or with more than 20 % of the frames dropped for a busy GPU | One toast per stream and mode says "Upscaler is too heavy for this frame rate: lower the supersampling or the frame rate" (logged under `DelosSharpen`). No setting is changed |
-| Load governor, on | In the SGSR 2 modes, while the GPU time is above 70 % of the frame period | Every second frame reuses the previous frame's optical flow instead of recomputing it. This saves the flow passes (a quarter to a third of the temporal cost) on half the frames |
-| Load governor, off | The GPU time is below 45 % of the frame period | The flow is recomputed every frame |
-
-With the governor on, only changing motion can look slightly less sharp, and only under load.
 
 #### 7. GL thread priority and EGL context priority
 
 1. The GL thread stays at `THREAD_PRIORITY_DISPLAY`.
 2. `EGL_CONTEXT_PRIORITY_HIGH_IMG` is not used for the stream. Do not use it.
-3. Reason: a high GPU priority lets the SGSR context pre-empt the compositor's and the system UI's GPU work, and
+3. Reason: a high GPU priority lets the DELOS output context pre-empt the compositor's and the system UI's GPU work, and
    with the GPU saturated the whole system stuttered. The GL thread at urgent display priority and a high-priority
    EGL context were tried and **reverted**; see
    [Evidence (2026-11-07): GPU saturation by the temporal modes](#evidence-2026-11-07-gpu-saturation-by-the-temporal-modes).
@@ -1111,14 +1093,6 @@ pre-transform. They are logged once when the swapchain is created and in the `De
 
 The stages and the log lines are listed in
 [Latency measurement procedure (not run)](#latency-measurement-procedure-not-run), step 2.
-
-### Temporal modes at a 4K target
-
-**A temporal mode at a 4K target (2x supersampling) needs about 10 ms of GPU time per frame, so on the Odin it can
-only hold 60-90 FPS; use 1x, or a 60 FPS stream, for SGSR2-DV at 4K.** The in-flight bound cannot create GPU time:
-a saturated GPU stays saturated, and the dropped frames are the price. The measurement and the memory-traffic
-estimate are in
-[Evidence (2026-11-07): GPU saturation by the temporal modes](#evidence-2026-11-07-gpu-saturation-by-the-temporal-modes).
 
 ### Candidates not implemented
 
@@ -1145,12 +1119,12 @@ ADPF hint sessions are implemented: see
 | `app/src/main/java/com/limelight/binding/video/AbFrames.java`, `AbStats.kt`, `StreamAb.kt` | The A/B measurement's frame figures, its log lines and its debug switch |
 | `app/src/main/java/com/limelight/binding/video/PhaseLockPacer.java`, `PhaseLockDriver.java` | Phase-lock timing model and runtime driver |
 | `app/src/main/java/com/limelight/binding/video/AsyncCodecAdapter.java` | Callback queues and codec generation boundaries |
-| `app/src/main/java/com/limelight/binding/video/FrameGenerator.java` | Tide frame generation in the GLES stage |
+| `app/src/main/java/com/limelight/binding/video/Tide.java` | Tide frame generation in the GLES stage |
 | `app/src/main/java/com/limelight/binding/video/UdpDropSampler.java`, `ThreadPlacement.java` | UDP drop sampling and CPU-capacity placement policy |
-| `app/src/main/java/com/limelight/binding/video/NanoPacer.java`, `SgsrPacing.java` | Fast V-Sync; the earlier release for the SGSR output stage |
-| `app/src/main/java/com/limelight/binding/video/SgsrRenderer.java`, `SgsrTemporal.java`, `SgsrDimensions.java` | The GLES upscalers and their sizes |
+| `app/src/main/java/com/limelight/binding/video/NanoPacer.java`, `DelosOutputPacing.java` | Fast V-Sync; the earlier release for the DELOS output |
+| `app/src/main/java/com/limelight/binding/video/DelosOutput.java`, `Pearl.java`, `DelosOutputDimensions.java` | The GLES output stage, DELOS Pearl and their sizes |
 | `app/src/main/java/com/limelight/binding/video/FrameQueue.java`, `GpuInFlight.java` | The count of queued frames; the bound of GPU frames in flight and the GPU execution time |
-| `app/src/main/java/com/limelight/binding/video/OverloadDetector.java`, `FlowGovernor.java` | The overload notice; the load governor of the SGSR 2 modes |
+| `app/src/main/java/com/limelight/binding/video/OverloadDetector.java` | The overload notice |
 | `app/src/main/java/com/limelight/binding/video/LatencyStages.java` | Stage timestamps |
 | `app/src/main/java/com/limelight/binding/video/LatencyThreads.java` | Thread registration, big-core placement, the performance hint session |
 | `app/src/main/java/com/limelight/binding/video/SharpenOnly.java` | The CPU reference of Sharpen only |
@@ -1184,7 +1158,7 @@ The procedure needs the device. Compare a session with and without the schedulin
 ### SGSR 1 gain and Sharpness device procedure (not run)
 
 No build checks or device acceptance are claimed for the fixed gain and the Sharpness mapping
-([SGSR 1 reconstruction gain and Sharpness](#sgsr-1-reconstruction-gain-and-sharpness)). The procedure:
+([Sharpness](#sharpness)). The procedure:
 
 1. Compare the same scene on a build before the fixed gain (the gains are in
    [Evidence (2026-11-07): SGSR 1 reconstruction gain and Sharpness](#evidence-2026-11-07-sgsr-1-reconstruction-gain-and-sharpness))
@@ -1214,7 +1188,7 @@ The procedure was not run: no input-to-photon number and no before/after compari
      |---|---|
      | `decode` | Codec submit to codec output |
      | `pacing` | Codec output to release |
-     | The `avail->` stages | Count from the SGSR frame-available callback |
+     | The `avail->` stages | Count from the DELOS output frame-available callback |
      | `avail->present` | The "Render latency" row |
      | SDR | GPU, latch and present come from `eglGetFrameTimestampsANDROID` a few frames after the swap |
      | HDR | GPU from the fence signal time, latch and present from the SurfaceControl transaction statistics |

@@ -751,7 +751,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                     .setSupportedVideoFormats(supportedVideoFormats)
                     .setAttachedGamepadMask(gamepadMask)
                     .setClientRefreshRateX100((int)(displayRefreshRate * 100))
-                    .setAudioConfiguration(prefConfig.audioConfiguration)
+                    .setAudioConfiguration(prefConfig.audioConfigAuto
+                            ? com.limelight.binding.audio.SurroundAuto.configuration(DelosStreamActivity.this) : prefConfig.audioConfiguration)
                     .setColorSpace(decoderRenderer.getPreferredColorSpace())
                     .setColorRange(decoderRenderer.getPreferredColorRange())
                     .setPersistGamepadsAfterDisconnect(!prefConfig.multiController)

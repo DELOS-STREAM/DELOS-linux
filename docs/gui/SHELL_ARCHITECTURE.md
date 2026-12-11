@@ -221,7 +221,11 @@ title, sentence and details. `StreamResultTest` covers each case.
 2. `ShortcutTrampoline` shows the launch scene itself (`ShortcutSplash`, the same `LaunchOverlay` Home shows) while it
    finds and wakes the PC.
 3. `ShortcutTrampoline` then hands the progress to `StreamLoader`.
-4. Shortcut inputs that name no known PC (bad UUID, PC not found, unreadable `.art`) end with a toast.
+4. A link launch enters as a launch from Home does, without the system's slide: the shell opens `ShortcutTrampoline`
+   (after the link's prompt) and the trampoline opens the stream with the same scale-up from the whole screen
+   (`startStreamActivity`), which only fades the new window in over the launch scene. The trampoline's theme has no
+   starting window, like the stream's.
+5. Shortcut inputs that name no known PC (bad UUID, PC not found, unreadable `.art`) end with a toast.
 
 Launching from Home is specified in [START_AND_HOME.md](START_AND_HOME.md).
 

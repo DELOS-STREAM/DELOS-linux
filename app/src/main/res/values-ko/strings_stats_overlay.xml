@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">게임 / 표시</string>
     <string name="stats_overlay_encryption">암호화</string>
+    <string name="stats_overlay_audio">오디오</string>
+    <string name="stats_overlay_audio_spatial">공간</string>
     <string name="stats_overlay_active">켜짐</string>
     <string name="stats_overlay_inactive">꺼짐</string>
     <string name="stats_overlay_format">형식 및 출력</string>

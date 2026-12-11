@@ -19,6 +19,10 @@
 -keep class com.limelight.profiles.ProfilesManager$ProfilesData {*;}
 -keep class com.limelight.profiles.SettingsProfile {*;}
 
+# DELOS Pearl's net weights (assets/delos/pearl_net.json) - read through Gson reflection
+-keep class com.limelight.binding.video.PearlNet {*;}
+-keep class com.limelight.binding.video.PearlNet$Layer {*;}
+
 # Game metadata cache - read and written through Gson reflection
 -keep class com.limelight.shell.data.GameMetadataStore$CachedMetadata {*;}
 -keep class com.limelight.shell.data.GameMetadata {*;}

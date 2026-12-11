@@ -103,8 +103,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
 
     private AudioTrack createAudioTrack(int channelConfig, int sampleRate, int bufferSize, boolean lowLatency) {
-        AudioAttributes.Builder attributesBuilder = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME);
+        AudioAttributes.Builder attributesBuilder = new AudioAttributes.Builder(SurroundAuto.getAttributes());
         AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(sampleRate)
@@ -148,9 +147,37 @@ public class AndroidAudioRenderer implements AudioRenderer {
             aaudioConfiguration = audioConfiguration;
             aaudioRate = sampleRate;
             aaudioSamplesPerFrame = samplesPerFrame;
+            publishReading(audioConfiguration.channelCount);
             return 0;
         }
-        return setupAudioTrack(audioConfiguration, sampleRate, samplesPerFrame);
+        int result = setupAudioTrack(audioConfiguration, sampleRate, samplesPerFrame);
+        if (result == 0) publishReading(audioConfiguration.channelCount);
+        return result;
+    }
+
+    /** Delos: the sound's channels and whether the system spatializes it, for the statistics overlay; kept current while it plays. */
+    private int readingChannels;
+    private Object spatialListener;
+
+    private void publishReading(int channels) {
+        readingChannels = channels;
+        updateReading();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && spatialListener == null) {
+            android.media.Spatializer.OnSpatializerStateChangedListener listener = new android.media.Spatializer.OnSpatializerStateChangedListener() {
+                @Override public void onSpatializerEnabledChanged(android.media.Spatializer s, boolean enabled) { updateReading(); }
+                @Override public void onSpatializerAvailableChanged(android.media.Spatializer s, boolean available) { updateReading(); }
+            };
+            context.getSystemService(AudioManager.class).getSpatializer().addOnSpatializerStateChangedListener(context.getMainExecutor(), listener);
+            spatialListener = listener;
+        }
+    }
+
+    private void updateReading() {
+        // AAudio and a low-latency stereo track never reach the spatializer (AOSP excludes fast stereo)
+        boolean fastStereo = aaudio != 0 || (readingChannels == 2 && trackLowLatency);
+        int mask = readingChannels == 8 ? 0x18fc : readingChannels == 6 ? AudioFormat.CHANNEL_OUT_5POINT1 : AudioFormat.CHANNEL_OUT_STEREO;
+        boolean spatial = !fastStereo && SurroundAuto.spatializes(context.getSystemService(AudioManager.class), mask);
+        SurroundAuto.setReading(new AudioReading(readingChannels, spatial));
     }
 
     private boolean startAAudio(int sampleRate) {
@@ -324,6 +351,7 @@ public class AndroidAudioRenderer implements AudioRenderer {
             releaseAAudio();
             LimeLog.info("AAudio route changed or stopped; using AudioTrack");
             setupAudioTrack(aaudioConfiguration, aaudioRate, aaudioSamplesPerFrame);
+            updateReading();
         }
         if (track == null) return;
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
@@ -375,6 +403,12 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void cleanup() {
+        SurroundAuto.setReading(null);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && spatialListener != null) {
+            context.getSystemService(AudioManager.class).getSpatializer()
+                    .removeOnSpatializerStateChangedListener((android.media.Spatializer.OnSpatializerStateChangedListener) spatialListener);
+            spatialListener = null;
+        }
         if (aaudio != 0) releaseAAudio();
         if (track == null) return;
         // Immediately drop all pending data

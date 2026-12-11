@@ -423,3 +423,5 @@ com/limelight/binding/video/AmbientSettings.kt
 com/limelight/binding/video/AmbientGlow.kt
 com/limelight/binding/video/AmbientGeometry.kt
 com/limelight/shell/screens/AmbientPreview.kt
+com/limelight/binding/audio/AudioReading.kt
+com/limelight/shell/settings/AutoAudioChoice.kt

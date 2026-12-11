@@ -151,6 +151,7 @@
     <string name="help_list_audio_config_2">向电脑请求两个音频声道。使用掌机扬声器、大多数耳机或不支持环绕声的播放链路时，请选择立体声。</string>
     <string name="help_list_audio_config_51">向电脑请求六个音频声道。播放链路完整支持 5.1 时选择；若有声道缺失，请使用立体声。</string>
     <string name="help_list_audio_config_71">向电脑请求八个音频声道。播放链路完整支持 7.1 时选择；若有声道缺失，请使用立体声。</string>
+    <string name="help_list_audio_config_auto">在串流开始时选择声道：设备的输出或其空间音频能够播放时选择 7.1 或 5.1（HDMI、USB、功放、耳机或扬声器上的空间音频），否则为立体声。</string>
     <string name="help_list_rumble_feel_original">原样播放游戏震动，与电脑发送的完全一致。</string>
     <string name="help_list_rumble_feel_gentle">柔化并减弱游戏震动，手感更温和。</string>
     <string name="help_list_rumble_feel_kick_only">每次游戏震动先短促强震，再恢复正常强度。</string>

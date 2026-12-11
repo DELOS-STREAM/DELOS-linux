@@ -39,6 +39,26 @@ interface PsStreamListener {
 }
 
 /**
+ * What the congestion report (5.8) tells the console about loss. The console lowers its bitrate target on reported loss and raises
+ * it again on clean reports; below the target its encoder still sends only what the picture needs (docs/PS_REMOTE_PLAY.md).
+ */
+enum class PsLossReport {
+    /** Automatic bitrate: the loss measured, so the console follows the network. */
+    MEASURED,
+    /** Automatic bitrate that follows the picture, not the air (F2, owner 2026-11-23): only the loss FEC could not repair. */
+    VISIBLE,
+    /** A fixed bitrate: sporadic Wi-Fi loss, which FEC hides, goes out as at most 3 % so it does not lower the target. */
+    HELD;
+
+    /** The received and lost counts one report carries for [received] units, [measured] missing ones and the [visible] loss. */
+    fun counts(received: Int, measured: Int, visible: Int): Pair<Int, Int> = when (this) {
+        MEASURED -> received to measured
+        VISIBLE -> received to visible
+        HELD -> received to measured.coerceAtMost(received * 3 / 100)
+    }
+}
+
+/**
  * The stream connection on UDP 9296 (sections 5 and 6): Takion handshake, BIG/BANG with ECDH, STREAMINFO, then AV packets, heartbeats,
  * congestion reports and input feedback. One instance per session; [start] blocks until BANG, then threads keep it running.
  */
@@ -51,16 +71,8 @@ class PsStream(
     listener: PsStreamListener,
     /** Ask for a keyframe whenever frames go missing, not only when one cannot be rebuilt (PsPrefs.KEYFRAME_ON_LOSS). */
     private val keyframeOnLoss: Boolean = false,
-    /**
-     * A fixed bitrate: the loss the congestion report tells the console is held at 3 % so sporadic Wi-Fi loss does not lower it.
-     * Automatic bitrate (false): the real loss goes out and the console lowers and raises its bitrate with the network (5.8).
-     */
-    private val holdBitrate: Boolean = true,
-    /**
-     * Automatic bitrate that follows the picture, not the air (F2, owner 2026-11-23): only the loss FEC could not repair goes
-     * out, so loss that changes nothing on screen does not make the console lower its bitrate.
-     */
-    private val visibleLossOnly: Boolean = false,
+    /** What the congestion reports tell the console about loss (PsPrefs.lossReport). */
+    private val lossReport: PsLossReport = PsLossReport.HELD,
 ) : AutoCloseable {
     private val v12 = target.takionVersion >= 12
     private val socket = DatagramSocket()
@@ -450,16 +462,8 @@ class PsStream(
 
     private fun sendCongestion() {
         val gk = gkSend ?: return
-        val received = assembler.unitsReceived.getAndSet(0) + audioUnits.getAndSet(0)
-        // A fixed bitrate reports sporadic Wi-Fi loss as at most 3 %: FEC hides it, and a higher figure makes the console drop its
-        // bitrate (5.8). Automatic bitrate reports the real loss
-        val measured = assembler.unitsLost.getAndSet(0)
-        val visible = assembler.visibleLoss.getAndSet(0)
-        val lost = when {
-            holdBitrate -> measured.coerceAtMost(received * 3 / 100)
-            visibleLossOnly -> visible
-            else -> measured
-        }
+        val (received, lost) = lossReport.counts(
+            assembler.unitsReceived.getAndSet(0) + audioUnits.getAndSet(0), assembler.unitsLost.getAndSet(0), assembler.visibleLoss.getAndSet(0))
         val position = takePosition(15)
         val d = ByteBuffer.allocate(15).order(ByteOrder.BIG_ENDIAN).apply {
             put(5); putShort(0); putShort(received.coerceAtMost(0xFFFF).toShort()); putShort(lost.coerceAtMost(0xFFFF).toShort()); putInt(0); putInt(0)

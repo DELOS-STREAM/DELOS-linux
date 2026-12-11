@@ -10,7 +10,7 @@ time that the home screen shows for each app.
 
 | Covered here | Specified elsewhere |
 |---|---|
-| Android launcher identity | Design principles and the index of the GUI documents: [GUI.md](../GUI.md) |
+| Android launcher identity and the TV home screen row | Design principles and the index of the GUI documents: [GUI.md](../GUI.md) |
 | First launch and profile avatars | SteamGridDB covers, logos and hero backgrounds: [ARTWORK.md](ARTWORK.md) |
 | Start screen | Game information and library filters: [GAME_INFO.md](GAME_INFO.md) |
 | Home | Menus and settings: [MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md) |
@@ -27,7 +27,7 @@ time that the home screen shows for each app.
 3. The complete mark, including the moon halo, fits inside the centered 66dp safe circle.
 4. All layers use the same uniformly reduced geometry.
 5. The Android 13 monochrome layer preserves the ring and moon.
-6. The TV channel uses the same mark.
+6. The TV channel uses the same mark (section 1.1).
 7. PC shortcut icons remain unchanged.
 
 `python tools/icon/generate_launcher.py` rebuilds the icon:
@@ -37,6 +37,38 @@ time that the home screen shows for each app.
 | Vectors | Rebuilt in place. |
 | Legacy PNGs | 48/72/96/144/192px. |
 | Previews | Circle, squircle and rounded-square color/monochrome previews, written to the ignored `build/icon-preview`. |
+
+### 1.1 The TV home screen row
+
+On a device with the leanback feature (Android TV and Google TV, Android 8 or later) Delos publishes the games started on
+each PC as a preview channel of the system TV provider (`utils/TvChannelHelper.java`, rules in `utils/TvRecentGames.kt`).
+Not yet run on a TV ([NOT_VERIFIED.md](../NOT_VERIFIED.md)).
+
+1. One channel per PC, named after the PC; its app link opens that PC's library. The first channel Delos creates is
+   its default channel and appears by itself; the user adds the others in the launcher (Android's channel rule).
+2. A game started on the PC (PC streams only; a console has no game list) is published as a program with the game's
+   name. Its earlier program is deleted and the new one added with a weight of the start time in seconds, so the newest
+   start leads by weight and by insertion order. A program the user removed from the row comes back at the next start.
+3. A channel keeps the 10 newest games (`MAX_PROGRAMS`); the oldest beyond go with their cards.
+4. When the PC confirms a changed game list, programs of games it no longer lists go. Removing a PC deletes its
+   channel, its programs and its cards.
+5. Selecting a program opens its signed shortcut intent (`ServerHelper.createAppShortcutIntent`, `ShortcutTrampoline`),
+   which starts the game through the tunnel like any Delos shortcut.
+6. Each program has a 16:9 card (`ASPECT_RATIO_16_9`, `utils/TvProgramArt.kt`, 960 × 540 JPEG), first source that
+   decodes wins:
+
+| Source | Card |
+|---|---|
+| A host utility's built-in wide art (`BundledArtwork`) | The art whole, centered on a blurred, 40 % darkened fill of its own colors |
+| The SteamGridDB wide cover | The same, so the 920 × 430 cover and a name at its edge are never cropped |
+| The PC's box art | The library's placeholder colors of the game, the box art at the right (48 px inset, 16 px corners, at most 40 % of the card's width), the name at the bottom left (Unbounded SemiBold 52 px, at most three lines) |
+| Nothing | The placeholder colors with the name (64 px) |
+
+7. Cards live in `files/tvchannel/<pc>/<app>/card.jpg` and reach the launcher through the exported, read-only
+   `PosterContentProvider` (`tvcard/<pc>/<app>?v=<start>`; the version changes with each card so the launcher reloads it).
+   A card that cannot be written leaves the program on the PC's box art as a 2:3 poster.
+8. All provider work runs in order on one background thread; a vendor provider that refuses a call leaves the row as it
+   is.
 
 ## 2. First launch
 
@@ -298,7 +330,7 @@ Launch-parameter inspection is strictly read-only:
 6. Static/low-FPS sources reuse their latest real GPU frame for animation.
 7. Runtime failure is logged and cancels the effect rather than holding the loader indefinitely.
 8. Direct MediaCodec returns to its original surface after the temporary GLES pass.
-9. Existing SGSR and PyroWave paths apply arrival in their GPU presentation context.
+9. Existing DELOS output and PyroWave paths apply arrival in their GPU presentation context.
 10. Ten-bit/HDR keeps FP16/P010/PQ metadata without SDR conversion.
 11. Normal low-latency presentation and the accepted shell/exit/snapshot handover resume after cleanup.
 12. Reduced motion does not activate stream effects.

@@ -172,6 +172,10 @@
     <string name="audioconf_stereo">스테레오</string>
     <string name="audioconf_51surround">5.1 서라운드</string>
     <string name="audioconf_71surround">7.1 서라운드</string>
+    <string name="audioconf_auto">자동</string>
+    <string name="audioconf_auto_preview">%1$s (%2$s)</string>
+    <string name="audioconf_spatial_audio">공간 음향</string>
+    <string name="audioconf_auto_stereo">스테레오</string>
     <string name="videoformat_auto">자동</string>
     <string name="videoformat_av1always">AV1</string>
     <string name="videoformat_hevcalways">HEVC (H.265)</string>

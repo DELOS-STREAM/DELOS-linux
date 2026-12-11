@@ -152,6 +152,7 @@
     <string name="help_list_audio_config_2">Požaduje od PC dva zvukové kanály. Vyber Stereo pro reproduktory handheldu, většinu sluchátek nebo přehrávání bez podpory prostorového zvuku.</string>
     <string name="help_list_audio_config_51">Požaduje od PC šest zvukových kanálů. Vyber s plnohodnotným přehráváním 5.1; pokud kanály chybí, použij Stereo.</string>
     <string name="help_list_audio_config_71">Požaduje od PC osm zvukových kanálů. Vyber s plnohodnotným přehráváním 7.1; pokud kanály chybí, použij Stereo.</string>
+    <string name="help_list_audio_config_auto">Vybere kanály při spuštění streamu: 7.1 nebo 5.1, když je výstup zařízení nebo jeho prostorový zvuk dokáže přehrát (HDMI, USB, receiver, prostorový zvuk ve sluchátkách nebo reproduktorech), jinak stereo.</string>
     <string name="help_list_rumble_feel_original">Přehraje vibrace hry beze změny, přesně jak je PC posílá.</string>
     <string name="help_list_rumble_feel_gentle">Zjemní a zeslabí vibrace ve hře.</string>
     <string name="help_list_rumble_feel_kick_only">Každá vibrace začne silným krátkým nárazem, pak běžně.</string>

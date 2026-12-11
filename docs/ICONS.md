@@ -147,7 +147,7 @@ The TV remote (`remote/remote-regular.svg` and `remote/remote-fill.svg`) is `REM
 The tutorial uses it when the active input is a TV remote; individual key hints keep their own glyphs.
 The device picker uses the reported generation for discovery and the registered target for saved consoles.
 Neither bundled console silhouette contains a logo or wordmark. U+F153 is `PLAYSTATION_MARK`,
-U+F154 is `FRAME_GENERATION`, and U+F155 is `DELOS_TIDE`, as assigned by `custom.json`.
+U+F154 is `FRAME_GENERATION`, U+F155 is `DELOS_TIDE` and U+F158 is `DELOS_PEARL` (`pearl/`, concept 3 "Pixel to polish" by Codex, chosen by the owner 2026-12-07), as assigned by `custom.json`. The stream menu tiles of the upscaler and frame generation use the two product glyphs.
 
 `console/playstation-mark.svg` and its Fill variant derive from Simple Icons 11.0.0, CC0-1.0
 (recorded in their SVG metadata and [THIRD_PARTY.md](THIRD_PARTY.md)); Sony trademark rights remain.

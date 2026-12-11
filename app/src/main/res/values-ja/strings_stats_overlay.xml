@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">ゲーム / 表示</string>
     <string name="stats_overlay_encryption">暗号化</string>
+    <string name="stats_overlay_audio">オーディオ</string>
+    <string name="stats_overlay_audio_spatial">空間</string>
     <string name="stats_overlay_active">オン</string>
     <string name="stats_overlay_inactive">オフ</string>
     <string name="stats_overlay_format">形式と出力</string>

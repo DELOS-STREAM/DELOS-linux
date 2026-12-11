@@ -194,6 +194,10 @@
     <string name="audioconf_stereo">立体声</string>
     <string name="audioconf_51surround">5.1 环绕声</string>
     <string name="audioconf_71surround">7.1 环绕声</string>
+    <string name="audioconf_auto">自动</string>
+    <string name="audioconf_auto_preview">%1$s（%2$s）</string>
+    <string name="audioconf_spatial_audio">空间音频</string>
+    <string name="audioconf_auto_stereo">立体声</string>
 
     <string name="videoformat_auto">自动</string>
     <string name="videoformat_av1always">AV1</string>

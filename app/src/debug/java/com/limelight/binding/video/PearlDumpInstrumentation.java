@@ -22,9 +22,8 @@ import java.util.Locale;
 
 /**
  * DELOS Pearl's dump tool (#116): runs {@link Pearl} headlessly over pictures pushed to the device and writes what it makes,
- * so the device's output can be compared with the CPU reference ({@link PearlFilter}) and the bench's
- * {@code build/sr-bench/metalfx/clarity.py} ({@code pearl2(lr, H, W, s=0.7 + 0.3 * sharpness, c=0.3 + 0.15 * sharpness,
- * cpos="stream", stops=None)}, exact reciprocals).
+ * so the device's output can be compared with the CPU reference ({@link PearlFilter#run}) and the PyTorch Pearl the net
+ * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W)}; Sharpness as PearlNet.params adds it).
  *
  * <p>Input: {@code pearl/in/<name>.png} in the app's external files folder (8-bit RGB, the picture's top row first). Output:
  * {@code pearl/out/<name>_s<sharpness>.png} per Sharpness. Arguments: {@code -e size WxH} (the target size; default twice
@@ -116,7 +115,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
                 String name = picture.getName().substring(0, picture.getName().length() - 4);
                 for (String level : levels) {
                     int percent = Integer.parseInt(level.trim());
-                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f);
+                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f, false);
                     File png = new File(out, String.format(Locale.ROOT, "%s_s%d.png", name, percent));
                     save(framebuffer, ow, oh, png);
                     report.append("Pearl ").append(picture.getName()).append(' ').append(w).append('x').append(h).append(" -> ")

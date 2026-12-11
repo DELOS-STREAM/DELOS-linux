@@ -11,7 +11,7 @@ shipped behavior, settings and implementation. The protocol basis is the
 Covered: discovery, wake, PSN sign-in, PIN registration, session init and ctrl, the Senkusha network test,
 the Takion connection, video reassembly with Reed-Solomon recovery, Opus audio, microphone input, controller input,
 wired DualSense haptics and adaptive triggers, the PlayStation shell and settings, reconnection and background sessions.
-Console streams use `DelosStreamActivity`, its decoder, SGSR upscalers, frame pacing, statistics and stream menu.
+Console streams use `DelosStreamActivity`, its decoder, upscalers, frame pacing, statistics and stream menu.
 [Frame generation](FRAME_GENERATION.md) specifies Tide; [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies shared video processing.
 Internet play and PS4 hardware behavior are not verified. The protocol announces one controller and its feedback packets
 carry no controller index; multiple-controller support is outside this specification.
@@ -60,8 +60,12 @@ carry no controller index; multiple-controller support is outside this specifica
 10. Bitrate: automatic by default (the console adapts to the reported loss, up to `PsPrefs.autoCeilingKbps`). A fixed
     bitrate is 2–50 Mbit/s, or 2–200 Mbit/s with `ps_unlock_bitrate`; turning the unlock off brings a higher value back to
     50. The slider's track is colored by resolution: green up to `PsPrefs.idealBitrateKbps` (30 Mbit/s at 1080p), orange up
-    to `autoCeilingKbps` (50 Mbit/s at 1080p), red above, with a milestone at each boundary. The figures rest on the
-    reported 30–50 Mbit/s of a PS5 at 1080p (protocol spec, section 9; not verified as a measured ceiling).
+    to `autoCeilingKbps` (50 Mbit/s at 1080p), red above, with a milestone at each boundary. The figures rest on early
+    reports of 30–50 Mbit/s from a PS5 at 1080p; newer reports see the console follow a request up to about 100 Mbit/s
+    (protocol spec 7.2, #190), not yet measured with DELOS.
+    The bitrate is a ceiling, not a constant rate: the console's encoder is variable-bitrate and sends what the picture
+    needs below it, and no part of the protocol asks for a constant rate. A switch that made every congestion report
+    claim no loss with a fixed bitrate (Keep bitrate high) was tried and removed pending a PS5 measurement (#190).
 11. Console address: every start runs a broadcast search that stops at the paired console's answer (host id = paired MAC), so
     a console that moved to another address (Wi-Fi to Ethernet, a new lease) is found and its address stored.
 12. Senkusha (spec 6.4, `PsSenkusha`): UDP 9297, Takion v7 without encryption; protocol request, empty BIG, ten echo pings
@@ -98,8 +102,10 @@ carry no controller index; multiple-controller support is outside this specifica
     all three are stored in the PlayStation settings. Values per game are not possible: a PS5's discovery
     answer names no running title during Remote Play (observed on the Odin in two streams, 2026-11-23). Turn rates under
     1.5 deg/s, before the sensitivity, move nothing.
-21. Bitrate policy: with automatic bitrate and `ps_visible_loss` on (default) the congestion report carries only the loss FEC
-    could not repair, so harmless loss does not lower the bitrate.
+21. Bitrate policy (`PsPrefs.lossReport` → `PsLossReport`): with automatic bitrate and `ps_visible_loss` on (default) the
+    congestion report carries only the loss FEC could not repair, so harmless loss does not lower the bitrate; with it off,
+    the measured loss. A fixed bitrate reports the loss held at 3 % of the units received.
+    The console's target (CONNECTIONQUALITY) is logged at the start and on every change of 5 % or more.
 22. Statistics panel: the console's target bitrate, frames FEC repaired / lost, keyframe waits; frames carry their first
     unit's arrival so the receive-to-decode figures include reassembly.
 23. Receive path: the receive thread runs at URGENT_DISPLAY; one AES call per packet keystream on per-thread buffers; the
@@ -108,7 +114,7 @@ carry no controller index; multiple-controller support is outside this specifica
     reorder window would pay off).
 24. Faster start: the start screen searches for the paired consoles; a tap within a minute skips the search. A second
     reconnect in a row steps the session down to 720p.
-25. Tide generates extra pictures in PlayStation streams through the shared MediaCodec/SGSR path, for SDR and HDR.
+25. Tide generates extra pictures in PlayStation streams through the shared MediaCodec/DELOS output path, for SDR and HDR.
     It has the same driver requirements and 2×/3×/4× choices as [FRAME_GENERATION.md](FRAME_GENERATION.md).
 26. Upscaler, sharpness, supersampling, gyro smoothing and frame generation changed in the stream menu are saved to
     the stream's console model's file (`PsConnection.settings`) by `StreamMenu.savePlayStation`. `MenuAutoSave.DELAY_MS` is 500 ms after the last change;
@@ -225,6 +231,8 @@ Tide verification is specified in [FRAME_GENERATION.md](FRAME_GENERATION.md#veri
 - Audio listening through `PsOpus` and microphone voice chat on a console.
 - A separate PS5 game/device test record for wired DualSense haptics and adaptive triggers. The release records support
   in PC and PlayStation streams; the named Returnal hardware check is for Vibepollo, not a PS5.
+- Whether a higher fixed bitrate raises a PS5's real rate with DELOS, and whether reporting no loss with a fixed bitrate
+  changes the console's target on a real network (#190: a GTA 6 capture at a 50 Mbit/s ceiling averaged 11 Mbit/s; experiments in the issue).
 
 ## Related
 

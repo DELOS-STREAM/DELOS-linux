@@ -216,6 +216,10 @@
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">5.1-Surround</string>
     <string name="audioconf_71surround">7.1-Surround</string>
+    <string name="audioconf_auto">Automatisch</string>
+    <string name="audioconf_auto_preview">%1$s (%2$s)</string>
+    <string name="audioconf_spatial_audio">räumliches Audio</string>
+    <string name="audioconf_auto_stereo">Stereo</string>
 
     <string name="videoformat_auto">Automatisch</string>
     <string name="videoformat_av1always">AV1</string>

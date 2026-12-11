@@ -158,6 +158,7 @@
     <string name="help_list_audio_config_2">Requests two audio channels from the PC. Choose Stereo for handheld speakers, most headphones or a playback path without surround support.</string>
     <string name="help_list_audio_config_51">Requests six audio channels from the PC. Choose it with a complete 5.1 playback path; use Stereo if channels are missing.</string>
     <string name="help_list_audio_config_71">Requests eight audio channels from the PC. Choose it with a complete 7.1 playback path; use Stereo if channels are missing.</string>
+    <string name="help_list_audio_config_auto">Picks the channels when the stream starts: 7.1 or 5.1 when the device\'s output or its spatial audio can play them (HDMI, USB, a receiver, spatial audio on headphones or speakers), stereo otherwise.</string>
     <string name="help_list_rumble_feel_original">Plays the game\'s rumble unchanged, exactly as the PC sends it.</string>
     <string name="help_list_rumble_feel_gentle">Softens and weakens game rumble for a gentler feel.</string>
     <string name="help_list_rumble_feel_kick_only">Starts each game rumble with a strong short kick, then normal strength.</string>

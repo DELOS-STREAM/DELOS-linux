@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">Гра / показ</string>
     <string name="stats_overlay_encryption">Шифрування</string>
+    <string name="stats_overlay_audio">Звук</string>
+    <string name="stats_overlay_audio_spatial">просторовий</string>
     <string name="stats_overlay_active">Увім.</string>
     <string name="stats_overlay_inactive">Вимк.</string>
     <string name="stats_overlay_format">Формат і вивід</string>

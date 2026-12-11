@@ -1,0 +1,249 @@
+package com.limelight.binding.video;
+
+import com.google.gson.Gson;
+
+/**
+ * DELOS Pearl's net (#116, owner 2026-12-11): a tiny network at half the stream's size that picks, for every part of the
+ * picture, how strongly Pearl deblocks, smooths, sharpens and lifts clarity there, and a small luma correction of its
+ * own. This class is the CPU reference of the three net passes ({@code pearl_net_features.frag},
+ * {@code pearl_net_context.frag}, {@code pearl_net_heads.frag}) and of how the stream-size passes turn the net's outputs
+ * into Pearl's parameters; {@link PearlFilter} runs the filter with them.
+ *
+ * <p>The weights are data: {@link #WEIGHTS}, written by {@code tools/pearl/export_weights.py} from a trained checkpoint,
+ * is the only file that changes when the net is retrained. {@link #glsl} turns it into the shaders' constants when Pearl
+ * starts. The PyTorch definition the net was trained with ({@code tools/pearl/pearlnet.py}) is the ground truth;
+ * PearlNetGoldenTest checks this class against it.
+ *
+ * <p>Layout (pearlnet.PNet, depth 3): ten features per half-size pixel, then a 1x1 layer to {@link #channels} channels,
+ * a depthwise 3x3 and a 1x1 layer, a depthwise 3x3 with dilation 2, each followed by ReLU, then the 1x1 heads. Every
+ * 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
+ */
+final class PearlNet {
+    /** The weights asset. */
+    static final String WEIGHTS = "delos/pearl_net.json";
+    /** The weights file's layout version, {@code export_weights.py}'s FORMAT. */
+    static final int FORMAT = 1;
+    /** Features per half-size pixel: the 2x2 luma block minus its mean (4), the mean, range, detail, grid x, grid y, HDR. */
+    static final int FEATURES = 10;
+    /** The most channels the passes carry: two RGBA16F targets. */
+    static final int MAX_CHANNELS = 8;
+    /** Heads: deblock, smoothing, detail strength, gate scale, clarity; with the residual four more (one per 2x2 pixel). */
+    static final int PARAMETERS = 5, RESIDUALS = 4;
+    /** The features' range and detail measures and the block's luma differences are scaled by this. */
+    static final float FEATURE_SCALE = 16f;
+    /** The decoder's 8 px grid at half size: a half-size column (row) is a block border column (row) when its index mod 4 is 0 or 3. */
+    static final int GRID = 4;
+
+    /** The bounds of the parameter maps the heads are squeezed into (pearlnet.params_from). Deblock: 0..2 x Pearl's deblock. */
+    static final float DEBLOCK_MAX = 2f;
+    /** Smoothing (3x3 blur mixed in): 0..1. */
+    static final float SMOOTH_MAX = 1f;
+    /**
+     * Detail strength (Sharpen only's filter, peak lobe 0.2 x sqrt strength): 0..1.4. Also the cap with the Sharpness
+     * setting added: at 1.4 the filter's denominator 1 + 4 w stays above 0.05.
+     */
+    static final float DETAIL_MAX = 1.4f;
+    /** The noise gate's thresholds scale by GATE_SCALE ^ tanh(head): 1/4 to 4 times 1..6 code values. */
+    static final float GATE_SCALE = 4f;
+    /** Clarity amount: 0..0.8. */
+    static final float CLARITY_MAX = 0.8f;
+    /** The net's own luma correction per stream pixel: within +-6 code values. */
+    static final float RESIDUAL_MAX = 6f / 255f;
+    /** The Sharpness setting (0..1) adds this much detail strength (capped at DETAIL_MAX) ... */
+    static final float SHARPNESS_DETAIL = 0.3f;
+    /** ... and this much clarity, on top of the net's maps: today's increments of the fixed Pearl it replaced. */
+    static final float SHARPNESS_CLARITY = 0.15f;
+
+    /** The line of the net shaders that {@link #glsl} replaces. */
+    static final String MARKER = "// PEARL_NET_WEIGHTS";
+
+    /** One layer: weight[out][in] (1x1) or weight[channel][ky * 3 + kx] (depthwise 3x3), bias[out]. */
+    static final class Layer {
+        float[][] weight;
+        float[] bias;
+    }
+
+    int format;
+    String name;
+    int channels;
+    int features;
+    boolean residual;
+    Layer l1, dw2, pw2, dw3, head;
+
+    /** Reads and checks a weights file. */
+    static PearlNet parse(String json) {
+        PearlNet net = new Gson().fromJson(json, PearlNet.class);
+        if (net == null || net.format != FORMAT) throw new IllegalArgumentException("Pearl net: unknown format");
+        if (net.features != FEATURES || net.channels < 1 || net.channels > MAX_CHANNELS)
+            throw new IllegalArgumentException("Pearl net: " + net.features + " features, " + net.channels + " channels");
+        int c = net.channels;
+        check(net.l1, c, FEATURES, "l1");
+        check(net.dw2, c, 9, "dw2");
+        check(net.pw2, c, c, "pw2");
+        check(net.dw3, c, 9, "dw3");
+        check(net.head, net.heads(), c, "head");
+        return net;
+    }
+
+    private static void check(Layer layer, int out, int in, String name) {
+        boolean ok = layer != null && layer.weight != null && layer.bias != null && layer.weight.length == out
+                && layer.bias.length == out;
+        if (ok) for (float[] row : layer.weight) ok &= row != null && row.length == in;
+        if (!ok) throw new IllegalArgumentException("Pearl net: layer " + name + " is not " + out + "x" + in);
+    }
+
+    int heads() { return PARAMETERS + (residual ? RESIDUALS : 0); }
+
+    /** The half size of a stream dimension: an odd last column (row) pairs with itself. */
+    static int half(int size) { return (size + 1) / 2; }
+
+    static float sigmoid(float z) { return (float) (1.0 / (1.0 + Math.exp(-z))); }
+
+    // ---------------------------------------------------------------- the net, at half size
+
+    /**
+     * The features of the deblocked picture, FEATURES planes of half x half size: for the 2x2 block (top left first, row
+     * by row), its luma minus the block's mean (x16, 4 planes), the mean, the largest five-pixel luma range in the block
+     * (x16), the block's mean |luma - the clarity's local mean| (x16), whether the column and the row are next to an 8 px
+     * block border, and the HDR flag.
+     */
+    static float[][] features(PearlFilter.Picture deblocked, boolean hdr) {
+        int w = deblocked.width, h = deblocked.height, hw = half(w), hh = half(h);
+        PearlFilter.Mip mean = PearlFilter.Mip.of(deblocked, PearlFilter.CLARITY_LEVEL);
+        float[][] f = new float[FEATURES][hw * hh];
+        float[] block = new float[4];
+        for (int j = 0; j < hh; j++) {
+            for (int i = 0; i < hw; i++) {
+                float mu = 0f, range = 0f, detail = 0f;
+                for (int k = 0; k < 4; k++) {
+                    int x = Math.min(2 * i + (k & 1), w - 1), y = Math.min(2 * j + (k >> 1), h - 1);
+                    block[k] = deblocked.luma(x, y);
+                    mu += block[k] * 0.25f;
+                    range = Math.max(range, PearlFilter.crossLumaRange(deblocked, x, y));
+                    detail += Math.abs(block[k] - mean.sample((x + 0.5f) / w, (y + 0.5f) / h)) * 0.25f;
+                }
+                int p = j * hw + i;
+                for (int k = 0; k < 4; k++) f[k][p] = (block[k] - mu) * FEATURE_SCALE;
+                f[4][p] = mu;
+                f[5][p] = range * FEATURE_SCALE;
+                f[6][p] = detail * FEATURE_SCALE;
+                f[7][p] = (i % GRID) % 3 == 0 ? 1f : 0f;
+                f[8][p] = (j % GRID) % 3 == 0 ? 1f : 0f;
+                f[9][p] = hdr ? 1f : 0f;
+            }
+        }
+        return f;
+    }
+
+    /** The net on the features of a {@code hw} x {@code hh} half-size picture: heads() planes of raw head outputs. */
+    float[][] heads(float[][] features, int hw, int hh) {
+        int n = hw * hh;
+        float[][] a = new float[channels][n];
+        for (int p = 0; p < n; p++)
+            for (int o = 0; o < channels; o++) {
+                float v = l1.bias[o];
+                for (int k = 0; k < FEATURES; k++) v += l1.weight[o][k] * features[k][p];
+                a[o][p] = Math.max(0f, v);
+            }
+        float[][] d = depthwise(a, dw2, hw, hh, 1);
+        float[][] b = new float[channels][n];
+        for (int p = 0; p < n; p++)
+            for (int o = 0; o < channels; o++) {
+                float v = pw2.bias[o];
+                for (int k = 0; k < channels; k++) v += pw2.weight[o][k] * d[k][p];
+                b[o][p] = Math.max(0f, v);
+            }
+        float[][] c = depthwise(b, dw3, hw, hh, 2);
+        float[][] z = new float[heads()][n];
+        for (int p = 0; p < n; p++)
+            for (int o = 0; o < z.length; o++) {
+                float v = head.bias[o];
+                for (int k = 0; k < channels; k++) v += head.weight[o][k] * Math.max(0f, c[k][p]);
+                z[o][p] = v;
+            }
+        return z;
+    }
+
+    /** A depthwise 3x3 with taps {@code dilation} apart, the edge repeated outside the picture. */
+    private float[][] depthwise(float[][] in, Layer layer, int w, int h, int dilation) {
+        float[][] out = new float[channels][w * h];
+        for (int o = 0; o < channels; o++)
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    float v = layer.bias[o];
+                    for (int ky = 0; ky < 3; ky++) {
+                        int sy = Math.max(0, Math.min(h - 1, y + (ky - 1) * dilation));
+                        for (int kx = 0; kx < 3; kx++) {
+                            int sx = Math.max(0, Math.min(w - 1, x + (kx - 1) * dilation));
+                            v += layer.weight[o][ky * 3 + kx] * in[o][sy * w + sx];
+                        }
+                    }
+                    out[o][y * w + x] = v;
+                }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- the parameters, at the stream's size
+
+    /**
+     * Pearl's parameter maps for a {@code w} x {@code h} stream from the raw heads {@code z} at half size: the first five
+     * heads are read bilinearly at every stream pixel's centre and squeezed into their bounds, the Sharpness setting
+     * ({@code sharpness}, 0..1) is added to the detail strength and the clarity; the residual heads are one per pixel of
+     * each 2x2 block (top left first, row by row).
+     */
+    static PearlFilter.Params params(float[][] z, int w, int h, float sharpness) {
+        int hw = half(w), hh = half(h);
+        float t = Math.max(0f, Math.min(1f, sharpness));
+        PearlFilter.Params p = new PearlFilter.Params(w, h, z.length > PARAMETERS);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                p.deblock[i] = DEBLOCK_MAX * sigmoid(PearlFilter.bilinear(z[0], hw, hh, u, v));
+                p.smooth[i] = SMOOTH_MAX * sigmoid(PearlFilter.bilinear(z[1], hw, hh, u, v));
+                p.detail[i] = Math.min(DETAIL_MAX,
+                        DETAIL_MAX * sigmoid(PearlFilter.bilinear(z[2], hw, hh, u, v)) + SHARPNESS_DETAIL * t);
+                p.gate[i] = (float) Math.pow(GATE_SCALE, Math.tanh(PearlFilter.bilinear(z[3], hw, hh, u, v)));
+                p.clarity[i] = CLARITY_MAX * sigmoid(PearlFilter.bilinear(z[4], hw, hh, u, v)) + SHARPNESS_CLARITY * t;
+                if (p.residual != null)
+                    p.residual[i] = RESIDUAL_MAX * (float) Math.tanh(z[PARAMETERS + 2 * (y & 1) + (x & 1)][(y / 2) * hw + x / 2]);
+            }
+        return p;
+    }
+
+    // ---------------------------------------------------------------- the shaders' constants
+
+    /** The weights as GLSL constants, replacing {@link #MARKER} in the net shaders. */
+    String glsl() {
+        StringBuilder s = new StringBuilder();
+        s.append("const int CHANNELS = ").append(channels).append(";\n");
+        s.append("const int HEADS = ").append(heads()).append(";\n");
+        array(s, "L1_WEIGHT", l1.weight);
+        array(s, "L1_BIAS", new float[][]{l1.bias});
+        array(s, "DW2_WEIGHT", dw2.weight);
+        array(s, "DW2_BIAS", new float[][]{dw2.bias});
+        array(s, "PW2_WEIGHT", pw2.weight);
+        array(s, "PW2_BIAS", new float[][]{pw2.bias});
+        array(s, "DW3_WEIGHT", dw3.weight);
+        array(s, "DW3_BIAS", new float[][]{dw3.bias});
+        array(s, "HEAD_WEIGHT", head.weight);
+        array(s, "HEAD_BIAS", new float[][]{head.bias});
+        return s.toString();
+    }
+
+    /** {@code const float NAME[n] = float[n](...);}, the rows one after the other. */
+    private static void array(StringBuilder s, String name, float[][] rows) {
+        int n = 0;
+        for (float[] row : rows) n += row.length;
+        s.append("const float ").append(name).append('[').append(n).append("] = float[").append(n).append("](");
+        boolean first = true;
+        for (float[] row : rows)
+            for (float v : row) {
+                if (!first) s.append(", ");
+                first = false;
+                // Shortest text that reads back as the same float; GLSL accepts the E exponent
+                s.append(v);
+            }
+        s.append(");\n");
+    }
+}

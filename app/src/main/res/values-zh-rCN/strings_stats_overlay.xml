@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">游戏 / 已显示</string>
     <string name="stats_overlay_encryption">加密</string>
+    <string name="stats_overlay_audio">音频</string>
+    <string name="stats_overlay_audio_spatial">空间</string>
     <string name="stats_overlay_active">开</string>
     <string name="stats_overlay_inactive">关</string>
     <string name="stats_overlay_format">格式与输出</string>

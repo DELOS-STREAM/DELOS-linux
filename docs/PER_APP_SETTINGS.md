@@ -91,7 +91,7 @@ The per-app keys are listed under "Settings" below. A key that is not in that li
   row keeps its inheritance label; other codecs show no additional recommendation.
 - Resetting the bitrate row removes that app's current override and all its codec bitrate slots.
   Reset all also removes all slots, without changing other apps or the profile.
-- The upscaler rows (SGSR) are unavailable for H.264, HEVC and AV1 on devices below OpenGL ES 3.1.
+- The upscaler rows are unavailable for H.264, HEVC and AV1 on devices below OpenGL ES 3.1.
   An unknown stored supersampling level is read as 1x; a saved 2x that does not fit falls back to 1x
   like the live choice.
 - Custom resolution and refresh rate definitions are per-app rows too; the resolution and FPS rows offer the app's own.
@@ -120,9 +120,9 @@ The bitrate's Apply stays live only (it asks the host for a runtime bitrate, whi
 unchanged). Screen brightness, zoom, microphone mute and screenshots are actions, not settings.
 
 The saved values apply to future launches only; the running stream keeps its own (the launch snapshot is fixed). Both
-renderers (MediaCodec SGSR and PyroWave) read the same live values. The supersampling level saved is the one in effect, so a
+renderers (the MediaCodec output stage and PyroWave) read the same live values. The supersampling level saved is the one in effect, so a
 2x that PyroWave already fell back from is saved as 1x. The mode is saved by its stored value, so Sharpen only (`sharpen`)
-is saved and restored like the four SGSR modes; the level is still written, but Sharpen only ignores it.
+is saved and restored like DELOS Pearl; the level is still written, but Sharpen only ignores it.
 
 `GameSettingsStore` stores sparse, typed values under `ui_game_<PC hash>_<app ID>_<setting key>` in
 the user's `ui_profile_<UUID>` preferences. PC UUID plus host app ID distinguishes libraries; titles

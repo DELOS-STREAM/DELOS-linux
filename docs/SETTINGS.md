@@ -92,6 +92,7 @@ without a vibration motor, no per-app override). The row is not stored: it shows
 preset keys through `RumblePreferences` (see [RUMBLE.md](RUMBLE.md)) and reads Custom after Advanced edits.
 
 - `checkbox_dualsense_usb` (Controls → Gamepad, default on, depends on `checkbox_usb_driver`, hidden without USB host): wired DualSense adaptive triggers and light bar; Android requests USB permission once, and off leaves Android in charge with simple rumble (no PC audio haptics).
+- `list_audio_config` (Audio, default Stereo): Stereo, 5.1 surround, 7.1 surround or Auto. Auto (`auto`, `binding/audio/SurroundAuto.kt`) decides at the start of a PC stream: 7.1 when the output game sound goes to has at least eight channels (HDMI, USB, a receiver) or Android 13+'s spatializer is available, enabled and can spatialize PCM 7.1 with the stream's `USAGE_GAME` attributes; 5.1 for six channels or a spatializer that takes only 5.1; stereo otherwise, which keeps the low-latency stereo path. The choice holds for the whole stream; a later route change is downmixed by the system. PlayStation streams stay stereo (the console sends stereo). While the settings (global or per-game) are open, the Auto choice shows what it gives now in brackets, e.g. **Auto (7.1 · spatial audio)**, **Auto (5.1)**, **Auto (stereo)**, from the same rule (`SurroundAuto.current`), refreshed when an output is plugged in or out or spatial audio is switched on or off (`shell/settings/AutoAudioPreview.kt`).
 - `checkbox_sound_on_device` (Audio, default on, hidden without USB host): with a wired DualSense, keep stream audio on the device speaker/headphones rather than the controller; volume keys adjust the stream volume.
 - `checkbox_low_latency_audio` (Audio, default off): tries Android's low-latency output when stereo sound trails the picture on an HDMI TV box. Turn off **System equalizer** to use it. Surround audio, unavailable fast output and wired DualSense routing that keeps sound on the device use standard playback.
 - `ui_haptics` (Controls → Interface, default on, app-wide in `AppearanceStore`): interface haptics. Each cue buzzes the device (system haptics, or short pulses on a plain rumble motor) and, on Android 12+, every connected external game controller with a vibrator through `InputDevice.getVibratorManager()` (the same 50/70 ms pulses, an error as a double pulse; `shell/ui/CueHaptics.kt`). Toasts, undo, a controller coming or going and the end of a stream never buzz. Limit: a USB controller run by DELOS's own driver (`binding/input/driver`, e.g. a wired DualSense or Xbox pad with **Claim all USB devices**) is not an Android input device and belongs to the stream's `UsbDriverService`, which the shell does not bind, so it gets no interface haptics; built-in handheld controls are left to the device vibration.
@@ -179,11 +180,11 @@ updates, diagnostic tools and provider credits separate. Every declared row occu
   PyroWave (hidden otherwise, in Settings and App settings); with HDR on its help notes that 4:2:0 is used. 4:4:4 adds `VIDEO_FORMAT_PYROWAVE_444` to the offer next to the 4:2:0 flag
   (`PyroWaveFormats`); the host picks, and the renderer follows the negotiated format. With HDR on, 4:4:4 is
   never offered (the P010 output is 4:2:0 only) and the stream uses 4:2:0.
-- `list_sgsr_quality` (Display tab, also a per-app override, depends on `checkbox_sgsr`) has five modes; the stored
-  values are `standard`, `high`, `temporal`, `temporal-quality` and **`sharpen`** (Sharpen only: no scaling, a
+- `list_sgsr_quality` (Display tab, also a per-app override, depends on `checkbox_sgsr`) has two modes; the stored
+  values are **`pearl`** (DELOS Pearl, [PEARL.md](PEARL.md)) and **`sharpen`** (Sharpen only: no scaling, a
   contrast-adaptive sharpen pass at the stream's own resolution). `UpscalerMode` is the one definition of the
-  values, labels and menu positions; an unknown stored value reads as `standard`, so a value from a newer build
-  never breaks an older one. `seekbar_sgsr_sharpness` works in every mode and is the whole effect in Sharpen
+  values, labels and menu positions; any other stored value (the removed SGSR modes `standard`, `high`, `temporal`,
+  `temporal-quality`, or a value from a newer build) reads as `pearl`. `seekbar_sgsr_sharpness` works in every mode and is the whole effect in Sharpen
   only. `list_sgsr_supersampling_level` is disabled in Sharpen only ("Not used by Sharpen only.") because that
   mode never scales. See [STREAM_QUALITY.md](STREAM_QUALITY.md#sharpen-only-mode).
 
@@ -196,10 +197,8 @@ returns the cost of a setting's **current value** as three levels (`NONE`, `LOW`
 Null means no chips (any other key, PyroWave chroma without PyroWave, supersampling with Sharpen only). With the upscaler off
 its on/off, mode, sharpness and supersampling rows return all-`NONE` (dimmed chips). A level is a bucket, never a measurement.
 
-- GPU of SGSR2-DV is its pass time over the frame period: about 6.85 ms (1080p to 1440p, the 1.33x level) or 10.23 ms (1080p
-  to 4K, 2x) on the Odin (docs/STREAM_QUALITY.md); below 35 % Low, below 70 % Medium, else High. A pass longer than the frame
-  period (4K at 120 FPS) is over budget and the latency is High. SGSR2-DV (Quality) has no number ("most GPU"): one level above Normal.
-  Sharpen only and the sharpness pass are about 0.31 ms: Low. SGSR 1 modes are qualitative (Normal Low, Quality Medium).
+- Sharpen only and the sharpness pass are about 0.31 ms: Low. DELOS Pearl is qualitative (Medium) until its Odin time is
+  measured.
 - Network uses one scale: below 50 Mbps Low, below 150 Medium, else High. The bitrate row uses its own value; PyroWave rows use the
   real `PyroWaveBitrate` recommendation (4:2:0 / 4:4:4 / HDR, resolution, FPS); ordinary codecs use LinkPolicy's judgment table
   (20 / 40 / 80 Mbps at 1080p / 1440p / 4K 60 FPS, doubled for HEVC and AV1, tripled for H.264, capped at 150), only at 60 FPS.
@@ -216,9 +215,9 @@ its on/off, mode, sharpness and supersampling rows return all-`NONE` (dimmed chi
 | PyroWave chroma | 4:4:4 (SDR) High, 4:2:0 Medium | Low | High |
 | Frame pacing | Warp 2 High, Warp Medium, else Low | Lowest latency / Fast V-Sync / Warp Low, Balanced and FPS limit Medium, Smoothness High | Warp 2 High, Warp Medium, else none |
 | Variable refresh rate | no chips | no chips | no chips |
-| Upscaler on/off, mode | Normal Low, Quality Medium, SGSR2-DV by the pass share (Quality one higher), Sharpen only Low | Low, SGSR2-DV Medium (High when over budget) | none |
+| Upscaler on/off, mode | DELOS Pearl Medium, Sharpen only Low | Low | none |
 | Upscaler sharpness | 0 none, else Low | 0 none, else Low | none |
-| Supersampling quality | SGSR2-DV like the mode at that level; SGSR 1: 2x Medium, 1.33x Low | as the mode | none |
+| Supersampling quality | 2x Medium, 1.33x Low | Low | none |
 
 ## Motion rows and Gyro smoothing (#77)
 

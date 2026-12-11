@@ -84,7 +84,7 @@ class StatsMetricTest {
             -1f, -1f, -1f, 150000f)
         val hidden = StatsMetric.entries.filterNot { statsApplicable(it, pc, encrypted = false) }.toSet()
         assertEquals(setOf(StatsMetric.HOST, StatsMetric.UPSCALE, StatsMetric.GENERATION, StatsMetric.PYROWAVE, StatsMetric.COLOUR,
-            StatsMetric.SHARPEN, StatsMetric.REPAIRS, StatsMetric.KEYFRAME_WAITS, StatsMetric.GAME_SHOWN, StatsMetric.ENCRYPTION), hidden)
+            StatsMetric.SHARPEN, StatsMetric.REPAIRS, StatsMetric.KEYFRAME_WAITS, StatsMetric.GAME_SHOWN, StatsMetric.ENCRYPTION, StatsMetric.AUDIO), hidden)
         val row = statsRow { it !in hidden }
         // Every reading the stream can have, in order, besides the pins
         assertEquals(StatsMetric.pages.flatten().filterNot { it in hidden }, row.flatMap { it.second })

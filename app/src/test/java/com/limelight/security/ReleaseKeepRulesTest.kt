@@ -29,7 +29,7 @@ class ReleaseKeepRulesTest {
         )
         val models = sources.flatMap { file -> patterns.flatMap { p -> p.findAll(file.readText()).map { it.groupValues[1] } } }.toSet()
         // The search itself must keep finding them: an empty set would pass everything
-        assertEquals(setOf("CachedMetadata", "Match", "ShortcutFile", "ProfilesData"), models)
+        assertEquals(setOf("CachedMetadata", "Match", "ShortcutFile", "ProfilesData", "PearlNet"), models)
         for (model in models) assertTrue("no -keep rule for the Gson class $model", kept(model))
     }
 
