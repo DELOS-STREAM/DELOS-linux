@@ -10,7 +10,7 @@ import com.limelight.R;
  * {@link #index()} the renderers' mode number.
  */
 public enum UpscalerMode {
-    /** DELOS Pearl: the pretrained FSRCNNX network on the luma (Pearl; #116, owner 2026-12-06: the one upscaler). */
+    /** DELOS Pearl: deblocking, edge-adaptive upscale and gated sharpening (Pearl; #116, owner 2026-12-06: the one upscaler). */
     PEARL("pearl", R.string.sgsr_quality_pearl),
     /** No scaling: the stream keeps its resolution and only a contrast-adaptive sharpen pass runs. */
     SHARPEN_ONLY("sharpen", R.string.sgsr_quality_sharpen);

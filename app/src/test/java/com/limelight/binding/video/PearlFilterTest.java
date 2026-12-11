@@ -1,0 +1,329 @@
+package com.limelight.binding.video;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.Test;
+
+/** DELOS Pearl's steps (PearlFilter, the CPU reference of the GLES passes) on small synthetic pictures. */
+public class PearlFilterTest {
+    private interface Shade { float at(int x, int y); }
+
+    /** A grey picture: the same value in all three channels. */
+    private static PearlFilter.Picture grey(int w, int h, Shade shade) {
+        PearlFilter.Picture p = new PearlFilter.Picture(w, h);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int c = 0; c < 3; c++) p.set(c, x, y, shade.at(x, y));
+        return p;
+    }
+
+    private static float largestStep(PearlFilter.Picture p) {
+        float step = 0f;
+        for (int y = 0; y < p.height; y++) for (int x = 0; x < p.width; x++) {
+            if (x > 0) step = Math.max(step, Math.abs(p.at(1, x, y) - p.at(1, x - 1, y)));
+            if (y > 0) step = Math.max(step, Math.abs(p.at(1, x, y) - p.at(1, x, y - 1)));
+        }
+        return step;
+    }
+
+    private static float largestStepAcross(PearlFilter.Picture p) {
+        float step = 0f;
+        for (int y = 0; y < p.height; y++) for (int x = 1; x < p.width; x++)
+            step = Math.max(step, Math.abs(p.at(1, x, y) - p.at(1, x - 1, y)));
+        return step;
+    }
+
+    private static float min(PearlFilter.Picture p) { float v = 1f; for (float f : p.planes[1]) v = Math.min(v, f); return v; }
+
+    private static float max(PearlFilter.Picture p) { float v = 0f; for (float f : p.planes[1]) v = Math.max(v, f); return v; }
+
+    /** Standard deviation of the green plane, a margin of {@code border} pixels left out. */
+    private static float deviation(PearlFilter.Picture p, int border) {
+        double sum = 0, squares = 0;
+        int n = 0;
+        for (int y = border; y < p.height - border; y++) for (int x = border; x < p.width - border; x++) {
+            double v = p.at(1, x, y);
+            sum += v;
+            squares += v * v;
+            n++;
+        }
+        double mean = sum / n;
+        return (float) Math.sqrt(squares / n - mean * mean);
+    }
+
+    /** Pearl without its detail step: deblock and upscale only. */
+    private static PearlFilter.Picture plain(PearlFilter.Picture in, int w, int h) {
+        return PearlFilter.upscale(PearlFilter.deblock(in), w, h);
+    }
+
+    /** Sharpen only's filter at full strength, without the gate, then Pearl's upscale: what the gate saves. */
+    private static PearlFilter.Picture ungated(PearlFilter.Picture in, int w, int h) {
+        PearlFilter.Picture sharp = new PearlFilter.Picture(in.width, in.height);
+        for (int y = 0; y < in.height; y++) for (int x = 0; x < in.width; x++) for (int c = 0; c < 3; c++)
+            sharp.set(c, x, y, SharpenOnly.channel(in.at(c, x, y), in.at(c, x, y - 1), in.at(c, x - 1, y),
+                    in.at(c, x + 1, y), in.at(c, x, y + 1), 1f));
+        return plain(sharp, w, h);
+    }
+
+    // ---------------------------------------------------------------- deblocking
+
+    @Test
+    public void theBlockGridOfASmoothGradientIsRemoved() {
+        // Flat 8x8 blocks stepping 0.02 to the right and 0.015 down, as a starved encoder leaves a gradient
+        PearlFilter.Picture blocky = grey(40, 40, (x, y) -> 0.3f + 0.02f * (x / 8) + 0.015f * (y / 8));
+        // Each border's step is spread over its two pixels: 3/8, 2/8 and 3/8 of it
+        assertEquals(0.02f * 3f / 8f, largestStep(PearlFilter.deblock(blocky)), 1e-6f);
+        // Through the whole of Pearl (1.5x, both ends of the Sharpness setting) the steps stay below 40 % of the
+        // block step, where upscaling and sharpening the blocky picture without the deblocking makes them sharper still
+        for (float sharpness : new float[]{0f, 1f}) {
+            float with = largestStepAcross(PearlFilter.run(blocky, 60, 60, sharpness));
+            float without = largestStepAcross(PearlFilter.upscale(PearlFilter.detail(blocky, sharpness), 60, 60));
+            assertTrue("with " + with, with < 0.02f * 0.45f);
+            assertTrue("without " + without, without > 0.02f * 1.5f);
+        }
+    }
+
+    @Test
+    public void realEdgesTextureAndStepsOffTheGridAreLeftAlone() {
+        // A real edge on the grid
+        PearlFilter.Picture edge = grey(24, 16, (x, y) -> x < 8 ? 0.2f : 0.5f);
+        assertArrayEquals(edge.planes[1], PearlFilter.deblock(edge).planes[1], 0f);
+        // A small step on the grid with texture on one side
+        PearlFilter.Picture textured = grey(24, 16, (x, y) -> x < 8 ? 0.3f + ((x & 1) == 0 ? 0.02f : 0f) : 0.32f);
+        assertArrayEquals(textured.planes[1], PearlFilter.deblock(textured).planes[1], 0f);
+        // A small step between two grid lines
+        PearlFilter.Picture offGrid = grey(24, 16, (x, y) -> x < 5 ? 0.3f : 0.32f);
+        assertArrayEquals(offGrid.planes[1], PearlFilter.deblock(offGrid).planes[1], 0f);
+    }
+
+    @Test
+    public void theLargestBlockStepIsSpreadWithoutCrossingOver() {
+        // Just below the edge threshold (0.059): each border pixel moves 3/8 of the step towards the other block, so the
+        // two sides keep their order and the bright block's edge pixel stays the brighter one
+        PearlFilter.Picture step = grey(16, 8, (x, y) -> x < 8 ? 0.4f : 0.459f);
+        PearlFilter.Picture out = PearlFilter.deblock(step);
+        assertEquals(0.4f + 0.059f * 3f / 8f, out.at(1, 7, 3), 1e-6f);
+        assertEquals(0.459f - 0.059f * 3f / 8f, out.at(1, 8, 3), 1e-6f);
+        // One more code value over the threshold and the step counts as a real edge
+        PearlFilter.Picture edge = grey(16, 8, (x, y) -> x < 8 ? 0.4f : 0.4f + PearlFilter.BLOCK_STEP + 1f / 255f);
+        assertArrayEquals(edge.planes[1], PearlFilter.deblock(edge).planes[1], 0f);
+    }
+
+    // ---------------------------------------------------------------- upscale
+
+    @Test
+    public void flatAreasStayFlatAtAnyScale() {
+        PearlFilter.Picture flat = grey(12, 10, (x, y) -> 0.37f);
+        for (int[] size : new int[][]{{24, 20}, {18, 15}, {12, 10}, {31, 17}}) {
+            PearlFilter.Picture out = PearlFilter.run(flat, size[0], size[1], 1f);
+            assertEquals(0.37f, min(out), 1e-6f);
+            assertEquals(0.37f, max(out), 1e-6f);
+        }
+    }
+
+    // ---------------------------------------------------------------- detail
+
+    @Test
+    public void flatAreaNoiseIsBarelyRaised() {
+        // Compression noise of up to two code values on flat grey, upscaled 2x
+        Random random = new Random(116);
+        PearlFilter.Picture noisy = grey(48, 48, (x, y) -> 0.5f + (random.nextFloat() * 2f - 1f) * 2f / 255f);
+        float before = deviation(plain(noisy, 96, 96), 2);
+        // Sharpen only's full-strength filter without the gate raises it by more than half; Pearl's gated detail step
+        // adds at most half of what that adds, also at the top of the Sharpness setting
+        float ungated = deviation(ungated(noisy, 96, 96), 2);
+        assertTrue("ungated " + ungated / before, ungated > before * 1.5f);
+        for (float sharpness : new float[]{0f, 1f}) {
+            float pearl = deviation(PearlFilter.run(noisy, 96, 96, sharpness), 2);
+            assertTrue("Sharpness " + sharpness + ": " + pearl / before + " against " + ungated / before,
+                    pearl - before < (ungated - before) * 0.5f);
+        }
+    }
+
+    @Test
+    public void lowContrastTextureGainsContrast() {
+        // Fine texture of +-6 code values (a checker of 2 px squares, the stream's finest detail after compression),
+        // upscaled 1.5x: the detail step lifts it, more towards the top of the setting
+        PearlFilter.Picture texture = grey(48, 48, (x, y) -> 0.45f + (((x / 2) + (y / 2)) % 2 == 0 ? 6f : -6f) / 255f);
+        float before = deviation(plain(texture, 72, 72), 3);
+        float s0 = deviation(PearlFilter.run(texture, 72, 72, 0f), 3);
+        float s100 = deviation(PearlFilter.run(texture, 72, 72, 1f), 3);
+        assertTrue("Sharpness 0: " + s0 / before, s0 > before * 1.3f);
+        assertTrue("Sharpness 100: " + s100 / s0, s100 > s0 * 1.08f);
+    }
+
+    @Test
+    public void clarityLiftsMidSizedContrast() {
+        // Soft blobs 8 px across, +-0.05: the clarity's 4 px local mean lifts them beyond what the 5-pixel sharpen does
+        PearlFilter.Picture blobs = grey(64, 64,
+                (x, y) -> 0.4f + 0.05f * (float) (Math.sin(x * Math.PI / 4) * Math.sin(y * Math.PI / 4)));
+        float sharpenOnly = deviation(PearlFilter.detail(blobs, PearlFilter.DETAIL_BASE, 0f), 4);
+        float withClarity = deviation(PearlFilter.detail(blobs, PearlFilter.DETAIL_BASE, PearlFilter.CLARITY_BASE), 4);
+        assertTrue("clarity " + withClarity / sharpenOnly, withClarity > sharpenOnly * 1.1f);
+    }
+
+    @Test
+    public void theClarityLiftIsSoftLimited() {
+        // Linear for the small differences of texture ...
+        assertEquals(0.3f * 0.003f, PearlFilter.clarityLift(0.003f, 0.3f), 0.3f * 0.003f * 0.06f);
+        // ... half way at the knee, and never more than amount x knee however large the edge
+        assertEquals(0.3f * PearlFilter.CLARITY_KNEE / 2f, PearlFilter.clarityLift(PearlFilter.CLARITY_KNEE, 0.3f), 1e-7f);
+        for (float diff = -1f; diff <= 1f; diff += 0.01f)
+            assertTrue(Math.abs(PearlFilter.clarityLift(diff, PearlFilter.CLARITY_MAX)) < PearlFilter.CLARITY_MAX * PearlFilter.CLARITY_KNEE);
+    }
+
+    @Test
+    public void edgesAreSharpenedMoreTowardsTheTopOfTheSetting() {
+        // A soft edge 0.2 -> 0.8 over five pixels, upscaled 2x: the steepest step grows with the sharpening
+        PearlFilter.Picture soft = grey(24, 16, (x, y) -> x < 10 ? 0.2f : x >= 14 ? 0.8f : 0.2f + 0.6f * (x - 9) / 5f);
+        float upscaled = largestStepAcross(plain(soft, 48, 32));
+        float s0 = largestStepAcross(PearlFilter.run(soft, 48, 32, 0f));
+        float s100 = largestStepAcross(PearlFilter.run(soft, 48, 32, 1f));
+        assertTrue("Sharpness 0: " + s0 / upscaled, s0 > upscaled * 1.3f);
+        assertTrue("Sharpness 100: " + s100 / s0, s100 > s0 * 1.05f);
+    }
+
+    @Test
+    public void anImpulseGainsContrastWithAShallowRing() {
+        // A 20 % dot on mid grey, upscaled 2x
+        PearlFilter.Picture dot = grey(16, 16, (x, y) -> x == 8 && y == 8 ? 0.7f : 0.5f);
+        PearlFilter.Picture upscaled = plain(dot, 32, 32);
+        PearlFilter.Picture s0 = PearlFilter.run(dot, 32, 32, 0f), s100 = PearlFilter.run(dot, 32, 32, 1f);
+        assertTrue(max(s0) > max(upscaled) + 0.05f);
+        assertTrue(max(s100) > max(s0) + 0.01f);
+        // The dark ring around it stays a fraction of the dot: at most a quarter at the default, two fifths at the top
+        assertTrue("Sharpness 0: " + (0.5f - min(s0)) / 0.2f, min(s0) > 0.5f - 0.2f * 0.25f);
+        assertTrue("Sharpness 100: " + (0.5f - min(s100)) / 0.2f, min(s100) > 0.5f - 0.2f * 0.4f);
+    }
+
+    @Test
+    public void theHaloOfAHardEdgeIsSharpenOnlysPlusTheClaritysCap() {
+        // A hard edge 0.2 | 0.8 upscaled 2x: beyond each side Pearl overshoots no more than Sharpen only's full-strength
+        // filter does (about 17 % of the step) plus the clarity's soft limit (amount x knee)
+        PearlFilter.Picture edge = grey(24, 16, (x, y) -> x < 12 ? 0.2f : 0.8f);
+        PearlFilter.Picture sharpenOnly = ungated(edge, 48, 32);
+        float[] amounts = {PearlFilter.CLARITY_BASE, PearlFilter.CLARITY_MAX};
+        for (int i = 0; i < 2; i++) {
+            PearlFilter.Picture pearl = PearlFilter.run(edge, 48, 32, i);
+            float cap = amounts[i] * PearlFilter.CLARITY_KNEE;
+            assertTrue("Sharpness " + i + ": " + (0.2f - min(pearl)) / 0.6f, min(pearl) >= min(sharpenOnly) - cap);
+            assertTrue("Sharpness " + i + ": " + (max(pearl) - 0.8f) / 0.6f, max(pearl) <= max(sharpenOnly) + cap);
+        }
+    }
+
+    @Test
+    public void anEdgeBetweenBlackAndWhiteGetsNoRingAtAll() {
+        // No room below black or above white: the detail step leaves it as the plain upscale has it
+        PearlFilter.Picture edge = grey(24, 16, (x, y) -> x < 12 ? 0f : 1f);
+        PearlFilter.Picture upscaled = plain(edge, 48, 32);
+        for (float sharpness : new float[]{0f, 0.5f, 1f})
+            assertArrayEquals(upscaled.planes[1], PearlFilter.run(edge, 48, 32, sharpness).planes[1], 0f);
+    }
+
+    @Test
+    public void theGateOpensBetweenOneAndSixCodeValues() {
+        assertEquals(0f, PearlFilter.gate(0f), 0f);
+        assertEquals(0f, PearlFilter.gate(1f / 255f), 0f);
+        assertEquals(0.5f, PearlFilter.gate(3.5f / 255f), 1e-6f);
+        assertEquals(1f, PearlFilter.gate(6f / 255f), 0f);
+        assertEquals(1f, PearlFilter.gate(0.5f), 0f);
+    }
+
+    @Test
+    public void sharpnessMovesTheDetailStepFromPearlsOwnLookToSharpenOnlysFullStrength() {
+        assertEquals(0.7f, PearlFilter.detailStrength(0f), 0f);
+        assertEquals(0.85f, PearlFilter.detailStrength(0.5f), 1e-6f);
+        assertEquals(1f, PearlFilter.detailStrength(1f), 0f);
+        assertEquals(0.7f, PearlFilter.detailStrength(-1f), 0f);
+        assertEquals(1f, PearlFilter.detailStrength(3f), 0f);
+        assertEquals(0.3f, PearlFilter.clarityAmount(0f), 0f);
+        assertEquals(0.375f, PearlFilter.clarityAmount(0.5f), 1e-6f);
+        assertEquals(0.45f, PearlFilter.clarityAmount(1f), 1e-6f);
+    }
+
+    @Test
+    public void theClaritysLocalMeanIsTheBoxMipReadBilinearly() {
+        // A 9x6 luma ramp: level 2 is 2x1 (sizes rounded down, the odd last column left out), each texel a 4x4 mean
+        PearlFilter.Picture ramp = grey(9, 6, (x, y) -> 0.1f * x / 8f + 0.02f * y);
+        PearlFilter.Mip mip = PearlFilter.Mip.of(ramp, 2);
+        assertEquals(2, mip.width);
+        assertEquals(1, mip.height);
+        assertEquals(ramp.luma(0, 0) + (0.1f * 1.5f / 8f) + 0.02f * 1.5f, mip.luma[0], 1e-6f);
+        // Half way between the two texels' centres the read is their mean; beyond the outer centres it repeats the edge
+        assertEquals((mip.luma[0] + mip.luma[1]) / 2f, mip.sample(0.5f, 0.5f), 1e-6f);
+        assertEquals(mip.luma[0], mip.sample(0.1f, 0.5f), 1e-6f);
+    }
+
+    // ---------------------------------------------------------------- the shaders
+
+    private static final Pattern SCALAR = Pattern.compile("const\\s+(?:float|int)\\s+(\\w+)\\s*=\\s*([-0-9.eE]+)\\s*;");
+
+    private static String shader(String asset) throws IOException {
+        return new String(Files.readAllBytes(new File("src/main/assets", asset).toPath()), StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, Float> constants(String source) {
+        Map<String, Float> found = new HashMap<>();
+        Matcher m = SCALAR.matcher(source);
+        while (m.find()) found.put(m.group(1), Float.parseFloat(m.group(2)));
+        return found;
+    }
+
+    private static void assertConstants(String asset, Map<String, Float> expected) throws IOException {
+        Map<String, Float> found = constants(shader(asset));
+        assertEquals(asset, expected.keySet(), found.keySet());
+        for (Map.Entry<String, Float> e : expected.entrySet())
+            assertEquals(asset + " " + e.getKey(), e.getValue(), found.get(e.getKey()), Math.ulp(e.getValue()));
+    }
+
+    private static void assertLuma(String asset) throws IOException {
+        Matcher m = Pattern.compile("const vec3 LUMA = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);").matcher(shader(asset));
+        assertTrue(asset, m.find());
+        for (int c = 0; c < 3; c++) assertEquals(asset, PearlFilter.LUMA[c], Float.parseFloat(m.group(c + 1)), 0f);
+    }
+
+    @Test
+    public void theShadersCarryTheReferencesConstants() throws IOException {
+        Map<String, Float> deblock = new HashMap<>();
+        deblock.put("BLOCK", (float) PearlFilter.BLOCK);
+        deblock.put("BLOCK_STEP", PearlFilter.BLOCK_STEP);
+        deblock.put("BLOCK_FLAT", PearlFilter.BLOCK_FLAT);
+        deblock.put("BLOCK_SHIFT", PearlFilter.BLOCK_SHIFT);
+        assertConstants(Pearl.DEBLOCK, deblock);
+        assertLuma(Pearl.DEBLOCK);
+
+        Map<String, Float> upscale = new HashMap<>();
+        upscale.put("LOBE_FLAT", PearlFilter.LOBE_FLAT);
+        upscale.put("LOBE_EDGE", PearlFilter.LOBE_EDGE);
+        upscale.put("WINDOW", PearlFilter.WINDOW);
+        upscale.put("DIRECTION_FLOOR", PearlFilter.DIRECTION_FLOOR);
+        upscale.put("RATIO_FLOOR", PearlFilter.RATIO_FLOOR);
+        assertConstants(Pearl.UPSCALE, upscale);
+        Matcher taps = Pattern.compile("TAPS\\[12\\] = ivec2\\[12\\]\\(([^;]*)\\);").matcher(shader(Pearl.UPSCALE));
+        assertTrue(taps.find());
+        Matcher tap = Pattern.compile("ivec2\\((-?\\d+), (-?\\d+)\\)").matcher(taps.group(1));
+        for (int[] expected : PearlFilter.TAPS) {
+            assertTrue(tap.find());
+            assertArrayEquals(expected, new int[]{Integer.parseInt(tap.group(1)), Integer.parseInt(tap.group(2))});
+        }
+
+        Map<String, Float> detail = new HashMap<>();
+        detail.put("GATE_LOW", PearlFilter.GATE_LOW);
+        detail.put("GATE_HIGH", PearlFilter.GATE_HIGH);
+        detail.put("MAX_PEAK", SharpenOnly.MAX_PEAK);
+        detail.put("MIN_MAX", SharpenOnly.MIN_MAX);
+        detail.put("CLARITY_LEVEL", (float) PearlFilter.CLARITY_LEVEL);
+        detail.put("CLARITY_KNEE", PearlFilter.CLARITY_KNEE);
+        assertConstants(Pearl.DETAIL, detail);
+        assertLuma(Pearl.DETAIL);
+    }
+}

@@ -1488,8 +1488,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /**
      * The sharpening the output stage draws, 0-100. The Sharpness setting is extra sharpening (owner, 2026-12-06): DELOS
-     * Pearl has its own (Pearl.OWN_SHARPNESS) and Sharpen only starts from the same 50 %, the setting adding up to the
-     * other half. Without the upscaler (frame generation's pass-through) nothing is sharpened.
+     * Pearl always sharpens on its own and draws the setting as more of its detail step (PearlFilter.detailStrength,
+     * PearlFilter.clarityAmount); Sharpen only starts from 50 %, the setting adding up to the other half. Without the
+     * upscaler (frame generation's pass-through) nothing is sharpened.
      */
     static int effectiveSharpness(boolean requested, UpscalerMode mode, int setting) {
         if (!requested) return 0;

@@ -252,7 +252,7 @@
     <string name="subtitle_sgsr">Upscaler</string>
     <string name="summary_sgsr">Upscale lower-resolution video with DELOS Pearl. Requires OpenGL ES 3.1; HDR uses ten-bit P010 output where supported. Toggle it live in the stream menu. Choose a stream resolution below the display resolution.</string>
     <string name="title_sgsr_quality">Mode</string>
-    <string name="summary_sgsr_quality">DELOS Pearl is based on FSRCNNX, an open neural upscaler by igv: a small network enlarges each frame for sharp, faithful detail. Sharpen only sharpens at stream size. HDR and live switching work in both modes.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl enlarges each frame with crisp edges and smooths out compression blocks instead of sharpening them. Sharpen only sharpens at stream size. HDR and live switching work in both modes.</string>
     <string name="title_sgsr_sharpness">Sharpness</string>
     <string name="summary_sgsr_sharpness">Extra sharpening on top of what DELOS Pearl already sharpens, from 0 to 100; 0 adds none. With Sharpen only it adds to the mode\'s own 50 %. It can be adjusted live.</string>
     <string name="title_sgsr_supersampling_level">Supersampling quality</string>

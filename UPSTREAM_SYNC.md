@@ -1,5 +1,38 @@
 # Android upstream synchronization
 
+## 2026-12-11 — final Preview 39 review advanced to 3f6a6b03d
+
+The final fetch advanced Android from fe59c4a18 to 3f6a6b03d through 99fd61d72
+and 3f6a6b03d (Claude / Meitoncz). Reviewed both commits, shader/filter/output
+diffs, resource/help changes and the reference tests. Synchronized all 36 changed
+app paths, preserving exact modes, after checking they had no local modifications
+or untracked collisions. shell-desktop is unchanged. Added current PEARL.md and
+removed the obsolete FSRCNNX license/attribution row in step with Android. Linux
+STREAM_QUALITY/STREAM_MENU content is retained with explicit current-source notes.
+
+The new Pearl is an edge-adaptive filter with stream-size sharpening, not a model
+training result or an inference-runtime decision. Its Android GPU implementation
+and debug instrumentation remain Android-only. Linux still disables DelosOutput;
+no upscaler is independently developed or enabled. Michal's future AI integration
+requires the model/format/operator/runtime contract first. Existing native core,
+PyroWave and Linux fixes are retained. No blind merge/rebase or remote writes.
+
+The earlier fe59c4a18 review below is superseded for the final Preview 39 source
+baseline. app/ and shell-desktop/ now match 3f6a6b03d exactly.
+
+## 2026-12-11 — Preview 39 Linux fixes and SteamOS preparation
+
+Refetched official Android and Linux refs. Android remains fe59c4a18 (app 1.6.3),
+unchanged since the last reviewed source/release baseline; linux/main remains
+9f26ae980. No new shared source changes to integrate. app/ and shell-desktop/
+remain exact; no blind merge/rebase or remote write. Linux-only changes implement
+Android's top-center gravity (DelosStreamActivity.java:473–475), metered selection
+(:545–547, :746) and carry reviewed clipboard privacy from local PR #15 commit
+5119de26a plus follow-up 458c5a4a6 (StreamClipboardSync.java:179–187). Contributor
+credit is retained. Decoder provenance and SteamOS packaging have no Android UI
+redesign. Remaining shared-menu/applicability/lifecycle gaps are documented in
+the settings parity owner; no AI model/runtime is selected or trained.
+
 ## 2026-12-11 — performance investigation review
 
 Refetched Android tags/pruned refs before the next local candidate. The previous

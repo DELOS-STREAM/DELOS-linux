@@ -786,12 +786,14 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 } catch (Exception e) { throw new IllegalStateException("Sharpen only",e); }
                 selectedProgram = sharpenProgram;
             } else {
-                // DELOS Pearl reconstructs at the internal size, then the presentation pass sharpens once
+                // DELOS Pearl reconstructs at the internal size (its detail step sharpens at the stream size; the Sharpness
+                // setting strengthens it); the presentation pass only resamples to the display
                 ensureSupersampleTarget(internalWidth,internalHeight);
                 try {
-                    if (pearl == null) pearl = new Pearl(diagnosticContext);
+                    if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit);
                 } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
-                pearl.render(colorTexture,width,height,supersampleFramebuffer,internalWidth,internalHeight);
+                // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row
+                pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness);
                 source = supersampleTexture;
                 sampledWidth = internalWidth;
                 sampledHeight = internalHeight;

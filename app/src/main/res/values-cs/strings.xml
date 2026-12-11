@@ -231,7 +231,7 @@
     <string name="subtitle_sgsr">Upscaler</string>
     <string name="summary_sgsr">Zvětší video s nižším rozlišením pomocí DELOS Pearl. Vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Zapnout ho můžeš za chodu v nabídce streamu. Zvol rozlišení streamu nižší než rozlišení displeje.</string>
     <string name="title_sgsr_quality">Režim</string>
-    <string name="summary_sgsr_quality">DELOS Pearl vychází z FSRCNNX, otevřeného neuronového upscaleru od autora igv: malá síť zvětší každý snímek, takže detaily jsou ostré a věrné. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl zvětší každý snímek s ostrými hranami a kostičky z komprese místo zostření vyhladí. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
     <string name="title_sgsr_sharpness">Ostrost</string>
     <string name="summary_sgsr_sharpness">Zostření navíc k tomu, které už dělá DELOS Pearl, od 0 do 100; 0 nepřidá nic. U režimu Jen zostření se přičte k jeho vlastním 50 %. Lze měnit za chodu.</string>
     <string name="title_sgsr_supersampling_level">Kvalita supersamplingu</string>

@@ -220,7 +220,7 @@
     <string name="subtitle_sgsr">Upscaler</string>
     <string name="summary_sgsr">Amplia vídeo de resolução menor com o DELOS Pearl. Requer OpenGL ES 3.1; o HDR usa a saída P010 de dez bits quando suportada. Ative ao vivo no menu do stream. Escolha uma resolução de stream menor que a da tela.</string>
     <string name="title_sgsr_quality">Modo</string>
-    <string name="summary_sgsr_quality">O DELOS Pearl é baseado no FSRCNNX, um upscaler neural aberto de igv: uma pequena rede amplia cada quadro para detalhes nítidos e fiéis. Apenas nitidez aplica nitidez no tamanho do stream. HDR e a troca ao vivo funcionam nos dois modos.</string>
+    <string name="summary_sgsr_quality">O DELOS Pearl amplia cada quadro com bordas nítidas e suaviza os blocos da compressão em vez de realçá-los. Apenas nitidez aplica nitidez no tamanho do stream. HDR e a troca ao vivo funcionam nos dois modos.</string>
     <string name="title_sgsr_sharpness">Nitidez</string>
     <string name="summary_sgsr_sharpness">Nitidez extra além da que o DELOS Pearl já aplica, de 0 a 100; 0 não adiciona nada. Com Apenas nitidez, soma-se aos 50 % do próprio modo. Ajustável ao vivo.</string>
     <string name="title_sgsr_supersampling_level">Qualidade do supersampling</string>

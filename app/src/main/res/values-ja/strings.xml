@@ -231,7 +231,7 @@
     <string name="subtitle_sgsr">アップスケーラー</string>
     <string name="summary_sgsr">低い解像度の映像を DELOS Pearl で拡大します。OpenGL ES 3.1 が必要です。HDR では対応していれば 10 ビットの P010 出力を使います。ストリームメニューでいつでも切り替えられます。ストリーム解像度はディスプレイより低く設定してください。</string>
     <string name="title_sgsr_quality">モード</string>
-    <string name="summary_sgsr_quality">DELOS Pearl は igv によるオープンなニューラルアップスケーラー FSRCNNX をベースにしています。小さなネットワークで各フレームを拡大し、シャープで忠実なディテールを再現します。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
+    <string name="summary_sgsr_quality">DELOS Pearl は各フレームをくっきりしたエッジで拡大し、圧縮によるブロックノイズは強調せずになめらかにします。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
     <string name="title_sgsr_sharpness">シャープネス</string>
     <string name="summary_sgsr_sharpness">DELOS Pearl がすでにかけているシャープに追加するシャープ (0〜100)。0 では何も追加しません。シャープのみでは、モード自体の 50% に加算されます。ライブで調整できます。</string>
     <string name="title_sgsr_supersampling_level">スーパーサンプリング品質</string>

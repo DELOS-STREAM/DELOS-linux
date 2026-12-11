@@ -14,17 +14,13 @@ import java.util.Arrays;
 
 /**
  * Runs DELOS Pearl ({@link Pearl}) headlessly on a device and reports its GPU time per frame for the usual stream sizes,
- * without an Activity, decoder or stream: {@code adb shell am instrument -w <app>/com.limelight.binding.video.PearlGpuInstrumentation}.
- * With {@code -e image <name>.png} it also upscales that picture from the app's external files folder 2x into
- * {@code <name>.pearl.png} beside it, to compare the device's output with the reference implementation.
+ * without an Activity, decoder or stream: {@code adb shell am instrument -w <app>/com.limelight.binding.video.PearlGpuInstrumentation},
+ * at Sharpness 0 and 100 (the same passes; only their strengths differ). {@link PearlDumpInstrumentation} writes its pictures.
  */
 public final class PearlGpuInstrumentation extends Instrumentation {
     private static final int WARMUP = 10, FRAMES = 60;
-    private String image;
-
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        image = arguments != null ? arguments.getString("image") : null;
         start();
     }
 
@@ -46,9 +42,8 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
             check(EGL14.eglMakeCurrent(display, surface, surface, context), "EGL current");
             report.append("GPU: ").append(GLES31.glGetString(GLES31.GL_RENDERER)).append('\n');
-            Pearl pearl = new Pearl(getTargetContext());
+            Pearl pearl = new Pearl(getTargetContext(), false);
             try {
-                if (image != null) upscaleImage(report, pearl, new java.io.File(getTargetContext().getExternalFilesDir(null), image));
                 benchmark(report, pearl, 960, 540, 1920, 1080);
                 benchmark(report, pearl, 1280, 720, 1920, 1080);
                 benchmark(report, pearl, 1280, 720, 2560, 1440);
@@ -71,7 +66,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
         }
     }
 
-    /** Median and 95th percentile of the wall time of one Pearl frame, the GPU drained after each (glFinish). */
+    /** Median and 95th percentile of the wall time of one Pearl frame, the GPU drained after each (glFinish), per Sharpness. */
     private static void benchmark(StringBuilder report, Pearl pearl, int w, int h, int ow, int oh) {
         int[] id = new int[1];
         GLES31.glGenTextures(1, id, 0);
@@ -95,55 +90,19 @@ public final class PearlGpuInstrumentation extends Instrumentation {
         GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, framebuffer);
         GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER, GLES31.GL_COLOR_ATTACHMENT0, GLES31.GL_TEXTURE_2D, output, 0);
         check(GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER) == GLES31.GL_FRAMEBUFFER_COMPLETE, "output framebuffer");
-        double[] ms = new double[FRAMES];
-        for (int i = 0; i < WARMUP + FRAMES; i++) {
-            long start = System.nanoTime();
-            pearl.render(source, w, h, framebuffer, ow, oh);
-            GLES31.glFinish();
-            if (i >= WARMUP) ms[i - WARMUP] = (System.nanoTime() - start) / 1e6;
+        for (float sharpness : new float[]{0f, 1f}) {
+            double[] ms = new double[FRAMES];
+            for (int i = 0; i < WARMUP + FRAMES; i++) {
+                long start = System.nanoTime();
+                pearl.render(source, w, h, false, framebuffer, ow, oh, sharpness);
+                GLES31.glFinish();
+                if (i >= WARMUP) ms[i - WARMUP] = (System.nanoTime() - start) / 1e6;
+            }
+            check(GLES31.glGetError() == GLES31.GL_NO_ERROR, "GL error");
+            Arrays.sort(ms);
+            report.append(String.format(java.util.Locale.ROOT, "Pearl %dx%d -> %dx%d, Sharpness %d: median %.2f ms, p95 %.2f ms%n",
+                    w, h, ow, oh, Math.round(sharpness * 100), ms[FRAMES / 2], ms[FRAMES * 95 / 100]));
         }
-        check(GLES31.glGetError() == GLES31.GL_NO_ERROR, "GL error");
-        Arrays.sort(ms);
-        report.append(String.format(java.util.Locale.ROOT, "Pearl %dx%d -> %dx%d: median %.2f ms, p95 %.2f ms%n",
-                w, h, ow, oh, ms[FRAMES / 2], ms[FRAMES * 95 / 100]));
-        GLES31.glDeleteFramebuffers(1, new int[]{framebuffer}, 0);
-        GLES31.glDeleteTextures(2, new int[]{source, output}, 0);
-    }
-
-    private static void upscaleImage(StringBuilder report, Pearl pearl, java.io.File input) throws java.io.IOException {
-        android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(input.getPath());
-        check(bitmap != null, "image " + input);
-        int w = bitmap.getWidth(), h = bitmap.getHeight(), ow = w * 2, oh = h * 2;
-        int[] id = new int[1];
-        GLES31.glGenTextures(1, id, 0);
-        int source = id[0];
-        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, source);
-        GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, GLES31.GL_TEXTURE_MIN_FILTER, GLES31.GL_LINEAR);
-        GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, GLES31.GL_TEXTURE_MAG_FILTER, GLES31.GL_LINEAR);
-        GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, GLES31.GL_TEXTURE_WRAP_S, GLES31.GL_CLAMP_TO_EDGE);
-        GLES31.glTexParameteri(GLES31.GL_TEXTURE_2D, GLES31.GL_TEXTURE_WRAP_T, GLES31.GL_CLAMP_TO_EDGE);
-        android.opengl.GLUtils.texImage2D(GLES31.GL_TEXTURE_2D, 0, bitmap, 0);
-        GLES31.glGenTextures(1, id, 0);
-        int output = id[0];
-        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, output);
-        GLES31.glTexImage2D(GLES31.GL_TEXTURE_2D, 0, GLES31.GL_RGBA8, ow, oh, 0, GLES31.GL_RGBA, GLES31.GL_UNSIGNED_BYTE, null);
-        GLES31.glGenFramebuffers(1, id, 0);
-        int framebuffer = id[0];
-        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, framebuffer);
-        GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER, GLES31.GL_COLOR_ATTACHMENT0, GLES31.GL_TEXTURE_2D, output, 0);
-        pearl.render(source, w, h, framebuffer, ow, oh);
-        ByteBuffer pixels = ByteBuffer.allocateDirect(ow * oh * 4);
-        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER, framebuffer);
-        GLES31.glReadPixels(0, 0, ow, oh, GLES31.GL_RGBA, GLES31.GL_UNSIGNED_BYTE, pixels);
-        check(GLES31.glGetError() == GLES31.GL_NO_ERROR, "GL error");
-        android.graphics.Bitmap result = android.graphics.Bitmap.createBitmap(ow, oh, android.graphics.Bitmap.Config.ARGB_8888);
-        pixels.position(0);
-        result.copyPixelsFromBuffer(pixels);
-        java.io.File out = new java.io.File(input.getParent(), input.getName().replace(".png", ".pearl.png"));
-        try (java.io.FileOutputStream stream = new java.io.FileOutputStream(out)) {
-            result.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream);
-        }
-        report.append("Pearl image ").append(out.getName()).append(' ').append(ow).append('x').append(oh).append('\n');
         GLES31.glDeleteFramebuffers(1, new int[]{framebuffer}, 0);
         GLES31.glDeleteTextures(2, new int[]{source, output}, 0);
     }

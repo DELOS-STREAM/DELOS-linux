@@ -32,7 +32,7 @@
     <string name="help_checkbox_enable_fullexdisplay">Pošle stream na připojený monitor nebo TV v rozlišení a obnovovací frekvenci daného displeje. Toto zařízení zůstane ovládací obrazovkou pro menu. Použij to, když hraješ na externím displeji místo vestavěné obrazovky.</string>
     <string name="help_checkbox_sgsr">Použije DELOS Pearl ke zvětšení streamu s nižším rozlišením na tomto zařízení. Zvětšený obraz může vypadat lépe, ale stojí to výkon GPU. Změny v nabídce streamu se uloží pro danou aplikaci.</string>
     <string name="help_list_pyrowave_chroma">Určuje, kolik barevných detailů PyroWave posílá. Plné rozlišení 4:4:4 může zlepšit čitelnost barevného textu; 4:2:0 potřebuje méně přenosové kapacity a práce GPU. HDR používá 4:2:0.</string>
-    <string name="help_list_sgsr_quality">Pearl dopočítá detaily malou neuronovou sítí; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU.</string>
+    <string name="help_list_sgsr_quality">Pearl zvětší obraz s ostrými hranami a skryje kostičky z komprese; Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU.</string>
     <string name="help_seekbar_sgsr_sharpness">Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%.</string>
     <string name="help_list_sgsr_supersampling_level">U streamu, který už odpovídá obrazovce, ho na tomto zařízení vykreslí ve větší vnitřní velikosti a pak zmenší. Může to zjemnit hrany, ale spotřebuje víc času GPU a paměti; od PC se nežádá stream s vyšším rozlišením. Změny z menu streamu se ukládají pro každou aplikaci.</string>
     <string name="help_list_audio_config">Určuje počet zvukových kanálů, které se od PC vyžádají. Stereo vyhovuje většině handheldů a sluchátek. Prostorový zvuk vyber, jen když jeho kanály podporuje celá cesta přehrávání, jinak mohou některé zvuky chybět.</string>
@@ -140,7 +140,7 @@
     <string name="help_list_pyrowave_chroma_420">Posílá barvy PyroWave v polovičním rozlišení v každém směru. Vyber pro nižší šířku pásma a zátěž GPU oproti 4:4:4, nebo pro HDR.</string>
     <string name="help_list_pyrowave_chroma_444">Posílá barvy PyroWave v plném rozlišení pro ostřejší barevný text a jemné detaily. Stojí víc šířky pásma i času GPU. Přepne na 4:2:0, pokud to PC neumí nebo je zapnuté HDR.</string>
     <string name="help_list_sgsr_quality_sharpen">Bez zvětšení; zostřuje ve velikosti streamu. Stojí málo GPU.</string>
-    <string name="help_list_sgsr_quality_pearl">Neuronové zvětšení na základě FSRCNNX; nejostřejší detaily, víc práce pro GPU.</string>
+    <string name="help_list_sgsr_quality_pearl">Ostré zvětšení, které skryje kostičky z komprese; víc práce pro GPU.</string>
     <string name="help_list_sgsr_supersampling_level_1">Vykreslí stream velikosti obrazovky v 1,33× šířce a výšce a pak ho zmenší: z 1080p je 2560 × 1440. Vyber pro jemnější detaily s menší zátěží GPU než 2×. Změny z menu streamu se ukládají pro každou aplikaci.</string>
     <string name="help_list_sgsr_supersampling_level_2">Vykreslí stream velikosti obrazovky v dvojnásobné šířce a výšce a pak ho zmenší: z 1080p je 3840 × 2160. Vyber pro jemnější detaily, když máš dost času GPU a paměti. Změny z menu streamu se ukládají pro každou aplikaci.</string>
     <string name="help_list_video_scale_mode_fit">Vejde celý stream na tuto obrazovku bez zkreslení. Vyber, chceš-li zachovat všechny okraje; při rozdílném poměru stran zůstanou černé pruhy.</string>

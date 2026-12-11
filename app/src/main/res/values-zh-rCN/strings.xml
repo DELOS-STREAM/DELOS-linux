@@ -222,7 +222,7 @@
     <string name="subtitle_sgsr">超分辨率</string>
     <string name="summary_sgsr">用 DELOS Pearl 放大较低分辨率的视频。需要 OpenGL ES 3.1；HDR 在支持时使用 10 位 P010 输出。可在串流菜单中实时开关。请选择低于屏幕分辨率的串流分辨率。</string>
     <string name="title_sgsr_quality">模式</string>
-    <string name="summary_sgsr_quality">DELOS Pearl 基于 igv 的开源神经网络放大器 FSRCNNX：用小型网络放大每一帧，细节清晰且忠实。仅锐化只在串流尺寸下锐化。HDR 和实时切换在两种模式下都可用。</string>
+    <string name="summary_sgsr_quality">DELOS Pearl 以清晰的边缘放大每一帧，并抚平压缩产生的方块，而不是把它们锐化。仅锐化只在串流尺寸下锐化。HDR 和实时切换在两种模式下都可用。</string>
     <string name="title_sgsr_sharpness">锐度</string>
     <string name="summary_sgsr_sharpness">在 DELOS Pearl 自带锐化之外的额外锐化，0 到 100；0 表示不额外添加。在仅锐化模式下，叠加在该模式自带的 50% 之上。可实时调整。</string>
     <string name="title_sgsr_supersampling_level">超采样质量</string>

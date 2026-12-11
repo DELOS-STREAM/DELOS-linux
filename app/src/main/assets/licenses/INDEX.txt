@@ -16,7 +16,6 @@ Granite | Themaister/Granite b6cffd5c | MIT | Granite-MIT.txt
 volk | zeux/volk 47cddf7e | MIT | volk-MIT.txt
 Vulkan-Headers | KhronosGroup/Vulkan-Headers 6802bb47 | Apache-2.0 OR MIT | Vulkan-Headers.txt
 Snapdragon Game Super Resolution shaders | SnapdragonGameStudios/snapdragon-gsr d926f074 | BSD-3-Clause | sgsr.txt
-FSRCNNX network of DELOS Pearl (FSRCNNX_x2_8-0-4-1.glsl) | igv/FSRCNN-TensorFlow release 1.1 | LGPL-3.0 | FSRCNNX-LGPL-3.0.txt
 
 Java and Kotlin libraries
 AndroidX and Jetpack Compose (androidx.*) | appcompat 1.8.0, preference 1.2.1, annotation 1.11.0, activity 1.13.0, lifecycle 2.11.0, Compose 1.12.1 (BOM 2026.09.00), Media3 1.11.1 and their dependencies | Apache-2.0 | AndroidX-Apache-2.0.txt

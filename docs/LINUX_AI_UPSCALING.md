@@ -2,8 +2,9 @@
 
 The proposed DELOS AI upscaler is coordinated with Michal. Its model format is
 not confirmed. No new inference runtime, training job or Linux inference path is
-selected by this preparation work. Android's existing Pearl/FSRCNNX assets arrive
-unchanged with shared-source synchronization; Linux still reports
+selected by this preparation work. Android's current Pearl is an edge-adaptive non-ML filter (3f6a6b03d), replacing
+the older FSRCNNX reference. Its sources/assets are synchronized unchanged; that
+is separate from Michal's proposed model. Linux still reports
 `delosOutput = false` and does not expose unsupported upscaling controls.
 
 ## Pipeline boundary

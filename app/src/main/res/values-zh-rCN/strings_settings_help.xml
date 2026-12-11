@@ -33,7 +33,7 @@
     <string name="help_checkbox_enable_fullexdisplay">以所连接显示器或电视的分辨率和刷新率将串流发送到该显示屏。本设备仍作为菜单的控制屏幕。在外接显示屏而非内置屏幕上游玩时使用。</string>
     <string name="help_checkbox_sgsr">在此设备上用 DELOS Pearl 放大较低分辨率的串流。放大后的画面可能更好，但会占用 GPU。在串流菜单中的更改会为该应用保存。</string>
     <string name="help_list_pyrowave_chroma">选择PyroWave发送的色彩细节量。全分辨率4:4:4可让彩色文字更清晰；4:2:0所需带宽和GPU负载更低。HDR使用4:2:0。</string>
-    <string name="help_list_sgsr_quality">Pearl 用小型神经网络重建细节；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。</string>
+    <string name="help_list_sgsr_quality">Pearl 放大时保持边缘清晰，并隐藏压缩方块；仅锐化保持串流尺寸，只做锐化，GPU 负载更低。</string>
     <string name="help_seekbar_sgsr_sharpness">在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。</string>
     <string name="help_list_sgsr_supersampling_level">对于已适合屏幕的串流，在本设备上以更大的内部尺寸渲染后再缩小。这可以让边缘更精细，但会占用更多GPU时间和内存；它不会向电脑请求更高分辨率的串流。在串流菜单中的更改会按应用保存。</string>
     <string name="help_list_audio_config">选择向电脑请求的音频声道数。立体声适合大多数掌机和耳机。仅当整个播放链路都支持相应声道时才选择环绕声，否则部分声音可能缺失。</string>
@@ -139,7 +139,7 @@
     <string name="help_list_pyrowave_chroma_420">以横纵各一半的分辨率发送 PyroWave 色彩。与 4:4:4 相比可降低带宽和 GPU 负载，也适用于 HDR。</string>
     <string name="help_list_pyrowave_chroma_444">以完整分辨率发送 PyroWave 色彩，彩色文字和细节更清晰。会占用更多带宽和 GPU 时间。若电脑无法提供或已开启 HDR，将回退到 4:2:0。</string>
     <string name="help_list_sgsr_quality_sharpen">不缩放，在串流分辨率下锐化，GPU开销低。</string>
-    <string name="help_list_sgsr_quality_pearl">基于 FSRCNNX 的神经网络放大；细节最清晰，GPU 负载更高。</string>
+    <string name="help_list_sgsr_quality_pearl">清晰放大并隐藏压缩方块；GPU 负载更高。</string>
     <string name="help_list_sgsr_supersampling_level_1">将屏幕尺寸的串流按宽高各 1.33 倍渲染后再缩小：1080p 变为 2560x1440。想要更精细的细节且 GPU 开销低于 2 倍时选择。串流菜单中的更改按应用保存。</string>
     <string name="help_list_sgsr_supersampling_level_2">将屏幕尺寸的串流按宽高各两倍渲染后再缩小：1080p 变为 3840x2160。GPU 时间和显存充足时选择，可获得更精细的细节。串流菜单中的更改按应用保存。</string>
     <string name="help_list_video_scale_mode_fit">将整个串流画面完整显示在屏幕上且不变形。选择它可保留所有边缘；宽高比不同时会出现黑边。</string>

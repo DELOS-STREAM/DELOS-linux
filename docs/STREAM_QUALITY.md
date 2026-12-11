@@ -1,5 +1,12 @@
 # Stream quality
 
+Current Linux/Android reconciliation (2026-12-11): Android 3f6a6b03d replaced the
+older Pearl/FSRCNNX implementation with the edge-adaptive pipeline described in
+[PEARL.md](PEARL.md). The Linux adapters still disable DelosOutput; historical
+SGSR/backend descriptions below do not enable that feature. Current Linux
+applicability and remaining gaps are in [settings parity](LINUX_STREAM_SETTINGS_PARITY.md).
+
+
 ## Purpose
 
 What Delos does to the quality, smoothness and latency of a stream on the device: bitrate changes during a stream,
