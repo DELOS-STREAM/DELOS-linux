@@ -87,10 +87,20 @@ def run(*args, **kwargs):
     subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
-def prepare(archive, work, revision):
-    app_version, preview = verify_archive(archive)
+def verify_revision(revision, repository=None):
     if not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise ValueError('Record the exact committed source revision')
+    repository = repository or Path(__file__).resolve().parents[3]
+    result = subprocess.run(['git', '-C', str(repository), 'rev-parse', '--verify', revision + '^{commit}'],
+                            capture_output=True, text=True)
+    if result.returncode or result.stdout.strip() != revision:
+        raise ValueError('Source revision must identify an existing exact Git commit')
+    return revision
+
+
+def prepare(archive, work, revision):
+    app_version, preview = verify_archive(archive)
+    verify_revision(revision)
     work.mkdir(parents=True, exist_ok=False)
     files = work / 'files'
     files.mkdir()

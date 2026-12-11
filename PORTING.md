@@ -1,5 +1,15 @@
 # DELOS native Linux port
 
+## Preview 39 Flatpak provenance guard — 2026-12-11
+
+A local remediated Flatpak attempt received an incorrectly transcribed full
+source SHA. It was stopped before acceptance/publication and retained as an
+unverified attempt. The packager previously checked only hexadecimal shape;
+it now requires that the exact full SHA resolve to an existing commit before
+creating its work directory. Regression tests cover valid commits, missing and
+abbreviated references and preservation of an absent work directory on failure.
+Use Git-resolved revision arguments. Original verified packages are untouched.
+
 ## Preview 39 compiler-path remediation — 2026-12-11
 
 Native CMake now maps the checkout prefix to `.` at compilation for first-party

@@ -5,6 +5,7 @@ import io
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +15,26 @@ spec.loader.exec_module(module)
 
 
 class FlatpakPackageTest(unittest.TestCase):
+    def test_source_revision_must_be_an_existing_exact_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(['git', 'init', '--quiet', directory], check=True)
+            subprocess.run(['git', '-C', directory, '-c', 'user.name=Fixture',
+                            '-c', 'user.email=fixture@users.noreply.github.com',
+                            'commit', '--allow-empty', '--no-gpg-sign', '--quiet', '-m', 'fixture'], check=True)
+            revision = subprocess.check_output(['git', '-C', directory, 'rev-parse', 'HEAD'], text=True).strip()
+            self.assertEqual(revision, module.verify_revision(revision, Path(directory)))
+            for invalid in ('a' * 40, revision[:9], 'HEAD'):
+                with self.assertRaises(ValueError):
+                    module.verify_revision(invalid, Path(directory))
+
+    def test_unknown_source_revision_is_rejected_before_creating_work_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory) / 'work'
+            with patch.object(module, 'verify_archive', return_value=('1.6.3', '39')):
+                with self.assertRaisesRegex(ValueError, 'existing exact Git commit'):
+                    module.prepare(Path(directory) / 'unused.tar.gz', work, 'a' * 40)
+            self.assertFalse(work.exists())
+
     def test_core_runtime_and_graphics_libraries_are_never_bundled_from_the_host(self):
         for name in ('libc.so.6', 'libm.so.6', 'libmvec.so.1', 'libpthread.so.0', 'libstdc++.so.6', 'libgcc_s.so.1',
                      'libGL.so.1', 'libEGL.so.1', 'libGLX.so.0', 'libGLdispatch.so.0', 'libvulkan.so.1',
