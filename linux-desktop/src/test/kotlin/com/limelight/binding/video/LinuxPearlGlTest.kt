@@ -29,6 +29,9 @@ class LinuxPearlGlTest {
         assumeTrue("Linux only", System.getProperty("os.name") == "Linux")
         current = NativeVideoFrames.makeOffscreenGlCurrent()
         assumeTrue("no X display for an offscreen GL", current)
+        // The shaders need GLSL 4.10 (LinuxGlPrograms.desktopVersion); a software GL below that (a CI runner) skips
+        val major = LinuxGl.glGetInteger(LinuxGl.GL_MAJOR_VERSION)
+        assumeTrue("desktop GL below 4.1", major > 4 || (major == 4 && LinuxGl.glGetInteger(LinuxGl.GL_MINOR_VERSION) >= 1))
     }
 
     @AfterTest fun release() { if (current) NativeVideoFrames.releaseOffscreenGl() }
