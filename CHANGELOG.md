@@ -48,11 +48,13 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Fixed
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly without shaking and small moves are more precise. Pressing a trackpad firmly clicks, with a click you can feel, as in Steam; a light touch never clicks. The left trackpad scrolls like a touch screen and keeps spinning smoothly after a swipe. In Game Mode the trackpads also work in DELOS itself: a pointer appears to point, click, scroll and right-click.
+- **Cancelling a game start on Linux:** B while a game starts now stops the start right away: the start scene goes away and the controller works in DELOS at once again. Before, the start went on in the background and the D-pad could move nothing until you touched the screen.
 - **HDR exit on the Steam Deck:** The glowing rings you see when you leave an HDR stream are smooth again, without specks or blocky steps.
 - **DELOS for Linux on the Steam Deck:** After an update over an older version, the native app starts streams and reads the Deck's controls again. When a package does not fit the system because a library DELOS needs is missing, DELOS now says so instead of freezing, and the installer warns right away.
 - **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
 - **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.
 - **Settings on Linux:** Switches that only work on Android phones and tablets, such as screen orientation, the external display mode, the Joy-Con fix and force QWERTY, no longer show on Linux.
+- **Controller after a game start:** When you cancel a start or come back from a stream and the game is no longer where it was in the row, the controller now lands on the screen instead of on nothing.
 - **Mouse clicks from a controller:** A click held with A or B in mouse emulation is now let go when the controller disconnects or mouse emulation is turned off, instead of staying pressed on the PC.
 - **Total latency in the statistics:** The total latency now shows as "Total latency" next to the frame rate in Full and among the pinned readings in Compact, also with DELOS Pearl, Sharpen only and DELOS Tide and in PlayStation streams; with DELOS Tide it includes the small delay Tide adds. The frame-time chart stays inside its box, and with DELOS Tide it and the judder reading follow the game's own frame rate.
 - **Sharpen only with DELOS Tide:** Turning the upscaler on or off in the stream menu while DELOS Tide is on now switches the sharpening at once.

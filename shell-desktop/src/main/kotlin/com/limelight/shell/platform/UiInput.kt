@@ -123,8 +123,11 @@ class InputDevice(
             if (synchronized(devices) { devices.remove(id) } != null) notifyChanged(id)
         }
 
-        /** [listener] hears the id of every device that appears, changes or goes, on the UI thread. */
-        fun addListener(listener: (Int) -> Unit) { synchronized(listeners) { listeners += listener } }
+        /**
+         * [listener] hears the id of every device that appears, changes or goes, on the UI thread. A listener already registered is
+         * not added again (Android's InputManager.registerInputDeviceListener): the shell registers it at every resume.
+         */
+        fun addListener(listener: (Int) -> Unit) { synchronized(listeners) { if (listener !in listeners) listeners += listener } }
 
         fun removeListener(listener: (Int) -> Unit) { synchronized(listeners) { listeners -= listener } }
 
