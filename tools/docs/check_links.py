@@ -25,7 +25,11 @@ import urllib.parse
 from pathlib import Path, PurePosixPath
 
 # Third-party documents that are vendored with their source and are not ours to fix.
-VENDORED = ("app/src/main/jni/pyrowave/", "app/src/main/jni/moonlight-core/moonlight-common-c/")
+VENDORED = (
+    "app/src/main/jni/pyrowave/",
+    "app/src/main/jni/moonlight-core/moonlight-common-c/",
+    "linux-desktop/package/linux/runtime-licenses/",
+)
 
 # The index that names the living specifications, the heading of that list, and what each of them must contain.
 INDEX = "docs/README.md"
