@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">Гру через інтернет увімкнено</string>
     <string name="ps_internet_play_off">Гру через інтернет вимкнено: цей пристрій вийшов з PSN</string>
     <string name="ps_internet_play_not_kept">PSN не дала входу, який можна зберегти. Гра через інтернет залишається вимкненою.</string>
+    <string name="ps_internet_indicator_on">Гра через інтернет увімкнена</string>
+    <string name="ps_internet_indicator_off">Гра через інтернет вимкнена</string>
+    <string name="ps_internet_indicator_note">Необов’язково, увімкніть у Налаштуваннях PlayStation</string>
     <string name="ps_settings_section_internet">Гра через інтернет</string>
     <string name="ps_settings_internet_play_title">Грати через інтернет</string>
     <string name="ps_settings_internet_play_description">Грай на PS5 поза домом через PSN. Увімкнення відкриває вхід Sony, і вхід зберігається на цьому пристрої в зашифрованому вигляді. Вимкнення виводить цей пристрій з PSN; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з\'єднання. Це не офіційна функція Sony.</string>

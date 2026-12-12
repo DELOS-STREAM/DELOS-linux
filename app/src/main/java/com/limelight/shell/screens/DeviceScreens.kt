@@ -141,10 +141,9 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.pc = it } } }
             CenterColumn(gap = 48f, StartLift) {
                 val name = profiles.current?.name
-                Heading(
+                StartHeading(
                     if (name != null) stringResource(R.string.devices_start_greeting, name) else stringResource(R.string.devices_start_welcome),
                     stringResource(if (paired.isEmpty()) R.string.devices_start_pair_note else R.string.devices_start_choose_note),
-                    small = true,
                 )
                 Circles {
                     // Every paired PC: the row scrolls when they do not fit.
@@ -192,6 +191,27 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
 internal val StartLift: Modifier
     @Composable @androidx.compose.runtime.ReadOnlyComposable
     get() = Modifier.padding(bottom = (if (LocalStage.current.compact) 40 else 96).px)
+
+/**
+ * The start screen's smaller heading with the room of one status line under it, on both sides, so they keep the heading, circles and
+ * pill level (#179). The PlayStation side shows internet play's state there (owner, 2026-12-12); the PC side, and a PlayStation side
+ * without a PS5, leave it empty. A [status] that wraps on a narrow stage hangs into the gap below without moving the circles.
+ */
+@Composable
+internal fun StartHeading(title: String, sub: String, status: (@Composable () -> Unit)? = null) {
+    androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(START_STATUS_GAP.px)) {
+        Heading(title, sub, small = true)
+        val line = START_STATUS_LINE.px
+        Layout(content = { status?.invoke() }) { measurables, constraints ->
+            val placeable = measurables.firstOrNull()?.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(placeable?.width ?: 0, line.roundToPx()) { placeable?.place(0, 0) }
+        }
+    }
+}
+
+/** The gap between the start screen's heading and its status line, and the line's room (one line of 20 px text). */
+private const val START_STATUS_GAP = 16f
+private const val START_STATUS_LINE = 28f
 
 /**
  * A start screen side's settings [pill] with its quiet [notice] under it (two lines at most). The pill pops in after the circles, the

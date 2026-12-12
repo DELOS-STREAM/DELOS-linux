@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">Spielen über das Internet ist eingeschaltet</string>
     <string name="ps_internet_play_off">Spielen über das Internet ist aus: Dieses Gerät ist von PSN abgemeldet</string>
     <string name="ps_internet_play_not_kept">PSN hat keine Anmeldung geliefert, die gespeichert werden kann. Spielen über das Internet bleibt aus.</string>
+    <string name="ps_internet_indicator_on">Spielen über das Internet an</string>
+    <string name="ps_internet_indicator_off">Spielen über das Internet aus</string>
+    <string name="ps_internet_indicator_note">Optional, einschalten in den PlayStation-Einstellungen</string>
     <string name="ps_settings_section_internet">Spielen über das Internet</string>
     <string name="ps_settings_internet_play_title">Über das Internet spielen</string>
     <string name="ps_settings_internet_play_description">Spiele deine PS5 unterwegs über PSN. Beim Einschalten öffnet sich die Anmeldung von Sony, und die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert. Ausschalten meldet dieses Gerät von PSN ab; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony.</string>

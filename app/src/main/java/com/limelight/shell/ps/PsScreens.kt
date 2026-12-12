@@ -148,11 +148,13 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
     // Kept when this side goes, not while the consoles load (as the PC side)
     val lastFocus = remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.console = it } } }
+    // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
+    val internetPlay = PsRoutes.internet?.takeIf { PsInternetIndicator.shown(consoles) }
     CenterColumn(gap = 48f, com.limelight.shell.screens.StartLift) {
-        Heading(
+        com.limelight.shell.screens.StartHeading(
             if (profileName != null) stringResource(R.string.devices_start_greeting, profileName) else stringResource(R.string.devices_start_welcome),
             stringResource(if (consoles.isEmpty()) R.string.ps_start_pair_note else R.string.ps_start_choose_note),
-            small = true,
+            status = internetPlay?.let { play -> { PsInternetLine(play) } },
         )
         Circles {
             consoles.forEachIndexed { i, c ->

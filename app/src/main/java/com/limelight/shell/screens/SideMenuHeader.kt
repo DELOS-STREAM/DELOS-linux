@@ -28,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +41,7 @@ import com.limelight.shell.data.Playtime
 import com.limelight.shell.data.PlaytimeStore
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
@@ -188,13 +187,13 @@ private fun SidePcDot(state: SidePcState) {
             val r = size.minDimension / 2
             when (state) {
                 SidePcState.ONLINE -> {
-                    glow(OnlineGreen, r, r * 5f / 6f)
+                    dotGlow(OnlineGreen, r, r * 5f / 6f)
                     drawCircle(OnlineGreen, r)
                 }
                 SidePcState.STREAMING -> {
                     // 1 → 0.8 in size, the glow 6 → 1 px
                     val scaled = r * (1f - .2f * b)
-                    glow(colors.accent, scaled, r * (1f - 5f / 6f * b))
+                    dotGlow(colors.accent, scaled, r * (1f - 5f / 6f * b))
                     drawCircle(colors.accent, scaled)
                 }
                 SidePcState.CONNECTING -> drawCircle(colors.accent2.copy(alpha = 1f - .75f * b), r)
@@ -203,13 +202,6 @@ private fun SidePcDot(state: SidePcState) {
             }
         },
     )
-}
-
-/** A soft glow of [color] reaching [spread] beyond a dot of radius [r] (the prototype's box-shadow). */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.glow(color: Color, r: Float, spread: Float) {
-    val outer = r + spread
-    if (outer <= 0f) return
-    drawCircle(Brush.radialGradient(0f to color.copy(alpha = .7f), r / outer to color.copy(alpha = .5f), 1f to Color.Transparent, center = center, radius = outer), outer)
 }
 
 private val EASE_IN_OUT = CubicBezierEasing(.42f, 0f, .58f, 1f)

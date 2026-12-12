@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">Hra přes internet je zapnutá</string>
     <string name="ps_internet_play_off">Hra přes internet je vypnutá: zařízení je odhlášené z PSN</string>
     <string name="ps_internet_play_not_kept">PSN nedala přihlášení, které jde uchovat. Hra přes internet zůstává vypnutá.</string>
+    <string name="ps_internet_indicator_on">Hra přes internet zapnutá</string>
+    <string name="ps_internet_indicator_off">Hra přes internet vypnutá</string>
+    <string name="ps_internet_indicator_note">Volitelné, zapnete ji v Nastavení PlayStation</string>
     <string name="ps_settings_section_internet">Hra přes internet</string>
     <string name="ps_settings_internet_play_title">Hrát přes internet</string>
     <string name="ps_settings_internet_play_description">Hraj na PS5 mimo domov přes PSN. Zapnutí otevře přihlášení Sony a přihlášení se uloží v tomto zařízení, šifrovaně. Vypnutí zařízení odhlásí z PSN; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony.</string>
