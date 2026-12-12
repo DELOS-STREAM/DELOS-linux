@@ -40,9 +40,9 @@ object DiagExport {
 
     /**
      * Writes [report] into the app's cache (older shared files are removed) and offers it through the system's share sheet,
-     * titled [title] (in the user's language); false when nothing can take it.
+     * titled [title] (in the user's language), or on a platform without one saves it to Downloads ([ReportShare.savedTo]).
      */
-    suspend fun share(context: Context, report: DiagnosticReport, title: String): Boolean {
+    suspend fun share(context: Context, report: DiagnosticReport, title: String): ReportShare {
         val file = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, SHARE_DIR).apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
@@ -60,3 +60,9 @@ object DiagExport {
 
     const val SHARE_DIR = "diagnostics"
 }
+
+/**
+ * How a shared report left: [shared] false when nothing could take it. A platform without a share sheet (DELOS for Linux) saves it
+ * instead: [savedTo] is the saved file's path and [openFolder] shows its folder in the file manager.
+ */
+class ReportShare(val shared: Boolean, val savedTo: String? = null, val openFolder: (() -> Unit)? = null)

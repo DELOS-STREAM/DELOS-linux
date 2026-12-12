@@ -1,11 +1,8 @@
 package com.limelight.diag
 
 import com.limelight.shell.platform.Context
-import com.limelight.R
 import com.limelight.shell.platform.Log
 import com.limelight.shell.platform.SteamClient
-import com.limelight.utils.DelosToast
-import com.limelight.utils.ToastKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -40,16 +37,18 @@ internal fun openInBrowser(@Suppress("UNUSED_PARAMETER") context: Context, url: 
     (SteamClient.running() && SteamClient.open(SteamClient.openUrlAddress(url))) || openWithDesktop(url, Desktop.Action.BROWSE) { browse(URI(url)) }
 
 /**
- * Linux has no share sheet: the shared file ([file], in the app's cache) opens in the desktop's app for text files, from
- * where the user sends or copies it. Under Steam there is no such app to see (Game Mode), so the file is saved to Downloads and a
- * toast names it. [title] is the Android chooser's title and has no place here. False when neither worked.
+ * Linux has no share sheet (owner, 2026-12-12, DELOS-STREAM/DELOS-linux#10): the shared file ([file], in the app's cache) is saved
+ * to Downloads; the caller's toast names its path and opens the folder in the file manager ([openFolder]). [title] is the Android
+ * chooser's title and has no place here. Not shared when saving failed.
  */
-internal fun shareReportFile(context: Context, file: File, @Suppress("UNUSED_PARAMETER") title: String): Boolean {
-    if (!SteamClient.running()) return openWithDesktop(file.path, Desktop.Action.OPEN) { open(file) }
-    val saved = copyToDownloads(file, downloadsDir()) ?: return false
-    DelosToast.show(context, context.getString(R.string.debug_share_saved_toast, saved.name), DelosToast.LONG, ToastKind.SUCCESS)
-    return true
+internal fun shareReportFile(@Suppress("UNUSED_PARAMETER") context: Context, file: File, @Suppress("UNUSED_PARAMETER") title: String): ReportShare {
+    val saved = copyToDownloads(file, downloadsDir()) ?: return ReportShare(false)
+    val folder = saved.absoluteFile.parentFile
+    return ReportShare(true, saved.path) { openFolder(folder) }
 }
+
+/** The file manager showing [folder], through AWT's Desktop or `xdg-open`; false when neither could start. */
+internal fun openFolder(folder: File): Boolean = openWithDesktop(folder.path, Desktop.Action.OPEN) { open(folder) }
 
 /** [file] copied into [dir] under its own name (made when missing); null when that failed. */
 internal fun copyToDownloads(file: File, dir: File): File? = runCatching {

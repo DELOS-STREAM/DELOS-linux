@@ -53,6 +53,12 @@ internal interface StreamMenuHost {
     /** Whether the device has a touchscreen: the on-screen controls, touch sensitivity and zoom rows need one. */
     val touchscreen: Boolean get() = true
 
+    /** Whether the stream has on-screen controls to show (a touchscreen's, unless the platform has none). */
+    val onscreenControlsAvailable: Boolean get() = touchscreen
+
+    /** Whether the picture can be zoomed and panned by touch (a touchscreen's, unless the platform's presenter cannot). */
+    val zoomAvailable: Boolean get() = touchscreen
+
     /** Whether the stream window can set the screen's brightness: a TV's panel ignores a window's brightness. */
     val screenBrightnessAvailable: Boolean get() = true
 

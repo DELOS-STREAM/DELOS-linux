@@ -24,6 +24,8 @@ class StreamMenuCategoriesTest {
         sensitivity: Boolean = console,
         smoothing: Boolean = true,
         touch: Boolean = true,
+        onscreenControls: Boolean = touch,
+        zoom: Boolean = touch,
         brightness: Boolean = true,
         ambient: Boolean = true,
     ): StreamMenuHost = Proxy.newProxyInstance(
@@ -38,6 +40,8 @@ class StreamMenuCategoriesTest {
             "getGyroAimAvailable" -> sensitivity
             "getGyroSmoothingAvailable" -> smoothing
             "getTouchscreen" -> touch
+            "getOnscreenControlsAvailable" -> onscreenControls
+            "getZoomAvailable" -> zoom
             "getScreenBrightnessAvailable" -> brightness
             "getAmbientAvailable" -> ambient
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
@@ -93,6 +97,16 @@ class StreamMenuCategoriesTest {
         assertEquals(listOf(MoreSection.VISUALS, MoreSection.CONTROLLER, MoreSection.INPUT, MoreSection.PC), pcRows.map { it.section })
         val consoleRows = moreMenuSections(host(true, touch = false, brightness = false))
         assertEquals(console.mapNotNull { g -> g.copy(rows = g.rows - touchRows).takeIf { it.rows.isNotEmpty() } }, consoleRows)
+    }
+
+    @Test fun aTouchscreenWithoutOnscreenControlsOrZoomKeepsTouchSensitivity() {
+        // DELOS for Linux: a touch screen, no on-screen controls, and no zoom while its presenter cannot zoom (an HDR stream)
+        val rows = moreMenuSections(host(false, onscreenControls = false, zoom = false)).flatMap { it.rows }
+        assertTrue(MenuKey.TOUCH_SENSITIVITY in rows)
+        assertFalse(MenuKey.ONSCREEN_CONTROLS in rows)
+        assertFalse(MoreRow.OSC_OPACITY in rows)
+        assertFalse(MenuKey.ZOOM in rows)
+        assertTrue(MenuKey.ZOOM in moreMenuSections(host(false, onscreenControls = false)).flatMap { it.rows })
     }
 
     @Test fun consoleAvailabilityHidesMicrophoneAimingAndSensorsWithoutRemovingOtherRows() {

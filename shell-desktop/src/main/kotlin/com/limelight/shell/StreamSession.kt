@@ -146,6 +146,16 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Changes only the console picture's local geometry and keeps it in the PlayStation settings (setPlayStationVideoScaleMode). */
     open fun setPlayStationVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {}
 
+    // The stream menu's display and touch rows
+
+    /** The screen's brightness while the stream runs (the stream menu's slider); null where the platform cannot set it. */
+    open val screenBrightness: StreamBrightness? get() = null
+
+    /** Whether the picture can be zoomed and panned by touch now (StreamPointerHandler's pan and zoom mode). */
+    open val zoomAvailable: Boolean get() = false
+    open val zoomOn: Boolean get() = false
+    open fun toggleZoom() {}
+
     // What the host draws
 
     private class Overlay(val z: Int, val content: @Composable () -> Unit)

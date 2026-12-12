@@ -47,9 +47,9 @@ internal fun openInBrowser(context: Context, url: String): Boolean =
  * The Android share sheet for [file] (in the app's cache), titled [title]; the receiving app gets read access to that one
  * file only, through the FileProvider. False when no app takes it.
  */
-internal fun shareReportFile(context: Context, file: File, title: String): Boolean {
+internal fun shareReportFile(context: Context, file: File, title: String): ReportShare {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    return runCatching { context.startActivity(shareIntent(uri, title)) }.isSuccess
+    return ReportShare(runCatching { context.startActivity(shareIntent(uri, title)) }.isSuccess)
 }
 
 /** The subject and the clip label stay English: the receiver is a developer. */

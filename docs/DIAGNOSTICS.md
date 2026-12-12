@@ -96,6 +96,8 @@ Settings → About → Debug info → **Diagnostics** (the first section after t
   Downloads and opens the draft for the user to attach it. The row help of **Report a problem** states what happens (the text of the card below).
 - **Share diagnostic log**: writes that text to `cache/diagnostics/delos-diagnostic-<time>.txt` (older shared files are removed first), and opens
   the Android share sheet through the app's `FileProvider` (`provider_file_paths.xml`, `cache-path diagnostics`), with read access for that one file.
+  DELOS for Linux has no share sheet: it saves the file to the Downloads folder (`xdg-user-dir DOWNLOAD`, else `~/Downloads`) and a toast
+  names the path, with **Open folder** (the file manager through `xdg-open`).
 - **Copy diagnostic summary**: the device block and the last 100 lines, scrubbed, to the clipboard (a toast confirms it).
 - **Clear diagnostic logs**: deletes both log files and the shared copy.
 - **Trigger test crash**: only in debug builds (`BuildConfig.DEBUG`, the row is never added otherwise).

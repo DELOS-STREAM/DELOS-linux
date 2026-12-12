@@ -3,4 +3,4 @@
      (SettingsHelp, StreamMenuHelp, the console's PsSettingsLogic.details) and the UI sounds with their takes (Feedback).
      Also the strings only DELOS for Linux reads (shell-desktop: ReportFiles, AppVersion, Updates, PsPlatform), which the app never uses. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/help_*,@string/stream_help_*,@string/ps_help_*,@raw/ui_*,@string/debug_share_saved_toast,@string/settings_native_version_linux,@string/update_linux_preview_label,@string/ps_sign_in_note_desktop" />
+    tools:keep="@string/help_*,@string/stream_help_*,@string/ps_help_*,@raw/ui_*,@string/settings_native_version_linux,@string/update_linux_preview_label,@string/ps_sign_in_note_desktop" />

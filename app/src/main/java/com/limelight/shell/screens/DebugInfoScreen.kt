@@ -76,6 +76,7 @@ import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
 import com.limelight.shell.companion.hidesDescription
 import com.limelight.shell.Screen
+import com.limelight.shell.ToastAction
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
@@ -215,8 +216,13 @@ fun DebugInfoScreen() {
     fun shareLog() {
         scope.launch {
             val ready = reportTask.await()
-            if (!DiagExport.share(context, ready, res.getString(R.string.debug_share_label))) {
-                shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR)
+            val shared = DiagExport.share(context, ready, res.getString(R.string.debug_share_label))
+            val savedTo = shared.savedTo
+            when {
+                !shared.shared -> shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR)
+                // No share sheet (DELOS for Linux): the log is in Downloads; the toast names it and opens its folder
+                savedTo != null -> shell.showToast(res.getString(R.string.debug_share_saved_toast, savedTo), Symbols.CHECK_CIRCLE,
+                    action = shared.openFolder?.let { ToastAction(res.getString(R.string.debug_open_folder), it) })
             }
         }
     }

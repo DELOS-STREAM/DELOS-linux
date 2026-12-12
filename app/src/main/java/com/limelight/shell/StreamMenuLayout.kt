@@ -174,14 +174,14 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
             add(MenuKey.TASK_MANAGER)
         }
         // A device without a touchscreen (a TV) has no use for the on-screen controls, touch sensitivity or the touch-driven zoom
-        if (host.touchscreen) {
+        if (host.touchscreen) add(MenuKey.TOUCH_SENSITIVITY)
+        if (host.onscreenControlsAvailable) {
             add(MenuKey.ONSCREEN_CONTROLS)
             add(MoreRow.OSC_OPACITY)
-            add(MenuKey.TOUCH_SENSITIVITY)
         }
         add(MoreRow.RUMBLE)
         add(MoreRow.RUMBLE_INTENSITY)
-        if (host.touchscreen) add(MenuKey.ZOOM)
+        if (host.zoomAvailable) add(MenuKey.ZOOM)
         if (host.playStation) {
             add(MoreRow.CREATE)
             add(MoreRow.VIDEO_SCALE_MODE)

@@ -51,8 +51,8 @@ import java.io.FileNotFoundException
  * [StreamMenuRoot] over the stream, as an overlay of its [StreamSession], with the same shortcut, key and pad handling and the same
  * answers to the menu's rows where the desktop stream has them. While it is open the stream behind it is blurred
  * ([StreamSession.videoBlur]) and the host gives every key and pad motion to [onExternalKey] / [onExternalMotion] (the menu then owns
- * them, as its focused window does on Android). What only an Android device has (the upscaler, frame generation, the on-screen
- * controls, touch sensitivity and zoom, the screen's brightness) is not offered: the menu hides those rows itself. A PlayStation
+ * them, as its focused window does on Android). The on-screen controls are not offered (Android views); touch sensitivity, zoom and
+ * the screen's brightness are where the platform has them ([StreamSession.screenBrightness], [StreamSession.zoomAvailable]). A PlayStation
  * stream ([StreamSession.playStation]) gets the console's rows as on Android: Create, the microphone, gyro aiming, rest mode on Quit.
  */
 class StreamMenu(private val game: StreamSession) {
@@ -290,13 +290,16 @@ class StreamMenu(private val game: StreamSession) {
         override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { game.playStation?.setGyroAimSensitivity(horizontal, percent) }
 
         /**
-         * The on-screen controls, touch sensitivity and zoom rows are not offered: the desktop stream has none of them (Android's
-         * VirtualController and pan-and-zoom are Android views). The touchscreen mode is ([allowChangeMouseMode]).
+         * Touch sensitivity and zoom where the computer has a touch screen (zoom only while the platform's presenter can zoom the
+         * picture); the on-screen controls are not offered: Android's VirtualController is a tree of Android views. The touchscreen
+         * mode is ([allowChangeMouseMode]).
          */
-        override val touchscreen = false
+        override val touchscreen get() = com.limelight.shell.ui.hasTouchscreen(game)
+        override val onscreenControlsAvailable get() = false
+        override val zoomAvailable get() = touchscreen && game.zoomAvailable
 
-        /** A desktop window cannot set the screen's brightness (as a TV's panel ignores a window's). */
-        override val screenBrightnessAvailable = false
+        /** The screen's brightness where the platform can set it (a built-in panel's backlight). */
+        override val screenBrightnessAvailable get() = game.screenBrightness != null
         override fun dismiss() { if (menu) hide() }
 
         override val backdropBlurs get() = menu
@@ -326,8 +329,8 @@ class StreamMenu(private val game: StreamSession) {
             }
         }
 
-        override val brightnessPercent get() = 100
-        override fun setBrightness(percent: Int) = Unit
+        override val brightnessPercent get() = game.screenBrightness?.percent ?: 100
+        override fun setBrightness(percent: Int) { game.screenBrightness?.set(percent) }
 
         override val bitrateKbps get() = prefs.bitrate
         override val bitrateBusy get() = this@StreamMenu.bitrateBusy
@@ -369,9 +372,9 @@ class StreamMenu(private val game: StreamSession) {
         // Ctrl+Shift+Escape (KeyboardTranslator's VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)
         override fun sendTaskManager() { game.sendKeys(shortArrayOf(VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)) }
 
-        // Touch rows: hidden ([touchscreen] is false)
-        override val zoomOn get() = false
-        override fun toggleZoom() = Unit
+        // Touch rows: zoom and touch sensitivity as on Android (StreamMenu.android.kt:553); the on-screen controls are hidden
+        override val zoomOn get() = game.zoomOn
+        override fun toggleZoom() { game.toggleZoom() }
         override val onscreenControlsOn get() = false
         override fun toggleOnscreenControls() = Unit
         override val oscOpacity get() = 0
@@ -379,8 +382,11 @@ class StreamMenu(private val game: StreamSession) {
         // The Keyboard tile: the Delos keyboard over the stream, driven by the pad, a finger or the mouse
         override val fullKeyboardOn get() = game.isFullKeyboardShown
         override fun toggleFullKeyboard() { game.toggleFullKeyboard() }
-        override val touchSensitivityOn get() = false
-        override fun toggleTouchSensitivity() = Unit
+        override val touchSensitivityOn get() = prefs.enableTouchSensitivity
+        override fun toggleTouchSensitivity() {
+            prefs.enableTouchSensitivity = !prefs.enableTouchSensitivity
+            keepSetting(mapOf("checkbox_enable_touch_sensitivity" to prefs.enableTouchSensitivity))
+        }
 
         // The laboratory's preset logic, live, as on Android: a console keeps it in the PlayStation settings, a PC as this game's own
         // value (the profile without a game); the stream reads prefConfig at every rumble event, so the next event uses the new preset

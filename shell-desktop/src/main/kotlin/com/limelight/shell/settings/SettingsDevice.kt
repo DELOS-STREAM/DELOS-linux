@@ -80,9 +80,9 @@ internal val platformSdk: Int get() = 0
 
 /**
  * Rows whose feature DELOS for Linux has not ported though the computer has what they need (a touch screen), hidden through
- * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse), drag and drop on it, the touch
- * sensitivity of direct touches, the touch-driven zoom and the on-screen controls (Android's VirtualController is a tree of Android
- * views, which the desktop window cannot host). The touchscreen modes, the trackpad mode's sensitivity and the multi-finger
+ * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse), drag and drop on it and the
+ * on-screen controls (Android's VirtualController is a tree of Android views, which the desktop window cannot host). The touchscreen
+ * modes, the trackpad mode's sensitivity, the touch sensitivity of direct touches, the touch-driven zoom and the multi-finger
  * gestures are ported, so their rows stay.
  */
 private val platformUnportedRows: Set<String> = setOf(
@@ -91,12 +91,6 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_trackpad_swap_axis",
     "checkbox_trackpad_drag_drop_vibration",
     "seekbar_trackpad_drag_drop_threshold",
-    "checkbox_enable_touch_sensitivity",
-    "checkbox_enable_global_touch_sensitivity",
-    "checkbox_enable_touch_sensitivity_rotation_auto",
-    "seekbar_touch_sensitivity_opacity_x",
-    "seekbar_touch_sensitivity_opacity_y",
-    "checkbox_remember_zoom_pan",
     OscOpacity.KEY,
 
     // The native stream owns presentation, decoding and audio buffering; it does not apply these Android controls.
