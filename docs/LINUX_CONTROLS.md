@@ -80,6 +80,9 @@ Limits on DELOS for Linux:
   brightness must not end the stream), ends a console stream and keeps its session for 5 minutes. Coming back (the window shown, the
   focus back from Steam) opens it again at once; on another network, or with no packet within 2 s, a new session starts. A PC stream
   goes on in the background as before.
+- Internet play (PlayStation settings, Network, Play over the internet) works as on Android (docs/PS_REMOTE_PLAY.md). Its sign-in
+  is pairing's: Sony's page opens in the browser and the redirect address is taken from the clipboard (Sony's code lasts a few
+  minutes). The PSN tokens are sealed with AES-GCM under a key file readable by the user only (`psn_tokens.key`, SECURITY.md).
 - PSN sign-in reads the clipboard; under Steam's Game Mode copying from Steam's browser is untested.
 
 ## Touch screen

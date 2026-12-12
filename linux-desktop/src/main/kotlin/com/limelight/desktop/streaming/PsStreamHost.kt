@@ -34,6 +34,8 @@ internal object PsStreams {
         PsDesktopStreams.prefetch = { consoleId -> PsConnection.prefetch(app, consoleId) }
         // The metered bitrate of a console stream follows NetworkManager, as the PC stream's does (NativeStream.meteredNetwork)
         PsRoutes.metered = { LinuxMeteredNetwork.read().metered }
+        // Internet play as on Android (registerInternetPlay): opt-in, on while a PSN sign-in for it is kept (PsnFileSeal)
+        PsRoutes.internet = com.limelight.ps.remote.PsRemotePlay
         PsDesktopStreams.launch = { consoleId, name, resumed -> app.startActivity(intent(app, consoleId, name, resumed)) }
     }
 
