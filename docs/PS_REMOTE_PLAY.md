@@ -59,11 +59,11 @@ carry no controller index; multiple-controller support is outside this specifica
    The last tab, Appearance, holds only Ambient mode (the same four rows as Settings → Appearance, with their preview); the
    console keeps its own values, which its stream's More → Visuals reads and changes.
 10. Bitrate: automatic by default (the console adapts to the reported loss, up to `PsPrefs.autoCeilingKbps`). A fixed
-    bitrate is 2–50 Mbit/s, or 2–200 Mbit/s with `ps_unlock_bitrate`; turning the unlock off brings a higher value back to
+    bitrate is 2–50 Mbit/s, or 2–100 Mbit/s with `ps_unlock_bitrate`; turning the unlock off brings a higher value back to
     50. The slider's track is colored by resolution: green up to `PsPrefs.idealBitrateKbps` (30 Mbit/s at 1080p), orange up
-    to `autoCeilingKbps` (50 Mbit/s at 1080p), red above, with a milestone at each boundary. The figures rest on early
-    reports of 30–50 Mbit/s from a PS5 at 1080p; newer reports see the console follow a request up to about 100 Mbit/s
-    (protocol spec 7.2, #190), not yet measured with DELOS.
+    to `autoCeilingKbps` (50 Mbit/s at 1080p), red above, with a milestone at each boundary. A PS5 sends no more than about
+    100 Mbit/s and its encoder picks the rate below the requested ceiling (measured: 65 requested gives about 58, 100 gives
+    about 83, nothing gained above 100; #190), so a truly fixed rate is not possible and the unlock stops at 100.
     The bitrate is a ceiling, not a constant rate: the console's encoder is variable-bitrate and sends what the picture
     needs below it, and no part of the protocol asks for a constant rate. A switch that made every congestion report
     claim no loss with a fixed bitrate (Keep bitrate high) was tried and removed pending a PS5 measurement (#190).
@@ -215,7 +215,7 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_touchscreen_touchpad` | Boolean | `true` | Screen touches become DualSense touchpad touches, without a click |
 | `ps_dualsense_usb` | Boolean | `true` | Delos drives a USB DualSense, including voice-coil haptics, triggers and light bar |
 | `ps_sound_on_device` | Boolean | `true` | Keeps stream audio on the device instead of the USB DualSense; hidden without USB host (DELOS for Linux) |
-| `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (200,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
+| `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (100,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
 | `ps_metered_auto_bitrate` | Boolean | `true` | `PsPrefs.autoBitrate(prefs, metered)`: on a metered network the session is automatic (ceiling at most `ps_metered_bitrate`) when on, fixed (at most `ps_metered_bitrate`) when off; `ps_auto_bitrate` decides only on other networks. On by default: adapting below the cap never uses more data than holding it |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |

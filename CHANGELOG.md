@@ -25,6 +25,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
 
 ### Changed
+- **PlayStation bitrate unlock up to 100 Mbit/s:** Unlock bitrate now goes up to 100 Mbit/s instead of 200, because a PS5 does not send more than about that. Its description now says so.
 - **Android source sync:** Carry current edge-adaptive Pearl sources/assets from [@Meitoncz](https://github.com/Meitoncz) / Claude, [3f6a6b03d](https://github.com/DELOS-STREAM/DELOS-android/commit/3f6a6b03d), without enabling a Linux output backend or selecting Michal's future model/runtime.
 - **Local Linux frame timing:** Keep delayed/reordered decoded pictures paired with their own timing and retain route changes in diagnostics. The physical performance discrepancy remains open.
 - **Local Linux settings parity:** Apply top-center picture/input/HDR placement and metered bitrate. Carry clipboard privacy from [@waspsoton](https://github.com/waspsoton) / ChatGPT, [PR #15](https://github.com/DELOS-STREAM/DELOS-linux/pull/15), with Codex's local 458c5a4a6 redaction follow-up.

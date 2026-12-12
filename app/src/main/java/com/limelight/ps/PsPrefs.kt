@@ -92,13 +92,13 @@ object PsPrefs {
     const val UNLOCK_BITRATE = "ps_unlock_bitrate"
 
     /**
-     * The range of a fixed bitrate. Remote Play takes the bitrate as a ceiling. The locked maximum rests on early reports of 30–50
-     * Mbit/s from a PS5 at 1080p60; newer ones see the console's target follow a request up to about 100 Mbit/s (protocol spec 7.2,
-     * #190, not yet measured here), so more than 50 is offered only unlocked.
+     * The range of a fixed bitrate. Remote Play takes the bitrate as a ceiling. A PS5 sends no more than
+     * about 100 Mbit/s (measured: a request of 65 gives about 58, 100 gives about 83, nothing gained above 100; #190), so the
+     * unlocked maximum is 100; the locked one keeps 50, which every Wi-Fi link is sure to carry.
      */
     const val MIN_BITRATE_KBPS = 2_000
     const val MAX_BITRATE_KBPS = 50_000
-    const val UNLOCKED_MAX_BITRATE_KBPS = 200_000
+    const val UNLOCKED_MAX_BITRATE_KBPS = 100_000
 
     fun autoBitrate(prefs: SharedPreferences): Boolean = prefs.getBoolean(AUTO_BITRATE, true)
 

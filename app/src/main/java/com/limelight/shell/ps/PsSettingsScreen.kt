@@ -491,7 +491,7 @@ internal object PsSettingsLogic {
     fun bitrate(current: Any?, unlocked: Boolean) =
         ((current as? Number)?.toInt() ?: PsPrefs.MIN_BITRATE_KBPS).coerceIn(PsPrefs.MIN_BITRATE_KBPS, maxBitrate(unlocked))
     fun relockedBitrate(current: Int, unlocked: Boolean) =
-        if (!unlocked && current > PsPrefs.MAX_BITRATE_KBPS) PsPrefs.MAX_BITRATE_KBPS else current
+        if (current > maxBitrate(unlocked)) maxBitrate(unlocked) else current
     fun meteredBitrate(current: Any?) = ((current as? Number)?.toInt() ?: PsPrefs.METERED_BITRATE_DEFAULT_KBPS)
         .coerceIn(PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS)
     fun gyro(current: Any?, default: Int) = ((current as? Int) ?: default).coerceIn(PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX)
