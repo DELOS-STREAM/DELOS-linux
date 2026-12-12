@@ -57,8 +57,9 @@ pad (no trackpads) and the trackpads arrive as Steam's mouse in the window: capt
 mouse" as positions.
 
 Without a stream in Game Mode the trackpads drive DELOS's own pointer, wheel and clicks the same way. DELOS also hears the left
-trackpad's finger come and go and its spin stop (`PadEvent.WheelFinger`, the shared `WheelFinger`), so a swipe over a Game info
-carousel ends at the lift and moves it exactly one item; the spin after it moves nothing there, while lists keep scrolling with it.
+trackpad's finger come and go and its spin stop (`PadEvent.WheelFinger`, the shared `WheelFinger`), so a swipe in the full-screen
+media viewer ends at the lift and moves exactly one screenshot or video; the spin after it moves nothing there, while rows and
+lists keep scrolling with it.
 
 ## PlayStation stream
 
