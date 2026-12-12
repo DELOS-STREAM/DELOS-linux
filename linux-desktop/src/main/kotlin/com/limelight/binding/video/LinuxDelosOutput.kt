@@ -44,8 +44,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     @Volatile private var ranOnce = false
 
     /** DELOS Tide's multiplier: frames shown per game frame (1 = off; prefs' list_frame_generation). */
-    // Off until DELOS Tide's own-motion path is shared with Android (owner, 2026-12-12): the stream starts without it
-    @Volatile var frameGenMultiplier: Int = 1
+    @Volatile var frameGenMultiplier: Int = prefs.frameGenMultiplier.coerceIn(1, 4)
         private set
     // Frame generation stopped for this stream after an error (DelosOutput.stopFrameGeneration); the pictures keep coming
     @Volatile private var frameGenFailure: String? = null

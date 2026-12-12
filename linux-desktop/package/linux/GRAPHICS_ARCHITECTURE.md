@@ -61,11 +61,6 @@ unavailable until it is switched again (Android's direct-output fallback).
 **HDR streams:** not yet. The HDR stream window presents through libplacebo/Vulkan; Pearl would have to run as Vulkan passes before
 libplacebo's mapping. The menu reports the upscaler unavailable there (DELOS-STREAM/DELOS-linux#29).
 
-**DELOS Tide:** not enabled. No desktop GL offers Android's driver motion estimation (`GL_QCOM_motion_estimation`); the port uses
-DELOS for Apple's own Lucas-Kanade flow in GLSL (`LinuxTideMotion.kt`, `LinuxTide.kt`, `LinuxTideCamera.kt`, with Android's shared
-`TideShaders`, `TideDecisions`, `TideCameraFit`). Owner decision 2026-12-12: this own-motion path becomes shared code in DELOS-android
-(also for non-Adreno Android GPUs) before Linux turns it on; until then `DesktopDecoders.frameGeneration` stays false.
-
 ### Checks and cost
 
 `LinuxPearlGlTest` runs the app's passes in an offscreen GL of the window's kind against `PearlFilter` (synthetic 256×144 picture,
@@ -87,6 +82,47 @@ GPU time on the Steam Deck LCD (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6 compat
 The stage's own per-pass split at 720p → 800p: deblock 0.49, net 0.55, mix and smooth 0.46, detail 0.49, upscale 1.08 ms. A 1080p
 stream on the Deck costs most because Pearl works at the stream's size; at 60 fps (16.7 ms) every case fits, at 90 Hz the 1080p ones
 take about a third of the frame.
+
+## DELOS Tide (SDR)
+
+Frame generation after the DELOS output, Android's `Tide.java` ported 1:1 (docs/FRAME_GENERATION.md is its specification; owner,
+2026-12-12). No desktop GL offers the Adreno driver's motion estimation (`GL_QCOM_motion_estimation`), so Linux always uses the
+own motion that Android runs on every GPU without it: DELOS for Apple's pyramidal Lucas-Kanade flow, shared with Android.
+
+| Part | Where |
+|---|---|
+| The pair, repeat test, plan and passes (Android's `Tide.java`, `TideCamera.java`) | `binding/video/LinuxTide.kt`, `LinuxTideCamera.kt`, with the shared `TideShaders`, `TideDecisions`, `TideCameraFit` |
+| The own motion (Android's `TideMotion.java`) | `binding/video/LinuxTideMotion.kt`; its GLSL (`TideShaders.MOTION_*`), constants and CPU reference (`TideFlow`) are shared |
+| The schedule | `LinuxDelosOutput.frame`: a new picture shows its first interpolated frame, each later draw the step whose refresh it lands in, counted from the refresh the picture showed on; `nextDrawNanos` plans the next draw just after the refresh before the step's own |
+| In the window's draw | `DelosOutputPass` gives each draw its refresh (the window's present estimate, `LinuxPresentTimes.estimate`, while it swaps without vsync) and the display's period; `WindowFramePacer` redraws at the planned time and lets a draw with a due step start without waiting for a decoded frame (`PacedDraws.beforeDraw`) |
+| Controls and statistics | `NativeStream`: the stream menu's Frame generation (`isFrameGenAvailable`, `setFrameGenMultiplier`) and the game / shown frame rates (`takeFrameGenRates`); `DesktopDecoders.frameGeneration` shows the Settings row where the DELOS output runs |
+
+Differences from Android, each a technical limit or not ported: the HDR stream window does not run it (as Pearl,
+DELOS-STREAM/DELOS-linux#29); no driver extrapolation and no orientation pass (the own flow's vectors have a known orientation);
+the log-only vector statistics are not ported; the repeat test reads the full pictures (Android's `classify` before the upscaler and
+Tide at the display size after a supersampling Pearl are not ported: Tide runs on Pearl's output at its internal size).
+
+### Tide checks and cost
+
+`LinuxTideGlTest` (offscreen GL of the window's kind): the own motion's passes against `TideFlow.Reference` on a 240×136 luma
+moved by 2.5/−1.25, 13/6 and −20/9 px (Steam Deck: inner cells 0.007–0.058 luma px apart on average, 0–7 of 264 over 0.25 px),
+and a 30 fps pan on a 120 Hz plan through `LinuxDelosOutput.render`: each picture's refresh shows the frame halfway to the
+picture before, 0.28 of 255 off the true one (holding the picture: 12.9–13.1), and the next draw is planned just after the
+following refresh for the picture itself.
+
+GPU time on the Steam Deck LCD (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6), `LinuxTideGpuTimeTest` (`DELOS_TIDE_BENCH=1`, a 30 fps
+synthetic pan with 4× on a 120 Hz plan, median of 60 pairs, 2026-12-12):
+
+| Picture (luma) | Own motion alone | First frame of a pair | Each further step |
+|---|---|---|---|
+| 1280×800 (640×400), slow pan / fast turn | 0.26 / 0.30 ms | 3.36 / 3.49 ms | 1.59 / 1.63 ms |
+| 1920×1080 (960×536), slow pan / fast turn | 0.38 / 0.43 ms | 6.37 / 6.57 ms | 3.16 / 3.24 ms |
+
+The first frame of a pair includes the repeat test, both lumas, the motion, median, best of nine, still mask, dense field and the
+frame. With Pearl in front (3.2 ms for 720p → 800p, 4.8 ms for 1080p → 800p) a game frame fits 60 Hz easily; at 90 Hz a 1080p
+picture's first frame and Pearl take about 11 ms of the 11.1 ms refresh. The fast camera search did not start on the synthetic fast
+turn (48 luma px per frame, beyond the flow's ±24 px reach: the flow's vectors stay under the search's trigger). Not verified: a live
+stream with Tide on the Deck or a desktop.
 
 ## HDR streams: the HDR stream window (DELOS-linux#7)
 

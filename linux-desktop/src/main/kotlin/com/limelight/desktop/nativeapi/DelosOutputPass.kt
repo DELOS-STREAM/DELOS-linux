@@ -21,9 +21,10 @@ import kotlin.math.roundToInt
  * The DELOS output ([LinuxDelosOutput]: DELOS Pearl, Sharpen only) inside the DELOS window's Skia draw. The stage's GL passes run
  * at once in the window's context, before Skia flushes the frame's own drawing, so Skia then draws their result into the picture's
  * place like any image, with a bilinear resample (Android's `supersample_present.frag`). A GPU slot goes in as it is; the 4:2:0
- * planes are first turned into colour by Skia, into a texture of the pass's own. Drawing thread only.
+ * planes are first turned into colour by Skia, into a texture of the pass's own. DELOS Tide's schedule gets each draw's refresh: the
+ * window's estimate of the refresh a draw is shown at ([presents], [WindowFramePacer]) and the display's period. Drawing thread only.
  */
-internal class DelosOutputPass(val stage: LinuxDelosOutput) {
+internal class DelosOutputPass(val stage: LinuxDelosOutput, private val presents: com.limelight.binding.video.LinuxPresentTimes) {
     // The stage's output adopted by a Skia image (which deletes it when closed)
     private var image: Image? = null
     private var imageTexture = 0
@@ -50,9 +51,13 @@ internal class DelosOutputPass(val stage: LinuxDelosOutput) {
             glContext = current
         }
         releasePending(current)
+        val now = System.nanoTime()
+        // The refresh this draw shows on: the window's estimate when it swaps without vsync, else the draw's own time
+        val present = presents.estimate?.applyAsLong(now) ?: now
+        val refreshHz = presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
         val output = try {
             stage.render(texture, frame.width, frame.height, false, destination.width.roundToInt(), destination.height.roundToInt(),
-                frame.presentationId, current)
+                frame.presentationId, current, frame.presentationTimeUs * 1000L, present, (1e9 / refreshHz).toLong())
         } finally {
             // The passes used the context's GL directly: Skia must not trust its cached GL state
             context.resetGLAll()
