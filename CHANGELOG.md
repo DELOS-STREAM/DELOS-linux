@@ -11,6 +11,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **PlayStation streams wait in the background on Linux:** Minimise Delos, or stay in Steam's menu for more than 10 seconds in Game Mode, and your PS5 session is kept for five minutes; come back and the game is there again at once. After a network change Delos simply starts a new session.
 - **DELOS Pearl and Sharpen only on Linux:** The upscaler now works in Linux streams too, SDR and HDR, the same as on Android: Pearl, Sharpen only, Sharpness and supersampling, in Settings and in the stream menu. In HDR the picture keeps its full HDR brightness and colour.
 - **DELOS Tide on Linux:** Frame generation now works in Linux streams too, SDR and HDR, the same as on Android: it adds frames between two real pictures of the game, so a 30 fps game moves more smoothly on a 60 or 90 Hz screen. Turn it on in Settings or the stream menu.
 - **HDR only on HDR screens on Linux:** Delos offers HDR on Linux only when your screen can show it (Steam Deck Game Mode with HDR on, an HDR monitor, or the Steam Deck OLED's own screen on the desktop), so an SDR monitor no longer gets an HDR stream it cannot show.

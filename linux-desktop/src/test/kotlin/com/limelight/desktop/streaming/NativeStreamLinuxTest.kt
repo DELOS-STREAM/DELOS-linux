@@ -169,6 +169,30 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** DELOS going to the background parks a console stream (its session kept, the stream ended once); a PC stream goes on (#121). */
+    @Test fun goingToTheBackgroundEndsAConsoleStreamButNotAPcStream() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-park").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val pcEnded = AtomicInteger()
+            val pc = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) { pcEnded.incrementAndGet() }
+            val consoleEnded = AtomicInteger()
+            val console = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE, "console")) { consoleEnded.incrementAndGet() }
+            EventQueue.invokeAndWait { pc.park(); console.park(); console.park() }
+            repeat(3) { EventQueue.invokeAndWait {} }
+            assertFalse(pc.isFinishing)
+            assertEquals(0, pcEnded.get())
+            assertTrue(console.isFinishing)
+            assertEquals(1, consoleEnded.get())
+            EventQueue.invokeAndWait { pc.finish() }
+            StreamStops.awaitIdle { true }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /** Closing DELOS during a stream ends it as Android's onStop does, once, and the exit waits for the stop (DELOS-STREAM/DELOS-linux#8, M1). */
     @Test fun closingDelosEndsTheRunningStream() {
         linux()

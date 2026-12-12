@@ -59,6 +59,12 @@ class LinuxStreams(private val app: Context) {
         active = stream
     }
 
+    /**
+     * DELOS went to the background while the player still streams (the window minimised, Steam's menus over it in Game Mode): a
+     * console stream keeps its session and ends ([NativeStream.park]); a PC stream goes on. UI thread.
+     */
+    fun background() { active?.park() }
+
     companion object {
         /** How long DELOS's exit waits for a running stream's stop (LiStopConnection takes a few hundred milliseconds). */
         const val EXIT_STOP_MS = 3_000L

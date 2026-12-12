@@ -75,7 +75,11 @@ Limits on DELOS for Linux:
 - Senkusha cannot set "don't fragment" on a Java 17 runtime (the option needs Java 19), so the stream keeps the default packet
   size instead of the measured one.
 - The stream menu's picture scale applies live in the DELOS window, not in the HDR stream window (it keeps the mode it opened with).
-- No session park: a Linux stream does not stop when its window loses the focus, so there is nothing to keep in the background.
+- Session park (#121, Android's PsSessionPark): minimising the window, or Steam's menus over DELOS in Game Mode for longer than
+  10 s (LinuxInput.STEAM_PARK_MS: gamescope's focus cannot tell the Quick Access menu from the full Steam menu, and a short look at
+  brightness must not end the stream), ends a console stream and keeps its session for 5 minutes. Coming back (the window shown, the
+  focus back from Steam) opens it again at once; on another network, or with no packet within 2 s, a new session starts. A PC stream
+  goes on in the background as before.
 - PSN sign-in reads the clipboard; under Steam's Game Mode copying from Steam's browser is untested.
 
 ## Touch screen

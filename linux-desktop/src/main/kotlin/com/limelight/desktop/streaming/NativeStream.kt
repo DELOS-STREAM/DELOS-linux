@@ -215,6 +215,8 @@ internal class NativeStream(
             return
         }
         psConsoleId?.let { connectPlayStation(it); return }
+        // A console session parked in the background would compete with this stream for the network (DelosStreamActivity)
+        PsConnection.closeParkedSession()
         try {
             val target = StreamTarget.from(intent)
             goOn("the HDR check")
@@ -782,6 +784,18 @@ internal class NativeStream(
             input.focusChanged(focused)
             clipboardSync.handleFocusChange(focused)
         }.apply { isRepeats = false }
+    }
+
+    /**
+     * DELOS went to the background without the player leaving a console stream (DelosStreamActivity.onPause and onStop): its session
+     * is kept for a while (PsConnection.parkOnStop, PsSessionPark, #121) and the stream ends; starting the console again, or DELOS
+     * coming back ([com.limelight.desktop.LinuxShell.resumeParkedConsole]), takes it back. A PC stream is not parked. UI thread.
+     */
+    fun park() {
+        if (psConsoleId == null || finishing) return
+        DiagLog.i("Stream", "DELOS went to the background: the console session is kept") // l10n-ignore
+        console?.parkOnStop = true
+        finish()
     }
 
     /** The menu's Quit game, after its exit portal: the game is quit once the stream has stopped. */

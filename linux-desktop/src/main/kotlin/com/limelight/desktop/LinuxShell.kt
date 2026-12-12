@@ -357,6 +357,20 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         InputDevice.addListener(padListener)
         languageSettings?.let { AppLanguage.mirror(app, it) }
         profiles.streamProfiles.resume()
+        resumeParkedConsole()
+    }
+
+    /**
+     * Back in DELOS after it went to the background during a PlayStation stream (ShellActivity.resumeParkedConsole): the kept session
+     * (PsSessionPark) opens its stream again at once. Not while a stream runs, the window is minimised or Steam's menus are over DELOS
+     * (gamescope's focus); a stream the player left himself is never parked. UI thread.
+     */
+    fun resumeParkedConsole() {
+        if (streams.active != null || !com.limelight.desktop.input.GamescopeFocus.focused) return
+        if ((streams.window as? java.awt.Frame)?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } == true) return
+        val id = com.limelight.ps.PsConnection.parkedConsole() ?: return
+        val console = com.limelight.shell.ps.PsConsoleStore.get(app).consoles.value.firstOrNull { it.id == id } ?: return
+        com.limelight.shell.ps.startPsStream(app, console.id, console.name, null, resumed = true)
     }
 
     /** ShellActivity.onStop: the window is hidden (minimised, a stream in front). */
