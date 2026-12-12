@@ -1,5 +1,7 @@
 # Current Linux project state
 
+> **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
+
 Updated 2026-12-02 for Preview 32. Handover: [HANDOVER.md](HANDOVER.md).
 Evidence: [PORTING.md](PORTING.md); parity owner: [UI comparison](docs/LINUX_UI_PARITY.md).
 
@@ -45,4 +47,4 @@ focus scroll-carry/shadows and launch/exit choreography. Stop after publication.
 
 Preserve unrelated untracked FINAL_REPORT.md, `treaming diagnostics`, and
 `eac0d76f (build(linux): package streaming diagnostics). The working tree is clean.`.
-Official origin/linux remotes unchanged; push only linux-native/new preview tag.
+Official origin/linux remotes unchanged.

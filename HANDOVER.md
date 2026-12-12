@@ -1,5 +1,7 @@
 # Linux session handover
 
+> **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
+
 ## 2026-12-02 — Preview 32 artwork and metadata adapters
 
 Maintainer authorized Preview 32. Physical acceptance of Previews 29–32 remains

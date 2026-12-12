@@ -1,5 +1,7 @@
 # DELOS native Linux port
 
+> **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
+
 ## Preview 32 publication verified — 2026-12-02
 
 Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)
@@ -16,7 +18,7 @@ Compared each exact name/size/SHA256 digest with local bytes, then downloaded al
 five sidecars and checked the corresponding archives. `git ls-remote linux`
 confirmed branch and dereferenced preview-32 tag both resolve to the release
 commit above at publication verification. Existing tags/assets unchanged; pushed
-only linux-native and the new preview tag. Exact recursive source verification
+the release commit and the new preview tag. Exact recursive source verification
 includes all gitlink sources and executable modes.
 
 Packages, DELOS/worker sources, screenshots/checksums and installation/known-issue
@@ -98,7 +100,7 @@ moved or overwritten. Source helper and recursive blob/mode verifier passed.
 Publication inputs: portable and Arch packages, full recursive DELOS source,
 corresponding pinned worker source, twelve-PNG comparison archive, five relative
 checksum sidecars and installation/known-issue notes. Final source/doc commit
-pushed only to linux-native; new tag preview-31 pushed on that exact commit.
+pushed with new tag preview-31 pushed on that exact commit.
 Stop development; maintainer physical acceptance of P29/P30/P31 and actual
 Android-device comparison remain pending. No worker rebuild or physical claims.
 
