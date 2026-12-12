@@ -2,8 +2,8 @@
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl's net, pass 3 of 3, at half the stream's size: the depthwise 3x3 layer with its taps two pixels apart (the
 // edge repeated), ReLU, then the 1x1 heads, raw: the stream-size passes read the first five bilinearly and squeeze them
-// into Pearl's parameters (PearlNet.params). PearlNet.heads is the CPU reference; keep the two in step. The weights
-// come from PearlNet.WEIGHTS: Pearl puts them in place of the marker line.
+// into Pearl's parameters (NacreNet.params). NacreNet.heads is the CPU reference; keep the two in step. The weights
+// come from NacreNet.WEIGHTS: Pearl puts them in place of the marker line.
 precision highp float;
 precision highp int;
 // The second layer's channels 0-3 and 4-7 (RGBA16F, read texel by texel)

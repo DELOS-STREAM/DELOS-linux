@@ -19,26 +19,26 @@ version: a tiny trained network that steers the same filter per pixel ([The net]
 2. MediaCodec streams run it (`binding/video/Pearl.java`). PyroWave streams have no Vulkan version yet and upscale
    with their SGSR 1 (Normal) pass while Pearl is chosen.
 3. Pearl has its own look and always sharpens on its own (owner, 2026-12-06 and 2026-12-11): a tiny trained network
-   (net `gq1` since 2026-12-12, after the owner found `g6r` not sharp enough in places; his rule: never softer than
-   `g6r` at stream rates up to 30 Mbps) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
+   (**Nacre** since 2026-12-13, see [Nacre](#nacre); before it `gq1` from 2026-12-12 and `g6r`) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
    sharpens and lifts clarity there, behind a noise gate; no setting turns it off. It also follows the stream's measured
-   bit rate and the upscale's scale ([Bit rate and scale](#bit-rate-and-scale)): sharper on usual streams, gentler as
-   the picture gets cleaner, and gentler on a small stream shown on a small screen
-   ([Small streams on small screens](#small-streams-on-small-screens)). The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
+   bit rate, the upscale's scale and Pearl's output height ([Bit rate and scale](#bit-rate-and-scale)): sharper on
+   usual streams, gentler as the picture gets cleaner, and gentler on a small screen (Nacre learned that itself; the old
+   rule, [Small streams on small screens](#small-streams-on-small-screens), now applies to `gq1` only). The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
    and clarity, linearly (see [Sharpness](#sharpness)); in Sharpen only it adds to that mode's own 50 %
    (`effectiveSharpness`: 50 + setting / 2). Without the upscaler (frame generation's pass-through) nothing is
    sharpened.
-4. The help texts describe it in plain words as the DELOS team's own upscaler: a small neural network the team trained
-   adapts it to each part of the picture and to the stream's bitrate, so it cleans up compression and keeps texture sharp.
+4. The help texts describe it in plain words: "DELOS Pearl is our own upscaler, guided by Nacre, a small neural network
+   we trained ourselves" that adapts it to each part of the picture and to the stream's bitrate, so it cleans up
+   compression and keeps texture sharp. "Nacre" is a name and never translated (glossary).
 5. The code is DELOS's own. The upscale follows the published idea of AMD FidelityFX Super Resolution 1's
    edge-adaptive 12-tap upscale, which the study measured to be what MetalFX Spatial runs; no third-party code or
    licence is involved.
 
 ## Pipeline
 
-Passes after the stream copy, each the GLSL twin of a step of `PearlFilter`, `PearlNet` or `PearlSteps` (the CPU
+Passes after the stream copy, each the GLSL twin of a step of `PearlFilter`, `NacreNet` or `PearlSteps` (the CPU
 references that document the constants; `PearlFilterTest` and `PearlStepsTest` check the shaders carry the same ones,
-`PearlNetTest` and `PearlStepsTest` check the CPU references against the PyTorch Pearl). All values stay in the
+`NacreNetTest` and `PearlStepsTest` check the CPU references against the PyTorch Pearl). All values stay in the
 stream's encoding (SDR gamma, or HDR PQ/HLG code values), per colour channel. The passes marked "step" are the
 [steps around the net](#steps-around-the-net) (2026-12-12); they run only while the stream's quantiser is known
 (CDEF, still blend, carry), with DELOS Tide's motion (carry) or while switched on (grain, deband).
@@ -75,7 +75,7 @@ MetalFX mode, although it measured as sharp on edges (clarity study, below).
 
 The setting adds to the net's maps at every pixel: detail strength s + 0.3 × setting / 100 (capped at the net's own
 bound 1.4, where the sharpen's denominator 1 + 4w stays above 0.05) and clarity c + 0.15 × setting / 100
-(`PearlNet.SHARPNESS_DETAIL`, `SHARPNESS_CLARITY`): the same increments the fixed Pearl before the net had (0.7 → 1.0,
+(`NacreNet.SHARPNESS_DETAIL`, `SHARPNESS_CLARITY`): the same increments the fixed Pearl before the net had (0.7 → 1.0,
 0.3 → 0.45), so the setting's range feels as before, now on top of a look that already varies across the picture. On
 a held-out frame the net's average maps at about 20 Mbps (0.17 bits per pixel) are s 0.58 and c 0.52 (more
 finest-band sharpening and less mid-band clarity than `g6r`'s 0.40 and 0.72); at Sharpness 100 that is about s 0.88
@@ -84,10 +84,11 @@ and c 0.67. Sharpen only's peak lobe is 0.2 × √strength (`SharpenOnly.peak`);
 
 ### Small streams on small screens
 
-The owner, 2026-12-12: at Sharpness 0 a 720p stream on the Odin's 1080p 7" screen looked a little over-sharpened,
+**gq1 only** (the debug comparison switch, [Nacre](#nacre)): Nacre runs at k 1, its output-height input does this
+itself. The owner, 2026-12-12: at Sharpness 0 a 720p stream on the Odin's 1080p 7" screen looked a little over-sharpened,
 a 1080p stream on the iPad (2752×1548) did not. Before the Sharpness setting adds to them, the net's detail strength s,
-clarity c and residual are multiplied by the net's strength k (`PearlNet.strength`, the detail pass's `netStrength`
-uniform, set once per frame); the deblocking, smoothing and gate maps are not touched:
+clarity c and residual are multiplied by the net's strength k (`NacreNet.strength`, 1 for Nacre; the detail pass's
+`netStrength` uniform, set once per frame); the deblocking, smoothing and gate maps are not touched:
 
 k = 1 − (1 − 0.7) · (1 − a) · (1 − b), a = clamp((stream height − 720) / (1080 − 720), 0, 1),
 b = clamp((display height − 1080) / (1440 − 1080), 0, 1)
@@ -193,20 +194,20 @@ high and the repeat of a 30-in-60 picture pulsing. Kept for experiments.
 
 ## The net
 
-`PearlNet` (CPU reference), the three `pearl_net_*.frag` passes, and the weights file `assets/delos/pearl_net.json`.
+`NacreNet` (CPU reference), the three `pearl_net_*.frag` passes, and the weights file `assets/delos/nacre.json`.
 At half the stream's size, per 2×2 block of the deblocked picture:
 
 | Step | What |
 |---|---|
 | Features (10) | the block's four lumas minus their mean (×16), the mean, the largest five-pixel luma range in the block (×16), the block's mean \|luma − mip level 2\| (×16), whether the column and the row lie next to an 8 px grid border (index mod 4 is 0 or 3), the HDR flag (1 for HDR video) |
-| Frame inputs (2) | the stream's bit rate qn and the upscale's scale sn ([Bit rate and scale](#bit-rate-and-scale)), the same for every pixel of a frame |
-| Layer 1 | 1×1, 12 → 6 channels, ReLU (pass 1). The two frame inputs fold into the bias once per frame on the CPU, b′[c] = b[c] + W[c][10] · qn + W[c][11] · sn (`PearlNet.l1Bias`, the features pass's `l1Bias` uniform), so per pixel the layer works on the ten features only |
+| Frame inputs (3) | the stream's bit rate qn, the upscale's scale sn and Pearl's output height on ([Bit rate and scale](#bit-rate-and-scale)), the same for every pixel of a frame |
+| Layer 1 | 1×1, 13 → 6 channels, ReLU (pass 1). The frame inputs fold into the bias once per frame on the CPU, b′[c] = b[c] + W[c][10] · qn + W[c][11] · sn + W[c][12] · on (`NacreNet.l1Bias`, the features pass's `l1Bias` uniform), so per pixel the layer works on the ten features only |
 | Layer 2 | depthwise 3×3 and 1×1, 6 → 6, ReLU (pass 2) |
 | Layer 3 | depthwise 3×3 with its taps two pixels apart, ReLU, then the 1×1 heads, 6 → 9 (pass 3) |
 | Heads | deblock k = 2 σ(z₀), smoothing m = σ(z₁), detail s = 1.4 σ(z₂), gate scale 4^tanh(z₃), clarity c = 0.8 σ(z₄), each read bilinearly at the stream pixel's centre before squeezing; residual 6/255 · tanh(z₅₊ᵢ) for pixel i of the block (top left first, row by row), read as is |
 
 Every 3×3 repeats the edge pixel outside the picture. With all head weights at zero the net is the fixed Pearl it
-replaced (k 1, m 0, s 0.7, gate 1, c 0.3, no residual). 303 weights; 258 multiply-adds per half-size pixel, 0.134 G
+replaced (k 1, m 0, s 0.7, gate 1, c 0.3, no residual). 309 weights; 258 multiply-adds per half-size pixel, 0.134 G
 per 1080p frame (the frame inputs add none). The net's textures are RGBA16F, so Pearl needs float colour buffers
 (OpenGL ES 3.2 or `EXT_color_buffer_half_float`/`_float`; `Pearl` refuses to start without them).
 
@@ -219,25 +220,52 @@ strong as the original's where it has texture, and not much stronger; no out-of-
 fixed Pearl's own overshoot; a zero-mean residual; and the owner's rule: edges never softer than the fixed Pearl or
 `g6r`, texture never softer than the fixed Pearl, at stream rates.
 
+### Nacre
+
+**Nacre** (owner, 2026-12-13: the name of DELOS Pearl's net, never translated) is the net since 2026-12-13, trained
+run `j3` (`build/sr-bench/out/pearl-round3.md`, sections 3, 4, 6 and 10). It is `gq1` plus one more frame input, Pearl's
+output height (`on`), trained with a small-output regime, so it backs off on small screens by itself and the
+small-output strength rule is gone for it (k 1). Same passes, same features and heads, same cost (the input folds into
+layer 1's bias like the other two). Weights file `format` 3.
+
+| Check (held-out gameplay, Sharpness 0) | Nacre | `gq1` |
+|---|---|---|
+| 720p 10 Mbps → 1080p: acutance / halo p99 / flat noise / LPIPS | 1.220 / 18.6 / 0.94 / 0.084 | 1.264 / 21.4 / 1.11 / 0.091 (k 0.7: 1.143 / 14.1 / 1.05 / 0.079) |
+| 1080p 20 Mbps → 2752×1548 (iPad): acutance / halo p99 / flat / LPIPS | 1.333 / 23.3 / 0.87 / 0.072 | 1.332 / 23.2 / 0.98 / 0.081 |
+| Large outputs (1440p, 2752×1548, 2160p; 9 rows): never softer than `gq1` | 7 pass, 2 ties (−0.1 and −0.2 %) | – |
+| Large outputs: flat noise / LPIPS / fine texture against `gq1` | −8 to −15 % / −6 to −14 % / 0.96–1.00 | – |
+| Steps bench (VT 1080p 20 → 2752×1548): LPIPS / flat / texture energy | 0.063 / 0.776 / 1.631 | 0.071 / 0.908 / 1.638 |
+
+A QP input on top of it (the stream's mean quantiser) was trained too and learned nothing beyond the bit rate (section
+10), so it was not shipped.
+
+**Comparison switch (debug builds only, temporary).** Debug builds keep `gq1` (`app/src/debug/assets/delos/
+pearl_net_gq1.json`, `format` 2, read by the same `NacreNet`) and offer a **Pearl net: Nacre / gq1 (old)** row on the
+stream menu's DELOS Pearl page (`PearlNetSwitch`, off at every start): Pearl starts again with the chosen net at its next
+picture, so both can be compared live in one stream. With `gq1` the small-output rule applies as before. Release builds
+have neither the file nor the row. The switch is removed once the comparison is done.
+
 ### Bit rate and scale
 
-The net's two frame inputs, as it was trained:
+The net's three frame inputs, as it was trained:
 
-- **qn** = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (`PearlNet.qn`; 0.125 bits per pixel → 0, 1 → 1). bpp is measured
+- **qn** = clamp((log₂ bpp + 3) / 3, −1.5, 1.5) (`NacreNet.qn`; 0.125 bits per pixel → 0, 1 → 1). bpp is measured
   by `PearlQuality`: the sizes of the last 30 decode units (`MediaCodecDecoderRenderer.submitDecodeUnit`, every frame,
   I-frames included; the units of one frame number, such as an IDR frame's parameter sets and picture, count as one
   frame), bpp = their bytes × 8 / (frames × stream width × height). It is measured, not the configured rate, because
   hosts send less than they are set to (CBR without filler) and the net learned the bits it really gets. Until the
   first frame arrives the configured rate stands in: bitrate / (fps × width × height). bpp is kept within 0.01..0.3
-  (`PearlNet.Q_MIN_BPP`, `Q_MAX_BPP`) before the formula. The decoder thread updates it with every decode unit; the GL
+  (`NacreNet.Q_MIN_BPP`, `Q_MAX_BPP`) before the formula. The decoder thread updates it with every decode unit; the GL
   thread reads it once per frame (a volatile float); a step of the rate moves the maps gradually (see the evidence).
 - **The 0.3 bpp cap.** 0.3 bpp is 37 Mbps at 1080p60, so PC streams at 100 or 200 Mbps run as at 37 Mbps: about the
   fixed Pearl's sharpness with less halo and noise. Uncapped, the net backs off further on near-clean pictures, to
   MetalFX-like softness (acutance 1.13–1.19 against the fixed Pearl's 1.33). One constant to change if the owner
   prefers that.
-- **sn** = clamp((output height / stream height − 1.5) × 2, −1, 3) (`PearlNet.sn`), from Pearl's own output size
+- **sn** = clamp((output height / stream height − 1.5) × 2, −1, 3) (`NacreNet.sn`), from Pearl's own output size
   (the upscaler's internal size), recomputed every frame: 1080p → 1548p −0.13, → 2160p 1. 1:1 and downscales were not
   trained and count as 1× (−1).
+- **on** = clamp(2 · log₂(output height / 1440), −2, 2) (`NacreNet.on`), from the same output height as sn: 1080 →
+  −0.83, 1200 → −0.53, 1440 → 0, 1548 → 0.21, 2160 → 1.17. `gq1` has no such input.
 
 PyroWave streams do not run the net (see Behavior 2), so they have no bit-rate input.
 
@@ -301,21 +329,23 @@ the first slice are scanned).
 
 `tools/pearl/export_weights.py <checkpoint.pt>` (run with a Python that has PyTorch) writes the two generated files:
 
-- `app/src/main/assets/delos/pearl_net.json`: the weights (`format` 2, `name`, `channels`, `features` 12, `inputs`
-  (the ten features' names, then `q` and `scale`), `residual`, the normalisations as text, `residualOffsetRemoved`, and
-  per layer `weight` [out][in] or [channel][ky · 3 + kx] and `bias`; layer 1's rows have the 12 inputs' columns).
-  `Pearl` turns it into the net shaders' GLSL constants when it starts (`PearlNet.glsl`, at the `// PEARL_NET_WEIGHTS`
-  line; layer 1 without the frame inputs' columns and bias), and `PearlNet.parse` refuses a file of another format or
-  shape, or whose last two inputs are not `q`, `scale`;
-- `app/src/test/resources/pearl_golden.json`: three small synthetic pictures run through the PyTorch Pearl with those
-  weights, each at its own bit rate and scale (SDR at 0.16 bpp, 1.5×; SDR at 1.2 bpp, 1.44×, beyond the app's cap on
+- `app/src/main/assets/delos/nacre.json`: the weights (`format` 3, `name`, `channels`, `features` 13, `inputs`
+  (the ten features' names, then `q`, `scale` and `out`), `residual`, the normalisations as text, `residualOffsetRemoved`,
+  and per layer `weight` [out][in] or [channel][ky · 3 + kx] and `bias`; layer 1's rows have the 13 inputs' columns).
+  `Pearl` turns it into the net shaders' GLSL constants when it starts (`NacreNet.glsl`, at the `// PEARL_NET_WEIGHTS`
+  line; layer 1 without the frame inputs' columns and bias), and `NacreNet.parse` refuses a file of another format or
+  shape, or whose last inputs are not `q`, `scale`, `out` (`format` 2, `gq1`'s, without `out`);
+- `app/src/test/resources/nacre_golden.json`: three small synthetic pictures run through the PyTorch Pearl with those
+  weights, each at its own bit rate, scale and output height (SDR at 0.16 bpp, 1.5×; SDR at 1.2 bpp, 1.44×, beyond the app's cap on
   purpose; HDR at Sharpness 100, 0.08 bpp, 2×): the raw heads, the detailed picture, the output.
 
-The tool takes a checkpoint trained with the frame inputs (`build/pearl-retrain/train2.py`, `cfg` `q` and `scale`)
-or one of the older layout without them (`g6r`, `g1`), whose two columns are then zero. It refuses other extras
+The tool takes a checkpoint trained with the frame inputs (`build/pearl-r3/train3.py`, `cfg` `q`, `scale` and `out`;
+default `build/pearl-r3/runs/j3/last.pt`, Nacre, which it reproduces bit for bit) or one of an older layout (`gq1`
+without `out`, `g6r` without any), whose missing columns are then zero. `gq1`'s own file and golden pictures
+(`pearl_gq1_golden.json`) stay as they were exported. It refuses other extras
 (the temporal input, the clarity knee head, another clarity bound). A retrained net of the same layout (depth 3, up to
 8 channels, with or without the residual heads) replaces Pearl's net by running the tool and committing both files; no
-code changes. Then run `PearlNetTest` (CPU reference against PyTorch) and `tools/pearl/check_glsl.py` (the shaders on
+code changes. Then run `NacreNetTest` (CPU reference against PyTorch) and `tools/pearl/check_glsl.py` (the shaders on
 the Mac's OpenGL against PyTorch); `PearlFilterTest`'s behaviour tests (black stays black, flat stays flat, the block
 grid fades, the halo bound, at the ends and the middle of the bit-rate range) must still pass. A different layout
 needs the passes changed.
@@ -323,7 +353,7 @@ needs the passes changed.
 **The residual must be zero-mean.** The trained `g6r` residual lifted flat areas by an almost uniform 1.5–2.2 code
 values, black included (0 → 1.8/255 in SDR, 1.5/255 in PQ), which would raise the black level (letterbox bars, OLED,
 HDR blacks). The tool folds that offset out: each residual head's bias drops by the largest value it takes on flat
-black (SDR and PQ, over 0.01–3 bpp and scales 1–3×) plus a margin of 0.01, so black gets a residual just below 0 and
+black (SDR and PQ, over 0.01–3 bpp, scales 1–3× and output heights 720–2160) plus a margin of 0.01, so black gets a residual just below 0 and
 the detail pass's clamp keeps it at exact black; the amounts are recorded in the file (`residualOffsetRemoved`).
 `gq1` was trained with a zero-mean residual, so the fold takes off only 0.017–0.038 (`g6r`: 0.326–0.330). Before the
 fold `gq1` lifts flat areas by at most 0.15 code values; after it, flat areas sit 0.07–0.21 code values below their
@@ -469,7 +499,7 @@ VideoToolbox 20 Mbps) with 0 % of edges softer. Where `g6r` was softer than the 
 textured pixels below 0.9 × S0), `gq1` is at 0.2–1.5 %. The price: flat-area noise between S0 and `g6r`, halos a
 little above both (+9 % over S0 at 20 Mbps), and a worse LPIPS than `g6r` at stream rates (also on the crisp
 reference). As the bit rate rises the net moves its maps gradually (largest change per 10 % rate step: s 0.033,
-c 0.027 on a held-out frame; `PearlNetTest` checks below 0.05 on its golden picture, measured 0.035). On a synthetic
+c 0.027 on a held-out frame; `NacreNetTest` checks below 0.05 on its golden picture, measured 0.035). On a synthetic
 staircase of flat 8×8 blocks the net weighs deblocking against sharpening by the rate: at 0.16 bpp and Sharpness 0 the
 steps stay at 81 % of the block step (`g6r`: below 75 %), at the bottom of the app's range (0.01 bpp) at 101 %, and
 136 % at the top of the Sharpness setting; sharpening without the deblocking leaves 220–330 % (`PearlFilterTest`). On the
@@ -600,7 +630,7 @@ size; the mip generation was not captured by the GL timer (two levels, a third o
 
 ### The port of the net (2026-12-11)
 
-- `PearlNetTest`: the CPU reference against the PyTorch Pearl (`tools/pearl/pearlnet.py`) on the golden pictures, raw
+- `NacreNetTest`: the CPU reference against the PyTorch Pearl (`tools/pearl/pearlnet.py`) on the golden pictures, raw
   heads, detailed picture and output each within 2e-4 (a twentieth of a code value).
 - `tools/pearl/check_glsl.py`: the seven shaders on the Mac's OpenGL 4.1 with float textures against PyTorch: the golden
   pictures within 3.6e-7 (detailed) and 8.9e-6 (output); a 256×144 synthetic picture at 1.5× (SDR, Sharpness 0) and 2×
@@ -610,7 +640,7 @@ size; the mip generation was not captured by the GL timer (two levels, a third o
   by 0.29–0.37 code values on average (at most 3–4 in the detailed picture, 8–9 in single output pixels where the
   upscale's edge analysis tips): almost all from the 8-bit pictures, as before the net; the half-float net textures
   alone account for 0.002 on average.
-- `gq1` (2026-12-12): `PearlNetTest` on the three golden pictures (each at its bit rate and scale) within 2e-4;
+- `gq1` (2026-12-12): `NacreNetTest` on the three golden pictures (each at its bit rate and scale) within 2e-4;
   `check_glsl.py` with float textures: the golden pictures within 3.6e-7 (detailed) and 3.0e-5 (output); the 256×144
   picture at 0.01, 0.16 and 0.3 bpp, 1.5× SDR and 2× HDR, upright and upside down: detailed within 0.001 code values,
   output within 0.053. With the app's storage 0.27–0.30 code values on average (at most 2.3–4.4 detailed, 7–13 in
@@ -659,7 +689,7 @@ Returnal, 1080p at 10 Mbps → 2880×1620:
   and pull `files/pearl/out/<name>_s<sharpness>.png` (default: twice the picture's size, Sharpness 0 and 100, 0.16
   bits per pixel, kept within the app's 0.01..0.3). The CPU counterpart is
   `PearlFilter.run(picture, W, H, sharpness / 100, net, false, PearlQuality.normalised(bpp))`, the PyTorch one
-  `tools/pearl/pearlnet.py`'s `run(net, x, hdr, H, W, bpp, quant=True)` with the Sharpness added as `PearlNet.params` does
+  `tools/pearl/pearlnet.py`'s `run(net, x, hdr, H, W, bpp, quant=True)` with the Sharpness added as `NacreNet.params` does
   (its `q8` steps are the RGBA8 intermediates and output). The pictures are uploaded top row first, so the grid starts
   at the texture's first row there. The dump runs without the steps (no stream quantiser).
 

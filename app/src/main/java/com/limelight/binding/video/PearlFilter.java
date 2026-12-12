@@ -4,7 +4,7 @@ package com.limelight.binding.video;
  * DELOS Pearl's steps as plain arithmetic (#116, owner 2026-12-11): the CPU reference of the GLES passes
  * {@code assets/delos/pearl_deblock.frag}, {@code pearl_smooth.frag}, {@code pearl_detail.frag} and
  * {@code pearl_upscale.frag} that {@link Pearl} runs, and the one place their constants are explained. Keep the shaders
- * and this class in step: PearlFilterTest checks that they carry the same constants. {@link PearlNet} is the reference
+ * and this class in step: PearlFilterTest checks that they carry the same constants. {@link NacreNet} is the reference
  * of the net passes that pick the steps' strengths per pixel ({@link Params}).
  *
  * <p>The upscale follows the published idea of FidelityFX Super Resolution 1's edge-adaptive upscale, which the local
@@ -99,7 +99,7 @@ final class PearlFilter {
     }
 
     /**
-     * Pearl's parameters at every stream pixel ({@link PearlNet#params} makes them from the net): how much of the
+     * Pearl's parameters at every stream pixel ({@link NacreNet#params} makes them from the net): how much of the
      * deblocking is mixed in (0..2, 1 = as {@link #deblock} has it), how much of the 3x3 smoothing (0..1), the sharpen's
      * strength, the noise gate's scale, the clarity amount, and the residual added to the result (null: none).
      */
@@ -191,7 +191,7 @@ final class PearlFilter {
 
     /**
      * Sharpen only's contrast-adaptive filter for one channel ({@link SharpenOnly#channel}), at a strength that may go
-     * past Sharpen only's 1 (peak lobe 0.2 x sqrt strength), up to {@link PearlNet#DETAIL_MAX}.
+     * past Sharpen only's 1 (peak lobe 0.2 x sqrt strength), up to {@link NacreNet#DETAIL_MAX}.
      */
     static float sharpen(float e, float up, float left, float right, float down, float strength) {
         float mn = Math.min(Math.min(Math.min(left, e), Math.min(right, up)), down);
@@ -400,23 +400,25 @@ final class PearlFilter {
     }
 
     /**
-     * The whole of DELOS Pearl: deblock, the net's parameters (at the net's {@code strength}, {@link PearlNet#strength},
+     * The whole of DELOS Pearl: deblock, the net's parameters (at the net's {@code strength}, {@link NacreNet#strength},
      * with the Sharpness setting, 0..1, on top), smoothing, detail, upscale to the target size. {@code hdr}: the stream is
-     * HDR video (PQ code values). {@code qn}: the net's bit-rate input ({@link PearlNet#qn}); the scale input follows from
-     * the sizes.
+     * HDR video (PQ code values). {@code qn}: the net's bit-rate input ({@link NacreNet#qn}); the scale and output-height
+     * inputs follow from the sizes.
      */
-    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, float strength, PearlNet net,
+    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, float strength, NacreNet net,
                        boolean hdr, float qn) {
-        return upscale(detailed(stream, sharpness, strength, net, hdr, qn, PearlNet.sn(outHeight, stream.height)),
+        return upscale(detailed(stream, sharpness, strength, net, hdr, qn, NacreNet.sn(outHeight, stream.height),
+                NacreNet.on(outHeight)),
                 outWidth, outHeight);
     }
 
-    /** Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs {@code qn} and {@code sn}. */
-    static Picture detailed(Picture stream, float sharpness, float strength, PearlNet net, boolean hdr, float qn, float sn) {
+    /** Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs {@code qn}, {@code sn}, {@code on}. */
+    static Picture detailed(Picture stream, float sharpness, float strength, NacreNet net, boolean hdr, float qn, float sn,
+                            float on) {
         Picture deblocked = deblock(stream);
-        float[][] z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height),
-                qn, sn);
-        Params p = PearlNet.params(z, stream.width, stream.height, sharpness, strength);
+        float[][] z = net.heads(NacreNet.features(deblocked, hdr), NacreNet.half(stream.width), NacreNet.half(stream.height),
+                qn, sn, on);
+        Params p = NacreNet.params(z, stream.width, stream.height, sharpness, strength);
         return detail(smooth(stream, deblocked, p), p);
     }
 }

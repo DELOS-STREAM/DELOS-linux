@@ -3,7 +3,7 @@
 // DELOS Pearl, smoothing pass, at the stream's size: next to edges the CDEF-like constrained directional filter of the
 // deblock mix pass's picture along its 8x8 block's direction (pearl_cdef_dir.frag), mixed in by smoothstep of the luma
 // range of the pixel and its twelve taps; then a 3x3 blur (1 2 1 by 1 2 1, the edge repeated) of the deblock mix pass's picture, mixed
-// in by the net's smoothing map. PearlSteps.smooth and PearlFilter.smooth are the CPU reference (PearlNet.params explains
+// in by the net's smoothing map. PearlSteps.smooth and PearlFilter.smooth are the CPU reference (NacreNet.params explains
 // the map's constant); keep them in step. The blur is four bilinear reads at the pixel's corners, each the mean of the
 // 2x2 pixels there (weights of exactly one half). Per colour channel, in the stream's encoding.
 precision highp float;

@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * DELOS Pearl, the upscaler (#116; owner 2026-12-11: our own edge-adaptive upscaler, steered per pixel by a tiny net).
- * GLES passes, each the GLSL twin of a step of {@link PearlFilter}, {@link PearlNet} or {@link PearlSteps}, the CPU
+ * GLES passes, each the GLSL twin of a step of {@link PearlFilter}, {@link NacreNet} or {@link PearlSteps}, the CPU
  * references that explain them:
  * <ol>
  *     <li>{@link #DEBLOCK} at the stream's size: smooths the decoder's 8 px block borders on flat content; {@link #MEAN}
@@ -29,8 +29,9 @@ import java.nio.charset.StandardCharsets;
  *     <li>{@link #UPSCALE} into the caller's framebuffer: the edge-adaptive 12-tap upscale (with {@link #GRAIN_MEASURE}
  *     and {@link #GRAIN_DETECT} before it while the grain is on).</li>
  * </ol>
- * The net's weights are {@link PearlNet#WEIGHTS}: they become the net shaders' constants here, when Pearl starts; layer
- * 1's bias, with the stream's bit rate and the upscale's scale folded in, is set every frame. Pearl keeps its last
+ * The net's weights are {@link NacreNet#WEIGHTS} (in a debug build gq1's while {@link PearlNetSwitch} asks for it): they
+ * become the net shaders' constants here, when Pearl starts; layer 1's bias, with the stream's bit rate, the upscale's
+ * scale and Pearl's output height folded in, is set every frame. Pearl keeps its last
  * stream-size result and the deblocked picture's 4 px means for the next picture's still blend and carry (two of each,
  * in turn), and forgets them when the stream's size, its orientation, the HDR state, the Sharpness or the net's strength
  * changes.
@@ -97,8 +98,10 @@ final class Pearl {
     }
 
     private final boolean tenBit;
-    private final PearlNet net;
-    // Layer 1's bias of this frame (PearlNet.l1Bias)
+    private final NacreNet net;
+    /** This Pearl runs gq1, the debug comparison switch's old net. */
+    final boolean oldNet;
+    // Layer 1's bias of this frame (NacreNet.l1Bias)
     private final float[] l1Bias;
     private final String[] names = {DEBLOCK, MEAN, NET_FEATURES, NET_CONTEXT, NET_HEADS, MIX, CDEF_STATS, CDEF_DIR, SMOOTH,
             CHANGE, DETAIL, CARRY, GRAIN_MEASURE, GRAIN_DETECT, UPSCALE};
@@ -140,11 +143,15 @@ final class Pearl {
 
     private void mark(String name) { if (marks != null) marks.pass(name); }
 
-    /** {@code tenBit}: the stream copy is ten-bit video (RGBA16F), so the stream-size pictures keep that precision. */
-    Pearl(Context app, boolean tenBit) throws IOException {
+    /**
+     * {@code tenBit}: the stream copy is ten-bit video (RGBA16F), so the stream-size pictures keep that precision.
+     * {@code oldNet}: run gq1 instead of Nacre (debug builds only, {@link PearlNetSwitch}).
+     */
+    Pearl(Context app, boolean tenBit, boolean oldNet) throws IOException {
         this.tenBit = tenBit;
+        this.oldNet = oldNet;
         requireFloatColorBuffers();
-        net = PearlNet.parse(asset(app, PearlNet.WEIGHTS));
+        net = NacreNet.parse(asset(app, oldNet ? NacreNet.OLD_WEIGHTS : NacreNet.WEIGHTS));
         l1Bias = new float[net.channels];
         String weights = net.glsl();
         // The deband's and the grain's code only while they are on: unused, it still costs the detail pass registers
@@ -152,7 +159,7 @@ final class Pearl {
                 + (PearlSteps.GRAIN_AMPLITUDE > 0f ? "\n#define PEARL_GRAIN" : "");
         try {
             for (int i = 0; i < names.length; i++)
-                programs[i] = DelosOutput.program(VERTEX, asset(app, names[i]).replace(PearlNet.MARKER, weights)
+                programs[i] = DelosOutput.program(VERTEX, asset(app, names[i]).replace(NacreNet.MARKER, weights)
                         .replace(OPTIONS, options));
         } catch (IOException | RuntimeException e) {
             for (int p : programs) if (p != 0) GLES31.glDeleteProgram(p);
@@ -329,7 +336,7 @@ final class Pearl {
         mean = texture(mean, meanWidth, meanHeight, FORMAT_R16F, true);
         for (int i = 0; i < 2; i++) meansDeblocked[i] = texture(meansDeblocked[i], meanWidth, meanHeight, FORMAT_R16F, true);
         change = texture(change, meanWidth, meanHeight, FORMAT_R16F, true);
-        int hw = PearlNet.half(w), hh = PearlNet.half(h);
+        int hw = NacreNet.half(w), hh = NacreNet.half(h);
         features0 = texture(features0, hw, hh, FORMAT_RGBA16F, false);
         features1 = texture(features1, hw, hh, FORMAT_RGBA16F, false);
         context0 = texture(context0, hw, hh, FORMAT_RGBA16F, false);
@@ -402,7 +409,7 @@ final class Pearl {
      * Upscales the stream picture {@code source} ({@code w} x {@code h}) into the framebuffer {@code outputFramebuffer} of
      * {@code outW} x {@code outH}. {@code topRowLast}: the picture's top row is the texture's last row (where the decoder's
      * block grid starts). {@code sharpness}: the Sharpness setting, 0..1. {@code strength}: the net's strength
-     * ({@link PearlNet#strength} of the stream's and the display's heights). {@code hdr}: the stream is HDR video.
+     * ({@link NacreNet#strength} of the stream's and the display's heights). {@code hdr}: the stream is HDR video.
      * {@code qn}: the net's bit-rate input ({@link PearlQuality#qn}); the scale input follows from the sizes.
      * {@code frame}: the steps' inputs of this picture.
      */
@@ -429,7 +436,7 @@ final class Pearl {
         boolean carry = frame.tide && history && historyLuma && sigma > 0f && PearlSteps.CARRY_WEIGHT > 0f
                 && (frame.samePicture || frame.motion != 0);
         int flipped = topRowLast ? 1 : 0;
-        int hw = PearlNet.half(w), hh = PearlNet.half(h);
+        int hw = NacreNet.half(w), hh = NacreNet.half(h);
         GLES31.glDisable(GLES31.GL_BLEND);
 
         mark("deblock");
@@ -453,7 +460,7 @@ final class Pearl {
         bind(deblocked, meansDeblocked[next]);
         GLES31.glUniform1i(featuresTopRowLast, flipped);
         GLES31.glUniform1f(featuresHdr, hdr ? 1f : 0f);
-        GLES31.glUniform1fv(featuresL1Bias, l1Bias.length, net.l1Bias(qn, PearlNet.sn(outH, h), l1Bias), 0);
+        GLES31.glUniform1fv(featuresL1Bias, l1Bias.length, net.l1Bias(qn, NacreNet.sn(outH, h), NacreNet.on(outH), l1Bias), 0);
         draw();
 
         mark("net context");
@@ -567,6 +574,9 @@ final class Pearl {
         historyLuma = frame.tide;
         picture++;
     }
+
+    /** The net's strength for a stream of {@code streamHeight} shown {@code outputHeight} tall ({@link NacreNet#strength}). */
+    float strength(int streamHeight, int outputHeight) { return net.strength(streamHeight, outputHeight); }
 
     void release() {
         for (int p : programs) GLES31.glDeleteProgram(p);

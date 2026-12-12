@@ -602,6 +602,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
             if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             add(MenuKey.MODE)
             add(MenuKey.SHARPNESS)
+            if (host.pearlNetOld != null) add(PEARL_NET_ROW)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
@@ -818,6 +819,17 @@ private fun PageRows(
                 host.setUpscalingSharpness(it)
                 changesTick()
             }, enabled = available)
+            host.pearlNetOld?.let { old ->
+                // Debug builds only: Nacre against the previous net, live (docs/PEARL.md "Nacre")
+                val nets = listOf("Nacre", "gq1 (old)") // l10n-ignore: debug build only
+                MenuRow(Symbols.DEBUG, PEARL_NET_ROW, RowValue.Choice(nets[if (old) 1 else 0], { _ ->
+                    host.setPearlNetOld(!old)
+                    changesTick()
+                }, options = nets, selected = if (old) 1 else 0, onPick = { i ->
+                    host.setPearlNetOld(i == 1)
+                    changesTick()
+                }), enabled = available && upscalerMode == UpscalerMode.PEARL.index(), help = PEARL_NET_ROW, key = PEARL_NET_ROW)
+            }
         }
         MenuPage.FRAME_GEN -> {
             val available = host.frameGenAvailable

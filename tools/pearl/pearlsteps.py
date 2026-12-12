@@ -371,7 +371,8 @@ def frame(net, x0, hdr, H, W, bpp, q, hist, vectors=None, qstep=0., sharpness=0.
     f = qp_scale(qstep, q, qp_exp)
     a, b, tc = pn.DB
     xdb = pn.deblock(x0, a * f, b * f, tc * f)
-    P = pn.params_from(net(pn.features(xdb, torch.tensor([bool(hdr)]), torch.tensor([bpp]), torch.tensor([H / x0.shape[2]]))),
+    P = pn.params_from(net(pn.features(xdb, torch.tensor([bool(hdr)]), torch.tensor([bpp]), torch.tensor([H / x0.shape[2]]),
+                                       torch.tensor([float(H)]))),
                        x0.shape[2:])
     for k in ("s", "c", "rho"):
         if k in P: P[k] = P[k] * strength

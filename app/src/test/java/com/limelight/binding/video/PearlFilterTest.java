@@ -66,11 +66,11 @@ public class PearlFilterTest {
         return PearlFilter.upscale(PearlFilter.deblock(in), w, h);
     }
 
-    private static final PearlNet NET;
+    private static final NacreNet NET;
 
     static {
         try {
-            NET = PearlNetTest.shipped();
+            NET = NacreNetTest.shipped();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -81,7 +81,7 @@ public class PearlFilterTest {
     /** The ends and the middle of the bit-rate input's whole range (the app's cap keeps it at or below 0.42). */
     private static final float[] QNS = {-1.5f, 0f, 1.5f};
     /** The net's strength at both ends: a small stream on a small output, and full. */
-    private static final float[] STRENGTHS = {PearlNet.SMALL_OUTPUT_STRENGTH, 1f};
+    private static final float[] STRENGTHS = {NacreNet.SMALL_OUTPUT_STRENGTH, 1f};
 
     /** The whole of Pearl with the shipped net, on SDR video of the usual bit rate. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness) {
@@ -93,9 +93,27 @@ public class PearlFilterTest {
         return pearl(in, w, h, sharpness, qn, 1f);
     }
 
+    /**
+     * The display height the small test pictures stand for: Nacre's output-height input is 0 there (NacreNet.on). Its
+     * real output would be a few dozen pixels tall, the smallest screen it knows, where it backs off the most.
+     */
+    private static final int DISPLAY_HEIGHT = NacreNet.OUT_REFERENCE_HEIGHT;
+    /**
+     * Output heights from the smallest screen to the largest output Pearl draws (2160p supersampling; the export's
+     * black-level fold covers 720-2160 and the bottom of the input's range).
+     */
+    private static final int[] DISPLAY_HEIGHTS = {300, DISPLAY_HEIGHT, 2160};
+
     /** The whole of Pearl with the shipped net at {@code strength}, on SDR video, the bit-rate input at {@code qn}. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, float strength) {
-        return PearlFilter.run(in, w, h, sharpness, strength, NET, false, qn);
+        return pearl(in, w, h, sharpness, qn, strength, DISPLAY_HEIGHT);
+    }
+
+    /** As {@link #pearl(PearlFilter.Picture, int, int, float, float, float)}, the net told the output is {@code display} tall. */
+    private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, float strength,
+                                             int display) {
+        return PearlFilter.upscale(PearlFilter.detailed(in, sharpness, strength, NET, false, qn, NacreNet.sn(h, in.height),
+                NacreNet.on(display)), w, h);
     }
 
     /** The detail step with the same strength and clarity everywhere (the fixed look before the net), no residual. */
@@ -169,12 +187,13 @@ public class PearlFilterTest {
     @Test
     public void flatAreasStayFlatAtAnyScale() {
         // Flat stays flat (the net's maps barely vary on it, a quarter of a code value at most) and within a few tenths of
-        // a code value of its level, at any bit rate and the net's strength
+        // a code value of its level, at any bit rate, output height and the net's strength
         PearlFilter.Picture flat = grey(12, 10, (x, y) -> 0.37f);
         for (float strength : STRENGTHS)
             for (float qn : QNS)
+                for (int display : DISPLAY_HEIGHTS)
                 for (int[] size : new int[][]{{24, 20}, {18, 15}, {12, 10}, {31, 17}}) {
-                    PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn, strength);
+                    PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn, strength, display);
                     assertEquals(0.37f, min(out), 0.3f / 255f);
                     assertEquals(0.37f, max(out), 0.3f / 255f);
                     assertTrue("qn " + qn + ": " + (max(out) - min(out)) * 255f, max(out) - min(out) < 0.25f / 255f);
@@ -185,18 +204,21 @@ public class PearlFilterTest {
     public void blackStaysBlackAndWhiteStaysWhite() {
         // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, at any bit rate and scale, nor dim
         // SDR white by more than a quarter of a code value (the residual's black-level fold leaves it a little below; the
-        // 8-bit picture rounds it back to white), at the net's full and small-output strength
+        // 8-bit picture rounds it back to white), at the net's full and small-output strength and any output height
+        PearlFilter.Picture dark = grey(24, 16, (x, y) -> 0f);
         for (float strength : STRENGTHS) {
             for (boolean hdr : new boolean[]{false, true})
                 for (float qn : QNS)
+                    for (int display : DISPLAY_HEIGHTS)
                     for (int[] size : new int[][]{{24, 16}, {36, 24}, {48, 32}})
                         for (float sharpness : new float[]{0f, 1f}) {
-                            PearlFilter.Picture black = PearlFilter.run(grey(24, 16, (x, y) -> 0f), size[0], size[1],
-                                    sharpness, strength, NET, hdr, qn);
+                            PearlFilter.Picture black = PearlFilter.upscale(PearlFilter.detailed(dark, sharpness, strength,
+                                    NET, hdr, qn, NacreNet.sn(size[1], 16), NacreNet.on(display)), size[0], size[1]);
                             assertEquals(0f, max(black), 0f);
                         }
             for (float qn : QNS)
-                assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn, strength)), 0.25f / 255f);
+                for (int display : DISPLAY_HEIGHTS)
+                    assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn, strength, display)), 0.25f / 255f);
         }
     }
 
@@ -208,7 +230,8 @@ public class PearlFilterTest {
         for (float strength : STRENGTHS)
             for (boolean hdr : new boolean[]{false, true})
                 for (float qn : QNS) {
-                    PearlFilter.Picture out = PearlFilter.detailed(box, 1f, strength, NET, hdr, qn, PearlNet.sn(72, 48));
+                    PearlFilter.Picture out = PearlFilter.detailed(box, 1f, strength, NET, hdr, qn, NacreNet.sn(72, 48),
+                            NacreNet.on(72));
                     for (int y = 0; y < 48; y++)
                         if (y < 8 || y >= 40)
                             for (int x = 0; x < 64; x++) assertEquals(0f, out.at(1, x, y), 0f);
@@ -262,7 +285,7 @@ public class PearlFilterTest {
         assertEquals(0.3f * 0.003f, PearlFilter.clarityLift(0.003f, 0.3f), 0.3f * 0.003f * 0.06f);
         // ... half way at the knee, and never more than amount x knee however large the edge
         assertEquals(0.3f * PearlFilter.CLARITY_KNEE / 2f, PearlFilter.clarityLift(PearlFilter.CLARITY_KNEE, 0.3f), 1e-7f);
-        float most = PearlNet.CLARITY_MAX + PearlNet.SHARPNESS_CLARITY;
+        float most = NacreNet.CLARITY_MAX + NacreNet.SHARPNESS_CLARITY;
         for (float diff = -1f; diff <= 1f; diff += 0.01f)
             assertTrue(Math.abs(PearlFilter.clarityLift(diff, most)) < most * PearlFilter.CLARITY_KNEE);
     }
@@ -276,6 +299,9 @@ public class PearlFilterTest {
         float s100 = largestStepAcross(pearl(soft, 48, 32, 1f));
         assertTrue("Sharpness 0: " + s0 / upscaled, s0 > upscaled * 1.3f);
         assertTrue("Sharpness 100: " + s100 / s0, s100 > s0 * 1.05f);
+        // On the smallest screen Nacre sharpens less on its own, but still sharpens
+        float small = largestStepAcross(pearl(soft, 48, 32, 0f, USUAL_QN, 1f, DISPLAY_HEIGHTS[0]));
+        assertTrue("small screen: " + small / upscaled, small > upscaled * 1.1f && small < s0);
     }
 
     @Test
@@ -301,9 +327,9 @@ public class PearlFilterTest {
         PearlFilter.Picture sharp = new PearlFilter.Picture(edge.width, edge.height);
         for (int y = 0; y < edge.height; y++) for (int x = 0; x < edge.width; x++) for (int c = 0; c < 3; c++)
             sharp.set(c, x, y, PearlFilter.sharpen(edge.at(c, x, y), edge.at(c, x, y - 1), edge.at(c, x - 1, y),
-                    edge.at(c, x + 1, y), edge.at(c, x, y + 1), PearlNet.DETAIL_MAX));
+                    edge.at(c, x + 1, y), edge.at(c, x, y + 1), NacreNet.DETAIL_MAX));
         PearlFilter.Picture strongest = plain(sharp, 48, 32);
-        float cap = (PearlNet.CLARITY_MAX + PearlNet.SHARPNESS_CLARITY) * PearlFilter.CLARITY_KNEE + PearlNet.RESIDUAL_MAX;
+        float cap = (NacreNet.CLARITY_MAX + NacreNet.SHARPNESS_CLARITY) * PearlFilter.CLARITY_KNEE + NacreNet.RESIDUAL_MAX;
         for (float qn : QNS)
             for (int i = 0; i < 2; i++) {
                 PearlFilter.Picture pearl = pearl(edge, 48, 32, i, qn);
@@ -318,7 +344,7 @@ public class PearlFilterTest {
         // No room below black or above white: the sharpen and the clarity leave it as the plain upscale has it
         PearlFilter.Picture edge = grey(24, 16, (x, y) -> x < 12 ? 0f : 1f);
         PearlFilter.Picture upscaled = plain(edge, 48, 32);
-        for (float strength : new float[]{0f, 0.7f, PearlNet.DETAIL_MAX})
+        for (float strength : new float[]{0f, 0.7f, NacreNet.DETAIL_MAX})
             assertArrayEquals(upscaled.planes[1],
                     PearlFilter.upscale(detail(PearlFilter.deblock(edge), strength, 0.95f), 48, 32).planes[1], 0f);
     }
@@ -411,20 +437,20 @@ public class PearlFilterTest {
         detail.put("MAX_PEAK", SharpenOnly.MAX_PEAK);
         detail.put("MIN_MAX", SharpenOnly.MIN_MAX);
         detail.put("CLARITY_KNEE", PearlFilter.CLARITY_KNEE);
-        detail.put("DETAIL_MAX", PearlNet.DETAIL_MAX);
-        detail.put("GATE_SCALE", PearlNet.GATE_SCALE);
-        detail.put("CLARITY_MAX", PearlNet.CLARITY_MAX);
-        detail.put("RESIDUAL_MAX", PearlNet.RESIDUAL_MAX);
-        detail.put("SHARPNESS_DETAIL", PearlNet.SHARPNESS_DETAIL);
-        detail.put("SHARPNESS_CLARITY", PearlNet.SHARPNESS_CLARITY);
+        detail.put("DETAIL_MAX", NacreNet.DETAIL_MAX);
+        detail.put("GATE_SCALE", NacreNet.GATE_SCALE);
+        detail.put("CLARITY_MAX", NacreNet.CLARITY_MAX);
+        detail.put("RESIDUAL_MAX", NacreNet.RESIDUAL_MAX);
+        detail.put("SHARPNESS_DETAIL", NacreNet.SHARPNESS_DETAIL);
+        detail.put("SHARPNESS_CLARITY", NacreNet.SHARPNESS_CLARITY);
         detail.put("DEBAND_RADIUS", PearlSteps.DEBAND_RADIUS);
         detail.put("DEBAND_DITHER", PearlSteps.DEBAND_DITHER);
         assertConstants(Pearl.DETAIL, detail);
         assertLuma(Pearl.DETAIL);
 
-        assertConstants(Pearl.MIX, Collections.singletonMap("DEBLOCK_MAX", PearlNet.DEBLOCK_MAX));
+        assertConstants(Pearl.MIX, Collections.singletonMap("DEBLOCK_MAX", NacreNet.DEBLOCK_MAX));
         Map<String, Float> smooth = new HashMap<>();
-        smooth.put("SMOOTH_MAX", PearlNet.SMOOTH_MAX);
+        smooth.put("SMOOTH_MAX", NacreNet.SMOOTH_MAX);
         smooth.put("CDEF_BLOCK", (float) PearlSteps.CDEF_BLOCK);
         smooth.put("CDEF_SECONDARY", PearlSteps.CDEF_SECONDARY);
         smooth.put("CDEF_DAMPING", PearlSteps.CDEF_DAMPING);
@@ -437,13 +463,13 @@ public class PearlFilterTest {
         assertLuma(Pearl.MEAN);
 
         Map<String, Float> features = new HashMap<>();
-        features.put("FEATURES", (float) PearlNet.FEATURES);
-        features.put("FEATURE_SCALE", PearlNet.FEATURE_SCALE);
-        features.put("GRID", (float) PearlNet.GRID);
+        features.put("FEATURES", (float) NacreNet.FEATURES);
+        features.put("FEATURE_SCALE", NacreNet.FEATURE_SCALE);
+        features.put("GRID", (float) NacreNet.GRID);
         assertConstants(Pearl.NET_FEATURES, features);
         assertLuma(Pearl.NET_FEATURES);
         // The net shaders take their weights at the marker line
         for (String net : new String[]{Pearl.NET_FEATURES, Pearl.NET_CONTEXT, Pearl.NET_HEADS})
-            assertTrue(net, shader(net).contains("\n" + PearlNet.MARKER + "\n"));
+            assertTrue(net, shader(net).contains("\n" + NacreNet.MARKER + "\n"));
     }
 }

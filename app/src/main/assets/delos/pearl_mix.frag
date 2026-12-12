@@ -1,7 +1,7 @@
 #version 310 es
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl, deblock mix pass, at the stream's size: the deblocked picture mixed into the stream picture by the net's
-// deblock map, the first half of PearlFilter.smooth (PearlNet.params explains the map's constant); keep them in step.
+// deblock map, the first half of PearlFilter.smooth (NacreNet.params explains the map's constant); keep them in step.
 // Away from the grid's borders the deblocked picture is the stream picture itself, so the mix leaves it unchanged. The
 // smoothing pass then blurs this picture, which every pixel would otherwise mix nine times. Per colour channel, in the
 // stream's encoding.

@@ -297,11 +297,11 @@ public class PearlStepsTest {
 
     // ---------------------------------------------------------------- the whole picture
 
-    private static final PearlNet NET;
+    private static final NacreNet NET;
 
     static {
         try {
-            NET = PearlNetTest.shipped();
+            NET = NacreNetTest.shipped();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

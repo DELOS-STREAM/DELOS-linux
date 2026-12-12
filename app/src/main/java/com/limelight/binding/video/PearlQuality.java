@@ -50,11 +50,11 @@ final class PearlQuality {
     /** The stream's per-frame quantiser, read from the decode units' bitstream. */
     StreamQp qp() { return qp; }
 
-    /** The net's bit-rate input now ({@link PearlNet#qn} of the measured bits per pixel). */
+    /** The net's bit-rate input now ({@link NacreNet#qn} of the measured bits per pixel). */
     float qn() { return qn; }
 
-    /** The net's input for {@code bpp} bits per pixel, kept within {@link PearlNet#Q_MIN_BPP}..{@link PearlNet#Q_MAX_BPP}. */
+    /** The net's input for {@code bpp} bits per pixel, kept within {@link NacreNet#Q_MIN_BPP}..{@link NacreNet#Q_MAX_BPP}. */
     static float normalised(float bpp) {
-        return PearlNet.qn(Math.max(PearlNet.Q_MIN_BPP, Math.min(PearlNet.Q_MAX_BPP, bpp)));
+        return NacreNet.qn(Math.max(NacreNet.Q_MIN_BPP, Math.min(NacreNet.Q_MAX_BPP, bpp)));
     }
 }

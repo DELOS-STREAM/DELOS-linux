@@ -684,8 +684,8 @@ subtitle under the name says "Upscaler"). Its modes are **Pearl** (setting value
 noise-gated sharpen (owner, 2026-12-11, after the MetalFX study; it replaced the FSRCNNX network Pearl ran from
 2026-12-06), steered per pixel by a tiny trained network at half the stream's size that picks how strongly each part
 of the picture is deblocked, smoothed, sharpened and lifted, also by the stream's measured bit rate and the upscale's
-scale (net `gq1` since 2026-12-12, replacing `g6r`; the weights are one generated file,
-`assets/delos/pearl_net.json`, so a retrained net of the same layout replaces them without code changes); its pipeline,
+scale and its output height (the net Nacre since 2026-12-13, replacing `gq1`; the weights are one generated file,
+`assets/delos/nacre.json`, so a retrained net of the same layout replaces them without code changes); its pipeline,
 constants, cost and evidence are in [PEARL.md](PEARL.md). The SGSR 1 and SGSR2-DV modes were
 removed with Pearl's arrival (owner, 2026-12-06: one winning upscaler, as DELOS Tide is the one frame generator); a stored
 `standard`, `high`, `temporal` or `temporal-quality` reads as Pearl. SGSR2-DV's design and measurements stay in

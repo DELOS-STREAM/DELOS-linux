@@ -24,16 +24,16 @@ import pearlnet as pn  # noqa: E402
 import pearlsteps as ps  # noqa: E402
 
 ASSETS = REPO / "app/src/main/assets/delos"
-WEIGHTS = json.loads((ASSETS / "pearl_net.json").read_text())
-GOLDEN = json.loads((REPO / "app/src/test/resources/pearl_golden.json").read_text())
+WEIGHTS = json.loads((ASSETS / "nacre.json").read_text())
+GOLDEN = json.loads((REPO / "app/src/test/resources/nacre_golden.json").read_text())
 MARKER = "// PEARL_NET_WEIGHTS"
 OPTIONS = "// PEARL_STEP_OPTIONS"
 VS = "#version 410 core\nvoid main(){ vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); gl_Position=vec4(p*2.0-1.0,0,1); }"
 
 
 def glsl_constants(w):
-    """PearlNet.glsl's text (the float literals may differ in form, not in value): layer 1's weight without the q and
-    scale columns, and no layer 1 bias (the l1Bias uniform, l1_bias)."""
+    """NacreNet.glsl's text (the float literals may differ in form, not in value): layer 1's weight without the q, scale
+    and out columns, and no layer 1 bias (the l1Bias uniform, l1_bias)."""
     heads = 5 + (4 if w["residual"] else 0)
     out = [f"const int CHANNELS = {w['channels']};", f"const int HEADS = {heads};"]
     for name in ("l1", "dw2", "pw2", "dw3", "head"):
@@ -46,11 +46,13 @@ def glsl_constants(w):
 
 
 def l1_bias(w, bpp, ow, oh, h):
-    """PearlNet.l1Bias in float32: layer 1's bias with qn and sn folded in, as the app sets the l1Bias uniform."""
+    """NacreNet.l1Bias in float32: layer 1's bias with qn, sn and on folded in, as the app sets the l1Bias uniform."""
     qn = float(pn.qn(torch.tensor(bpp, dtype=torch.float32)))
     sn = float(pn.sn(torch.tensor(oh / h, dtype=torch.float32)))
+    on = float(pn.on(torch.tensor(float(oh), dtype=torch.float32)))
     f = np.float32
-    return [f(b) + f(r[pn.NFEAT]) * f(qn) + f(r[pn.NFEAT + 1]) * f(sn) for b, r in zip(w["l1"]["bias"], w["l1"]["weight"])]
+    return [f(b) + f(r[pn.NFEAT]) * f(qn) + f(r[pn.NFEAT + 1]) * f(sn) + f(r[pn.NFEAT + 2]) * f(on)
+            for b, r in zip(w["l1"]["bias"], w["l1"]["weight"])]
 
 
 def torch_net(w):
@@ -244,7 +246,8 @@ def torch_run(net, img, hdr, sharpness, ow, oh, bpp):
     x0 = torch.tensor(np.ascontiguousarray(img), dtype=torch.float32).permute(2, 0, 1)[None]
     h, w = img.shape[:2]
     xdb = pn.deblock(x0)
-    P_ = pn.params_from(net(pn.features(xdb, torch.tensor([bool(hdr)]), torch.tensor([bpp]), torch.tensor([oh / h]))),
+    P_ = pn.params_from(net(pn.features(xdb, torch.tensor([bool(hdr)]), torch.tensor([bpp]), torch.tensor([oh / h]),
+                                       torch.tensor([float(oh)]))),
                         (h, w))
     P_["s"] = (P_["s"] + 0.3 * sharpness).clamp(max=1.4)
     P_["c"] = P_["c"] + 0.15 * sharpness

@@ -134,6 +134,13 @@ internal interface StreamMenuHost {
     fun setUpscalingSharpness(percent: Int)
     fun setSupersamplingLevel(level: Int)
 
+    /**
+     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch): whether Pearl runs the old net gq1
+     * instead of Nacre; null hides the row (release builds, platforms without the switch).
+     */
+    val pearlNetOld: Boolean? get() = null
+    fun setPearlNetOld(old: Boolean) {}
+
     // Frame generation: frames shown per game frame (1 = off); [frameGenChoice] the multiplier the switch turns on (2 to 4)
     val frameGenAvailable: Boolean get() = false
     val frameGenMultiplier: Int get() = 1

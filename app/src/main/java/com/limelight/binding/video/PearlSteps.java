@@ -518,14 +518,14 @@ final class PearlSteps {
      * {@code vy} (null: no carry). {@code picture}: Pearl's picture number (the grain's offset).
      */
     static PearlFilter.Picture frame(PearlFilter.Picture stream, int outWidth, int outHeight, float sharpness,
-                                     float strength, PearlNet net, boolean hdr, float qn, float meanQstep, float qstep,
+                                     float strength, NacreNet net, boolean hdr, float qn, float meanQstep, float qstep,
                                      History history, int[] vx, int[] vy, int picture, Tuning tuning) {
         int w = stream.width, h = stream.height;
         float scale = qpScale(qstep, meanQstep, tuning.qpGateExp);
         PearlFilter.Picture deblocked = PearlFilter.deblock(stream, scale);
-        float[][] z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(w), PearlNet.half(h), qn,
-                PearlNet.sn(outHeight, h));
-        PearlFilter.Params p = PearlNet.params(z, w, h, sharpness, strength);
+        float[][] z = net.heads(NacreNet.features(deblocked, hdr), NacreNet.half(w), NacreNet.half(h), qn,
+                NacreNet.sn(outHeight, h), NacreNet.on(outHeight));
+        PearlFilter.Params p = NacreNet.params(z, w, h, sharpness, strength);
         PearlFilter.Picture x1 = PearlFilter.mix(stream, deblocked, p);
         float cdef = cdefStrength(meanQstep, tuning.cdef);
         PearlFilter.Picture smoothed = smooth(x1, cdef > 0f ? cdefCodes(x1) : null, cdef, p.smooth);

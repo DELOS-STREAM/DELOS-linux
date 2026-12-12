@@ -1,5 +1,5 @@
-"""PearlNet: the tiny network that steers DELOS Pearl's filter per pixel (#116), and the differentiable PyTorch copy of
-Pearl it was trained through. This file is the ground truth the app's net (PearlNet.java, PearlFilter.java and the
+"""NacreNet: the tiny network that steers DELOS Pearl's filter per pixel (#116), and the differentiable PyTorch copy of
+Pearl it was trained through. This file is the ground truth the app's net (NacreNet.java, PearlFilter.java and the
 pearl_*.frag shaders) is checked against; export_weights.py turns a trained checkpoint into the app's weights file.
 
 Pearl: deblock (8 px grid) -> detail at stream size (Sharpen only's CAS at
@@ -155,8 +155,9 @@ def easu(lr, H, W, clamp=True):
 # ---------------- the parameter network ----------------
 NAMES = ("kdb", "m", "s", "gam", "c")
 NFEAT = 10
-# Layer 1's inputs: the NFEAT picture features, then the stream's bit rate (q) and scale, constant over a frame
-INPUTS = NFEAT + 2
+# Layer 1's inputs: the NFEAT picture features, then the stream's bit rate (q), the scale and the output height (out),
+# constant over a frame (Nacre, format 3; gq1, format 2, had no output height: it runs with a zero weight for it)
+INPUTS = NFEAT + 3
 
 
 def qn(bpp):
@@ -169,10 +170,15 @@ def sn(scale):
     return ((scale - 1.5) * 2).clamp(-1, 3)
 
 
-def features(xdb, hdr, bpp, scale):
-    """(B,12,h/2,w/2): the 2x2 luma block minus its mean (x16), the mean, the 5-tap range (2x2 max, x16), |luma - mip 2|
-    (2x2 mean, x16), the 8 px grid's border columns/rows (half-size index mod 4 in {0, 3}), the HDR flag, qn(bpp) and
-    sn(scale). The last two are constant per frame: the app folds them into layer 1's bias."""
+def on(outh):
+    """The output-height input: outh = Pearl's output height in pixels (1440 -> 0, 1080 -> -0.83, 2160 -> 1.17)."""
+    return (2 * torch.log2(outh / 1440)).clamp(-2, 2)
+
+
+def features(xdb, hdr, bpp, scale, outh):
+    """(B,13,h/2,w/2): the 2x2 luma block minus its mean (x16), the mean, the 5-tap range (2x2 max, x16), |luma - mip 2|
+    (2x2 mean, x16), the 8 px grid's border columns/rows (half-size index mod 4 in {0, 3}), the HDR flag, qn(bpp),
+    sn(scale) and on(outh). The last three are constant per frame: the app folds them into layer 1's bias."""
     Y = luma(xdb)
     U = F.pixel_unshuffle(Y, 2)
     mu = U.mean(1, keepdim=True)
@@ -182,11 +188,12 @@ def features(xdb, hdr, bpp, scale):
     gx = ((torch.arange(w, device=xdb.device) % 4) % 3 == 0).to(xdb.dtype).view(1, 1, 1, w).expand(B, 1, h, w)
     gy = ((torch.arange(h, device=xdb.device) % 4) % 3 == 0).to(xdb.dtype).view(1, 1, h, 1).expand(B, 1, h, w)
     const = lambda v: v.to(xdb.dtype).view(B, 1, 1, 1).expand(B, 1, h, w)
-    return torch.cat([(U - mu) * 16, mu, r, dm, gx, gy, const(hdr), const(qn(bpp)), const(sn(scale))], 1)
+    return torch.cat([(U - mu) * 16, mu, r, dm, gx, gy, const(hdr), const(qn(bpp)), const(sn(scale)),
+                      const(on(outh))], 1)
 
 
 class PNet(nn.Module):
-    """1x1 (12->C) -> depthwise 3x3 + 1x1 -> depthwise 3x3 dilation 2 [+ 1x1 -> depthwise 3x3 for depth 4] -> 1x1 heads,
+    """1x1 (13->C) -> depthwise 3x3 + 1x1 -> depthwise 3x3 dilation 2 [+ 1x1 -> depthwise 3x3 for depth 4] -> 1x1 heads,
     ReLU between, replicate padding (texture clamp), all at half the stream size."""
 
     def __init__(self, C=6, residual=False, depth=3):
@@ -206,7 +213,7 @@ class PNet(nn.Module):
             self.head.bias[1] = -6.0  # m ~ 0
             self.head.bias[4] = math.log(.375 / .625)  # c = 0.3
 
-    def macs_per_half_px(self):  # q and scale fold into layer 1's bias: no MAC
+    def macs_per_half_px(self):  # q, scale and out fold into layer 1's bias: no MAC
         C = self.C
         m = NFEAT * C + 9 * C + C * C + 9 * C + C * self.K
         if self.depth == 4: m += C * C + 9 * C
@@ -249,13 +256,15 @@ def pearl_stream(x0, P, xdb=None, quant=False):
     return q8(xd) if quant else xd
 
 
-def run(net, x0, hdr, H, W, bpp, quant=False, P=None):
+def run(net, x0, hdr, H, W, bpp, quant=False, P=None, outh=None):
     """Full learned Pearl: (B,3,h,w) decoded stream at bpp bits per pixel (B,) -> (B,3,H,W), plus the parameter maps.
-    net None = today's Pearl."""
+    net None = today's Pearl. outh: the whole output's height for the output-height input (default H; a tile's H is
+    not the picture's)."""
     xdb = deblock(x0)
     if P is None:
         scale = torch.full((x0.shape[0],), H / x0.shape[2])
-        P = const_params(x0) if net is None else params_from(net(features(xdb, hdr, bpp, scale)), x0.shape[2:])
+        oh = torch.full((x0.shape[0],), float(H if outh is None else outh))
+        P = const_params(x0) if net is None else params_from(net(features(xdb, hdr, bpp, scale, oh)), x0.shape[2:])
     xd = pearl_stream(x0, P, xdb, quant)
     o = easu(xd, H, W)
     return (q8(o) if quant else o), P

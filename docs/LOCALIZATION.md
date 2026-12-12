@@ -364,7 +364,7 @@ A text that fits no area gets its own area file (and a row here); an unrelated f
 
 Also untranslated: **Vibepollo**, **Apollo**, **Sunshine**, **Moonlight**, **Steam**, **SteamGridDB**, **IGDB**,
 **HowLongToBeat**, **PCGamingWiki**, **PyroWave**, **Android**, **Wi-Fi**, **HDR**, **HEVC**, **H.264**, **AV1**,
-**V-Sync**, **USB**, **PC**, **LFR**, key names (**Ctrl**, **Alt**, **Win**, **Esc**, **F11**), game and PC names,
+**V-Sync**, **USB**, **PC**, **LFR**, **Nacre** (DELOS Pearl's network), key names (**Ctrl**, **Alt**, **Win**, **Esc**, **F11**), game and PC names,
 profile names.
 
 ## Tone and style per language
@@ -414,6 +414,7 @@ extend it, record decisions here and keep it consistent across all files.
 | HDR | keep | HDR | HDR | HDR | HDR | HDR | HDR | HDR | HDR | HDR |
 | upscaler | translate descriptively | upscaler | escalador | upscaler | upscaler | Upscaler | アップスケーラー | 업스케일러 | 超分 | апскейлер |
 | supersampling | keep / transliterate | supersampling | supermuestreo | supersampling | supersampling | Supersampling | スーパーサンプリング | 슈퍼샘플링 | 超采样 | суперсемплінг |
+| Nacre | the name of DELOS Pearl's neural network (owner, 2026-12-13): keep, never translated, transliterated or inflected; rephrase instead | Nacre | Nacre | Nacre | Nacre | Nacre | Nacre | Nacre | Nacre | Nacre |
 | sharpness | translate | ostrost | nitidez | nitidez | netteté | Schärfe | シャープネス | 선명도 | 锐度 | різкість |
 | frame pacing | keep English term, explain in help | frame pacing | frame pacing | frame pacing | frame pacing | Frame-Pacing | フレームペーシング | 프레임 페이싱 | 帧节奏 | frame pacing |
 | controller | gamepad | ovladač | mando | controle | manette | Controller | コントローラー | 컨트롤러 | 手柄 | контролер |

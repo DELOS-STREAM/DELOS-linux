@@ -5,9 +5,9 @@
 // (the luma of mip level 2 of the smoothed picture, read bilinearly), soft-limited by CLARITY_KNEE and added to R, G and
 // B alike; both faded in by the noise gate (smoothstep of the five-pixel luma range from GATE_LOW to GATE_HIGH, both
 // scaled by the net's gate map and the frame's QP scale); then the net's residual. The gate's shut share starts from the
-// debanded pixel when deband is on. The net's strength, clarity and residual are scaled by netStrength (PearlNet.strength:
+// debanded pixel when deband is on. The net's strength, clarity and residual are scaled by netStrength (NacreNet.strength:
 // below 1 for a small stream on a small output); the Sharpness setting adds after that. Then the still blend: where the
-// deblocked picture's 4 px means did not change, a share of the previous Pearl picture. PearlFilter.detail, PearlNet.params
+// deblocked picture's 4 px means did not change, a share of the previous Pearl picture. PearlFilter.detail, NacreNet.params
 // and PearlSteps (deband, still) are the CPU reference and explain the constants; keep them in step. Per colour
 // channel, in the stream's encoding. Writes the gate into alpha and, with a second target, the result's luma (the
 // detail carry's inputs).
@@ -31,7 +31,7 @@ uniform highp sampler2D change;
 uniform int topRowLast;
 // The Sharpness setting, 0..1
 uniform float sharpness;
-// The net's strength k (PearlNet.strength), 0.7..1
+// The net's strength k (NacreNet.strength), 0.7..1
 uniform float netStrength;
 // The gate's per-frame scale (PearlSteps.qpScale) and deband's threshold (PearlSteps.debandThreshold; 0: off)
 uniform float qpScale;

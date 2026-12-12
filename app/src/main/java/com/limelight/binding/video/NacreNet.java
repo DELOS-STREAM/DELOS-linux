@@ -3,35 +3,47 @@ package com.limelight.binding.video;
 import com.google.gson.Gson;
 
 /**
- * DELOS Pearl's net (#116, owner 2026-12-11): a tiny network at half the stream's size that picks, for every part of the
- * picture, how strongly Pearl deblocks, smooths, sharpens and lifts clarity there, and a small luma correction of its
- * own. This class is the CPU reference of the three net passes ({@code pearl_net_features.frag},
+ * Nacre, DELOS Pearl's net (#116, owner 2026-12-11; Nacre since 2026-12-13): a tiny network at half the stream's size that
+ * picks, for every part of the picture, how strongly Pearl deblocks, smooths, sharpens and lifts clarity there, and a small
+ * luma correction of its own. This class is the CPU reference of the three net passes ({@code pearl_net_features.frag},
  * {@code pearl_net_context.frag}, {@code pearl_net_heads.frag}) and of how the stream-size passes turn the net's outputs
  * into Pearl's parameters; {@link PearlFilter} runs the filter with them.
  *
  * <p>The weights are data: {@link #WEIGHTS}, written by {@code tools/pearl/export_weights.py} from a trained checkpoint,
  * is the only file that changes when the net is retrained. {@link #glsl} turns it into the shaders' constants when Pearl
  * starts. The PyTorch definition the net was trained with ({@code tools/pearl/pearlnet.py}) is the ground truth;
- * PearlNetTest checks this class against it.
+ * NacreNetTest checks this class against it.
  *
- * <p>Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and two inputs constant over a frame (the
- * stream's bit rate {@link #qn} and the upscale's scale {@link #sn}), then a 1x1 layer to {@link #channels} channels, a
- * depthwise 3x3 and a 1x1 layer, a depthwise 3x3 with dilation 2, each followed by ReLU, then the 1x1 heads. The two
- * constant inputs fold into layer 1's bias once per frame ({@link #l1Bias}), so the per-pixel work is that of the ten
- * features. Every 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
+ * <p>Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and three inputs constant over a frame (the
+ * stream's bit rate {@link #qn}, the upscale's scale {@link #sn} and Pearl's output height {@link #on}), then a 1x1 layer
+ * to {@link #channels} channels, a depthwise 3x3 and a 1x1 layer, a depthwise 3x3 with dilation 2, each followed by ReLU,
+ * then the 1x1 heads. The constant inputs fold into layer 1's bias once per frame ({@link #l1Bias}), so the per-pixel work
+ * is that of the ten features. Every 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
+ *
+ * <p>Debug builds also carry the previous net, gq1 ({@link #OLD_WEIGHTS}, format 2: no output-height input), for the
+ * stream menu's comparison switch ({@link PearlNetSwitch}); only gq1 keeps the small-output strength rule ({@link #strength}).
  */
-final class PearlNet {
+final class NacreNet {
     /** The weights asset. */
-    static final String WEIGHTS = "delos/pearl_net.json";
+    static final String WEIGHTS = "delos/nacre.json";
+    /** The previous net, gq1, in debug builds only (app/src/debug/assets): the comparison switch's old net. */
+    static final String OLD_WEIGHTS = "delos/pearl_net_gq1.json";
     /** The weights file's layout version, {@code export_weights.py}'s FORMAT. */
-    static final int FORMAT = 2;
+    static final int FORMAT = 3;
+    /** gq1's layout: the inputs without the output height. */
+    static final int OLD_FORMAT = 2;
     /** Features per half-size pixel: the 2x2 luma block minus its mean (4), the mean, range, detail, grid x, grid y, HDR. */
     static final int FEATURES = 10;
-    /** Layer 1's inputs: the FEATURES, then the bit rate and the scale (columns {@link #Q_INPUT}, {@link #SCALE_INPUT}). */
-    static final int INPUTS = FEATURES + 2;
-    static final int Q_INPUT = FEATURES, SCALE_INPUT = FEATURES + 1;
-    /** The names the weights file gives the last two inputs. */
-    static final String Q_NAME = "q", SCALE_NAME = "scale";
+    /**
+     * Layer 1's inputs: the FEATURES, then the bit rate, the scale and the output height (columns {@link #Q_INPUT},
+     * {@link #SCALE_INPUT}, {@link #OUT_INPUT}); gq1 has no output height.
+     */
+    static final int INPUTS = FEATURES + 3;
+    static final int Q_INPUT = FEATURES, SCALE_INPUT = FEATURES + 1, OUT_INPUT = FEATURES + 2;
+    /** The names the weights file gives the last three inputs. */
+    static final String Q_NAME = "q", SCALE_NAME = "scale", OUT_NAME = "out";
+    /** The output height at which the output-height input is 0 ({@link #on}). */
+    static final int OUT_REFERENCE_HEIGHT = 1440;
     /**
      * The bits per stream pixel the net is fed are kept within these. The cap: near-clean streams (PC streams at 100 or
      * 200 Mbps) run as at 0.3 bpp (37 Mbps at 1080p60), where the net sharpens like the fixed Pearl with less halo and
@@ -68,11 +80,12 @@ final class PearlNet {
     static final float SHARPNESS_CLARITY = 0.15f;
 
     /**
-     * The net's own sharpening on a small picture (owner, 2026-12-12): a 720p stream shown at 1080p on a 7" screen looked
-     * a little over-sharpened at Sharpness 0, a 1080p stream on a 1548p iPad did not. {@link #strength} scales the net's
-     * detail strength, clarity and residual by k before the Sharpness setting adds to them: k = SMALL_OUTPUT_STRENGTH for
-     * a stream up to SMALL_STREAM_HEIGHT shown up to SMALL_OUTPUT_HEIGHT tall, 1 from FULL_STREAM_HEIGHT or from
-     * FULL_OUTPUT_HEIGHT on, linear in each height between. The one set of constants to tune.
+     * gq1's own sharpening on a small picture (owner, 2026-12-12): a 720p stream shown at 1080p on a 7" screen looked a
+     * little over-sharpened at Sharpness 0, a 1080p stream on a 1548p iPad did not. For gq1 only, {@link #strength} scales
+     * the net's detail strength, clarity and residual by k before the Sharpness setting adds to them: k =
+     * SMALL_OUTPUT_STRENGTH for a stream up to SMALL_STREAM_HEIGHT shown up to SMALL_OUTPUT_HEIGHT tall, 1 from
+     * FULL_STREAM_HEIGHT or from FULL_OUTPUT_HEIGHT on, linear in each height between. Nacre learned its small-output
+     * behaviour from its output-height input and always runs at 1.
      */
     static final float SMALL_OUTPUT_STRENGTH = 0.7f;
     static final int SMALL_STREAM_HEIGHT = 720, FULL_STREAM_HEIGHT = 1080;
@@ -95,23 +108,33 @@ final class PearlNet {
     boolean residual;
     Layer l1, dw2, pw2, dw3, head;
 
-    /** Reads and checks a weights file. */
-    static PearlNet parse(String json) {
-        PearlNet net = new Gson().fromJson(json, PearlNet.class);
-        if (net == null || net.format != FORMAT) throw new IllegalArgumentException("Pearl net: unknown format");
-        if (net.features != INPUTS || net.channels < 1 || net.channels > MAX_CHANNELS)
+    /** Reads and checks a weights file: Nacre's format, or gq1's (the debug comparison switch). */
+    static NacreNet parse(String json) {
+        NacreNet net = new Gson().fromJson(json, NacreNet.class);
+        if (net == null || (net.format != FORMAT && net.format != OLD_FORMAT))
+            throw new IllegalArgumentException("Pearl net: unknown format");
+        int inputs = net.inputs();
+        if (net.features != inputs || net.channels < 1 || net.channels > MAX_CHANNELS)
             throw new IllegalArgumentException("Pearl net: " + net.features + " inputs, " + net.channels + " channels");
-        if (net.inputs == null || net.inputs.length != INPUTS || !Q_NAME.equals(net.inputs[Q_INPUT])
-                || !SCALE_NAME.equals(net.inputs[SCALE_INPUT]))
-            throw new IllegalArgumentException("Pearl net: the last inputs are not " + Q_NAME + ", " + SCALE_NAME);
+        if (net.inputs == null || net.inputs.length != inputs || !Q_NAME.equals(net.inputs[Q_INPUT])
+                || !SCALE_NAME.equals(net.inputs[SCALE_INPUT])
+                || (net.hasOut() && !OUT_NAME.equals(net.inputs[OUT_INPUT])))
+            throw new IllegalArgumentException("Pearl net: the last inputs are not " + Q_NAME + ", " + SCALE_NAME
+                    + (net.hasOut() ? ", " + OUT_NAME : ""));
         int c = net.channels;
-        check(net.l1, c, INPUTS, "l1");
+        check(net.l1, c, inputs, "l1");
         check(net.dw2, c, 9, "dw2");
         check(net.pw2, c, c, "pw2");
         check(net.dw3, c, 9, "dw3");
         check(net.head, net.heads(), c, "head");
         return net;
     }
+
+    /** Whether layer 1 has the output-height input (Nacre; gq1 has not). */
+    boolean hasOut() { return format == FORMAT; }
+
+    /** Layer 1's inputs in this file's format. */
+    private int inputs() { return format == FORMAT ? INPUTS : INPUTS - 1; }
 
     private static void check(Layer layer, int out, int in, String name) {
         boolean ok = layer != null && layer.weight != null && layer.bias != null && layer.weight.length == out
@@ -142,12 +165,26 @@ final class PearlNet {
     }
 
     /**
-     * The net's strength k for a stream of {@code streamHeight} shown {@code outputHeight} tall (the display's size, after
-     * any supersampling): k = 1 - (1 - SMALL_OUTPUT_STRENGTH) (1 - a) (1 - b), with a = clamp((stream height - 720) /
-     * (1080 - 720), 0, 1) and b = clamp((output height - 1080) / (1440 - 1080), 0, 1). 720p to 1080p: 0.7; 1080p streams
-     * and outputs of 1440p or more: exactly 1.
+     * The output-height input for Pearl's output {@code outHeight} pixels tall (the height {@link #sn} uses): 0 at 1440,
+     * 2 log2(outHeight / 1440) within -2..2 (1080: -0.83, 2160: 1.17).
      */
-    static float strength(int streamHeight, int outputHeight) {
+    static float on(int outHeight) {
+        float o = (float) (2.0 * Math.log((double) outHeight / OUT_REFERENCE_HEIGHT) / Math.log(2.0));
+        return Math.max(-2f, Math.min(2f, o));
+    }
+
+    /**
+     * The net's strength k for a stream of {@code streamHeight} shown {@code outputHeight} tall (the display's size, after
+     * any supersampling). Nacre: 1. gq1: k = 1 - (1 - SMALL_OUTPUT_STRENGTH) (1 - a) (1 - b), with a = clamp((stream
+     * height - 720) / (1080 - 720), 0, 1) and b = clamp((output height - 1080) / (1440 - 1080), 0, 1). 720p to 1080p:
+     * 0.7; 1080p streams and outputs of 1440p or more: exactly 1.
+     */
+    float strength(int streamHeight, int outputHeight) {
+        return hasOut() ? 1f : smallOutputStrength(streamHeight, outputHeight);
+    }
+
+    /** gq1's strength rule ({@link #strength}). */
+    static float smallOutputStrength(int streamHeight, int outputHeight) {
         float a = ramp(streamHeight, SMALL_STREAM_HEIGHT, FULL_STREAM_HEIGHT);
         float b = ramp(outputHeight, SMALL_OUTPUT_HEIGHT, FULL_OUTPUT_HEIGHT);
         return 1f - (1f - SMALL_OUTPUT_STRENGTH) * (1f - a) * (1f - b);
@@ -157,10 +194,16 @@ final class PearlNet {
         return Math.max(0f, Math.min(1f, (float) (value - low) / (high - low)));
     }
 
-    /** Layer 1's bias with the two constant inputs folded in: {@code bias[c] + W[c][q] qn + W[c][scale] sn}, into {@code out}. */
-    float[] l1Bias(float qn, float sn, float[] out) {
-        for (int c = 0; c < channels; c++)
-            out[c] = l1.bias[c] + l1.weight[c][Q_INPUT] * qn + l1.weight[c][SCALE_INPUT] * sn;
+    /**
+     * Layer 1's bias with the constant inputs folded in: {@code bias[c] + W[c][q] qn + W[c][scale] sn + W[c][out] on}
+     * (gq1: without the last term), into {@code out}.
+     */
+    float[] l1Bias(float qn, float sn, float on, float[] out) {
+        boolean withOut = hasOut();
+        for (int c = 0; c < channels; c++) {
+            float[] w = l1.weight[c];
+            out[c] = l1.bias[c] + w[Q_INPUT] * qn + w[SCALE_INPUT] * sn + (withOut ? w[OUT_INPUT] * on : 0f);
+        }
         return out;
     }
 
@@ -201,12 +244,12 @@ final class PearlNet {
     }
 
     /**
-     * The net on the features of a {@code hw} x {@code hh} half-size picture at the bit-rate input {@code qn} and the scale
-     * input {@code sn}: heads() planes of raw head outputs.
+     * The net on the features of a {@code hw} x {@code hh} half-size picture at the bit-rate input {@code qn}, the scale
+     * input {@code sn} and the output-height input {@code on}: heads() planes of raw head outputs.
      */
-    float[][] heads(float[][] features, int hw, int hh, float qn, float sn) {
+    float[][] heads(float[][] features, int hw, int hh, float qn, float sn, float on) {
         int n = hw * hh;
-        float[] bias = l1Bias(qn, sn, new float[channels]);
+        float[] bias = l1Bias(qn, sn, on, new float[channels]);
         float[][] a = new float[channels][n];
         for (int p = 0; p < n; p++)
             for (int o = 0; o < channels; o++) {

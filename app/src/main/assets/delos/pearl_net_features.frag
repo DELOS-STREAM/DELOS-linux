@@ -1,10 +1,10 @@
 #version 310 es
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl's net, pass 1 of 3, at half the stream's size: the features of the deblocked picture's 2x2 block, then the
-// net's first 1x1 layer with ReLU. PearlNet.features and PearlNet.heads are the CPU reference and explain the
-// features; keep the two in step. The weights come from PearlNet.WEIGHTS: Pearl puts them in place of the marker line.
+// net's first 1x1 layer with ReLU. NacreNet.features and NacreNet.heads are the CPU reference and explain the
+// features; keep the two in step. The weights come from NacreNet.WEIGHTS: Pearl puts them in place of the marker line.
 // Layer 1's bias is a uniform: the net's two inputs that are constant over a frame (the stream's bit rate and the
-// upscale's scale) are folded into it on the CPU (PearlNet.l1Bias).
+// upscale's scale) are folded into it on the CPU (NacreNet.l1Bias).
 // The net's textures hold the picture's top row first, whatever the stream copy's orientation.
 precision highp float;
 precision highp int;
@@ -40,7 +40,7 @@ void main() {
     size = textureSize(deblocked, 0);
     ivec2 q = ivec2(gl_FragCoord.xy);
     // The 4x4 window around the block, the edge repeated: picture columns (rows) 2q - 1 .. 2q + 2. On an odd last column
-    // (row) the block's second pixel is its first one again, as in PearlNet.features.
+    // (row) the block's second pixel is its first one again, as in NacreNet.features.
     float l[16];
     for (int j = 0; j < 4; j++) {
         int y = row(clamp(2 * q.y - 1 + j, 0, size.y - 1));

@@ -23,13 +23,13 @@ import java.util.Locale;
 /**
  * DELOS Pearl's dump tool (#116): runs {@link Pearl} headlessly over pictures pushed to the device and writes what it makes,
  * so the device's output can be compared with the CPU reference ({@link PearlFilter#run}) and the PyTorch Pearl the net
- * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W, bpp)}; the net at full strength, 1; Sharpness as PearlNet.params
+ * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W, bpp)}; the net at full strength, 1; Sharpness as NacreNet.params
  * adds it), without the steps of {@link PearlSteps} (no stream quantiser).
  *
  * <p>Input: {@code pearl/in/<name>.png} in the app's external files folder (8-bit RGB, the picture's top row first). Output:
  * {@code pearl/out/<name>_s<sharpness>.png} per Sharpness. Arguments: {@code -e size WxH} (the target size; default twice
  * the picture's), {@code -e sharpness 0,100} (the Sharpness values, percent; this is the default) and {@code -e bpp 0.16}
- * (the stream's bits per pixel the net is told, kept within PearlNet's bounds as in a stream; default 0.16, 20 Mbps at
+ * (the stream's bits per pixel the net is told, kept within NacreNet's bounds as in a stream; default 0.16, 20 Mbps at
  * 1080p60). Run: {@code adb shell am instrument -w [-e size 1920x1080] [-e sharpness 0,50,100] [-e bpp 0.3]
  * io.github.meitoncz.delos.debug/com.limelight.binding.video.PearlDumpInstrumentation}.
  */
@@ -64,7 +64,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
             check(EGL14.eglMakeCurrent(display, surface, surface, context), "EGL current");
             report.append("GPU: ").append(GLES31.glGetString(GLES31.GL_RENDERER)).append('\n');
-            Pearl pearl = new Pearl(getTargetContext(), false);
+            Pearl pearl = new Pearl(getTargetContext(), false, PearlNetSwitch.oldNet());
             try {
                 report.append(dump(pearl, new File(getTargetContext().getExternalFilesDir(null), "pearl")));
             } finally {
