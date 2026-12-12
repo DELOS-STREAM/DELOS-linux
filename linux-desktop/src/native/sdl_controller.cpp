@@ -53,27 +53,29 @@ constexpr float TRACKPAD_SPEED_MS = 60.0f;
 // A finger slower than this (pad widths a second) rests and moves nothing; up to twice this the movement fades in
 constexpr float TRACKPAD_REST_SPEED = 0.1f;
 // Acceleration: a slow finger moves the mouse or wheel this share of its units a stroke, a fast one this share, eased between these
-// speeds (pad widths a second), so small moves are precise and a flick crosses the screen or a long list
+// speeds (pad widths a second), so small moves are precise and a flick crosses the screen or a long list. The wheel's curve is steeper
+// (the owner, 2026-12-12): a slow swipe across the pad scrolls about four notches, a fast one about forty, then spins on
 struct Acceleration {
     float slowGain, fastGain;
 };
 constexpr Acceleration MOUSE_ACCELERATION{0.35f, 1.25f};
-constexpr Acceleration WHEEL_ACCELERATION{0.6f, 3.0f};
+constexpr Acceleration WHEEL_ACCELERATION{0.4f, 4.5f};
 constexpr float TRACKPAD_SLOW_SPEED = 0.15f;
 constexpr float TRACKPAD_FAST_SPEED = 2.5f;
 // The Steam Deck's left trackpad is the wheel, as in Steam's desktop layout: a full swipe across scrolls this many 120ths of a notch
-// (six notches, about 5 mm of the 32.5 mm pad each) before WHEEL_ACCELERATION
-constexpr float TRACKPAD_SCROLL_UNITS = 6 * 120.0f;
+// (ten notches, about 3 mm of the 32.5 mm pad each) before WHEEL_ACCELERATION
+constexpr float TRACKPAD_SCROLL_UNITS = 10 * 120.0f;
 // The wheel is a flywheel the whole time: its speed eases towards the finger's (accelerated) speed over this long while a finger is
 // on it, so a finger at rest slows it smoothly and a new touch never stops it hard
 constexpr float WHEEL_FLYWHEEL_MS = 200.0f;
 // A flick glides on, as Steam's trackball mouse and its scroll wheel's spin do on the Deck: a finger lifted faster than [start] (pad
 // widths a second) keeps its speed, which fades over [fadeMs] (Steam's friction) until it is slower than [stop] (units a second). A
-// touch stops the trackball; the wheel's flywheel takes the finger again
+// touch stops the trackball; the wheel's flywheel takes the finger again, and a flick hands it the finger's speed, so its spin
+// follows the release speed
 struct GlideFriction {
     float start, fadeMs, stop;
 };
-constexpr GlideFriction WHEEL_GLIDE{0.0f, 420.0f, 50.0f};
+constexpr GlideFriction WHEEL_GLIDE{0.5f, 500.0f, 50.0f};
 constexpr GlideFriction TRACKBALL_GLIDE{0.8f, 260.0f, 25.0f};
 // The Steam Deck's trackpads have no switch: as in Steam, a press is the finger's pressure (SDL's, 0..1) rising to
 // TRACKPAD_PRESS_PRESSURE, and it lets go below TRACKPAD_RELEASE_PRESSURE, with a haptic click each way. A touch never clicks.
@@ -686,19 +688,32 @@ bool startGlide(Glide& glide, const TrackpadFinger& tracked, const GlideFriction
 }
 
 /**
- * The wheel's flywheel [glide] and its finger: [down] at [time] it takes hold (a spinning wheel keeps spinning), [up] it lets go and
- * glides on with WHEEL_GLIDE's friction (a wheel slower than its stop speed stops there), and each move sets the speed it eases
- * towards: the finger's smoothed speed ([unitsX], [unitsY] a stroke, times the acceleration's gain, faded in above
- * TRACKPAD_REST_SPEED as the mouse is).
+ * The wheel's flywheel [glide] and its finger: [down] at [time] it takes hold (a spinning wheel keeps spinning), and each move sets
+ * the speed it eases towards: the finger's smoothed speed ([unitsX], [unitsY] a stroke, times the acceleration's gain, faded in above
+ * TRACKPAD_REST_SPEED as the mouse is) along its main axis only, so a swipe down never scrolls sideways too. [up] it lets go: a flick
+ * hands it the finger's speed at once (the spin follows the release speed), and it glides on with WHEEL_GLIDE's friction; a wheel
+ * slower than its stop speed stops there.
  */
 void driveFlywheel(Glide& glide, const TrackpadFinger& tracked, bool down, bool up, float unitsX, float unitsY, Uint32 time) {
     if (down && !glide.on) glide = Glide{true, WHEEL_GLIDE, 0, 0, 0, 0, time};
     if (!glide.on) return;
+    const float fade = smoothstep(TRACKPAD_REST_SPEED, 2 * TRACKPAD_REST_SPEED, tracked.speed);
+    float fingerX = tracked.vx * unitsX * tracked.gain * fade;
+    float fingerY = tracked.vy * unitsY * tracked.gain * fade;
+    if (std::abs(fingerY) >= std::abs(fingerX)) fingerX = 0;
+    else fingerY = 0;
     glide.held = !up && tracked.finger >= 0;
-    if (!glide.held && std::hypot(glide.vx, glide.vy) < glide.friction.stop) glide.on = false;
-    const float fade = glide.held ? smoothstep(TRACKPAD_REST_SPEED, 2 * TRACKPAD_REST_SPEED, tracked.speed) : 0.0f;
-    glide.tx = tracked.vx * unitsX * tracked.gain * fade;
-    glide.ty = tracked.vy * unitsY * tracked.gain * fade;
+    if (glide.held) {
+        glide.tx = fingerX;
+        glide.ty = fingerY;
+        return;
+    }
+    if (tracked.speed >= glide.friction.start && std::hypot(fingerX, fingerY) > std::hypot(glide.vx, glide.vy)) {
+        glide.vx = fingerX;
+        glide.vy = fingerY;
+    }
+    glide.tx = glide.ty = 0;
+    if (std::hypot(glide.vx, glide.vy) < glide.friction.stop) glide.on = false;
 }
 
 /**

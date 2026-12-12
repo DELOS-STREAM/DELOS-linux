@@ -133,17 +133,39 @@ class SdlControllerTest {
         val slow = replay(95407)!!
         assertTrue("slow moves ended at ${slow[1]}, ${slow[2]}", slow[1] in 140..260 && slow[2] in -260..-120)
         // The left trackpad is the wheel, a flywheel accelerated more than the mouse and scrolling naturally (the content follows the
-        // finger): its speed follows the finger's with a lag, so a fast swipe down 0.98 of the pad scrolls about 7 notches up while
-        // the finger is on it, then spins on for about 11 more over about two seconds, as a phone's list does
+        // finger): its speed follows the finger's with a lag, so a fast swipe down 0.98 of the pad scrolls about 15 notches up while
+        // the finger is on it, then spins on for about 32 more over two and a half seconds, as a phone's list does; it never also
+        // scrolls sideways
         val wheel = replay(108000)!!
-        assertTrue("wheel turned ${wheel[2]}", wheel[2] in 650..1000)
-        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in 1000..1700 && wheel[6] in 1200..2400)
+        assertTrue("wheel turned ${wheel[2]}", wheel[2] in 1600..2150)
+        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in 3300..4500 && wheel[6] in 2000..3200)
+        assertTrue("wheel went sideways ${wheel[1]}, ${wheel[4]}", kotlin.math.abs(wheel[1]) < 200 && kotlin.math.abs(wheel[4]) < 100)
     }
 
-    /** A finger on the Deck's right trackpad moving right from 0.2 to 0.8 of it in [moveMs], resting [restMs], then lifted. */
-    private fun stroke(moveMs: Int, restMs: Int): FloatArray {
+    @Test fun theWheelsTravelGrowsSteeplyWithTheSwipesSpeed() {
+        // The same swipe down 0.6 of the left trackpad in 3 s, 0.3 s and 0.15 s: units sent until the lift plus the spin after it
+        val slow = SdlController.trackpadReplay(stroke(3000, 0, vertical = true), 2, 0)
+        assumeTrue("The SDL controller bridge is not built here", slow != null)
+        val fast = SdlController.trackpadReplay(stroke(300, 0, vertical = true), 2, 0)!!
+        val flick = SdlController.trackpadReplay(stroke(150, 0, vertical = true), 2, 0)!!
+        // A slow swipe stays precise: about two notches; a fast one goes about forty, more than ten times as far
+        val slowTravel = slow!![2] + slow[5]
+        val fastTravel = fast[2] + fast[5]
+        assertTrue("slow swipe scrolled $slowTravel", slowTravel in 150..450)
+        assertTrue("fast swipe scrolled $fastTravel", fastTravel in 4000..6500 && fastTravel > 10 * slowTravel)
+        // The spin follows the release speed: a quicker flick spins further
+        assertTrue("flick spun ${flick[5]}, fast swipe ${fast[5]}", flick[5] > fast[5] * 3 / 2)
+    }
+
+    /**
+     * A finger on a Deck trackpad moving from 0.2 to 0.8 of it in [moveMs], resting [restMs], then lifted: right on the right trackpad,
+     * or down on the left one ([vertical]).
+     */
+    private fun stroke(moveMs: Int, restMs: Int, vertical: Boolean = false): FloatArray {
         val samples = ArrayList<Float>()
-        fun report(time: Int, kind: Int, x: Float) { samples += listOf(time.toFloat(), kind.toFloat(), 0f, x, 0.5f, 0f) }
+        fun report(time: Int, kind: Int, at: Float) {
+            samples += listOf(time.toFloat(), kind.toFloat(), 0f, if (vertical) 0.5f else at, if (vertical) at else 0.5f, 0f)
+        }
         report(0, 0, 0.2f)
         for (time in 4..moveMs step 4) report(time, 1, 0.2f + 0.6f * time / moveMs)
         for (time in moveMs + 4..moveMs + restMs step 4) report(time, 1, 0.8f)
