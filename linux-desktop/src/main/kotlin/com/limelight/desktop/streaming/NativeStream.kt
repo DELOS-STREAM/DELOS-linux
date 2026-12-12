@@ -196,6 +196,12 @@ internal class NativeStream(
             DiagLog.i("Stream", "Waiting for the previous stream to stop") // l10n-ignore
             if (!StreamStops.awaitIdle { !finishing }) return
         }
+        // Without the stream core nothing can connect: the result names the missing library (DELOS-STREAM/DELOS-linux#18)
+        NativeMoonlightCore.failure?.let { failure ->
+            DiagLog.e("Stream", "The stream cannot start: ${failure.summary}") // l10n-ignore
+            runOnUiThread { failToStart(null, 0, failure.summary) }
+            return
+        }
         psConsoleId?.let { connectPlayStation(it); return }
         try {
             val target = StreamTarget.from(intent)

@@ -159,9 +159,8 @@ fun runLinuxShell(args: Array<String>) {
             com.limelight.shell.settings.DesktopDecoders.hdrEdrNote =
                 hdr.hdr10 && !com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
         }, "DELOS HDR probe").apply { isDaemon = true }.start()
-    } else {
-        com.limelight.diag.DiagLog.w("Stream", "The stream core could not be loaded; streams will fail") // l10n-ignore
     }
+    // A core that did not load is in NativeLoadFailures: the shell logs and shows it (LinuxShell), a stream start reports it
     // Big Picture / Game Mode: always full screen, the window cannot leave it (WindowChrome.forcedFullscreen); the Display tab then
     // has no "Open in full screen" row
     val forcedFullscreen = WindowChrome.forcedFullscreen()

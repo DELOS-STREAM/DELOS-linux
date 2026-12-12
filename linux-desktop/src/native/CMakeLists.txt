@@ -139,6 +139,13 @@ set_target_properties(delos-volume PROPERTIES
     INSTALL_RPATH "$ORIGIN"
     BUILD_WITH_INSTALL_RPATH TRUE)
 
+# MoonBridge's init alone, for a system where the stream core cannot load (NativeMoonlightCore.loadFallback, DELOS-linux#18): it
+# needs nothing but libc, so the shell keeps working and the stream start reports the missing library.
+add_library(delos-core-fallback SHARED core_fallback.c)
+target_include_directories(delos-core-fallback PRIVATE ${JNI_INCLUDE_DIRS})
+target_link_options(delos-core-fallback PRIVATE -Wl,--no-undefined)
+set_target_properties(delos-core-fallback PROPERTIES C_VISIBILITY_PRESET hidden)
+
 # Real-trailer smoke program: delos-trailer-smoke SECONDS URL [SOUND_URL] (network). Not part of the user package.
 add_executable(delos-trailer-smoke trailer_smoke.cpp trailer_decoder.cpp)
 target_compile_features(delos-trailer-smoke PRIVATE cxx_std_17)

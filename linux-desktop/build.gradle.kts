@@ -179,6 +179,7 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
         nativeLibraryDirectory.map { it.file("libdelos-trailer.so") },
         nativeLibraryDirectory.map { it.file("libdelos-volume.so") },
         nativeLibraryDirectory.map { it.file("libdelos-hdr.so") },
+        nativeLibraryDirectory.map { it.file("libdelos-core-fallback.so") },
     )
 }
 tasks.register("buildSdlController") { dependsOn(buildNativeAdapters) }
@@ -226,7 +227,8 @@ val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") 
     dependsOn(buildNativeAdapters)
     from(moonlightCoreLibrary)
     from(nativeLibraryDirectory) {
-        include("libdelos-core-bridge.so", "libdelos-sdl-controller.so", "libdelos-trailer.so", "libdelos-volume.so", "libdelos-hdr.so")
+        include("libdelos-core-bridge.so", "libdelos-core-fallback.so", "libdelos-sdl-controller.so", "libdelos-trailer.so",
+            "libdelos-volume.so", "libdelos-hdr.so")
     }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
 }

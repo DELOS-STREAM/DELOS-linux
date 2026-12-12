@@ -151,6 +151,36 @@ After a native change that does not take effect, remove `linux-desktop/build`, `
 `~/.cache/delos/native` and build again. A Gradle task that fails can leave an old distributable in place: check that
 the build log says `BUILD SUCCESSFUL` before installing.
 
+Before installing, check the natives **on SteamOS itself**, outside the container (the container's libraries are not the
+system's): `bash package/linux/check-native-deps.sh build/compose/binaries/main/app/delos-linux-preview` must print
+`PASS`. `install-user.sh` runs the same check and warns. A natives build made on a newer system (a current Arch or
+CachyOS with OpenSSL 4 and a newer FFmpeg) needs `libcrypto.so.4` and newer `libavcodec`/`libavutil`/`libswscale`,
+which SteamOS does not have: streaming and the controllers then fail ([#18](https://github.com/DELOS-STREAM/DELOS-linux/issues/18)).
+
+### Native libraries at run time
+
+The natives travel in the application JAR and are unpacked at every start to `~/.cache/delos/native/linux-x86_64`, each
+compared byte for byte with the JAR's copy (`NativeLibraryBundle.extract`). An adapter unpacked there always takes the
+bundled Moonlight core through the same comparison, never a file an older DELOS left in the cache ([#18](https://github.com/DELOS-STREAM/DELOS-linux/issues/18));
+the build-tree paths (`build-linux/core`, `delos.*.library`) are for development only. A library the dynamic linker
+refuses is logged with the missing file (`Native` lines, e.g. `libdelos-core-bridge.so needs libcrypto.so.4`) and shown as
+an error toast for the stream core and the controllers; the trailers, the volume dial and HDR only switch off. Without the
+stream core, `libdelos-core-fallback.so` (libc only) supplies MoonBridge's `init`, so the shell keeps working and a
+game start ends in the stream's "Couldn't start the stream" result with the missing library as its details.
+
+### Which package for which system
+
+The natives link the system's own OpenSSL, FFmpeg, SDL2 and libplacebo, so a package runs only where those library
+versions exist. Build each package on its target:
+
+| Package | Built on | For |
+|---|---|---|
+| Portable archive for SteamOS (`install-user.sh`) | The Deck's `delos-steamos` container, checked with `check-native-deps.sh` on SteamOS | Steam Deck (SteamOS) |
+| Arch package (`package-arch.sh`) | Current Arch or CachyOS | Arch, CachyOS |
+| SteamOS Flatpak | Carries its own libraries on the Freedesktop runtime | Steam Deck and any other distribution, or when unsure |
+
+A SteamOS update that changes one of those libraries needs a new SteamOS build; `check-native-deps.sh` shows it.
+
 ### Logs
 
 - App log: `~/.local/share/delos/files/diagnostics/diag-0.log` (`HDR window shown …` counter lines every 5 s).

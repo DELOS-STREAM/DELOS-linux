@@ -9,10 +9,17 @@ data class MoonlightCoreProbe(val stages: List<String>, val launchQueryParameter
 /** Narrow JNI access to actual moonlight-common-c exports; it deliberately does not claim to start a session. */
 object NativeMoonlightCore {
     @Volatile private var loaded = false
+    /** The libraries the linker refused stay refused in this process: one attempt, one recorded failure. */
+    @Volatile private var attempted = false
+    private val CORE_LIBRARIES = setOf("libmoonlight-common-c.so", "libdelos-core-bridge.so")
+
+    /** Why the stream core did not load, or null (DELOS-STREAM/DELOS-linux#18): a stream start reports it instead of streaming. */
+    val failure: NativeLoadFailure? get() = if (loaded) null else NativeLoadFailures.firstOf(CORE_LIBRARIES)
 
     @Synchronized
     fun load(): Boolean {
-        if (loaded) return true
+        if (loaded || attempted) return loaded
+        attempted = true
         val explicit = System.getProperty("delos.core.library")?.let(Path::of)
         val candidates = listOfNotNull(
             explicit,
@@ -23,21 +30,29 @@ object NativeMoonlightCore {
         loaded = try {
             val library = local ?: NativeLibraryBundle.extract("libdelos-core-bridge.so")
             if (library != null) {
-                if (!NativeLibraryBundle.loadMoonlightDependency(library)) false
-                else {
-                    System.load(library.toAbsolutePath().toString())
-                    true
-                }
+                NativeLibraryBundle.loadMoonlightDependency(library) && NativeLibraryBundle.load(library)
             } else {
                 System.loadLibrary("delos-core-bridge")
                 true
             }
-        } catch (_: UnsatisfiedLinkError) {
+        } catch (failure: UnsatisfiedLinkError) {
+            NativeLoadFailures.record("libdelos-core-bridge.so", failure)
             false
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeLoadFailures.record("libdelos-core-bridge.so", failure)
             false
         }
+        if (!loaded) loadFallback()
         return loaded
+    }
+
+    /**
+     * Without the core, MoonBridge's class initializer (its native init) would throw wherever the shell first reads MoonBridge (the
+     * stream settings when a game starts) and stop the window. libdelos-core-fallback.so has that init alone and needs only libc:
+     * the shell keeps working and the stream start reports [failure].
+     */
+    private fun loadFallback() {
+        runCatching { NativeLibraryBundle.extract("libdelos-core-fallback.so")?.let(NativeLibraryBundle::load) }
     }
 
     @Synchronized

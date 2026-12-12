@@ -25,6 +25,12 @@
    Fullscreen changes require regression coverage for restart persistence and
    return from gameplay. When a compositor
    is available, run the [window-mode check](WINDOW_MODE.md) and record its limits.
+   Package targets ([which package for which system](../../../docs/HANDOFF_LEE.md#which-package-for-which-system)):
+   build the SteamOS portable archive's natives in the Deck's `delos-steamos` container and the Arch package on
+   current Arch/CachyOS; never ship one system's natives as the other's. Run `check-native-deps.sh` on each target
+   system itself (SteamOS outside any container); any "not found" blocks that package. The release notes name the
+   package for each system: SteamOS build or Flatpak for the Steam Deck, Arch package for Arch/CachyOS, Flatpak
+   for everything else.
 7. Check GPL-3.0/attribution/notices (including MOONLIGHT_QT_NOTICE.txt).
    Update BUGS.md, PORTING.md, UPSTREAM_SYNC.md, technical docs and release notes
    with actual results and missing functionality. Record elapsed build time.

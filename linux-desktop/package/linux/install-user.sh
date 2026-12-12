@@ -48,6 +48,10 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 printf 'Installed DELOS under %s\n' "$install_root"
 printf 'Launch it from the application menu or run: "%s/bin/delos-linux-preview"\n' "$install_root"
+# A package built for another system lacks libraries here (DELOS-STREAM/DELOS-linux#18): say so now, not at the first stream
+if [[ -f "$archive_root/check-native-deps.sh" ]] && ! bash "$archive_root/check-native-deps.sh" "$install_root"; then
+    printf 'Warning: with this package DELOS cannot stream or read controllers on this system.\n' >&2
+fi
 
 # Optional: DELOS in Steam (Game Mode on the Steam Deck lists only Steam's games). Steam's own window adds it.
 if command -v steam >/dev/null 2>&1; then

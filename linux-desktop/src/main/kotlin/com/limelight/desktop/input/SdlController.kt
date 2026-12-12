@@ -2,6 +2,7 @@
 package com.limelight.desktop.input
 
 import com.limelight.desktop.nativeapi.NativeLibraryBundle
+import com.limelight.desktop.nativeapi.NativeLoadFailures
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -238,7 +239,11 @@ object SdlController {
         return if (libraryLoaded) nativeQueueSmoke() else null
     }
 
+    /** The adapter the linker refused stays refused in this process: one attempt, one recorded failure (NativeLoadFailures). */
+    @Volatile private var loadFailed = false
+
     private fun loadNativeLibrary(bundledOnly: Boolean = false): Boolean {
+        if (loadFailed) return false
         if (bundledOnly) {
             val library = NativeLibraryBundle.extract("libdelos-sdl-controller.so") ?: return false
             if (!NativeLibraryBundle.loadMoonlightDependency(library)) return false
@@ -251,18 +256,23 @@ object SdlController {
             Path.of("linux-desktop/build/native/libdelos-sdl-controller.so"),
         )
         val local = candidates.firstOrNull(Files::isRegularFile)
-        return try {
+        val loaded = try {
             val library = local ?: NativeLibraryBundle.extract("libdelos-sdl-controller.so")
             if (library != null) {
-                if (!NativeLibraryBundle.loadMoonlightDependency(library)) return false
-                System.load(library.toAbsolutePath().toString())
-            } else System.loadLibrary("delos-sdl-controller")
-            true
-        } catch (_: UnsatisfiedLinkError) {
+                NativeLibraryBundle.loadMoonlightDependency(library) && NativeLibraryBundle.load(library)
+            } else {
+                System.loadLibrary("delos-sdl-controller")
+                true
+            }
+        } catch (failure: UnsatisfiedLinkError) {
+            NativeLoadFailures.record("libdelos-sdl-controller.so", failure)
             false
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeLoadFailures.record("libdelos-sdl-controller.so", failure)
             false
         }
+        loadFailed = !loaded
+        return loaded
     }
 
     private external fun nativeInit(): Boolean

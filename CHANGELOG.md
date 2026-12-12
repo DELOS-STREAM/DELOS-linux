@@ -45,6 +45,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **DELOS for Linux on the Steam Deck:** After an update over an older version, the native app starts streams and reads the Deck's controls again. When a package does not fit the system because a library DELOS needs is missing, DELOS now says so instead of freezing, and the installer warns right away.
 - **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
 - **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.
 - **Settings on Linux:** Switches that only work on Android phones and tablets, such as screen orientation, the external display mode, the Joy-Con fix and force QWERTY, no longer show on Linux.

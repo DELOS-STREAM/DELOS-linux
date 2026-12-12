@@ -86,6 +86,11 @@ non-Steam game (automatic setup with artwork: [#11](https://github.com/DELOS-STR
 On Arch or CachyOS, `linux-desktop/package/arch/package-arch.sh` builds a local pacman package. A Flatpak is planned
 ([#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5)).
 
+A package runs only on the kind of system it was built for, because DELOS uses the system's own OpenSSL and FFmpeg: the
+SteamOS build for the Steam Deck, the Arch package for Arch and CachyOS, the Flatpak anywhere else
+([which package for which system](docs/HANDOFF_LEE.md#which-package-for-which-system)). `check-native-deps.sh` in the
+package, run on the system itself, lists any library it lacks; the installer runs it too.
+
 ## 🛠️ Technical notes
 
 | Topic | Where |

@@ -101,6 +101,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     private val metadata: GameMetadataStore
     private val igdbImages: IgdbImageCache
     private val startup: StartupStore
+    private val nativeFailures: AutoCloseable
     private val boxArt: BoxArtCache
     private val artwork: ArtworkStore
     private val launcher: GameLauncher
@@ -175,6 +176,12 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 ToastKind.ERROR -> Cue.ERROR
                 ToastKind.INFO, ToastKind.ACTION -> Cue.TOAST_INFO
             })
+        }
+        // A native library the linker refused (DELOS-STREAM/DELOS-linux#18): logged with the missing file, and an error toast for the
+        // stream core and the controllers; an optional one (trailers, the volume dial, HDR) only leaves its feature off
+        nativeFailures = com.limelight.desktop.nativeapi.NativeLoadFailures.observe { failure ->
+            DiagLog.e("Native", "${failure.summary} (${failure.detail})") // l10n-ignore
+            failure.noticeText { app.getString(it) }?.let { DelosToast.show(app, it, DelosToast.LONG, ToastKind.ERROR) }
         }
         metadata = GameMetadataStore(app, profiles::settings)
         igdbImages = IgdbImageCache(app)
@@ -364,6 +371,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         repo.unbind()
         feedback.release()
         DelosToast.unregister(app)
+        nativeFailures.close()
         VolumeHud.detach(app)
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }

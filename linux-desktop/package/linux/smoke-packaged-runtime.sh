@@ -74,6 +74,9 @@ grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child succe
 printf 'PASS: usr/bin launcher and diagnostics symlinks resolved the bundled runtime\n'
 path_output=$(cd / && PATH="$work/links/usr/bin:$PATH" delos-linux-preview --process-builder-smoke 2>&1)
 grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$path_output"
+# Every native library finds its dependencies on this system (DELOS-STREAM/DELOS-linux#18): run on the target (SteamOS for the
+# SteamOS build), it fails on any `ldd` "not found"
+bash "$(dirname -- "$0")/check-native-deps.sh" "$app_root"
 native_output=$(SDL_VIDEODRIVER=dummy "$launcher" --bundle-smoke 2>&1)
 printf '%s\n' "$native_output"
 grep -Fq 'PASS: packaged JNI bridge loaded its adjacent Moonlight core' <<<"$native_output"
