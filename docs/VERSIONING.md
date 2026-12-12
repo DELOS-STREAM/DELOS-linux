@@ -16,6 +16,7 @@ SemVer's rules 6 and 7 for features: MINOR is kept for the big releases, so the 
 | 6 | MINOR increases only for a big feature or a larger set of features that took a long time (weeks), such as a TV pass or a new streaming capability. PATCH returns to 0. | 7 (narrowed) |
 | 7 | MAJOR increases when a release changes the public API incompatibly. MINOR and PATCH return to 0. | 8 |
 | 8 | A version bump is a release decision: it happens only when the owner announces a release. No release is being made now. | Owner rule |
+| 9 | One version for every platform (owner, 2026-12-12): DELOS for Android, Apple and Linux release under the same number, and this document sets it. The first release of DELOS for Apple is `1.7.0`; DELOS for Linux uses Android's version. A platform that skips a release keeps its last number. | Owner rule |
 
 The version 2.0.0 of the specification supersedes the earlier wording of this document, in which MAJOR meant a
 redesign of the whole app. A redesign that keeps the public API compatible is a MINOR release.
@@ -78,7 +79,7 @@ pre-releases for testing.
 
 ## versionCode
 
-`versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`, computed in `app/build.gradle` from the same three numbers as `versionName`. Example: 1.2.3 is 10203. Keep MINOR and PATCH below 100.
+`versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`, computed in `app/build.gradle` from the same three numbers as `versionName`. Example: 1.2.3 is 10203. Keep MINOR and PATCH below 100. DELOS for Apple uses the same number as its build number (`CURRENT_PROJECT_VERSION` in its `Config/Version.xcconfig`, `10700` for 1.7.0); a second App Store upload of the same version appends a counter (`10700.1`).
 
 ## Reconstructed 0.x versions
 

@@ -26,8 +26,8 @@ import org.robolectric.RobolectricTestRunner
 import java.io.IOException
 
 /**
- * Internet play's sign-in: opt-in, sealed at rest, used while fresh, refreshed near its end, forgotten when PSN refuses it, on sign-out
- * or with the last console; another account's console matches go.
+ * Internet play's sign-in: opt-in, sealed at rest, used while fresh, refreshed near its end, kept while internet play is off and reused
+ * when it is turned on again, forgotten when PSN refuses it, on sign-out or with the last console; another account's console matches go.
  */
 @RunWith(RobolectricTestRunner::class)
 class PsnTokenStoreTest {
@@ -62,6 +62,51 @@ class PsnTokenStoreTest {
         val t = tokens("access-1", now + 3_600_000L)
         assertEquals(PsAccountId.toBase64(account) to true, store.signIn("code", "duid-1", exchange = { code, duid -> assertEquals("duid-1", duid); t to account }))
         assertEquals(t, store.tokens)
+        assertTrue(store.onFlow.value)
+    }
+
+    @Test fun turningInternetPlayOffKeepsTheSignInAndTurningItOnAgainNeedsNoSignIn() {
+        val t = tokens("access-1", now + 3_600_000L)
+        store.tokens = t
+        store.setConsoleDuid("aabbccddeeff", "duid-console")
+        store.turnOff()
+        assertFalse(store.onFlow.value)
+        assertTrue(store.signedInFlow.value)
+        assertEquals(t, store.tokens)
+        assertEquals("duid-console", store.consoleDuid("aabbccddeeff"))
+        // A fresh sign-in is used as it is: on again without asking PSN
+        assertTrue(store.turnOn { fail("refreshed fresh tokens"); it })
+        assertTrue(store.onFlow.value)
+        assertEquals(t, store.tokens)
+    }
+
+    @Test fun turningOnRefreshesAnOldSignInSilently() {
+        store.tokens = tokens("access-1", now - 1_000L)
+        store.turnOff()
+        val renewed = tokens("access-2", now + 3_600_000L)
+        assertTrue(store.turnOn { renewed })
+        assertTrue(store.onFlow.value)
+        assertEquals(renewed, store.tokens)
+    }
+
+    @Test fun turningOnAfterPsnRefusedTheSignInAsksForANewOne() {
+        store.tokens = tokens("access-1", now - 1_000L)
+        store.turnOff()
+        assertFalse(store.turnOn { throw PsnSignInNeeded("PSN token: HTTP 400") })
+        assertFalse(store.onFlow.value)
+        assertFalse(store.signedInFlow.value)
+        assertNull(store.tokens)
+        // Without any sign-in there is nothing to turn on
+        assertFalse(store.turnOn { fail("refreshed without tokens"); it })
+    }
+
+    @Test fun turningOnWithoutANetworkKeepsTheSignInForTheNextStart() {
+        val old = tokens("access-1", now - 1_000L)
+        store.tokens = old
+        store.turnOff()
+        assertTrue(store.turnOn { throw IOException("no network") })
+        assertTrue(store.onFlow.value)
+        assertEquals(old, store.tokens)
     }
 
     @Test fun withoutASignInThereAreNoTokensAndNoRefresh() {
@@ -73,6 +118,7 @@ class PsnTokenStoreTest {
         val t = tokens("access-1", now + 3_600_000L)
         store.tokens = t
         assertTrue(store.signedInFlow.value)
+        assertTrue(store.onFlow.value)
         assertEquals(t, store.validTokens { fail("refreshed fresh tokens"); it })
     }
 
@@ -132,9 +178,11 @@ class PsnTokenStoreTest {
         store.tokens = tokens("access-1", now + 3_600_000L)
         store.setConsoleDuid("aabbccddeeff", "duid-console")
         store.pendingSession = "session-1"
+        store.turnOff()
         store.signOut()
         assertNull(store.tokens)
         assertFalse(store.signedInFlow.value)
+        assertFalse(store.onFlow.value)
         assertNull(store.consoleDuid("aabbccddeeff"))
         assertNull(store.pendingSession)
         assertTrue(prefs.all.isEmpty())
@@ -148,8 +196,11 @@ class PsnTokenStoreTest {
         assertNull(store.consoleDuid("aa"))
         assertEquals("duid-b", store.consoleDuid("bb"))
         assertTrue(store.signedInFlow.value)
+        // Also while internet play is off: the last PlayStation takes the sign-in with it
+        store.turnOff()
         store.consoleRemoved("bb", anyLeft = false)
         assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
         assertNull(store.consoleDuid("bb"))
     }
 
@@ -161,8 +212,14 @@ class PsnTokenStoreTest {
         assertTrue(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
         // A PS4 keeps the LAN path
         assertFalse(PsRemotePlay.available(context, console(PsTarget.PS4_10)))
+        // Off with the sign-in kept is off; on again it is available without a new sign-in
+        PsRemotePlay.turnOff(context)
+        assertFalse(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
+        assertTrue(PsRemotePlay.turnOn(context))
+        assertTrue(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
         PsRemotePlay.signOut(context)
         assertFalse(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
+        assertFalse(PsRemotePlay.signedIn(context).value)
     }
 
     @Test fun aRouteClosedBeforeItOpensReachesNoConsole() {

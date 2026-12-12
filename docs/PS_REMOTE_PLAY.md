@@ -91,12 +91,22 @@ carry no controller index; multiple-controller support is outside this specifica
     screen (`PsPairStep.InternetSignIn`, without the steps; back returns to the switch), whose button opens Sony's sign-in
     with a client duid; the access and refresh tokens are kept (`PsnTokenStore`), sealed with AES-GCM under a non-exportable
     Android Keystore key without user authentication. A key that cannot be used counts as signed out; tokens are never kept
-    as plain text. Turning it off signs this device out: the tokens, the account, every console's PSN duid and a session id
-    not yet left are deleted (there is no known revoke call; the PSN account page can sign out every device). Pairing signs
-    in as before while it is off (no duid, only the account id); while it is on, the pairing sign-in keeps new tokens, and a
-    PSN answer without a refresh token still pairs (only the tokens are not kept). A sign-in with another account forgets
-    the console matches; removing a console forgets its match, removing the last PlayStation signs out. A refused refresh
-    signs out. Each PSN call takes the token of its moment (`PsnApi(token: () -> String)`), so leaving after a long stream
+    as plain text. Sign in once (owner, 2026-12-12): turning it off only switches it off (`ps_psn` `enabled`); the tokens,
+    the account and the console matches stay sealed for turning it on again, which needs no sign-in: the kept sign-in is
+    refreshed silently when its access token is near its end (`PsnTokenStore.turnOn`), and only when none is kept or PSN
+    refuses the refresh (HTTP 400/401, which forgets it) does the switch open the sign-in screen; without an answer from
+    PSN the kept sign-in is trusted and the next start refreshes it. Sony's access token lasts about an hour; its refresh
+    token lasts about two months and each refresh may return a new one (kept), so a sign-in used at least every two months
+    stays valid; one unused longer asks for a sign-in again. While a sign-in is kept, **Sign out of PSN** (under the switch,
+    after a confirmation) signs this device out: the tokens, the account, every console's PSN duid and a session id not yet
+    left are deleted (there is no known revoke call; the PSN account page can sign out every device). The start screen's
+    internet play line follows the switch, not the kept sign-in. Pairing signs in as before while it is off (no duid, only
+    the account id); while it is on, the pairing sign-in keeps new tokens, and a PSN answer without a refresh token still
+    pairs (only the tokens are not kept). A sign-in with another account forgets the console matches; removing a console
+    forgets its match, removing the last PlayStation signs out (also while internet play is off). A refused refresh signs
+    out. Uninstalling removes the sealed record with the app's data (DELOS for Linux's uninstaller keeps its settings and
+    paired consoles, and the sealed sign-in with them, in the data directory; Sign out of PSN first removes it); `ps_psn` is excluded from backup and device transfer,
+    and the Keystore key never leaves the device, so a restore cannot bring an old sign-in back. Each PSN call takes the token of its moment (`PsnApi(token: () -> String)`), so leaving after a long stream
     uses a refreshed one. The session id is recorded when PSN creates it and forgotten when PSN answers the leave
     (`PsRemotePlay.leave`): a confirmed leave, and an HTTP 404 too, which PSN gives when the console's end of the stream
     closed the session first (the Odin's field test of 2026-12-12: the leave at the stream's end failed and the next start
@@ -219,7 +229,8 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
 | `ps_metered_auto_bitrate` | Boolean | `true` | `PsPrefs.autoBitrate(prefs, metered)`: on a metered network the session is automatic (ceiling at most `ps_metered_bitrate`) when on, fixed (at most `ps_metered_bitrate`) when off; `ps_auto_bitrate` decides only on other networks. On by default: adapting below the cap never uses more data than holding it |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |
-| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | PS5 settings only (DELOS for Linux too: Sony's page in the browser, the redirect address taken from the clipboard, tokens sealed with a 0600 key file, `PsnFileSeal`); on opens pairing's sign-in screen, whose sign-in keeps the tokens, off signs this device out of PSN (item 11) |
+| Play over the internet | `PsnTokenStore` (`ps_psn`): on while switched on (`enabled`) with a sealed sign-in kept | Off | PS5 settings only (DELOS for Linux too: Sony's page in the browser, the redirect address taken from the clipboard, tokens sealed with a 0600 key file, `PsnFileSeal`); on reuses a kept sign-in (refreshed silently) and opens pairing's sign-in screen only without one or when PSN refuses it; off keeps the sign-in (item 11) |
+| Sign out of PSN | Action row, shown while a PSN sign-in is kept | – | PS5 settings, under Play over the internet; after a confirmation deletes the sealed sign-in, the account, the console matches and a session id not yet left, and turns internet play off (item 11) |
 | `ps_gyro_aim_sensitivity` | Legacy `"low"`, `"normal"`, `"high"` | Not an active setting | Migrates once to the two axis keys with factors 0.5, 1 or 2; removed after migration |
 
 
@@ -292,7 +303,7 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `remote/PsHolePunchTest` | Candidate table, check packet layout, a loopback hole with OFFER/RESULT/ACCEPT, no answer after the rounds, the quiet wait's limit |
 | `remote/PsStunAndCtrlTransportTest` | STUN parsing, port increment with gaps, one server per address, parallel discovery, a UDP-blocked network failing after one short wait, ctrl over another transport (host header, PS5 counter step) |
 | `remote/PsnSignallingTest` | PSN bodies and answers, session messages (Sony's invalid JSON), tokens, notification queue and auto-RESULT off the reader thread, bounded queue, closing ends every wait but the leave, failure reasons, leaving a session left behind, a fresh token per PSN call, a closed session calls nothing |
-| `remote/PsnTokenStoreTest` | PSN tokens sealed (never plain text; an unusable key means signed out), used while fresh, refreshed near their end, forgotten when PSN refuses them, on sign-out and with the last console; another account forgets the console matches; internet play only for a PS5 while it is on; a route closed before it opens asks PSN nothing; a sign-in without a refresh token still pairs |
+| `remote/PsnTokenStoreTest` | PSN tokens sealed (never plain text; an unusable key means signed out), used while fresh, refreshed near their end, kept while internet play is off and reused when it is turned on again (refreshed silently; a refusal asks for a sign-in; no network keeps them), forgotten when PSN refuses them, on sign-out and with the last console (also while off); another account forgets the console matches; internet play only for a PS5 while it is on; a route closed before it opens asks PSN nothing; a sign-in without a refresh token still pairs |
 | `PsnFileSealTest` (shell-desktop) | The desktop seal: the key file is the user's alone (0600), the record opens only with it, a lost or damaged key counts as signed out |
 
 These tests exercise protocol logic or loopback peers, not a physical console. They do not establish hardware results.

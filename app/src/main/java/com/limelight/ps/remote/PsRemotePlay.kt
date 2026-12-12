@@ -9,17 +9,23 @@ import com.limelight.shell.ps.PsConsole
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Internet play on Android (docs/research/ps-remote-play-internet.md): opt-in, on while a PSN sign-in for it is kept
- * ([PsnTokenStore]); the route for a paired PS5 that is not on this network, and the clean-ups of the sign-in.
+ * Internet play on Android (docs/research/ps-remote-play-internet.md): opt-in, on while switched on with a PSN sign-in kept
+ * ([PsnTokenStore], which keeps the sign-in while it is off); the route for a paired PS5 that is not on this network, and the clean-ups of the sign-in.
  */
 object PsRemotePlay : PsInternetPlay {
     private const val TAG = "PsRemote"
 
+    override fun on(context: Context): StateFlow<Boolean> = PsnTokenStore.get(context).onFlow
+
     override fun signedIn(context: Context): StateFlow<Boolean> = PsnTokenStore.get(context).signedInFlow
 
-    override fun available(context: Context, c: PsConsole): Boolean = c.console.target.ps5 && signedIn(context).value
+    override fun available(context: Context, c: PsConsole): Boolean = c.console.target.ps5 && on(context).value
 
     override fun route(context: Context, c: PsConsole, stage: (String) -> Unit): PsRoute = PsInternetRoute(context, c, stage)
+
+    override fun turnOn(context: Context): Boolean = PsnTokenStore.get(context).turnOn()
+
+    override fun turnOff(context: Context) = PsnTokenStore.get(context).turnOff()
 
     override fun signOut(context: Context) = PsnTokenStore.get(context).signOut()
 

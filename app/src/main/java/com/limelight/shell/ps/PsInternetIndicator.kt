@@ -22,12 +22,13 @@ internal object PsInternetIndicator {
 
 /**
  * The indicator's line: on, the green dot with its glow and "Internet play on"; off, the dim dot and "Internet play off" with the note that
- * it is optional and where to turn it on. A status line only: not focusable, no action. It follows [play]'s sign-in live.
+ * it is optional and where to turn it on. A status line only: not focusable, no action. It follows [play]'s switch live (a sign-in
+ * kept while it is off still reads off).
  */
 @Composable
 internal fun PsInternetLine(play: PsInternetPlay, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val on = remember(play) { play.signedIn(context) }.collectAsStateWithLifecycle().value
+    val on = remember(play) { play.on(context) }.collectAsStateWithLifecycle().value
     StatusLine(
         on, stringResource(if (on) R.string.ps_internet_indicator_on else R.string.ps_internet_indicator_off),
         if (on) null else stringResource(R.string.ps_internet_indicator_note), modifier.staggerEntrance(),

@@ -68,6 +68,12 @@ The internet scope string is the one DELOS already sends (section 3.1). Differen
 4. Refresh with `grant_type=refresh_token`, `refresh_token`, `scope=<internet scope>`, `redirect_uri`, same Basic auth.
    A refresh answer may omit `refresh_token`: keep the old one then. A 400/401 on refresh means signing in again.
 5. Refresh before each connection when the token is near expiry.
+6. Lifetimes: the access token lasts about an hour (`expires_in`); the refresh token about two months (PSNAWP's
+   authenticator: "the refresh code lasts about 2 months", with `refresh_token_expires_in` in the answer,
+   https://psnawp.readthedocs.io/en/latest/generated/psnawp_api.core.authenticator.html). chiaki-ng keeps the access
+   token, refresh token and expiry in its settings, refreshes "as needed" and asks for a new sign-in only when PSN refuses
+   (gui/src/psntoken.cpp, `RefreshPsnToken`; docs/setup/remoteconnection.md). DELOS does the same: a kept sign-in survives
+   turning internet play off and on, and only a refused refresh asks for a sign-in again.
 
 All PSN API calls below send `Authorization: Bearer <access_token>`.
 

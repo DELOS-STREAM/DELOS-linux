@@ -129,10 +129,11 @@ The same localized heading component groups every console row without adding foc
 bitrate follows theirs: on a network Android (DELOS for Linux: NetworkManager) marks as metered a console stream asks for at most this, at home or over the
 internet. **Automatic bitrate on metered networks** (`ps_metered_auto_bitrate`, default on) follows it: on a metered network
 the console adapts the bitrate up to that cap; off holds the fixed bitrate, at most the cap. `ps_auto_bitrate` then decides only
-on other networks. Network → Internet play has **Play over the internet** (opt-in; on means a PSN sign-in kept on this device,
-sealed with the Android Keystore; turning it on opens Sony's sign-in, off signs this device out of PSN) and **Keep playing
-when Wi-Fi drops** (`ps_internet_handover`, default off, usable only while internet play is on): a home stream that loses
-Wi-Fi continues through PSN. Both exist only where the platform has internet play (Android) and only in a PS5's settings.
+on other networks. Network → Internet play has **Play over the internet** (opt-in; on uses a PSN sign-in kept on this device,
+sealed with the Android Keystore; the first time it opens Sony's sign-in, later it reuses the kept one, refreshed silently, and
+asks again only when PSN refuses it; off keeps the sign-in), **Keep playing when Wi-Fi drops** (`ps_internet_handover`,
+default off, usable only while internet play is on): a home stream that loses Wi-Fi continues through PSN, and **Sign out of
+PSN** (shown while a sign-in is kept; after a confirmation it deletes the sign-in and turns internet play off). Both exist only where the platform has internet play (Android) and only in a PS5's settings.
 Rumble and gyro dependents follow their parents. HDR sits in Stream → Video right under the codec, as on PC, and observer
 PiP moves from Network to Picture → Displays; keys, values, permissions and capability gates remain unchanged.
 

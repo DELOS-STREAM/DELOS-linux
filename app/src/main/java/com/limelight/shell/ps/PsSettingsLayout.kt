@@ -53,10 +53,11 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "ps_visible_loss",
             "ps_video_queue",
         )),
-        // Internet play (Android, PS5): the opt-in that keeps a PSN sign-in, and the handover of a home stream to it
+        // Internet play (Android, PS5): the opt-in, the handover of a home stream to it, and the sign-out of the PSN sign-in it keeps
         PsSettingsSection(R.string.ps_settings_section_internet, listOf(
             "ps_internet_play",
             "ps_internet_handover",
+            "ps_psn_sign_out",
         )),
     )),
     CONTROLLER(R.string.settings_tab_controls, Symbols.SPORTS_ESPORTS, listOf(

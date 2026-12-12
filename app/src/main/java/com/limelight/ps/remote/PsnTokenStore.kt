@@ -22,22 +22,35 @@ interface PsnSessionRecord {
 }
 
 /**
- * What internet play keeps (opt-in: only while it is on): the PSN tokens, sealed at rest (platformSeal: the Android Keystore, DELOS for Linux a key file; a key that
- * cannot be used counts as signed out, never plain text), which PSN console (duid) each paired console is, and a PSN session not yet left.
- * All in the app's private preferences, excluded from backup.
+ * What internet play keeps (opt-in): the PSN tokens, sealed at rest (platformSeal: the Android Keystore, DELOS for Linux a key file; a key that
+ * cannot be used counts as signed out, never plain text), whether internet play is switched on, which PSN console (duid) each paired console
+ * is, and a PSN session not yet left. The sign-in stays while internet play is off (owner, 2026-12-12: sign in once), until the player signs
+ * out, PSN refuses it, the last PlayStation is removed or the app is uninstalled. All in the app's private preferences, excluded from backup.
  */
 class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     private val app = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences("ps_psn", Context.MODE_PRIVATE)
     private val signedIn = MutableStateFlow(prefs.contains(SEALED))
+    private val on = MutableStateFlow(isOn())
 
     init {
         // Builds before the tokens were sealed kept them as plain preferences: they go
         if (LEGACY.any(prefs::contains)) prefs.edit().apply { LEGACY.forEach { remove(it) } }.apply()
     }
 
-    /** Whether internet play is on: a sign-in is kept. */
+    /** Whether a PSN sign-in is kept on this device, also while internet play is off. */
     val signedInFlow: StateFlow<Boolean> get() = signedIn
+
+    /** Whether internet play is on: switched on, with a sign-in kept. */
+    val onFlow: StateFlow<Boolean> get() = on
+
+    // A sign-in kept by a build before the switch was its own counts as on: that build had it on while it was kept
+    private fun isOn() = prefs.contains(SEALED) && prefs.getBoolean(ENABLED, true)
+
+    private fun publish() {
+        signedIn.value = prefs.contains(SEALED)
+        on.value = isOn()
+    }
 
     /** The kept tokens; null without a sign-in, or when the sealed record cannot be read (then it is forgotten). */
     var tokens: PsnTokens?
@@ -56,7 +69,7 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
             // Another PSN account has other consoles: the matches of the old one go (they would never work again)
             if (prefs.getString(ACCOUNT, null)?.let { it != value.account } == true) consoleKeys().forEach { edit.remove(it) }
             edit.apply()
-            signedIn.value = true
+            publish()
         }
 
     private fun sealer(): PsnSeal = seal ?: platformSeal(app)
@@ -64,7 +77,7 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     /** Forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account. */
     private fun forget() {
         prefs.edit().remove(SEALED).apply()
-        signedIn.value = false
+        publish()
     }
 
     /**
@@ -91,11 +104,40 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         get() = prefs.getString(PENDING, null)
         set(value) { prefs.edit().apply { if (value == null) remove(PENDING) else putString(PENDING, value) }.apply() }
 
-    /** Turns internet play off: the tokens, the account, every console match and a session id not left yet. */
+    /**
+     * Turns internet play on with the kept sign-in, refreshed first when near its end ([validTokens]): true when it is on, false when
+     * a new sign-in is needed (none kept, or PSN refused it, which forgets it). Without an answer from PSN (no network) the kept sign-in
+     * is trusted and internet play goes on: the next start refreshes it. Blocking.
+     */
+    fun turnOn(refresh: (PsnTokens) -> PsnTokens = PsnAuth::refresh): Boolean {
+        val kept = try {
+            validTokens(refresh)
+        } catch (e: PsnSignInNeeded) {
+            PsLog.i(TAG, "the kept PSN sign-in was refused: a new sign-in is needed")
+            null
+        } catch (e: Exception) {
+            PsLog.i(TAG, "the kept PSN sign-in could not be refreshed now (${e.javaClass.simpleName}): kept for the next start")
+            tokens
+        }
+        if (kept == null) return false
+        setEnabled(true)
+        return true
+    }
+
+    /** Turns internet play off: the sign-in, the console matches and a session id not left yet stay for turning it on again. */
+    fun turnOff() = setEnabled(false)
+
+    @Synchronized
+    private fun setEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(ENABLED, enabled).apply()
+        publish()
+    }
+
+    /** Signs this device out of PSN (and so turns internet play off): the tokens, the account, every console match and a session id not left yet. */
     @Synchronized
     fun signOut() {
         prefs.edit().clear().apply()
-        signedIn.value = false
+        publish()
     }
 
     /** The console [consoleId] was removed: its match goes, and the sign-in too when no PlayStation is left ([anyLeft]). */
@@ -112,7 +154,11 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
                exchange: (String, String) -> Pair<PsnTokens?, ByteArray> = { c, d -> PsnAuth.exchange(c, d) }): Pair<String, Boolean> {
         if (duid == null) return PsAccountId.toBase64(accountId(code)) to false
         val (fresh, account) = exchange(code, duid)
-        if (fresh != null) tokens = fresh
+        if (fresh != null) {
+            tokens = fresh
+            // The sign-in of internet play turns it on (also pairing's, which asks for it only while it is on)
+            if (tokens != null) setEnabled(true)
+        }
         return PsAccountId.toBase64(account) to (fresh != null && tokens != null)
     }
 
@@ -122,6 +168,7 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         private const val TAG = "PsRemote"
         private const val SEALED = "sealed"
         private const val ACCOUNT = "account"
+        private const val ENABLED = "enabled"
         private const val PENDING = "pending_session"
         private const val CONSOLE = "console/"
         /** The plain keys of builds before sealing. */

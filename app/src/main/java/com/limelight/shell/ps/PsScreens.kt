@@ -285,7 +285,7 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val store = remember { PsConsoleStore.get(context) }
     // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
     val internetPlay = PsRoutes.internet
-    val internet = internetPlay?.let { remember { it.signedIn(context) }.collectAsStateWithLifecycle().value } ?: false
+    val internet = internetPlay?.let { remember { it.on(context) }.collectAsStateWithLifecycle().value } ?: false
     val back = screen.back ?: Screen.Start
     SignInPrompt(step = 2, internet = internet, saved = store.accountId,
         onKeep = { saved -> shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = back)) }) { outcome ->

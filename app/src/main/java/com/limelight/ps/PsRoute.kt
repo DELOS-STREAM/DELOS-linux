@@ -67,16 +67,26 @@ internal class PsLanRoute(override val address: InetAddress, private val console
 
 /**
  * Internet play as the platform offers it: Android registers it at start (ps/remote, registerInternetPlay), DELOS for Linux
- * when its PlayStation stream host installs (PsStreams.install). It is opt-in: on only while a PSN sign-in for it is kept on this device (PlayStation settings, Network).
+ * when its PlayStation stream host installs (PsStreams.install). It is opt-in (PlayStation settings, Network): on while switched on with a
+ * PSN sign-in kept on this device. The sign-in stays while it is off, so turning it on again needs no new sign-in (owner, 2026-12-12).
  */
 interface PsInternetPlay {
-    /** Whether internet play is on: a PSN sign-in for it is kept on this device. */
+    /** Whether internet play is on: switched on, with a PSN sign-in kept. */
+    fun on(context: Context): StateFlow<Boolean>
+    /** Whether a PSN sign-in for internet play is kept on this device, also while internet play is off. */
     fun signedIn(context: Context): StateFlow<Boolean>
     /** Whether internet play can be tried for [c] now: a PS5 (the PS4 keeps the LAN path), and internet play on. */
     fun available(context: Context, c: PsConsole): Boolean
     /** The route to [c], not opened yet; [stage] gets the loader line of each step. Only when [available]. */
     fun route(context: Context, c: PsConsole, stage: (String) -> Unit): PsRoute
-    /** Turns internet play off: forgets the PSN sign-in and every console's PSN device id. */
+    /**
+     * Turns internet play on with the kept sign-in, refreshed first when near its end: true when it is on, false when a new sign-in is
+     * needed (none kept, or PSN refused it). Blocking.
+     */
+    fun turnOn(context: Context): Boolean
+    /** Turns internet play off; the PSN sign-in stays for turning it on again. */
+    fun turnOff(context: Context)
+    /** Signs this device out of PSN (internet play goes off): forgets the sign-in and every console's PSN device id. */
     fun signOut(context: Context)
     /** [consoleId] is no longer paired; [remaining] are the consoles that still are. */
     fun consoleRemoved(context: Context, consoleId: String, remaining: List<PsConsole>)

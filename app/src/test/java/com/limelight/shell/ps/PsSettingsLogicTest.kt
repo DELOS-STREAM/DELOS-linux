@@ -78,7 +78,7 @@ class PsSettingsLogicTest {
             "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
             "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
             "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",
-            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "ps_internet_play", "ps_internet_handover", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
+            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "ps_internet_play", "ps_internet_handover", "ps_psn_sign_out", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
@@ -105,6 +105,9 @@ class PsSettingsLogicTest {
         val network = PsSettingsTab.NETWORK
         assertEquals(R.string.ps_settings_section_internet, network.section("ps_internet_play"))
         assertEquals(network.order("ps_internet_play") + 1, network.order("ps_internet_handover"))
+        // Sign out of PSN closes the internet play section, under the switch and its handover
+        assertEquals(R.string.ps_settings_section_internet, network.section("ps_psn_sign_out"))
+        assertEquals(network.order("ps_internet_handover") + 1, network.order("ps_psn_sign_out"))
         val picture = PsSettingsTab.PICTURE
         assertEquals(R.string.settings_native_section_displays, picture.section("checkbox_enable_pip"))
         assertTrue(picture.order("checkbox_sgsr") < picture.order("list_sgsr_quality"))
@@ -133,5 +136,24 @@ class PsSettingsLogicTest {
         }
         // What the notice tells: 5 Mbit/s is 2.25 GB in an hour
         assertEquals(2.25, PsPrefs.gigabytesPerHour(5_000), 1e-9)
+    }
+
+    @Test fun `the internet play switch reuses a kept sign-in and opens the sign-in only without one`() {
+        var calls = ""
+        fun switch(want: Boolean, signedIn: Boolean, accepted: Boolean) =
+            PsSettingsLogic.switchInternetPlay(want, signedIn, { calls += "on "; accepted }, { calls += "off " })
+        // Off keeps the sign-in: only turned off, never signed out
+        assertEquals(PsSettingsLogic.InternetSwitch.OFF, switch(false, signedIn = true, accepted = true))
+        assertEquals("off ", calls)
+        // On with a kept sign-in PSN still accepts: no sign-in screen
+        calls = ""
+        assertEquals(PsSettingsLogic.InternetSwitch.ON, switch(true, signedIn = true, accepted = true))
+        assertEquals("on ", calls)
+        // PSN refused the kept sign-in: the sign-in screen
+        assertEquals(PsSettingsLogic.InternetSwitch.SIGN_IN, switch(true, signedIn = true, accepted = false))
+        // Never signed in: the sign-in screen at once, PSN not asked
+        calls = ""
+        assertEquals(PsSettingsLogic.InternetSwitch.SIGN_IN, switch(true, signedIn = false, accepted = true))
+        assertEquals("", calls)
     }
 }

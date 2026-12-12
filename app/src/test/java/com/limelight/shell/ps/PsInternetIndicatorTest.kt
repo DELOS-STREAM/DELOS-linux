@@ -28,7 +28,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
-/** The PlayStation start screen's internet play line: only while a PS5 is paired, and it follows the switch while it shows. */
+/**
+ * The PlayStation start screen's internet play line: only while a PS5 is paired, and it follows the switch while it shows, not the
+ * sign-in kept while the switch is off.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "en", application = Application::class)
 class PsInternetIndicatorTest {
@@ -54,7 +57,9 @@ class PsInternetIndicatorTest {
         }
         ShadowLooper.idleMainLooper()
         assertEquals(listOf("Internet play on"), descriptions(controller.get()))
-        play.state.value = false
+        // Off with the PSN sign-in still kept reads off
+        play.turnOff(controller.get())
+        assertTrue(play.signedIn.value)
         ShadowLooper.idleMainLooper()
         assertEquals(listOf("Internet play off. Optional, turn it on in PlayStation settings"), descriptions(controller.get()))
         controller.destroy()
@@ -77,10 +82,14 @@ class PsInternetIndicatorTest {
 
     private class FakeInternetPlay(on: Boolean) : PsInternetPlay {
         val state = MutableStateFlow(on)
-        override fun signedIn(context: Context): StateFlow<Boolean> = state
+        val signedIn = MutableStateFlow(on)
+        override fun on(context: Context): StateFlow<Boolean> = state
+        override fun signedIn(context: Context): StateFlow<Boolean> = signedIn
         override fun available(context: Context, c: PsConsole) = state.value && c.console.target.ps5
         override fun route(context: Context, c: PsConsole, stage: (String) -> Unit): PsRoute = error("no route in this test")
-        override fun signOut(context: Context) { state.value = false }
+        override fun turnOn(context: Context): Boolean { state.value = signedIn.value; return signedIn.value }
+        override fun turnOff(context: Context) { state.value = false }
+        override fun signOut(context: Context) { state.value = false; signedIn.value = false }
         override fun consoleRemoved(context: Context, consoleId: String, remaining: List<PsConsole>) = Unit
     }
 }

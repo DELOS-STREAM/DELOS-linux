@@ -49,6 +49,7 @@ import com.limelight.shell.settings.*
 import com.limelight.shell.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
@@ -386,10 +387,11 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
 }
 
 /**
- * Internet play's rows (PsRoutes.internet; none on a platform without it): the switch is the PSN sign-in itself (opt-in). Turning it
- * on opens pairing's sign-in screen (PsPairStep.InternetSignIn), so Sony's page opens as every PSN sign-in does, and its sign-in keeps
- * the tokens; back there returns to this row. Turning it off forgets them and every console's PSN id (signing out of PSN on this
- * device). The handover of a home stream needs it on.
+ * Internet play's rows (PsRoutes.internet; none on a platform without it). The switch (opt-in) turns it on with the PSN sign-in kept on
+ * this device, refreshed silently when needed; only without one, or when PSN refuses it, it opens pairing's sign-in screen
+ * (PsPairStep.InternetSignIn), so Sony's page opens as every PSN sign-in does, and its sign-in keeps the tokens; back there returns to
+ * this row. Turning it off keeps the sign-in (owner, 2026-12-12: sign in once). The handover of a home stream needs it on. While a
+ * sign-in is kept, Sign out of PSN deletes it after a confirmation, with every console's PSN id.
  */
 @Composable
 private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<PsRow> {
@@ -397,22 +399,55 @@ private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, p
     val res = textResources()
     val shell = LocalShell.current
     val context = LocalContext.current
+    val tracker = com.limelight.shell.LocalFocusTracker.current
+    val feedback = LocalFeedback.current
+    val scope = rememberCoroutineScope()
+    val on by remember(play) { play.on(context) }.collectAsStateWithLifecycle()
     val signedIn by remember(play) { play.signedIn(context) }.collectAsStateWithLifecycle()
+    // One switch at a time: turning on may wait for PSN's refresh
+    var switching by remember { mutableStateOf(false) }
     val playText = res.getString(R.string.ps_settings_internet_play_description)
     val handoverText = res.getString(R.string.ps_settings_internet_handover_description)
-    return listOf(
+    val signOutText = res.getString(R.string.ps_settings_psn_sign_out_description)
+    fun signOut() {
+        feedback.play(Cue.OPEN)
+        shell.openLayer(com.limelight.shell.Layer.Dialog(com.limelight.shell.DialogSpec(
+            res.getString(R.string.ps_psn_sign_out_confirm_title), res.getString(R.string.ps_psn_sign_out_confirm_note), emptyList(),
+            res.getString(R.string.ps_psn_sign_out_confirm_action),
+        ) {
+            play.signOut(context)
+            shell.showToast(res.getString(R.string.ps_psn_signed_out), Symbols.LOGOUT)
+            true
+        }), tracker)
+    }
+    return listOfNotNull(
         PsRow(INTERNET_PLAY, Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
-            RowValue.Toggle(signedIn) { on ->
-                if (on) shell.navigate(internetSignInScreen(ps5))
-                else { play.signOut(context); shell.showToast(res.getString(R.string.ps_internet_play_off), Symbols.LOGOUT) }
+            RowValue.Toggle(on) { want ->
+                if (switching) return@Toggle
+                switching = true
+                scope.launch {
+                    val done = withContext(Dispatchers.IO) {
+                        PsSettingsLogic.switchInternetPlay(want, signedIn, { play.turnOn(context) }, { play.turnOff(context) })
+                    }
+                    switching = false
+                    when (done) {
+                        PsSettingsLogic.InternetSwitch.OFF -> shell.showToast(res.getString(R.string.ps_internet_play_off), Symbols.PUBLIC)
+                        PsSettingsLogic.InternetSwitch.ON ->
+                            shell.showToast(res.getString(R.string.ps_internet_play_on), Symbols.PUBLIC, kind = com.limelight.utils.ToastKind.SUCCESS)
+                        PsSettingsLogic.InternetSwitch.SIGN_IN -> shell.navigate(internetSignInScreen(ps5))
+                    }
+                }
             }),
         PsRow(PsPrefs.INTERNET_HANDOVER, Symbols.WIFI_OFF, res.getString(R.string.ps_settings_internet_handover_title), handoverText, handoverText,
             RowValue.Toggle(values[PsPrefs.INTERNET_HANDOVER] as? Boolean ?: false) { prefs.edit().putBoolean(PsPrefs.INTERNET_HANDOVER, it).apply() },
-            enabled = signedIn),
+            enabled = on),
+        if (signedIn) PsRow(PSN_SIGN_OUT, Symbols.LOGOUT, res.getString(R.string.ps_settings_psn_sign_out_title), signOutText, signOutText,
+            RowValue.Action(::signOut)) else null,
     )
 }
 
 private const val INTERNET_PLAY = "ps_internet_play"
+private const val PSN_SIGN_OUT = "ps_psn_sign_out"
 
 /** Where the internet play switch goes: pairing's sign-in screen, back to the switch in the settings of this model ([ps5]). */
 internal fun internetSignInScreen(ps5: Boolean) =
@@ -473,6 +508,20 @@ internal object PsSettingsLogic {
         "video_format" to R.string.ps_help_video_format,
         "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
     )
+
+    /** What setting the internet play switch did: off, on with the kept sign-in, or a sign-in is needed first. */
+    enum class InternetSwitch { OFF, ON, SIGN_IN }
+
+    /**
+     * The internet play switch set to [want] (owner, 2026-12-12: sign in once): off keeps the PSN sign-in ([turnOff]); on reuses the
+     * kept one ([signedIn]; [turnOn] refreshes it when needed), and only without one, or when PSN refuses it, the sign-in opens.
+     * Blocking ([turnOn] may ask PSN).
+     */
+    fun switchInternetPlay(want: Boolean, signedIn: Boolean, turnOn: () -> Boolean, turnOff: () -> Unit): InternetSwitch = when {
+        !want -> { turnOff(); InternetSwitch.OFF }
+        signedIn && turnOn() -> InternetSwitch.ON
+        else -> InternetSwitch.SIGN_IN
+    }
 
     /**
      * The panel text of a console row: the selected choice's own console text (`ps_help_<key>_<value>`; every choice of the rows in
