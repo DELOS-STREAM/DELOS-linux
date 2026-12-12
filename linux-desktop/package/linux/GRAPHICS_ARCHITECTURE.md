@@ -93,10 +93,14 @@ full screen over the DELOS window, drawn by the HDR presenter
   before that.
 - **The second window stays unseen.** KDE Plasma: the window asks the Plasma
   shell (`org_kde_plasma_surface`) to stay out of the task bar and the window
-  switcher (`hdr_session.cpp`). gamescope shows one window of an app: while the
-  HDR window shows, the DELOS window is hidden, and it comes back before the
-  HDR window leaves. The stream counts as focused while either window has
-  focus (150 ms settle), and clipboard sync follows that.
+  switcher (`hdr_session.cpp`). gamescope shows one window of an app (the
+  newest mapped one): while the HDR window shows, the DELOS window is hidden.
+  At the end it comes back fully transparent (`_NET_WM_WINDOW_OPACITY` 0, no
+  window gamescope shows or focuses), because a shown-again window still has
+  the picture it was hidden with (the launch tunnel flashed for about 140 ms,
+  DELOS-linux#12); after its second new picture starts (at most 500 ms) it
+  turns opaque and the HDR window leaves. The stream counts as focused while
+  either window has focus (150 ms settle), and clipboard sync follows that.
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,

@@ -12,12 +12,14 @@ import com.limelight.binding.video.LatencyStages
 import com.limelight.binding.video.LinuxPresentTimes
 import com.limelight.binding.video.PyroWaveFormats
 import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.X11Opacity
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.HdrSupport
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.nativeapi.WindowFrames
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxStreamRequest
@@ -650,13 +652,13 @@ internal class NativeStream(
             VolumeHud.detach(session)
             onEnded(session)
             if (closingHdrWindow != null) {
-                showDelosWindow()
-                javax.swing.Timer(HDR_EXIT_HANDOVER_MS) {
+                val handOver: () -> Unit = {
                     closingHdrWindow.hide()
                     keepAboveForHdr(false)
                     // The HDR window had the focus: the DELOS window takes it back, or its keys, pads and volume dial stay dead
                     host?.window?.let { it.toFront(); it.requestFocus() }
-                }.apply { isRepeats = false }.start()
+                }
+                if (!showDelosWindow(handOver)) javax.swing.Timer(HDR_EXIT_HANDOVER_MS) { handOver() }.apply { isRepeats = false }.start()
             }
         }
     }
@@ -835,10 +837,24 @@ internal class NativeStream(
         DiagLog.i("Window", "HDR stream: the DELOS window is hidden while the HDR stream window shows (gamescope)") // l10n-ignore
     }
 
-    private fun showDelosWindow() {
-        if (!delosWindowHidden) return
+    /**
+     * Brings the hidden DELOS window back at the stream's end and runs [then] (the HDR window leaves) once it has drawn: shown again,
+     * it still has the picture of the moment it was hidden (the launch tunnel), and gamescope shows the newest mapped window of the
+     * app at once. Fully transparent, it is no window gamescope shows or focuses ([X11Opacity]), so the HDR window's last picture
+     * stays until the DELOS window has drawn [EXIT_FRESH_FRAMES] pictures; then it turns opaque. False when the window was not
+     * hidden (a desktop). UI thread.
+     */
+    private fun showDelosWindow(then: () -> Unit): Boolean {
+        if (!delosWindowHidden) return false
         delosWindowHidden = false
-        host?.window?.isVisible = true
+        val window = host?.window ?: return false
+        val veiled = X11Opacity.set(window, transparent = true)
+        window.isVisible = true
+        WindowFrames.after(window, EXIT_FRESH_FRAMES, EXIT_DRAW_WAIT_MS) {
+            if (veiled) X11Opacity.set(window, transparent = false)
+            then()
+        }
+        return true
     }
 
     /** The DELOS window above the desktop's panels while an HDR stream window is open (a desktop only; gamescope hides it). UI thread. */
@@ -1118,10 +1134,19 @@ internal class NativeStream(
         private const val FOCUS_SETTLE_MS = 150
 
         /**
-         * How long the HDR stream window keeps its last picture after the stream ended, so the DELOS window under it has drawn what
-         * follows before the HDR window goes.
+         * On a desktop, how long the HDR stream window keeps its last picture after the stream ended, so the DELOS window under it has
+         * drawn what follows before the HDR window goes.
          */
         private const val HDR_EXIT_HANDOVER_MS = 100
+
+        /**
+         * In gamescope, the DELOS window's pictures drawn after it came back before it turns opaque ([showDelosWindow]): the second
+         * starts once the first has gone to the window.
+         */
+        private const val EXIT_FRESH_FRAMES = 2
+
+        /** The longest the HDR window's last picture waits for them (about 150 ms on the Steam Deck). */
+        private const val EXIT_DRAW_WAIT_MS = 500
 
         /** The UI thread's stack frames the HDR watchdog logs when the UI thread stops turning. */
         private const val UI_STACK_FRAMES = 12
