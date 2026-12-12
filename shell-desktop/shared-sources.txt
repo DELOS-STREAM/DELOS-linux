@@ -437,3 +437,5 @@ com/limelight/binding/video/AmbientGeometry.kt
 com/limelight/shell/screens/AmbientPreview.kt
 com/limelight/binding/audio/AudioReading.kt
 com/limelight/shell/settings/AutoAudioChoice.kt
+com/limelight/shell/ui/WheelPages.kt
+com/limelight/shell/ui/TouchDrag.kt

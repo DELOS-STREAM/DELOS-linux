@@ -55,3 +55,4 @@ com/limelight/ps/PsFeedbackAvTest.kt
 com/limelight/ps/PsRegistrationErrorsLoopbackTest.kt
 com/limelight/ps/PsSenkushaTest.kt
 com/limelight/ps/PsStreamPartsTest.kt
+com/limelight/shell/ui/WheelPagingTest.kt

@@ -498,7 +498,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    | Controller | The D-pad cap with the down arm pressed (outline cut), bobbing | Down |
    | Keyboard | The ↓ key cap, bobbing | ↓ |
    | Touch | A small arrow up, bobbing up | A swipe up on the cover, or a tap on the chip |
-   | Mouse, trackpad | A small arrow down, bobbing; the chip darkens on hover | A click on the chip, or scrolling down over the cover (one wheel notch; owner, 2026-11-21); scrolling up still moves the row |
+   | Mouse, trackpad | A small arrow down, bobbing; the chip darkens on hover | A click on the chip. A wheel or a trackpad never opens it, nor does a mouse's drag: scrolling over the cover moves the row, and the swipe up is a finger's alone (`detectTouchVerticalDrag`; owner, 2026-12-12) |
 
    The hint bar does not repeat it: the chip on the cover is the only place that names it. It stays clear of the hint
    bar, whose library note ("LIBRARY · N apps on <PC>") shows as on any other game.
@@ -642,7 +642,9 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    the page and rides along with a scrolling carousel. A finger sees it and the focused part's growth too: its first
    tap only focuses, and the ring shows that it did.
 5. Touch: focus first (a tap on an element that is not focused only focuses it), drag to scroll, pull down at the top
-   to close. Mouse: hovering focuses without scrolling, the wheel scrolls, a click activates.
+   to close. Mouse: hovering focuses without scrolling, the wheel scrolls, a click activates. A sideways trackpad swipe
+   or tilt-wheel notch over a carousel moves it exactly one item, with hard stops at its first and last item
+   ([Controls and text](CONTROLS_AND_TEXT.md), "Scrolling has one owner").
 6. Activating: Play starts or resumes the game (with another game running, the game's menu offers the choices);
    App settings opens the per-app settings; a screenshot or video opens the viewer; a link opens the browser; a
    similar game the user owns closes this overview and opens its own; one outside the library says so in a toast.

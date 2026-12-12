@@ -160,7 +160,12 @@ Apple.
   focus scroller follows the focus: `MarginBringIntoView` asks for no scroll and the library row does not glide the focused
   cover to the left. A hover, a click or a right click focuses an item where it is; the wheel and the trackpad scroll the row
   and the lists with Compose's own scrolling, which also stops a running focus scroll. A plain mouse wheel scrolls the library
-  row too (`wheelScrollsRow`; a trackpad's sideways swipe already does). A key, the pad or a touch hands the scrolling back
+  row too (`wheelScrollsRow`; a trackpad's sideways swipe already does). The game overview's carousels (Screenshots and
+  videos, Similar games) page instead (`wheelPages`, `WheelPaging`): a sideways swipe or a tilt-wheel notch moves them exactly
+  one item, the row following the swipe a little (half its travel) and gliding to the next or previous item at the anchor in
+  `AnchorRow.Glide` once the swipe has gone one wheel notch or ends; the rest of that swipe, its momentum included, moves
+  nothing, and both ends stop hard. A swipe ends when its finger lifts where the platform reports it (`WheelFinger`: the
+  Steam Deck's left trackpad on Linux) or after a 120 ms pause. A key, the pad or a touch hands the scrolling back
   to the focus.
 - **Right click** (or a trackpad's two-finger click) on a focus item focuses it where it is and runs its Options (its context
   menu, or a settings row's list of values), as Start does; it never activates the item. Beside the items of an open layer
