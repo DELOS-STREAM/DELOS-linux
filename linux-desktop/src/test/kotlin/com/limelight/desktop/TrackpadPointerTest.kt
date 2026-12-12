@@ -25,7 +25,7 @@ class TrackpadPointerTest {
             pointer.events(listOf(PadEvent.Pointer(1, 5000, -5000)), 1280f, 800f).single())
     }
 
-    @Test fun aTapIsAClickWhereThePointerIsAfterTheMoveBeforeIt() {
+    @Test fun aQuickPressIsAClickWhereThePointerIsAfterTheMoveBeforeIt() {
         val pointer = TrackpadPointer()
         assertEquals(listOf(
             SceneEvent(Kind.MOVE, 650f, 400f, primary = false, secondary = false),

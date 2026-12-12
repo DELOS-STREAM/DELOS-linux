@@ -50,9 +50,6 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val shadow = TouchShadow()
     private var shadowQueue: ShadowQueue? = null
     private var shadowsLogged = 0
-    private var steamClicksLogged = 0
-    /** When Steam's copy of the right trackpad's click last came (uptime ms): the lift that ends that press is no tap. Window thread. */
-    private var steamClickAt = Long.MIN_VALUE / 2
     /**
      * gamescope's Game Mode: the Steam Deck's trackpads drive DELOS's own pointer through the window's Compose scene (null: not in
      * gamescope, or Compose has no route into its scene), drawn by [TrackpadCursor]. Steam's own mouse from the same fingers is dropped.
@@ -296,23 +293,13 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     /**
      * The window's event queue, which drops the pointer events X makes of a finger ([TouchShadow]) before AWT, Compose and the input
-     * kind see them: the finger reaches Compose as touch only. In Game Mode it also drops Steam's mouse while a finger is on a Steam
-     * Deck trackpad ([steamCopy]); the right trackpad's physical click reaches DELOS only that way (SDL never sees it there), so its
-     * left button becomes the trackpad pointer's, where that pointer is. Every other event passes as it is.
+     * kind see them: the finger reaches Compose as touch only. In Game Mode it also drops Steam's mouse, its buttons too, while a finger
+     * is on a Steam Deck trackpad ([steamCopy]): DELOS's own trackpad pointer moves and clicks from the same finger. Every other event
+     * passes as it is.
      */
     private inner class ShadowQueue : EventQueue() {
         override fun dispatchEvent(event: AWTEvent) {
-            if (event is MouseEvent && fromWindow(event) && steamCopy()) {
-                if (event.button == MouseEvent.BUTTON1 && (event.id == MouseEvent.MOUSE_PRESSED || event.id == MouseEvent.MOUSE_RELEASED)) {
-                    if (steamClicksLogged < SHADOW_LOG_LINES) {
-                        steamClicksLogged++
-                        DiagLog.i("Input", "Steam's trackpad click taken as the trackpad pointer's: ${event.paramString().substringBefore(',')}") // l10n-ignore
-                    }
-                    steamClickAt = uptime()
-                    onTrackpad(listOf(PadEvent.MouseButton(-1, PadEvent.MouseButton.LEFT, event.id == MouseEvent.MOUSE_PRESSED)))
-                }
-                return
-            }
+            if (event is MouseEvent && fromWindow(event) && steamCopy()) return
             if (event is MouseEvent && event !is MouseWheelEvent && isShadow(event)) {
                 if (shadowsLogged < SHADOW_LOG_LINES) {
                     shadowsLogged++
@@ -390,10 +377,6 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      */
     private fun onTrackpad(batch: List<PadEvent>) {
         val scene = trackpadScene ?: return
-        // A quick physical press is also a short touch: its tap (the native left button, from a pad) would click twice
-        if (uptime() - steamClickAt < STEAM_CLICK_TAP_MS && batch.any { it is PadEvent.MouseButton && it.instance >= 0 && it.button == PadEvent.MouseButton.LEFT }) {
-            return onTrackpad(batch.filterNot { it is PadEvent.MouseButton && it.instance >= 0 && it.button == PadEvent.MouseButton.LEFT })
-        }
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
@@ -499,9 +482,6 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** How many dropped pointer events of a finger go to the diagnostic log. */
         private const val SHADOW_LOG_LINES = 12
-
-        /** How long after Steam's copy of a trackpad click a tap of that trackpad is the same press (ms). */
-        private const val STEAM_CLICK_TAP_MS = 400L
 
         private const val X_TOOLKIT = "sun.awt.X11.XToolkit"
 

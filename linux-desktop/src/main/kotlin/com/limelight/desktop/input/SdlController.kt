@@ -48,7 +48,7 @@ sealed interface PadEvent {
     /** The shell's wheel turned by a trackpad: [up] and [right] in 120ths of a notch. */
     data class Wheel(override val instance: Int, val up: Int, val right: Int) : PadEvent
 
-    /** A shell mouse button held by a trackpad's click or tap: [button] is [LEFT] or [RIGHT]. */
+    /** A shell mouse button held by a trackpad's press: [button] is [LEFT] or [RIGHT]. */
     data class MouseButton(override val instance: Int, val button: Int, val down: Boolean) : PadEvent {
         companion object {
             /** moonlight-common-c's BUTTON_LEFT and BUTTON_RIGHT, as the native code sends them. */
@@ -196,7 +196,7 @@ object SdlController {
     /**
      * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own) or off: while no stream
      * runs, the Steam Deck's trackpads move DELOS's pointer, scroll and click as they drive the PC's mouse in a stream (the right
-     * trackpad the pointer, its tap and click the left button; the left trackpad the wheel, its tap and click the right button), as
+     * trackpad the pointer, its press the left button; the left trackpad the wheel, its press the right button), as
      * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton].
      */
     fun setShellPointer(on: Boolean) {
@@ -260,8 +260,8 @@ object SdlController {
 
     /**
      * One recorded touch of trackpad [touchpad] of a pad with [touchpads] through the native trackpad filter: [samples] has six floats a
-     * report (ms, 0 down / 1 move / 2 up, finger, x, y, 1 while pressed). The path (every unit sent either way), the end (x, y) and the
-     * taps; null without the native bridge.
+     * report (ms, 0 down / 1 move / 2 up, finger, x, y, pressure 0..1). The path (every unit sent either way) and end (x, y) until the
+     * lift, the presses, and the glide after the lift (x, y, ms); null without the native bridge.
      */
     internal fun trackpadReplay(samples: FloatArray, touchpads: Int, touchpad: Int): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()

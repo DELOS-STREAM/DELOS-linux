@@ -70,9 +70,9 @@ class SdlControllerTest {
             2, 3, 1, 1, 2, 0, 0, 2, 1,
             // A second finger's move and a move after the lift send nothing
             0, 0,
-            // A finger lifted within 200 ms where it came down taps (2); held 250 ms, moved 0.15 of the pad or pressed meanwhile it does
-            // not; moved 0.08 it still taps
-            2, 0, 0, 2, 0,
+            // A trackpad's press: just under the press pressure up, at it down, between the two still down, just under the release
+            // pressure up, between the two again still up (no chatter)
+            0, 1, 1, 0, 0,
             // On a console the Deck's left trackpad is the left half of the touchpad, its right one the right half, each its own
             // finger; a DualSense's finger stays where it is
             0, 25, 8, 75, 1, 50,
@@ -80,33 +80,38 @@ class SdlControllerTest {
             1, 1, 0, 2,
             // The touchpad click is the left mouse button where the touchpad is the mouse, not where it sends touches
             1, 0,
-            // The Deck's left trackpad's click (SDL's touchpad button) is the right mouse button; a DualSense's is not
-            1, 0,
+            // On the Deck only the trackpads' presses click, never its touchpad button alone: the right trackpad's the left button,
+            // the left trackpad's the right button; a DualSense has no right button
+            0, 1, 0, 0, 1, 0,
         ), result)
     }
 
-    /** The probe's touches (deck-trackpad-probe.txt) by the SDL time of their first report: trackpad and six floats a report. */
-    private val probe: Map<Int, Pair<Int, FloatArray>> by lazy {
+    /** A probe's touches ([resource]) by the SDL time of their first report: trackpad and six floats a report (no pressure: 0). */
+    private fun touches(resource: String): Map<Int, Pair<Int, FloatArray>> {
         val touches = LinkedHashMap<Int, Pair<Int, ArrayList<Float>>>()
         var start = 0
-        javaClass.getResourceAsStream("/deck-trackpad-probe.txt")!!.bufferedReader().useLines { lines ->
+        javaClass.getResourceAsStream(resource)!!.bufferedReader().useLines { lines ->
             for (line in lines) {
                 if (line.startsWith("#") || line.isBlank()) continue
-                val (time, kind, pad, x, y) = line.split(' ')
+                val fields = line.split(' ')
+                val (time, kind, pad, x, y) = fields
                 if (kind == "d") start = time.toInt()
                 val samples = touches.getOrPut(start) { pad.toInt() to ArrayList() }.second
                 // Times from the touch's start, exact as floats
-                samples += listOf((time.toInt() - start).toFloat(), "dmu".indexOf(kind).toFloat(), 0f, x.toFloat(), y.toFloat(), 0f)
+                samples += listOf((time.toInt() - start).toFloat(), "dmu".indexOf(kind).toFloat(), 0f, x.toFloat(), y.toFloat(),
+                    fields.getOrNull(5)?.toFloat() ?: 0f)
             }
         }
-        touches.mapValues { (_, touch) -> touch.first to touch.second.toFloatArray() }
+        return touches.mapValues { (_, touch) -> touch.first to touch.second.toFloatArray() }
     }
 
-    /** The probe's touch at [start] through the native filter ([pressed]: the trackpad pressed all along): path, end x, end y, taps, glide x, y, ms. */
-    private fun replay(start: Int, pressed: Boolean = false): IntArray? {
-        val (pad, samples) = probe.getValue(start)
-        val input = if (!pressed) samples else samples.copyOf().also { for (i in 5 until it.size step 6) it[i] = 1f }
-        return SdlController.trackpadReplay(input, 2, pad)
+    private val probe by lazy { touches("/deck-trackpad-probe.txt") }
+    private val pressures by lazy { touches("/deck-trackpad-pressure.txt") }
+
+    /** The touch at [start] of [touches] through the native filter: path, end x, end y, presses, glide x, y, ms. */
+    private fun replay(start: Int, touches: Map<Int, Pair<Int, FloatArray>> = probe): IntArray? {
+        val (pad, samples) = touches.getValue(start)
+        return SdlController.trackpadReplay(samples, 2, pad)
     }
 
     @Test fun aRestingFingerOnTheDecksTrackpadHoldsTheMouseStill() {
@@ -117,25 +122,22 @@ class SdlControllerTest {
         // Lifted at rest: no trackball roll
         assertEquals(0, still[6])
         assertTrue(kotlin.math.abs(still[1]) < 15 && kotlin.math.abs(still[2]) < 15)
-        assertEquals(0, still[3])
-        // A 356 ms rest is no tap either
-        assertEquals(0, replay(85224)!![3])
     }
 
     @Test fun swipesKeepTheirReachAndSlowMovesBecomePrecise() {
         val swipe = replay(85944)
         assumeTrue("The SDL controller bridge is not built here", swipe != null)
         // A fast swipe up and right (1047, -944 at 1200 px a stroke) keeps most of its distance
-        assertTrue("swipe ended at ${swipe!![1]}, ${swipe[2]}", swipe[1] in 760..960 && swipe[2] in -900..-700)
+        assertTrue("swipe ended at ${swipe!![1]}, ${swipe[2]}", swipe[1] in 640..840 && swipe[2] in -790..-590)
         // Slow moves (424, -303 followed as reported) go at about half the speed: small moves are precise
         val slow = replay(95407)!!
         assertTrue("slow moves ended at ${slow[1]}, ${slow[2]}", slow[1] in 140..260 && slow[2] in -260..-120)
-        // The left trackpad is the wheel, accelerated more than the mouse and scrolling naturally (the content follows the finger): a
-        // fast swipe down 0.98 of the pad scrolls about 15 notches up (six at the middling speed), then spins on for about 7 more over
-        // about a second, as a phone's list does
+        // The left trackpad is the wheel, a flywheel accelerated more than the mouse and scrolling naturally (the content follows the
+        // finger): its speed follows the finger's with a lag, so a fast swipe down 0.98 of the pad scrolls about 7 notches up while
+        // the finger is on it, then spins on for about 11 more over about two seconds, as a phone's list does
         val wheel = replay(108000)!!
-        assertTrue("wheel turned ${wheel[2]}", wheel[2] in 1600..2100)
-        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in 550..1100 && wheel[6] in 700..1500)
+        assertTrue("wheel turned ${wheel[2]}", wheel[2] in 650..1000)
+        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in 1000..1700 && wheel[6] in 1200..2400)
     }
 
     /** A finger on the Deck's right trackpad moving right from 0.2 to 0.8 of it in [moveMs], resting [restMs], then lifted. */
@@ -152,20 +154,25 @@ class SdlControllerTest {
     @Test fun aFlickRollsTheMouseOnAsATrackballButAStopBeforeTheLiftDoesNot() {
         val flick = SdlController.trackpadReplay(stroke(150, 0), 2, 1)
         assumeTrue("The SDL controller bridge is not built here", flick != null)
-        assertTrue("rolled ${flick!![4]} px over ${flick[6]} ms", flick[4] > 100 && flick[5] == 0 && flick[6] in 100..1500)
+        assertTrue("rolled ${flick!![4]} px over ${flick[6]} ms", flick[4] > 100 && flick[5] == 0 && flick[6] in 100..2000)
         val stopped = SdlController.trackpadReplay(stroke(150, 200), 2, 1)!!
         assertEquals(0, stopped[6])
         // A tap never spins the wheel
         assertEquals(0, replay(102888)!![6])
     }
 
-    @Test fun shortTouchesOfTheDecksTrackpadTapButAPressDoesNot() {
-        val first = replay(102888)
-        assumeTrue("The SDL controller bridge is not built here", first != null)
-        // The owner's taps on the left trackpad (14 to 95 ms), each one click
-        for (start in listOf(102888, 103072, 156680, 157684, 157838)) assertEquals("touch at $start", 1, replay(start)!![3])
-        // The same touch with the trackpad pressed: the press already clicked
-        assertEquals(0, replay(102888, pressed = true)!![3])
+    @Test fun onlyAFirmPressOfTheDecksTrackpadClicksAsSteamsOwnClickDoes() {
+        val rest = replay(13411, pressures)
+        assumeTrue("The SDL controller bridge is not built here", rest != null)
+        // A finger resting on the left trackpad for 2 s presses nothing
+        assertEquals(0, rest!![3])
+        // Three firm presses in one touch are three presses, on the left trackpad and on the right one (whose presses stayed under
+        // the firmware's own click; Steam counted the same three)
+        assertEquals(3, replay(16075, pressures)!![3])
+        val right = replay(19179, pressures)!!
+        assertEquals(3, right[3])
+        // Pressing barely moves the pointer, so a press clicks where the pointer is
+        assertTrue("moved ${right[0]} px while pressing", right[0] < 60)
     }
 
     @Test fun eachPadTakesTheLowestFreeControllerNumberOnItsFirstInputAsOnAndroid() {
