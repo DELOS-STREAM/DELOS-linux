@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.binding.video
 
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import kotlin.test.Test
@@ -37,6 +38,21 @@ class LinuxDelosOutputTest {
         stage.setUpscalingEnabled(false)
         assertEquals(UpscalerStatus.OFF, stage.upscalingStatus)
         assertNull(stage.scaleDescription)
+    }
+
+    @Test fun theBridgesFramesGiveDelosPearlTheStreamsQp() {
+        // An x265 clip as the bridge hands it over (MediaCodecDecoderRenderer.submitDecodeUnit's streamQp.add): its key frame
+        // with its parameter sets, QP 30 (StreamQpTest's fixture, checked against FFmpeg's trace_headers)
+        val stream = java.io.File("../app/src/test/resources/streamqp/x265.hevc").readBytes()
+        val stage = LinuxDelosOutput(prefs()) {}
+        stage.addPicture(stream, stream.size) // before a stream: nothing to read into
+        assertNull(stage.streamQp)
+        stage.startStream(160, 90, 60, MoonBridge.VIDEO_FORMAT_H265)
+        stage.addPicture(stream, stream.size)
+        val frame = stage.streamQp!!.frame()
+        assertTrue(StreamQp.known(frame))
+        assertEquals(30, StreamQp.qp(frame))
+        assertEquals(StreamQpParser.TYPE_INTRA, StreamQp.type(frame))
     }
 
     @Test fun theSharpnessIsAndroidsEffectiveSharpness() {

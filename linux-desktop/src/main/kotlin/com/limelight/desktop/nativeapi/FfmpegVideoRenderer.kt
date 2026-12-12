@@ -155,6 +155,10 @@ class FfmpegVideoRenderer(
         delosOutput?.addDecodeUnit(frameNumber, bytes)
     }
 
+    override fun onVideoUnit(data: ByteArray, length: Int) {
+        delosOutput?.addPicture(data, length)
+    }
+
     private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
     private var composeDrawsInFlight = 0
@@ -218,7 +222,7 @@ class FfmpegVideoRenderer(
         streamFps = frameRate
         videoFormat = format
         // DELOS Pearl's bit-rate input starts over with the stream's size (MediaCodecDecoderRenderer.java:1361)
-        delosOutput?.startStream(width, height, frameRate)
+        delosOutput?.startStream(width, height, frameRate, format)
         if (slots.isNotEmpty() && slots.first().luma.width == width && slots.first().luma.height == height) {
             return addresses()
         }

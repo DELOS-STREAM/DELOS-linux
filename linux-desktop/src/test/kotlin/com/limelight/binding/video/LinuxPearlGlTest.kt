@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.binding.video
 
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.desktop.nativeapi.NativeVideoFrames
 import com.limelight.preferences.PreferenceConfiguration
@@ -96,7 +97,7 @@ class LinuxPearlGlTest {
         gl()
         val prefs = PreferenceConfiguration().apply { upscalerEnabled = true; upscalerMode = UpscalerMode.PEARL; supersamplingLevel = 1 }
         val stage = LinuxDelosOutput(prefs) {}
-        stage.startStream(128, 72, 60)
+        stage.startStream(128, 72, 60, MoonBridge.VIDEO_FORMAT_H265)
         val source = upload(synthetic(128, 72), false)
         try {
             val context = NativeVideoFrames.currentGlContext()

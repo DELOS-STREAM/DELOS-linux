@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.binding.video
 
+import com.limelight.LimeLog
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
@@ -28,13 +29,29 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     // DELOS Pearl's bit-rate input, measured from the decode units (MediaCodecDecoderRenderer.java:1361, 3154)
     @Volatile private var pearlQuality: PearlQuality? = null
 
-    /** A stream (or a new stream size) starts: the bit rate is measured afresh, the configured rate standing in until then. */
-    fun startStream(width: Int, height: Int, fps: Int) {
-        pearlQuality = PearlQuality(width, height, prefs.bitrate, fps)
+    /**
+     * A stream (or a new stream size) of the host's video [format] starts: the bit rate is measured afresh, the configured rate
+     * standing in until then, and the stream's QP is read from its own bitstream (StreamQpParser.codec).
+     */
+    fun startStream(width: Int, height: Int, fps: Int, format: Int) {
+        pearlQuality = PearlQuality(width, height, prefs.bitrate, fps, StreamQpParser.codec(format))
     }
 
     /** The decoder thread got [bytes] of frame [frameNumber] (every decode unit, as Android's submitDecodeUnit counts them). */
     fun addDecodeUnit(frameNumber: Int, bytes: Int) { pearlQuality?.add(frameNumber, bytes) }
+
+    /**
+     * The decoder thread's assembled frame `data[0 until length]` (MediaCodecDecoderRenderer.submitDecodeUnit's streamQp.add): its
+     * QP for DELOS Pearl ([PearlQuality.qp]), and the diagnostic log's 5 s summary of it.
+     */
+    /** The stream's per-frame QP for DELOS Pearl ([PearlQuality.qp]), null before a stream starts. */
+    val streamQp: StreamQp? get() = pearlQuality?.qp()
+
+    fun addPicture(data: ByteArray, length: Int) {
+        val streamQp = streamQp ?: return
+        streamQp.add(data, length)
+        streamQp.takeSummary(System.nanoTime() / 1_000_000)?.let { LimeLog.info(it) }
+    }
 
     @Volatile var upscalerRequested: Boolean = prefs.upscalerEnabled
         private set

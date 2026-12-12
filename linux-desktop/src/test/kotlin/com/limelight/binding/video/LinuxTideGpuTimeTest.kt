@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.binding.video
 
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.desktop.nativeapi.NativeVideoFrames
 import com.limelight.preferences.PreferenceConfiguration
@@ -121,7 +122,7 @@ class LinuxTideGpuTimeTest {
             frameGenMultiplier = 2
         }
         val stage = LinuxDelosOutput(prefs) {}
-        stage.startStream(w, h, 60)
+        stage.startStream(w, h, 60, MoonBridge.VIDEO_FORMAT_H265)
         val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan) }
         val context = NativeVideoFrames.currentGlContext()
         val fresh = ArrayList<Double>()

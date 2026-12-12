@@ -75,6 +75,10 @@ jmethodID g_video_stop = nullptr;
 jmethodID g_video_cleanup = nullptr;
 jmethodID g_video_present = nullptr;
 jmethodID g_video_received = nullptr;
+jmethodID g_video_unit = nullptr;
+// The one Java array the decode units are copied into for DELOS Pearl's stream QP (reportUnitBytes), grown as frames need
+jbyteArray g_video_unit_array = nullptr;
+jsize g_video_unit_capacity = 0;
 jmethodID g_video_gpu_present = nullptr;
 jmethodID g_video_uses_paced_slots = nullptr;
 jmethodID g_video_choose_slot = nullptr;
@@ -544,6 +548,32 @@ int setupPyroWave(int format, int width, int height, int rate) {
  * The overlay's receive figures of one complete frame (Android: MediaCodecDecoderRenderer's statsReceive.record(enqueueTimeUs,
  * decodeUnitLength) and its host processing latency). Caller holds g_video_decoder_mutex.
  */
+/**
+ * The decode unit's assembled frame for DELOS Pearl's stream QP (Android: submitDecodeUnit's streamQp.add), copied into one
+ * reused Java array, so a frame allocates nothing on either side. Caller holds g_video_decoder_mutex.
+ */
+void reportUnitBytes(const uint8_t* data, size_t length) {
+    if (g_renderer == nullptr || g_video_unit == nullptr || length > static_cast<size_t>(INT32_MAX)) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    const auto size = static_cast<jsize>(length);
+    if (g_video_unit_array == nullptr || g_video_unit_capacity < size) {
+        if (g_video_unit_array != nullptr) env->DeleteGlobalRef(g_video_unit_array);
+        g_video_unit_array = nullptr;
+        g_video_unit_capacity = 0;
+        const jsize capacity = std::max<jsize>(size, 256 * 1024);
+        jbyteArray local = env->NewByteArray(capacity);
+        if (local == nullptr) { finishCallback(env); return; }
+        g_video_unit_array = static_cast<jbyteArray>(env->NewGlobalRef(local));
+        env->DeleteLocalRef(local);
+        if (g_video_unit_array == nullptr) return;
+        g_video_unit_capacity = capacity;
+    }
+    env->SetByteArrayRegion(g_video_unit_array, 0, size, reinterpret_cast<const jbyte*>(data));
+    env->CallVoidMethod(g_renderer, g_video_unit, g_video_unit_array, static_cast<jint>(size));
+    finishCallback(env);
+}
+
 void recordReceived(PDECODE_UNIT unit) {
     // Correlate the completed decode unit with its own eventual SDR/HDR picture. Translate clock domains using age,
     // never reinterpret the core clock as Java nanoTime. Missing enqueue timestamps stay unavailable.
@@ -767,6 +797,11 @@ void cbVideoCleanup() {
         g_video_surface = {};
         g_surface_width = 0;
         g_surface_height = 0;
+        if (g_video_unit_array != nullptr) {
+            if (JNIEnv* env = callbackEnv()) env->DeleteGlobalRef(g_video_unit_array);
+        }
+        g_video_unit_array = nullptr;
+        g_video_unit_capacity = 0;
     }
     rendererVoid(g_video_cleanup);
 }
@@ -795,6 +830,7 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     }
     if (copied != length) return DR_NEED_IDR;
     std::memset(g_decode_buffer.data() + length, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+    reportUnitBytes(g_decode_buffer.data(), length);
     if (g_last_frame_number != 0 && unit->frameNumber > g_last_frame_number + 1) {
         g_frames_lost.fetch_add(static_cast<uint64_t>(unit->frameNumber - g_last_frame_number - 1), std::memory_order_relaxed);
     }
@@ -937,6 +973,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJII)V");
     if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_video_unit = env->GetMethodID(rendererClass, "onVideoUnit", "([BI)V");
+    if (g_video_unit == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");
     g_video_stop = env->GetMethodID(rendererClass, "stopVideo", "()V");

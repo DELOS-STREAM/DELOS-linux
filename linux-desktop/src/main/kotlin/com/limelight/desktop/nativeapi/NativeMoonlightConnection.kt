@@ -32,6 +32,11 @@ interface NativeStreamRenderer {
      * [frameNumber] (DELOS Pearl's bit-rate input counts them).
      */
     fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long, frameNumber: Int, bytes: Int) = Unit
+    /**
+     * The decode unit's whole frame as the decoder gets it, `data[0 until length]` (a PlayStation stream's too), for DELOS Pearl's
+     * stream QP. [data] is one array the bridge reuses: read it before returning. Decoder thread.
+     */
+    fun onVideoUnit(data: ByteArray, length: Int) = Unit
     fun usesPacedSlots(): Boolean = false
     fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
 
