@@ -367,7 +367,7 @@ The launch can be cancelled at any moment while its scene is shown, by **B** (Ba
 
 | Phase | Window | Cancel |
 |---|---|---|
-| Starting | The shell's launch overlay (`LaunchOverlay`) | The overlay is removed and the focus returns to the game's tile |
+| Starting | The shell's launch overlay (`LaunchOverlay`) | The overlay is removed and the focus returns to the game's tile, or to the screen's element (`ShellState.restoreScreenFocus`) when the tile is no longer in the row (`FocusTracker.returnFocus`); the shell's return from a stream does the same |
 | Hand-over | The stream window is requested, its loader does not exist yet | The shell clears its overlay at once and records the request (`LaunchHandoff.cancelRequested`); the stream window ends at the end of its `onCreate` |
 | Connecting | The stream window's loader (`StreamLoader`) | `DelosStreamActivity.cancelLoader()`: the connection is stopped (`stopConnection()`), no result overlay is shown, the shell comes to the front and the stream window finishes |
 | Streaming | The loader while the first frame and the opening play | The same as Connecting; the stream is disconnected, not quit |

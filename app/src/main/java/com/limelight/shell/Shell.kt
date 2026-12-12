@@ -536,10 +536,9 @@ fun Shell(
             shell.launch = null
             shell.diving = false
             repo.refresh()
-            tracker.requester?.let {
-                feedback.silenceNextFocus()
-                runCatching { it.requestFocus() }
-            }
+            // The game that was started takes the focus again, else the screen's element (its cover may have left the row meanwhile)
+            feedback.silenceNextFocus()
+            tracker.returnFocus(shell.restoreScreenFocus)
         }
     }
     val wifi by rememberWifiStatus()
@@ -742,10 +741,8 @@ fun Shell(
         if (shell.diving) StreamLoader.cancelFromShell()
         shell.launch = null
         shell.diving = false
-        tracker.requester?.let {
-            feedback.silenceNextFocus()
-            runCatching { it.requestFocus() }
-        }
+        feedback.silenceNextFocus()
+        tracker.returnFocus(shell.restoreScreenFocus)
     }
     BackHandler(enabled = shell.launch != null) { cancelLaunch() }
     // B on the result overlay is Back to library (registered last, so it wins while the overlay is shown)
