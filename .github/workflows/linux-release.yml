@@ -49,10 +49,28 @@ jobs:
       - name: OpenSSL, FFmpeg and libplacebo to bundle
         run: bash tools/linux/build-bundled-natives.sh "$DELOS_DEPS"
 
+      # The decoder tests encode their sample videos with libx264/libx265, which the bundled FFmpeg leaves out: a static
+      # FFmpeg build (BtbN/FFmpeg-Builds), checked against the SHA-256 GitHub records for it. A test tool, never shipped.
+      - name: FFmpeg command for the tests' sample videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset=ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz
+          digest=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest |
+            python3 -c 'import json, sys; print(next(a["digest"] for a in json.load(sys.stdin)["assets"] if a["name"] == sys.argv[1]))' "$asset")
+          curl -fsSL --retry 3 -o /tmp/test-ffmpeg.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$asset"
+          echo "${digest#sha256:}  /tmp/test-ffmpeg.tar.xz" | sha256sum -c -
+          mkdir -p /opt/test-ffmpeg
+          tar -xJf /tmp/test-ffmpeg.tar.xz -C /opt/test-ffmpeg --strip-components=1
+          /opt/test-ffmpeg/bin/ffmpeg -hide_banner -encoders > /tmp/encoders.txt
+          grep -E ' libx264 | libx265 ' /tmp/encoders.txt
+
       - name: Build, test and package
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           export JAVA_HOME=/opt/jdk25 DELOS_PACKAGING_JDK=/opt/jdk25
+          export PATH="/opt/test-ffmpeg/bin:$PATH"
           export PKG_CONFIG_PATH="$DELOS_DEPS/prefix/lib/pkgconfig" OPENSSL_ROOT_DIR="$DELOS_DEPS/prefix"
           # The build tree's natives and tests find the bundled libraries here; the package finds them through $ORIGIN
           export LD_LIBRARY_PATH="$DELOS_DEPS/bundle/lib"
