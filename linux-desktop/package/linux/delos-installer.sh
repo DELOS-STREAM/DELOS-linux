@@ -62,7 +62,7 @@ parse_args() {
         case $option in
             --mode|--release|--from|--ui)
                 if [[ -z $value ]]; then
-                    (( $# >= 2 )) && [[ -n $2 && $2 != --* ]] || usage_error "$option needs a value"
+                    if (( $# < 2 )) || [[ -z $2 || $2 == --* ]]; then usage_error "$option needs a value"; fi
                     value=$2
                     shift
                 fi
@@ -677,7 +677,7 @@ main() {
     : >"$log_file"
     work=$(mktemp -d "${TMPDIR:-/tmp}/delos-installer.XXXXXX")
     trap 'progress_end; rm -rf -- "$work"' EXIT
-    system=$(detect_system)
+    system=$(detect_system /etc/os-release)
     pretty=$(os_field /etc/os-release PRETTY_NAME || printf 'Linux')
     printf 'DELOS installer on %s (%s), mode %s\n' "$pretty" "$system" "$mode" >>"$log_file"
     steam_note=
