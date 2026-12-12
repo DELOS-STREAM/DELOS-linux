@@ -89,6 +89,12 @@ Rule documents (all arrive with merges of Android `main`; the copy on DELOS-andr
   `blocked`, `deferred`, `conditional`, `recurring`).
 - Port issues: every Android change that matters to Linux gets a Linux port issue, assigned to the Linux maintainer,
   linking the Android commit or pull request.
+- Parity tracking (owner, 2026-12-12): every merged user-visible feature or fix on any platform creates or updates its
+  `Parity: <feature>` issue in DELOS-android (label `parity`, view "Parity" of the
+  [DELOS Roadmap](https://github.com/orgs/DELOS-STREAM/projects/1)) in the same step: the Project fields Android, Apple
+  and Linux (Done, Missing, Partial, N/A) are set, every Missing or Partial platform gets a task issue in its repository
+  attached as a sub-issue, and when a Linux port lands its sub-issue is closed with the commit and the Linux field flips
+  to Done.
 - Issues and comments created by an agent end with `Created by <agent> via gh as <account>`.
 
 ## Security, privacy and release-safe
