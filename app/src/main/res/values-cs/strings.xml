@@ -227,21 +227,19 @@
 
     <string name="title_async_decode">Asynchronní dekódování</string>
     <string name="summary_async_decode">MediaCodec předává hotové vyrovnávací paměti přes zpětná volání místo opakovaného dotazování. Pro H.264, HEVC a AV1; platí od příštího streamu. Vypni, pokud je tvůj dekodér méně stabilní.</string>
-    <string name="title_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Zvětší video s nižším rozlišením pomocí SGSR 1. Vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Dá se přepínat za chodu v menu streamu. PyroWave používá vlastní renderer. Zvol rozlišení streamu nižší, než je rozlišení displeje.</string>
-    <string name="title_sgsr_quality">Režim upscaleru</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filtruje aktuální snímek. SGSR2-DV je verze SGSR 2 pro video, kterou vytvořila aplikace Delos: hledá pohyb pomocí optického toku a znovu využívá detaily z dřívějších snímků. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují ve všech režimech.</string>
-    <string name="title_sgsr_sharpness">Ostrost upscaleru</string>
-    <string name="summary_sgsr_sharpness">Síla zostření od 0 do 100. Nula zostření vypne. V režimech SGSR jde o samostatný závěrečný průchod, který nemění rekonstrukci; v režimu Jen zostření je to celý efekt. Dá se upravovat za chodu.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Upscaler</string>
+    <string name="summary_sgsr">Zvětší video s nižším rozlišením pomocí DELOS Pearl. Vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Zapnout ho můžeš za chodu v nabídce streamu. Zvol rozlišení streamu nižší než rozlišení displeje.</string>
+    <string name="title_sgsr_quality">Režim</string>
+    <string name="summary_sgsr_quality">DELOS Pearl zvětší každý snímek s ostrými hranami a kostičky z komprese místo zostření vyhladí. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
+    <string name="title_sgsr_sharpness">Ostrost</string>
+    <string name="summary_sgsr_sharpness">Zostření navíc k tomu, které už dělá DELOS Pearl, od 0 do 100; 0 nepřidá nic. U režimu Jen zostření se přičte k jeho vlastním 50 %. Lze měnit za chodu.</string>
     <string name="title_sgsr_supersampling_level">Kvalita supersamplingu</string>
     <string name="summary_sgsr_supersampling_level">Vnitřní velikost, když stream už odpovídá displeji: 2560 × 1440 (1,33×) nebo 3840 × 2160 (2×), ze streamu 1080p. 2× potřebuje víc času GPU a paměti a když se nevejde, vrátí se na 1,33×. Dá se měnit za chodu v menu streamu.</string>
     <string name="sgsr_supersampling_level_1">1,33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Normální)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Kvalita)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Normální)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Kvalita)</string>
     <string name="sgsr_quality_sharpen">Jen zostření</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
 
     <string name="keyboard_service_label">Fyzická klávesnice Delos</string>

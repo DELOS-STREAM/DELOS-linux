@@ -38,8 +38,9 @@ internal class LaunchStageQueue(
 }
 
 /** Displays effective stream settings as supplied by the caller, without guessing codec negotiation. */
-internal fun formatLaunchStreamParameters(width: Int, height: Int, codec: String, fps: Int): String =
-    "$width × $height · $codec · $fps FPS"  // l10n-ignore
+/** The tunnel's settings line, ending with the dynamic range (owner, 2026-12-10). */
+internal fun formatLaunchStreamParameters(width: Int, height: Int, codec: String, fps: Int, hdr: Boolean): String =
+    "$width × $height · $codec · $fps FPS · ${if (hdr) "HDR" else "SDR"}"  // l10n-ignore
 
-internal fun formatLaunchStreamParameters(width: Int, height: Int, codec: String, fps: Float): String =
-    "$width × $height · $codec · ${fps.toString().removeSuffix(".0")} FPS"  // l10n-ignore
+internal fun formatLaunchStreamParameters(width: Int, height: Int, codec: String, fps: Float, hdr: Boolean): String =
+    "$width × $height · $codec · ${fps.toString().removeSuffix(".0")} FPS · ${if (hdr) "HDR" else "SDR"}"  // l10n-ignore

@@ -82,7 +82,7 @@ class StreamStats @JvmOverloads constructor(
     val hdr: Boolean,
     /** The decoder's name on the device. */
     val decoder: String,
-    /** Actual active SGSR target, null while post-processing is off. */
+    /** Actual active DELOS output target, null while post-processing is off. */
     val scaleDescription: String?,
     val lossPercent: Float,
     val networkMs: Int,
@@ -104,9 +104,9 @@ class StreamStats @JvmOverloads constructor(
     val sharpen: SharpenCost? = null,
     /** PyroWave only: the rolling reading of the link (null for other codecs and before the first sample); shown in the Link block. */
     val link: LinkReading? = null,
-    /** SGSR output only (null otherwise): the frames waiting at the start of a draw, their age and the skipped ones. */
+    /** DELOS output only (null otherwise): the frames waiting at the start of a draw, their age and the skipped ones. */
     val frameQueue: FrameQueueStats? = null,
-    /** SGSR output only: frame available to display present over the last second; null when the platform gives no present time. */
+    /** DELOS output only: frame available to display present over the last second; null when the platform gives no present time. */
     val renderLatency: StageSummary? = null,
     /** Variable refresh rate is active for this stream: the panel marks it next to the frame rate. */
     val vrr: Boolean = false,
@@ -114,8 +114,16 @@ class StreamStats @JvmOverloads constructor(
     val gameFps: Float = -1f,
     val shownFps: Float = -1f,
 ) {
-    /** The delay summed up: network round trip, the PC's processing when it reports it, and decoding. */
-    val totalMs: Float get() = networkMs + maxOf(hostMs, 0f) + decodeMs + processingMs
+    /**
+     * The total latency (#191): from the host sending the frame to this display showing it, as half the network round trip,
+     * the PC's processing when it reports it, and the client's way from the complete frame to its display present (with or
+     * without the output stage and DELOS Tide). Null while the client's part is not measured.
+     */
+    val totalLatencyMs: Float?
+        get() {
+            val client = measurements?.completeToPresentMs?.takeIf { it >= 0f } ?: return null
+            return client + maxOf(networkMs, 0) / 2f + maxOf(hostMs, 0f)
+        }
 
     /** A PlayStation stream's own figures (F9), set by the stream activity; null for a PC stream. */
     var console: ConsoleStats? = null
@@ -172,7 +180,7 @@ internal fun sharpenPassText(cost: SharpenCost): String = buildString {
 }
 
 /**
- * The Frame queue row of the SGSR output stage: how many decoder frames were waiting when a draw started (1 means it
+ * The Frame queue row of the DELOS output: how many decoder frames were waiting when a draw started (1 means it
  * kept up), how long the newest had waited, and how many older frames were skipped per second because a newer one was
  * ready, and, when the GPU had too much work in flight, how many frames per second waited for it and were replaced
  * without being drawn ("12.0 GPU busy /s" means the GPU work per frame is longer than the frame interval).
@@ -185,7 +193,7 @@ internal fun frameQueueText(queue: FrameQueueStats): String = buildString {
 }
 
 /**
- * The Render latency row: how long a decoded frame took from the moment the SGSR output got it until the display
+ * The Render latency row: how long a decoded frame took from the moment the DELOS output got it until the display
  * presented it (average / 95th percentile / maximum over the last second). Shown only when the platform reports the
  * display's present time. It does not include the controller, network, host or decoding, so it is not the delay
  * between a button press and the changed picture.
@@ -216,12 +224,12 @@ internal class StreamStatsContent(
     /** The panel appearing and going (owner, 2026-12-05). */
     val presence = StatsPresence(shown = !hidden)
 
-    /** When Compact was turned on: its page clock starts there (every view of the capsule shows the same page). */
-    private var pageEpoch = System.nanoTime()
+    /** Compact's scrolling row; every view of the capsule shows it at the same place. */
+    private var ticker = StatsTicker()
 
-    /** Full or Compact; Compact starts again on its first page. */
+    /** Full or Compact; Compact's row starts again from its beginning. */
     fun setCompact(compact: Boolean) {
-        if (compact && !compactState.value) pageEpoch = System.nanoTime()
+        if (compact && !compactState.value) ticker = StatsTicker()
         compactState.value = compact
     }
 
@@ -229,8 +237,37 @@ internal class StreamStatsContent(
     internal fun Content(windowGlass: Boolean = false) {
         val snapshot = stats.value ?: return
         CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
-            StatsOverlay(snapshot, compactState.value, position, colors, windowGlass, roll, pageEpoch, presence)
+            StatsOverlay(snapshot, compactState.value, position, colors, windowGlass, roll, ticker, presence)
         }
+    }
+}
+
+/**
+ * Where Compact's endless row stands (owner, 2026-12-10): it runs left at a steady speed, a swipe moves it by hand, and after the swipe
+ * it waits before running on. In stage pixels, shared by every view that draws the capsule (the stream's and the stream menu's copy):
+ * each frame advances it by the time since the last one, so two views drawing the same frame do not move it twice.
+ */
+internal class StatsTicker {
+    private var offset = 0f
+    private var lastNs = 0L
+    private var holdUntilNs = 0L
+    var dragging = false
+
+    /** Moves the row by a swipe of [delta] stage pixels (right is positive). */
+    fun drag(delta: Float) { offset -= delta }
+
+    /** The finger is lifted at [nowNs]: the row waits [holdNs] before it runs on. */
+    fun release(nowNs: Long, holdNs: Long) {
+        dragging = false
+        holdUntilNs = nowNs + holdNs
+    }
+
+    /** The row's offset at [nowNs] at [speed] stage pixels a second, within one copy of [length] stage pixels. */
+    fun advance(nowNs: Long, speed: Float, length: Float): Float {
+        if (lastNs != 0L && !dragging && nowNs >= holdUntilNs) offset += (nowNs - maxOf(lastNs, holdUntilNs)) / 1e9f * speed
+        lastNs = nowNs
+        if (length > 0f) offset = ((offset % length) + length) % length
+        return offset
     }
 }
 

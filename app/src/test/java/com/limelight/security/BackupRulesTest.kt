@@ -23,7 +23,7 @@ class BackupRulesTest {
     }
 
     private val required = setOf(
-        "file:client.key", "file:client.crt", "file:uniqueid", "database:.", "file:diagnostics", "file:sgsr-diagnostics", "sharedpref:.",
+        "file:client.key", "file:client.crt", "file:uniqueid", "database:.", "file:diagnostics", "sharedpref:.",
     )
 
     @Test
@@ -62,7 +62,6 @@ class BackupRulesTest {
         assertTrue("UNIQUE_ID_FILE_NAME = \"uniqueid\"" in source("computers/IdentityManager.java"))
         assertTrue("File(app.filesDir, \"diagnostics\")" in source("diag/CrashReporter.kt"))
         assertTrue("const val DIR = \"diagnostics\"" in source("diag/DiagLog.kt") || "DIR = \"diagnostics\"" in source("diag/DiagLog.kt"))
-        assertTrue("\"sgsr-diagnostics\"" in source("binding/video/SgsrDiagnostics.java"))
         // The launch secret lives where Android never backs anything up
         assertTrue("getNoBackupFilesDir()" in source("utils/LaunchAuth.java"))
     }

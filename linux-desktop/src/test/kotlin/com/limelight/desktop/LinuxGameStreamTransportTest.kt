@@ -500,7 +500,7 @@ class LinuxGameStreamTransportTest {
             assertTrue("The persistent DELOS client certificate authenticates artwork requests", boxArtAuthenticated.get())
             val session = client.prepareSession(
                 app,
-                LinuxStreamRequest(width = 1920, height = 1080, framesPerSecond = 60),
+                LinuxStreamRequest(width = 1920, height = 1080, framesPerSecond = 60, resolutionScalePercent = 20),
                 "&corever=1",
             )
             assertEquals("launch", session.verb)
@@ -514,6 +514,7 @@ class LinuxGameStreamTransportTest {
             assertTrue(launchRequest.get().contains("appid=42"))
             assertTrue(launchRequest.get().contains("appuuid=game-uuid"))
             assertTrue(launchRequest.get().contains("mode=1920x1080x60"))
+            assertTrue(launchRequest.get().contains("scaleFactor=20"))
             assertTrue(launchRequest.get().contains("gcpersist=1"))
             assertTrue("DELOS must request the primary virtual gamepad at launch", launchRequest.get().contains("remoteControllersBitmap=1"))
             assertTrue("The legacy host parameter must advertise the same active mask", launchRequest.get().contains("gcmap=1"))

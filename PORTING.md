@@ -2,6 +2,239 @@
 
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
+## Preview 39 static Rust attribution — 2026-12-11
+
+Four integrity-verified native-source lockfiles identify 916 distinct crate
+archives; all 916 match their lockfile SHA256. The copied distribution license
+directories omit this static dependency detail. Added source-driven notice
+retention, including full verified source when separate notice files are absent,
+and a hash/inventory gate before inclusion in Flatpak. Thirteen packager/generator
+regressions pass, including source corruption and traversal/symlink rejection.
+Original verified packages remain unchanged; overall source/license gates remain
+independent of this packaging fix. No publication or broader binary-license pass.
+
+## Preview 39 Flatpak provenance guard — 2026-12-11
+
+A local remediated Flatpak attempt received an incorrectly transcribed full
+source SHA. It was stopped before acceptance/publication and retained as an
+unverified attempt. The packager previously checked only hexadecimal shape;
+it now requires that the exact full SHA resolve to an existing commit before
+creating its work directory. Regression tests cover valid commits, missing and
+abbreviated references and preservation of an absent work directory on failure.
+Use Git-resolved revision arguments. Original verified packages are untouched.
+
+## Preview 39 compiler-path remediation — 2026-12-11
+
+Native CMake now maps the checkout prefix to `.` at compilation for first-party
+and statically linked PyroWave/Granite objects. The real two-root compiler test
+passes with identical executable bytes and relative `__FILE__`; disabling the
+policy makes that test fail. Rebuilt JNI no longer contains the maintainer home
+prefix. No Android source or pinned worker change.
+
+Full required-GPU `test jar`, serial offline wrapper: 9m 46s, 674 passed, one
+HDR-window skip, zero failures/errors. Measured HEVC GPU regression:
+240 deliveries/draws, no CPU mappings/transfers, decode 0.28 ms, hand-off 0.63 ms,
+available-to-draw p95 2.94 ms, CPU 15%. Warmup is excluded from those measurements.
+These are synthetic checks, not physical acceptance. Five Flatpak packager
+regressions and the new compiler-path regression pass; thresholds are unchanged.
+
+`previewArtifactDirectory` isolates same-preview portable outputs;
+`DELOS_ARCH_OUTPUT_DIR` isolates Arch output. Original Preview 39 and rollback
+packages remain preserved. Source provenance investigation and rebuilt-package
+acceptance continue under the existing publication approval; no remote writes.
+
+## Preview 39 authorized publication audit — 2026-12-11
+
+Reverified official remote, waspsoton push/maintain access, clean committed
+snapshot, all four package checksums, 3,767 recursive source blobs/modes and JUnit
+674 pass / one skip / zero failures/errors. Pristine Flatpak export retains
+132/132 recorded library hashes and excludes added test fixtures. Arch native
+bridge matches portable. No new build or physical stream was run.
+
+Publication preflight failed the native-path privacy gate and incomplete exact
+external dependency/JDK source clearance. Bounded cached-build-record recipe
+audit: 50 verified, 42 missing records, 10 current-recipe mismatches. Seven full
+GnuTLS key-pattern hits match public 3.8.14 self-tests; no leaked pairing-key
+claim follows. Findings and immutable asset hashes are owned by
+[publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md). Local release-note
+draft prepared; no merge, push, tag, upload or publication. Original packages,
+rollback assets and the other checkout remain preserved.
+
+## Preview 39 automated readiness checkpoint — 2026-12-11
+
+Source sync `1081effec` carries Android 99fd61d72 / 3f6a6b03d by Claude / Meitoncz,
+with exact app/ and shell-desktop/ equality, current Pearl documentation and
+obsolete FSRCNNX license removal. New Pearl arithmetic/shader reference: 16 pass
+in 0.599 s using cached JUnit and source-extracted asset-path constants only.
+The initial direct compile lacked the Android Pearl class; the limited harness
+is not an Android GLES build or GPU acceptance. Linux output remains disabled;
+no model training or inference runtime is selected.
+
+Linux fixes `1241088e6`: packet-owned FFmpeg metadata through reorder/flush,
+route diagnostics, full SDR/input/HDR top-center geometry (API 9), metered bitrate
+with a bounded read-only NetworkManager query, and PR #15 / 5119de26a clipboard
+privacy (waspsoton / ChatGPT) plus Codex 458c5a4a6 redaction. Fresh contexts verify
+clear-default special keys retain imports. Remaining requirements and physical
+acceptance are owned by settings parity, performance audit and SteamOS notes.
+
+Regression evidence:
+- Before metadata correction a real H.264 B-frame fixture decoded/delivered 36
+  frames but retained only 34 identities; the regression failed. It now requires
+  all 36, actual reordering and matching timestamps, including flush. Existing
+  H.264/HEVC auto/software lifecycles also check distinct packet identities.
+- Native placement's negative control (original centered behavior ignoring the
+  top flag) fails the top/FILL assertions. The corrected native regression and
+  actual Compose pixel/letterbox checks pass with centered controls retained.
+  A new test initially compared an exact floating-point zero against -0.000061
+  pixels; only that new geometry assertion uses 0.001 pixel tolerance. Existing
+  performance thresholds are unchanged.
+- Final targeted run: 24 passed, no failures/skips, 2m 24s. Seven clipboard tests
+  use synthetic text and verify the sensitive hint and exception redaction.
+- Full `test writeLinuxTarChecksum packagedRuntimeSmoke` with
+  `DELOS_TEST_REQUIRE_GPU_FRAMES=1 --offline --console=plain --no-daemon
+  --max-workers=1`: 675 total, 674 passed, one HDR-window skip, zero failures/errors,
+  9m 26s. Native jobs at most two, existing heap caps, no clean or worker rebuild.
+- Required-GPU measured HEVC 1920×1080/60: submitted/decoded/delivered/drawn 240,
+  all GPU; zero mappings/transfers; combined decode 0.58 ms, hand-off 0.64 ms,
+  available-to-draw p95 2.59 ms, process CPU 24%. Independent warmup/measurement,
+  synthetic content; not live streaming or physical latency.
+- Five Flatpak Python regressions pass. Binary manifest: 776 matching entries.
+  Twelve changed-document link/anchor checks pass. No FSRCNNX file remains in
+  the Preview 39 JAR (only an empty directory); all three current Pearl shaders
+  are present.
+
+Portable and Arch Preview 39 built; both extracted formats pass Java executable
+modes, ProcessBuilder, JNI/adjacent core/SDL and launcher/PATH/symlink checks.
+Flatpak preflight in Freedesktop Platform 26.08 passes ProcessBuilder, bundled
+engine/SDL and the independent Valve WSI library's Vulkan-loader ABI negotiation.
+It records 132 native dependencies with package versions/hashes/licenses. The
+preflight opens no window or compositor. It does not validate OLED HDR output.
+
+Automatic approval review rejected broad Flatpak host-OS/gamescope filesystem
+access. The accepted safer alternative bundles Valve's independent WSI library
+and allows one graphics IPC socket, without host-OS/home access. No workaround
+exposes the rejected host library tree. The final export and exact source/archive
+checks follow in the evidence below; public dependency build recipes/source
+review remains pending.
+
+Original checkout's dirty-path inventory is unchanged. Preview 34/35/36/37/38
+archives are preserved. Only disposable test extraction copies from the completed
+package A/B harness were removed; original archives, harness and result log were
+retained. Recovery remains **No deliberate change / unsure**. No live stream,
+installation, system/service change, push, merge, tag or publication. Physical
+acceptance stays pending; no tester is contacted without instruction.
+
+### Final Preview 39 artifact verification
+
+Application/packaging source commit:
+`922bcf590e64d1874f468891a79535b0a95c252a`. The exact recursive source archive
+independently matches all 3,767 committed blobs and executable modes, including
+gitlinks. Portable, Arch, SteamOS Flatpak and source relative-name SHA256 sidecars
+pass. Preserved Preview 34/35 portable/Arch and available source sidecars still
+pass; Preview 38 packages/source also reverify. No previous artifact was replaced.
+
+Final SteamOS export/import OSTree commit:
+`53447829494c78e499b27176e5a62158568fe2345a992895b406e73e469a7078`.
+Imported the bundle into a new local repository, checked out a separate copy and
+compared the exact commit, internal WSI path, narrow permissions and all 132
+recorded native dependency hashes/provenance rows. No Qt library is bundled.
+The temporary WSI ABI test binary is absent from exported contents. No app was
+installed. The verifier initially needed explicit initialization of its empty
+OSTree repository; this was a harness correction, not a bundle rewrite.
+
+Imported-artifact codec checks: 120 synthetic HEVC 1280×800 frames decoded and
+delivered with VAAPI, and separately with explicit software decode; zero drops
+or errors, all frame identities retained, identical content checksum. This is
+unpaced codec functionality, not an 800p60/90 physical streaming pass.
+
+Imported-artifact strict GPU test: JNI loaded explicitly from the imported JAR,
+no skipped assumptions, independent warmup/measured 240-frame HEVC runs,
+unchanged delivery/draw/p95 limits. Final measured 1920×1080/60 run:
+240 decoded/delivered/drawn, all GPU; no CPU mappings/transfers; combined decode
+0.60 ms, hand-off 0.62 ms, available-to-draw p95 2.39 ms, process CPU 25%.
+The initial extra harness lacked the packaged launcher's native library setup;
+corrected it and used the exact launcher environment. Real FFmpeg fixture
+encoder/test-class additions exist only in the disposable verification checkout,
+not the exported app, and do not replace decoder/graphics dependencies. This is
+Intel/Freedesktop 26.08 component rendering, not physical SteamOS/AMD/OLED output,
+streaming latency or an explanation of spontaneous recovery.
+
+Final paths and physical instructions are consolidated in HANDOVER.md and
+linux-desktop/package/linux/STEAMOS_TESTING.md. Physical performance discrepancy,
+remaining shared-contract parity, polling accounting and public dependency
+source/build-recipe review remain open. No push, publication or release.
+
+## Preview 35 performance investigation — 2026-12-11
+
+Current acceptance blocker and measurement definitions are owned by
+[the performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md). The maintainer's
+recovery account is **No deliberate change / unsure**; no overlay, remote desktop
+or settings action is inferred. Live reproduction is deferred. HDR physical
+acceptance is unavailable on the current SDR monitor. No live Sunshine stream,
+installation, push, merge, tag or publication was performed.
+
+Started clean at c92e63cea in DELOS-settings-parity / bugfix/10-settings-parity.
+The original checkout's dirty-path inventory remains unchanged. Preview 34/35
+portable, Arch and available source sidecars reverify; intermediate local 36
+portable and 37 portable/Arch are retained, not overwritten. Android tags/pruned
+refs refetched: origin/main remains fe59c4a18; app/ and shell-desktop/ match it.
+The shared shell/in-process engine and native common C/PyroWave are preserved;
+there is no worker rebuild or model/runtime selection.
+
+Evidence before the final import correction:
+- 27 initial telemetry/native tests passed in 5m 25s, no skips/failures.
+- Paced GPU saturation regression failed before the capacity correction:
+  24 HEVC 1080p60 units produced 24 CPU mappings/slot requests and deliveries.
+  Corrected paced cases have zero CPU copies; unpaced transitions and disabled
+  direct rendering retain delivery through their supported route.
+- Intermediate full suites: 661 total / 660 passed / one HDR skip (9m 36s),
+  then 662 total / 661 passed / one HDR skip (7m 43s). Follow-up 29 targeted
+  tests passed, no skips. Preview 37 portable/Arch built; portable runtime smoke
+  passed. These are intermediate results, superseded by the final checks below.
+- Preserved Preview 34 and 35 each decoded/delivered all 120 synthetic HEVC
+  1080p60 frames with VA-API (120 mappings), no decoder errors/drops; software
+  controls also passed. This tests packaged codec functionality, not live route,
+  loss, overlay overhead or comparable per-frame latency.
+- Required-GPU 240-frame HEVC regression failed before the import fix: only
+  2/240 GPU deliveries, decode 0.48 ms, hand-off 9.44 ms, CPU 75%. The existing
+  readback gate rejected the import and fell back to CPU planes.
+- Reviewed local 8c1dc3a06 and carried only its linear texture-layout fix,
+  adapted to today's shared import helper. Same regression then passed in
+  1m 48s: GPU 240/240, drawn 240, hand-off 0.70 ms, decode 0.57 ms,
+  availability-to-draw p95 1.11 ms, CPU 31%. No CPU mappings or transfers.
+  These are independent synthetic warmup/measured runs, not physical streaming.
+
+Final candidate command: `DELOS_TEST_REQUIRE_GPU_FRAMES=1` with the desktop
+wrapper `test writeLinuxTarChecksum --offline --console=plain --no-daemon
+--max-workers=1` in the verified desktop environment. Completed successfully in
+7m 20s: 663 total, 662 passed, one HDR-window skip, zero failures/errors.
+The new measured HEVC regression delivered/drew all 240 frames on the GPU,
+0.56 ms combined decode, 0.65 ms hand-off, 2.53 ms availability-to-draw p95,
+24% CPU and zero CPU mappings/transfers. Performance thresholds unchanged.
+Portable Preview 38 built; Preview 36/37 remain intermediate local artifacts.
+
+Preview 38 Arch packaging completed. Both extracted formats passed executable
+modes, ProcessBuilder, JNI/adjacent core/SDL and launcher/PATH/symlink checks.
+No installation. Artifact paths:
+- `linux-desktop/build/distributions/delos-linux-1.6.3-preview-38-x86_64.tar.gz`
+- `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-38-x86_64.pkg.tar.zst`
+
+Implementation/source commit: `56c3ab28c793a6edef10ecbc610b2befc2781dc4`.
+Exact recursive source archive:
+`linux-desktop/build/distributions/delos-linux-1.6.3-preview-38-source.tar.gz`.
+Independent source verification checked all 3,750 committed blobs and executable
+modes, including recursive gitlinks. Portable, Arch and source relative-name
+SHA256 sidecars pass. Documentation link/anchor check: ten files, no broken
+links/anchors or structure warnings. All work committed locally; nothing pushed
+or published. Physical acceptance and delayed-output correlation remain pending.
+
+New diagnostics preserve combined decode timing while splitting queue/preparation
+and codec work. Active decoder label, raw route logging, output/delivery counts
+and coalesced decoder status updates have regression coverage. Existing pixel
+conformance, unsupported-hardware CPU fallback, draw percentage and p95 bounds
+are retained. Timing correlation with delayed/reordered FFmpeg output remains
+unvalidated. Keep the physical release blocker open.
+
 ## Preview 32 publication verified — 2026-12-02
 
 Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)
@@ -2040,3 +2273,219 @@ behavior and isolated preview storage.
     when packaging tools and supported package inputs are available.
 13. Verify 1080p60 H.264 video, audible audio, Xbox input, session stability and
    clean disconnect against Lees-Pc before expanding the gameplay target.
+
+
+## 2026-12-10 — resolution scale parity validation
+
+Resumed the existing settings worktree and its unfinished regression. Linux now
+forwards Android's persisted 20–200 percent resolution scale to the PC launch
+query (default 100). Fresh-load persistence and actual query coverage included.
+Android references: DelosStreamActivity.java:743; res/xml/preferences.xml:120–133.
+Reconciliation and unresolved gaps: HANDOVER.md; contract: docs/LINUX_CONTROLS.md.
+
+`./linux-desktop/gradlew test --console=plain --no-daemon --max-workers=1`:
+initial run 648 tests, 14 failed, 3 skipped; corrected run 648 tests, 2 failed,
+3 skipped. All 15 NativeStreamTest and 12 transport tests passed. Remaining
+failures are the decoded/PyroWave frame drawing throughput assertions, not
+physical gameplay acceptance. Native adapters/core were reused; no worker build.
+Python benchmark unittest discovery: 15 passed with loopback socket access.
+Logs retained locally; no diagnostic dump or binaries committed.
+
+
+Final targeted/package invocation: `./linux-desktop/gradlew test --tests
+'*NativeStreamTest' --tests '*LinuxGameStreamTransportTest' prepareLinuxLauncher
+writeLinuxTarChecksum --console=plain --no-daemon --max-workers=1`: success,
+27 passed. Arch package built with package/arch/package-arch.sh; no installation.
+Portable and Arch checksums verified. Both extracted runtimes passed
+--process-builder-smoke and --bundle-smoke, and portable temporary launcher
+symlink passed ProcessBuilder. Artifacts are unpublished local Preview 33,
+Android version 1.6.3; exact locations and limits in HANDOVER.md.
+
+
+## 2026-12-10 — Preview 34 controlled throughput investigation
+
+Supersedes the Preview 33 "two unexplained throughput failures" status.
+Production sources at 9f26ae980 were restored temporarily for serial comparisons,
+with Preview 34 bytes saved and restored in finally blocks. The benchmark source
+was unchanged for the first comparisons; native/core source diffs against that
+baseline were empty during its runs. No hardware/software configuration changed.
+
+| Production / test environment | H.264 | PyroWave |
+| --- | --- | --- |
+| 9f26ae980, no display authorization, original harness | fail: 65/360 drawn | fail: 54/360 drawn |
+| 9f26ae980, authorized GL, original cold harness | pass: 354/357/360 across routes | fail: 85/360 drawn |
+| Preview 34, authorized GL, original full suite | pass | pass |
+| 9f26ae980, authorized GL, explicit per-route warm-up | pass: 359/360/360 | pass: 358/360 |
+
+Every measured baseline route delivered all 360 frames. Missing/unauthorized
+DISPLAY forced Skia raster instead of the window's GPU path. Cold/process-order
+sensitivity also affects the short benchmark: baseline PyroWave failed early,
+while the full current suite passed. The exact source of the original first-run
+stall was not profiled; startup sensitivity is an inference from these results,
+not proof of a particular compiler/driver issue. Revised warm-up records first/
+max draw times separately, then asserts a fresh full 360-frame run. Frame-count
+and p95 latency thresholds are unchanged. Baseline PyroWave's first warm-up draw
+was 86.07 ms versus 3.19 ms in its measured GPU route.
+
+The standalone old-package JUnit comparison was invalid: first the native Skiko
+resource path was incomplete, then current test bytecode expected the newer
+LinuxStreamRequest constructor ABI. No performance conclusion uses those runs;
+use the fully recompiled baseline instead. No repeated performance assertion
+was removed or converted into a skip. No decoder/presenter performance code was
+changed. H.264's offscreen import check can still use hardware decoding through
+CPU planes; these results do not prove sustained VA-API zero-copy gameplay.
+
+
+Final Preview 34 validation: 30 targeted cases passed, followed by the full
+650-test Linux suite (649 passed, one HDR window case skipped, no failures or
+errors). The measured routes delivered 360 frames each and drew 358–360;
+maximum measured available-to-draw p95 was 1.68 ms. Warm-up evidence stays
+separate. Tests ran with one Gradle worker and two native compiler jobs maximum,
+using the existing authorized offscreen display. No worker rebuild, Android
+source edits, physical stream, system update, merge, push or publication.
+
+`test prepareLinuxLauncher writeLinuxTarChecksum --max-workers=1 --no-daemon
+--offline --console=plain` succeeded. Arch package-arch.sh succeeded without
+installation. Both extracted formats passed executable java/jexec/jspawnhelper
+checks, ProcessBuilder, bundled JNI/core/SDL and native connection-configuration
+smokes, launch from app root and /tmp, plus PATH and temporary usr/bin symlink
+resolution. Both Preview 33 rollback checksum sidecars still verify. The original
+33 package comparison through current test bytecode is excluded from evidence.
+
+| Local Preview 34 artifact | SHA256 |
+| --- | --- |
+| delos-linux-1.6.3-preview-34-x86_64.tar.gz | `b7b13f09f5f47d0229c3a8333b79014bb31d0b1472d3736e9ba64c6eae71506a` |
+| delos-linux-preview-1.6.3.preview-34-x86_64.pkg.tar.zst | `3a91b2cb5bcf352b39f6a5410d96b41d8ca48c9ae4efe15f2e0f3206acfdff3a` |
+
+Each archive has a verified relative-name .sha256 sidecar. Package locations and
+physical acceptance limits: HANDOVER.md. Benchmark commit: 4567858b8.
+
+Settings/native mappings and Preview 34 source/version commit: `0bad90a4b`;
+benchmark harness commit: `4567858b8`. Both are local on the settings branch.
+
+
+## 2026-12-11 — 1.7 preparation baseline and regression evidence
+
+Verified the available clean settings worktree at a7ca6ee3f and the three supplied
+local commit references. Official Linux fetch succeeded: linux/main 9f26ae980,
+zero commits ahead of the branch and four behind. Both Preview 34 and Preview 33
+portable/Arch archives passed sha256sum -c from their respective directories.
+Both Preview 34 archives separately passed smoke-packaged-runtime.sh (exit 0):
+executable runtime helpers, ProcessBuilder, JNI/core/SDL and root/bin/PATH/usr-bin
+launcher and diagnostic symlinks. No archive was installed or republished.
+
+Read issue #10 and its two comments and #16 (zero comments), current Android
+v1.6.3 release notes, the 27-commit upstream log and relevant source diffs.
+Synchronized Android-owned app/ and shell-desktop/ to fe59c4a18; integrations and
+reasoned boundaries belong in UPSTREAM_SYNC.md. The PC completion timestamp is
+correlated to CPU/GPU pictures and HDR paced IDs and to presentation estimates.
+Unknown timing stays unavailable. The existing settings/native fixes remain.
+
+First sync regression invocation (one worker, offline/no-daemon) compiled but
+failed the two throughput tests without desktop authorization: 650 tests, 645
+passed, two failures, three skips, no errors (9m 1s). Preserved its failure log
+locally. The full run after timing changes inherited DISPLAY/XAUTHORITY and the
+Wayland runtime variables from the existing user manager in memory. No secrets
+printed, system changes, dependencies installed or thresholds weakened.
+Result: BUILD SUCCESSFUL in 7m 10s; parsed JUnit XML: 657 tests, 656 passed, one
+HDR-window test skipped, zero failures/errors. New coverage includes bounded and
+reordered completion correlation, missing/invalid samples, repeated redraws,
+HDR paced identity, total latency and pre/post-negotiation tunnel dynamic range.
+Native compilation used the existing two-job limit; no worker rebuild.
+
+These are synthetic/offscreen and package checks. No real host stream or physical
+HD 630 A/B was run. Remaining parity requirements belong in
+[settings audit](docs/LINUX_STREAM_SETTINGS_PARITY.md), discovery findings in
+[BUGS.md](BUGS.md), and model requirements in
+[AI integration](docs/LINUX_AI_UPSCALING.md). No inference runtime selected or
+model trained. No branch push, merge, tag or publication. Owner approval is still
+required for publication and 1.7.0 readiness is not established.
+
+
+### Local Preview 35 native boundary and package completion
+
+Added a native pipeline assertion that every submitted H.264/PyroWave decode
+unit invokes the new completion callback. Its first run failed one assertion
+(19 tests, 18 passed): the core's initial enqueue timestamp can be zero, so
+"every callback" is not "every age is available". Production already treated
+zero enqueue as unavailable. Corrected the test to count all callbacks and
+separately require measured ages after at most that initial unknown sample.
+No production timing or throughput threshold was changed for that correction.
+
+Final invocation: desktop environment inherited in memory, then
+`./linux-desktop/gradlew test --tests '*NativeStreamLinuxTest' --tests '*FrameCompletionTimesTest'
+--tests '*LinuxPresentTimesTest' --tests '*HdrCompletionTest'
+--tests '*StreamStatisticsContractTest' writeLinuxTarChecksum --offline
+--console=plain --no-daemon --max-workers=1`.
+BUILD SUCCESSFUL in 3m 13s. JUnit XML: 19 passed, zero failures/errors/skips.
+Arch package-arch.sh completed successfully. Both extracted Preview 35 archives
+passed smoke-packaged-runtime.sh (exit 0), covering executable runtime helpers,
+ProcessBuilder, native JNI/core/SDL and root/bin/PATH/usr-bin launcher/diagnostic
+symlinks. SHA256 sidecars for Preview 35, Preview 34 and Preview 33 portable/Arch
+archives all reverify. All output names are distinct; no old archive overwritten.
+
+Android source comparison checked 173 changed current blobs against origin/main
+fe59c4a18. The original checkout's initial and final dirty-path inventories are
+identical. No compile/build processes were shared between checkouts. Current
+open release issues and physical limits are linked from
+[acceptance](docs/LINUX_STREAM_ACCEPTANCE.md). No 1.7.0 readiness or physical
+streaming result is claimed. Local packages remain unpublished.
+
+
+Final source-provenance review retained the matching upstream Pearl SVG/font
+input changes. The existing upstream binary manifest still listed the old
+Phosphor digests; updated those two entries to the verified imported font bytes.
+No fonts were regenerated. Added the existing upstream FSRCNNX LGPL provenance
+row and current shader asset location without replacing Linux third-party rows.
+Local whitespace checks pass; the full staged check reports only two trailing
+spaces in the exact upstream FSRCNNX GLSL comments. They are preserved to keep
+Android-owned source identical. Final checks: 12 changed documents have no broken relative link/anchor or
+structure warnings; verify-binaries.sh confirms all 776 tracked binaries match
+the manifest. Exact app/ and shell-desktop/ staged comparison to origin/main
+fe59c4a18 is empty.
+
+
+Implementation committed locally as c3cf641c72448997f45beda3512b6855985ba9c2
+on bugfix/10-settings-parity. The worktree was clean after that commit and the
+original checkout's dirty-path inventory was rechecked unchanged. No push or tag.
+`package-source.py .../delos-linux-1.6.3-preview-35-source.tar.gz --revision c3cf641c7`
+created the corresponding recursive sources with a relative-name sidecar.
+Independent archive verification passed all 3,747 committed blobs and modes,
+including recursive gitlinks, with no missing, duplicate or unexpected files.
+Its SHA256 sidecar verifies. This subsequent documentation-only evidence update
+does not change the tested code or any existing archive.
+
+## 2026-12-11 — Preview 39 source replacements accepted
+
+All four Zstd upstream tests passed without repeating fullbench. Complete versioned
+exports/private-path/dependency checks and C/Fortran OpenMP runtime checks pass.
+Integrated 143 versioned JVM/Skia notice files and strict two-library replacement
+guards; fifteen packaging regressions pass. No system installation, worker rebuild
+or remote write. Final changed artifacts/source offering remain pending;
+[publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) owns current gates.
+
+## 2026-12-11 — final Preview 39 source/privacy candidate verified
+
+Rebuild4 portable/Arch runtime/cache/privacy checks pass. Imported SteamOS commit
+2edc92c969ec6881e969d5569334f92e446ced4c18192bd0ee32acd97b1314e0 matches export;
+130 signed-package libraries plus two source-built replacements and all notices
+verify. 800p controls pass. Strict GPU: 240 delivered/drawn, no CPU maps/transfers,
+p95 0.94 ms, CPU27%. Every old app/native JAR entry is unchanged, preserving the
+674 passed/one skip/zero failures full-suite evidence. Fifteen packaging tests,
+four upstream Zstd tests and C/Fortran OpenMP checks pass. Curated native/GCC
+sources verify 350 files and Rust archives all 916 locked crates. Source/license
+and privacy gates are remediated; exact release source/seal and authorized remote
+publication verification follow. No remote write at this checkpoint. See current
+[audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) and [handover](HANDOVER.md).
+
+## 2026-12-11 — Preview 39 pre-release published and verified
+
+Published experimental [Preview 39](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39),
+latest=false, prerelease=true, draft=false. New immutable annotated tag points to
+e292287e6ed4e2c210deb8acefa0640faa865555; linux-native was fast-forwarded, main
+unchanged, latest-stable endpoint remains 404. All 20 uploaded assets (1,528,862,179
+bytes) match sealed local SHA256, names/sizes/uploaded states. Evidence:
+[asset verification](docs/LINUX_PREVIEW_39_PUBLISHED_ASSETS.json). Original/held
+packages and rollback artifacts remain preserved. Source/privacy publication gates
+resolved; physical performance/recovery, Deck and HDR still pending. No 1.7 final,
+worker rebuild, system changes or independent AI work. Stop for maintainer tests.

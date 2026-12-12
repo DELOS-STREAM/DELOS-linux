@@ -16,6 +16,12 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Ambient mode**: The black bars around the game can show a soft background made from the game itself: a blurred copy of the picture, or a glow from its bright edges. Turn it on in Settings → Appearance (or the PlayStation settings' Appearance tab) or in the stream menu under More → Visuals.
 
 ### Changed
+- **Android source sync:** Carry current edge-adaptive Pearl sources/assets from [@Meitoncz](https://github.com/Meitoncz) / Claude, [3f6a6b03d](https://github.com/DELOS-STREAM/DELOS-android/commit/3f6a6b03d), without enabling a Linux output backend or selecting Michal's future model/runtime.
+- **Local Linux frame timing:** Keep delayed/reordered decoded pictures paired with their own timing and retain route changes in diagnostics. The physical performance discrepancy remains open.
+- **Local Linux settings parity:** Apply top-center picture/input/HDR placement and metered bitrate. Carry clipboard privacy from [@waspsoton](https://github.com/waspsoton) / ChatGPT, [PR #15](https://github.com/DELOS-STREAM/DELOS-linux/pull/15), with Codex's local 458c5a4a6 redaction follow-up.
+- **Local Linux Preview 39 SteamOS candidate:** Prepare a user-installable Flatpak with the independent Valve WSI layer and Deck LCD/OLED instructions; physical acceptance remains pending.
+- **Local Linux performance investigation:** Show the selected decoder, count actual decoded outputs, split queue/work diagnostics and avoid per-frame status notifications. Keep full paced GPU slots from triggering redundant CPU copies. Carry the linear GL texture-layout correction from local 8c1dc3a06 (Codex / waspsoton). The Preview 35 physical discrepancy remains a release blocker; recovery is recorded as no deliberate change / unsure.
+- **Local Linux Preview 35:** Compact statistics scroll in one row, unsupported readings stay hidden, and the launch tunnel shows SDR/HDR (Android shared changes by [@Meitoncz](https://github.com/Meitoncz), [fe59c4a18](https://github.com/DELOS-STREAM/DELOS-android/commit/fe59c4a18)). PC total latency includes the matching frame’s completion-to-present estimate when available. Preview 34 settings fixes remain.
 - **PC settings on the start screen:** The PC side of the start screen now has a PC settings button under your PCs, just like the PlayStation side, and both sides line up. The focus starts on the first circle from the left and comes back to where you were. The settings buttons pop in, and the PC side says a word about DELOS. The side menu no longer has a settings item, and Settings show "PC settings" or "PlayStation settings" at the top instead of a PC: they apply to every PC or console.
 - **PS4 label:** A paired PS4 on the start screen is now labelled PS4, not PS5.
 - **PlayStation 4 and PlayStation 5 settings:** PlayStation settings first ask which console, and each keeps its own settings. A PS4 only shows what it can stream.
@@ -33,6 +39,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
+- **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.
 - **PlayStation resolution on 16:10 screens:** On a Steam Deck and other 16:10 screens the PlayStation settings showed 1920 × 1080 as unavailable and could not change it. They now offer the console's sizes on every screen.
 - **Quit confirmation:** Links that open a game without its title now show the name from the PC when available, or a generic confirmation.
 - **Screenshots in HDR streams**: Taking a screenshot no longer fails in an HDR stream with sharpening or the upscaler on, such as a PS5 stream.

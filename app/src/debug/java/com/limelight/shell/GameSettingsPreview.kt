@@ -71,7 +71,7 @@ internal object GameSettingsPreview {
     }
 
     private val previewValues = mapOf<String, Any>("list_resolution" to "1920x1080", "list_fps" to "120", "seekbar_bitrate_kbps" to 60000,
-        "video_format" to "forceh265", "checkbox_sgsr" to true, "list_sgsr_quality" to "temporal")
+        "video_format" to "forceh265", "checkbox_sgsr" to true, "list_sgsr_quality" to "sharpen")
 
     private class Row(val key: String, val label: String, val value: RowValue, val profile: String?, val spec: SettingSpec)
 

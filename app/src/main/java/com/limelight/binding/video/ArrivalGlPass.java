@@ -26,7 +26,7 @@ final class ArrivalGlPass implements AutoCloseable {
     ArrivalGlPass(Context app, boolean tenBit) throws Exception {
         this.tenBit = tenBit;
         String fragment;
-        try (InputStream input = app.getAssets().open("sgsr/arrival.frag");
+        try (InputStream input = app.getAssets().open("delos/arrival.frag");
              ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[4096];
             int count;
@@ -40,9 +40,9 @@ final class ArrivalGlPass implements AutoCloseable {
                             "float y=dot(rgb,k);vec2 c=vec2((rgb.b-y)/(2.0*(1.0-k.b)),(rgb.r-y)/(2.0*(1.0-k.r)));" +
                             "color=vec4((64.0+876.0*y)/1023.0,(vec2(512.0)+896.0*c)/1023.0,1.0);");
         }
-        effectProgram = SgsrRenderer.program(VERTEX, fragment);
+        effectProgram = DelosOutput.program(VERTEX, fragment);
         int copy;
-        try { copy = SgsrRenderer.program(VERTEX, COPY); }
+        try { copy = DelosOutput.program(VERTEX, COPY); }
         catch (RuntimeException e) { GLES31.glDeleteProgram(effectProgram); throw e; }
         copyProgram = copy;
         GLES31.glUseProgram(copyProgram);

@@ -1,0 +1,175 @@
+{
+  "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39",
+  "releaseId": 478826353,
+  "releaseCommit": "e292287e6ed4e2c210deb8acefa0640faa865555",
+  "validatedRuntimeSource": "865f497a0e402830dba43485b55c2160d724ec4b",
+  "tag": "preview-39",
+  "prerelease": true,
+  "draft": false,
+  "latestStableEndpoint": "404 unchanged; no stable promotion",
+  "mainUnchanged": "9f26ae9805e2eff710a0f83fb9f668f11a17822e",
+  "publishedAt": "2026-12-11T20:57:05Z",
+  "uploadedAssets": [
+    {
+      "name": "SHA256SUMS",
+      "bytes": 1034,
+      "sha256": "f5f38bb702ec8137c3dbd8ba4bf1e90f51e108d2061aa759f76b98490e072bdb",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/SHA256SUMS",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "SHA256SUMS.sha256",
+      "bytes": 77,
+      "sha256": "9eb95354bed944b3eca32d45167c49346d7e9cd9030fdb57f9d37c86fddcc33e",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/SHA256SUMS.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-gcc-source.tar.zst",
+      "bytes": 136879521,
+      "sha256": "b476550a16de9d627c89a9a0003a310fe17920bfc233bc4d2fb8cde98e3c4ec7",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-gcc-source.tar.zst",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-gcc-source.tar.zst.sha256",
+      "bytes": 114,
+      "sha256": "159a2cf71aae82028e5bed7dde51e04eeada9f9b4769c722aaea8123a688662e",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-gcc-source.tar.zst.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-native-source.tar.zst",
+      "bytes": 785576373,
+      "sha256": "84d07a1a85fcd4e508453d9dc594c9b66d3c4698cb7555ee3510dda44d47f74c",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-native-source.tar.zst",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-native-source.tar.zst.sha256",
+      "bytes": 117,
+      "sha256": "54d3b20ccdd6bcfa030380973ed1cc9b2cf8bcd6d8968b5f9193ecc86cb82adf",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-native-source.tar.zst.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-openjdk17-source.tar.gz",
+      "bytes": 105599600,
+      "sha256": "44f8cd92a59aa302f1d6c5e016022c12eb198e4e0de546e79723ee861a88ae55",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-openjdk17-source.tar.gz",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-openjdk17-source.tar.gz.sha256",
+      "bytes": 119,
+      "sha256": "752fc41aecff12ffc66b23aff0591fed4951041ee413de787bb66ea2ac617877",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-openjdk17-source.tar.gz.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-rust-source.tar.zst",
+      "bytes": 122011113,
+      "sha256": "d16668c7597255a0d1e239cab728ec53c87f7cb9b686fed8ee1f8f06ee1449ab",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-rust-source.tar.zst",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-rust-source.tar.zst.sha256",
+      "bytes": 115,
+      "sha256": "c6c78e3371445b6db39652537282d150f7b3e4b947ace6724b6b102c4f7574e5",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-rust-source.tar.zst.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-source.tar.gz",
+      "bytes": 35635354,
+      "sha256": "1fa8becaf0724a3141eb0bf9504ecb4bd91fe7f44887c7d489e8ebe755fdd556",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-source.tar.gz",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-source.tar.gz.sha256",
+      "bytes": 109,
+      "sha256": "bab4669896ede47d1ea3d6483780e0cf0820286d93b2a66b5a58d9a79df863ec",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-source.tar.gz.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak",
+      "bytes": 155912936,
+      "sha256": "b9eadd8c15025f70aaa95824f96fa10680877c65d64ddf952839640e354fb914",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak.sha256",
+      "bytes": 118,
+      "sha256": "0a5fe6730da6de2e56219b865b194b9e2cb9b6216b6709ac40ba76cca14160c4",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-x86_64.tar.gz",
+      "bytes": 97457751,
+      "sha256": "4221359060b0f8c58de5b3ef86674b628694086abacbaa4dc0eaf23b5ded1558",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-x86_64.tar.gz",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-1.6.3-preview-39-x86_64.tar.gz.sha256",
+      "bytes": 109,
+      "sha256": "fc953731f84d4ba5b088307b7517725d73f01b7a8e765060efbf8926a23baae4",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-1.6.3-preview-39-x86_64.tar.gz.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst",
+      "bytes": 89779585,
+      "sha256": "c1873a8d487793b57168d1d6a061bdb3c135955bd958b0b301c6729b7b689977",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst.sha256",
+      "bytes": 122,
+      "sha256": "ca2ed2208d2a076e9607efdcd99edc1498c3463e5bf3fbc7d2721abdb8ac4f17",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-preview-39-steam-deck-testing.md",
+      "bytes": 7801,
+      "sha256": "50cceca72e5d6a88ae3bfe67dda1da24b86dbc4c14d54aac834ab551c8b21597",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-preview-39-steam-deck-testing.md",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    },
+    {
+      "name": "delos-linux-preview-39-steam-deck-testing.md.sha256",
+      "bytes": 111,
+      "sha256": "d3e08b562518786f09e5bee81b45f95775c12eaccf70931706c322fd3530630d",
+      "url": "https://github.com/DELOS-STREAM/DELOS-linux/releases/download/preview-39/delos-linux-preview-39-steam-deck-testing.md.sha256",
+      "state": "uploaded",
+      "verification": "GitHub SHA256 matches sealed local digest"
+    }
+  ],
+  "physicalAcceptance": "pending: HD630 discrepancy/recovery, Deck LCD/OLED/AMD/controller/suspend and HDR"
+}

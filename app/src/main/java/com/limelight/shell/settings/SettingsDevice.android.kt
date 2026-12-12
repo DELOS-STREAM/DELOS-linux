@@ -7,7 +7,7 @@ import android.os.Vibrator
 import android.view.Display
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.binding.video.PyroWaveRenderer
-import com.limelight.binding.video.SgsrRenderer
+import com.limelight.binding.video.DelosOutput
 import com.limelight.preferences.GlPreferences
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Activity
@@ -42,7 +42,7 @@ data class DeviceFacts(
     val av1: Boolean,
     val main10: Boolean,
     val pyroWave: Boolean,
-    val sgsr: Boolean,
+    val delosOutput: Boolean,
     val brokenHdr: Boolean,
     /** Whether the app has a window the user can open full screen or not ("Open in full screen"; DELOS for Linux). */
     val windowFullscreen: Boolean,
@@ -108,7 +108,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         av1 = av1 != null,
         main10 = runCatching { hevc?.getCapabilitiesForType("video/hevc")?.profileLevels?.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 } == true }.getOrDefault(false),
         pyroWave = PyroWaveRenderer.isAvailable(),
-        sgsr = SgsrRenderer.isSupported(activity),
+        delosOutput = DelosOutput.isSupported(activity),
         brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(),
         windowFullscreen = false,
         ambientFill = sdk >= com.limelight.binding.video.AmbientSettings.MIN_SDK,

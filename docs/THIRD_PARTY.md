@@ -111,7 +111,7 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 | Granite (subset) | `b6cffd5ce81f540f0855e6778428483e14763d9b` | vendored with PyroWave | same; original: [Themaister/Granite](https://github.com/Themaister/Granite) | MIT | `Granite-MIT.txt` |
 | volk | `47cddf7ed97b94118a08aacb548a411188e016cc` | vendored with PyroWave | same; original: [zeux/volk](https://github.com/zeux/volk) | MIT | `volk-MIT.txt` |
 | Vulkan-Headers | `6802bb4733b63ed5efd3adb308a6c885ef180ea1` | vendored with PyroWave | same; original: [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT | `Vulkan-Headers.txt` |
-| Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/sgsr/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
+| Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/delos/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
 | HowLongToBeat search flow | howlongtobeatpy 1.0.24, `4275a452b9ccd230b7c2a82b8d1a5d851285eb14` | adapted code | [ScrappyCocco/HowLongToBeat-PythonAPI](https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI) | MIT | `howlongtobeatpy.txt` |
 
 All of it is compiled from source by `ndk-build` (NDK `29.0.14206865`, pinned in `app/build.gradle`).
@@ -398,3 +398,18 @@ Upstream artifact `9833932661` (`moonlight-android-deps.zip`) is downloaded agai
 `354ad373cd160cb18a863e04222a16d13cfa49647c6c1fe3f3d5665ba03efbd8`.
 Comparison with `cmp` finds all eight `.a` files byte-identical to the tracked libraries. The owner keeps copies
 outside the repository. This preserves the upstream artifact comparison, not a source rebuild or build attestation.
+
+## Local Linux SteamOS test bundle dependencies
+
+The Flatpak packager records generated native dependencies by SONAME, installed
+Arch/CachyOS package/version, source-project URL, license declaration and SHA256
+in `licenses/flatpak-native/native-dependencies.json`, with package/common license
+texts. These generated binaries are not tracked. libc/C++/graphics loaders and
+GPU drivers come from Freedesktop Platform 26.08 and its graphics extensions.
+The standalone Valve gamescope WSI layer comes from gamescope 3.17.0-1, source
+[ValveSoftware/gamescope](https://github.com/ValveSoftware/gamescope), package
+licenses BSD-2-Clause/BSD-3-Clause/LicenseRef-Reshade; its LICENSE is included.
+No Moonlight Qt binary is bundled or used at runtime. Corresponding distro build
+recipes/source review is a public-distribution gate; this is a local test bundle,
+not a reproducible SDK/Flathub release. Exact archive/source verification and
+physical limits are recorded in PORTING.md and [SteamOS notes](LINUX_STEAMOS.md).

@@ -46,10 +46,10 @@ public class PacingStatsTest {
         assertTrue(line, line.contains("presented=1"));
     }
 
-    @Test public void sgsrOutputHasNoPresentationFigures() {
+    @Test public void outputHasNoPresentationFigures() {
         PacingStats stats = new PacingStats();
         String line = stats.drainWindow("phase-lock", false, 0, PERIOD, null);
-        assertTrue(line, line.contains("out=sgsr"));
+        assertTrue(line, line.contains("out=delos"));
         assertFalse(line, line.contains("offset"));
     }
 

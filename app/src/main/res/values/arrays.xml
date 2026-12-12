@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="sgsr_quality_names">
-        <item>@string/sgsr_quality_standard</item>
-        <item>@string/sgsr_quality_high</item>
-        <item>@string/sgsr_quality_temporal</item>
-        <item>@string/sgsr_quality_temporal_quality</item>
+        <item>@string/sgsr_quality_pearl</item>
         <item>@string/sgsr_quality_sharpen</item>
     </string-array>
     <string-array name="sgsr_quality_values">
-        <item>standard</item>
-        <item>high</item>
-        <item>temporal</item>
-        <item>temporal-quality</item>
+        <item>pearl</item>
         <item>sharpen</item>
     </string-array>
     <string-array name="sgsr_supersampling_level_names">

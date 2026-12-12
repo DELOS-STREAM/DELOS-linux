@@ -14,20 +14,20 @@
     <string name="stats_overlay_low">Nejpomalejší 1 %</string>
     <string name="stats_overlay_jitter">Kolísání</string>
     <string name="stats_overlay_judder">Záškuby</string>
-    <string name="stats_overlay_complete">Úplný → zobrazený</string>
+    <string name="stats_overlay_total">Celková latence</string>
     <string name="stats_overlay_host">Zpracování na hostiteli</string>
     <string name="stats_overlay_decode">Dekódování</string>
     <string name="stats_overlay_queue">Fronta snímků</string>
     <string name="stats_overlay_wait">Čekání snímku</string>
     <string name="stats_overlay_handoff">Předání</string>
     <string name="stats_overlay_render">Vykreslení a sync</string>
-    <string name="stats_overlay_upscale">Zvýšení rozlišení</string>
+    <string name="stats_overlay_upscale">Pearl</string>
     <string name="stats_overlay_generation">Generování snímků</string>
     <string name="stats_overlay_pyrowave">PyroWave</string>
     <string name="stats_overlay_colour">Převod barev</string>
     <string name="stats_overlay_sharpen">Doostření</string>
-    <string name="stats_overlay_rtt">Síťové RTT</string>
-    <string name="stats_overlay_variation">Kolísání RTT</string>
+    <string name="stats_overlay_rtt">Ping</string>
+    <string name="stats_overlay_variation">Kolísání pingu</string>
     <string name="stats_overlay_loss">Ztráta snímků</string>
     <string name="stats_overlay_target">Cílový datový tok</string>
     <string name="stats_overlay_rate">Rychlost příjmu</string>
@@ -45,9 +45,10 @@
     <string name="stats_overlay_inactive">Vyp</string>
     <string name="stats_overlay_format">Formát a výstup</string>
     <string name="stats_overlay_page_cadence">Rytmus</string>
-    <string name="stats_overlay_page_timing">Časování %1$d</string>
+    <string name="stats_overlay_page_timing">Časování</string>
     <string name="stats_overlay_sign">Statistiky</string>
     <string name="stats_overlay_fps_drawn">FPS vykresleno</string>
+    <string name="stats_overlay_ms_latency">ms celková latence</string>
     <string name="stats_overlay_chart_target">cíl %1$s ms</string>
     <string name="stats_overlay_unmeasured">Neměřeno</string>
 </resources>

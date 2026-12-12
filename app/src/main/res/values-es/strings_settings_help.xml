@@ -29,10 +29,10 @@
     <string name="help_checkbox_enforce_display_mode">Pide a Android con más insistencia que use el modo de pantalla seleccionado. Pruébalo si la pantalla no cambia la frecuencia de actualización como esperas. Algunos firmwares lo gestionan mal; desactívalo si la pantalla se comporta de forma inestable.</string>
     <string name="help_checkbox_enable_hdr">Solicita vídeo HDR para obtener luces más brillantes y una gama de colores más amplia. La app en ejecución, la GPU del host, el decodificador y la pantalla deben admitir HDR. Requiere una ruta compatible de HEVC de 10 bits, AV1 o PyroWave; activarlo no convierte el contenido SDR en HDR.</string>
     <string name="help_checkbox_enable_fullexdisplay">Envía el stream a un monitor o televisor conectado usando la resolución y la frecuencia de actualización de esa pantalla. Este dispositivo sigue siendo la pantalla de control para el menú. Úsalo cuando juegues en una pantalla externa en lugar de en la integrada.</string>
-    <string name="help_checkbox_sgsr">Usa Snapdragon Game Super Resolution para ampliar en este dispositivo un stream de menor resolución. Puede mejorar la imagen ampliada, pero consume tiempo de GPU. Los cambios hechos en el menú del stream se guardan para esa app.</string>
+    <string name="help_checkbox_sgsr">Usa DELOS Pearl para ampliar un stream de menor resolución en este dispositivo. Puede mejorar la imagen ampliada, pero consume GPU. Los cambios del menú del stream se guardan para esa aplicación.</string>
     <string name="help_list_pyrowave_chroma">Elige cuánto detalle de color envía PyroWave. La resolución completa 4:4:4 puede hacer más legible el texto en color; 4:2:0 necesita menos ancho de banda y trabajo de GPU. HDR usa 4:2:0.</string>
-    <string name="help_list_sgsr_quality">Elige cómo reconstruye el detalle el escalador. Los filtros más simples usan menos tiempo de GPU; los modos temporales también usan fotogramas anteriores. Usa un modo más ligero si el dispositivo no da abasto.</string>
-    <string name="help_seekbar_sgsr_sharpness">Añade nitidez tras el escalado para marcar más los bordes. Con 0 se desactiva esta pasada extra; demasiada nitidez puede hacer que los bordes se vean ásperos. En el modo Solo nitidez, este es todo el efecto. Los cambios desde el menú del stream se guardan para esa app.</string>
+    <string name="help_list_sgsr_quality">Pearl escala con bordes nítidos y oculta los bloques de la compresión; Solo nitidez mantiene el tamaño del stream y solo aplica nitidez, con menos GPU.</string>
+    <string name="help_seekbar_sgsr_sharpness">Añade nitidez extra a la propia de DELOS Pearl, que siempre está activa. 0 no añade nada; demasiada puede endurecer los bordes o añadir ruido. En Solo nitidez se suma al 50 %% propio del modo.</string>
     <string name="help_list_sgsr_supersampling_level">Si el stream ya se ajusta a la pantalla, lo renderiza a un tamaño interno mayor en este dispositivo y luego lo reduce. Puede refinar los bordes, pero usa más tiempo de GPU y memoria; no pide al PC un stream de mayor resolución. Los cambios desde el menú del stream se guardan por app.</string>
     <string name="help_list_audio_config">Elige el número de canales de audio que se piden al PC. El estéreo va bien con la mayoría de consolas portátiles y auriculares. Elige sonido envolvente solo si toda la cadena de reproducción admite sus canales; si no, pueden faltar algunos sonidos.</string>
     <string name="help_checkbox_enable_audiofx">Permite que el ecualizador y los efectos de audio de Android procesen el sonido del stream. Úsalo si necesitas esos efectos del sistema; el procesamiento puede añadir retardo al audio.</string>
@@ -136,11 +136,8 @@
     <string name="help_video_format_pyrowave">Solicita el códec PyroWave de bajo retardo, decodificado en la GPU de este dispositivo. Necesita un host compatible con PyroWave y decodificación por GPU compatible aquí. Elígelo en una red rápida con margen para un bitrate mucho mayor.</string>
     <string name="help_list_pyrowave_chroma_420">Envía el color de PyroWave a la mitad de resolución en cada dirección. Elígelo para reducir el ancho de banda y la carga de la GPU frente a 4:4:4, o para HDR.</string>
     <string name="help_list_pyrowave_chroma_444">Envía el color de PyroWave a resolución completa para un texto en color más claro y más detalle fino. Consume más ancho de banda y tiempo de GPU. Vuelve a 4:2:0 si el host no puede ofrecerlo o si el HDR está activado.</string>
-    <string name="help_list_sgsr_quality_standard">Escala bordes del fotograma. Mínima GPU.</string>
-    <string name="help_list_sgsr_quality_high">Escala fotograma; filtro GPU más fuerte.</string>
-    <string name="help_list_sgsr_quality_temporal">Escala con fotogramas previos; más GPU.</string>
-    <string name="help_list_sgsr_quality_temporal_quality">Escalado temporal; menos estelas, más GPU.</string>
     <string name="help_list_sgsr_quality_sharpen">Sin escalar; realza el stream. Poca GPU.</string>
+    <string name="help_list_sgsr_quality_pearl">Escalado nítido que oculta los bloques de la compresión; más carga de GPU.</string>
     <string name="help_list_sgsr_supersampling_level_1">Renderiza un stream del tamaño de la pantalla a 1,33× su anchura y altura y luego lo reduce: 1080p pasa a 2560 × 1440. Elígelo para obtener más detalle con un coste de GPU menor que 2×. Los cambios del menú del stream se guardan por app.</string>
     <string name="help_list_sgsr_supersampling_level_2">Renderiza un stream del tamaño de la pantalla al doble de su anchura y altura y luego lo reduce: 1080p pasa a 3840 × 2160. Elígelo para obtener más detalle si tienes tiempo de GPU y memoria disponibles. Los cambios del menú del stream se guardan por app.</string>
     <string name="help_list_video_scale_mode_fit">Ajusta todo el stream a esta pantalla sin deformarlo. Elígelo para conservar todos los bordes; si las relaciones de aspecto son distintas, aparecen barras negras.</string>
@@ -185,7 +182,7 @@
     <string name="help_note_needs_pyrowave">Esta opción solo se aplica cuando el códec PyroWave está seleccionado.</string>
     <string name="help_note_hdr_420">HDR está activado, así que PyroWave usa color 4:2:0 en lugar de 4:4:4.</string>
     <string name="help_note_hdr_edr">En el escritorio del Steam Deck, KDE solo ofrece EDR (rango ampliado), no HDR completo. El modo de juego tiene HDR completo.</string>
-    <string name="help_note_pyrowave_modes">Con PyroWave están disponibles los cinco modos del escalador.</string>
+    <string name="help_note_pyrowave_modes">Con PyroWave, Pearl usa el filtro SGSR 1 anterior hasta que DELOS Pearl llegue a PyroWave.</string>
     <string name="help_note_sharpen_only">Esta opción no tiene efecto en el modo Solo nitidez, que no escala la imagen.</string>
 
     <string name="stream_help_resume">Cierra este menú y continúa el stream.</string>
@@ -195,13 +192,13 @@
     <string name="stream_help_screen_brightness">Cambia ahora el brillo de pantalla de este dispositivo; después vuelve el ajuste del sistema. No el del PC ni el de un monitor.</string>
     <string name="stream_help_bitrate">Solicita un nuevo bitrate de vídeo sin reconectar. Requiere Vibepollo; el host puede limitarlo. Dura lo que dure este stream.</string>
     <string name="stream_help_apply_bitrate">Envía a Vibepollo el bitrate solicitado. El valor aceptado puede ser menor. Los valores predeterminados guardados no cambian.</string>
-    <string name="stream_help_upscaler">Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva.</string>
+    <string name="stream_help_delos_pearl">Escala un stream de baja resolución o aplica supermuestreo a uno nativo. Consume tiempo de GPU; se aplica en directo y se conserva.</string>
     <string name="stream_help_upscaling">Activa o desactiva el escalador, o Solo nitidez; se guarda. Puede parpadear.</string>
     <string name="stream_help_supersampling">Renderiza un stream de resolución nativa a mayor tamaño y luego lo reduce. Consume GPU; se guarda.</string>
     <string name="stream_help_supersampling_on">Renderiza a un tamaño interno mayor. Consume tiempo de GPU.</string>
     <string name="stream_help_supersampling_quality">Para 1080p: 1,33× renderiza a 2560 × 1440, 2× a 3840 × 2160 y consume más tiempo de GPU y memoria.</string>
     <string name="stream_help_mode">Se aplica en directo.</string>
-    <string name="stream_help_sharpness">Nitidez extra tras el escalado; 0 la desactiva. En Solo nitidez es todo el efecto. Se guarda.</string>
+    <string name="stream_help_sharpness">Nitidez extra sobre la propia de Pearl; 0 no añade nada. En Solo nitidez se suma al 50 %% del modo. Se guarda.</string>
     <string name="stream_help_more">Más controles del stream: portapapeles, comandos del host, combinaciones de teclas, zoom, táctil y controles en pantalla. Las acciones se ejecutan al instante.</string>
     <string name="stream_help_more_no_touch">Más controles del stream: portapapeles, comandos del host y combinaciones de teclas. Las acciones se ejecutan al instante.</string>
     <string name="stream_help_disconnect">Detiene el streaming y vuelve a la biblioteca de Delos. La app sigue ejecutándose en el PC.</string>

@@ -1,6 +1,6 @@
 // Delos: frame generation on the SGSR GL thread (docs/VIDEO_FRAME_GENERATION_RESEARCH.md, phase 1). Two Adreno driver
 // extensions: GL_QCOM_frame_extrapolation predicts a frame from the two newest ones; GL_QCOM_motion_estimation gives block
-// motion vectors for FrameGenerator's own warp. Everything runs on the SGSR thread with its context current.
+// motion vectors for Tide's own warp. Everything runs on the SGSR thread with its context current.
 #include <jni.h>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
@@ -20,7 +20,7 @@ constexpr jint kMotionEstimation = 2;
 }
 
 // What the current context offers: kExtrapolation and/or kMotionEstimation (their entry points loaded), 0 for neither.
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_FrameGenerator_nativeInit(JNIEnv *, jclass) {
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_Tide_nativeInit(JNIEnv *, jclass) {
     const char *extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
     jint offered = 0;
     if (extensions && strstr(extensions, "GL_QCOM_frame_extrapolation")) {
@@ -38,7 +38,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_FrameGenerato
 
 // output = the frame [scale] source intervals after src2, predicted from src1 (older) and src2 (newer); all three textures
 // have the same size and internal format. Returns the GL error after the call (0 when it was accepted).
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_FrameGenerator_nativeExtrapolate(
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_Tide_nativeExtrapolate(
         JNIEnv *, jclass, jint older, jint newer, jint output, jfloat scale) {
     if (!extrapolate) return -1;
     extrapolate(GLuint(older), GLuint(newer), GLuint(output), scale);
@@ -47,7 +47,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_FrameGenerato
 
 // output (GL_RGBA16F, one texel per search block) = the motion from ref to target (both GL_R8, the same size, a multiple of
 // the search block). Returns the GL error after the call (0 when it was accepted).
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_FrameGenerator_nativeEstimateMotion(
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_Tide_nativeEstimateMotion(
         JNIEnv *, jclass, jint ref, jint target, jint output) {
     if (!estimateMotion) return -1;
     estimateMotion(GLuint(ref), GLuint(target), GLuint(output));

@@ -142,8 +142,7 @@ internal class StreamInput(
         captured = padSink == null && !prefs.absoluteMouseMode
         forwarding = true
         // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only as the settings allow
-        SdlController.setPadOptions(prefs.gamepadMotionSensors, prefs.gamepadMotionOtherPads, prefs.gamepadTouchpadAsMouse,
-            prefs.deadzonePercentage, prefs.flipFaceButtons)
+        SdlController.setPadOptions(prefs)
         if (padSink != null) SdlController.setPadSink(padSink)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         touchScreen.applyMouseMode(touchMode ?: StreamTouch.savedMouseMode(
@@ -384,7 +383,7 @@ internal class StreamInput(
     fun pointerAt(x: Float, y: Float, viewWidth: Float, viewHeight: Float, frameWidth: Int, frameHeight: Int, mode: PreferenceConfiguration.ScaleMode) {
         if (!mouseToHost || SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
         val live = stream.liveConnection ?: return
-        val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode) ?: return
+        val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode, stream.prefConfig.alignDisplayTopCenter) ?: return
         live.sendMousePosition(point.x, point.y, frameWidth, frameHeight)
     }
 

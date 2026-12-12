@@ -12,7 +12,7 @@ import java.util.function.Supplier;
  * a texture (the direct MediaCodec output does not have it) and the sharpen pass itself. GPU time comes from
  * EXT_disjoint_timer_query when the driver has it and a probe query works; the CPU time of submitting each
  * draw is always recorded. Once a second it logs one line under the tag {@value #TAG} and publishes a
- * {@link SharpenCost} for the statistics panel. Everything runs on the SGSR GL thread, except
+ * {@link SharpenCost} for the statistics panel. Everything runs on the DELOS output GL thread, except
  * {@link #snapshot()}.
  */
 final class SharpenMeter {

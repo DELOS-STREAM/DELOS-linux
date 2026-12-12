@@ -1,5 +1,13 @@
 # Stream and stream menu
 
+Current Linux reconciliation (2026-12-11): the live menu is the shared Android
+shell, synchronized at 3f6a6b03d. Android's current Pearl pipeline is documented
+in [PEARL.md](../PEARL.md); Linux still hides unavailable output stages. Historical
+SGSR/port descriptions below are not current capability acceptance. Linux
+handheld controls and remaining parity boundaries are in
+[settings parity](../LINUX_STREAM_SETTINGS_PARITY.md).
+
+
 ## Purpose
 
 The stream menu is the in-stream menu of Delos: nine glass tiles for PC streams and eight for PlayStation streams,

@@ -203,7 +203,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         val until = SystemClock.uptimeMillis() + RECONNECT_MS
         while (running && SystemClock.uptimeMillis() < until) {
             try {
-                // Automatic step-down (F8): a second reconnect in a row asks for 720p at most (SGSR upscales it); the
+                // Automatic step-down (F8): a second reconnect in a row asks for 720p at most (the upscaler upscales it); the
                 // decoder takes the new size from the session's parameter sets
                 val stepDown = consecutiveReconnects >= 2
                 if (stepDown) PsLog.i(TAG, "reconnecting at 720p at most after repeated drops")

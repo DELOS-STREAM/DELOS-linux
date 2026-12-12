@@ -143,4 +143,37 @@ public class PosterContentProviderTest {
             link.delete();
         }
     }
+
+    @Test
+    public void tvCardsOpenFromTheirFolderOnly() throws IOException {
+        Context context = ApplicationProvider.getApplicationContext();
+        File filesDir = context.getFilesDir();
+        File card = com.limelight.utils.TvProgramArt.file(filesDir, "pc-1", 42);
+        assertTrue(card.getParentFile().mkdirs() || card.getParentFile().isDirectory());
+        Files.write(card.toPath(), SECRET);
+        try {
+            Uri uri = PosterContentProvider.createTvCardUri("pc-1", 42, 1234L);
+            try (ParcelFileDescriptor pfd = provider.openFile(uri, "r");
+                 FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+                assertArrayEquals(SECRET, in.readAllBytes());
+            }
+            org.junit.Assert.assertEquals(PosterContentProvider.JPEG_MIME_TYPE, provider.getType(uri));
+            assertRejected("/tvcard/pc-1/43");
+            assertRejected("/tvcard/pc-1");
+            assertRejected("/tvcard/../42");
+            assertRejected("/tvcard/pc-1%2f..%2f..%2fsecret/42");
+            assertRejected("/tvcard/pc-1/..%2f..%2fsecret");
+            assertRejected("/other/pc-1/42");
+            assertThrows(FileNotFoundException.class,
+                    () -> PosterContentProvider.resolveTvCardFile(filesDir, "pc-1/../..", "42"));
+            // The box art path never reaches a TV card and the other way round
+            assertArrayEquals(POSTER, read("/boxart/pc-1/42"));
+            Files.write(new File(cacheDir, "boxart/pc-1/44.png").toPath(), POSTER);
+            assertRejected("/tvcard/pc-1/44");
+        } finally {
+            new File(cacheDir, "boxart/pc-1/44.png").delete();
+            card.delete();
+            card.getParentFile().delete();
+        }
+    }
 }

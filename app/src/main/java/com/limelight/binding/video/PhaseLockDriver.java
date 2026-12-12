@@ -75,7 +75,7 @@ final class PhaseLockDriver {
 
     /**
      * Publishes the earliest of the platform's frame timelines that still leaves room for the measured
-     * work, see {@link #pickTimeline}. {@code extraWorkNs} is the output stage's time (SGSR frame-to-swap).
+     * work, see {@link #pickTimeline}. {@code extraWorkNs} is the output stage's time (output stage frame-to-swap).
      */
     synchronized boolean publishTimelines(long[] presentNs, long[] deadlineNs, int count, int preferred,
                                           long refreshPeriodNs, long extraWorkNs) {

@@ -96,7 +96,7 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
         this.decoder = decoder;
     }
 
-    /** SDR SGSR in a scaling mode owns the window buffers from the start; everything else starts at the stream's size. */
+    /** SDR DELOS output in a scaling mode owns the window buffers from the start; everything else starts at the stream's size. */
     static boolean layoutSizedAtStart(boolean upscalerEnabled, UpscalerMode mode, boolean hdrRequested) {
         return upscalerEnabled && mode.scales() && !hdrRequested;
     }
@@ -122,10 +122,10 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
                 int vw = streamSurfaceWidth();
                 int vh = streamSurfaceHeight();
                 try {
-                    // SDR SGSR owns the window buffers. HDR SGSR uses a display-sized child layer,
+                    // SDR DELOS output owns the window buffers. HDR DELOS output uses a display-sized child layer,
                     // so keep its parent's source-sized coordinate space stable across live toggles.
                     // Sharpen only never enlarges anything: its window buffers have the stream's size.
-                    if (layoutSizedAtStart(prefConfig.sgsrEnabled, prefConfig.sgsrMode, prefConfig.enableHdr))
+                    if (layoutSizedAtStart(prefConfig.upscalerEnabled, prefConfig.upscalerMode, prefConfig.enableHdr))
                         streamSurfaceView.getHolder().setSizeFromLayout();
                     else streamSurfaceView.getHolder().setFixedSize(vw, vh);
                 } catch (Throwable t) { LimeLog.warning("SurfaceView setFixedSize failed: " + t); }
@@ -214,11 +214,11 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
         return host.streamSurfaceView();
     }
 
-    // Delos: SGSR on 8-bit output draws into window-sized buffers, while onCreate sized the surface for the
+    // Delos: DELOS output on 8-bit output draws into window-sized buffers, while onCreate sized the surface for the
     // requested HDR. The decoder calls this from its setup thread when the host settled on 8-bit, before it
-    // creates the SGSR stage; it returns once the UI thread has asked for the new size, or after a short wait.
+    // creates the DELOS output; it returns once the UI thread has asked for the new size, or after a short wait.
     // A missed wait loses nothing: the request stays queued and is applied when the UI thread gets to it, and the
-    // 8-bit SGSR stage reads its window surface's size on every frame (SgsrRenderer), so an output stage built in
+    // 8-bit DELOS output stage reads its window surface's size on every frame (DelosOutput), so an output stage built in
     // the meantime moves to the new size with the first frame after the resize.
     @Override
     public void useLayoutSizedStreamSurface() {
@@ -297,7 +297,7 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
     // Delos: live stream-menu controls; only the local decoder changes output, not the connection.
     public void setUpscalingEnabled(boolean enabled) {
         // The surface first, as for a mode change: the decoder rebuilds its output stage on it
-        sizeStreamSurfaceForUpscaler(enabled, prefConfig.sgsrMode);
+        sizeStreamSurfaceForUpscaler(enabled, prefConfig.upscalerMode);
         decoder.setUpscalingEnabled(enabled);
     }
     public boolean isUpscalingRequested() { return decoder.isUpscalingRequested(); }

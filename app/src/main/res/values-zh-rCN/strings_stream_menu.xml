@@ -12,7 +12,7 @@
     <string name="stream_menu_tile_overlay">浮层</string>
     <string name="stream_menu_tile_brightness">亮度</string>
     <string name="stream_menu_tile_bitrate">码率</string>
-    <string name="stream_menu_tile_upscaler">超分</string>
+    <string name="stream_menu_tile_upscaler">超分辨率</string>
     <string name="stream_menu_tile_supersampling">超采样</string>
     <string name="stream_menu_tile_more">更多</string>
     <string name="stream_menu_tile_disconnect">断开</string>
@@ -24,8 +24,7 @@
     <string name="stream_menu_title_commands">服务器命令</string>
     <string name="stream_menu_title_brightness">亮度</string>
     <string name="stream_menu_title_bitrate">串流码率</string>
-    <string name="stream_menu_title_supersampling">超采样</string>
-    <string name="stream_menu_title_upscaler">超分</string>
+    <string name="stream_menu_title_upscaler">DELOS Pearl</string>
     <string name="stream_menu_title_mouse">鼠标与触控</string>
     <string name="stream_menu_title_rumble">震动手感</string>
 

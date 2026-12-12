@@ -1,5 +1,66 @@
 # Linux testing
 
+## Preview 39 reproducible publication rebuild
+
+The Flatpak packager has thirteen Python checks covering source-commit existence,
+notice hashes/inventory, directory symlink/traversal rejection, immutable outputs,
+crate copyright retention and full-source fallback. Run the existing discovery
+command in the SteamOS section. This validates packaging behavior, not a legal
+clearance or physical streaming acceptance.
+
+
+Run `python3 -m unittest discover -s linux-desktop/package/linux -p
+'test_reproducible_paths.py'`. The real CMake policy compiles a fixture in two
+source roots; relative `__FILE__`, absence of either root and identical executable
+bytes are required. This proves the compiler mapping, not reproducibility of the
+entire application/JDK/dependency closure. Scan the final native JAR separately.
+
+Use `-PpreviewArtifactDirectory=preview39-rebuild1` for a same-preview remediation.
+It accepts one safe directory component and keeps archive names/internal roots
+unchanged, so existing Flatpak/Arch consumers still work. Pass
+`DELOS_ARCH_OUTPUT_DIR` for the corresponding isolated Arch directory. Existing
+archive refusal checks and the pinned worker policy remain in force.
+
+## Preview 39 checks and SteamOS acceptance
+
+New real-codec regression exercises H.264 B-frame output and flush, requiring all
+36 packet identities and actual reordering; auto/software H.264/HEVC lifecycle
+fixtures also check provenance. Native `videoPlacementSmoke` tests HDR geometry
+without a display; JVM mapping and fresh-load preferences cover the same top
+alignment, with FIT/FILL/STRETCH controls. Metered-state parsing and persisted
+launch bitrate, special-key clear/default/import reload, and seven clipboard
+privacy/redaction cases are covered. Existing FPS/draw/p95 thresholds remain.
+
+Run the full Linux suite with `DELOS_TEST_REQUIRE_GPU_FRAMES=1` on this verified
+HD 630 desktop. One wrapper/worker, native jobs at most two; no clean or worker
+rebuild. The separate packager tests are `python3 -m unittest discover -s
+linux-desktop/package/flatpak -p 'test_*.py'`. Container media/graphics checks are
+separate evidence from SteamOS hardware. The physical matrix and installation
+are in [the Deck tester guide](linux-desktop/package/linux/STEAMOS_TESTING.md).
+
+The final Flatpak is additionally imported into an independent checkout before
+its synthetic codec/GPU checks. Explicitly load JNI from the imported JAR, apply
+the packaged launcher's library environment, and reject skipped assumptions.
+Fixture generators/test classes may be added only to that disposable checkout;
+never alter the exported bundle or replace its decoder/graphics dependencies.
+The current run passes both VAAPI/software 800p decode and the existing strict
+1080p60 GPU regression on Intel. This does not validate SteamOS or AMD/OLED.
+
+## Performance discrepancy regression — 2026-12-11
+
+`NativeStreamLinuxTest.hevc1080p60GpuDeliveryDoesNotSilentlyFallBack` is opt-in via
+`DELOS_TEST_REQUIRE_GPU_FRAMES=1`. Use the verified local desktop DISPLAY and
+XAUTHORITY without printing credentials. It requires a real render context,
+independent 240-frame warmup and measured 240-frame 1920x1080/60 HEVC fixtures,
+and asserts GPU delivery rather than silently accepting CPU fallback. Existing
+90% draw and p95 below two refresh intervals remain unchanged. This is automated
+rendering evidence, not physical streaming or proof of overlay cost.
+
+The saturated-slot regression covers paced/unpaced transitions and the disabled
+GPU-path CPU fallback. Statistics tests distinguish actual decoded outputs,
+deliveries and positive sequence gaps, including 64-bit queue/work timings.
+See [the audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md) for scope and limitations.
+
 Use the smallest check that can disprove the assigned change. Release verification
 uses the complete Linux suite and both extracted package formats; see
 [RELEASE_PROCESS.md](RELEASE_PROCESS.md). Always distinguish compilation,
@@ -86,3 +147,27 @@ or publish secrets. Physical/live checks remain pending: validate exact title
 matching, provider errors/missing-key Sunshine fallback, hero/logo/wide presentation,
 cache reuse after restart, rapid navigation and launch preemption on HD 630.
 Actual Android-device comparison is not established by fixture screenshots.
+
+
+## Offscreen throughput tests
+
+`NativeStreamLinuxTest.decodedFramesAreDrawnAsTheyArrive` and
+`pyroWaveFramesAreDrawnAsTheyArrive` measure a 90 fps decode-to-draw pipeline.
+Run them from the existing KDE session with its valid DISPLAY and XAUTHORITY
+inherited. The native offscreen GL context uses XOpenDisplay independently of
+Java's headless flag. An absent display or failed authorization falls back to
+Skia CPU raster; that path cannot establish GPU presentation throughput.
+Do not lower the delivered/drawn frame or latency thresholds to accommodate it.
+Record `gpu-scene` versus `raster-scene` with every result. Each route first
+logs a separate 360-frame WARMUP, then asserts an independent 360-frame measured
+run. Warm-up primes JVM, Skia and decoder startup work; it does not change the
+measured frame counts, 90 percent draw requirement or two-refresh p95 limit.
+First/max draw times are logged for both phases; cold startup remains separate
+acceptance evidence. Supplying DISPLAY
+without its matching authorization is insufficient. No credentials should be
+printed or copied into the repository.
+
+The December 10 Preview 34 validation uses the existing user-manager display
+environment read in memory, without desktop changes. Baseline and outcome
+evidence: PORTING.md. Physical comparison procedure:
+[HD 630 streaming comparison](docs/LINUX_STREAM_ACCEPTANCE.md).

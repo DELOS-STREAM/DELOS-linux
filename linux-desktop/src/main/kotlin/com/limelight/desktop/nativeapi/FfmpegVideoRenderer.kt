@@ -55,6 +55,8 @@ data class PresentedVideoFrame(
     val presentationId: Long,
     /** When the decoded, converted frame became available to draw (System.nanoTime); 0 when unknown. */
     val availableNanos: Long = 0L,
+    /** The same picture's complete decode unit, translated to System.nanoTime; zero when absent. */
+    val completeNanos: Long = 0L,
 )
 
 data class VideoRenderCounters(
@@ -124,14 +126,24 @@ class FfmpegVideoRenderer(
     override fun chooseHdrSlot(): Int = hdrPacer?.chooseSlot() ?: -1
 
     override fun onHdrFramePublished(slot: Int, presentationTimeUs: Long): Boolean =
-        hdrPacer?.published(slot, presentationTimeUs) ?: false
+        hdrPacer?.published(slot, presentationTimeUs, completedFrames.take(presentationTimeUs)) ?: false
+
+    private val completedFrames = com.limelight.binding.video.FrameCompletionTimes()
+
+    override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) {
+        val now = System.nanoTime()
+        completedFrames.remember(presentationTimeUs, if (ageNanos >= 0L && ageNanos < now) now - ageNanos else 0L)
+    }
 
     private var sdlTimer: Timer? = null
     private var composeSurfaceAttachments = 0
     private var composeDrawsInFlight = 0
     private var cleanupRequested = false
     private var resourceReleaseQueued = false
-    private val pathLog = VideoPathLog { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it") }
+    private val pathLog = VideoPathLog {
+        System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it")
+        com.limelight.diag.DiagLog.i("Stream", it)
+    }
     @Volatile private var running = false
     private val presentationSequence = java.util.concurrent.atomic.AtomicLong()
     private val deliveredFrames = java.util.concurrent.atomic.AtomicLong()
@@ -141,7 +153,16 @@ class FfmpegVideoRenderer(
     private val skippedComposeFrames = java.util.concurrent.atomic.AtomicLong()
     private val composeDrawTimes = java.util.concurrent.ConcurrentLinkedDeque<Long>()
 
+    private var decoderEvidence = ""
+
     override fun onDecoderStatus(description: String) {
+        val label = linuxDecoderLabel(description)
+        val evidence = label + "/" + description.contains("hardware-frames=")
+        if (evidence != decoderEvidence) {
+            decoderEvidence = evidence
+            com.limelight.diag.DiagLog.i("Stream", "Decoder: $description")
+        }
+        // Keep the raw status for route detection; the overlay adapts its label at the statistics boundary.
         mutableDecoderStatus.value = description
     }
 
@@ -290,6 +311,7 @@ class FfmpegVideoRenderer(
     /** Called by the decoder callback after a hardware AVFrame reference enters the bounded native queue. */
     @Synchronized
     override fun cleanupVideo() {
+        completedFrames.clear()
         running = false
         mutableFrame.value = null
         pacing.clear(forgetNewest = true)
@@ -372,7 +394,7 @@ class FfmpegVideoRenderer(
         target.planes.forEach { it.notifyPixelsChanged() }
         pathLog.frame(false, mutableDecoderStatus.value)
         if (!publish(PresentedVideoFrame(target, width, height, frameNumber, presentationTimeUs, hdr, colorSpace, fullRange,
-                presentationSequence.incrementAndGet(), System.nanoTime()), slot)) return false
+                presentationSequence.incrementAndGet(), System.nanoTime(), completedFrames.take(presentationTimeUs)), slot)) return false
         deliveredFrames.incrementAndGet()
         return true
     }
@@ -389,7 +411,7 @@ class FfmpegVideoRenderer(
             queuedGpuGeneration = generation
         }
         if (!publish(PresentedVideoFrame(GpuSlot(generation, slot), width, height, frameNumber, presentationTimeUs, false, 1, true,
-                presentationSequence.incrementAndGet(), System.nanoTime()), FRAME_SLOTS + slot)) return false
+                presentationSequence.incrementAndGet(), System.nanoTime(), completedFrames.take(presentationTimeUs)), FRAME_SLOTS + slot)) return false
         deliveredFrames.incrementAndGet()
         gpuDeliveredFrames.incrementAndGet()
         pathLog.frame(true, mutableDecoderStatus.value)
@@ -434,7 +456,7 @@ class FfmpegVideoRenderer(
             val swapped = System.nanoTime()
             latency.record(LatencyStages.DRAW, swapped - drawStartNanos)
             drawTrace?.invoke(frame, drawStartNanos, swapped)
-            presents.swapped(frame.presentationId, frame.availableNanos, drawStartNanos, swapped)
+            presents.swapped(frame.presentationId, frame.availableNanos, drawStartNanos, swapped, frame.completeNanos)
         }
         if (previous < 0) {
             System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] first Compose draw callback completed: ${frame.width}x${frame.height} frame=${frame.frameNumber}; this does not confirm compositor or physical display presentation")

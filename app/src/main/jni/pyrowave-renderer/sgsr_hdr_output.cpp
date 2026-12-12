@@ -256,20 +256,20 @@ struct Output {
 };
 }
 // A C++ exception (out of memory) must not reach the Java caller's frames
-extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeCreateHdr(JNIEnv *env,jclass,jobject surface,jint width,jint height,jboolean swapped,jint transform) try {
+extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeCreateHdr(JNIEnv *env,jclass,jobject surface,jint width,jint height,jboolean swapped,jint transform) try {
     auto output=std::make_unique<Output>();if(!output->create(env,surface,width,height,swapped,transform))return 0;return reinterpret_cast<jlong>(output.release());
 } catch(...) {
     __android_log_print(ANDROID_LOG_ERROR,"SGSR","P010 output could not be created: native exception");
     return 0;
 }
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeAcquireHdr(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->acquire();}
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrWidth(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->width;}
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrHeight(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->height;}
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativePresentHdr(JNIEnv *,jclass,jlong handle,jboolean hdr,jlong desiredNs){return jint(reinterpret_cast<Output *>(handle)->present(hdr,desiredNs));}
-extern "C" JNIEXPORT void JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeDestroyHdr(JNIEnv *,jclass,jlong handle){delete reinterpret_cast<Output *>(handle);}
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeAcquireHdr(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->acquire();}
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeHdrWidth(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->width;}
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeHdrHeight(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->height;}
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativePresentHdr(JNIEnv *,jclass,jlong handle,jboolean hdr,jlong desiredNs){return jint(reinterpret_cast<Output *>(handle)->present(hdr,desiredNs));}
+extern "C" JNIEXPORT void JNICALL Java_com_limelight_binding_video_DelosOutput_nativeDestroyHdr(JNIEnv *,jclass,jlong handle){delete reinterpret_cast<Output *>(handle);}
 // Whether the GPU work of presented frame {seq} has finished: -1 while it is still running, otherwise the signal time
 // of its fence (CLOCK_MONOTONIC ns), 0 when it finished but the kernel gives no time or the frame is no longer remembered.
-extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrGpuDone(JNIEnv *,jclass,jlong handle,jint seq){
+extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeHdrGpuDone(JNIEnv *,jclass,jlong handle,jint seq){
     auto &pool=*reinterpret_cast<Output *>(handle)->pool;
     std::lock_guard<std::mutex> guard(pool.lock);
     FrameTiming &frame=pool.frames[uint32_t(seq)%Pool::kFrames];
@@ -281,7 +281,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_SgsrRenderer
 // The CLOCK_MONOTONIC times (ns) of a presented frame: out[0] GPU done, out[1] SurfaceFlinger latch, out[2] display
 // present, -1 for one the platform does not give. Returns 0 when all are known, 1 while one is still pending and -1
 // when the frame is no longer remembered.
-extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_SgsrRenderer_nativeHdrFrameTimestamps(JNIEnv *env,jclass,jlong handle,jint seq,jlongArray out){
+extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeHdrFrameTimestamps(JNIEnv *env,jclass,jlong handle,jint seq,jlongArray out){
     auto &pool=*reinterpret_cast<Output *>(handle)->pool;
     jlong values[3];
     {

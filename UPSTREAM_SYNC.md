@@ -1,9 +1,114 @@
 # Android upstream synchronization
 
+## 2026-12-11 — final source-compliance fetch
+
+Fetched `f1ba78a8f45ee5425fb66c80ae0dbe2100b0f5e3`. Reviewed its Auto surround,
+audio reading, Android renderer/device/spatializer and shared settings changes.
+This is a functional audio feature, not a source/privacy remediation. Defer it
+to the next functional preview with output-device negotiation and GUI tests;
+Preview 39 retains reviewed app/shared `3f6a6b03d`. No blind merge or worker rebuild.
+
+
+## 2026-12-11 — Preview 39 reproducible rebuild review
+
+Fetched Android main `0f4923fc7e7734ea27fcf916593fbb49f6d54a7f` and Linux refs.
+Since the Preview 39 `3f6a6b03d` checkpoint, Android added/reverted a PlayStation
+fixed-bitrate switch (`939b77f90`, `0f4923fc7`). Remaining changes concern PS loss
+reports and documentation; they do not fix compiler paths or dependency source
+provenance. Defer that functional integration to the next functional preview;
+this authorized Preview 39 remediation preserves its reviewed app/shared source
+checkpoint and changes only native build/packaging and publication materials.
+No blind merge, Android source edit, worker rebuild or new model/runtime.
+
+## 2026-12-11 — final Preview 39 review advanced to 3f6a6b03d
+
+The final fetch advanced Android from fe59c4a18 to 3f6a6b03d through 99fd61d72
+and 3f6a6b03d (Claude / Meitoncz). Reviewed both commits, shader/filter/output
+diffs, resource/help changes and the reference tests. Synchronized all 36 changed
+app paths, preserving exact modes, after checking they had no local modifications
+or untracked collisions. shell-desktop is unchanged. Added current PEARL.md and
+removed the obsolete FSRCNNX license/attribution row in step with Android. Linux
+STREAM_QUALITY/STREAM_MENU content is retained with explicit current-source notes.
+
+The new Pearl is an edge-adaptive filter with stream-size sharpening, not a model
+training result or an inference-runtime decision. Its Android GPU implementation
+and debug instrumentation remain Android-only. Linux still disables DelosOutput;
+no upscaler is independently developed or enabled. Michal's future AI integration
+requires the model/format/operator/runtime contract first. Existing native core,
+PyroWave and Linux fixes are retained. No blind merge/rebase or remote writes.
+
+The earlier fe59c4a18 review below is superseded for the final Preview 39 source
+baseline. app/ and shell-desktop/ now match 3f6a6b03d exactly.
+
+## 2026-12-11 — Preview 39 Linux fixes and SteamOS preparation
+
+Refetched official Android and Linux refs. Android remains fe59c4a18 (app 1.6.3),
+unchanged since the last reviewed source/release baseline; linux/main remains
+9f26ae980. No new shared source changes to integrate. app/ and shell-desktop/
+remain exact; no blind merge/rebase or remote write. Linux-only changes implement
+Android's top-center gravity (DelosStreamActivity.java:473–475), metered selection
+(:545–547, :746) and carry reviewed clipboard privacy from local PR #15 commit
+5119de26a plus follow-up 458c5a4a6 (StreamClipboardSync.java:179–187). Contributor
+credit is retained. Decoder provenance and SteamOS packaging have no Android UI
+redesign. Remaining shared-menu/applicability/lifecycle gaps are documented in
+the settings parity owner; no AI model/runtime is selected or trained.
+
+## 2026-12-11 — performance investigation review
+
+Refetched Android tags/pruned refs before the next local candidate. The previous
+review baseline is fe59c4a18; shared app/ and shell-desktop/ remain unchanged by
+this Linux-only investigation. No merge or rebase. The new counter/decoder-label,
+GPU-slot and memory-import changes belong to Linux adapters/native rendering.
+The applicable linear-import correction is carried from existing local commit
+8c1dc3a067bc34245bff1303fce29a0d6699074e (Codex, committed by waspsoton),
+without its older branch's unrelated files or test-threshold changes. Existing
+readback conformance and CPU fallback remain enabled. Physical benefits require
+matched testing; no upstream/shared UI feature is excluded by these fixes.
+
+## 2026-12-11 — 1.7 preparation shared-source synchronization
+
+Verified the clean local Preview 34 branch at a7ca6ee3f and its 4567858b8 /
+0bad90a4b commits. Fetched official Linux refs: linux/main 9f26ae980, with this
+branch four commits ahead and none behind. Android origin was fetched with
+tags/prune: previous review 8bde8562f, current fe59c4a18. Reviewed the intervening
+27-commit log, relevant source diffs, current v1.6.3 release notes, design-system
+changes and latest Linux issue #10 (two comments) / #16 (zero comments).
+
+Synchronized app/ and shell-desktop/ from fetched Android main without merging
+branches. This imports the compact swipeable statistics row, applicability,
+total-latency contract, SDR/HDR tunnel labels, DelosOutput/Tide/Pearl naming,
+controller-emulated mouse release and the latest shared GUI changes/resources.
+Android-only launch/TV/media code remains Android-only. Linux adapters, settings
+fixes and native core/PyroWave gitlinks are retained. The repository-name case
+change in Android .gitmodules is deferred; no submodule pointer is changed.
+Keep the Linux SECURITY.md rows when reconciling Android policy documentation.
+Carried the matching Pearl font SVG/generator inputs from Android. Updated the
+root binary manifest to the exact imported font SHA256 values: Android main had
+stale font digests. Ported only the relevant FSRCNNX/asset-location provenance
+rows, retaining Linux-specific third-party information.
+
+Linux completion timing is a separate adapter change: enqueue age from the PC
+core is correlated with its decoded picture and SDR/HDR presentation estimate.
+No model/runtime is enabled. Physical parity and release acceptance remain
+unverified. No merge, push, tag or publication is performed by this sync.
+
 Every Linux preview/release records a review here, including reviews with no new
 changes. Fetch commits and tags before implementation or compilation; integrate
 applicable changes before final packaging. Follow [AGENTS.md](AGENTS.md) and the
 [Linux release checklist](linux-desktop/package/linux/RELEASE_CHECKLIST.md).
+
+## 2026-12-10 — local Preview 34 settings review
+
+Fetched origin with tags/prune. Android tip remains 8bde8562f, unchanged from the
+Preview 33 handover. Read the current Android changelog and stream builder,
+colour-range selection, battery-report scheduling and preference defaults.
+Ported existing Android full-range selection (MediaCodecDecoderRenderer.java:
+638–644, DelosStreamActivity.java:756) and the battery-report preference gate
+(ControllerHandler.java:4009) to Linux-only adapters. No shared sources changed.
+The upstream Pearl upscaler/core-submodule relocation remains separate work;
+no merge/rebase or submodule-pointer update was performed. Recursive submodules
+still match this branch's recorded gitlinks. This is an unpublished local test
+preview, with no release tag or remote writes.
 
 ## 2026-12-04 — full merge of Android main (issue #2, M0)
 

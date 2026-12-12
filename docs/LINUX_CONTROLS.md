@@ -3,6 +3,10 @@
 The pad's own state reaches the PC through SDL (`linux-desktop/src/native/sdl_controller.cpp`); the shortcuts below are decided on
 the client, 1:1 with Android's `ControllerHandler` (issue #102). Code: `PadMenuButtons.kt`, `StreamInput.kt`, `StreamTouchSwipe.kt`.
 
+Controller battery reports follow the saved preference before forwarding starts;
+the default is on. See [streaming settings parity](LINUX_STREAM_SETTINGS_PARITY.md)
+for the native mapping and physical acceptance limits.
+
 ## Every pad (Android's rules)
 
 | Input | Tap / short press | Hold |
@@ -74,3 +78,22 @@ Limits on DELOS for Linux:
 
 A one-finger swipe up that starts in the band 18 % of the height above the bottom edge (not in the lowest 24 dp) and goes up by
 12 % of the height, more up than sideways, opens the stream menu (Android's `StreamMenuSwipe`, unless turned off in the settings).
+
+## PC resolution scale
+
+The stored resolution scale is passed unchanged to the PC launch request as
+`scaleFactor`, matching Android `DelosStreamActivity.java:743`. Its supported
+range is 20–200 percent and its default is 100 percent, matching Android
+`preferences.xml`. The stream dimensions remain separate from this host setting.
+
+## Preview 39 clipboard privacy integration
+
+Carries [PR #15](https://github.com/DELOS-STREAM/DELOS-linux/pull/15) by
+[@waspsoton](https://github.com/waspsoton) / ChatGPT (5119de26a) plus Codex's
+458c5a4a6 redaction follow-up. Android StreamClipboardSync.java:179–187 is the
+reference. Hide clipboard content adds the KDE password-manager hint `secret`
+without changing the text. It is a manager hint, not access control. Exceptions,
+causes and transferred text are not logged or appended to toasts. Seven synthetic
+clipboard regressions pass; current KDE/Game Mode manager behavior and real
+streaming remain pending. Shared SpecialKeys already honours clear-default;
+fresh-context persistence tests cover clearing/restoring defaults with imports.

@@ -1,3 +1,203 @@
+# Preview 39 — local Linux and SteamOS test candidate
+
+Preserves Preview 34/35 rollback packages and the Preview 38 performance fixes.
+This candidate remains blocked on physical acceptance of the Preview 35 versus
+Moonlight discrepancy. Recovery is **No deliberate change / unsure**. No overlay,
+remote desktop or settings action is assigned as its cause.
+
+Confirmed fixes and parity work:
+- FFmpeg packet-owned metadata keeps delayed/reordered decoded pictures paired
+  with their own identity/timestamp through flush; a B-frame regression fails
+  before correction and passes after. Route transitions reach diagnostic logs.
+- Top-center alignment now reaches SDR drawing, mouse/touch mapping and HDR
+  crop/screenshot/ambient placement. FIT/FILL/STRETCH native/JVM checks retain
+  centered controls. HDR API version 9 records the new placement semantics.
+- NetworkManager's read-only metered state selects Android's saved metered
+  bitrate; unknown/unavailable state preserves the normal bitrate. Request and
+  statistics use the launch/host-confirmed target.
+- Clipboard privacy carries PR #15 / 5119de26a by waspsoton / ChatGPT and Codex's
+  458c5a4a6 redaction follow-up. The KDE hint is advisory; it is not clipboard
+  access control. Clear-default special keys already work; fresh-load coverage
+  now verifies defaults and imports.
+
+A separate local SteamOS Flatpak bundle uses Freedesktop 26.08 and the independent
+Valve gamescope WSI layer. It does not use Moonlight Qt at runtime or expose the
+host OS tree. First installation may download the runtime/graphics extensions.
+Portable/Arch CachyOS packaging remains available. See STEAMOS_TESTING.md for
+Desktop/Gaming Mode installation, 800p60/90, built-in controls, AMD VAAPI, OLED
+HDR, suspend/resume, reconnect and statistics tests.
+
+Not verified: Steam Deck LCD/OLED hardware, actual AMD decode/rendering, Game Mode
+HDR/WSI compatibility, suspend/resume and live reconnect, matched overlay on/off
+cost, physical latency and the cause of intermittent degradation/recovery.
+Deck brightness/zoom/direct-touch menu controls, PS parking, Warp/Warp2, VRR,
+diagnostics sharing and Android-only settings visibility remain parity gaps.
+Shared app/ and shell-desktop/ match Android 3f6a6b03d. No AI model/runtime is
+selected or trained. Native bundle dependency build recipes/source provenance
+need public-distribution review. Performance thresholds are unchanged.
+
+Full results, artifact/source checks and limits are recorded in PORTING.md and
+HANDOVER.md. No installation, push, tag, publication or release approval is implied.
+
+---
+
+# Preview 38 — local performance investigation candidate
+
+The Preview 35 discrepancy remains a 1.7.0 acceptance blocker. Recovery is
+**No deliberate change / unsure**. No overlay, remote desktop or settings action
+is assumed to explain it. Controlled physical reproduction remains pending.
+
+Includes the decoder label/count/timing diagnostics and paced GPU-capacity fix
+from the intermediate local candidates below. Adds the reviewed linear GL
+import correction from local 8c1dc3a06 (Codex / waspsoton). It fixes a reproduced
+1080p60 HEVC readback failure that forced CPU fallback. The required-GPU test
+failed before correction and passes with all 240 measured frames on the GPU.
+The conformance gate, CPU fallback and performance thresholds are retained.
+This synthetic result does not establish the physical incident's cause.
+
+Preview 34/35 and intermediate 36/37 packages are preserved. Use this candidate
+for the later matched comparison. HDR physical testing is unavailable on the
+current monitor. Delayed/reordered FFmpeg correlation remains unvalidated.
+No publication, installation or release approval is implied. Evidence and limits:
+PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md.
+
+---
+
+# Preview 37 — local performance investigation build
+
+The Preview 35 versus Moonlight discrepancy remains a 1.7.0 acceptance blocker.
+Recovery is recorded as no deliberate change / unsure. This build corrects
+telemetry and a reproduced GPU-capacity fallback defect; it does not establish
+the cause of the physical slowdown or spontaneous recovery.
+
+The overlay shows the selected decoder backend while route diagnostics retain
+full details. New diagnostic samples distinguish decoder queue/preparation from
+codec work, actual decoder output from presentation, raw frame counts and the
+requested stream/overlay configuration. Decoder status notifications track path
+changes and first hardware confirmation instead of every growing frame count.
+
+Full paced GPU slots consume a presentation drop instead of copying the same
+frame through CPU planes. Current pacing state is checked after mode changes;
+unpaced slot selection and unsupported-path CPU fallback remain available.
+The regression uses synthetic 1080p60 HEVC and tests both pacing transitions.
+
+Preview 34/35 remain rollback packages. Preview 36 is an intermediate local
+candidate; use Preview 37 for the controlled diagnostic reproduction. Performance
+thresholds are unchanged. Physical overlay on/off and matched client comparisons
+remain pending. The current monitor cannot provide HDR physical acceptance.
+Delayed/reordered FFmpeg frame correlation remains unvalidated. Validation and
+limits belong in PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md.
+No publication, installation or release approval is implied.
+
+---
+
+# Preview 36 — local performance investigation build
+
+The Preview 35 versus Moonlight discrepancy remains a 1.7.0 acceptance blocker.
+The maintainer reports no deliberate change / unsure when performance recovered.
+This build does not claim that overlay use or a settings change caused recovery.
+
+The decoder field now shows the selected backend, and diagnostics identify the
+FFmpeg codec and first hardware output. Decoded counts actual decoder outputs
+instead of frames delivered to presentation. Diagnostic samples separate core
+queue/preparation time from codec work, retain combined decode timing, and log
+raw counts plus requested stream/overlay settings. Decode timing is not simply
+hardware execution time; estimated presentation is not measured panel latency.
+
+A full GPU presentation queue now drops that presentation instead of copying the
+same hardware frame through CPU planes. A real synthetic 1080p60 HEVC regression
+reproduced 24 unnecessary CPU requests for 24 refused GPU slots before the fix.
+Unsupported direct-render paths still use the existing CPU fallback. Decoder
+status notifications no longer fire for every growing hardware-frame count.
+
+Existing performance thresholds remain unchanged. Validation evidence and limits
+belong in PORTING.md and docs/LINUX_PERFORMANCE_DISCREPANCY.md. Preview 34 and 35
+packages are preserved. Matched live Preview 34/35/36 and Moonlight runs, overlay
+on/off, actual live decoder/copy paths and spontaneous recovery remain unresolved.
+The current monitor cannot provide physical HDR acceptance. Delayed/reordered
+FFmpeg output correlation is not validated by the no-B-frame fixtures.
+No publication, installation or release approval is implied by this local build.
+
+---
+
+# Preview 35 — local 1.7 preparation package
+
+The shared Android interface is synchronized to fe59c4a18. Compact statistics use
+one swipeable row, unsupported readings are hidden, and the launch tunnel shows
+SDR or HDR from the request before negotiation and the active format afterwards.
+PC total latency now includes the matching frame's completion-to-present estimate,
+half the network round trip and host processing when available. Missing timing
+remains a dash. Repeated redraws do not add complete-to-present samples.
+
+Preview 34 resolution scale, full colour range and controller battery preferences
+are retained. Its portable/Arch packages and Preview 33 rollback packages are
+preserved. No new inference runtime or Linux AI model path is enabled.
+
+Full regression validation after synchronization and timing changes: 657 tests,
+656 passed, one HDR-window test skipped, zero failures/errors. A first run without
+the existing desktop authorization used raster scenes and failed the two known
+throughput tests; the authorized run passed unchanged thresholds. These synthetic
+results are not physical streaming acceptance. Further native-callback checks and
+local package verification are recorded in PORTING.md when complete.
+
+This is an unpublished local preview, not 1.7.0 release acceptance. Remaining
+functional parity gaps are recorded in docs/LINUX_STREAM_SETTINGS_PARITY.md.
+Offline polling needs an Android-first correction; self-discovery is not yet
+confirmed. PlayStation complete-to-present timing remains unavailable. Physical
+HD 630 streaming, audio/input, fullscreen/error return, GUI comparison and model
+coordination remain pending. JDK 22+ launcher-exit validation is unverified on this
+JDK 17 machine. No installation or publication is authorized by this package.
+
+---
+
+# Preview 34 — local streaming settings test package
+
+Full colour range now reaches MoonBridge instead of always requesting limited
+range. The controller battery-report preference now gates native SDL reports.
+Defaults remain limited colour range and battery reports on. Preview 33's saved
+20–200 percent resolution scaling is preserved. The clipboard branch is separate
+and is not included in this settings package.
+
+Validation: 28 targeted tests passed. Full Linux suite: 650 tests, 649 passed,
+one HDR window test skipped, no failures or errors. The two previously failing
+throughput tests expose environment and startup/order sensitivity. Both tests
+pass on unchanged baseline production code with authorized offscreen GL and
+explicit warm-up. They now log warm-up separately from a full independent
+360-frame measurement. No measured throughput thresholds were changed.
+These offscreen synthetic tests are not physical streaming acceptance.
+
+Controlled 1080p60 comparison against Moonlight Qt is documented in
+LINUX_STREAM_ACCEPTANCE.md in the source tree. Actual host colour range and scale,
+VA-API playback, controller battery events, audio/input response, fullscreen
+normal/error return and CPU/GPU utilization remain physical acceptance work.
+Top-center alignment and metered-network bitrate mapping remain incomplete.
+Only JDK 17 is available here; the documented JDK 22+ launcher-exit requirement
+remains unverified. No package installation, system update or publication.
+
+---
+
+# Preview 33 — local settings test package (10 December 2026)
+
+This is an unpublished development package for resolution-scale validation.
+The saved PC resolution scale now reaches the launch request over the full
+Android range of 20–200 percent (default 100). Fresh-load and launch-query
+regressions are covered. Clipboard PR #15 and its follow-up remain on a separate
+branch and are not included in this settings package.
+
+Validation: full Linux run 648 tests, 643 passed, 2 failed, 3 skipped. Remaining
+failures are H.264 and PyroWave frame-drawing throughput assertions in the
+headless pipeline. Python benchmark tools: 15 passed. Physical KDE fullscreen,
+controller, audio and sustained HD 630 VA-API acceptance remain unverified.
+No Moonlight Qt performance comparison was performed in this session.
+
+Full-range negotiation, top-center alignment and controller battery preference
+propagation remain unresolved. Existing notes below describe prior work and
+must not be read as acceptance of these settings. The packaging host only has
+JDK 17; the documented JDK 22+ launcher-exit requirement is not validated here.
+Do not treat this archive as a production release.
+
+---
+
 # DELOS for Linux Preview
 
 ## Next preview (unreleased)

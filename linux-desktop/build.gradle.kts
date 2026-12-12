@@ -18,7 +18,7 @@ val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
         Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
     }
 }
-val previewVersion = "32"
+val previewVersion = "39"
 version = "$appVersion-linux-preview-$previewVersion"
 
 kotlin { jvmToolchain(17) }
@@ -114,6 +114,7 @@ tasks.processResources {
     from("../app/src/main/res/values/strings_devices.xml") { into("delos") }
     from("../app/src/main/res/values/strings_settings_help.xml") { into("delos") }
     from("../LICENSE") { into("licenses/delos") }
+    from("package/linux/runtime-licenses") { into("licenses/linux-runtime") }
     from("../app/src/main/assets/licenses") { into("licenses/upstream") }
     from("../app/src/main/assets/avatars") { into("avatars") }
     from("../app/src/main/assets/artwork") { into("artwork") }
@@ -204,6 +205,12 @@ tasks.named("test") { dependsOn(surroundSmoke) }
 // The HDR presenter's check (DELOS-STREAM/DELOS-linux#7): a P010 HDR10 test picture through its mapping and renderer without a window,
 // skipped where there is no Vulkan device. `-PhdrSmokeWindow` also shows it in the stream window's HDR10 swapchain for two seconds
 // (in a desktop or gamescope session); without it the tests never open a window.
+val videoPlacementSmoke = tasks.register<Exec>("videoPlacementSmoke") {
+    dependsOn(buildNativeAdapters)
+    commandLine(nativeBuildDirectory.get().file("delos-video-placement-smoke").asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(videoPlacementSmoke) }
+
 val hdrSmoke = tasks.register<Exec>("hdrSmoke") {
     dependsOn(buildNativeAdapters)
     val window = providers.gradleProperty("hdrSmokeWindow").isPresent
@@ -285,7 +292,13 @@ compose.desktop {
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
 val previewDirectoryName = "delos-linux-$appVersion-preview-$previewVersion-x86_64"
-val linuxTarball = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz")
+// A same-preview remediation gets an isolated directory; never overwrite verified assets.
+val previewArtifactDirectory = providers.gradleProperty("previewArtifactDirectory").orNull
+previewArtifactDirectory?.let {
+    require(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]*"))) { "Use one safe artifact directory name" }
+}
+val previewDistributions = "distributions" + (previewArtifactDirectory?.let { "/$it" } ?: "")
+val linuxTarball = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz")
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
     inputs.file("package/linux/delos-linux-preview.sh")
@@ -324,10 +337,12 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
         exclude("delos-linux-diagnostics.sh")
         // The engine A/B's moving-source tools are for developers, not players
         exclude("benchmark/**")
+        // Developer Python bytecode retains absolute co_filename build paths.
+        exclude("**/__pycache__/**", "**/*.pyc", "**/*.pyo")
     }
     into(previewDirectoryName)
     archiveFileName.set("$previewDirectoryName.tar.gz")
-    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    destinationDirectory.set(layout.buildDirectory.dir(previewDistributions))
     compression = Compression.GZIP
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
@@ -345,7 +360,7 @@ tasks.register<Exec>("packagedRuntimeSmoke") {
 tasks.register("writeLinuxTarChecksum") {
     dependsOn(packageLinuxTar)
     inputs.file(linuxTarball)
-    val checksumFile = layout.buildDirectory.file("distributions/$previewDirectoryName.tar.gz.sha256")
+    val checksumFile = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz.sha256")
     outputs.file(checksumFile)
     doLast {
         val archive = linuxTarball.get().asFile

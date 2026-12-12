@@ -216,21 +216,19 @@
 
     <string name="title_async_decode">Асинхронне декодування</string>
     <string name="summary_async_decode">MediaCodec віддає готові буфери через колбеки замість опитування. Для H.264, HEVC і AV1; діє з наступного стріму. Вимкни, якщо декодер працює менш стабільно.</string>
-    <string name="title_sgsr">Апскейлер</string>
-    <string name="summary_sgsr">Апскейл відео нижчої роздільної здатності через SGSR 1. Потрібен OpenGL ES 3.1; HDR використовує десятибітний вивід P010, де підтримується. Перемикається наживо в меню стріму. PyroWave використовує власний рендерер. Вибирай роздільну здатність стріму нижчу за роздільну здатність екрана.</string>
-    <string name="title_sgsr_quality">Режим апскейлера</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) фільтрує поточний кадр. SGSR2-DV — версія SGSR 2 від Delos для відео: визначає рух через оптичний потік і повторно використовує деталі з попередніх кадрів. «Лише різкість» підвищує різкість у розмірі стріму. HDR і перемикання наживо працюють у всіх режимах.</string>
-    <string name="title_sgsr_sharpness">Різкість апскейлера</string>
-    <string name="summary_sgsr_sharpness">Сила підвищення різкості, від 0 до 100. Нуль вимикає її. У режимах SGSR це окремий фінальний прохід, що не змінює реконструкцію; у режимі «Лише різкість» це весь ефект. Можна змінювати наживо.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Апскейлер</string>
+    <string name="summary_sgsr">Збільшує відео нижчої роздільності за допомогою DELOS Pearl. Потрібен OpenGL ES 3.1; HDR використовує десятибітний вихід P010, де він підтримується. Вмикається наживо в меню трансляції. Виберіть роздільність трансляції нижчу за роздільність дисплея.</string>
+    <string name="title_sgsr_quality">Режим</string>
+    <string name="summary_sgsr_quality">DELOS Pearl збільшує кожен кадр із чіткими краями й згладжує блоки від стиснення, а не підкреслює їх. «Лише різкість» додає різкість у розмірі трансляції. HDR і перемикання наживо працюють в обох режимах.</string>
+    <string name="title_sgsr_sharpness">Різкість</string>
+    <string name="summary_sgsr_sharpness">Додаткова різкість понад ту, яку вже застосовує DELOS Pearl, від 0 до 100; 0 нічого не додає. У режимі «Лише різкість» додається до власних 50 % режиму. Можна змінювати наживо.</string>
     <string name="title_sgsr_supersampling_level">Якість суперсемплінгу</string>
     <string name="summary_sgsr_supersampling_level">Внутрішній розмір, коли стрім уже збігається з екраном: 2560 x 1440 (1.33x) або 3840 x 2160 (2x) зі стріму 1080p. 2x потребує більше часу GPU й пам’яті та повертається до 1.33x, якщо не вміщується. Можна змінювати наживо в меню стріму.</string>
     <string name="sgsr_supersampling_level_1">1.33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Звичайний)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Якість)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Звичайний)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Якість)</string>
     <string name="sgsr_quality_sharpen">Лише різкість</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
     <string name="keyboard_service_label">Фізична клавіатура Delos</string>
     <string name="accessibility_description_text">Використовується, лише коли система перехоплює комбінації клавіш фізичної клавіатури. У деяких системах Android резервує кілька комбінацій, через що їх не можна передати на ПК. Delos не стежить за твоїм введенням і не збирає паролі, номери карток чи іншу приватну інформацію.</string>

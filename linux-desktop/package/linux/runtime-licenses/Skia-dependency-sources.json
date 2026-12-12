@@ -1,0 +1,1222 @@
+[
+  {
+    "component": "angle2",
+    "url": "https://chromium.googlesource.com/angle/angle.git",
+    "revision": "c495bc4963f9a5e276be759653f2dde8994e7b4a",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/angle/angle.git/+/c495bc4963f9a5e276be759653f2dde8994e7b4a/AUTHORS",
+        "gitBlob": "2932c6e62c26f826eeb8b0d8d1fafbbd94217ff3",
+        "sha256": "d951546ca9b8915bdd846b74a2397b2e69595bcce70fd454cd64709e7a2535cc"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/angle/angle.git/+/c495bc4963f9a5e276be759653f2dde8994e7b4a/LICENSE",
+        "gitBlob": "0f65fd60fd68d465a2283378849f16532f5ee4f1",
+        "sha256": "bf4da21bd20bcfb5b60b7ecc67fa864a79be049e21d6178076887f178dd6c71a"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/angle/angle.git/+/c495bc4963f9a5e276be759653f2dde8994e7b4a/README.chromium",
+        "gitBlob": "e786a2f4b927bac2632509c3d35756c89ff0e2b9",
+        "sha256": "b2b526bc963025cdc3e8bacd63e58d4bd9627f94bca2baa88341a251fe2e897d"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/angle/angle.git/+/c495bc4963f9a5e276be759653f2dde8994e7b4a/README.md",
+        "gitBlob": "0c4933c7abe2d21ac2b9ad98d4143d9df30f5dcc",
+        "sha256": "a4340140b38b5d11ddb86abf4b8927d27384e64efdd2f8680186851ebb8dd62e"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "brotli",
+    "url": "https://skia.googlesource.com/external/github.com/google/brotli.git",
+    "revision": "6d03dfbedda1615c4cba1211f8d81735575209c8",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/google/brotli.git/+/6d03dfbedda1615c4cba1211f8d81735575209c8/LICENSE",
+        "gitBlob": "33b7cdd2dbaeddce1e35aa1a13f63d71154dc42f",
+        "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+      },
+      {
+        "path": "README",
+        "url": "https://skia.googlesource.com/external/github.com/google/brotli.git/+/6d03dfbedda1615c4cba1211f8d81735575209c8/README",
+        "gitBlob": "dea7291306fd2fe85379e6353fe722df0fd07e0e",
+        "sha256": "9ff23b73c67d1792eccd841ddcf3aa574f206126defd881ad194ec15b7e3c4e6"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/google/brotli.git/+/6d03dfbedda1615c4cba1211f8d81735575209c8/README.md",
+        "gitBlob": "6d8219e2aa6a3b5234597926d36defc37f63ad2c",
+        "sha256": "176852fe347209318cd310ccf12767fac8660802cc1806785d301c7824215689"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "d3d12allocator",
+    "url": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git",
+    "revision": "169895d529dfce00390a20e69c2f516066fe7a3b",
+    "files": [
+      {
+        "path": "LICENSE.txt",
+        "url": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git/+/169895d529dfce00390a20e69c2f516066fe7a3b/LICENSE.txt",
+        "gitBlob": "dcdf7d122030df1381b2e36d368267f653c1babc",
+        "sha256": "e078ee4f8c5ed0673f4d93b5318557eb8b4e0d7dbccef2ab45c763c7693f0f37"
+      },
+      {
+        "path": "NOTICES.txt",
+        "url": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git/+/169895d529dfce00390a20e69c2f516066fe7a3b/NOTICES.txt",
+        "gitBlob": "7b28535561ae689bd3e927d3b2075d1aab8f2213",
+        "sha256": "454c8e691b2637c10c7ea3eb51c342369a8ed5e617ed25dc69ade8f86b0a3b72"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator.git/+/169895d529dfce00390a20e69c2f516066fe7a3b/README.md",
+        "gitBlob": "59b04c9f367166b0034815ca12ac9b4c462e6b0b",
+        "sha256": "44ceaa239d2e03d3a59c6d4e9465c07b1610a29dc9bd91e0245e167b60ccfbea"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "dawn",
+    "url": "https://dawn.googlesource.com/dawn.git",
+    "revision": "e03f1d590a8778f8b0d6aa232bf7d7406213fa37",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://dawn.googlesource.com/dawn.git/+/e03f1d590a8778f8b0d6aa232bf7d7406213fa37/AUTHORS",
+        "gitBlob": "efca49e7782e4946b8ca60cf7a2d68aab9b85c8a",
+        "sha256": "10992e19043d8833bf1f439622b18d9f6d797496881e6b348f3f3ce8c8412f53"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://dawn.googlesource.com/dawn.git/+/e03f1d590a8778f8b0d6aa232bf7d7406213fa37/LICENSE",
+        "gitBlob": "08e7ccc4f95d780198170d8fa50aece5826b71c7",
+        "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://dawn.googlesource.com/dawn.git/+/e03f1d590a8778f8b0d6aa232bf7d7406213fa37/README.chromium",
+        "gitBlob": "f68eade7545f30d7b6361cb7a3b984986ff4a0fa",
+        "sha256": "179006d64144e824ffc9c23affcdaf9f61ad434e480113bfa25f35912902b40f"
+      },
+      {
+        "path": "README.md",
+        "url": "https://dawn.googlesource.com/dawn.git/+/e03f1d590a8778f8b0d6aa232bf7d7406213fa37/README.md",
+        "gitBlob": "20089d83cb18d2e373d9d6dec58a1d75d7ce5102",
+        "sha256": "7bd526803be794694ac7ed66d3c44a5553a3dbeda647ed0ef652c6c2a5e55551"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "abseil-cpp",
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp",
+    "revision": "7f06dec0efe9f5c51b08761baff62dde5c4d7576",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/7f06dec0efe9f5c51b08761baff62dde5c4d7576/AUTHORS",
+        "gitBlob": "976d31defc263902a9fe3b54d9ba3cf0d1185447",
+        "sha256": "1fd39030c119b4c97014f59e0ad0ed65f23475bbdf55a52740f31eb82b34b4ee"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/7f06dec0efe9f5c51b08761baff62dde5c4d7576/LICENSE",
+        "gitBlob": "ccd61dcfe3dbcdf77a72794d7794b1e112a39e0b",
+        "sha256": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/7f06dec0efe9f5c51b08761baff62dde5c4d7576/README.chromium",
+        "gitBlob": "ae4479d1a070d2556e53659340aa7d780c16b3f8",
+        "sha256": "684e2808c663320b43a9173fab9d314043c55e0fcec54f11bd11fdf130b8352f"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp/+/7f06dec0efe9f5c51b08761baff62dde5c4d7576/README.md",
+        "gitBlob": "c2c851ec35bffe1b84b0962099dd71c0ad065833",
+        "sha256": "ef96eba1d2e35b51a36ddd9cff4b1eac25a9702341c00ef0c19d601a37516d10"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "jinja2",
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/jinja2",
+    "revision": "c3027d884967773057bf74b957e3fea87e5df4d7",
+    "files": [
+      {
+        "path": "LICENSE.rst",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/jinja2/+/c3027d884967773057bf74b957e3fea87e5df4d7/LICENSE.rst",
+        "gitBlob": "c37cae49ec77ad6ebb25568c1605f1fee5313cfb",
+        "sha256": "3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/jinja2/+/c3027d884967773057bf74b957e3fea87e5df4d7/README.chromium",
+        "gitBlob": "dad701467a21efa7a4d45737883d0a9a9437c9b8",
+        "sha256": "64d3168a98afa6b4dbb9213791022c126169dd248ed09e08b3a80b4c421d22a7"
+      },
+      {
+        "path": "README.rst",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/jinja2/+/c3027d884967773057bf74b957e3fea87e5df4d7/README.rst",
+        "gitBlob": "a197aea647ac2ad8c177b942f83a0ff0cc49ab4f",
+        "sha256": "550ee52a3e62e56d8516976e523fc6e45e9ef821cee13e97b67369bf27c4b63d"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "markupsafe",
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/markupsafe",
+    "revision": "4256084ae14175d38a3ff7d739dca83ae49ccec6",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/markupsafe/+/4256084ae14175d38a3ff7d739dca83ae49ccec6/AUTHORS",
+        "gitBlob": "f7e2942eccd11ed7d5f3d567639e1607d29299d2",
+        "sha256": "bca90e12c0bf6998d25eb74bc0aa76f1f781493ff81a8a71ad6fb0d692248c45"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/markupsafe/+/4256084ae14175d38a3ff7d739dca83ae49ccec6/LICENSE",
+        "gitBlob": "5d2693890dddc34129973f5613afd88767213b24",
+        "sha256": "0bbe88228fd63d20ec097f64e58d5a0a465123ae139140a18d406c60b48824b5"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/markupsafe/+/4256084ae14175d38a3ff7d739dca83ae49ccec6/README.chromium",
+        "gitBlob": "f9f3d1fad5587c693c5d39aacf0951b6cee76400",
+        "sha256": "7146dafeafbfc822c602fc220ca6e056e7516730b54134949563dc3557a9226a"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "glslang",
+    "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/glslang",
+    "revision": "1d47ffa8ac4374a19b302021e216a20f22a3de92",
+    "files": [
+      {
+        "path": "LICENSE.txt",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/glslang/+/1d47ffa8ac4374a19b302021e216a20f22a3de92/LICENSE.txt",
+        "gitBlob": "1ea89c03d7d20e987481c7c56fac71831ba749cc",
+        "sha256": "17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/glslang/+/1d47ffa8ac4374a19b302021e216a20f22a3de92/README.md",
+        "gitBlob": "ef447b8e411bf374f3caee809ffe7afb13ef54a2",
+        "sha256": "9e863ff3822709c27152dd5069e824be353d2b61c1202a15526080aa0bbea5c9"
+      },
+      {
+        "path": "license-checker.cfg",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/glslang/+/1d47ffa8ac4374a19b302021e216a20f22a3de92/license-checker.cfg",
+        "gitBlob": "305a04aa61998c9dbc22cc38e301431277ddca9a",
+        "sha256": "9bc9f672f477b34b7d1023a416616c00432c1e42db07f4a7143210144a87ef83"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "webgpu-headers",
+    "url": "https://chromium.googlesource.com/external/github.com/webgpu-native/webgpu-headers",
+    "revision": "706853a9da45b8e89b7ea005aa267294d115f8ce",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/github.com/webgpu-native/webgpu-headers/+/706853a9da45b8e89b7ea005aa267294d115f8ce/LICENSE",
+        "gitBlob": "58ca7d85bbe869ba7aa7b053af642dd29ef432cd",
+        "sha256": "17420d366df90c474bd70ad474694956cdb7fc64be70387a49a45458c4152d22"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/webgpu-native/webgpu-headers/+/706853a9da45b8e89b7ea005aa267294d115f8ce/README.md",
+        "gitBlob": "cf332639ef81e29df7ce49f17b4d3657e7072105",
+        "sha256": "40fd6fdceedcb137acf13aa460b093a09a12ee41246110f9fef61e3a4310e53a"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "delaunator-cpp",
+    "url": "https://skia.googlesource.com/external/github.com/skia-dev/delaunator-cpp.git",
+    "revision": "98305ef6c4e862f7d48df9cc647b690d796fec68",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/skia-dev/delaunator-cpp.git/+/98305ef6c4e862f7d48df9cc647b690d796fec68/LICENSE",
+        "gitBlob": "a843871ba3a3148cb3da7e2d15cf373900248cc0",
+        "sha256": "af36016db273642282db69831cf591d1e1c3a6fa29935773236b5fd7ae17835f"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/skia-dev/delaunator-cpp.git/+/98305ef6c4e862f7d48df9cc647b690d796fec68/README.md",
+        "gitBlob": "921ab4572fcfb22ef62e77dcc9a6983506394901",
+        "sha256": "57752afce78fe420affc30b05addffabba4a9abfdef3f24dfc74bcb674f086ce"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "dng_sdk",
+    "url": "https://android.googlesource.com/platform/external/dng_sdk.git",
+    "revision": "dbe0a676450d9b8c71bf00688bb306409b779e90",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE",
+        "gitBlob": "ad9c2722ae1dd2193fb787d978e8748db33632ab",
+        "sha256": "012e875468ac2f9a2070ee25a950588afa2735b4b2d961f491e3d72c8f572306"
+      },
+      {
+        "path": "LICENSE.source_code",
+        "url": "https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE.source_code",
+        "gitBlob": "876cca9847950a17b7aac251522a119e1f7f0610",
+        "sha256": "0c993758dd78dbb15ce6aae8aee79639b428d8ebeca6d416019939dc90fdc08f"
+      },
+      {
+        "path": "LICENSE.technology",
+        "url": "https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/LICENSE.technology",
+        "gitBlob": "90cea57a291b696824ab0ac1c4fcaf4e2f52c948",
+        "sha256": "4731d85e841e1d8b5dbf7e0ba07e0b524c012f9371db3508551f996cb40c8fe6"
+      },
+      {
+        "path": "NOTICE",
+        "url": "https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/NOTICE",
+        "gitBlob": "29f2a4e9564385f843fe985ddbf3a3a3b3011c43",
+        "sha256": "b60660d2a5a3ee1a49366400e7e9b01c1872356d6f08942f095d356a44deb5f6"
+      },
+      {
+        "path": "README.version",
+        "url": "https://android.googlesource.com/platform/external/dng_sdk.git/+/dbe0a676450d9b8c71bf00688bb306409b779e90/README.version",
+        "gitBlob": "6cb2483c681639f1ac4f324aad4d7e91a49f0443",
+        "sha256": "e1180750782d144f35aea3aba3b2c7787271d831138f4b680da71e5494b23380"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "egl-registry",
+    "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/EGL-Registry",
+    "revision": "b055c9b483e70ecd57b3cf7204db21f5a06f9ffe",
+    "files": [
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/EGL-Registry/+/b055c9b483e70ecd57b3cf7204db21f5a06f9ffe/README.md",
+        "gitBlob": "b803c19fc2ca95d1664292fe25156ed8029d663d",
+        "sha256": "c54c7f18761319ce3517d4772a8ddc84c74cd4a0a320b40b98facaf1b222479f"
+      },
+      {
+        "path": "egl.h",
+        "originalPath": "api/EGL/egl.h",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/EGL-Registry/+/b055c9b483e70ecd57b3cf7204db21f5a06f9ffe/api/EGL/egl.h?format=TEXT",
+        "sourceSha256": "b9669499729432653659b99ec9e92f3defed9207c480ec7926024f424e693f9a",
+        "sha256": "b9669499729432653659b99ec9e92f3defed9207c480ec7926024f424e693f9a"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "emsdk",
+    "url": "https://skia.googlesource.com/external/github.com/emscripten-core/emsdk.git",
+    "revision": "c69d433d8509c5c64564c2f0d054bf102a5cf67e",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/emscripten-core/emsdk.git/+/c69d433d8509c5c64564c2f0d054bf102a5cf67e/LICENSE",
+        "gitBlob": "1b8cf86be7fc7cd6871a35ca520426921b7a4a78",
+        "sha256": "99d9a9616fbde3f5ee22a71d8645799a8522d48526130c5ba6dc27ad15ce01f1"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/emscripten-core/emsdk.git/+/c69d433d8509c5c64564c2f0d054bf102a5cf67e/README.md",
+        "gitBlob": "c98222e83751f807b3279422a39d21ae994aade1",
+        "sha256": "41abb9cf471d19ed287c99a22bc3a9d87e7aab7211ffbf302950afd7f4a3f9a6"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "expat",
+    "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git",
+    "revision": "6154446fccefbf3ca644894f598969113b0c7bcd",
+    "files": [
+      {
+        "path": "COPYING",
+        "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/COPYING",
+        "gitBlob": "c6d184a8aae845ce7bf4d195b214d8244d457f8f",
+        "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/README.md",
+        "gitBlob": "11ddc587ddc574bf9ac6e6ab881aaf18429b7444",
+        "sha256": "9050593533f6aa6d49d95482e6ffbd0d3bf0a9f3c23ddbcff63f1c8d484d1bec"
+      },
+      {
+        "path": "expat/AUTHORS",
+        "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/expat/AUTHORS",
+        "gitBlob": "99475bb1b2efae732a3d5da2ad6fe53f81434989",
+        "sha256": "59f14371c6b75912cfebb46e6247ee5146766e803a0365b124e5d3011e7d0877"
+      },
+      {
+        "path": "expat/COPYING",
+        "url": "https://chromium.googlesource.com/external/github.com/libexpat/libexpat.git/+/6154446fccefbf3ca644894f598969113b0c7bcd/expat/COPYING",
+        "gitBlob": "c6d184a8aae845ce7bf4d195b214d8244d457f8f",
+        "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "freetype",
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git",
+    "revision": "264b5fbf5b912b39f98d038bf75d39be0a73f21b",
+    "files": [
+      {
+        "path": "LICENSE.TXT",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/LICENSE.TXT",
+        "gitBlob": "0f9df2177a47a3e463e45d295afdcc783766836e",
+        "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b"
+      },
+      {
+        "path": "README",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/README",
+        "gitBlob": "209d41bcd43df5967a8ee6b91f43ef45ae537b12",
+        "sha256": "e1cc7d381da9654eaefb3bfc0bf2ed7c295136934a1efacfe17eb68145420807"
+      },
+      {
+        "path": "README.git",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/README.git",
+        "gitBlob": "16cf434dbf970d1830d0d9fd1881527172b092fc",
+        "sha256": "5363550be4248df5344a0d51b20d0c33bb6b767d15f4628b47a6f0947085c587"
+      },
+      {
+        "path": "docs/FTL.TXT",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/FTL.TXT",
+        "gitBlob": "b9e8cbd66ffff526113350953f4a2f4252a92f49",
+        "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f"
+      },
+      {
+        "path": "docs/GPLv2.TXT",
+        "url": "https://chromium.googlesource.com/chromium/src/third_party/freetype2.git/+/264b5fbf5b912b39f98d038bf75d39be0a73f21b/docs/GPLv2.TXT",
+        "gitBlob": "b2fe7b6af3535ebc1e018dd2fe6c993330c031fa",
+        "sha256": "c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "harfbuzz",
+    "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git",
+    "revision": "9cb1fee51069b206effb4736e443b038d230789d",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/AUTHORS",
+        "gitBlob": "83c0c66f99e967fa669854f1837f656a705e6ba0",
+        "sha256": "19bfe8f5ed100636cd24ab0c90a3f71c21d8b02d9ba00719447a0faab364d49f"
+      },
+      {
+        "path": "COPYING",
+        "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/COPYING",
+        "gitBlob": "1dd917e9f2e72167de69e3b5dadbc4e7db417da1",
+        "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/README.md",
+        "gitBlob": "df4d67a9e558bfb2052775fd95bfcbc9b7eb3fb2",
+        "sha256": "41c44ef72ae4c2ec29a2a9647716c53e978aabdc9a76b49bea86e4f3d6df8936"
+      },
+      {
+        "path": "README.mingw.md",
+        "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/README.mingw.md",
+        "gitBlob": "4f7163e99bba8f46967aee66deb6db9ade1d1fbd",
+        "sha256": "db0fe73a50e5470e861f2a52a5f0438f4d85d1496dd5bf4a172c847df9711f00"
+      },
+      {
+        "path": "README.python.md",
+        "url": "https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git/+/9cb1fee51069b206effb4736e443b038d230789d/README.python.md",
+        "gitBlob": "c945d08a826e9b90c3ca192f15f62062bfd38d51",
+        "sha256": "eec159f3bed5ce8ecb4c6ba0d9218466fe2be6b318c07cd09ee957bf4c5b267e"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "highway",
+    "url": "https://chromium.googlesource.com/external/github.com/google/highway.git",
+    "revision": "457c891775a7397bdb0376bb1031e6e027af1c48",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/github.com/google/highway.git/+/457c891775a7397bdb0376bb1031e6e027af1c48/LICENSE",
+        "gitBlob": "f49a4e16e68b128803cc2dcea614603632b04eac",
+        "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+      },
+      {
+        "path": "LICENSE-BSD3",
+        "url": "https://chromium.googlesource.com/external/github.com/google/highway.git/+/457c891775a7397bdb0376bb1031e6e027af1c48/LICENSE-BSD3",
+        "gitBlob": "51d1bd4b412d3796c53935452c27ff251b9586ce",
+        "sha256": "d25e82e26acd42ca3ccc9993622631163425b869b9e16284226d534cff6470f2"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/google/highway.git/+/457c891775a7397bdb0376bb1031e6e027af1c48/README.md",
+        "gitBlob": "11a1e9100b704df0029635408f55dffed036c7f2",
+        "sha256": "60f7fe186a0b5a035d911c962d7658de0258e2688b4393a2c1ae4709b4d59873"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "icu",
+    "url": "https://chromium.googlesource.com/chromium/deps/icu.git",
+    "revision": "d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/chromium/deps/icu.git/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/LICENSE",
+        "gitBlob": "5a2eda629500c36c75377c1d693d8b584fcf40e6",
+        "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/chromium/deps/icu.git/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/README.chromium",
+        "gitBlob": "8a90f1ce098ccc5013300a27335a2a6db8925100",
+        "sha256": "37bf2933cb60d27fbf6d813238fa799dd0b8bf86558b572b6b0750a982b72bf8"
+      },
+      {
+        "path": "README.fuchsia",
+        "url": "https://chromium.googlesource.com/chromium/deps/icu.git/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/README.fuchsia",
+        "gitBlob": "5624460e590dae7c9d1650f2f103d006c485cb52",
+        "sha256": "902e7ca0559d1aa8a288171e78668996766b4b75cd7a1ca67779e66b18057659"
+      },
+      {
+        "path": "license.html",
+        "url": "https://chromium.googlesource.com/chromium/deps/icu.git/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/license.html",
+        "gitBlob": "24846726670049cb129f1d72a9dd097ded9712d1",
+        "sha256": "c62d7697c03979f5056d28b338fafc7a1152820f7b379adf4a9d88cd37160f96"
+      },
+      {
+        "path": "readme.html",
+        "url": "https://chromium.googlesource.com/chromium/deps/icu.git/+/d578f2e8b7bd5938e21cfb6bf15c079e0aa5b738/readme.html",
+        "gitBlob": "251d4e714df11cb840c44f803ba3bee459dbd21b",
+        "sha256": "9769eb031213fb98d0b7df57d465c12baa80eee18ea1f64e8ae335c6e3c9f2b9"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "icu4x",
+    "url": "https://chromium.googlesource.com/external/github.com/unicode-org/icu4x.git",
+    "revision": "bcf4f7198d4dc5f3127e84a6ca657c88e7d07a13",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/github.com/unicode-org/icu4x.git/+/bcf4f7198d4dc5f3127e84a6ca657c88e7d07a13/LICENSE",
+        "gitBlob": "9845aa5f4885e68e483537aedd23dc0d7f48b2e3",
+        "sha256": "853f87c96f3d249f200fec6db1114427bc8bdf4afddc93c576956d78152ce978"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/unicode-org/icu4x.git/+/bcf4f7198d4dc5f3127e84a6ca657c88e7d07a13/README.md",
+        "gitBlob": "59c18ef252a14bf4206e12c23c7d628b33da13d2",
+        "sha256": "a84932c47df4fc6b1615c5f0a814b5a0affdb06c9f0b70b311b1825682b44cff"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "imgui",
+    "url": "https://skia.googlesource.com/external/github.com/ocornut/imgui.git",
+    "revision": "55d35d8387c15bf0cfd71861df67af8cfbda7456",
+    "files": [
+      {
+        "path": "LICENSE.txt",
+        "url": "https://skia.googlesource.com/external/github.com/ocornut/imgui.git/+/55d35d8387c15bf0cfd71861df67af8cfbda7456/LICENSE.txt",
+        "gitBlob": "780533dcb26115e96e7fc8a51a832534ac3270e2",
+        "sha256": "fbb51424cf27ca216445d4b472c6aac187ebd8200f7ef41bd845a7d36d54e2c4"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libavif",
+    "url": "https://skia.googlesource.com/external/github.com/AOMediaCodec/libavif.git",
+    "revision": "55aab4ac0607ab651055d354d64c4615cf3d8000",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/AOMediaCodec/libavif.git/+/55aab4ac0607ab651055d354d64c4615cf3d8000/LICENSE",
+        "gitBlob": "11bcb969beca7f1ab4fefd7ba0de21f498e1315e",
+        "sha256": "cb93d895444b7b8531749445696c2a184b6937b26371a5925ca392a0c5b2f4df"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/AOMediaCodec/libavif.git/+/55aab4ac0607ab651055d354d64c4615cf3d8000/README.md",
+        "gitBlob": "23d0ee480cdb2e0208c4f0100c8c6f7147aeea9b",
+        "sha256": "524ca997b3589b012b112e788535fb56b2a97d6916975e69571d77e7a7ddef70"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libgav1",
+    "url": "https://chromium.googlesource.com/codecs/libgav1.git",
+    "revision": "5cf722e659014ebaf2f573a6dd935116d36eadf1",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/codecs/libgav1.git/+/5cf722e659014ebaf2f573a6dd935116d36eadf1/AUTHORS",
+        "gitBlob": "d92ea0a45770b3851cf0d0b3c6198281656c1646",
+        "sha256": "161b003e23e84069189c06028a1ad5f220760d79f5352915413630d9599eff0c"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/codecs/libgav1.git/+/5cf722e659014ebaf2f573a6dd935116d36eadf1/LICENSE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/codecs/libgav1.git/+/5cf722e659014ebaf2f573a6dd935116d36eadf1/README.md",
+        "gitBlob": "bdf598c2c303dab08e7910b798f06917d73d0969",
+        "sha256": "129df69d0be3beb298ef23d30d66482324446711b7735bafe919c126ad15a444"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libgrapheme",
+    "url": "https://skia.googlesource.com/external/github.com/FRIGN/libgrapheme/",
+    "revision": "c0cab63c5300fa12284194fbef57aa2ed62a94c0",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/FRIGN/libgrapheme/+/c0cab63c5300fa12284194fbef57aa2ed62a94c0/LICENSE",
+        "gitBlob": "84eb03e8577c2a5f18a551cbb8c7f39aac545c0a",
+        "sha256": "35d4a3ecb4c641cef56fcf983d8addb31069603142a93179884164dad78457e2"
+      },
+      {
+        "path": "README",
+        "url": "https://skia.googlesource.com/external/github.com/FRIGN/libgrapheme/+/c0cab63c5300fa12284194fbef57aa2ed62a94c0/README",
+        "gitBlob": "ae8e959d0fc355cf23d676a4189926637e3333df",
+        "sha256": "18a4957c7fac7c57d186ce6b60fd2276e84a9f5fecac8d3f838f09546f9f3050"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libjpeg-turbo",
+    "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git",
+    "revision": "e14cbfaa85529d47f9f55b0f104a579c1061f9ad",
+    "files": [
+      {
+        "path": "LICENSE.md",
+        "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/LICENSE.md",
+        "gitBlob": "a785258bcdaeb20de639c6a060a7e3d5df17ae8f",
+        "sha256": "96f5b328adbb78eeaaec6980d73fd558cb1e4d62560ed615646bc3cf5e532430"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/README.chromium",
+        "gitBlob": "f3915b98615f73b0e8ff66c569935f14316bb34e",
+        "sha256": "7c064a8163041cef3d41727794c4deb97bd23354f065b471b9634405c494ff27"
+      },
+      {
+        "path": "README.ijg",
+        "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/README.ijg",
+        "gitBlob": "dbf8070cac812bcfd7eb4d407062919f69c777c8",
+        "sha256": "75815e3bf6484201a3c3d17a1bbf10f2e8e3237f84df10a2357ea896db2a81d6"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git/+/e14cbfaa85529d47f9f55b0f104a579c1061f9ad/README.md",
+        "gitBlob": "86b5ea676a3b949461e394be57b220a50fa99e06",
+        "sha256": "c553459fc4ea1f69526f0edf0c8ff6c4002fda5b76094abefabdc3de1ee62c10"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libjxl",
+    "url": "https://chromium.googlesource.com/external/gitlab.com/wg1/jpeg-xl.git",
+    "revision": "332feb17d17311c748445f7ee75c4fb55cc38530",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/external/gitlab.com/wg1/jpeg-xl.git/+/332feb17d17311c748445f7ee75c4fb55cc38530/AUTHORS",
+        "gitBlob": "afd884bc79df5ace3141f2083a803092c7c77889",
+        "sha256": "00be88a8e3275f8f52a147ecede84c11900fd3180f88478d7cc9f55acabf3a35"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/gitlab.com/wg1/jpeg-xl.git/+/332feb17d17311c748445f7ee75c4fb55cc38530/LICENSE",
+        "gitBlob": "c66034b105f23d108a51b45c846d5b5c194cc229",
+        "sha256": "8405932022a556380c2d8c272eff154a923feb197233f348ce5f7334fb0a5ede"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/gitlab.com/wg1/jpeg-xl.git/+/332feb17d17311c748445f7ee75c4fb55cc38530/README.md",
+        "gitBlob": "877eabac8f94d1c94a990b392645e759223a8041",
+        "sha256": "8add75da28cda2e10ff1c24542d596725ccd25fa12abc84f10907c5483d47382"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libpng",
+    "url": "https://skia.googlesource.com/third_party/libpng.git",
+    "revision": "d5515b5b8be3901aac04e5bd8bd5c89f287bcd33",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://skia.googlesource.com/third_party/libpng.git/+/d5515b5b8be3901aac04e5bd8bd5c89f287bcd33/AUTHORS",
+        "gitBlob": "8278a447dcc957fe25cce57a8478aeb3ed7af704",
+        "sha256": "0de66f4a30324ff320b82bc0a19364c90063ed8849c8ab7aac06095870591893"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/third_party/libpng.git/+/d5515b5b8be3901aac04e5bd8bd5c89f287bcd33/LICENSE",
+        "gitBlob": "1b765ae9f96abea77d3d9a88c543e3b5f4725813",
+        "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+      },
+      {
+        "path": "README",
+        "url": "https://skia.googlesource.com/third_party/libpng.git/+/d5515b5b8be3901aac04e5bd8bd5c89f287bcd33/README",
+        "gitBlob": "d0b085f793340b0ba70c2ab2a2c269b382f059dc",
+        "sha256": "a31ab03b9c50040fa6894e19a4968df64f3c7a3b118efe7bc24d2b4dd7b4c007"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libwebp",
+    "url": "https://chromium.googlesource.com/webm/libwebp.git",
+    "revision": "845d5476a866141ba35ac133f856fa62f0b7445f",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/AUTHORS",
+        "gitBlob": "4cbe9766082eae2ebb251aae2dfbd6d19b5f820f",
+        "sha256": "f9681940f35ab74858ac2717a511fa6237b67f65e99f457c21223e60a851c85a"
+      },
+      {
+        "path": "COPYING",
+        "url": "https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/COPYING",
+        "gitBlob": "7a6f99547d4d6b4c5e6d5321acfaeba313e08de3",
+        "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/webm/libwebp.git/+/845d5476a866141ba35ac133f856fa62f0b7445f/README.md",
+        "gitBlob": "ffffa538a8628883b2b9e994183fc5c3f05a77bb",
+        "sha256": "d9d2e5bf7e65eae6f55a49610d3cbf1f4d32bffaa8f0f5f017b82abd9c994183"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "libyuv",
+    "url": "https://chromium.googlesource.com/libyuv/libyuv.git",
+    "revision": "d248929c059ff7629a85333699717d7a677d8d96",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/libyuv/libyuv.git/+/d248929c059ff7629a85333699717d7a677d8d96/AUTHORS",
+        "gitBlob": "28c08956a80bac2b06251909ccf03f6a490f9cad",
+        "sha256": "406e9dee7651ff7a415ef126fe6f649b29312ea3f2b28f11bb7f0bf458edb3bd"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/libyuv/libyuv.git/+/d248929c059ff7629a85333699717d7a677d8d96/LICENSE",
+        "gitBlob": "c911747a6b53f063503992c3903d932f54cf6c57",
+        "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/libyuv/libyuv.git/+/d248929c059ff7629a85333699717d7a677d8d96/README.chromium",
+        "gitBlob": "8fca6a3d306b26f3f5fef92e6d8a46a705ca9b1d",
+        "sha256": "1b76816c88c08b512aee982f77a4286f423acffc6cc47dd0cb53b6c6d42c3fba"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/libyuv/libyuv.git/+/d248929c059ff7629a85333699717d7a677d8d96/README.md",
+        "gitBlob": "db70b7f08d3ead3bfcdaa206faf392e5f56d1418",
+        "sha256": "56fce8bcb1b82b244a3a69c562068508a4592f47554509ea4638b19d948701bc"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "oboe",
+    "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git",
+    "revision": "b02a12d1dd821118763debec6b83d00a8a0ee419",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git/+/b02a12d1dd821118763debec6b83d00a8a0ee419/AUTHORS",
+        "gitBlob": "6ca313d22a21f2a621eaab08117d7fb562c07aa4",
+        "sha256": "c04aa4049aeb3d8268ae43074ae89fb86ef5a5eb53ec0c453015bc1889bd6ca9"
+      },
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git/+/b02a12d1dd821118763debec6b83d00a8a0ee419/LICENSE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "NOTICE",
+        "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git/+/b02a12d1dd821118763debec6b83d00a8a0ee419/NOTICE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "README",
+        "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git/+/b02a12d1dd821118763debec6b83d00a8a0ee419/README",
+        "gitBlob": "9150edf77d8b3c5ee4ed00a509d9dbaced6b06be",
+        "sha256": "80e1973d691497a2d64c176df04aa873b95b3488b48d93707a1171720ebe3b7b"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/google/oboe.git/+/b02a12d1dd821118763debec6b83d00a8a0ee419/README.md",
+        "gitBlob": "85033d168c61e5db846125d20965d4b5adda520d",
+        "sha256": "c7f06576d1f20c26f6f178d5094812bd36ba0527d2a72c4e888ab3f13ff22fd7"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "opengl-registry",
+    "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/OpenGL-Registry",
+    "revision": "14b80ebeab022b2c78f84a573f01028c96075553",
+    "files": [
+      {
+        "path": "README.adoc",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/OpenGL-Registry/+/14b80ebeab022b2c78f84a573f01028c96075553/README.adoc",
+        "gitBlob": "d0d175c1742594f14c131973c9f4d491d6bb438c",
+        "sha256": "850ddef6d235859563b26e92d24181c98a8336afae5aba21bf8891b9f0c915f7"
+      },
+      {
+        "path": "SOURCE-PERMISSION.txt",
+        "originalPath": "api/GL/glcorearb.h",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/OpenGL-Registry/+/14b80ebeab022b2c78f84a573f01028c96075553/api/GL/glcorearb.h?format=TEXT",
+        "sourceSha256": "c81e4e321840d17dc27c3ecc192a2b8ff9fdfa1db4669ff5a1da2918ba564150",
+        "sha256": "c7f0c46bd8a2bdc2a6d7d34458e25524a3214c32e8e416097f1c9e15b4470b4c"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "partition_alloc",
+    "url": "https://chromium.googlesource.com/chromium/src/base/allocator/partition_allocator.git",
+    "revision": "03cc513177b4340bee3dbfd46f6dd5fdded43b79",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/chromium/src/+/684217bd0672571af585e80822a44b860f06a65c/LICENSE?format=TEXT",
+        "sha256": "368cca1106be99d39ecd32a38d8305585d802a475effb66380b91ffc9bcf709b",
+        "originalChromiumRevision": "684217bd0672571af585e80822a44b860f06a65c"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "perfetto",
+    "url": "https://android.googlesource.com/platform/external/perfetto",
+    "revision": "93885509be1c9240bc55fa515ceb34811e54a394",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://android.googlesource.com/platform/external/perfetto/+/93885509be1c9240bc55fa515ceb34811e54a394/LICENSE",
+        "gitBlob": "bb056df223956a89a4a4ab0a200c0eed15d09264",
+        "sha256": "00564d497642465d7f96d109f38ff144997f0abc04ef167410f6b172ad5e92cd"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://android.googlesource.com/platform/external/perfetto/+/93885509be1c9240bc55fa515ceb34811e54a394/README.chromium",
+        "gitBlob": "25ec614d2024ca55f6915ad9615786ef4de8fb69",
+        "sha256": "b12e38e5e645cb99fad32de364723d6e7c433820049eaf06faada7e9d98f4bbe"
+      },
+      {
+        "path": "README.md",
+        "url": "https://android.googlesource.com/platform/external/perfetto/+/93885509be1c9240bc55fa515ceb34811e54a394/README.md",
+        "gitBlob": "3ef343078bab4e904f9b7a8ea8d145e3292748c3",
+        "sha256": "eacb4f987c47151b8fc05d3a7c6e096e7c24047e95273c2a77103f0b5d797b4d"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "piex",
+    "url": "https://android.googlesource.com/platform/external/piex.git",
+    "revision": "bb217acdca1cc0c16b704669dd6f91a1b509c406",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/LICENSE",
+        "gitBlob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
+        "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+      },
+      {
+        "path": "NOTICE",
+        "url": "https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/NOTICE",
+        "gitBlob": "7a4a3ea2424c09fbe48d455aed1eaa94d9124835",
+        "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+      },
+      {
+        "path": "README",
+        "url": "https://android.googlesource.com/platform/external/piex.git/+/bb217acdca1cc0c16b704669dd6f91a1b509c406/README",
+        "gitBlob": "b838fdffb21eb200a34c38c6a192240fcc80c81e",
+        "sha256": "88cd27d30e8f3d7dbfc602dfa4a0e0c62e0f934f12938032eb594093d78715c6"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "swiftshader",
+    "url": "https://swiftshader.googlesource.com/SwiftShader",
+    "revision": "1e80438d2b93ef36a7c05f8d2b81233bac0e3d16",
+    "files": [
+      {
+        "path": "AUTHORS.txt",
+        "url": "https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16/AUTHORS.txt",
+        "gitBlob": "faa8822e638fd6ddae716d9afc527dd17fc9cf03",
+        "sha256": "046ab79547a7a472672457031cf7ccf9388fa22676131b6773410744cb8d1bd4"
+      },
+      {
+        "path": "LICENSE.txt",
+        "url": "https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16/LICENSE.txt",
+        "gitBlob": "75b52484ea471f882c29e02693b4f02dba175b5e",
+        "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16/README.chromium",
+        "gitBlob": "6e3fbb1ad2fb81df7b94ae53fc6a851ba6095bdd",
+        "sha256": "645009be69e32116dfbeac439d230f9fa4ae8215b68601ebe119dd967453a213"
+      },
+      {
+        "path": "README.md",
+        "url": "https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16/README.md",
+        "gitBlob": "de5e1ce5977cfe99ac75ef2018efbddef629c71a",
+        "sha256": "c3c94f5326754464bd242970f1f629898d31c032d4e183ea49c4b3645a905fdb"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vulkanmemoryallocator",
+    "url": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+    "revision": "eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7",
+    "files": [
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/+/eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7/README.md",
+        "gitBlob": "aa0c4c3fa3b14b3fa36555222fbd555c1575f8ac",
+        "sha256": "25738a06fd5d55072ed6caa22259e1df2ee10e8df397adb28cf09d5b31cf688f"
+      },
+      {
+        "path": "vk_mem_alloc.h",
+        "originalPath": "include/vk_mem_alloc.h",
+        "url": "https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/+/eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7/include/vk_mem_alloc.h?format=TEXT",
+        "sourceSha256": "8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a",
+        "sha256": "8487b7995ad3b263eb73bc5b9a77d71aa69b6bef5d58a715c02d2663afd81f1a"
+      }
+    ],
+    "errors": [
+      {
+        "path": "LICENSE.txt",
+        "error": "HTTPError"
+      }
+    ],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vulkan-deps",
+    "url": "https://chromium.googlesource.com/vulkan-deps",
+    "revision": "2a23ccd2664e3736dca270e45ea316ca70853ddc",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/vulkan-deps/+/2a23ccd2664e3736dca270e45ea316ca70853ddc/LICENSE",
+        "gitBlob": "a32e00ce6be3620adca152e53734f7de8fda38cf",
+        "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+      },
+      {
+        "path": "README.chromium",
+        "url": "https://chromium.googlesource.com/vulkan-deps/+/2a23ccd2664e3736dca270e45ea316ca70853ddc/README.chromium",
+        "gitBlob": "ea3fcdf27a310a5d060d7324f0cb29134daa5880",
+        "sha256": "0e1f435c63a9d5e0a0237e4d6ae08527ed1e3839a5ff54e11874f147ab0c35aa"
+      }
+    ],
+    "errors": [
+      {
+        "path": "README.md",
+        "error": "HTTPError"
+      }
+    ],
+    "status": "notice material collected"
+  },
+  {
+    "component": "spirv-cross",
+    "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross",
+    "revision": "b8fcf307f1f347089e3c46eb4451d27f32ebc8d3",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross/+/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/LICENSE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "LICENSES/LicenseRef-KhronosFreeUse.txt",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross/+/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/LICENSES/LicenseRef-KhronosFreeUse.txt",
+        "gitBlob": "430863bc98ad8ee1d0a4876a4c2a5b6f5d32fd74",
+        "sha256": "fbeaca472f4f70e276dd1106ca5097435967a22ad6c1d8200aef7ad9f70aaf3f"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross/+/b8fcf307f1f347089e3c46eb4451d27f32ebc8d3/README.md",
+        "gitBlob": "3a89e6c2f8cf8f0be959b4475ca3998c0e145286",
+        "sha256": "907316bae4856e509f545330c6b41decf4a820c6cadfcc719e71fe0a718edb61"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "spirv-headers",
+    "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers.git",
+    "revision": "cb42dec3830d3ac67fa449ecdc0c0f73d5e74498",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers.git/+/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498/LICENSE",
+        "gitBlob": "a63e9c620ee123267192113ab0be3814782ba909",
+        "sha256": "ea43b1de38a6f90c488800d66dec1ed671e68cda530266bc96951fb5b6307613"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers.git/+/cb42dec3830d3ac67fa449ecdc0c0f73d5e74498/README.md",
+        "gitBlob": "1ac8e8c63a89c2ee328f6e32465a8db1352d6224",
+        "sha256": "163d6c22eac0005a06de8957bb74f8b179fe50368ab6c363fea3b74ef9e23407"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "spirv-tools",
+    "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools.git",
+    "revision": "1d0401cd2b68ae34cda9ff625bedd1be4ed6214a",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools.git/+/1d0401cd2b68ae34cda9ff625bedd1be4ed6214a/LICENSE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools.git/+/1d0401cd2b68ae34cda9ff625bedd1be4ed6214a/README.md",
+        "gitBlob": "5d9b0a069b9e3b725d9b2608b7b8f5360d26dc4e",
+        "sha256": "0c972f039f08c7cfadf77bd7acadca49dce3788e97159ae81bdabac64f6eae6a"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vello",
+    "url": "https://skia.googlesource.com/external/github.com/linebender/vello.git",
+    "revision": "3ee3bea02164c5a816fe6c16ef4e3a810edb7620",
+    "files": [
+      {
+        "path": "AUTHORS",
+        "url": "https://skia.googlesource.com/external/github.com/linebender/vello.git/+/3ee3bea02164c5a816fe6c16ef4e3a810edb7620/AUTHORS",
+        "gitBlob": "b58f4b5fbcabd42404952842157de10f83116378",
+        "sha256": "dc868c46a164a979e3df391e98ad71b6f7a4a3489cf11c855c234ff7b66f5c77"
+      },
+      {
+        "path": "LICENSE-APACHE",
+        "url": "https://skia.googlesource.com/external/github.com/linebender/vello.git/+/3ee3bea02164c5a816fe6c16ef4e3a810edb7620/LICENSE-APACHE",
+        "gitBlob": "d9a10c0d8e868ebf8da0b3dc95bb0be634c34bfe",
+        "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "url": "https://skia.googlesource.com/external/github.com/linebender/vello.git/+/3ee3bea02164c5a816fe6c16ef4e3a810edb7620/LICENSE-MIT",
+        "gitBlob": "48ff8e414b77650f3fd61c80e7df90cc354d5017",
+        "sha256": "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/linebender/vello.git/+/3ee3bea02164c5a816fe6c16ef4e3a810edb7620/README.md",
+        "gitBlob": "b3e8b520cedd1d107f77ec986228ac146f0720cc",
+        "sha256": "8024a2921e5d70e7bfaa9a06ddb7f5e992083aacc75d7697d7608ddeb19ee751"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vulkan-headers",
+    "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers",
+    "revision": "3c65a01745e4a1134d32b9c2c456472212dba16d",
+    "files": [
+      {
+        "path": "LICENSE.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers/+/3c65a01745e4a1134d32b9c2c456472212dba16d/LICENSE.md",
+        "gitBlob": "17cf4a17d6208dad41b88124d417e0af1d29736d",
+        "sha256": "95ad366d23fadf701d355bc45fb8b82ae2d700239471d35d41286ac3b08ff903"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers/+/3c65a01745e4a1134d32b9c2c456472212dba16d/README.md",
+        "gitBlob": "d2d74ed306aabd4bd7a9228492fb989d3cc2eafc",
+        "sha256": "28c9757358d56c906716e81b02f5c114b44f6c66fc3515222dd6c0039aa1954b"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vulkan-tools",
+    "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools",
+    "revision": "69ca4d4b6590ab32e7a398725bfc90f81e6338e6",
+    "files": [
+      {
+        "path": "LICENSE.txt",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools/+/69ca4d4b6590ab32e7a398725bfc90f81e6338e6/LICENSE.txt",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "README.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools/+/69ca4d4b6590ab32e7a398725bfc90f81e6338e6/README.md",
+        "gitBlob": "0196b88c27c522cbb118152aac6f9fa99f929a98",
+        "sha256": "9cb63c2ffd1e8b73dd414084e5f61972eecd2d9fb0d03c1b3b7e4e72d768f38d"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "vulkan-utility-libraries",
+    "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Utility-Libraries",
+    "revision": "666fdaa0f87b9d49ae576473227b4b4cf428ba7e",
+    "files": [
+      {
+        "path": "LICENSE.md",
+        "url": "https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Utility-Libraries/+/666fdaa0f87b9d49ae576473227b4b4cf428ba7e/LICENSE.md",
+        "gitBlob": "9c0c5d000ba2720b6594a4fc58dc940dd60a57c1",
+        "sha256": "69760673abf91cfd0280ae73739a29c078f493804d9016a122b3b189b48ad6e6"
+      }
+    ],
+    "errors": [
+      {
+        "path": "README.md",
+        "error": "HTTPError"
+      },
+      {
+        "path": "docs/",
+        "error": "HTTPError"
+      }
+    ],
+    "status": "notice material collected"
+  },
+  {
+    "component": "unicodetools",
+    "url": "https://chromium.googlesource.com/external/github.com/unicode-org/unicodetools",
+    "revision": "66a3fa9dbdca3b67053a483d130564eabc5fe095",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/unicode-org/unicodetools/66a3fa9dbdca3b67053a483d130564eabc5fe095/LICENSE",
+        "sha256": "80b381b2f157c31e7f3222bdb932bda9fbd7b335e888beec56820fb2993363de"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "wuffs",
+    "url": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git",
+    "revision": "e3f919ccfe3ef542cfc983a82146070258fb57f8",
+    "files": [
+      {
+        "path": "LICENSE",
+        "url": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/LICENSE",
+        "gitBlob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "README.md",
+        "url": "https://skia.googlesource.com/external/github.com/google/wuffs-mirror-release-c.git/+/e3f919ccfe3ef542cfc983a82146070258fb57f8/README.md",
+        "gitBlob": "500d32c40a19d52747b176187d09da96d6a3130d",
+        "sha256": "097d5255b32cdda56ac586cd0d6f56777aab413941f1a10e66f0411134514182"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  },
+  {
+    "component": "zlib",
+    "url": "https://chromium.googlesource.com/chromium/src/third_party/zlib",
+    "revision": "646b7f569718921d7d4b5b8e22572ff6c76f2596",
+    "files": [
+      {
+        "path": "LICENSE",
+        "source": "Exact publisher-digest-verified Skia binary release archive",
+        "sha256": "e1cfcc55c325b3f78cf55df9664abaa066e2271dffe8213347d9fccdfbac8f2c"
+      }
+    ],
+    "errors": [],
+    "status": "notice material collected"
+  }
+]

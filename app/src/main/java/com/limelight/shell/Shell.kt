@@ -301,7 +301,7 @@ fun Shell(
                 shell.openLayer(
                     Layer.Dialog(
                         DialogSpec(title, message, emptyList(), res.getString(R.string.shell_link_start_action)) {
-                            activity?.startActivity(l.intent)
+                            startStreamActivity(activity, l.intent)
                             true
                         }
                     ),

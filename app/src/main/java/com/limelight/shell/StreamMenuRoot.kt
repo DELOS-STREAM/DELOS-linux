@@ -349,9 +349,9 @@ internal fun StreamMenuRoot(
         // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
         if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, res.getString(R.string.stream_menu_tile_brightness), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
         else BarCircleSpec(BarItem.BRIGHTNESS, Symbols.NETWORK_CHECK, res.getString(R.string.stream_menu_tile_bitrate), opensPage = true) { openPage(MenuPage.BITRATE) },
-        BarCircleSpec(BarItem.BITRATE, Symbols.UPSCALER, res.getString(if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
+        BarCircleSpec(BarItem.BITRATE, Symbols.DELOS_PEARL, res.getString(if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
             on = host.upscalerRequested, state = upscalerStatus.pillText(res), opensPage = true) { openPage(MenuPage.UPSCALER) },
-        BarCircleSpec(BarItem.UPSCALER, Symbols.FRAME_GENERATION, res.getString(R.string.stream_menu_tile_frame_gen), on = host.frameGenMultiplier > 1,
+        BarCircleSpec(BarItem.UPSCALER, Symbols.DELOS_TIDE, res.getString(R.string.stream_menu_tile_frame_gen), on = host.frameGenMultiplier > 1,
             state = if (host.frameGenMultiplier > 1) "${host.frameGenMultiplier}×" else res.getString(R.string.common_off), opensPage = true) { // l10n-ignore
             openPage(MenuPage.FRAME_GEN)
         },
@@ -539,9 +539,14 @@ internal fun StreamMenuRoot(
                                     leaving = leaving,
                                     titleIn = titleIn,
                                     navigation = navigation,
-                                    subtitle = if (contentPage == MenuPage.FRAME_GEN) res.getString(R.string.subtitle_frame_generation) else null,
+                                    subtitle = when {
+                                        contentPage == MenuPage.FRAME_GEN -> res.getString(R.string.subtitle_frame_generation)
+                                        contentPage == MenuPage.UPSCALER -> res.getString(
+                                            if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.subtitle_sgsr)
+                                        else -> null
+                                    },
                                     beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
-                                    titleIcon = if (contentPage == MenuPage.FRAME_GEN) Symbols.DELOS_TIDE else null,
+                                    titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; else -> null },
                                 ) {
                                     val first = remember { FocusRequester() }
                                     InitialFocus(first)

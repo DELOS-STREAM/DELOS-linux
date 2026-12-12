@@ -2,43 +2,201 @@
 
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
-## 2026-12-02 — Preview 32 artwork and metadata adapters
+## Preview 39 published — maintainer physical acceptance next
 
-Maintainer authorized Preview 32. Physical acceptance of Previews 29–32 remains
-pending. Do not infer it from tests/screenshots. Current status PROJECT_STATE.md;
-actual commands/release verification PORTING.md; parity map docs/LINUX_UI_PARITY.md.
+Download: https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
 
-Published [Preview 32](https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-32)
-at `dcb1bec781bc1d1f2bb8464155527fbbbc0c4515`. Public non-draft pre-release;
-all ten uploaded asset sizes/digests match local bytes and five downloaded
-checksum sidecars verify the archives. Recursive source verification: 3,473 exact
-committed blobs/modes. Full suite: 173 pass, zero failures/errors/skips; both
-extracted runtime checks and virtual KWin normal/immediate-error return pass.
-Twelve comparison PNGs include clearly labelled original artwork fixtures at all
-three requested sizes. All 56 older distribution files retain saved hashes.
+Experimental pre-release, latest disabled. Tag/source commit:
+`e292287e6ed4e2c210deb8acefa0640faa865555`. All 20 uploaded assets match their
+sealed local SHA256 digests, names and sizes;
+[full verification](docs/LINUX_PREVIEW_39_PUBLISHED_ASSETS.json). Main and stable
+status are unchanged. No tag/asset replacement or 1.7 final publication.
 
-- LibraryArtwork.kt: Android SGDB/DELOS IGDB contracts, unique exact matching,
-  runtime configuration, manifest/day cache, bounded image writes, role texture
-  scaling and provider image budget. Credentials absent in this session; values
-  never printed/persisted/bundled. No live external-service acceptance.
-- Main.kt: selected metadata debounce and session-preemptible coordinator; nearby
-  Sunshine window (+/-8), two-item batches and cover/enrichment memory bounds.
-  Image decode runs on ArtworkDecode, network/cache on IO. Sunshine disk preserved.
-- DeviceFlowContent.kt: hero/logo/featured wide fallback, shared gliding host and
-  game rings, supported settings search across tabs. GlidingFocus.kt adds circle
-  shape to the existing draw adapter. Full Android scroll-carry/shadows deferred.
-- LibraryArtworkTest exercises local HTTP contracts, credential isolation,
-  caching/restart, missing config, invalid image locations and texture/window
-  budgets. ArtworkFixtures.kt generates original offline illustrations and logo;
-  UiComparisonTest captures the actual adapters at 1080p/4K/1280×800. Fixture data
-  explicitly labelled; no real-provider or Android-device screenshot claim.
+Local release assets: `linux-desktop/build/distributions/preview39-rebuild4`,
+with Arch package in `arch/`. Portable, Arch, SteamOS bundle, recursive DELOS/worker
+sources, native/GCC/Rust/OpenJDK sources, guide and checksum files are uploaded.
+All original/held Preview 39 and rollback packages remain preserved. The other
+checkout and unrelated projects/services are untouched. Publication privacy and
+corresponding-source blockers are resolved; see the audit for exact evidence.
 
-Runtime optional DELOS_STEAMGRIDDB_API_KEY / DELOS_METADATA_URL. Same metadata
-service contract as Android. Keep secrets outside source/release artifacts and
-configure the app launch environment; missing values gracefully keep Sunshine.
+Automated results remain 674 passed/one HDR-window skip/zero failures. Final strict
+GPU validation delivers/draws 240/240 with no CPU maps/transfers, p95 0.94 ms.
+Fifteen packaging regressions, all four Zstd upstream tests, C/Fortran OpenMP,
+portable/Arch runtime/privacy and imported SteamOS/Valve WSI checks pass.
 
-Remaining: manual/animated artwork picker, full metadata/details screen, ranked
-search/aliases/keyboard, full impact catalogue, row virtualization, complete
-launch/exit transition choreography. Preserve window restoration.
-Next action is maintainer physical/live-service tests, then explicit next task.
-Preserve unrelated untracked files listed in PROJECT_STATE.md.
+Stop development for physical acceptance. Use the attached Steam Deck guide for
+Desktop/Gaming Mode, built-in controls, AMD decode, 800p60/90 as supported, OLED
+HDR and suspend/resume/reconnect/statistics. On HD630 compare Preview 34/35/39 and
+Moonlight with matched settings and overlay on/off. Recovery remains **No
+deliberate change / unsure**. Physical slowdown/recovery, Deck and HDR remain
+release blockers; current Intel monitor cannot test HDR. Existing #10/#16 parity
+gaps/new Auto surround and Michal model/runtime coordination are still pending.
+
+The sections below preserve preparation evidence; publication next steps in them
+are superseded by this current record.
+
+## Preview 39 — final publication preparation
+
+Final validated candidates: `linux-desktop/build/distributions/preview39-rebuild4`.
+Original Preview 39, held rebuilds 1–3 and all Preview 34/35 rollback packages are
+preserved. Work remains in DELOS-settings-parity; the other checkout is untouched.
+
+Completed: native compiler-path remediation; Python-cache archive exclusion and
+artifact regression; exact native/JDK/static Rust source closure; 143 JVM/Skia
+notices; guarded same-version Zstd/OpenMP source replacements. No worker rebuild,
+system installation, unrelated service change, speculative runtime or model work.
+Detailed source hashes/provenance and limits: [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+
+Validation: 674 passed/one HDR-window skip/zero failures; old app/native JAR entries
+unchanged. Fifteen packaging regressions, four Zstd upstream tests and C/Fortran
+OpenMP checks pass. Portable/Arch cache/privacy, runtime/JNI/launcher checks pass.
+Final Flatpak import/export, independent Valve WSI ABI, all native/notice hashes,
+800p codec controls and strict 240/240 GPU delivery/draw pass with no CPU maps or
+transfers; available-to-draw p95 0.94 ms. Thresholds remain unchanged.
+
+Packages retain standard Preview 39 filenames inside rebuild4: portable tar.gz,
+Arch package under arch/, SteamOS Flatpak; recursive DELOS sources, native/GCC,
+Rust and OpenJDK source archives; matching sidecars and Steam Deck guide.
+Final recursive source generation/seal and authorized push/pre-release publication
+are next, then compare every uploaded digest. Use `main` and a new
+preview-39 tag only, pre-release=true/latest=false. Publication evidence will be
+recorded separately; this checkpoint claims no remote write.
+
+Physical acceptance remains pending: matched HD630 Preview 34/35/39/Moonlight,
+overlay enabled/disabled, slowdown/recovery, Deck LCD/OLED Desktop/Gaming modes,
+controls, AMD decode, 800p60/90 where supported, suspend/resume/reconnect and HDR.
+Recovery is **No deliberate change / unsure**. The Intel monitor cannot test HDR.
+No 1.7 release readiness or full functional/GUI parity is claimed. Use the shipped
+Steam Deck guide; never disable SteamOS read-only mode. Existing #10/#16 capability
+gaps remain listed below/in release notes; new upstream Auto surround is deferred.
+Coordinate Michal's model/format/runtime requirements before AI integration.
+
+## Historical checkpoints — superseded by the current audit
+
+## Preview 39 — local development candidate, 2026-12-11
+
+Continue in `DELOS-settings-parity`, branch `bugfix/10-settings-parity`.
+The original checkout's unrelated dirty paths are preserved. Preview 34/35 and
+intermediate 36/37/38 packages remain rollback artifacts. No reset, merge, push,
+tag, publication, installation or service/system changes were performed.
+
+Recovery remains **No deliberate change / unsure**. No overlay, remote desktop
+or setting change is assigned as its cause. The physical performance discrepancy
+still blocks 1.7.0 acceptance. No live Sunshine or PlayStation stream was started.
+
+## Authorized publication remediation — in progress
+
+Compiler prefix mapping is implemented and regression-covered, including a
+failing negative control. Full rebuilt-native suite passes again: 674 passed,
+one HDR-window skip, zero failures/errors; strict measured GPU delivery/draw is
+240/240 with no CPU mappings/transfers. Same-preview outputs now support isolated
+artifact directories, preserving sealed originals. Package rebuild/checks and
+source/licensing clearance still determine publication; no remote write yet.
+
+## Publication preflight — 2026-12-11
+
+Explicit Preview 39 push/pre-release approval is recorded, but publication is
+held: embedded native build paths fail the release privacy rule, and exact
+external dependency/JDK corresponding-source clearance is incomplete. Remote,
+permissions, clean snapshot, all four checksums, recursive source and test totals
+were reverified. No remote write, merge or tag was made. Details and bounded
+recipe results: [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md).
+The [release-note draft](linux-desktop/package/linux/PREVIEW_39_RELEASE_NOTES.md)
+is ready for review. Existing packages remain immutable; do not upload them as
+privacy/license-cleared or overwrite them during remediation.
+
+## Completed fixes
+
+- Retain Preview 38's active decoder label, actual output/delivery counts,
+  queue/work timing, coalesced status callbacks, bounded GPU-slot behavior and
+  linear GL import correction. Synthetic GPU delivery no longer silently passes
+  through CPU fallback.
+- Fix delayed/reordered FFmpeg provenance using packet-owned metadata through
+  output/flush. A 36-frame B-frame fixture reproduced only 34 distinct identities
+  before correction. Route transitions now reach normal diagnostic logs.
+- Apply top-center picture geometry consistently to SDR, absolute mouse/touch,
+  HDR crop/screenshot/ambient and all scale modes. Native HDR API is version 9.
+  Actual Compose pixels and centered controls have regression coverage.
+- Select persisted metered bitrate from a bounded read-only NetworkManager query.
+  Unknown/unavailable service preserves normal bitrate; diagnostics/statistics
+  retain the launch/host-confirmed requested target.
+- Carry clipboard privacy PR #15 / 5119de26a (waspsoton / ChatGPT) and Codex's
+  458c5a4a6 exception-redaction follow-up. The KDE-sensitive hint is advisory.
+  Fresh-load tests verify already-implemented clear-default keys preserve imports.
+- Synchronize Android app/ and shell-desktop/ to 3f6a6b03d after the final fetch.
+  Current Pearl is an edge-adaptive non-ML filter. Linux output stays disabled;
+  no model is trained and no inference runtime is selected for Michal's proposal.
+- Prepare a user-installable SteamOS Flatpak with the independent Valve WSI layer,
+  runtime isolation, dependency/license inventory and LCD/OLED tester instructions.
+  Broad host-OS access was rejected; the accepted route bundles the layer and
+  exposes only the gamescope graphics socket, not the host OS library tree.
+
+## Verification
+
+| Check | Actual result |
+| --- | --- |
+| Full Linux suite, required-GPU mode, portable build/smoke | 675 total: 674 passed, one HDR-window skip, zero failures/errors; 9m 26s |
+| Measured synthetic 1080p60 HEVC | 240 decoded/delivered/drawn, all GPU, zero CPU mappings/transfers |
+| Geometry/privacy/preferences | Native FIT/FILL/STRETCH, actual Compose pixels, fresh loads, special-key import/default and seven clipboard cases pass |
+| Flatpak packager regressions | Five passed, including preservation of existing output/sidecars |
+| Android Pearl reference | 16 arithmetic/shader tests passed with source-extracted asset-path constants; no Android GLES compile/run |
+| Tracked binary manifest | 776 binaries match saved hashes |
+| Extracted portable and Arch | Java/ProcessBuilder, JNI/core/SDL and launcher/PATH/symlink checks pass |
+| Final SteamOS bundle | Export/import commit matches; WSI ABI, engine/SDL, 800p HEVC VAAPI/software and strict 1080p60 GPU rendering pass on Intel/Freedesktop 26.08 |
+
+Existing draw/FPS/p95 thresholds and build memory/job caps are unchanged. These
+are automated component/container checks, not physical streaming acceptance.
+Dated commands/results and source/archive evidence belong in [PORTING.md](PORTING.md).
+
+## Local packages
+
+| Purpose | Path relative to this worktree |
+| --- | --- |
+| CachyOS portable | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-x86_64.tar.gz` |
+| CachyOS Arch | `linux-desktop/build/distributions/arch/delos-linux-preview-1.6.3.preview-39-x86_64.pkg.tar.zst` |
+| SteamOS test bundle | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak` |
+| Exact recursive source | `linux-desktop/build/distributions/delos-linux-1.6.3-preview-39-source.tar.gz` |
+
+Use matching relative-name `.sha256` sidecars. Never overwrite rollback packages.
+Implementation commits: `1081effec` (Android sync), `1241088e6` (Linux fixes).
+Application/packaging source: `922bcf590e64d1874f468891a79535b0a95c252a`.
+All four Preview 39 sidecars verify. Source verification matched all 3,767
+committed recursive blobs/modes. The final Flatpak imported to its exact exported
+OSTree commit; all 132 native dependency hashes match. Preview 34/35 portable/Arch
+and available source sidecars reverified. Final documentation follows that source
+checkpoint; no code/package rebuild or older-asset overwrite was needed.
+
+## Remaining release blockers and acceptance
+
+The live discrepancy and intermittent recovery remain unexplained. GPU fallback
+is persistent for a session and does not alone explain recovery in the recorded
+connection. Queue/scheduling pressure, actual live paths, overlay overhead,
+client-vs-network loss and metric boundary differences need matched evidence.
+See [the performance audit](docs/LINUX_PERFORMANCE_DISCREPANCY.md).
+
+For HD 630, compare preserved Preview 34/35, Preview 39 and Moonlight with matched
+1920×1080 HEVC SDR, 60 fps, 10 Mbps, source motion, display/pacing/audio/fullscreen
+and recorded remote desktop state. Test overlay enabled/disabled; 30 s warmup,
+120 s samples, repeated A/B/B/A. The current monitor cannot accept HDR. No panel
+latency claim follows from the estimates.
+
+For Deck LCD/OLED use [the tester guide](linux-desktop/package/linux/STEAMOS_TESTING.md):
+Desktop/Gaming Mode, built-in inputs, 800p60 and OLED 800p90, AMD VAAPI/render
+route, OLED HDR, suspend/resume, reconnection, statistics and total latency.
+No read-only filesystem changes or sudo are required. Coordinate one test-host
+connection at a time; no tester has been contacted or sent a package automatically.
+
+Issue #10 remains open for handheld brightness/zoom/direct-touch menu APIs,
+PS park/resume, Warp/Warp2, VRR, diagnostics sharing and Android-only visibility.
+Shared twins require Android-first changes; do not patch the obsolete diagnostic
+UI. Repeated discovery/offline polling also has a confirmed shared-source success
+accounting problem; no speculative Linux-only filtering/backoff was applied.
+Issue #16's UI/backend integration is present, but absent GPU/console stages
+remain unavailable and physical parity/latency acceptance is pending. Details:
+[settings parity](docs/LINUX_STREAM_SETTINGS_PARITY.md), [BUGS.md](BUGS.md).
+
+SteamOS-specific limits, WSI compatibility and public dependency source/build
+recipe review are in [SteamOS notes](docs/LINUX_STEAMOS.md). No Flathub release
+or cross-GPU hardware pass is claimed. Coordinate the future model format,
+operators, colour/precision, memory and latency budget with Michal before any
+AI runtime decision; [integration contract](docs/LINUX_AI_UPSCALING.md).

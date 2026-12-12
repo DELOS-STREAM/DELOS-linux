@@ -159,6 +159,7 @@ upscaler = frame-corners
 upscaler_mode = stack
 frame_generation = delos-frame-generation
 delos_tide = delos-tide
+delos_pearl = delos-pearl
 microphone = microphone
 gyro_aim = gps
 gyro_aim_sensitivity = gps-fix

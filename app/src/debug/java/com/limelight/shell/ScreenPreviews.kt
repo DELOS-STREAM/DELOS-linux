@@ -195,7 +195,7 @@ internal object ScreenPreviews {
             LaunchCard(1, app.name, StreamLoader.greeting(res, pc.name), appArt(pc, app), null, null, "3840 × 2160 · 60 FPS · HEVC · HDR · 80 Mbps")
         }
         val shell = remember { ShellState(Screen.Home).also { it.pcName = pc.name; it.launch = LaunchRequest(1, pc, app, Intent(), null, null) } }
-        CompanionOverlayPreview(shell, appearance, formatLaunchStreamParameters(3840, 2160, "HEVC", 60))
+        CompanionOverlayPreview(shell, appearance, formatLaunchStreamParameters(3840, 2160, "HEVC", 60, hdr = true))
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             LaunchScene(card, stage = null, progress = { HANDOFF_PROGRESS }, opening = { 0f }, clock = { LOADER_SECONDS })
         }
@@ -209,7 +209,7 @@ internal object ScreenPreviews {
         val clock = com.limelight.shell.ui.rememberLaunchClock(start)
         val card = remember(res) {
             LaunchCard(1, "PS5-113", StreamLoader.greeting(res, "PS5-113"), com.limelight.shell.ui.GameArt("ps", 220f, 250f, com.limelight.shell.ui.Symbols.CONSOLE_PS5, null),
-                null, null, formatLaunchStreamParameters(1920, 1080, "HEVC", 60), playStation = true)
+                null, null, formatLaunchStreamParameters(1920, 1080, "HEVC", 60, hdr = false), playStation = true)
         }
         CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides com.limelight.shell.ps.playStationColors()) {
             com.limelight.shell.ui.Stage(textScale = 1f) {

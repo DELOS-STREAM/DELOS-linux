@@ -15,6 +15,8 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
     private val draws = PacedDraws(pacing)
     // The decoder's thread alone
     private var sequence = 0L
+    private val completedFrames = com.limelight.binding.video.FrameCompletionTimes()
+    fun completeNanos(id: Long): Long = completedFrames.get(id)
     private var nextSlot = 0
     // The presenter's thread alone: the picture of the draw in progress
     private var drawing: Picture? = null
@@ -37,7 +39,11 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
     }
 
     /** The decoder's thread: the frame with [ptsUs] is in [slot]; false when a paced mode's queue is full (it is dropped). */
-    fun published(slot: Int, ptsUs: Long): Boolean = pacing.publish(Picture(slot, ++sequence), slot, System.nanoTime(), ptsUs)
+    fun published(slot: Int, ptsUs: Long, completeNs: Long = 0L): Boolean {
+        val id = ++sequence
+        completedFrames.remember(id, completeNs)
+        return pacing.publish(Picture(slot, id), slot, System.nanoTime(), ptsUs)
+    }
 
     /** The presenter's thread (DelosHdrPace): see hdr_presenter_api.h. */
     @Suppress("unused") // hdr_presenter_bridge.cpp

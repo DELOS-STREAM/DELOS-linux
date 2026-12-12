@@ -14,8 +14,34 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NativeStreamTest {
+    @org.junit.Before fun loadNativeBridge() {
+        assertTrue(com.limelight.desktop.nativeapi.NativeMoonlightCore.load())
+    }
+
+    @Test fun thePcGetsTheResolutionScalePreference() {
+        val directory = java.nio.file.Files.createTempDirectory("delos-scale").toFile()
+        try {
+            val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+            val prefs = com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs.json"))
+
+            val defaultRequest = NativeStream.streamRequest(
+                PreferenceConfiguration.readPreferences(context, com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs.json"))), attachedPads = 0)
+            assertEquals(100, defaultRequest.resolutionScalePercent)
+
+            for (value in listOf(20, 24, 75, 100, 150, 200)) {
+                prefs.edit().putInt("seekbar_resolution_scale_factor", value).apply()
+                val request = NativeStream.streamRequest(
+                    PreferenceConfiguration.readPreferences(context, com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs.json"))), attachedPads = 0)
+                assertEquals(value, request.resolutionScalePercent)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun thePcGetsTheStreamsOwnSettings() {
         val prefs = PreferenceConfiguration().apply {
+            resolutionScaleFactor = 100
             width = 1280; height = 800; fps = 90f; bitrate = 35_000
             audioConfiguration = MoonBridge.AudioConfiguration(6, 0x3f)
             playHostAudio = true
@@ -119,6 +145,7 @@ class NativeStreamTest {
     @Test fun anHdrDisplayAndAMain10DecoderGetTheTenBitFormatsAsOnAndroid() {
         val prefs = PreferenceConfiguration().apply {
             enableHdr = true; videoFormat = PreferenceConfiguration.FormatOption.AUTO
+            resolutionScaleFactor = 100
             width = 1920; height = 1080; fps = 60f; bitrate = 40_000
         }
         val hdr = HdrSupport(hdr10 = true, main10Hevc = true, main10Av1 = true, report = "")
@@ -252,5 +279,23 @@ class NativeStreamTest {
         assertFalse(combos.onKey(ShellKeys.KEYCODE_CTRL_LEFT, true, StreamKeyCombos.modifierMaskOf(ShellKeys.KEYCODE_CTRL_LEFT)))
         assertFalse(combos.onKey(ShellKeys.KEYCODE_C, true, StreamKeyCombos.modifierMaskOf(ShellKeys.KEYCODE_C)))
         assertEquals(StreamKeyCombos.MODIFIER_CTRL, combos.modifiers)
+    }
+    @Test fun decodedFramesAreIndependentOfDeliveryAndDecodeWaitIsNotCodecWork() {
+        val window = StatsWindow()
+        fun counters(frames: Long) = NativeMoonlightConnection.VideoStats(
+            decodeNanos = frames * 101_000_000L, decodedUnits = frames, receivedUnits = frames, lostFrames = 0,
+            decodeQueueNanos = frames * 100_000_000L, decodeWorkNanos = frames * 1_000_000L, outputFrames = frames)
+        assertNull(window.next(0L, 0, 0, counters(0)))
+        val sample = window.next(1_000_000_000L, 45, 44, counters(60))!!
+        assertEquals(60f, sample.receivedFps)
+        assertEquals(60f, sample.incomingFps)
+        assertEquals(44f, sample.renderingFps)
+        assertEquals(101f, sample.decodeMs)
+        assertEquals(100f, sample.decodeQueueMs)
+        assertEquals(1f, sample.decodeWorkMs)
+        assertEquals(0f, sample.lossPercent)
+        val idle = window.next(2_000_000_000L, 45, 44, counters(60))!!
+        assertNull(idle.decodeWorkMs)
+        assertNull(idle.decodeQueueMs)
     }
 }

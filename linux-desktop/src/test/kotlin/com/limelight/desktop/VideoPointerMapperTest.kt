@@ -38,6 +38,26 @@ class VideoPointerMapperTest {
         assertEquals(listOf(0f, 40f, 1280f, 720f), listOf(fit.left, fit.top, fit.width, fit.height).map { Math.round(it * 100) / 100f })
     }
 
+    @Test fun topAlignmentKeepsPictureAndAbsoluteInputInTheSameGeometry() {
+        val top = VideoPointerMapper.area(1280f, 800f, 1920, 1080, ScaleMode.FIT, alignTop = true)!!
+        assertEquals(VideoPointerMapper.Area(0f, 0f, 1280f, 720f), top)
+        assertEquals(VideoPointerMapper.Point(960, 540), VideoPointerMapper.map(640f, 360f, 1280f, 800f, 1920, 1080, ScaleMode.FIT, true))
+        assertEquals(VideoPointerMapper.Point(960, 1079), VideoPointerMapper.map(640f, 799f, 1280f, 800f, 1920, 1080, ScaleMode.FIT, true))
+        val fill = VideoPointerMapper.area(1920f, 1080f, 800, 1280, ScaleMode.FILL, true)!!
+        assertEquals(0f, fill.top)
+        assertEquals(0f, fill.left, 0.001f)
+        assertEquals(VideoPointerMapper.Point(400, 225), VideoPointerMapper.map(960.5f, 540.5f, 1920f, 1080f, 800, 1280, ScaleMode.FILL, true))
+        assertEquals(VideoPointerMapper.Area(0f, 0f, 1280f, 800f), VideoPointerMapper.area(1280f, 800f, 1920, 1080, ScaleMode.STRETCH, true))
+        assertEquals(40f, VideoPointerMapper.area(1280f, 800f, 1920, 1080, ScaleMode.FIT)!!.top)
+    }
+
+    @Test fun hdrPlacementCarriesTheSameAlignmentFlagForEveryScaleMode() {
+        for (mode in ScaleMode.entries) {
+            assertEquals(mode.ordinal, com.limelight.desktop.nativeapi.NativeHdrPresentation.placementMode(mode.ordinal, false))
+            assertEquals(mode.ordinal or 0x100, com.limelight.desktop.nativeapi.NativeHdrPresentation.placementMode(mode.ordinal, true))
+        }
+    }
+
     @Test fun mouseWheelIsMappedToSignedMoonlightHighResolutionUnits() {
         assertEquals(-120, VideoPointerMapper.wheelRotationToMoonlight(1.0))
         assertEquals(60, VideoPointerMapper.wheelRotationToMoonlight(-0.5))

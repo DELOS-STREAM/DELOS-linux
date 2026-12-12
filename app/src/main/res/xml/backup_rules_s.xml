@@ -12,7 +12,6 @@
     <exclude domain="database" path="."/>
     <!-- The raw diagnostic log and crash files and renderer captures -->
     <exclude domain="file" path="diagnostics"/>
-    <exclude domain="file" path="sgsr-diagnostics"/>
   </cloud-backup>
   <!-- A transferred installation pairs again as well: the key does not leave this device -->
   <device-transfer>
@@ -22,6 +21,5 @@
     <exclude domain="file" path="uniqueid"/>
     <exclude domain="database" path="."/>
     <exclude domain="file" path="diagnostics"/>
-    <exclude domain="file" path="sgsr-diagnostics"/>
   </device-transfer>
 </data-extraction-rules>

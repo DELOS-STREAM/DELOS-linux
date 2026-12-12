@@ -203,7 +203,7 @@ internal object MenuKey {
     const val OVERLAY = "Overlay"
     const val BRIGHTNESS = "Brightness"
     const val BITRATE = "Bitrate"
-    const val UPSCALER = "Upscaler"
+    const val UPSCALER = "DELOS Pearl"
     const val UPSCALING = "Upscaling"
     const val SUPERSAMPLING = "Supersampling"
     const val SUPERSAMPLING_ON = "Supersampling on"
@@ -377,9 +377,6 @@ internal object StreamMenuLayout {
 
     /** The Compact notch's backdrop blur radius, stage pixels (owner, 2026-12-06; was 20). */
     const val STATS_COMPACT_BLUR = 10f
-
-    /** The most readings one Compact page shows besides the four pinned ones (owner, 2026-12-05). */
-    const val STATS_COMPACT_PAGE_SLOTS = 4
 
     /** Full's width at text scale 1 (it grows with the text), and its height rolled up over the menu: 12 px padding, its header line (the 27 px drawn FPS) and 12 px. */
     const val STATS_FULL_WIDTH = 660f
@@ -816,7 +813,8 @@ internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): 
     MenuPage.COMMANDS -> res.getString(R.string.stream_menu_title_commands)
     MenuPage.BRIGHTNESS -> res.getString(R.string.stream_menu_title_brightness)
     MenuPage.BITRATE -> res.getString(R.string.stream_menu_title_bitrate)
-    MenuPage.UPSCALER -> res.getString(if (supersampling) R.string.stream_menu_title_supersampling else R.string.stream_menu_title_upscaler)
+    // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples
+    MenuPage.UPSCALER -> res.getString(R.string.stream_menu_title_upscaler)
     MenuPage.FRAME_GEN -> res.getString(R.string.title_frame_generation)
     MenuPage.MOUSE -> res.getString(R.string.stream_menu_title_mouse)
     MenuPage.RUMBLE -> res.getString(R.string.stream_menu_title_rumble)
@@ -928,7 +926,7 @@ internal class BitrateFailure private constructor(private val message: Int, priv
 }
 
 /**
- * The renderer's status as the help of the upscaler's tile and page says it first: "On: SGSR2-DV (Normal)", "Starting",
+ * The renderer's status as the help of the upscaler's tile and page says it first: "On: Pearl", "Starting",
  * "Unavailable; direct rendering is active".
  */
 internal fun UpscalerStatus.statusText(res: ShellText): String = when (state) {

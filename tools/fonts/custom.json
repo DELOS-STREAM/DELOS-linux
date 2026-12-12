@@ -1718,5 +1718,10 @@
     "codepoint": "F157",
     "regular": "remote/remote-regular.svg",
     "fill": "remote/remote-fill.svg"
+  },
+  "delos-pearl": {
+    "codepoint": "F158",
+    "regular": "pearl/pearl-regular.svg",
+    "fill": "pearl/pearl-fill.svg"
   }
 }

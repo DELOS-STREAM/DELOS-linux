@@ -216,21 +216,19 @@
 
     <string name="title_async_decode">Decodificación asíncrona</string>
     <string name="summary_async_decode">MediaCodec entrega los búferes listos mediante callbacks en lugar de sondeo. Para H.264, HEVC y AV1; se aplica al próximo stream. Desactívalo si tu decodificador es menos estable.</string>
-    <string name="title_sgsr">Escalador</string>
-    <string name="summary_sgsr">Escala el vídeo de menor resolución con SGSR 1. Requiere OpenGL ES 3.1; HDR usa salida P010 de diez bits donde sea compatible. Actívalo en directo desde el menú del stream. PyroWave usa su propio renderizador. Elige una resolución de stream inferior a la de la pantalla.</string>
-    <string name="title_sgsr_quality">Modo del escalador</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filtra el fotograma actual. SGSR2-DV es la versión de Delos de SGSR 2 para vídeo: detecta el movimiento con flujo óptico y reutiliza detalle de fotogramas anteriores. Solo nitidez aplica nitidez al tamaño del stream. HDR y el cambio en directo funcionan en todos los modos.</string>
-    <string name="title_sgsr_sharpness">Nitidez del escalador</string>
-    <string name="summary_sgsr_sharpness">Intensidad de la nitidez, de 0 a 100. Cero la desactiva. Con los modos SGSR es un paso final aparte que no cambia la reconstrucción; con Solo nitidez es todo el efecto. Se puede ajustar en directo.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Escalador</string>
+    <string name="summary_sgsr">Escala el vídeo de menor resolución con DELOS Pearl. Requiere OpenGL ES 3.1; HDR usa la salida P010 de diez bits donde se admite. Actívalo en directo en el menú del stream. Elige una resolución de stream menor que la de la pantalla.</string>
+    <string name="title_sgsr_quality">Modo</string>
+    <string name="summary_sgsr_quality">DELOS Pearl amplía cada fotograma con bordes nítidos y suaviza los bloques de la compresión en lugar de acentuarlos. Solo nitidez aplica nitidez al tamaño del stream. HDR y el cambio en directo funcionan en ambos modos.</string>
+    <string name="title_sgsr_sharpness">Nitidez</string>
+    <string name="summary_sgsr_sharpness">Nitidez adicional a la que ya aplica DELOS Pearl, de 0 a 100; 0 no añade nada. Con Solo nitidez se suma al 50 % propio del modo. Se puede ajustar en directo.</string>
     <string name="title_sgsr_supersampling_level">Calidad del supermuestreo</string>
     <string name="summary_sgsr_supersampling_level">Tamaño interno cuando el stream ya coincide con la pantalla: 2560 x 1440 (1,33x) o 3840 x 2160 (2x), a partir de un stream de 1080p. 2x necesita más tiempo de GPU y memoria y pasa a 1,33x si no cabe. Se puede cambiar en directo desde el menú del stream.</string>
     <string name="sgsr_supersampling_level_1">1,33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Normal)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Calidad)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Normal)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Calidad)</string>
     <string name="sgsr_quality_sharpen">Solo nitidez</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
     <string name="keyboard_service_label">Teclado físico de Delos</string>
     <string name="accessibility_description_text">Solo se usa cuando el sistema intercepta atajos del teclado físico. En algunos sistemas, Android define y usa varios atajos de teclado, y por eso no se pueden enviar al PC host. Delos no vigila lo que escribes ni recopila tus contraseñas, números de tarjeta de crédito ni ninguna otra información privada.</string>

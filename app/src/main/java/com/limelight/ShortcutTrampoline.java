@@ -26,6 +26,7 @@ import com.limelight.shell.data.GameLauncher;
 import com.limelight.utils.CacheHelper;
 import com.limelight.shell.ResultText;
 import com.limelight.shell.ShortcutFailure;
+import com.limelight.shell.ShellWindow;
 import com.limelight.shell.ShortcutSplash;
 import com.limelight.shell.StreamOutcome;
 import com.limelight.shell.StreamResultKind;
@@ -41,7 +42,6 @@ import org.xmlpull.v1.XmlPullParserException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -53,8 +53,6 @@ public class ShortcutTrampoline extends AppCompatActivity {
     // The PC of a shortcut (and of the stream started from it)
     public final static String NAME_EXTRA = "Name";
     public final static String UUID_EXTRA = "UUID";
-
-    private ArrayList<Intent> intentStack = new ArrayList<>();
 
     // The PC is looked up through the service's poll-now call, not through startPolling: the polling and its
     // listener are shared with the Delos UI (which stops them when this activity covers it), so waiting on
@@ -167,13 +165,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                 if (app != null) {
                     if (details.runningGameId == 0 || details.runningGameId == app.getAppId() || Objects.equals(details.runningGameUUID, app.getAppUUID())) {
                         fillMissingAppTitle(details);
-                        intentStack.add(GameLauncher.startIntent(ShortcutTrampoline.this, managerBinder, details, app).getIntent());
-
-                        // Close this activity; the stream's loader goes on from the launch scene
-                        finish();
-
-                        // Now start the activities
-                        startActivities(intentStack.toArray(new Intent[]{}));
+                        startStream(GameLauncher.startIntent(ShortcutTrampoline.this, managerBinder, details, app).getIntent());
                     } else {
                         // Another game is running on the PC. Delos never quits it without an explicit
                         // choice in its own menu ("Quit X and start"), and this activity cannot tell a
@@ -196,6 +188,16 @@ public class ShortcutTrampoline extends AppCompatActivity {
             // Nothing more is needed from the service
             releaseService();
         });
+    }
+
+    /**
+     * Opens the stream as a launch from Home does (ShellWindow.startStreamActivity: the scale-up that only fades it in over the
+     * same launch scene, not the system's slide; DELOS-android #182) and ends this activity; the stream's loader goes on from
+     * the launch scene shown here.
+     */
+    void startStream(Intent stream) {
+        ShellWindow.startStreamActivity(this, stream);
+        finish();
     }
 
     /** A link can identify an app without naming it. Use the paired PC's cached list without another network request. */
@@ -244,9 +246,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
         Intent i = LaunchAuth.sign(this, new Intent(getIntent()));
         i.setClass(ShortcutTrampoline.this, com.limelight.shell.ShellActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-        intentStack.add(i);
-
-        startActivities(intentStack.toArray(new Intent[]{}));
+        startActivity(i);
     }
 
     /**

@@ -162,7 +162,7 @@
             android:summary="@string/summary_sgsr"
             app:iconSpaceReserved="false" />
         <ListPreference
-            android:defaultValue="standard"
+            android:defaultValue="pearl"
             android:key="list_sgsr_quality"
             android:dependency="checkbox_sgsr"
             android:title="@string/title_sgsr_quality"
@@ -171,7 +171,7 @@
             android:entryValues="@array/sgsr_quality_values"
             app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
-            android:defaultValue="50"
+            android:defaultValue="0"
             android:key="seekbar_sgsr_sharpness"
             android:dependency="checkbox_sgsr"
             android:title="@string/title_sgsr_sharpness"

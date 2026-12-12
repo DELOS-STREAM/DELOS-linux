@@ -79,7 +79,7 @@ internal class HdrStreamWindow(
         val bounds = host?.window?.graphicsConfiguration?.bounds
         val display = bounds?.let { intArrayOf(it.x, it.y, it.width, it.height) }
         NativeHdrPresentation.setInterfaceRenderer(interfaceRenderer)
-        if (NativeHdrPresentation.open(streamWidth, streamHeight, fps, scaleMode.ordinal, display) == null) {
+        if (NativeHdrPresentation.open(streamWidth, streamHeight, fps, scaleMode.ordinal, display, stream.prefConfig.alignDisplayTopCenter) == null) {
             NativeHdrPresentation.setInterfaceRenderer(null)
             return false
         }
@@ -148,7 +148,7 @@ internal class HdrStreamWindow(
     fun pictureRect(mode: PreferenceConfiguration.ScaleMode): StreamRect? {
         val drawable = drawableSize() ?: return null
         val picture = pictureSize()
-        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode)
+        val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode, stream.prefConfig.alignDisplayTopCenter)
             ?: return null
         return StreamRect(area.left.roundToInt(), area.top.roundToInt(), (area.left + area.width).roundToInt(), (area.top + area.height).roundToInt())
     }
@@ -224,7 +224,7 @@ internal class HdrStreamWindow(
                 if (estimate != null) {
                     val started = submitted - render
                     renderer.presents.presented(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID], started - wait, started,
-                        estimate.presentAfter(submitted))
+                        estimate.presentAfter(submitted), estimate.completeNanos(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID]))
                 }
             }
             if (count * NativeHdrPresentation.SAMPLE_FIELDS < samples.size) break

@@ -33,7 +33,7 @@ data class DeviceFacts(
     val av1: Boolean,
     val main10: Boolean,
     val pyroWave: Boolean,
-    val sgsr: Boolean,
+    val delosOutput: Boolean,
     val brokenHdr: Boolean,
     /** Whether the app has a window the user can open full screen or not ("Open in full screen"). */
     val windowFullscreen: Boolean,
@@ -149,7 +149,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         av1 = DesktopDecoders.av1,
         main10 = DesktopDecoders.main10,
         pyroWave = DesktopDecoders.pyroWave,
-        sgsr = false,
+        delosOutput = false,
         brokenHdr = false,
         windowFullscreen = DesktopWindow.fullscreenChoice,
         ambientFill = DesktopDecoders.ambientFill,

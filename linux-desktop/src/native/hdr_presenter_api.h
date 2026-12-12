@@ -254,7 +254,7 @@ struct DelosHdrApi {
     /** Owner thread. Pumps SDL's events (for a program with no other pump: the smoke). */
     void (*pumpEvents)(void);
     /**
-     * Starts the presenter's thread on the open window: device, swapchain, renderer. [scaleMode] is ScaleMode's ordinal; [revealMs]
+     * Starts the presenter's thread on the open window: device, swapchain, renderer. [scaleMode] is ScaleMode's ordinal plus bit 8 for top-center alignment; [revealMs]
      * how long a shown window stays clear (the window manager's opening animation; 0 none).
      */
     bool (*start)(int fps, int scaleMode, int revealMs);
@@ -310,7 +310,7 @@ struct DelosHdrApi {
     void (*hold)(void);
 };
 
-#define DELOS_HDR_API_VERSION 8
+#define DELOS_HDR_API_VERSION 9
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

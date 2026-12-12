@@ -297,6 +297,8 @@ class NativeStreamLinuxTest {
             // The capability chain's three routes: GPU frames, hardware decoding through CPU planes, software decoding
             for ((gpuFrames, hardware) in listOf(true to true, false to true, false to false)) {
                 NativeVideoFrames.setAllowed(gpuFrames)
+                // Warm this route before measuring steady-state throughput; keep startup evidence separate.
+                println("WARMUP " + drawPipeline(clip, context, hardware).line)
                 val run = drawPipeline(clip, context, hardware)
                 println(run.line)
                 assertEquals(FRAMES, run.submitted)
@@ -327,6 +329,7 @@ class NativeStreamLinuxTest {
             for (gpuFrames in listOf(true, false)) {
                 NativeVideoFrames.setAllowed(gpuFrames)
                 // For PyroWave the clip's length is the number of frames (NativeMoonlightCore.pipelineSmoke)
+                println("WARMUP " + drawPipeline(ByteArray(FRAMES), context, hardware = true, codec = MoonBridge.VIDEO_FORMAT_PYROWAVE).line)
                 val run = drawPipeline(ByteArray(FRAMES), context, hardware = true, codec = MoonBridge.VIDEO_FORMAT_PYROWAVE)
                 println(run.line)
                 assertEquals(FRAMES, run.submitted)
@@ -343,18 +346,125 @@ class NativeStreamLinuxTest {
         }
     }
 
-    private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val gpuFrames: Long, val waitP95Ms: Float, val line: String)
+    @Test fun hevc1080p60GpuDeliveryDoesNotSilentlyFallBack() {
+        assumeTrue("Opt-in device validation requires GPU delivery", System.getenv("DELOS_TEST_REQUIRE_GPU_FRAMES") == "1")
+        linux()
+        val directory = Files.createTempDirectory("delos-hevc-gpu")
+        val gl = NativeVideoFrames.makeOffscreenGlCurrent()
+        val context = if (gl) DirectContext.makeGL() else null
+        try {
+            assertTrue(context != null, "Required GPU validation needs a working offscreen GL context")
+            val sample = directory.resolve("clip.hevc")
+            val process = ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                "testsrc2=size=1920x1080:rate=60", "-frames:v", "240", "-an", "-pix_fmt", "yuv420p", "-c:v", "libx265",
+                "-preset", "ultrafast", "-threads", "2", "-x265-params", "pools=1:frame-threads=1:bframes=0:log-level=error",
+                "-b:v", "10M", "-f", "hevc", sample.toString()).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertEquals(0, process.waitFor(), output)
+            val clip = Files.readAllBytes(sample)
+            NativeVideoFrames.setAllowed(true)
+            println("WARMUP HEVC " + drawPipeline(clip, context, true, NativeMoonlightConnection.VIDEO_FORMAT_H265, 1920, 1080, 60).line)
+            NativeVideoFrames.setAllowed(true)
+            val run = drawPipeline(clip, context, true, NativeMoonlightConnection.VIDEO_FORMAT_H265, 1920, 1080, 60)
+            println("REQUIRED GPU HEVC " + run.line)
+            assertEquals(240, run.submitted)
+            assertTrue(run.delivered >= 236, "Every decoded frame becomes drawable: ${run.line}")
+            assertTrue(run.gpuFrames >= run.delivered - 4, "Required GPU validation cannot pass through CPU fallback: ${run.line}")
+            assertTrue(run.drawn >= run.delivered * 9 / 10, "At least 90 percent of deliveries are drawn: ${run.line}")
+            assertTrue(run.waitP95Ms < 2 * 1000f / 60, "Two-refresh p95 bound remains unchanged: ${run.line}")
+        } finally {
+            NativeVideoFrames.setAllowed(true)
+            context?.close()
+            if (gl) NativeVideoFrames.releaseOffscreenGl()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test fun saturatedGpuSlotsDoNotCopyTheSameHevcFrameThroughCpuPlanes() {
+        linux()
+        val directory = Files.createTempDirectory("delos-hevc-pressure")
+        val gl = NativeVideoFrames.makeOffscreenGlCurrent()
+        val context = if (gl) DirectContext.makeGL() else null
+        try {
+            assumeTrue("GPU queue regression requires offscreen GL", context != null)
+            val sample = directory.resolve("clip.hevc")
+            val process = ProcessBuilder("ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                "testsrc2=size=1920x1080:rate=60", "-frames:v", "24", "-an", "-pix_fmt", "yuv420p", "-c:v", "libx265",
+                "-preset", "ultrafast", "-threads", "2", "-x265-params", "pools=1:frame-threads=1:bframes=0:log-level=error",
+                "-b:v", "10M", "-f", "hevc", sample.toString()).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertEquals(0, process.waitFor(), output)
+            NativeVideoFrames.setAllowed(true)
+            val clip = Files.readAllBytes(sample)
+            for (pacedAfterStart in listOf(null, false, true)) {
+                NativeVideoFrames.setAllowed(true)
+                val run = drawPipeline(clip, context, hardware = true,
+                    codec = NativeMoonlightConnection.VIDEO_FORMAT_H265, width = 1920, height = 1080, fps = 60,
+                    refuseGpuSlots = true, pacedAfterStart = pacedAfterStart)
+                if (pacedAfterStart == null) assumeTrue("The device must offer hardware frames to the GPU path", run.gpuRefusals > 0)
+                assertEquals(24, run.submitted)
+                if (pacedAfterStart == false) {
+                    assertEquals(0, run.gpuRefusals, "Switching to unpaced must let the converter choose its own slots")
+                    assertTrue(run.delivered >= 20, "The unpaced stream continues through its supported route")
+                } else {
+                    assertEquals(24, run.gpuRefusals, "Paced mode is read dynamically, including a switch after setup")
+                    assertEquals(0, run.cpuSlotRequests, "A full GPU queue must not trigger CPU copies")
+                    assertEquals(0L, run.delivered)
+                }
+            }
+            NativeVideoFrames.setAllowed(false)
+            val unsupported = drawPipeline(clip, context, hardware = true,
+                codec = NativeMoonlightConnection.VIDEO_FORMAT_H265, width = 1920, height = 1080, fps = 60, refuseGpuSlots = true)
+            assertEquals(0, unsupported.gpuRefusals, "A disabled GPU route must bypass slot pressure and use CPU fallback")
+            assertEquals(24, unsupported.cpuSlotRequests)
+            assertTrue(unsupported.delivered >= 20)
+        } finally {
+            NativeVideoFrames.setAllowed(true)
+            context?.close()
+            if (gl) NativeVideoFrames.releaseOffscreenGl()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    private class PipelineRun(val submitted: Int, val delivered: Long, val drawn: Long, val gpuFrames: Long, val waitP95Ms: Float, val line: String,
+                              val gpuRefusals: Int, val cpuSlotRequests: Int)
 
     /** The clip through the video path into a scene drawn as the window paces the stream, on [context]'s GPU when there is one (else Skia's CPU raster). */
     private fun drawPipeline(clip: ByteArray, context: DirectContext?, hardware: Boolean,
-                             codec: Int = NativeMoonlightConnection.VIDEO_FORMAT_H264): PipelineRun {
+                             codec: Int = NativeMoonlightConnection.VIDEO_FORMAT_H264, width: Int = WIDTH, height: Int = HEIGHT, fps: Int = FPS,
+                             refuseGpuSlots: Boolean = false, pacedAfterStart: Boolean? = null): PipelineRun {
         val renderer = FfmpegVideoRenderer("pipeline-smoke")
+        val completions = java.util.concurrent.atomic.AtomicInteger()
+        val measuredCompletions = java.util.concurrent.atomic.AtomicInteger()
+        val decoderChanges = java.util.concurrent.atomic.AtomicInteger()
+        val gpuRefusals = AtomicInteger()
+        val cpuSlotRequests = AtomicInteger()
+        val started = AtomicBoolean(false)
+        val input = object : com.limelight.desktop.nativeapi.NativeStreamRenderer by renderer {
+            override fun startVideo() { started.set(true); renderer.startVideo() }
+            override fun usesPacedSlots(): Boolean = if (!refuseGpuSlots) renderer.usesPacedSlots()
+                else pacedAfterStart?.let { if (started.get()) it else !it } ?: true
+            override fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int {
+                if (refuseGpuSlots && gpu) { gpuRefusals.incrementAndGet(); return -1 }
+                if (!gpu) cpuSlotRequests.incrementAndGet()
+                return renderer.chooseVideoSlot(preferred, gpu)
+            }
+            override fun onDecoderStatus(description: String) {
+                decoderChanges.incrementAndGet()
+                renderer.onDecoderStatus(description)
+            }
+            override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) {
+                completions.incrementAndGet()
+                if (ageNanos >= 0L) measuredCompletions.incrementAndGet()
+                renderer.onVideoFrameReceived(presentationTimeUs, ageNanos)
+            }
+        }
         renderer.gpuContext = { context }
-        val scene = ImageComposeScene(WIDTH, HEIGHT, coroutineContext = Dispatchers.Unconfined) {
+        val scene = ImageComposeScene(width, height, coroutineContext = Dispatchers.Unconfined) {
             StreamFrames(renderer, PreferenceConfiguration.ScaleMode.FIT, { com.limelight.binding.video.AmbientSettings() }, Modifier.fillMaxSize())
         }
         // The scene draws into a GPU render target instead of its raster surface, as the window's Skiko layer does
-        val surface = context?.let { Surface.makeRenderTarget(it, false, ImageInfo.makeN32Premul(WIDTH, HEIGHT)) }
+        val surface = context?.let { Surface.makeRenderTarget(it, false, ImageInfo.makeN32Premul(width, height)) }
         if (surface != null) {
             val field = ImageComposeScene::class.java.getDeclaredField("surface").apply { isAccessible = true }
             (field.get(scene) as Surface).close()
@@ -366,40 +476,51 @@ class NativeStreamLinuxTest {
         cpu.sample()
         val feeder = thread(name = "pipeline smoke") {
             try {
-                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, renderer, codec, clip, WIDTH, HEIGHT, FPS, hardware)
+                submitted = NativeMoonlightCore.pipelineSmoke(SilentListener, input, codec, clip, width, height, fps, hardware)
             } finally {
                 done.set(true)
             }
         }
-        val refresh = 1_000_000_000L / FPS
+        val refresh = 1_000_000_000L / fps
         var drawTotal = 0L
+        var firstDraw = 0L
+        var maxDraw = 0L
         var draws = 0
         while (!done.get()) {
             val before = System.nanoTime()
             scene.render(before).close()
             // A window's frame ends when the GPU has drawn it: count that time too
             if (surface != null) context?.flushAndSubmit(surface, true)
-            drawTotal += System.nanoTime() - before
+            val drawTime = System.nanoTime() - before
+            if (draws == 0) firstDraw = drawTime
+            maxDraw = maxOf(maxDraw, drawTime)
+            drawTotal += drawTime
             draws++
             renderer.awaitFrame(before + refresh)
         }
         feeder.join()
+        assertEquals(submitted, completions.get(), "Every submitted PC decode unit reaches the completion-timing JNI callback")
+        // LiGetMicroseconds can return zero at the start of its epoch; that first enqueue remains explicitly unavailable.
+        assertTrue(measuredCompletions.get() >= submitted - 1, "Later synthetic decode units have measured enqueue ages")
         val cpuPercent = cpu.sample() ?: -1.0
         val video = videoStats()
+        assertEquals(video.decodeNanos, video.decodeQueueNanos + video.decodeWorkNanos)
+        assertTrue(video.outputFrames > 0)
+        assertTrue(decoderChanges.get() in 1..4, "A frame count change alone must not trigger a decoder-status JNI callback")
         val latency = renderer.latency.summarize().stage(LatencyStages.AVAILABLE_TO_DRAW)
         val counters = renderer.renderCounters()
         scene.close()
         // The GPU slots' images belong to [context]: closed now, before the context, not later by Skia's cleaner after it has gone
         renderer.releaseGpuImages()
         val line = String.format(Locale.US,
-            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %%",
-            if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", WIDTH, HEIGHT, FPS,
+            "PIPELINE %s %s %dx%d@%d: submitted=%d delivered=%d (on the GPU %d) drawn=%d decode avg %.2f ms (Moonlight's definition) + hand-off %.2f ms | available->drawn avg %.2f / p95 %.2f / max %.2f ms (n=%d) | frame (scene+GPU) avg %.2f ms | process CPU %.0f %% | first draw %.2f ms | max draw %.2f ms",
+            if (surface != null) "gpu-scene" else "raster-scene", if (hardware) "hardware-decode" else "software-decode", width, height, fps,
             submitted, counters.delivered, counters.gpuDelivered, counters.composeDrawCallbacks,
             if (video.decodedUnits > 0) video.decodeNanos / video.decodedUnits / 1e6 else -1.0,
             if (video.decodedUnits > 0) video.handOffNanos / video.decodedUnits / 1e6 else -1.0,
             latency?.avgMs ?: -1f, latency?.p95Ms ?: -1f, latency?.maxMs ?: -1f, latency?.count ?: 0, drawTotal / draws.coerceAtLeast(1) / 1e6,
-            cpuPercent)
-        return PipelineRun(submitted, counters.delivered, counters.composeDrawCallbacks, counters.gpuDelivered, latency?.p95Ms ?: Float.MAX_VALUE, line)
+            cpuPercent, firstDraw / 1e6, maxDraw / 1e6)
+        return PipelineRun(submitted, counters.delivered, counters.composeDrawCallbacks, counters.gpuDelivered, latency?.p95Ms ?: Float.MAX_VALUE, line, gpuRefusals.get(), cpuSlotRequests.get())
     }
 
     /** The decoder's own numbers (they live in the native bridge, read through any connection object). */

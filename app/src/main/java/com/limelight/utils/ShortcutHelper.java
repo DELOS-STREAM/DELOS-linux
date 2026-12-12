@@ -1,6 +1,6 @@
 package com.limelight.utils;
 
-import android.app.Activity;
+import android.content.Context;
 
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
@@ -15,12 +15,11 @@ public class ShortcutHelper {
     public static final String KEY_APP_NAME = "app_name";
     public static final String KEY_APP_ID = "app_id";
 
-    public ShortcutHelper(Activity context) {
+    public ShortcutHelper(Context context) {
         this.tvChannelHelper = new TvChannelHelper(context);
     }
 
     public void reportGameLaunched(ComputerDetails computer, NvApp app) {
-        tvChannelHelper.createTvChannel(computer);
-        tvChannelHelper.addGameToChannel(computer, app);
+        tvChannelHelper.reportGameLaunched(computer, app);
     }
 }

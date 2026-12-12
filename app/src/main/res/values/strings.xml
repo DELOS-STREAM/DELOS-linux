@@ -248,21 +248,19 @@
 
     <string name="title_async_decode">Asynchronous decoding</string>
     <string name="summary_async_decode">MediaCodec delivers ready buffers through callbacks instead of polling. For H.264, HEVC and AV1; applies to the next stream. Turn it off if your decoder is less stable.</string>
-    <string name="title_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Upscale lower-resolution video with SGSR 1. Requires OpenGL ES 3.1; HDR uses ten-bit P010 output where supported. Toggle it live in the stream menu. PyroWave uses its own renderer. Choose a stream resolution below the display resolution.</string>
-    <string name="title_sgsr_quality">Upscaler mode</string>
-    <string name="summary_sgsr_quality">SGSR 1 (Qualcomm) filters the current frame. SGSR2-DV is the Delos version of SGSR 2 for video: it finds motion with optical flow and reuses detail from earlier frames. Sharpen only sharpens at stream size. HDR and live switching work in all modes.</string>
-    <string name="title_sgsr_sharpness">Upscaler sharpness</string>
-    <string name="summary_sgsr_sharpness">Strength of the sharpening, from 0 to 100. Zero disables sharpening. With the SGSR modes it is a separate final pass that does not change the reconstruction; with Sharpen only it is the whole effect. It can be adjusted live.</string>
+    <string name="title_sgsr">DELOS Pearl</string>
+    <string name="subtitle_sgsr">Upscaler</string>
+    <string name="summary_sgsr">Upscale lower-resolution video with DELOS Pearl. Requires OpenGL ES 3.1; HDR uses ten-bit P010 output where supported. Toggle it live in the stream menu. Choose a stream resolution below the display resolution.</string>
+    <string name="title_sgsr_quality">Mode</string>
+    <string name="summary_sgsr_quality">DELOS Pearl enlarges each frame with crisp edges and smooths out compression blocks instead of sharpening them. Sharpen only sharpens at stream size. HDR and live switching work in both modes.</string>
+    <string name="title_sgsr_sharpness">Sharpness</string>
+    <string name="summary_sgsr_sharpness">Extra sharpening on top of what DELOS Pearl already sharpens, from 0 to 100; 0 adds none. With Sharpen only it adds to the mode\'s own 50 %. It can be adjusted live.</string>
     <string name="title_sgsr_supersampling_level">Supersampling quality</string>
     <string name="summary_sgsr_supersampling_level">Internal size when the stream already matches the display: 2560 x 1440 (1.33x) or 3840 x 2160 (2x), from a 1080p stream. 2x needs more GPU time and memory and falls back to 1.33x if it does not fit. It can be changed live in the stream menu.</string>
     <string name="sgsr_supersampling_level_1">1.33× (1440p)</string>
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
-    <string name="sgsr_quality_standard">SGSR 1 (Normal)</string>
-    <string name="sgsr_quality_high">SGSR 1 (Quality)</string>
-    <string name="sgsr_quality_temporal">SGSR2-DV (Normal)</string>
-    <string name="sgsr_quality_temporal_quality">SGSR2-DV (Quality)</string>
     <string name="sgsr_quality_sharpen">Sharpen only</string>
+    <string name="sgsr_quality_pearl">Pearl</string>
 
 
     <string name="keyboard_service_label">Delos Physical keyboard</string>

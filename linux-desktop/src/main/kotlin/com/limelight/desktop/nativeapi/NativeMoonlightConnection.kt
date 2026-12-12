@@ -27,6 +27,8 @@ interface NativeConnectionListener {
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
+    /** PC decode unit completed [ageNanos] ago on the core clock; negative means unavailable. */
+    fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) = Unit
     fun usesPacedSlots(): Boolean = false
     fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
 
@@ -106,7 +108,7 @@ class NativeMoonlightConnection(
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),
                     session.remoteInputKey, session.remoteInputIv,
-                    listener, renderer, preferHardwareDecoder, shutdownRequested,
+                    listener, renderer, preferHardwareDecoder, settings.fullRange, shutdownRequested,
                 )
                 state.set(if (result == 0) State.RUNNING else State.STOPPED)
                 log("LiStartConnection returned $result for appId=${session.app.id}")
@@ -171,13 +173,14 @@ class NativeMoonlightConnection(
         val decodeNanos: Long, val decodedUnits: Long, val receivedUnits: Long, val lostFrames: Long, val handOffNanos: Long = 0,
         val receivedBytes: Long = 0, val arrivalGaps: Long = 0, val arrivalGapMicros: Long = 0, val arrivalGapSquares: Long = 0,
         val hostLatencyFrames: Long = 0, val hostLatencyTenthsMs: Long = 0,
+        val decodeQueueNanos: Long = -1, val decodeWorkNanos: Long = -1, val outputFrames: Long = -1,
     ) {
         companion object {
             /** The numbers in nativeVideoStats' order. */
             fun of(values: LongArray?): VideoStats {
                 if (values == null) return VideoStats(0, 0, 0, 0)
                 return VideoStats(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8],
-                    values[9], values[10])
+                    values[9], values[10], values.getOrElse(11) { -1 }, values.getOrElse(12) { -1 }, values.getOrElse(13) { -1 })
             }
         }
     }
@@ -234,7 +237,7 @@ class NativeMoonlightConnection(
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
         preferredHardwareApi: String, selectedRenderer: String, selectedRendererImplementation: String,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
-        preferHardwareDecoder: Boolean, shutdownRequested: java.util.concurrent.atomic.AtomicBoolean,
+        preferHardwareDecoder: Boolean, fullRange: Boolean, shutdownRequested: java.util.concurrent.atomic.AtomicBoolean,
     ): Int
     private external fun nativeInterrupt()
     private external fun nativeStop()

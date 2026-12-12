@@ -6,7 +6,7 @@ import org.junit.Test
 
 class StreamSettingsSnapshotTest {
     private val defaults = mapOf("video_format" to "auto", "list_resolution" to "1280x720", "list_fps" to "60", "checkbox_enable_hdr" to false,
-        "frame_pacing" to "balanced", "checkbox_sgsr" to false, "list_sgsr_quality" to "standard", "seekbar_sgsr_sharpness" to 20,
+        "frame_pacing" to "balanced", "checkbox_sgsr" to false, "list_sgsr_quality" to "pearl", "seekbar_sgsr_sharpness" to 20,
         "list_sgsr_supersampling_level" to "1", "list_pyrowave_chroma" to "420", "list_vrr" to "auto")
 
     private fun read(values: Map<String, Any?>) = StreamSettingsSnapshot.read(values, defaults).toMap()
@@ -27,8 +27,8 @@ class StreamSettingsSnapshotTest {
 
     @Test fun theUpscalerIsDescribedByItsModeOnlyWhenOn() {
         assertEquals("off", read(emptyMap())["Upscaler"])
-        assertEquals("on, mode temporal, sharpness 20, supersampling 1",
-            read(mapOf("checkbox_sgsr" to true, "list_sgsr_quality" to "temporal"))["Upscaler"])
+        assertEquals("on, mode sharpen, sharpness 20, supersampling 1",
+            read(mapOf("checkbox_sgsr" to true, "list_sgsr_quality" to "sharpen"))["Upscaler"])
     }
 
     @Test fun onlyTheListedKeysCanAppearInAReport() {

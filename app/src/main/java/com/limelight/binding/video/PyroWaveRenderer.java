@@ -55,7 +55,7 @@ public final class PyroWaveRenderer {
     /**
      * The renderer for a stream on [surface], or null when it cannot be created. A 10-bit stream shows in
      * HDR10 whenever the host is in HDR mode (setHdrMode), in SDR otherwise. The upscaler's sizing limits are
-     * SgsrDimensions', so the native planner and the MediaCodec path cannot drift apart.
+     * DelosOutputDimensions', so the native planner and the MediaCodec path cannot drift apart.
      */
     public static PyroWaveRenderer create(Surface surface, int width, int height, int frameRate,
                                           int outputWidth, int outputHeight, boolean chroma444,
@@ -63,8 +63,8 @@ public final class PyroWaveRenderer {
                                           int supersamplingLevel, float sharpness) {
         long handle = nativeCreate(surface, width, height, frameRate, outputWidth, outputHeight, chroma444,
                 fullRange, matrix, tenBit, upscalingMode, supersamplingLevel, sharpness,
-                SgsrDimensions.MAX_INTERNAL_WIDTH, SgsrDimensions.MAX_INTERNAL_HEIGHT,
-                SgsrDimensions.MAX_INTERNAL_PIXELS, SgsrDimensions.NATIVE_TOLERANCE);
+                DelosOutputDimensions.MAX_INTERNAL_WIDTH, DelosOutputDimensions.MAX_INTERNAL_HEIGHT,
+                DelosOutputDimensions.MAX_INTERNAL_PIXELS, DelosOutputDimensions.NATIVE_TOLERANCE);
         return handle != 0 ? new PyroWaveRenderer(handle) : null;
     }
 
