@@ -400,6 +400,7 @@ com/limelight/shell/ui/Backdrop.kt
 com/limelight/shell/ui/Bars.kt
 com/limelight/shell/ui/ButtonCapture.kt
 com/limelight/shell/ui/CardCaret.kt
+com/limelight/shell/ui/CheckOption.kt
 com/limelight/shell/ui/CompactRows.kt
 com/limelight/shell/ui/ContextMenuLayer.kt
 com/limelight/shell/ui/ContextMenuPlacement.kt

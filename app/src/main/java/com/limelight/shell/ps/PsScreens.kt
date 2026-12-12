@@ -2,7 +2,15 @@ package com.limelight.shell.ps
 
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.shellKeyEvent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.limelight.shell.ui.CheckOption
+import com.limelight.shell.ui.EaseOut
 import androidx.compose.animation.core.tween
 import com.limelight.shell.ui.Motion
 import androidx.compose.foundation.background
@@ -278,18 +286,49 @@ private fun FindStep(screen: Screen.PairPs) {
     }
 }
 
+/**
+ * Pairing's "Also play over the internet" (owner, 2026-12-12, prototype A in build/pair-internet-proto): one Sony sign-in pairs the
+ * console and turns internet play on. The choice binds the sign-in to a client duid ([rememberPsSignIn]'s internet), so it is made on
+ * this step, before Sony's page opens; the code of a plain sign-in cannot give the tokens afterwards.
+ */
+internal object PsPairInternet {
+    /** Offered on a platform with internet play, for a PS5 (a PS4 keeps the LAN path), while internet play is off. */
+    fun offered(platform: Boolean, ps5: Boolean, internetOn: Boolean): Boolean = platform && ps5 && !internetOn
+
+    /** Whether the sign-in keeps the PSN tokens: internet play is on (the account may change), or the offered box is ticked. */
+    fun keepsTokens(internetOn: Boolean, offered: Boolean, ticked: Boolean): Boolean = internetOn || (offered && ticked)
+
+    /** The saved account offered first; none while the box is ticked: only a new sign-in gives the tokens. */
+    fun saved(account: String?, offered: Boolean, ticked: Boolean): String? = account.takeUnless { offered && ticked }
+}
+
 @Composable
 private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val shell = LocalShell.current
     val context = LocalContext.current
+    val res = textResources()
     val store = remember { PsConsoleStore.get(context) }
     // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
     val internetPlay = PsRoutes.internet
     val internet = internetPlay?.let { remember { it.on(context) }.collectAsStateWithLifecycle().value } ?: false
+    val offered = PsPairInternet.offered(internetPlay != null, step.host.ps5, internet)
+    var ticked by rememberSaveable { mutableStateOf(false) }
     val back = screen.back ?: Screen.Start
-    SignInPrompt(step = 2, internet = internet, saved = store.accountId,
-        onKeep = { saved -> shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = back)) }) { outcome ->
+    SignInPrompt(step = 2, internet = PsPairInternet.keepsTokens(internet, offered, ticked), saved = PsPairInternet.saved(store.accountId, offered, ticked),
+        onKeep = { saved -> shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = back)) },
+        option = if (!offered) null else ({
+            CheckOption(
+                ticked, { ticked = !ticked }, stringResource(R.string.ps_pair_internet), stringResource(if (ticked) R.string.ps_pair_internet_on else R.string.ps_pair_internet_off),
+                // 64 px under the buttons (the column's 44 and 20 more): the option is not one of them
+                Modifier.staggerEntrance().padding(top = 20.px), tag = stringResource(R.string.ps_pair_internet_tag),
+            )
+        })) { outcome ->
         store.accountId = outcome.id
+        // The box asked for internet play: say whether PSN gave a sign-in that can be kept (pairing goes on either way)
+        if (offered && ticked) {
+            if (outcome.internetKept) shell.showToast(res.getString(R.string.ps_internet_play_on), Symbols.PUBLIC, kind = com.limelight.utils.ToastKind.SUCCESS)
+            else shell.showToast(res.getString(R.string.ps_internet_play_not_kept), Symbols.ERROR, kind = com.limelight.utils.ToastKind.ERROR)
+        }
         shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, outcome.id), back = back))
     }
 }
@@ -314,11 +353,15 @@ private fun InternetSignInStep(screen: Screen.PairPs) {
 /**
  * The sign-in screen of every PSN sign-in: the title, the note (or the failure) and the button that opens Sony's page in its own
  * full-screen activity, back there returns here (a desktop: the browser, the redirect address taken from the clipboard; psSignInNote
- * says so). [step]: pairing's progress line; [saved]: the account kept from an earlier sign-in, offered first; [internet]: the sign-in
- * keeps the PSN tokens for internet play.
+ * says so). [step]: pairing's progress line; [saved]: the account kept from an earlier sign-in, offered first (it gives way, and comes
+ * back, when it stops or starts being offered); [internet]: the sign-in keeps the PSN tokens for internet play; [option]: under the
+ * buttons (pairing's "Also play over the internet").
  */
 @Composable
-private fun SignInPrompt(step: Int?, internet: Boolean, saved: String?, onKeep: (String) -> Unit, onAccount: (PsSignInOutcome.Account) -> Unit) {
+private fun SignInPrompt(
+    step: Int?, internet: Boolean, saved: String?, onKeep: (String) -> Unit, option: (@Composable () -> Unit)? = null,
+    onAccount: (PsSignInOutcome.Account) -> Unit,
+) {
     val res = textResources()
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -330,15 +373,26 @@ private fun SignInPrompt(step: Int?, internet: Boolean, saved: String?, onKeep: 
             null -> Unit
         }
     }
+    // The account the "Continue" pill shows while it gives way; the pills stand 36 px apart (owner, 2026-12-12: more room)
+    var shownSaved by remember { mutableStateOf(saved) }
+    if (saved != null) shownSaved = saved
     CenterColumn(gap = 44f) {
         if (step != null) Steps(step)
         Heading(stringResource(R.string.ps_sign_in_title), error ?: stringResource(psSignInNote))
-        Row(horizontalArrangement = Arrangement.spacedBy(24.px)) {
-            if (saved != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, { onKeep(saved) },
-                Modifier.focusRequester(first), primary = true)
+        Row {
+            AnimatedVisibility(
+                saved != null,
+                enter = fadeIn(tween(Motion.FADE, easing = Motion.Ease)) + expandHorizontally(tween(Motion.FADE, easing = EaseOut), clip = false),
+                exit = fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) + shrinkHorizontally(tween(Motion.EXIT, easing = EaseOut), clip = false),
+            ) {
+                val account = shownSaved
+                if (account != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, { onKeep(account) },
+                    Modifier.padding(end = 36.px).then(if (saved != null) Modifier.focusRequester(first) else Modifier), primary = true)
+            }
             PillButton(stringResource(R.string.ps_sign_in_button), Symbols.PLAYSTATION_MARK, { error = null; signIn() },
                 if (saved == null) Modifier.focusRequester(first) else Modifier, primary = saved == null)
         }
+        option?.invoke()
     }
 }
 

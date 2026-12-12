@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">Iniciar sesión en PlayStation Network</string>
     <string name="ps_sign_in_failed">Error al iniciar sesión: %1$s</string>
     <string name="ps_sign_in_keep">Continuar con esta cuenta</string>
+    <string name="ps_pair_internet">Jugar también por internet</string>
+    <string name="ps_pair_internet_tag">Opcional</string>
+    <string name="ps_pair_internet_off">Solo en casa. Puedes activarlo o desactivarlo más tarde en Ajustes de PlayStation.</string>
+    <string name="ps_pair_internet_on">Puedes jugar con esta PS5 fuera de casa. La sesión se guarda cifrada en este dispositivo.</string>
     <string name="ps_pin_title">Introduce el PIN de tu PS5</string>
     <string name="ps_pin_note">En la PS5: Ajustes › Sistema › Remote Play › Vincular dispositivo. Introduce los 8 dígitos que aparecen en la TV.</string>
     <string name="ps_pin_eyebrow">%1$s · cuenta vinculada</string>

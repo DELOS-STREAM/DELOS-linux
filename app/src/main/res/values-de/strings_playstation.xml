@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">Bei PlayStation Network anmelden</string>
     <string name="ps_sign_in_failed">Anmeldung fehlgeschlagen: %1$s</string>
     <string name="ps_sign_in_keep">Mit diesem Konto fortfahren</string>
+    <string name="ps_pair_internet">Auch über das Internet spielen</string>
+    <string name="ps_pair_internet_tag">Optional</string>
+    <string name="ps_pair_internet_off">Nur zu Hause. Du kannst es später in den PlayStation-Einstellungen ein- oder ausschalten.</string>
+    <string name="ps_pair_internet_on">Du kannst diese PS5 auch unterwegs spielen. Die Anmeldung bleibt verschlüsselt auf diesem Gerät.</string>
     <string name="ps_pin_title">Gib die PIN deiner PS5 ein</string>
     <string name="ps_pin_note">Auf der PS5: Einstellungen › System › Remote Play › Gerät koppeln. Gib die 8 Ziffern vom Fernseher ein.</string>
     <string name="ps_pin_eyebrow">%1$s · Konto verknüpft</string>

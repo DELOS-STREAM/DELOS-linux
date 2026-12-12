@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">Přihlásit se k PlayStation Network</string>
     <string name="ps_sign_in_failed">Přihlášení selhalo: %1$s</string>
     <string name="ps_sign_in_keep">Pokračovat s tímto účtem</string>
+    <string name="ps_pair_internet">Hrát i přes internet</string>
+    <string name="ps_pair_internet_tag">Volitelné</string>
+    <string name="ps_pair_internet_off">Jen doma. Zapnout nebo vypnout to můžeš později v Nastavení PlayStation.</string>
+    <string name="ps_pair_internet_on">Na této PS5 můžeš hrát i mimo domov. Přihlášení zůstane v tomto zařízení, šifrovaně.</string>
     <string name="ps_pin_title">Zadej PIN ze své PS5</string>
     <string name="ps_pin_note">Na PS5: Nastavení › Systém › Remote Play › Spárovat zařízení. Zadej 8 číslic z televize.</string>
     <string name="ps_pin_eyebrow">%1$s · účet propojen</string>

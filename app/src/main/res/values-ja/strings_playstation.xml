@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">PlayStation Network にサインイン</string>
     <string name="ps_sign_in_failed">サインインに失敗しました：%1$s</string>
     <string name="ps_sign_in_keep">このアカウントで続ける</string>
+    <string name="ps_pair_internet">インターネット経由でもプレイ</string>
+    <string name="ps_pair_internet_tag">任意</string>
+    <string name="ps_pair_internet_off">自宅でのみ。あとで PlayStation の設定でオン・オフできます。</string>
+    <string name="ps_pair_internet_on">外出先からもこの PS5 をプレイできます。サインインはこのデバイスに暗号化して保存されます。</string>
     <string name="ps_pin_title">PS5 の PIN を入力</string>
     <string name="ps_pin_note">PS5 で：設定 › システム › リモートプレイ › 機器を登録する。テレビに表示された 8 桁を入力してください。</string>
     <string name="ps_pin_eyebrow">%1$s · アカウント連携済み</string>

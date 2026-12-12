@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">Se connecter au PlayStation Network</string>
     <string name="ps_sign_in_failed">Échec de la connexion : %1$s</string>
     <string name="ps_sign_in_keep">Continuer avec ce compte</string>
+    <string name="ps_pair_internet">Jouer aussi par internet</string>
+    <string name="ps_pair_internet_tag">Facultatif</string>
+    <string name="ps_pair_internet_off">Seulement à la maison. Tu peux l\'activer ou le désactiver plus tard dans Paramètres PlayStation.</string>
+    <string name="ps_pair_internet_on">Tu peux jouer à cette PS5 hors de chez toi. La connexion reste chiffrée sur cet appareil.</string>
     <string name="ps_pin_title">Saisis le PIN de ta PS5</string>
     <string name="ps_pin_note">Sur la PS5 : Paramètres › Système › Remote Play › Associer un appareil. Saisis les 8 chiffres affichés sur la TV.</string>
     <string name="ps_pin_eyebrow">%1$s · compte lié</string>

@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">登录 PlayStation Network</string>
     <string name="ps_sign_in_failed">登录失败：%1$s</string>
     <string name="ps_sign_in_keep">使用此账号继续</string>
+    <string name="ps_pair_internet">也通过互联网游玩</string>
+    <string name="ps_pair_internet_tag">可选</string>
+    <string name="ps_pair_internet_off">仅在家中。之后可在 PlayStation 设置中打开或关闭。</string>
+    <string name="ps_pair_internet_on">你可以在外面游玩这台 PS5。登录信息会加密保存在此设备上。</string>
     <string name="ps_pin_title">输入 PS5 上的 PIN</string>
     <string name="ps_pin_note">在 PS5 上：设置 › 系统 › 遥控游玩 › 配对设备。输入电视上显示的 8 位数字。</string>
     <string name="ps_pin_eyebrow">%1$s · 账号已关联</string>

@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">PlayStation Network에 로그인</string>
     <string name="ps_sign_in_failed">로그인 실패: %1$s</string>
     <string name="ps_sign_in_keep">이 계정으로 계속</string>
+    <string name="ps_pair_internet">인터넷으로도 플레이</string>
+    <string name="ps_pair_internet_tag">선택 사항</string>
+    <string name="ps_pair_internet_off">집에서만 플레이해요. 나중에 PlayStation 설정에서 켜거나 끌 수 있어요.</string>
+    <string name="ps_pair_internet_on">밖에서도 이 PS5를 플레이할 수 있어요. 로그인은 이 기기에 암호화되어 저장돼요.</string>
     <string name="ps_pin_title">PS5의 PIN을 입력하세요</string>
     <string name="ps_pin_note">PS5에서: 설정 › 시스템 › 리모트 플레이 › 기기 등록. TV에 표시된 8자리 숫자를 입력하세요.</string>
     <string name="ps_pin_eyebrow">%1$s · 계정 연결됨</string>

@@ -33,7 +33,8 @@ carry no controller index; multiple-controller support is outside this specifica
    in 700 ms (instantly with reduced motion). The profile chip sits in the bottom-left corner in both modes; the Delos logo
    stays top-left.
 7. Pairing flow `Screen.PairPs`: Find (search, circles), Sign in (`PsSignInActivity`, Sony's page full screen, faded in and out with
-   `Theme.Delos.PsSignIn`), PIN (8-digit
+   `Theme.Delos.PsSignIn`; for a PS5 while internet play is off, an **Also play over the internet** box under the buttons,
+   off by default, makes the same sign-in internet play's, `PsPairInternet`, item 11), PIN (8-digit
    pad for the controller), Done (Play now or back to Start).
 8. Streams run in `DelosStreamActivity` behind the `StreamConnection` interface: `NvConnection` for PCs, `PsConnection` for
    consoles (intent extra `PsConnection.EXTRA_CONSOLE`). `PsConnection` wakes the console, retries ctrl while it wakes, and
@@ -101,7 +102,10 @@ carry no controller index; multiple-controller support is outside this specifica
     after a confirmation) signs this device out: the tokens, the account, every console's PSN duid and a session id not yet
     left are deleted (there is no known revoke call; the PSN account page can sign out every device). The start screen's
     internet play line follows the switch, not the kept sign-in. Pairing signs in as before while it is off (no duid, only
-    the account id); while it is on, the pairing sign-in keeps new tokens, and a PSN answer without a refresh token still
+    the account id), unless its **Also play over the internet** option is ticked (PS5 only, owner 2026-12-12): then that one
+    sign-in is internet play's (with a duid, new tokens kept, internet play switched on), and the switch's toast says whether
+    PSN gave a sign-in that can be kept (pairing goes on either way); a ticked option hides "Continue with this account", as
+    only a new sign-in gives the tokens. While it is on, the pairing sign-in keeps new tokens, and a PSN answer without a refresh token still
     pairs (only the tokens are not kept). A sign-in with another account forgets the console matches; removing a console
     forgets its match, removing the last PlayStation signs out (also while internet play is off). A refused refresh signs
     out. Uninstalling removes the sealed record with the app's data (DELOS for Linux's uninstaller keeps its settings and
@@ -297,6 +301,7 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `PsParserBehaviorTest` | Discovery replies, wake text, proto parsing, OAuth redirects and registration keys, including non-hex keys refused |
 | `PsRegistrationErrorsLoopbackTest` | Registration error answers from a scripted console |
 | `PsStreamReliabilityLoopbackTest` | A silent console, resend until acked, a bad MAC dropped, the heartbeat timer and disconnect |
+| `PsPairInternetTest` | Pairing's Also play over the internet box: offered only for a PS5 while internet play is off, the ticked box makes the sign-in keep the tokens, the saved account gives way while it is ticked |
 | `PsConsoleStoreTest` | Console identity, rename/address updates, persistence, account id and debug-bench import |
 | `PsRouteTest` | The LAN route, the route plan (found here; at home the stored address before internet play; away internet play alone; a LAN reconnect never asks for the internet), the subnet test, the session id wait (LOGIN shortening the first wait over the internet) and the client-made session id |
 | `remote/PsInternetRegistrationTest` | Internet registration test vectors (PS5, PS4) and the request's host and keys |

@@ -28,6 +28,10 @@
     <string name="ps_sign_in_button">Увійти в PlayStation Network</string>
     <string name="ps_sign_in_failed">Не вдалося увійти: %1$s</string>
     <string name="ps_sign_in_keep">Продовжити з цим обліковим записом</string>
+    <string name="ps_pair_internet">Грати також через інтернет</string>
+    <string name="ps_pair_internet_tag">Необов’язково</string>
+    <string name="ps_pair_internet_off">Лише вдома. Увімкнути чи вимкнути це можна пізніше в Налаштуваннях PlayStation.</string>
+    <string name="ps_pair_internet_on">На цій PS5 можна грати й поза домом. Вхід зберігається на цьому пристрої в зашифрованому вигляді.</string>
     <string name="ps_pin_title">Введи PIN зі своєї PS5</string>
     <string name="ps_pin_note">На PS5: Налаштування › Система › Remote Play › Сполучити пристрій. Введи 8 цифр із телевізора.</string>
     <string name="ps_pin_eyebrow">%1$s · обліковий запис пов’язано</string>
