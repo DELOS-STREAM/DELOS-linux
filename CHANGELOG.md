@@ -11,6 +11,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **Screen brightness in the Linux stream menu:** On a computer with a built-in screen, such as the Steam Deck, the stream menu's brightness slider sets the screen's brightness while you play, as on Android; the screen goes back to its own brightness when the stream ends.
+- **Zoom and touch sensitivity on Linux touch screens:** The stream menu's Zoom lets you pinch to zoom and drag the picture of an SDR stream, and Touch sensitivity makes finger movements on the right half of the screen faster or slower, as on Android.
+- **Diagnostic log saved to Downloads on Linux:** Share diagnostic log now always saves the log to your Downloads folder; the message shows where it is and opens the folder for you.
 - **PyroWave reading in the Linux statistics:** In a PyroWave stream the statistics now show the PyroWave decoding time, as on Android.
 - **PlayStation internet play on Linux (not verified on a console yet):** Turn on Play over the internet in the PlayStation settings to play your PS5 from anywhere through PSN, as on Android. Sign in on Sony's page in your browser and copy the address it ends on; Delos takes it from the clipboard.
 - **PlayStation streams wait in the background on Linux:** Minimise Delos, or stay in Steam's menu for more than 10 seconds in Game Mode, and your PS5 session is kept for five minutes; come back and the game is there again at once. After a network change Delos simply starts a new session.
