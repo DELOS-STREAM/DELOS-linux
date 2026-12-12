@@ -142,9 +142,18 @@ jobs:
     steps:
       - name: Build dependencies
         run: |
+          # The image leaves out documentation, where Arch's licence links point (xz's COPYING): the Flatpak carries
+          # every bundled package's licence texts, so they are installed in full
+          sed -i '/^NoExtract/d' /etc/pacman.conf
           pacman -Syu --noconfirm --needed git cmake ninja pkgconf sdl2-compat ffmpeg opus libpulse openssl libva mesa \
             libglvnd libdrm libx11 libplacebo vulkan-icd-loader vulkan-headers wayland python xorg-server-xvfb \
             flatpak gamescope unzip
+          mapfile -t owners < <(find /usr/share/licenses -xtype l | while read -r link; do
+            directory=${link#/usr/share/licenses/}
+            pacman -Qqo "$link" 2>/dev/null || pacman -Qq "${directory%%/*}" 2>/dev/null || true
+          done | sort -u)
+          if [ "${#owners[@]}" -gt 0 ]; then pacman -S --noconfirm "${owners[@]}"; fi
+          ! find /usr/share/licenses -xtype l | grep .
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

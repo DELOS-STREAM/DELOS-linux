@@ -129,7 +129,7 @@ ffmpeg_options=(
 # configure drops a requested library it cannot find without failing: DELOS needs each of these
 for feature in CONFIG_VAAPI HAVE_VAAPI_DRM CONFIG_LIBDRM CONFIG_OPENSSL CONFIG_LIBDAV1D_DECODER CONFIG_H264_VAAPI_HWACCEL \
     CONFIG_HEVC_VAAPI_HWACCEL CONFIG_AV1_VAAPI_HWACCEL CONFIG_HTTPS_PROTOCOL CONFIG_HLS_DEMUXER; do
-    cat "$work/ffmpeg-$(field "$(entry ffmpeg)" 1)"/config{,_components}.h | grep -Eq "^#define $feature 1$" ||
+    grep -Eqx "#define $feature 1" "$work/ffmpeg-$(field "$(entry ffmpeg)" 1)"/config{,_components}.h ||
         { printf 'FFmpeg was configured without %s\n' "$feature" >&2; exit 1; }
 done
 (cd "$work/ffmpeg-$(field "$(entry ffmpeg)" 1)" && make -j"$jobs" >/dev/null && make install >/dev/null)
@@ -179,7 +179,7 @@ while (( changed )); do
             path=$(ldd "$library" | awk -v name="$dependency" '$1 == name && $3 ~ /^\// { print $3 }')
             [[ -n $path ]] || { printf '%s needs %s, which this SDK does not have\n' "${library##*/}" "$dependency" >&2; exit 1; }
             add_library "$path" >/dev/null
-            extra_packages+=("$(dpkg -S "$(readlink -f -- "$path")" 2>/dev/null | cut -d: -f1 | head -n1)")
+            extra_packages+=("$(dpkg -S "$(readlink -f -- "$path")" 2>/dev/null | awk -F: 'NR == 1 { print $1 }' || true)")
             changed=1
         done < <(needed "$library")
     done
