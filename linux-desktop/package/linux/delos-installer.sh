@@ -27,7 +27,7 @@ Usage: delos-installer.sh [options]
   --no-steam       do not add DELOS to Steam
   --release TAG    install this release (default: the installer's own release, else the newest)
   --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
-  --uninstall      remove DELOS (every installed package) and its Steam entry; settings stay
+  --uninstall      remove DELOS (every installed package), its Steam entry and its PSN sign-in; settings stay
   --yes            no questions: the standard package, no Steam entry unless --steam, no start at the end
   --launch         start DELOS when done          --no-launch   do not start DELOS
   --ui UI          kdialog, zenity or terminal (default: the desktop's dialogs, else the terminal)
@@ -587,6 +587,23 @@ PY
 }
 steam_helper() { python3 -c "$(steam_helper_source)" "$@"; }
 
+# The PSN sign-in of internet play in every data directory DELOS may use: $XDG_DATA_HOME/delos (the standard and Arch
+# packages, LinuxDataDirs) and the Flatpak's own. Its sealed record (shared_prefs/ps_psn.json) and the key that opens it
+# (psn_tokens.key, PsnFileSeal).
+psn_sign_in_files() {
+    local dir
+    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/delos" "$HOME/.var/app/$FLATPAK_ID/data/delos"; do
+        printf '%s\n' "$dir/psn_tokens.key" "$dir/shared_prefs/ps_psn.json"
+    done
+}
+
+# Removing DELOS signs it out of PSN, as uninstalling does on Android and Apple, while settings and paired consoles stay
+# (lead, 2026-12-13): the sign-in must not outlive the app that was trusted with it.
+remove_psn_sign_in() {
+    local file
+    while IFS= read -r file; do rm -f -- "$file"; done < <(psn_sign_in_files)
+}
+
 # --- Flows -------------------------------------------------------------------------------------------------------------
 uninstall_delos() {
     local removed=()
@@ -608,10 +625,11 @@ uninstall_delos() {
     fi
     progress 70 "Removing DELOS from Steam"
     steam_remove
+    if (( ${#removed[@]} )); then remove_psn_sign_in; fi
     progress 100 "Done"
     progress_end
     if (( ${#removed[@]} )); then
-        say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder."
+        say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder; DELOS is signed out of PSN."
     else
         say "DELOS is not installed.${steam_note:+ $steam_note}"
     fi

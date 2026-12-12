@@ -127,7 +127,8 @@ flatpak uninstall --user io.github.delos_stream.DelosPreview//preview-39
 ```
 
 Do not use `--delete-data`. Other preview branches and the native installation
-are separate. Keep the original package and sidecar for rollback.
+are separate. `flatpak uninstall` keeps the PSN sign-in of internet play with the
+data; the installer's `--uninstall` removes it (or use Sign out of PSN first). Keep the original package and sidecar for rollback.
 
 Installation follows [Flatpak single-file bundles](https://docs.flatpak.org/en/latest/single-file-bundles.html).
 Steam shortcut setup follows [Valve's Desktop FAQ](https://help.steampowered.com/en/faqs/view/671A-4453-E8D2-323C).

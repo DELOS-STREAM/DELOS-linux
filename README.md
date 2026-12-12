@@ -78,6 +78,10 @@ curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/download/<tag>/d
 # remove DELOS:                 ... | bash -s -- --uninstall
 ```
 
+Removing DELOS keeps your settings and paired PCs and consoles in your home folder, but signs DELOS out of PSN: Play over
+the internet asks for a new sign-in after a reinstall. Remove it with the installer (or `uninstall-user.sh`); `pacman -R`
+or `flatpak uninstall` alone leave the sign-in, so use Sign out of PSN in the PlayStation settings first.
+
 | Package | For | What it is |
 |---|---|---|
 | Standard (`delos-linux-…-x86_64.tar.gz`) | SteamOS and every x86-64 distribution with glibc 2.31 or newer | DELOS with its own Java runtime and its own newest OpenSSL, FFmpeg and libplacebo, in your home folder; nothing system-wide |

@@ -15,6 +15,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **One Linux package for SteamOS and most systems:** The standard package brings its own video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **DELOS Pearl and DELOS Tide on Linux:** The upscaler, Sharpen only and frame generation now work in Linux streams too, in SDR and HDR, from Settings or the stream menu.
 - **PlayStation internet play on Linux (not verified on a console yet):** Turn on Play over the internet to play your PS5 from anywhere through PSN. You sign in on Sony's page in your browser and copy the address it ends on; DELOS takes it from the clipboard.
+- **Removing DELOS on Linux signs it out of PSN:** The installer's remove option keeps your settings and paired consoles but deletes the PSN sign-in, so a reinstall asks you to sign in again for Play over the internet.
 - **PlayStation streams wait in the background on Linux:** Minimise DELOS or stay in Steam's menu, and your PS5 session is kept for five minutes, so the game is back at once when you return.
 - **Linux frame pacing:** Choose how DELOS presents frames in SDR streams; Lowest latency stays the default, with Balanced, Balanced with FPS limit, Smoothest video and Fast V-Sync too. PC streams can also use Phase lock once frame timing is on in Vibepollo.
 - **Surround sound on Auto on Linux:** Auto asks the PC for 7.1 or 5.1 when your sound output has that many channels, and stereo otherwise. The setting and the statistics show what you get.
