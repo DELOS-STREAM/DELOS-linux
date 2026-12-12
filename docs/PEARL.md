@@ -245,6 +245,11 @@ stream menu's DELOS Pearl page (`PearlNetSwitch`, off at every start): Pearl sta
 picture, so both can be compared live in one stream. With `gq1` the small-output rule applies as before. Release builds
 have neither the file nor the row. The switch is removed once the comparison is done.
 
+DELOS for Linux runs Nacre the same way since 2026-12-13 (DELOS-linux#32), in SDR and HDR streams, `on` from `LinuxPearl`'s own
+output height. Its debug build is one made with `-PdelosDebug` (`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS output):
+only that carries `gq1` and the row; the release packages are built without it. On the Steam Deck OLED's GL the golden pictures of
+both nets are within the app's storage of PyTorch (`LinuxPearlGlTest`).
+
 ### Bit rate and scale
 
 The net's three frame inputs, as it was trained:

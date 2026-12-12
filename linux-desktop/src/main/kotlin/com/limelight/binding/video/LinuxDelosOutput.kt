@@ -364,7 +364,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         val quality = mode
         val sharpness = outputSharpness()
         val level = supersamplingLevel
-        val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating, tenBit, hdr)
+        // The net is part of what the picture was drawn with: the debug comparison switch shows at once, a repeat included
+        val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating, tenBit, hdr,
+            LinuxPearlNetSwitch.oldNet())
         val key = listOf<Any>(picture, source) + settings
         drewPicture = false
         if (key == lastKey) return lastOutput
@@ -618,15 +620,18 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                 LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLE_STRIP, 0, 4)
             } else {
                 // DELOS Pearl reconstructs at the internal size; the window's draw only resamples to the display (DelosOutput.java:792-803)
-                // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit): a new Pearl for it
-                val stage = pearl?.takeIf { pearlTenBit == tenBit } ?: run {
+                // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit), and the debug comparison
+                // switch changes the net live (LinuxPearlNetSwitch): a new Pearl for either
+                val oldNet = LinuxPearlNetSwitch.oldNet()
+                val stage = pearl?.takeIf { pearlTenBit == tenBit && it.oldNet == oldNet } ?: run {
                     pearl?.release()
+                    pearl = null
                     pearlTenBit = tenBit
-                    LinuxPearl(tenBit).also { pearl = it }
+                    LinuxPearl(tenBit, LinuxPearl.load(oldNet)).also { pearl = it }
                 }
                 stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
                     // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)
-                    PearlNet.strength(height, h), hdr,
+                    stage.strength(height, h), hdr,
                     pearlQuality?.qn() ?: PearlQuality.normalised(0.125f), pearlFrame)
             }
         } finally {

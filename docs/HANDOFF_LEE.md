@@ -235,6 +235,10 @@ bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-p
 
 `-PhdrSmokeWindow` also runs the HDR window smoke test (needs a desktop session). It must pass every time.
 
+`-PdelosDebug` makes a debug build (Android's debug build type): it adds Android's debug assets and the stream menu's debug-only
+rows, today DELOS Pearl's **Pearl net: Nacre / gq1 (old)** comparison. Use it for test builds that need them; release packages and the
+release workflow never pass it.
+
 ### On the Steam Deck
 
 SteamOS has a read-only root, so builds run in the distrobox container `delos-steamos` (never another container: a CMake

@@ -7,13 +7,14 @@ import com.limelight.desktop.nativeapi.LinuxGl
  * DELOS Pearl on the desktop's GL, ported 1:1 from Android's Pearl.java (its passes, sizes, formats, uniforms, history and flushes):
  * the net and the steps around it ([PearlSteps]: the CDEF-like smoothing next to edges, the still blend, the detail carry along DELOS
  * Tide's motion, deband and grain while their strengths are above 0). The shaders are Android's assets ([LinuxGlPrograms] swaps only
- * their version line), the net's weights become their constants as on Android ([PearlNet.glsl]), and layer 1's bias carries the
- * frame's bit rate and scale ([PearlNet.l1Bias]). [PearlFilter], [PearlNet] and [PearlSteps] are the CPU references, shared with
+ * their version line), the net's weights become their constants as on Android ([NacreNet.glsl]: Nacre, or in a debug build gq1 while
+ * [LinuxPearlNetSwitch] asks for it), and layer 1's bias carries the frame's bit rate, scale and Pearl's own output height
+ * ([NacreNet.l1Bias]). [PearlFilter], [NacreNet] and [PearlSteps] are the CPU references, shared with
  * Android unchanged. Pearl keeps its last stream-size result and the deblocked picture's 4 px means for the next picture's still blend
  * and carry (two of each, in turn), and forgets them when the stream's size, its orientation, the HDR state, the Sharpness or the
  * net's strength changes. Runs in the GL context current on the calling thread; every texture and program belongs to it.
  */
-internal class LinuxPearl(private val tenBit: Boolean) {
+internal class LinuxPearl(private val tenBit: Boolean, private val net: NacreNet = load(false)) {
     /** One picture's inputs of Pearl's steps (Pearl.Frame), filled by the caller before each [render]. */
     class Frame {
         /** The stream's mean quantiser step ([StreamQp.meanQstep]; 0: unknown, the quantiser's steps off). */
@@ -44,8 +45,9 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         }
     }
 
-    private val net: PearlNet = PearlNet.parse(LinuxGlPrograms.asset(PearlNet.WEIGHTS))
-    // Layer 1's bias of this frame (PearlNet.l1Bias)
+    /** This Pearl runs gq1, the debug comparison switch's old net (Pearl.oldNet). */
+    val oldNet: Boolean get() = !net.hasOut()
+    // Layer 1's bias of this frame (NacreNet.l1Bias)
     private val l1Bias = FloatArray(net.channels)
     private val names = arrayOf(DEBLOCK, MEAN, NET_FEATURES, NET_CONTEXT, NET_HEADS, MIX, CDEF_STATS, CDEF_DIR, SMOOTH, CHANGE, DETAIL,
         CARRY, GRAIN_MEASURE, GRAIN_DETECT, UPSCALE)
@@ -149,7 +151,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
             (if (PearlSteps.GRAIN_AMPLITUDE > 0f) "\n#define PEARL_GRAIN" else "")
         try {
             for (i in names.indices) {
-                programs[i] = LinuxGlPrograms.program(VERTEX, LinuxGlPrograms.asset(names[i]).replace(PearlNet.MARKER, weights)
+                programs[i] = LinuxGlPrograms.program(VERTEX, LinuxGlPrograms.asset(names[i]).replace(NacreNet.MARKER, weights)
                     .replace(OPTIONS, options))
             }
         } catch (e: RuntimeException) {
@@ -237,7 +239,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
     /**
      * The upscaled picture: [source] ([w] × [h], a GL_TEXTURE_2D) into [outputFramebuffer] ([outW] × [outH]), as Pearl.render.
      * [topRowLast]: the picture's top row is the texture's last row (where the decoder's block grid starts). [sharpness]: the Sharpness
-     * setting, 0..1. [strength]: the net's strength ([PearlNet.strength] of the stream's and the display's heights). [hdr]: HDR video.
+     * setting, 0..1. [strength]: the net's strength ([strength] of the stream's and the display's heights). [hdr]: HDR video.
      * [qn]: the net's bit-rate input ([PearlQuality.qn]). [frame]: the steps' inputs of this picture.
      */
     fun render(source: Int, w: Int, h: Int, topRowLast: Boolean, outputFramebuffer: Int, outW: Int, outH: Int, sharpness: Float,
@@ -265,8 +267,8 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         val carry = frame.tide && history && historyLuma && sigma > 0f && PearlSteps.CARRY_WEIGHT > 0f &&
             (frame.samePicture || frame.motion != 0)
         val flipped = if (topRowLast) 1 else 0
-        val hw = PearlNet.half(w)
-        val hh = PearlNet.half(h)
+        val hw = NacreNet.half(w)
+        val hh = NacreNet.half(h)
         LinuxGl.glBindVertexArray(vertexArray)
         LinuxGl.glDisable(LinuxGl.GL_BLEND)
 
@@ -289,7 +291,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         bind(deblocked, meansDeblocked[next])
         LinuxGl.glUniform1i(featuresTopRowLast, flipped)
         LinuxGl.glUniform1f(featuresHdr, if (hdr) 1f else 0f)
-        LinuxGl.glUniform1fv(featuresL1Bias, l1Bias.size, net.l1Bias(qn, PearlNet.sn(outH, h), l1Bias))
+        LinuxGl.glUniform1fv(featuresL1Bias, l1Bias.size, net.l1Bias(qn, NacreNet.sn(outH, h), NacreNet.on(outH), l1Bias))
         draw()
 
         mark("net context")
@@ -406,6 +408,9 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         picture++
     }
 
+    /** The net's strength for a stream of [streamHeight] shown [outputHeight] tall ([NacreNet.strength]: Nacre 1, gq1 its small-output rule). */
+    fun strength(streamHeight: Int, outputHeight: Int): Float = net.strength(streamHeight, outputHeight)
+
     fun release() {
         for (p in programs) LinuxGl.glDeleteProgram(p)
         for (texture in intArrayOf(deblocked, mixed, smoothed, codes, cellStats, cellCross, change, scratch, scratchLuma, measures, smear,
@@ -475,8 +480,8 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         mean = texture(mean, meanWidth, meanHeight, FORMAT_R16F, true)
         for (i in 0 until 2) meansDeblocked[i] = texture(meansDeblocked[i], meanWidth, meanHeight, FORMAT_R16F, true)
         change = texture(change, meanWidth, meanHeight, FORMAT_R16F, true)
-        val hw = PearlNet.half(w)
-        val hh = PearlNet.half(h)
+        val hw = NacreNet.half(w)
+        val hh = NacreNet.half(h)
         features0 = texture(features0, hw, hh, FORMAT_RGBA16F, false)
         features1 = texture(features1, hw, hh, FORMAT_RGBA16F, false)
         context0 = texture(context0, hw, hh, FORMAT_RGBA16F, false)
@@ -528,6 +533,9 @@ internal class LinuxPearl(private val tenBit: Boolean) {
     }
 
     companion object {
+        /** The net Pearl runs: Nacre, or gq1 ([oldNet]; its weights are in debug builds only, `-PdelosDebug`). */
+        fun load(oldNet: Boolean): NacreNet = NacreNet.parse(LinuxGlPrograms.asset(if (oldNet) NacreNet.OLD_WEIGHTS else NacreNet.WEIGHTS))
+
         const val DEBLOCK = "delos/pearl_deblock.frag"
         const val MEAN = "delos/pearl_mean.frag"
         const val NET_FEATURES = "delos/pearl_net_features.frag"
