@@ -3,6 +3,8 @@ project(delos_sdl_controller LANGUAGES C CXX)
 
 find_package(JNI REQUIRED)
 find_package(PkgConfig REQUIRED)
+# std::thread and std::condition_variable need libpthread before glibc 2.34 (Steam Runtime sniper, DELOS-STREAM/DELOS-linux#18)
+find_package(Threads REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavutil libswscale)
 pkg_check_modules(FFMPEG_TRAILER REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswscale libswresample)
@@ -31,7 +33,7 @@ target_include_directories(delos-sdl-controller PRIVATE
     ${JNI_INCLUDE_DIRS}
     "${MOONBRIDGE_SOURCE}"
     "${MOONBRIDGE_SOURCE}/moonlight-common-c/src")
-target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2 "${MOONLIGHT_COMMON_C_LIBRARY}")
+target_link_libraries(delos-sdl-controller PRIVATE PkgConfig::SDL2 "${MOONLIGHT_COMMON_C_LIBRARY}" Threads::Threads)
 set_target_properties(delos-sdl-controller PROPERTIES
     C_VISIBILITY_PRESET hidden
     CXX_VISIBILITY_PRESET hidden
@@ -88,7 +90,6 @@ set_target_properties(delos-pyrowave PROPERTIES
     C_VISIBILITY_PRESET hidden
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON)
-find_package(Threads REQUIRED)
 target_link_libraries(delos-pyrowave PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 set(PYROWAVE_RENDERER_SOURCE "${DELOS_REPO_ROOT}/app/src/main/jni/pyrowave-renderer")
 
@@ -118,7 +119,7 @@ set_target_properties(delos-core-bridge PROPERTIES
 add_library(delos-trailer SHARED trailer_decoder.cpp trailer_jni.cpp)
 target_compile_features(delos-trailer PRIVATE cxx_std_17)
 target_include_directories(delos-trailer PRIVATE ${JNI_INCLUDE_DIRS})
-target_link_libraries(delos-trailer PRIVATE PkgConfig::FFMPEG_TRAILER)
+target_link_libraries(delos-trailer PRIVATE PkgConfig::FFMPEG_TRAILER Threads::Threads)
 target_link_options(delos-trailer PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-trailer PROPERTIES
     CXX_VISIBILITY_PRESET hidden
@@ -131,7 +132,7 @@ set_target_properties(delos-trailer PROPERTIES
 add_library(delos-volume SHARED system_volume.cpp)
 target_compile_features(delos-volume PRIVATE cxx_std_17)
 target_include_directories(delos-volume PRIVATE ${JNI_INCLUDE_DIRS})
-target_link_libraries(delos-volume PRIVATE PkgConfig::PULSE)
+target_link_libraries(delos-volume PRIVATE PkgConfig::PULSE Threads::Threads)
 target_link_options(delos-volume PRIVATE -Wl,--no-undefined)
 set_target_properties(delos-volume PROPERTIES
     CXX_VISIBILITY_PRESET hidden
@@ -149,19 +150,19 @@ set_target_properties(delos-core-fallback PROPERTIES C_VISIBILITY_PRESET hidden)
 # Real-trailer smoke program: delos-trailer-smoke SECONDS URL [SOUND_URL] (network). Not part of the user package.
 add_executable(delos-trailer-smoke trailer_smoke.cpp trailer_decoder.cpp)
 target_compile_features(delos-trailer-smoke PRIVATE cxx_std_17)
-target_link_libraries(delos-trailer-smoke PRIVATE PkgConfig::FFMPEG_TRAILER)
+target_link_libraries(delos-trailer-smoke PRIVATE PkgConfig::FFMPEG_TRAILER Threads::Threads)
 
 # Surround check (DELOS-STREAM/DELOS-android#176): delos-surround-smoke [--sink NULL_SINK --sink-channels N]. Not part of the user package.
 pkg_check_modules(PULSE_SIMPLE REQUIRED IMPORTED_TARGET libpulse-simple)
 add_executable(delos-surround-smoke surround_smoke.cpp linux_audio_renderer.cpp)
 target_compile_features(delos-surround-smoke PRIVATE cxx_std_17)
-target_link_libraries(delos-surround-smoke PRIVATE PkgConfig::OPUS PkgConfig::PULSE PkgConfig::PULSE_SIMPLE)
+target_link_libraries(delos-surround-smoke PRIVATE PkgConfig::OPUS PkgConfig::PULSE PkgConfig::PULSE_SIMPLE Threads::Threads)
 
 # Explicit SDL video renderer smoke program; run with SDL_VIDEODRIVER=dummy
 # for a headless lifecycle/queue check. It is not part of the user package.
 add_executable(delos-sdl-video-smoke sdl_video_renderer_smoke.cpp sdl_video_renderer.cpp)
 target_compile_features(delos-sdl-video-smoke PRIVATE cxx_std_17)
-target_link_libraries(delos-sdl-video-smoke PRIVATE PkgConfig::SDL2)
+target_link_libraries(delos-sdl-video-smoke PRIVATE PkgConfig::SDL2 Threads::Threads)
 
 # The HDR presenter (DELOS-STREAM/DELOS-linux#7): a Vulkan stream window drawn by libplacebo, after Moonlight Qt's plvk.cpp. A library
 # of its own that the stream bridge opens at run time: a computer without libplacebo or a Vulkan loader loses HDR and nothing else.
@@ -191,7 +192,7 @@ if(DELOS_HDR)
         "${COLOR_MANAGEMENT_CODE}" "${COLOR_MANAGEMENT_HEADER}")
     target_include_directories(delos-hdr PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_features(delos-hdr PRIVATE c_std_11 cxx_std_17)
-    target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS})
+    target_link_libraries(delos-hdr PRIVATE PkgConfig::PLACEBO PkgConfig::FFMPEG_HDR PkgConfig::SDL2 PkgConfig::WAYLAND_CLIENT Threads::Threads ${CMAKE_DL_LIBS})
     target_link_options(delos-hdr PRIVATE -Wl,--no-undefined)
     set_target_properties(delos-hdr PROPERTIES
         C_VISIBILITY_PRESET hidden
@@ -203,7 +204,7 @@ if(DELOS_HDR)
     # The presenter's smoke program: delos-hdr-smoke [--window]. Not part of the user package.
     add_executable(delos-hdr-smoke hdr_presenter_smoke.cpp)
     target_compile_features(delos-hdr-smoke PRIVATE cxx_std_17)
-    target_link_libraries(delos-hdr-smoke PRIVATE delos-hdr PkgConfig::FFMPEG_HDR)
+    target_link_libraries(delos-hdr-smoke PRIVATE delos-hdr PkgConfig::FFMPEG_HDR Threads::Threads)
     set_target_properties(delos-hdr-smoke PROPERTIES BUILD_RPATH "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
 endif()
 
