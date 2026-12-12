@@ -35,4 +35,7 @@ internal object SurroundAuto {
 
     /** The stream's live sound for the statistics overlay (Android: SurroundAuto.reading): its [channels] while it plays, else null. */
     fun reading(channels: Int): AudioReading? = if (channels > 0) AudioReading(channels, false) else null
+
+    /** What Auto gives on a default sink of [routeChannels] for the Settings preview (Android: AutoAudioWatch); null while none is known. */
+    fun preview(routeChannels: Int): AudioReading? = if (routeChannels > 0) decide(routeChannels, spatializes71 = false, spatializes51 = false) else null
 }

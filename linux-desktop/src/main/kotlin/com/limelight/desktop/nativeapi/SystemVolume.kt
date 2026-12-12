@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.nativeapi
 
+import com.limelight.binding.audio.SurroundAuto
 import com.limelight.binding.audio.VolumeController
 import com.limelight.binding.audio.VolumeRoute
 import com.limelight.diag.DiagLog
+import com.limelight.shell.settings.DesktopAutoAudio
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -17,9 +19,15 @@ internal object SystemVolume {
     @Volatile private var handle = 0L
     private var thread: Thread? = null
 
-    /** The default sink's channel count, 0 while none is known: what Auto surround asks the PC for (SurroundAuto). */
+    /**
+     * The default sink's channel count, 0 while none is known: what Auto surround asks the PC for (SurroundAuto), and what the
+     * Settings preview of Auto shows (DesktopAutoAudio).
+     */
     @Volatile var outputChannels = 0
-        private set
+        private set(value) {
+            field = value
+            DesktopAutoAudio.reading.value = SurroundAuto.preview(value)
+        }
 
     /** The volume keys' way to the sink, attached while a sink is known. */
     private val control = VolumeController.Control { percent -> handle.takeIf { it != 0L }?.let { setVolume(it, percent) } }

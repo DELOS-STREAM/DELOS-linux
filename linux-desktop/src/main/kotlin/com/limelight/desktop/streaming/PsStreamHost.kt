@@ -15,6 +15,7 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.ps.PsConnection
 import com.limelight.ps.PsDesktopPlatform
 import com.limelight.ps.PsHaptics
+import com.limelight.ps.PsRoutes
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.ps.PsDesktopStreams
@@ -31,6 +32,8 @@ internal object PsStreams {
         PsDesktopPlatform.loadNative = { check(NativeMoonlightCore.load()) { "The DELOS Moonlight native bridge could not be loaded" } }
         PsDesktopPlatform.haptics = { LinuxDualSenseHaptics.open() }
         PsDesktopStreams.prefetch = { consoleId -> PsConnection.prefetch(app, consoleId) }
+        // The metered bitrate of a console stream follows NetworkManager, as the PC stream's does (NativeStream.meteredNetwork)
+        PsRoutes.metered = { LinuxMeteredNetwork.read().metered }
         PsDesktopStreams.launch = { consoleId, name, resumed -> app.startActivity(intent(app, consoleId, name, resumed)) }
     }
 

@@ -47,6 +47,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **PlayStation bitrate on metered networks on Linux:** The PlayStation's Bitrate on metered networks now works on Linux too: on a network your system marks as metered, a console stream keeps to it.
+- **Surround sound on Auto in the Linux settings:** The Auto choice now shows what you get with your sound output, such as Auto (7.1) or Auto (stereo).
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly without shaking and small moves are more precise. Pressing a trackpad firmly clicks, with a click you can feel, as in Steam; a light touch never clicks. The left trackpad scrolls like a touch screen: a slow swipe moves a little and precisely, a fast one much further, and it keeps spinning smoothly after a swipe. In Game Mode the trackpads also work in DELOS itself: a pointer appears to point, click, scroll and right-click.
 - **Cancelling a game start on Linux:** B while a game starts now stops the start right away: the start scene goes away and the controller works in DELOS at once again. Before, the start went on in the background and the D-pad could move nothing until you touched the screen.
 - **HDR exit on the Steam Deck:** The glowing rings you see when you leave an HDR stream are smooth again, without specks or blocky steps. In Game Mode no old picture from the game's start flashes up as the stream closes, and the portal carries on to the home screen without the home screen showing through first.

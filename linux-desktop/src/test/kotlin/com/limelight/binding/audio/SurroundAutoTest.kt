@@ -25,4 +25,11 @@ class SurroundAutoTest {
         assertEquals("7.1", SurroundAuto.reading(8)?.text("spatial"))
         assertEquals("2.0", SurroundAuto.reading(2)?.text("spatial"))
     }
+
+    @Test fun theSettingsPreviewFollowsTheSinkAndStaysEmptyWithoutOne() {
+        assertNull(SurroundAuto.preview(0))
+        assertEquals("7.1", SurroundAuto.preview(8)?.text("spatial"))
+        assertEquals("5.1", SurroundAuto.preview(6)?.text("spatial"))
+        assertEquals("2.0", SurroundAuto.preview(2)?.text("spatial"))
+    }
 }
