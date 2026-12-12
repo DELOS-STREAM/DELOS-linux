@@ -1,6 +1,9 @@
 # Android JVM tests that run on the desktop too, relative to app/src/test/java.
 com/limelight/binding/video/PhaseLockDriverTest.java
 com/limelight/binding/video/PhaseLockPacerTest.java
+com/limelight/binding/video/PearlQualityTest.java
+com/limelight/binding/video/TideDecisionsTest.java
+com/limelight/binding/video/TideCameraTest.java
 com/limelight/shell/ui/StagePlannerTest.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/SideMenuSwipeTest.kt

@@ -1,0 +1,85 @@
+package com.limelight.binding.video;
+
+import java.nio.ByteBuffer;
+
+/** CPU decisions shared by the renderer and deterministic JVM tests; no GL context or native library. */
+final class TideDecisions {
+    static final int CELLS_X = 64, CELLS_Y = 36;
+    static final int MOVING_PAIR_CELLS = 60;
+    private static final int CHANGED_LEVEL = 24, MAX_CHANGED_CELLS = CELLS_X * CELLS_Y / 200, REFINE_PERCENT = 35;
+    private static final int MAX_GAP_INTERVALS = 3;
+
+    static final class Difference {
+        int changed, error;
+
+        void read(ByteBuffer pixels) {
+            changed = error = 0;
+            for (int i = 0; i < CELLS_X * CELLS_Y; i++) {
+                if ((pixels.get(i * 4) & 0xFF) > CHANGED_LEVEL) changed++;
+                error += pixels.get(i * 4 + 1) & 0xFF;
+            }
+        }
+    }
+
+    static boolean refinement(int changed, boolean lastWasRepeat, int lastPictureCells) {
+        return !lastWasRepeat && changed > MAX_CHANGED_CELLS && lastPictureCells >= MOVING_PAIR_CELLS
+                && changed * 100 < lastPictureCells * REFINE_PERCENT;
+    }
+
+    static boolean repeated(int changed, boolean refinement) {
+        return changed <= MAX_CHANGED_CELLS || refinement;
+    }
+
+    /**
+     * Shortens a pair's steps when its picture difference fell to under half of the previous pair's: motion that is stopping
+     * (#172, S4). The difference follows texture as much as speed, so camera motion with a varying speed (stick, mouse) kept
+     * crossing the earlier 70 % mark and its steps fell short, a snap at the game's rate. From the full way at half the previous
+     * difference down to 60 % of the way when the picture stops changing.
+     */
+    static float damping(int error, int previousError) {
+        return previousError > 0 && error * 2 < previousError ? .6f + .8f * error / previousError : 1f;
+    }
+
+    static boolean validPair(int frames, long interval, long period, long previousInterval) {
+        return frames > 0 && interval > 0 && period > 0 && (previousInterval == 0 || interval <= previousInterval * MAX_GAP_INTERVALS);
+    }
+
+    /**
+     * The game interval that plans the steps (#171): the smoothed one updated with the newest pair's [interval]. A 30 fps game
+     * misses its frame now and then (a picture one stream frame late, 50 ms instead of 33 in a 60 fps stream, about once a second
+     * in a PS5 capture), and arrival jitter is large against a 60 fps interval. An interval more than a quarter off the smoothed
+     * one is such a late or early picture and is left out, so it does not plan the next game frames for 5 refreshes instead of 4
+     * (uneven steps and gaps). Two such intervals in a row on the same side that agree with each other ([previousInterval], the
+     * pair before) are the game's new rate (30 to 60, after a menu, the first pairs): the plan follows them at once.
+     */
+    static long smoothInterval(long smoothed, long interval, long previousInterval) {
+        if (smoothed == 0) return interval;
+        final int side = side(interval, smoothed);
+        if (side == 0) return (smoothed * 3 + interval) / 4;
+        return previousInterval > 0 && side(previousInterval, smoothed) == side && side(interval, previousInterval) == 0 ? interval : smoothed;
+    }
+
+    /** -1, 0 or 1: [interval] more than a quarter shorter than [reference], within a quarter of it, more than a quarter longer. */
+    private static int side(long interval, long reference) {
+        return interval * 4 > reference * 5 ? 1 : interval * 4 < reference * 3 ? -1 : 0;
+    }
+
+    static int refreshes(long interval, long period) {
+        return Math.max(1, Math.round(interval / (float) period));
+    }
+
+    /**
+     * Frames per game frame: the multiplier, capped by the refreshes the game frame spans, and lowered to the largest count that
+     * spreads evenly over them when there is one above 1 (#172, S2): 3x of a 30 fps game on a 120 Hz panel would show its
+     * frames at refreshes 0, 1, 3, a hold and a double jump every game frame, so it shows 2x (0, 2) instead.
+     */
+    static int steps(int refreshes, int multiplier) {
+        int most = Math.min(refreshes, multiplier);
+        for (int even = most; even > 1; even--) if (refreshes % even == 0) return even;
+        return most;
+    }
+
+    static int offset(int nextStep, int refreshes, int steps) {
+        return Math.round(nextStep * refreshes / (float) steps);
+    }
+}

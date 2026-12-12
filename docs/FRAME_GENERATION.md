@@ -148,7 +148,9 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | Path | Role |
 |---|---|
 | `java/com/limelight/binding/video/Tide.java` | Pair history, cadence plan, interpolation (driver extrapolation without motion estimation), vector processing and counters |
-| `java/com/limelight/binding/video/Tide.java` (`TideDecisions`) | The CPU decisions without a GL context: difference-grid reading, repeat and refinement, interval smoothing, steps and refresh offsets, damping (`MAX_GAP_INTERVALS` and the cell constants) |
+| `java/com/limelight/binding/video/TideDecisions.java` | The CPU decisions without a GL context: difference-grid reading, repeat and refinement, interval smoothing, steps and refresh offsets, damping (`MAX_GAP_INTERVALS` and the cell constants) |
+| `java/com/limelight/binding/video/TideShaders.java` | The GLSL of `Tide` and `TideCamera`, apart from their GL calls; DELOS for Linux compiles it unchanged (`shell-desktop/shared-sources.txt`) |
+| `java/com/limelight/binding/video/TideCamera.java`, `TideCameraFit.java` | The fast-camera search's GL passes; its constants and robust CPU fit (shared with DELOS for Linux like `TideDecisions`) |
 | `jni/pyrowave-renderer/sgsr_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls; the directory name does not imply PyroWave support |
 | `java/com/limelight/binding/video/DelosOutput.java` | GL-thread ownership, generated-step callbacks, SDR/HDR presentation, error handling and rate sampling |
 | `java/com/limelight/binding/video/MediaCodecDecoderRenderer.java` | Stage creation, live multiplier, frame-rate request, availability and statistics forwarding |

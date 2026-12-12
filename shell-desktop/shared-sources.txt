@@ -228,6 +228,12 @@ com/limelight/computers/ShortcutPcPlan.java
 com/limelight/nvstream/wol/WakeOnLanSender.java
 com/limelight/binding/video/SharpenCost.java
 com/limelight/binding/video/PyroWaveBacklog.java
+com/limelight/binding/video/PearlNet.java
+com/limelight/binding/video/PearlQuality.java
+com/limelight/binding/video/PearlFilter.java
+com/limelight/binding/video/TideDecisions.java
+com/limelight/binding/video/TideShaders.java
+com/limelight/binding/video/TideCameraFit.java
 com/limelight/shell/LoaderCancel.kt
 com/limelight/shell/StreamMenuInput.kt
 com/limelight/shell/LaunchParameterPreferences.kt

@@ -25,22 +25,22 @@ public class TideCameraTest {
         double[] vx = new double[480], vy = new double[480], w = new double[480], v = new double[2];
         Random random = new Random(7);
         for (int i = 0; i < 480; i++) {
-            TideCamera.motion(truth, g[0][i], g[1][i], LW, LH, v);
+            TideCameraFit.motion(truth, g[0][i], g[1][i], LW, LH, v);
             boolean wrong = i % 3 == 0;
             vx[i] = wrong ? random.nextDouble() * 140 - 70 : v[0] + random.nextGaussian() * 0.5;
             vy[i] = wrong ? random.nextDouble() * 110 - 55 : v[1] + random.nextGaussian() * 0.5;
             w[i] = 0.5 + random.nextDouble() * 0.5;
         }
-        double[] h = TideCamera.fitCamera(vx, vy, g[0], g[1], w, LW, LH);
+        double[] h = TideCameraFit.fitCamera(vx, vy, g[0], g[1], w, LW, LH);
         double[] got = new double[2];
         for (int i = 0; i < 480; i++) {
-            TideCamera.motion(truth, g[0][i], g[1][i], LW, LH, v);
-            TideCamera.motion(h, g[0][i], g[1][i], LW, LH, got);
+            TideCameraFit.motion(truth, g[0][i], g[1][i], LW, LH, v);
+            TideCameraFit.motion(h, g[0][i], g[1][i], LW, LH, got);
             assertEquals(v[0], got[0], 1.0);
             assertEquals(v[1], got[1], 1.0);
         }
-        TideCamera.motion(truth, LW / 2, LH / 2, LW, LH, v);
-        assertTrue("the turn is beyond the driver's reach", Math.abs(v[0]) > TideCamera.CAP_X);
+        TideCameraFit.motion(truth, LW / 2, LH / 2, LW, LH, v);
+        assertTrue("the turn is beyond the driver's reach", Math.abs(v[0]) > TideCameraFit.CAP_X);
     }
 
     /** Vectors no model can explain within the search's reach (a scene cut): the fit falls back to a plain shift inside it. */
@@ -54,10 +54,10 @@ public class TideCameraTest {
             vy[i] = (g[1][i] - LH / 2) * -0.6 + random.nextGaussian() * 40;
             w[i] = 1;
         }
-        double[] h = TideCamera.fitCamera(vx, vy, g[0], g[1], w, LW, LH);
+        double[] h = TideCameraFit.fitCamera(vx, vy, g[0], g[1], w, LW, LH);
         for (int i = 0; i < 480; i++) {
-            TideCamera.motion(h, g[0][i], g[1][i], LW, LH, got);
-            assertTrue(Math.abs(got[0]) <= TideCamera.LIMIT_X && Math.abs(got[1]) <= TideCamera.LIMIT_Y);
+            TideCameraFit.motion(h, g[0][i], g[1][i], LW, LH, got);
+            assertTrue(Math.abs(got[0]) <= TideCameraFit.LIMIT_X && Math.abs(got[1]) <= TideCameraFit.LIMIT_Y);
         }
     }
 }

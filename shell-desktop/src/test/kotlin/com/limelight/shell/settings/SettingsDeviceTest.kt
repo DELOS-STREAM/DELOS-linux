@@ -93,4 +93,26 @@ class SettingsDeviceTest {
             DesktopDecoders.pyroWave = saved
         }
     }
+
+    @Test
+    fun `the upscaler and frame generation rows show where the stream's presenter runs them`() {
+        val directory = File(".")
+        val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+        val rows = UPSCALER_KEYS.toSet() + "list_frame_generation"
+        val saved = DesktopDecoders.delosOutput to DesktopDecoders.frameGeneration
+        try {
+            DesktopDecoders.delosOutput = false
+            DesktopDecoders.frameGeneration = false
+            assertEquals(rows, SettingsCapabilities.read(context).hidden.intersect(rows))
+            assertEquals(false, SettingsCapabilities.read(context).delosOutput)
+            DesktopDecoders.delosOutput = true
+            assertEquals(setOf("list_frame_generation"), SettingsCapabilities.read(context).hidden.intersect(rows))
+            assertEquals(true, SettingsCapabilities.read(context).delosOutput)
+            DesktopDecoders.frameGeneration = true
+            assertEquals(emptySet(), SettingsCapabilities.read(context).hidden.intersect(rows))
+        } finally {
+            DesktopDecoders.delosOutput = saved.first
+            DesktopDecoders.frameGeneration = saved.second
+        }
+    }
 }

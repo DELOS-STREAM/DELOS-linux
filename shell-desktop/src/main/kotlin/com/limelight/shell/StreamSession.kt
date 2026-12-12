@@ -202,7 +202,7 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     }
 }
 
-/** The decoder side of the launch arrival, as Android's StreamSurfaceController offers it to the loader. */
+/** The decoder side of the launch arrival and the live upscaler, as Android's StreamSurfaceController offers them to the loader and the menu. */
 interface StreamSurface {
     /** A first decoded frame has been presented. */
     val isLaunchFrameReady: Boolean
@@ -215,4 +215,24 @@ interface StreamSurface {
     /** How far the arrival is, 0 to 1 (-1: none). */
     fun setLaunchArrivalProgress(progress: Float)
     fun reportLaunchArrivalError(error: String)
+
+    /**
+     * The stream menu's upscaler (DELOS Pearl, Sharpen only) and supersampling, live (Android: StreamSurfaceController and
+     * MediaCodecDecoderRenderer's controls of the same names). A presenter without the DELOS output keeps the defaults: none.
+     */
+    val isUpscalerAvailable: Boolean get() = false
+    val isUpscalingRequested: Boolean get() = false
+    val upscalingStatus: com.limelight.binding.video.UpscalerStatus get() = com.limelight.binding.video.UpscalerStatus.UNAVAILABLE
+    val isSupersamplingMode: Boolean get() = false
+    val supersamplingLevel: Int get() = 1
+    fun setUpscalingEnabled(enabled: Boolean) {}
+    /** [mode]: the position in [com.limelight.preferences.UpscalerMode] (0 DELOS Pearl, 1 Sharpen only). */
+    fun setUpscalingMode(mode: Int) {}
+    fun setUpscalingSharpness(percent: Int) {}
+    fun setSupersamplingLevel(level: Int) {}
+
+    /** DELOS Tide, live: frames shown per game frame (1 = off, 2 to 4). A presenter without it keeps the defaults: none. */
+    val isFrameGenAvailable: Boolean get() = false
+    val frameGenMultiplier: Int get() = 1
+    fun setFrameGenMultiplier(multiplier: Int) {}
 }

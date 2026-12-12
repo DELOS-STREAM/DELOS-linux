@@ -98,6 +98,7 @@ DELOS for Android, DELOS for Apple and DELOS for Linux share one roadmap, the or
 - Android first, then ports: a feature or fix is built and merged here first; each other platform then gets a port issue in its own repository (template "Port from Android"), linked to the Android issue and commit.
 - A port follows the merged Android code 1:1 and does not redesign. Linux ports are assigned to the Linux maintainer, [@waspsoton](https://github.com/waspsoton).
 - An improvement made first on another platform comes back to Android, and on to the rest, through port issues as well.
+- Parity is tracked per feature: one `Parity: <feature>` issue in DELOS-android (label `parity`, Project view "Parity") with the Project fields Android, Apple and Linux (Done, Missing, Partial, N/A). Every merged user-visible feature or fix on any platform creates or updates its Parity issue in the same step: the fields are set, every Missing or Partial platform gets a task issue in its repository attached as a sub-issue, and when a port lands its sub-issue is closed and the field flips to Done.
 
 ## Pull requests
 

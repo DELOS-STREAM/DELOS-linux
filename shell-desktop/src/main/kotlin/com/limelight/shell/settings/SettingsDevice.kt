@@ -49,7 +49,8 @@ data class DeviceFacts(
  * Appearance, More → Visuals) as Android 7.0's do, [ambientFill] when the platform's stream presenter draws its fill. Nothing set
  * offers none of them. [pyroWave] offers PyroWave as Android's PyroWaveRenderer.isAvailable does: a Vulkan 1.3 device with the features
  * its decoder needs. [hdrEdrNote]: the HDR setting's help says that a desktop may offer only EDR (the Steam Deck's KDE desktop: HDR
- * streams are shown in its extended range there; Game Mode has full HDR).
+ * streams are shown in its extended range there; Game Mode has full HDR). [delosOutput]: the stream's presenter runs the DELOS
+ * output's passes (DELOS Pearl and Sharpen only), as Android's DelosOutput.isSupported; [frameGeneration]: it runs DELOS Tide.
  */
 object DesktopDecoders {
     @Volatile var hevc: Boolean = false
@@ -59,6 +60,8 @@ object DesktopDecoders {
     @Volatile var main10: Boolean = false
     @Volatile var hdrEdrNote: Boolean = false
     @Volatile var ambientFill: Boolean = false
+    @Volatile var delosOutput: Boolean = false
+    @Volatile var frameGeneration: Boolean = false
 }
 
 /** The HDR setting's note about EDR ([DesktopDecoders.hdrEdrNote]). */
@@ -82,7 +85,7 @@ internal val platformSdk: Int get() = 0
  * views, which the desktop window cannot host). The touchscreen modes, the trackpad mode's sensitivity and the multi-finger
  * gestures are ported, so their rows stay.
  */
-internal val platformUnportedKeys: Set<String> = setOf(
+private val platformUnportedRows: Set<String> = setOf(
     "seekbar_trackpad_sensitivity_x",
     "seekbar_trackpad_sensitivity_y",
     "checkbox_trackpad_swap_axis",
@@ -100,7 +103,6 @@ internal val platformUnportedKeys: Set<String> = setOf(
     "pref_low_latency_frame_balance",
     "checkbox_ultra_low_latency",
     "checkbox_async_decode",
-    "list_frame_generation",
     "checkbox_enable_audiofx",
     "checkbox_low_latency_audio",
 
@@ -116,8 +118,15 @@ internal val platformUnportedKeys: Set<String> = setOf(
     "checkbox_force_qwerty",
     "checkbox_enable_commit_text",
     "checkbox_ignore_synth_events",
-    // PyroWave's upscaler (SGSR on Android's Vulkan renderer) is not ported; PyroWave itself is
-) + UPSCALER_KEYS
+)
+
+/**
+ * The rows of the stream's GPU passes while the platform's presenter cannot run them: the upscaler (DELOS Pearl, Sharpen only) without
+ * [DesktopDecoders.delosOutput], frame generation (DELOS Tide) without [DesktopDecoders.frameGeneration].
+ */
+internal val platformUnportedKeys: Set<String> get() = platformUnportedRows +
+    (if (DesktopDecoders.delosOutput) emptyList() else UPSCALER_KEYS) +
+    (if (DesktopDecoders.frameGeneration) emptyList() else listOf("list_frame_generation"))
 
 /** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */
 internal val platformUnportedCategories: Set<String> = TouchOnlySettings.CATEGORIES
@@ -136,7 +145,7 @@ val DECODER_WIDTHS = listOf(1280, 1920, 3840)
  * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
  * decodes 4K in software where the GPU cannot), so the resolutions run from HD to 4K as on a 4K Android device; HEVC, AV1 and PyroWave as
  * [DesktopDecoders] reports them; HDR where [DesktopDecoders] reports an HDR10 presenter and a Main10 decoder; Ambient mode where it
- * reports the fill; API level 0, so the rows of Android-only features stay hidden.
+ * reports the fill; the upscaler where it reports the DELOS output; API level 0, so the rows of Android-only features stay hidden.
  */
 @Suppress("UNUSED_PARAMETER")
 fun deviceFacts(activity: Activity): DeviceFacts {
@@ -162,7 +171,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         av1 = DesktopDecoders.av1,
         main10 = DesktopDecoders.main10,
         pyroWave = DesktopDecoders.pyroWave,
-        delosOutput = false,
+        delosOutput = DesktopDecoders.delosOutput,
         brokenHdr = false,
         windowFullscreen = DesktopWindow.fullscreenChoice,
         ambientFill = DesktopDecoders.ambientFill,

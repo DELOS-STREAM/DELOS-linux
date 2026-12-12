@@ -64,6 +64,7 @@ sourceSets.main {
     java.srcDir(syncSharedSources.map { it.destinationDir })
 }
 sourceSets.test { kotlin.srcDir(syncSharedTests.map { it.destinationDir }) }
+sourceSets.test { java.srcDir(syncSharedTests.map { it.destinationDir }) }
 
 dependencies {
     implementation(compose.desktop.currentOs)

@@ -334,18 +334,35 @@ class StreamMenu(private val game: StreamSession) {
         override val bitrateResult get() = this@StreamMenu.bitrateResult
         override fun applyBitrate(requested: Int, accepted: (Int) -> Unit) = this@StreamMenu.applyBitrate(requested, accepted)
 
-        // The upscaler and frame generation are Android's GPU passes over the decoder's output: not on the desktop
-        override val upscalerAvailable get() = false
-        override val upscalerRequested get() = false
-        override val upscalerStatus: UpscalerStatus get() = UpscalerStatus.UNAVAILABLE
-        override val supersamplingMode get() = false
-        override val supersamplingLevel get() = 0
-        override val upscalerMode get() = 0
-        override val upscalerSharpness get() = 0
-        override fun setUpscalingEnabled(on: Boolean) = Unit
-        override fun setUpscalingMode(mode: Int) = Unit
-        override fun setUpscalingSharpness(percent: Int) = Unit
-        override fun setSupersamplingLevel(level: Int) = Unit
+        // The upscaler and frame generation: the platform's presenter runs them where it can (StreamSurface), live; every change is kept
+        // like any other menu change here (this game's own value, the PlayStation settings on a console), as Android's MenuAutoSave keeps
+        // upscalerSaveValues and frameGenSaveValues
+        private val upscaler get() = game.surfaceController
+        override val upscalerAvailable get() = upscaler.isUpscalerAvailable
+        override val upscalerRequested get() = upscaler.isUpscalingRequested
+        override val upscalerStatus: UpscalerStatus get() = upscaler.upscalingStatus
+        override val supersamplingMode get() = upscaler.isSupersamplingMode
+        override val supersamplingLevel get() = upscaler.supersamplingLevel
+        override val upscalerMode get() = prefs.upscalerMode.index()
+        override val upscalerSharpness get() = prefs.upscalerSharpness
+        override fun setUpscalingEnabled(on: Boolean) { upscaler.setUpscalingEnabled(on); upscalerChanged() }
+        override fun setUpscalingMode(mode: Int) { upscaler.setUpscalingMode(mode); upscalerChanged() }
+        override fun setUpscalingSharpness(percent: Int) { upscaler.setUpscalingSharpness(percent); upscalerChanged() }
+        override fun setSupersamplingLevel(level: Int) { upscaler.setSupersamplingLevel(level); upscalerChanged() }
+        private fun upscalerChanged() = keepSetting(com.limelight.shell.settings.upscalerSaveValues(upscaler.isUpscalingRequested,
+            prefs.upscalerMode.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel))
+
+        override val frameGenAvailable get() = upscaler.isFrameGenAvailable
+        override val frameGenMultiplier get() = upscaler.frameGenMultiplier
+        // Android sets it when the host is made; here at the first read or change, before the change reaches prefConfig
+        private var frameGenLastChoice: Int? = null
+        override val frameGenChoice get() = frameGenLastChoice ?: if (prefs.frameGenMultiplier > 1) prefs.frameGenMultiplier else 2
+        override fun setFrameGenMultiplier(multiplier: Int) {
+            frameGenLastChoice = if (multiplier > 1) multiplier else frameGenChoice
+            upscaler.setFrameGenMultiplier(multiplier)
+            keepSetting(com.limelight.shell.settings.frameGenSaveValues(upscaler.frameGenMultiplier))
+        }
+        override fun setFrameGenChoice(multiplier: Int) { frameGenLastChoice = multiplier.coerceIn(2, 4) }
 
         override fun sendClipboard() { game.sendClipboard(true) }
         override fun getClipboard() { game.getClipboard(0) }
