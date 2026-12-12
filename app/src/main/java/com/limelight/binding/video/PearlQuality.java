@@ -5,7 +5,8 @@ package com.limelight.binding.video;
  * trained, from the sizes of the last {@link #FRAMES} encoded frames (I-frames included). Hosts send less than the
  * configured rate (CBR without filler), so the configured rate stands in only until the first frame arrives.
  *
- * <p>The decoder thread adds every decode unit ({@link #add}); the GL thread reads {@link #qn} once per frame.
+ * <p>The decoder thread adds every decode unit ({@link #add}); the GL thread reads {@link #qn} once per frame. The
+ * stream's per-frame quantiser ({@link #qp}) travels with it to Pearl.
  */
 final class PearlQuality {
     /** The frames the bits are averaged over. */
@@ -16,10 +17,15 @@ final class PearlQuality {
     private int count, newest = -1, frameNumber;
     private long sum;
     private volatile float qn;
+    private final StreamQp qp;
 
-    /** A stream of {@code width} x {@code height} at the configured {@code bitrateKbps} and {@code fps}. */
-    PearlQuality(int width, int height, int bitrateKbps, int fps) {
+    /**
+     * A stream of {@code width} x {@code height} at the configured {@code bitrateKbps} and {@code fps}, coded as
+     * {@code codec} ({@link StreamQpParser#CODEC_H264} ...).
+     */
+    PearlQuality(int width, int height, int bitrateKbps, int fps, int codec) {
         pixels = (long) width * height;
+        qp = new StreamQp(codec, width, height);
         qn = normalised(bitrateKbps * 1000f / ((float) fps * pixels));
     }
 
@@ -40,6 +46,9 @@ final class PearlQuality {
         sum += bytes;
         qn = normalised(sum * 8f / (count * (float) pixels));
     }
+
+    /** The stream's per-frame quantiser, read from the decode units' bitstream. */
+    StreamQp qp() { return qp; }
 
     /** The net's bit-rate input now ({@link PearlNet#qn} of the measured bits per pixel). */
     float qn() { return qn; }

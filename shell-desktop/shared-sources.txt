@@ -230,6 +230,8 @@ com/limelight/binding/video/SharpenCost.java
 com/limelight/binding/video/PyroWaveBacklog.java
 com/limelight/binding/video/PearlNet.java
 com/limelight/binding/video/PearlQuality.java
+com/limelight/binding/video/StreamQp.java
+com/limelight/binding/video/StreamQpParser.java
 com/limelight/binding/video/PearlFilter.java
 com/limelight/binding/video/TideDecisions.java
 com/limelight/binding/video/TideShaders.java

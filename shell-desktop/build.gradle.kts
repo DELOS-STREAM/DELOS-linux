@@ -65,6 +65,12 @@ sourceSets.main {
 }
 sourceSets.test { kotlin.srcDir(syncSharedTests.map { it.destinationDir }) }
 sourceSets.test { java.srcDir(syncSharedTests.map { it.destinationDir }) }
+// The shared tests' bitstream fixtures (StreamQpTest), as class-path resources like on Android
+val syncSharedTestResources = tasks.register<Sync>("syncSharedTestResources") {
+    from("../app/src/test/resources") { include("streamqp/**") }
+    into(layout.buildDirectory.dir("generated/shared-test-resources"))
+}
+sourceSets.test { resources.srcDir(syncSharedTestResources.map { it.destinationDir }) }
 
 dependencies {
     implementation(compose.desktop.currentOs)

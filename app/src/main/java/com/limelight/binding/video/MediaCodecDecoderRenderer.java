@@ -1358,7 +1358,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.initialWidth = invertResolution ? height : width;
         this.initialHeight = invertResolution ? width : height;
         this.videoFormat = format;
-        pearlQuality = new PearlQuality(width, height, prefs.bitrate, targetFps);
+        pearlQuality = new PearlQuality(width, height, prefs.bitrate, targetFps, StreamQpParser.codec(format));
         if (streamCapture != null) streamCapture.close();
         streamCapture = StreamCapture.start(context, format);
         this.refreshRate = redrawRate;
@@ -3152,7 +3152,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         StreamCapture capture = streamCapture;
         if (capture != null) capture.write(decodeUnitData, decodeUnitLength, frameNumber, frameType, receiveTimeUs);
-        pearlQuality.add(frameNumber, decodeUnitLength);
+        PearlQuality quality = pearlQuality;
+        quality.add(frameNumber, decodeUnitLength);
+        StreamQp streamQp = quality.qp();
+        streamQp.add(decodeUnitData, decodeUnitLength);
+        String qpSummary = streamQp.takeSummary(SystemClock.uptimeMillis());
+        if (qpSummary != null) LimeLog.info(qpSummary);
 
         if (lastFrameNumber == 0) {
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();

@@ -142,6 +142,53 @@ The net's two frame inputs, as it was trained:
 
 PyroWave streams do not run the net (see Behavior 2), so they have no bit-rate input.
 
+### Stream QP
+
+Every frame's quantiser, read from the bitstream the stream already carries (2026-12-12, #116): an input for Pearl's
+steps and its net, not used by the filter yet. `StreamQpParser` reads the fields before the arithmetic-coded data, on
+the decoder thread, from every decode unit (`MediaCodecDecoderRenderer.submitDecodeUnit`, which PlayStation streams
+pass too); no decoder API is involved (Android's QP keys are for encoders only).
+
+| Codec | Read | QP |
+|---|---|---|
+| H.264 | SPS, PPS, the first slice's header (`first_mb_in_slice` 0) up to `slice_qp_delta` (reference list changes, weights and marking skipped as coded); FMO streams (slice groups) are not read | 26 + `pic_init_qp_minus26` + `slice_qp_delta` |
+| HEVC | SPS (with its short-term reference sets, also predicted ones), PPS, the first slice segment's header up to `slice_qp_delta` (a dependent segment is never the first) | 26 + `init_qp_minus26` + `slice_qp_delta` |
+| AV1 | sequence header, the frame headers of each temporal unit up to `base_q_idx`; reference slots keep each frame's size and quantiser, so a hidden frame shown later (`show_existing_frame`) gets its own | `base_q_idx` |
+
+`StreamQp` (owned by `PearlQuality`, so Pearl reaches it as `pearlQuality.qp()`) publishes per picture one volatile
+long (`frame()`): whether the header was read, the QP, intra or inter (H.264 I/SI slices and IDR, HEVC I slices and
+IRAP pictures, AV1 key and intra-only frames), a near-empty flag, a 12-bit picture counter and the unit's bytes. From
+it:
+
+- **Qstep** = 2^((QP − 4) / 6) for H.264 and HEVC, in 8-bit code values (a ten-bit stream's QP is on the same scale);
+  AV1's quantiser table (`Ac_Qlookup`, 8-bit) / 8, which puts it on the HEVC scale (both reach about 228 at the top)
+  [INFERENCE: the scale match, not measured against decoded error].
+- **meanQstep()**: the geometric mean of the last 30 read pictures' Qstep (as `PearlQuality.FRAMES`), the stream's
+  level without one picture's swing.
+- **Near-empty**: an inter picture below 0.006 bits per pixel (`NEAR_EMPTY_BPP`, about 1.5 KB at 1080p): an unchanged
+  picture or a repeated game frame that the encoder skips.
+
+Unknown syntax, damage or a stream joined without its parameter sets gives an unread picture (only its size and
+counter), never an exception; the next parameter sets or key frame recover. The value is the newest picture given to
+the decoder, with the usual one-frame decoder queue the drawn one or the one after it. The decoder thread writes a
+line to the diagnostic log every 5 s: `Stream QP 5.0 s: 300 pictures, QP min 22 avg 27.3 max 35, Qstep avg 9.12,
+5 intra, 0 near-empty, 0 unread` (AV1: `base_q_idx`).
+
+Limits: the slice's or frame's base QP only. Encoders with adaptive quantisation move QP per block around it
+(`cu_qp_delta`, arithmetic-coded, not read); both NVENC and VideoToolbox do. A multi-slice picture reports its first
+slice. With AV1's short reference signalling the frame size is taken from slot 0 (one size per stream).
+
+Evidence (2026-12-12): `StreamQpTest` checks every frame's QP and type against FFmpeg's `trace_headers` on small
+encodes (`app/src/test/resources/streamqp`: x264 CABAC/CAVLC/B-pyramid with MBAFF and weights, x265 8- and ten-bit
+with slices, B-pyramid and weights, VideoToolbox H.264 and HEVC, SVT-AV1 low-delay and ten-bit with hidden frames),
+damaged and noise units, and recovery. On the bench's 72 streams (HEVC on NVENC and VideoToolbox, H.264 on NVENC, AV1
+on NVENC; 17,304 pictures) it matches the bench's reference parser (`build/sr-bench/pearl-steps/qp.py`, checked against
+`trace_headers`) on every picture. There, per-frame Qstep predicted the decoded error far better than the measured bit
+rate (correlation +0.91 against about 0); I-frames ran 9–12 QP above the P-frames on NVENC and 3 on VideoToolbox; in a
+30 fps game in a 60 fps stream NVENC sent the repeated frames as refinements (QP −5) and VideoToolbox as skip frames of
+about 1 KB. Cost on the Mac's JVM (M6, 1080p decode units of 19–38 KB): 0.10–0.16 µs per unit (only the NALs before
+the first slice are scanned).
+
 ### Weights and swapping the net
 
 `tools/pearl/export_weights.py <checkpoint.pt>` (run with a Python that has PyTorch) writes the two generated files:
