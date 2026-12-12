@@ -240,6 +240,12 @@ interface StreamSurface {
     fun setUpscalingMode(mode: Int) {}
     fun setUpscalingSharpness(percent: Int) {}
     fun setSupersamplingLevel(level: Int) {}
+    /**
+     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch, StreamMenuHost.pearlNetOld): whether Pearl runs the
+     * old net gq1 instead of Nacre; null hides the row (release builds, presenters without the switch).
+     */
+    val pearlNetOld: Boolean? get() = null
+    fun setPearlNetOld(old: Boolean) {}
 
     /** DELOS Tide, live: frames shown per game frame (1 = off, 2 to 4). A presenter without it keeps the defaults: none. */
     val isFrameGenAvailable: Boolean get() = false
