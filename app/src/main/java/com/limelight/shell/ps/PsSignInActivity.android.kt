@@ -16,12 +16,17 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsOAuth
+import com.limelight.ps.remote.PsnAuth
+import com.limelight.ps.remote.PsnTokenStore
 import kotlin.concurrent.thread
 
 /**
  * Sony's PSN sign-in page on its own, full screen, with nothing of the shell over it (spec 3.1). The redirect with the code is
  * caught and never loaded; the code becomes the account id here and is returned as [EXTRA_ACCOUNT] (base64), or a message as
- * [EXTRA_ERROR]. Back goes back in the page, then cancels. Started through [Contract].
+ * [EXTRA_ERROR]. Back goes back in the page, then cancels. Started through [Contract]. With internet play ([EXTRA_INTERNET], opt-in) the
+ * same sign-in keeps the PSN tokens for it (ps/remote, PsnTokenStore), bound to a client duid made for it; without, it is the plain
+ * sign-in of pairing (no duid, nothing kept but the account id). Pairing never fails for internet play: when PSN's answer cannot be
+ * kept, the account id still comes back and [EXTRA_INTERNET_KEPT] says so.
  */
 class PsSignInActivity : Activity() {
     private var web: WebView? = null
@@ -34,6 +39,8 @@ class PsSignInActivity : Activity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         CookieManager.getInstance().removeAllCookies(null)
+        val internet = intent.getBooleanExtra(EXTRA_INTERNET, false)
+        val duid = if (internet) PsnAuth.newDuid() else null
         val view = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
@@ -42,9 +49,17 @@ class PsSignInActivity : Activity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val code = PsOAuth.codeFrom(request.url.toString()) ?: return false
                     thread {
-                        val result = runCatching { PsAccountId.toBase64(PsOAuth.accountId(code)) }
+                        val result = runCatching {
+                            if (duid == null) return@runCatching PsAccountId.toBase64(PsOAuth.accountId(code)) to false
+                            val (tokens, account) = PsnAuth.exchange(code, duid)
+                            val store = PsnTokenStore.get(applicationContext)
+                            if (tokens != null) store.tokens = tokens
+                            PsAccountId.toBase64(account) to (tokens != null && store.tokens != null)
+                        }
                         runOnUiThread {
-                            result.onSuccess { setResult(RESULT_OK, Intent().putExtra(EXTRA_ACCOUNT, it)) }
+                            result.onSuccess { (account, kept) ->
+                                setResult(RESULT_OK, Intent().putExtra(EXTRA_ACCOUNT, account).putExtra(EXTRA_INTERNET_KEPT, kept))
+                            }
                                 .onFailure { setResult(RESULT_OK, Intent().putExtra(EXTRA_ERROR, it.message.orEmpty())) }
                             finish()
                         }
@@ -52,7 +67,7 @@ class PsSignInActivity : Activity() {
                     return true
                 }
             }
-            loadUrl(PsOAuth.authorizeUrl())
+            loadUrl(PsOAuth.authorizeUrl(duid))
         }
         web = view
         setContentView(view)
@@ -72,15 +87,17 @@ class PsSignInActivity : Activity() {
 
     /** The sign-in's outcome: the account id (base64), a failure message, or null when the user backed out. */
     sealed interface Outcome {
-        data class Account(val id: String) : Outcome
+        /** The account id; [internetKept] when a sign-in for internet play was asked for and kept. */
+        data class Account(val id: String, val internetKept: Boolean) : Outcome
         data class Failed(val message: String) : Outcome
     }
 
-    object Contract : ActivityResultContract<Unit, Outcome?>() {
-        override fun createIntent(context: Context, input: Unit) = Intent(context, PsSignInActivity::class.java)
+    /** Input: whether the sign-in is for internet play too (it keeps the PSN tokens). */
+    object Contract : ActivityResultContract<Boolean, Outcome?>() {
+        override fun createIntent(context: Context, input: Boolean) = Intent(context, PsSignInActivity::class.java).putExtra(EXTRA_INTERNET, input)
         override fun parseResult(resultCode: Int, intent: Intent?): Outcome? {
             if (resultCode != RESULT_OK || intent == null) return null
-            intent.getStringExtra(EXTRA_ACCOUNT)?.let { return Outcome.Account(it) }
+            intent.getStringExtra(EXTRA_ACCOUNT)?.let { return Outcome.Account(it, intent.getBooleanExtra(EXTRA_INTERNET_KEPT, false)) }
             return Outcome.Failed(intent.getStringExtra(EXTRA_ERROR).orEmpty())
         }
     }
@@ -88,5 +105,7 @@ class PsSignInActivity : Activity() {
     companion object {
         const val EXTRA_ACCOUNT = "account"
         const val EXTRA_ERROR = "error"
+        const val EXTRA_INTERNET = "internet"
+        const val EXTRA_INTERNET_KEPT = "internet_kept"
     }
 }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Internet play of a PlayStation (ps/remote): the steps the loader shows, the failure reasons, the notices and the settings. -->
+<resources>
+    <string name="ps_remote_step_sign_in">internet play: PSN sign-in</string>
+    <string name="ps_remote_step_find">internet play: finding the console on PSN</string>
+    <string name="ps_remote_step_session">internet play: PSN session</string>
+    <string name="ps_remote_step_wake">internet play: waking the console through PSN</string>
+    <string name="ps_remote_step_ctrl_hole">internet play: connecting to the console (control)</string>
+    <string name="ps_remote_step_register">internet play: registering with the console</string>
+    <string name="ps_remote_step_ctrl">internet play: opening the session</string>
+    <string name="ps_remote_step_data_hole">internet play: connecting to the console (stream)</string>
+    <string name="ps_remote_step_switch">internet play: starting the stream</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">%1$s was not found on this network. To play it away from home, turn on Play over the internet in the PlayStation settings (Network).</string>
+    <string name="ps_remote_handover">Wi-Fi lost: switching to internet play</string>
+    <string name="ps_remote_handover_metered">Wi-Fi lost: switching to internet play on mobile data</string>
+    <string name="ps_metered_notice">Metered network: the stream uses at most %1$d Mbps, about %2$s GB per hour.</string>
+    <string name="ps_remote_reason_sign_in">PSN no longer accepts the sign-in. Turn on Play over the internet again in the PlayStation settings.</string>
+    <string name="ps_remote_reason_psn">PSN did not answer in time. Check the connection and try again.</string>
+    <string name="ps_remote_reason_no_console">No console with Remote Play turned on was found on your PSN account.</string>
+    <string name="ps_remote_reason_console">The console did not answer. It must be on or in rest mode, online, with Remote Play turned on.</string>
+    <string name="ps_remote_reason_nat">This network and the console\'s network cannot connect directly. Try another network, such as mobile data.</string>
+    <string name="ps_remote_reason_udp">This network blocks the connection internet play needs. Try another network, such as mobile data.</string>
+    <string name="ps_remote_reason_ipv4">This network has no IPv4 connection, which internet play needs. Try another network.</string>
+    <string name="ps_remote_reason_registration">The console refused the connection. Pair it again on your home network.</string>
+    <string name="ps_remote_reason_other">The connection broke off. The details are in the diagnostic log.</string>
+    <string name="ps_internet_play_on">Internet play is on</string>
+    <string name="ps_internet_play_off">Internet play is off: this device is signed out of PSN</string>
+    <string name="ps_internet_play_not_kept">PSN did not give a sign-in that can be kept. Internet play stays off.</string>
+    <string name="ps_settings_section_internet">Internet play</string>
+    <string name="ps_settings_internet_play_title">Play over the internet</string>
+    <string name="ps_settings_internet_play_description">Play your PS5 away from home through PSN. Turning this on opens Sony\'s sign-in, and the sign-in is kept on this device, encrypted. Turning it off signs this device out of PSN; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature.</string>
+    <string name="ps_settings_internet_handover_title">Keep playing when Wi-Fi drops</string>
+    <string name="ps_settings_internet_handover_description">When a stream that started at home loses Wi-Fi, it continues over the internet through PSN, for example on mobile data. Off: the stream waits for the home network. Needs Play over the internet.</string>
+    <string name="ps_settings_metered_bitrate_description">The most a PlayStation stream uses on a network Android marks as metered, such as mobile data or some hotspots, at home or over the internet. Lower values use less data. 5 Mbps is about 2.3 GB per hour.</string>
+</resources>

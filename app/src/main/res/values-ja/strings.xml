@@ -233,9 +233,9 @@
     <string name="summary_async_decode">MediaCodecが、ポーリングではなくコールバックで準備済みのバッファーを渡します。H.264、HEVC、AV1向けで、次回のストリームから適用されます。デコーダーが不安定な場合はオフにしてください。</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">アップスケーラー</string>
-    <string name="summary_sgsr">低い解像度の映像を DELOS Pearl で拡大します。OpenGL ES 3.1 が必要です。HDR では対応していれば 10 ビットの P010 出力を使います。ストリームメニューでいつでも切り替えられます。ストリーム解像度はディスプレイより低く設定してください。</string>
+    <string name="summary_sgsr">DELOS Pearl は DELOS チームが独自に開発したアップスケーラーです。チームが学習させた小さなニューラルネットワークが、映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU で動作し、OpenGL ES 3.1 が必要です。HDR では対応していれば 10 ビットの P010 出力を使います。ストリームメニューでいつでも切り替えられます。ストリーム解像度はディスプレイより低く設定してください。</string>
     <string name="title_sgsr_quality">モード</string>
-    <string name="summary_sgsr_quality">DELOS Pearl は各フレームをくっきりしたエッジで拡大し、圧縮によるブロックノイズは強調せずになめらかにします。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
+    <string name="summary_sgsr_quality">DELOS チーム独自のアップスケーラー DELOS Pearl は各フレームを拡大します。学習済みの小さなネットワークが映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
     <string name="title_sgsr_sharpness">シャープネス</string>
     <string name="summary_sgsr_sharpness">DELOS Pearl がすでにかけているシャープに追加するシャープ (0〜100)。0 では何も追加しません。シャープのみでは、モード自体の 50% に加算されます。ライブで調整できます。</string>
     <string name="title_sgsr_supersampling_level">スーパーサンプリング品質</string>

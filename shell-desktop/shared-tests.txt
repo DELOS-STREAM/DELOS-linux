@@ -19,6 +19,7 @@ com/limelight/shell/ui/HyperspaceConfigTest.kt
 com/limelight/shell/ui/LaunchStageQueueTest.kt
 com/limelight/shell/ui/RowFirstTest.kt
 com/limelight/shell/ui/CueHapticsTest.kt
+com/limelight/shell/ui/BlockSafeStopsTest.kt
 com/limelight/diag/LogScrubberTest.kt
 com/limelight/diag/StreamSettingsSnapshotTest.kt
 com/limelight/shell/data/PlaytimeTrackerTest.kt

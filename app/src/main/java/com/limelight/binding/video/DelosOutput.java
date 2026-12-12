@@ -56,6 +56,8 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private static final int SHARPEN_ONLY = UpscalerMode.SHARPEN_ONLY.index();
     // DELOS Pearl, the upscaler (Pearl, #116): made on the GL thread with its first frame
     private Pearl pearl;
+    // DELOS Pearl's bit-rate input, measured by the decoder (null for the stream arrival, which never runs Pearl)
+    private final PearlQuality pearlQuality;
     private final int width, height;
     private volatile float sharpness;
     private volatile int mode;
@@ -224,10 +226,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
      * window before {@link #attachOutput}; until then the decoded frames are consumed and not shown.
      */
     public static DelosOutput create(Context app, StreamSurfaceHost surfaceHost, Surface output, int width, int height,
-                                      int sharpness, int mode, int supersamplingLevel, boolean tenBit,
-                                      boolean hdrActive, boolean attachLater, Runnable failure) {
+                                      PearlQuality pearlQuality, int sharpness, int mode, int supersamplingLevel,
+                                      boolean tenBit, boolean hdrActive, boolean attachLater, Runnable failure) {
         if (!isSupported(app)) return null;
-        DelosOutput renderer = new DelosOutput(width, height, sharpness, mode, supersamplingLevel,
+        DelosOutput renderer = new DelosOutput(width, height, pearlQuality, sharpness, mode, supersamplingLevel,
                 tenBit, hdrActive, failure, false, attachLater);
         FutureTask<Void> initialize = new FutureTask<>(() -> {
             renderer.initialize(app, surfaceHost, output);
@@ -249,7 +251,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                                              boolean tenBit, boolean hdrActive, Runnable failure) {
         if (!isSupported(app)) throw new IllegalStateException("Stream arrival requires GLES 3.1");
         if (hdrActive && !tenBit) throw new IllegalStateException("HDR arrival requires ten-bit FP16/P010 output");
-        DelosOutput renderer = new DelosOutput(width,height,0,0,1,tenBit,hdrActive,failure,true,false);
+        DelosOutput renderer = new DelosOutput(width,height,null,0,0,1,tenBit,hdrActive,failure,true,false);
         FutureTask<Void> initialize = new FutureTask<>(() -> { renderer.initialize(app,null,output); return null; });
         renderer.handler.post(initialize);
         try {
@@ -262,9 +264,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         }
     }
 
-    private DelosOutput(int width, int height, int sharpness, int mode, int supersamplingLevel, boolean tenBit,
-                         boolean hdrActive, Runnable failure, boolean arrivalOnly, boolean attachLater) {
+    private DelosOutput(int width, int height, PearlQuality pearlQuality, int sharpness, int mode, int supersamplingLevel,
+                         boolean tenBit, boolean hdrActive, Runnable failure, boolean arrivalOnly, boolean attachLater) {
         this.width = width;
+        this.pearlQuality = pearlQuality;
         this.sharpenGeometry = !arrivalOnly && mode == SHARPEN_ONLY;
         this.arrivalOnly = arrivalOnly;
         this.attachLater = attachLater;
@@ -794,7 +797,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
                 // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row
                 pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
-                        hdrActive);
+                        hdrActive,pearlQuality.qn());
                 source = supersampleTexture;
                 sampledWidth = internalWidth;
                 sampledHeight = internalHeight;

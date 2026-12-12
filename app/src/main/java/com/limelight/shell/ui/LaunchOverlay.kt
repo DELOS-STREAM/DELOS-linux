@@ -410,8 +410,8 @@ private fun DrawScope.drawPulses(center: Offset, k: Float, grow: Float, fade: Fl
         val outer = radius + halo
         drawCircle(
             Brush.radialGradient(
-                0f to Color.Transparent, ((radius - halo) / outer).coerceAtLeast(0f) to Color.Transparent,
-                radius / outer to colors.glow, 1f to Color.Transparent,
+                *blockSafeStops(0f to Color.Transparent, ((radius - halo) / outer).coerceAtLeast(0f) to Color.Transparent,
+                    radius / outer to colors.glow, 1f to Color.Transparent),
                 center = center, radius = outer,
             ),
             radius = outer, center = center, alpha = alpha,

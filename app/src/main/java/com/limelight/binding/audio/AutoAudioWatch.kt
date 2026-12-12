@@ -21,12 +21,15 @@ class AutoAudioWatch(context: Context, private val onChange: (AudioReading) -> U
         override fun onSpatializerEnabledChanged(spat: Spatializer, enabled: Boolean) = update()
         override fun onSpatializerAvailableChanged(spat: Spatializer, available: Boolean) = update()
     } else null
+    // AudioManager.getSpatializer() returns a new Spatializer each call, and a listener can only be removed from the instance
+    // it was added to: keep that one.
+    private val spatializer: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) am.spatializer else null
 
     init {
         update()
         am.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            am.spatializer.addOnSpatializerStateChangedListener(this.context.mainExecutor, spatial as Spatializer.OnSpatializerStateChangedListener)
+            (spatializer as Spatializer).addOnSpatializerStateChangedListener(this.context.mainExecutor, spatial as Spatializer.OnSpatializerStateChangedListener)
     }
 
     fun update() = onChange(SurroundAuto.current(context))
@@ -34,6 +37,6 @@ class AutoAudioWatch(context: Context, private val onChange: (AudioReading) -> U
     override fun close() {
         am.unregisterAudioDeviceCallback(devices)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            am.spatializer.removeOnSpatializerStateChangedListener(spatial as Spatializer.OnSpatializerStateChangedListener)
+            (spatializer as Spatializer).removeOnSpatializerStateChangedListener(spatial as Spatializer.OnSpatializerStateChangedListener)
     }
 }

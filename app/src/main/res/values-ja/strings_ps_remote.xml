@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">インターネット経由のプレイ: PSN にサインイン</string>
+    <string name="ps_remote_step_find">インターネット経由のプレイ: PSN でコンソールを検索</string>
+    <string name="ps_remote_step_session">インターネット経由のプレイ: PSN セッション</string>
+    <string name="ps_remote_step_wake">インターネット経由のプレイ: PSN 経由でコンソールを起動</string>
+    <string name="ps_remote_step_ctrl_hole">インターネット経由のプレイ: コンソールに接続中（コントロール）</string>
+    <string name="ps_remote_step_register">インターネット経由のプレイ: コンソールに登録中</string>
+    <string name="ps_remote_step_ctrl">インターネット経由のプレイ: セッションを開いています</string>
+    <string name="ps_remote_step_data_hole">インターネット経由のプレイ: コンソールに接続中（ストリーム）</string>
+    <string name="ps_remote_step_switch">インターネット経由のプレイ: ストリームを開始しています</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">このネットワークで %1$s が見つかりませんでした。外出先からプレイするには、PlayStation の設定（ネットワーク）で「インターネット経由でプレイ」をオンにしてください。</string>
+    <string name="ps_remote_handover">Wi-Fi が切れました: インターネット経由のプレイに切り替えています</string>
+    <string name="ps_remote_handover_metered">Wi-Fi が切れました: モバイルデータでインターネット経由のプレイに切り替えています</string>
+    <string name="ps_metered_notice">従量制ネットワーク: ストリームは最大 %1$d Mbps、1 時間あたり約 %2$s GB を使います。</string>
+    <string name="ps_remote_reason_sign_in">PSN がサインインを受け付けなくなりました。PlayStation の設定で「インターネット経由でプレイ」をもう一度オンにしてください。</string>
+    <string name="ps_remote_reason_psn">PSN が時間内に応答しませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="ps_remote_reason_no_console">PSN アカウントにリモートプレイがオンの本体が見つかりませんでした。</string>
+    <string name="ps_remote_reason_console">本体が応答しませんでした。電源オンまたはレストモードで、インターネットに接続し、リモートプレイをオンにしておく必要があります。</string>
+    <string name="ps_remote_reason_nat">このネットワークと本体のネットワークは直接つながりません。モバイルデータなど別のネットワークをお試しください。</string>
+    <string name="ps_remote_reason_udp">このネットワークはインターネット経由のプレイに必要な接続をブロックしています。モバイルデータなど別のネットワークをお試しください。</string>
+    <string name="ps_remote_reason_ipv4">このネットワークにはインターネット経由のプレイに必要な IPv4 接続がありません。別のネットワークをお試しください。</string>
+    <string name="ps_remote_reason_registration">本体が接続を拒否しました。自宅のネットワークでもう一度登録してください。</string>
+    <string name="ps_remote_reason_other">接続が切れました。詳細は診断ログにあります。</string>
+    <string name="ps_internet_play_on">インターネット経由のプレイがオンになりました</string>
+    <string name="ps_internet_play_off">インターネット経由のプレイはオフです: このデバイスは PSN からサインアウトしました</string>
+    <string name="ps_internet_play_not_kept">PSN から保存できるサインインが得られませんでした。インターネット経由のプレイはオフのままです。</string>
+    <string name="ps_settings_section_internet">インターネット経由のプレイ</string>
+    <string name="ps_settings_internet_play_title">インターネット経由でプレイ</string>
+    <string name="ps_settings_internet_play_description">外出先から PSN 経由で PS5 をプレイします。オンにすると Sony のサインインが開き、サインインはこのデバイスに暗号化して保存されます。オフにするとこのデバイスは PSN からサインアウトします。PSN アカウントの設定ですべてのデバイスをサインアウトできます。両方のネットワークで直接接続が可能である必要があります。これは Sony の公式機能ではありません。</string>
+    <string name="ps_settings_internet_handover_title">Wi-Fi が切れてもプレイを続ける</string>
+    <string name="ps_settings_internet_handover_description">自宅で始めたストリームが Wi-Fi を失うと、モバイルデータなどでインターネットと PSN 経由で続きます。オフ: ストリームは自宅のネットワークを待ちます。「インターネット経由でプレイ」が必要です。</string>
+    <string name="ps_settings_metered_bitrate_description">Android が従量制とみなすネットワーク（モバイルデータや一部のテザリングなど）で、PlayStation のストリームが使う上限です。自宅でもインターネット経由でも適用されます。値が低いほどデータ使用量が減ります。5 Mbps は 1 時間あたり約 2.3 GB です。</string>
+</resources>

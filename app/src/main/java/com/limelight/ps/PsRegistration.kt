@@ -39,14 +39,16 @@ object PsAccountId {
  * The registration request (3.4): a 0x1E0-byte filler carrying the aeropause (the ambassador in disguise), then the inner header
  * encrypted with the registration crypt at counter 0. [build] is pure so the test vectors cover it.
  */
-class PsRegistrationRequest(val target: PsTarget, val accountId: ByteArray, val pin: Int, val ambassador: ByteArray = random(16)) {
+open class PsRegistrationRequest(val target: PsTarget, val accountId: ByteArray, val pin: Int, val ambassador: ByteArray = random(16)) {
     /** The filler the reference uses ('A'): key0_off = 1, key1_off = 8. */
     private val filler = ByteArray(0x1E0) { 0x41 }
     val key0Off: Int = u(filler[0x18D]) and 0x1F
     val key1Off: Int = u(filler[0x000]) shr 3
-    val crypt: RpCrypt = RpCrypt.registration(target, ambassador, pin, key0Off)
+    open val crypt: RpCrypt by lazy { RpCrypt.registration(target, ambassador, pin, key0Off) }
+    /** The `HOST` header: a dummy address on the LAN; the internet registration sends the client's address (ps/remote). */
+    protected open val hostHeader: String get() = "10.0.2.15"
 
-    fun aeropause(): ByteArray = ByteArray(16) { i ->
+    open fun aeropause(): ByteArray = ByteArray(16) { i ->
         val a = u(ambassador[i])
         when (target) {
             PsTarget.PS4_8, PsTarget.PS4_9 -> ((a - i - 0x29) xor u(PsConstants.ECHO_B[i])).toByte()
@@ -77,7 +79,7 @@ class PsRegistrationRequest(val target: PsTarget, val accountId: ByteArray, val 
         val body = payload()
         val head = buildString {
             append("POST ${target.registPath} HTTP/1.1\r\n HTTP/1.1\r\n")
-            append("HOST: 10.0.2.15\r\n")
+            append("HOST: $hostHeader\r\n")
             append("User-Agent: remoteplay Windows\r\n")
             append("Connection: close\r\n")
             append("Content-Length: ${body.size}\r\n")

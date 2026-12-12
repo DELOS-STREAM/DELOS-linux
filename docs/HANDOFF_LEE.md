@@ -6,8 +6,8 @@ the system, the rules and how to work. Tracking issue: [#4](https://github.com/D
 
 **Status: not ready for release yet, but close.** The interface, the stream engine, HDR, Game Mode and the Steam Deck
 controls work on the owner's Steam Deck OLED. What still stands before a first release: the open items of section 7
-(above all the HDR exit portal specks [#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12), the owner's desktop
-(KDE) check of the HDR window fixes, packaging [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) and Steam setup
+(above all the owner's desktop (KDE) check of the HDR window fixes, packaging
+[#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) and Steam setup
 [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)). No release, version or tag without the owner's word.
 
 ## 0. Ten rules that matter most
@@ -225,7 +225,6 @@ against Moonlight Qt (2026-12-04) are in [#6](https://github.com/DELOS-STREAM/DE
 | Issue | What |
 |---|---|
 | [#7](https://github.com/DELOS-STREAM/DELOS-linux/issues/7) | HDR: the owner's desktop (KDE) check of the HDR window fixes; PS5 in Game Mode; an HDR TV through the dock; PyroWave HDR. Game Mode verified 2026-12-06: Steam Deck back buttons, touch, audio, statistics trace, focus after a stream, Steam's menus. |
-| [#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12) | HDR exit portal: specks in the rings' glow (HDR window only); what is ruled out is in the issue. |
 | [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) | Parity gaps from the 2026-12-05 item-by-item audit: backlight brightness, zoom and touch sensitivity, PS session parking, settings that do nothing on Linux (implement or hide), metered bitrate, Warp pacing, VRR, diagnostics share. |
 | [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11) | Add DELOS to Steam from the installer and settings, with cover, wide, hero and logo (`Delos-wt/steam-art`, final F2 set). |
 | [#9](https://github.com/DELOS-STREAM/DELOS-linux/issues/9) | Screenshots: implemented; needs one verified save on the Deck. |

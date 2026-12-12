@@ -23,8 +23,10 @@ internal data class PsNetwork(val mtuIn: Int, val mtuOut: Int, val rttMs: Int, v
  * failure, or more than [BUDGET_MS] in total, gives [PsNetwork.FALLBACK]: the stream starts as it did without Senkusha.
  * Single-threaded: every step sends, then receives (acking DATA, resending unacked DATA every 200 ms) until its answer or deadline.
  */
-internal class PsSenkusha(private val host: InetAddress) : AutoCloseable {
-    private val socket = DatagramSocket()
+internal class PsSenkusha(private val host: InetAddress, connected: DatagramSocket? = null) : AutoCloseable {
+    /** Internet play (ps/remote) passes the punched data socket, already connected to the console; it stays open after the test. */
+    private val external = connected != null
+    private val socket = connected ?: DatagramSocket()
     private val rng = SecureRandom()
     private val ownTag = rng.nextInt().let { if (it == 0) 1 else it }
     private var consoleTag = 0
@@ -49,7 +51,7 @@ internal class PsSenkusha(private val host: InetAddress) : AutoCloseable {
     }
 
     private fun measure(): PsNetwork {
-        socket.connect(InetSocketAddress(host, PORT))
+        if (!external) socket.connect(InetSocketAddress(host, PORT))
         socket.receiveBufferSize = 0x19000
         dontFragment = dontFragment(socket)
         handshake()
@@ -229,7 +231,7 @@ internal class PsSenkusha(private val host: InetAddress) : AutoCloseable {
         for (d in unacked.values) send(d)
     }
 
-    override fun close() { runCatching { socket.close() } }
+    override fun close() { if (!external) runCatching { socket.close() } }
 
     companion object {
         private const val TAG = "PsSenkusha"

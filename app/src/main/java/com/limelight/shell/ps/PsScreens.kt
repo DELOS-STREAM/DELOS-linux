@@ -48,6 +48,7 @@ import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsDiscovery
 import com.limelight.ps.PsHost
 import com.limelight.ps.PsRegistrationClient
+import com.limelight.ps.PsRoutes
 import com.limelight.shell.ContextMenu
 import com.limelight.shell.LocalShell
 import com.limelight.shell.ToastAction
@@ -163,6 +164,8 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
                         MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
                             store.remove(c.id)?.let { undo ->
+                                // Internet play forgets the console's PSN id, and its sign-in with the last PlayStation
+                                PsRoutes.internet?.consoleRemoved(context, c.id, store.consoles.value)
                                 shell.showToast(res.getString(R.string.ps_console_removed, c.name), Symbols.CHECK_CIRCLE,
                                     ToastAction(res.getString(R.string.profile_undo), undo))
                             }
@@ -279,8 +282,10 @@ private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val first = remember { FocusRequester() }
     InitialFocus(first)
     // Sony's page opens in its own full-screen activity, back there returns here (a desktop: the browser, the redirect address taken
-    // from the clipboard; psSignInNote says so)
-    val signIn = rememberPsSignIn { outcome ->
+    // from the clipboard; psSignInNote says so). With internet play on, the sign-in keeps its PSN tokens again (the account may change)
+    val internetPlay = PsRoutes.internet
+    val internet = internetPlay?.let { remember { it.signedIn(context) }.collectAsStateWithLifecycle().value } ?: false
+    val signIn = rememberPsSignIn(internet) { outcome ->
         when (outcome) {
             is PsSignInOutcome.Account -> {
                 store.accountId = outcome.id

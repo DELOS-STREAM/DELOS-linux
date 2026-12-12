@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">通过互联网游玩：登录 PSN</string>
+    <string name="ps_remote_step_find">通过互联网游玩：在 PSN 上查找主机</string>
+    <string name="ps_remote_step_session">通过互联网游玩：PSN 会话</string>
+    <string name="ps_remote_step_wake">通过互联网游玩：通过 PSN 唤醒主机</string>
+    <string name="ps_remote_step_ctrl_hole">通过互联网游玩：正在连接主机（控制）</string>
+    <string name="ps_remote_step_register">通过互联网游玩：正在向主机注册</string>
+    <string name="ps_remote_step_ctrl">通过互联网游玩：正在打开会话</string>
+    <string name="ps_remote_step_data_hole">通过互联网游玩：正在连接主机（串流）</string>
+    <string name="ps_remote_step_switch">通过互联网游玩：正在开始串流</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">在此网络中未找到 %1$s。要在外面游玩，请在 PlayStation 设置（网络）中打开“通过互联网游玩”。</string>
+    <string name="ps_remote_handover">Wi-Fi 已断开：正在切换到通过互联网游玩</string>
+    <string name="ps_remote_handover_metered">Wi-Fi 已断开：正在使用移动数据切换到通过互联网游玩</string>
+    <string name="ps_metered_notice">计费网络：串流最多使用 %1$d Mbps，每小时约 %2$s GB。</string>
+    <string name="ps_remote_reason_sign_in">PSN 不再接受该登录。请在 PlayStation 设置中重新打开“通过互联网游玩”。</string>
+    <string name="ps_remote_reason_psn">PSN 没有及时响应。请检查连接后重试。</string>
+    <string name="ps_remote_reason_no_console">在你的 PSN 账户中没有找到已开启遥控游玩的主机。</string>
+    <string name="ps_remote_reason_console">主机没有响应。主机必须开机或处于待机模式，已联网并开启遥控游玩。</string>
+    <string name="ps_remote_reason_nat">此网络和主机所在的网络无法直接连接。请尝试其他网络，例如移动数据。</string>
+    <string name="ps_remote_reason_udp">此网络阻止了通过互联网游玩所需的连接。请尝试其他网络，例如移动数据。</string>
+    <string name="ps_remote_reason_ipv4">此网络没有通过互联网游玩所需的 IPv4 连接。请尝试其他网络。</string>
+    <string name="ps_remote_reason_registration">主机拒绝了连接。请在家中网络重新配对。</string>
+    <string name="ps_remote_reason_other">连接中断。详细信息在诊断日志中。</string>
+    <string name="ps_internet_play_on">通过互联网游玩已打开</string>
+    <string name="ps_internet_play_off">通过互联网游玩已关闭：此设备已退出 PSN</string>
+    <string name="ps_internet_play_not_kept">PSN 没有提供可保存的登录。通过互联网游玩保持关闭。</string>
+    <string name="ps_settings_section_internet">通过互联网游玩</string>
+    <string name="ps_settings_internet_play_title">通过互联网游玩</string>
+    <string name="ps_settings_internet_play_description">在外面通过 PSN 游玩你的 PS5。打开后会显示 Sony 的登录页面，登录信息会加密保存在此设备上。关闭后此设备会退出 PSN；在 PSN 账户设置中可以让所有设备退出。两边的网络都必须允许直接连接。这不是 Sony 的官方功能。</string>
+    <string name="ps_settings_internet_handover_title">Wi-Fi 断开时继续游玩</string>
+    <string name="ps_settings_internet_handover_description">在家中开始的串流失去 Wi-Fi 时，会通过互联网和 PSN 继续，例如使用移动数据。关闭：串流会等待家中网络。需要打开“通过互联网游玩”。</string>
+    <string name="ps_settings_metered_bitrate_description">在 Android 标记为计费的网络（例如移动数据或某些热点）上，PlayStation 串流使用的最高码率，在家中或通过互联网都适用。数值越低，用的数据越少。5 Mbps 每小时约 2.3 GB。</string>
+</resources>

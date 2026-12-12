@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">Spielen über das Internet: Anmeldung bei PSN</string>
+    <string name="ps_remote_step_find">Spielen über das Internet: Konsole auf PSN suchen</string>
+    <string name="ps_remote_step_session">Spielen über das Internet: PSN-Sitzung</string>
+    <string name="ps_remote_step_wake">Spielen über das Internet: Konsole über PSN aufwecken</string>
+    <string name="ps_remote_step_ctrl_hole">Spielen über das Internet: Verbindung zur Konsole (Steuerung)</string>
+    <string name="ps_remote_step_register">Spielen über das Internet: Registrierung bei der Konsole</string>
+    <string name="ps_remote_step_ctrl">Spielen über das Internet: Sitzung wird geöffnet</string>
+    <string name="ps_remote_step_data_hole">Spielen über das Internet: Verbindung zur Konsole (Stream)</string>
+    <string name="ps_remote_step_switch">Spielen über das Internet: Stream wird gestartet</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">%1$s wurde in diesem Netzwerk nicht gefunden. Um unterwegs zu spielen, schalte Über das Internet spielen in den PlayStation-Einstellungen (Netzwerk) ein.</string>
+    <string name="ps_remote_handover">WLAN verloren: Wechsel zum Spielen über das Internet</string>
+    <string name="ps_remote_handover_metered">WLAN verloren: Wechsel zum Spielen über das Internet mit mobilen Daten</string>
+    <string name="ps_metered_notice">Getaktetes Netzwerk: Der Stream nutzt höchstens %1$d Mbps, etwa %2$s GB pro Stunde.</string>
+    <string name="ps_remote_reason_sign_in">PSN akzeptiert die Anmeldung nicht mehr. Schalte Über das Internet spielen in den PlayStation-Einstellungen erneut ein.</string>
+    <string name="ps_remote_reason_psn">PSN hat nicht rechtzeitig geantwortet. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="ps_remote_reason_no_console">In deinem PSN-Konto wurde keine Konsole mit eingeschaltetem Remote Play gefunden.</string>
+    <string name="ps_remote_reason_console">Die Konsole hat nicht geantwortet. Sie muss eingeschaltet oder im Ruhemodus sein, online und mit eingeschaltetem Remote Play.</string>
+    <string name="ps_remote_reason_nat">Dieses Netzwerk und das Netzwerk der Konsole können sich nicht direkt verbinden. Versuche ein anderes Netzwerk, etwa mobile Daten.</string>
+    <string name="ps_remote_reason_udp">Dieses Netzwerk blockiert die Verbindung, die das Spielen über das Internet braucht. Versuche ein anderes Netzwerk, etwa mobile Daten.</string>
+    <string name="ps_remote_reason_ipv4">Dieses Netzwerk hat keine IPv4-Verbindung, die das Spielen über das Internet braucht. Versuche ein anderes Netzwerk.</string>
+    <string name="ps_remote_reason_registration">Die Konsole hat die Verbindung abgelehnt. Kopple sie zu Hause erneut.</string>
+    <string name="ps_remote_reason_other">Die Verbindung ist abgebrochen. Details stehen im Diagnoseprotokoll.</string>
+    <string name="ps_internet_play_on">Spielen über das Internet ist eingeschaltet</string>
+    <string name="ps_internet_play_off">Spielen über das Internet ist aus: Dieses Gerät ist von PSN abgemeldet</string>
+    <string name="ps_internet_play_not_kept">PSN hat keine Anmeldung geliefert, die gespeichert werden kann. Spielen über das Internet bleibt aus.</string>
+    <string name="ps_settings_section_internet">Spielen über das Internet</string>
+    <string name="ps_settings_internet_play_title">Über das Internet spielen</string>
+    <string name="ps_settings_internet_play_description">Spiele deine PS5 unterwegs über PSN. Beim Einschalten öffnet sich die Anmeldung von Sony, und die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert. Ausschalten meldet dieses Gerät von PSN ab; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony.</string>
+    <string name="ps_settings_internet_handover_title">Weiterspielen, wenn das WLAN wegfällt</string>
+    <string name="ps_settings_internet_handover_description">Verliert ein zu Hause gestarteter Stream das WLAN, läuft er über das Internet und PSN weiter, zum Beispiel mit mobilen Daten. Aus: Der Stream wartet auf das Heimnetz. Benötigt Über das Internet spielen.</string>
+    <string name="ps_settings_metered_bitrate_description">Die höchste Bitrate eines PlayStation-Streams in einem Netzwerk, das Android als getaktet einstuft, etwa mobile Daten oder manche Hotspots, zu Hause oder über das Internet. Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.</string>
+</resources>

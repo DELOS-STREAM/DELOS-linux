@@ -235,10 +235,10 @@ final class PearlFilter {
     }
 
     /**
-     * One mip level's luma, as glGenerateMipmap makes the levels of the deblocked picture: each level half the size of
-     * the last (rounded down, at least 1), each pixel the mean of the 2x2 below it (an odd last row or column is left
-     * out; how a driver filters odd sizes is its own choice, the difference is a fraction of a pixel of the 4 px mean),
-     * read bilinearly with the edge pixel repeated, as textureLod reads it.
+     * One mip level's luma, as Pearl's mean pass ({@code pearl_mean.frag}) makes it of the deblocked and the smoothed
+     * picture: each level half the size of the last (rounded down, at least 1), each pixel the mean of the 2x2 below it
+     * (an odd last row or column is left out), read bilinearly with the edge pixel repeated, as a linearly filtered
+     * texture read gives it.
      */
     static final class Mip {
         final int width, height;
@@ -392,16 +392,18 @@ final class PearlFilter {
 
     /**
      * The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0..1, on top), smoothing,
-     * detail, upscale to the target size. {@code hdr}: the stream is HDR video (PQ code values).
+     * detail, upscale to the target size. {@code hdr}: the stream is HDR video (PQ code values). {@code qn}: the net's
+     * bit-rate input ({@link PearlNet#qn}); the scale input follows from the sizes.
      */
-    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, PearlNet net, boolean hdr) {
-        return upscale(detailed(stream, sharpness, net, hdr), outWidth, outHeight);
+    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, PearlNet net, boolean hdr, float qn) {
+        return upscale(detailed(stream, sharpness, net, hdr, qn, PearlNet.sn(outHeight, stream.height)), outWidth, outHeight);
     }
 
-    /** Pearl up to the upscale: the detailed picture at the stream's size. */
-    static Picture detailed(Picture stream, float sharpness, PearlNet net, boolean hdr) {
+    /** Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs {@code qn} and {@code sn}. */
+    static Picture detailed(Picture stream, float sharpness, PearlNet net, boolean hdr, float qn, float sn) {
         Picture deblocked = deblock(stream);
-        float[][] z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height));
+        float[][] z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height),
+                qn, sn);
         Params p = PearlNet.params(z, stream.width, stream.height, sharpness);
         return detail(smooth(stream, deblocked, p), p);
     }

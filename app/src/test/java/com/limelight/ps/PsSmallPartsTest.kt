@@ -167,4 +167,20 @@ class PsSmallPartsTest {
         assertFalse(p.contains("ps_gyro_aim_sensitivity"))
         assertEquals(PsPrefs.GYRO_AIM_H_DEFAULT * 2 to PsPrefs.GYRO_AIM_MAX, PsPrefs.gyroAim(p))
     }
+
+    @Test fun theTargetFollowsTheDiscoveryAnswerAndTheRpVersion() {
+        // A PS5 by its protocol; a PS4 by its firmware (8.0 from 8.00, 9.0 from 7.00, else 8.0's older keys)
+        assertEquals(PsTarget.PS5_1, PsTarget.fromDiscovery(PsDiscovery.PS5_PROTOCOL, "1000"))
+        assertEquals(PsTarget.PS4_10, PsTarget.fromDiscovery("00020020", "08000000"))
+        assertEquals(PsTarget.PS4_9, PsTarget.fromDiscovery("00020020", "07500000"))
+        assertEquals(PsTarget.PS4_8, PsTarget.fromDiscovery("00020020", "06000000"))
+        assertEquals(PsTarget.PS4_8, PsTarget.fromDiscovery(null, null))
+        assertEquals(PsTarget.PS5_1, PsTarget.fromRpVersion(" 1.0 ", ps5 = true))
+        assertNull(PsTarget.fromRpVersion("1.0", ps5 = false))
+        assertEquals(PsTarget.PS4_8, PsTarget.fromRpVersion("8.0", ps5 = false))
+        assertEquals(PsTarget.PS4_9, PsTarget.fromRpVersion("9.0", ps5 = false))
+        assertEquals(PsTarget.PS4_9, PsTarget.fromRpVersion("5.0", ps5 = false))
+        assertEquals(PsTarget.PS4_10, PsTarget.fromRpVersion("10.0", ps5 = false))
+        assertNull(PsTarget.fromRpVersion("11.0", ps5 = true))
+    }
 }

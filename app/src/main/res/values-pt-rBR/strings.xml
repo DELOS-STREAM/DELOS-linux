@@ -222,9 +222,9 @@
     <string name="summary_async_decode">O MediaCodec entrega os buffers prontos por callbacks em vez de polling. Para H.264, HEVC e AV1; vale para o próximo stream. Desative se o seu decodificador ficar menos estável.</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Amplia vídeo de resolução menor com o DELOS Pearl. Requer OpenGL ES 3.1; o HDR usa a saída P010 de dez bits quando suportada. Ative ao vivo no menu do stream. Escolha uma resolução de stream menor que a da tela.</string>
+    <string name="summary_sgsr">O DELOS Pearl é o upscaler próprio da equipe DELOS. Uma pequena rede neural treinada pela equipe o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Roda na GPU e requer OpenGL ES 3.1; o HDR usa a saída P010 de dez bits quando suportada. Ative ao vivo no menu do stream. Escolha uma resolução de stream menor que a da tela.</string>
     <string name="title_sgsr_quality">Modo</string>
-    <string name="summary_sgsr_quality">O DELOS Pearl amplia cada quadro com bordas nítidas e suaviza os blocos da compressão em vez de realçá-los. Apenas nitidez aplica nitidez no tamanho do stream. HDR e a troca ao vivo funcionam nos dois modos.</string>
+    <string name="summary_sgsr_quality">O DELOS Pearl, upscaler próprio da equipe DELOS, amplia cada quadro; sua pequena rede treinada se adapta a cada parte da imagem e ao bitrate, limpa a compressão e mantém as texturas nítidas. Apenas nitidez aplica nitidez no tamanho do stream. HDR e a troca ao vivo funcionam nos dois modos.</string>
     <string name="title_sgsr_sharpness">Nitidez</string>
     <string name="summary_sgsr_sharpness">Nitidez extra além da que o DELOS Pearl já aplica, de 0 a 100; 0 não adiciona nada. Com Apenas nitidez, soma-se aos 50 % do próprio modo. Ajustável ao vivo.</string>
     <string name="title_sgsr_supersampling_level">Qualidade do supersampling</string>

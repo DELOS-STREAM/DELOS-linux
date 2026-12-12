@@ -270,10 +270,12 @@ fun Modifier.focusEffects(
                     val c = colors.glow
                     drawCircle(
                         Brush.radialGradient(
-                            0f to c.copy(alpha = c.alpha * a),
-                            inner / outer to c.copy(alpha = c.alpha * a),
-                            (inner / outer + 1f) / 2f to c.copy(alpha = c.alpha * a * .32f),
-                            1f to Color.Transparent,
+                            *blockSafeStops(
+                                0f to c.copy(alpha = c.alpha * a),
+                                inner / outer to c.copy(alpha = c.alpha * a),
+                                (inner / outer + 1f) / 2f to c.copy(alpha = c.alpha * a * .32f),
+                                1f to Color.Transparent,
+                            ),
                             center = Offset(size.width / 2f, size.height / 2f), radius = outer,
                         ),
                         radius = outer, center = Offset(size.width / 2f, size.height / 2f),
