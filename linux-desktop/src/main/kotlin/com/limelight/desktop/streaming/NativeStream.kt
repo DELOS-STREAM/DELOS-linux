@@ -1105,6 +1105,9 @@ internal class NativeStream(
         // A console stream: its frames' decoder numbers (NativePsMedia) and the round trip PsConnection measures on its acks
         val video = live?.videoStats() ?: NativePsMedia.videoStats()
         val rtt = if (ps != null) ps.getEstimatedRttInfo() else runCatching { MoonBridge.getEstimatedRttInfo() }.getOrDefault(-1L)
+        // A PyroWave stream's backlog window, taken with the other counters so both cover the same second
+        // (MediaCodecDecoderRenderer.java:1659); it also shows the PyroWave reading
+        val pyroWaveStats = live?.takeIf { renderer.videoFormat and MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE != 0 }?.takePyroWaveStats()
         // The first call only sets the window's start: there is no rate yet (unavailable, not zero)
         val window = statsWindow.next(System.nanoTime(), delivered, drawn, video) ?: return
         val stages = renderer.latency.summarize()
@@ -1127,6 +1130,7 @@ internal class NativeStream(
             window.lossPercent ?: -1f, rttMs, rttVarianceMs,
             window.decodeMs ?: 0f, output?.gpuTimeMs ?: 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
+            backlog = pyroWaveStats?.let { com.limelight.binding.video.PyroWaveBacklog(it, window.seconds) },
             renderLatency = latency,
             gameFps = frameGenRates?.get(0) ?: -1f, shownFps = frameGenRates?.get(1) ?: -1f,
         ).also {
@@ -1371,7 +1375,7 @@ internal class NativeStream(
  * (@waspsoton) DELOS for Linux backend).
  */
 internal class StatsWindow {
-    class Window(val incomingFps: Float, val renderingFps: Float, val decodeMs: Float?, val lossPercent: Float?, val receivedFps: Float,
+    class Window(val seconds: Float, val incomingFps: Float, val renderingFps: Float, val decodeMs: Float?, val lossPercent: Float?, val receivedFps: Float,
                  val handOffMs: Float?, val receiveMbps: Float? = null, val jitterMs: Float? = null, val hostMs: Float? = null,
                  val decodeQueueMs: Float? = null, val decodeWorkMs: Float? = null)
 
@@ -1389,6 +1393,7 @@ internal class StatsWindow {
         val gaps = video.arrivalGaps - this.video.arrivalGaps
         val hostFrames = video.hostLatencyFrames - this.video.hostLatencyFrames
         val window = if (seconds <= 0f) null else Window(
+            seconds = seconds,
             incomingFps = if (video.outputFrames >= 0 && this.video.outputFrames >= 0)
                 (video.outputFrames - this.video.outputFrames) / seconds else (delivered - this.delivered) / seconds,
             receivedFps = received / seconds,

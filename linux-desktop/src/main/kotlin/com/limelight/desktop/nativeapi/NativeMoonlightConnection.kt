@@ -196,6 +196,13 @@ class NativeMoonlightConnection(
     fun videoStats(): VideoStats = VideoStats.of(nativeVideoStats())
 
     /**
+     * A PyroWave stream's backlog numbers since the last call, in [com.limelight.binding.video.PyroWaveRenderer]'s STAT_* order, for
+     * [com.limelight.binding.video.PyroWaveBacklog] (Android: PyroWaveRenderer.takeStats). All zero without a PyroWave stream.
+     */
+    fun takePyroWaveStats(): LongArray =
+        LongArray(com.limelight.binding.video.PyroWaveRenderer.STAT_COUNT).also { nativeTakePyroWaveStats(it) }
+
+    /**
      * The audio playback's numbers since the audio started, for the diagnostic log ([com.limelight.desktop.streaming.AudioLog]); the
      * peak is the loudest sample since the last call. Null before the audio renderer exists.
      */
@@ -262,6 +269,7 @@ class NativeMoonlightConnection(
     private external fun nativeSendKeepAlive()
     private external fun nativeSendMouseHScroll(amount: Int)
     private external fun nativeVideoStats(): LongArray?
+    private external fun nativeTakePyroWaveStats(out: LongArray)
     private external fun nativeAudioStats(): LongArray?
     private external fun nativeAudioChannels(): Int
 

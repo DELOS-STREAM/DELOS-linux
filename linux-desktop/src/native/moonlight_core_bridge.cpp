@@ -98,6 +98,33 @@ int g_video_format = 0;
 std::atomic<uint64_t> g_pyrowave_decoded{0};
 std::atomic<uint64_t> g_pyrowave_gpu_frames{0};
 int g_pyrowave_cpu_slot = 0;
+// A PyroWave stream's backlog window (Android: pyrowave_renderer.cpp WindowStats, PyroWaveRenderer.STAT_*), taken and reset by
+// nativeTakePyroWaveStats once a second for the statistics' PyroWave reading (PyroWaveBacklog). Times in microseconds on
+// moonlight-common-c's clock. DELOS for Linux presents on the window's thread, not on the video thread: the fence, swapchain and
+// present waits Android measures there stay 0.
+struct PyroWaveWindow {
+    uint32_t totalFrames = 0;
+    uint32_t receivedFrames = 0;
+    uint32_t renderedFrames = 0;
+    uint32_t lostFrames = 0;
+    uint32_t partialFrames = 0;
+    uint32_t hostLatencyFrames = 0;
+    uint32_t hostLatencyMin = 0;
+    uint32_t hostLatencyMax = 0;
+    uint64_t hostLatencyTotal = 0;
+    uint32_t skippedFrames = 0;
+    uint64_t stallTotalUs = 0;
+    uint64_t stallMaxUs = 0;
+    uint32_t submitAgeFrames = 0;
+    uint64_t submitAgeTotalUs = 0;
+    uint64_t submitAgeMaxUs = 0;
+    uint32_t presentAgeFrames = 0;
+    uint64_t presentAgeTotalUs = 0;
+    uint64_t presentAgeMaxUs = 0;
+};
+std::mutex g_pyrowave_window_lock;
+PyroWaveWindow g_pyrowave_window;
+int g_pyrowave_window_last_frame = 0;
 std::string g_pyrowave_status;
 int g_video_rate = 60;
 int g_surface_width = 0;
@@ -611,7 +638,62 @@ void recordReceived(PDECODE_UNIT unit) {
  * BUFFER_TYPE_LOST, record starts BUFFER_TYPE_RECORD_START. It goes to the window's GL as a GPU slot while the window can read
  * them, else through the CPU slots. Every frame is independent: a host keyframe is never asked for. Caller holds g_video_decoder_mutex.
  */
+/**
+ * One PyroWave frame into the backlog window, as PyroWave_SubmitDecodeUnit counts it (Android pyrowave_renderer.cpp:3794): the time
+ * the call held the video thread (and with it common-c's socket reads), the frame's age when the decoder started on it and, when it
+ * reached the window, when it was handed over; a frame that did not is skipped.
+ */
+struct PyroWaveWindowRecord {
+    PDECODE_UNIT unit;
+    uint64_t startUs = LiGetMicroseconds();
+    bool partial = false;
+    bool rendered = false;
+
+    ~PyroWaveWindowRecord() {
+        const uint64_t endUs = LiGetMicroseconds();
+        const uint64_t stallUs = endUs > startUs ? endUs - startUs : 0;
+        const auto ageUs = [](uint64_t now, uint64_t since) { return since != 0 && now > since ? now - since : 0; };
+        const uint64_t submitAgeUs = ageUs(startUs, unit->receiveTimeUs);
+        const uint64_t presentAgeUs = ageUs(endUs, unit->receiveTimeUs);
+        std::lock_guard<std::mutex> lock(g_pyrowave_window_lock);
+        PyroWaveWindow& w = g_pyrowave_window;
+        if (g_pyrowave_window_last_frame != 0 && unit->frameNumber > g_pyrowave_window_last_frame + 1) {
+            w.lostFrames += static_cast<uint32_t>(unit->frameNumber - g_pyrowave_window_last_frame - 1);
+            w.totalFrames += static_cast<uint32_t>(unit->frameNumber - g_pyrowave_window_last_frame - 1);
+        }
+        g_pyrowave_window_last_frame = unit->frameNumber;
+        w.totalFrames++;
+        w.receivedFrames++;
+        w.stallTotalUs += stallUs;
+        w.stallMaxUs = std::max(w.stallMaxUs, stallUs);
+        if (unit->receiveTimeUs != 0) {
+            w.submitAgeFrames++;
+            w.submitAgeTotalUs += submitAgeUs;
+            w.submitAgeMaxUs = std::max(w.submitAgeMaxUs, submitAgeUs);
+        }
+        if (rendered) {
+            w.renderedFrames++;
+            if (unit->receiveTimeUs != 0) {
+                w.presentAgeFrames++;
+                w.presentAgeTotalUs += presentAgeUs;
+                w.presentAgeMaxUs = std::max(w.presentAgeMaxUs, presentAgeUs);
+            }
+        } else {
+            w.skippedFrames++;
+        }
+        if (partial) w.partialFrames++;
+        if (unit->frameHostProcessingLatency != 0) {
+            const uint32_t latency = unit->frameHostProcessingLatency;
+            w.hostLatencyMin = w.hostLatencyFrames == 0 ? latency : std::min(w.hostLatencyMin, latency);
+            w.hostLatencyMax = std::max(w.hostLatencyMax, latency);
+            w.hostLatencyTotal += latency;
+            w.hostLatencyFrames++;
+        }
+    }
+};
+
 int submitPyroWave(PDECODE_UNIT unit) {
+    PyroWaveWindowRecord record{unit};
     static thread_local std::vector<uint8_t> frame;
     static thread_local std::vector<PyroWaveFraming::Segment> segments;
     frame.resize(static_cast<size_t>(unit->fullLength));
@@ -625,6 +707,7 @@ int submitPyroWave(PDECODE_UNIT unit) {
         segments.push_back({offset, static_cast<size_t>(entry->length), entry->bufferType == BUFFER_TYPE_LOST,
                             entry->bufferType == BUFFER_TYPE_RECORD_START});
         offset += static_cast<size_t>(entry->length);
+        record.partial |= entry->bufferType == BUFFER_TYPE_LOST;
     }
     if (g_last_frame_number != 0 && unit->frameNumber > g_last_frame_number + 1) {
         g_frames_lost.fetch_add(static_cast<uint64_t>(unit->frameNumber - g_last_frame_number - 1), std::memory_order_relaxed);
@@ -660,6 +743,7 @@ int submitPyroWave(PDECODE_UNIT unit) {
                 delivered = !env->ExceptionCheck() && accepted == JNI_TRUE;
                 finishCallback(env);
             }
+            record.rendered = delivered;
             if (delivered) g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
             else g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
         } else {
@@ -683,6 +767,7 @@ int submitPyroWave(PDECODE_UNIT unit) {
         decoded = true;
         presentVideoFrame(slot, g_surface_width, g_surface_height, unit->frameNumber, static_cast<int64_t>(unit->presentationTimeUs),
             false, COLORSPACE_REC_709, false);
+        record.rendered = true;
     }
     g_pyrowave_decoded.fetch_add(1, std::memory_order_relaxed);
     const auto submitNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -710,6 +795,11 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_pyrowave_status.clear();
     g_pyrowave_decoded.store(0);
     g_pyrowave_gpu_frames.store(0);
+    {
+        std::lock_guard<std::mutex> lock(g_pyrowave_window_lock);
+        g_pyrowave_window = {};
+        g_pyrowave_window_last_frame = 0;
+    }
     g_video_packets_received.store(0);
     g_video_decode_units_submitted.store(0);
     g_video_decode_units_dropped.store(0);
@@ -1744,6 +1834,29 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
     jlongArray result = env->NewLongArray(14);
     if (result != nullptr) env->SetLongArrayRegion(result, 0, 14, values);
     return result;
+}
+
+// A PyroWave stream's backlog window since the last call, in PyroWaveRenderer.STAT_* order into [out] (Android:
+// PyroWaveRenderer.nativeTakeStats), then reset. What DELOS for Linux does not measure there is 0 (GPU timings, Sharpen, the video
+// thread's present waits), the 1 % low -100 (too few frames) and the swapchain's -1 (none on the video thread).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeTakePyroWaveStats(JNIEnv* env, jobject, jlongArray out) {
+    PyroWaveWindow w;
+    {
+        std::lock_guard<std::mutex> lock(g_pyrowave_window_lock);
+        w = g_pyrowave_window;
+        g_pyrowave_window = {};
+    }
+    const jlong values[] = {w.totalFrames, w.receivedFrames, w.renderedFrames, w.lostFrames, w.partialFrames,
+                            w.hostLatencyFrames, w.hostLatencyMin, w.hostLatencyMax, static_cast<jlong>(w.hostLatencyTotal),
+                            0, 0, -100, 0, 0,
+                            w.skippedFrames, static_cast<jlong>(w.stallTotalUs), static_cast<jlong>(w.stallMaxUs),
+                            w.submitAgeFrames, static_cast<jlong>(w.submitAgeTotalUs), static_cast<jlong>(w.submitAgeMaxUs),
+                            w.presentAgeFrames, static_cast<jlong>(w.presentAgeTotalUs), static_cast<jlong>(w.presentAgeMaxUs),
+                            0, 0, 0,
+                            0, 0, 0, 0, 0,
+                            -1, -1, -1};
+    env->SetLongArrayRegion(out, 0, std::min<jsize>(env->GetArrayLength(out), static_cast<jsize>(std::size(values))), values);
 }
 
 // The stream's sound for the statistics overlay's Audio reading (Android: AndroidAudioRenderer.publishReading): its channels while
