@@ -849,6 +849,10 @@ internal class NativeStream(
         override fun setUpscalingMode(mode: Int) { output?.setUpscalingMode(mode) }
         override fun setUpscalingSharpness(percent: Int) { output?.setUpscalingSharpness(percent) }
         override fun setSupersamplingLevel(level: Int) { output?.setSupersamplingLevel(level) }
+        // DELOS Tide (MediaCodecDecoderRenderer's isFrameGenAvailable, setFrameGenMultiplier): after the DELOS output, SDR only
+        override val isFrameGenAvailable: Boolean get() = output != null && hdrWindow == null
+        override val frameGenMultiplier: Int get() = output?.frameGenMultiplier ?: 1
+        override fun setFrameGenMultiplier(multiplier: Int) { output?.setFrameGenMultiplier(multiplier) }
     }
 
     override val launchStreamParameters: String
@@ -1100,6 +1104,8 @@ internal class NativeStream(
         val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
         // The DELOS output's line and GPU time (DelosOutput.getScaleDescription, gpuTimeMs: the Upscaling row), SDR streams only
         val output = renderer.delosOutput?.takeIf { hdr == null && it.active }
+        // DELOS Tide's game and shown rates (MediaCodecDecoderRenderer.java:3261), null while it does not run
+        val frameGenRates = output?.takeFrameGenRates()
         stats?.update(StreamStats(
             width, height, prefConfig.fps,
             window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), output?.scaleDescription,
@@ -1107,6 +1113,7 @@ internal class NativeStream(
             window.decodeMs ?: 0f, output?.gpuTimeMs ?: 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
             renderLatency = latency,
+            gameFps = frameGenRates?.get(0) ?: -1f, shownFps = frameGenRates?.get(1) ?: -1f,
         ).also {
             it.console = ps?.consoleStats()
             // The sound's channels while it plays (MediaCodecDecoderRenderer.java:3274 snapshot.setAudio)
@@ -1117,7 +1124,7 @@ internal class NativeStream(
             it.measurements = StreamMeasurements(
                 window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToPresentMs ?: -1f, presents?.lowFps ?: -1f,
                 window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
-                LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, Math.round(prefConfig.fps)), latency?.avgMs,
+                LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, frameGenRates?.get(0)?.takeIf { r -> r > 0f }?.let { r -> Math.round(r) } ?: Math.round(prefConfig.fps)), latency?.avgMs,
                 presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, requestedBitrateKbps ?: prefConfig.bitrate, null,
             )
         })

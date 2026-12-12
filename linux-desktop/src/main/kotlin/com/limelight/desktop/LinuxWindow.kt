@@ -172,6 +172,8 @@ fun runLinuxShell(args: Array<String>) {
     // asked to draw without OpenGL has none, and a GL that cannot run it reports the upscaler unavailable during the stream
     com.limelight.shell.settings.DesktopDecoders.delosOutput =
         com.limelight.desktop.nativeapi.VideoPaths.gpuFramesRefusal(System.getenv("SKIKO_RENDER_API") ?: System.getProperty("skiko.renderApi")) == null
+    // DELOS Tide runs after it, with its own motion (Android's TideMotion; no desktop GL estimates motion), on the same SDR streams
+    com.limelight.shell.settings.DesktopDecoders.frameGeneration = com.limelight.shell.settings.DesktopDecoders.delosOutput
     // Lines from later starts, kept until the shell exists (on the window's thread)
     var linkTarget: LinuxShell? = null
     val waitingLinks = ArrayList<String>()

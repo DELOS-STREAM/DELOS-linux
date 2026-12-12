@@ -17,7 +17,9 @@ import java.awt.Window
  * skips its frame limiter), so the UI thread draws a frame the moment it is decoded and the compositor shows the newest frame at
  * its refresh: the latch at the vsync is the compositor's. Which picture each draw shows, and how long a draw without a new picture
  * (the menu's animation, the statistics) waits for one, is the stream's shared pacing ([StreamPacing], [PacedDraws]), the very one
- * the HDR stream window runs ([HdrFramePacer]). [detach] restores the window.
+ * the HDR stream window runs ([HdrFramePacer]). DELOS Tide adds its draws: one for each generated step at the time the DELOS output plans
+ * it ([com.limelight.binding.video.LinuxDelosOutput.nextDrawNanos]), without waiting for a decoded frame first. [detach] restores
+ * the window.
  */
 class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val log: (String) -> Unit) {
     private class Attachment(val layer: SkiaLayer, val delegate: SkikoRenderDelegate, val glRenderer: Any?, val properties: SkiaLayerProperties?)
@@ -31,12 +33,17 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
     }
 
     internal fun drawableFrame(): PresentedVideoFrame? {
-        if (renderer.usesPacedSlots()) scheduledRedraw.intValue // track the redraw requested at a queued frame's deadline
+        // Track the redraw requested at a queued frame's deadline or for DELOS Tide's next generated step
+        scheduledRedraw.intValue
         return draws.picture()
     }
 
     internal fun pictureDrawn() {
-        val next = draws.drawn() ?: return redrawTimer.stop()
+        val queued = draws.drawn()
+        // DELOS Tide: the window draws once more for each generated step, just after the refresh before the step's own (its picture
+        // stays the newest decoded one; the stage shows the step whose refresh the draw lands in)
+        val step = renderer.delosOutput?.nextDrawNanos()?.takeIf { it > 0L }
+        val next = if (queued != null && step != null) minOf(queued, step) else queued ?: step ?: return redrawTimer.stop()
         val remaining = next - System.nanoTime()
         redrawTimer.initialDelay = ((remaining + 999_999L) / 1_000_000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
         redrawTimer.restart()
@@ -76,7 +83,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
 
     /** On the UI thread, when the stream's video leaves the window. */
     fun detach() {
-        if (renderer.usesPacedSlots()) redrawTimer.stop()
+        redrawTimer.stop()
         for (attachment in attachments) {
             if (attachment.layer.renderDelegate is PacedDelegate) attachment.layer.renderDelegate = attachment.delegate
             if (attachment.glRenderer != null && attachment.properties != null) runCatching { propertiesField(attachment.glRenderer)?.set(attachment.glRenderer, attachment.properties) }
@@ -89,7 +96,7 @@ class WindowFramePacer(private val renderer: FfmpegVideoRenderer, private val lo
     private inner class PacedDelegate(private val delegate: SkikoRenderDelegate) : SkikoRenderDelegate {
         override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
             // The frame's time is when it really starts: an animation must not draw a moment it already left behind
-            delegate.onRender(canvas, width, height, draws.beforeDraw())
+            delegate.onRender(canvas, width, height, draws.beforeDraw(renderer.delosOutput?.stepDue(System.nanoTime()) == true))
         }
     }
 

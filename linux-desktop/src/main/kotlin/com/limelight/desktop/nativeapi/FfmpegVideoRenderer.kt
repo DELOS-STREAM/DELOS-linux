@@ -107,7 +107,7 @@ class FfmpegVideoRenderer(
             com.limelight.diag.DiagLog.i("Stream", it)
         }
         delosOutput = output
-        outputPass = DelosOutputPass(output)
+        outputPass = DelosOutputPass(output, presents)
     }
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
     val frame: StateFlow<PresentedVideoFrame?> = mutableFrame

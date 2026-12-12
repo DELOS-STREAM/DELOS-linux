@@ -204,10 +204,13 @@ internal class PacedDraws<T : Any>(private val pacing: StreamPacing<T>) {
         vblank = null
     }
 
-    /** Before a draw: one without a new picture waits for one, at most until the refresh's deadline. Returns when the draw starts. */
-    fun beforeDraw(): Long {
+    /**
+     * Before a draw: one without a new picture waits for one, at most until the refresh's deadline, unless [due] (a generated frame
+     * of DELOS Tide must make its refresh). Returns when the draw starts.
+     */
+    fun beforeDraw(due: Boolean = false): Long {
         val now = System.nanoTime()
-        if (!pacing.usesPhaseLock && !pacing.hasUndrawn && lastStart > 0L && periodNanos > 0L) {
+        if (!due && !pacing.usesPhaseLock && !pacing.hasUndrawn && lastStart > 0L && periodNanos > 0L) {
             val clock = vblank
             val deadline = deadline(lastStart, periodNanos, StreamPacing.SLACK_NANOS) { if (clock != null && clock.alive) clock.nextAfter(it) else 0L }
             if (deadline > now) pacing.awaitFrame(deadline)

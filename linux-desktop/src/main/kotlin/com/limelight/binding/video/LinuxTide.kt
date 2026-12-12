@@ -8,8 +8,8 @@ import com.limelight.desktop.nativeapi.LinuxGl
  * the pair history, the repeat test ([TideDecisions], the DIFF grid), the cadence plan, and interpolation between the two newest
  * distinct pictures with Android's passes (the shared [TideShaders]: pre-shift and per-block choice, vector median, best of nine, the
  * fast camera's ladder ([LinuxTideCamera]), still mask, dense field, INTERP). Differences, each a technical limit: the block vectors
- * come from [LinuxTideMotion] (Apple's Lucas-Kanade flow) because no desktop GL estimates motion, so their orientation is known and
- * there is no `orient()` pass and no driver extrapolation; the log-only vector statistics (STATS) are not ported. Runs in the GL
+ * come from [LinuxTideMotion] (the own motion, which Android runs on every GPU without the Adreno driver's motion estimation)
+ * because no desktop GL estimates motion, so their orientation is known and there is no `orient()` pass and no driver extrapolation; the log-only vector statistics (STATS) are not ported. Runs in the GL
  * context current on the calling thread.
  */
 internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable {
@@ -54,8 +54,8 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var motion = 0
     private var lumaProgram = 0
     private var motionReady = false
-    private val signX = LinuxTideMotion.SIGN
-    private val signY = LinuxTideMotion.SIGN
+    private val signX = TideFlow.SIGN
+    private val signY = TideFlow.SIGN
     private var motionFiltered = 0
     private var motionWidth = 0
     private var motionHeight = 0
@@ -68,8 +68,8 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var shiftProgram = 0
     private var lumaShiftProgram = 0
     private var chooseProgram = 0
-    private val blockX = LinuxTideMotion.BLOCK
-    private val blockY = LinuxTideMotion.BLOCK
+    private val blockX = TideFlow.BLOCK
+    private val blockY = TideFlow.BLOCK
     private var preShiftOff = false
     private var shiftActive = false
     private var fieldPicture = -1L
@@ -481,9 +481,8 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
 
     /** Tide.java:1027-1049 with the motion's own block (8 × 8 luma px) and its pyramids. */
     private fun allocateWarp() {
-        val (lw, lh) = LinuxTideMotion.lumaSize(width, height)
-        lumaWidth = lw
-        lumaHeight = lh
+        lumaWidth = TideFlow.lumaWidth(width)
+        lumaHeight = TideFlow.lumaHeight(height)
         luma[0] = texture(LinuxGl.GL_R8, lumaWidth, lumaHeight)
         luma[1] = texture(LinuxGl.GL_R8, lumaWidth, lumaHeight)
         lumaShifted = texture(LinuxGl.GL_R8, lumaWidth, lumaHeight)
