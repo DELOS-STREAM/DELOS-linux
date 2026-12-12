@@ -105,7 +105,8 @@ carry no controller index; multiple-controller support is outside this specifica
     pairs (only the tokens are not kept). A sign-in with another account forgets the console matches; removing a console
     forgets its match, removing the last PlayStation signs out (also while internet play is off). A refused refresh signs
     out. Uninstalling removes the sealed record with the app's data (DELOS for Linux's uninstaller keeps its settings and
-    paired consoles, and the sealed sign-in with them, in the data directory; Sign out of PSN first removes it); `ps_psn` is excluded from backup and device transfer,
+    paired consoles but deletes `ps_psn.json` and `psn_tokens.key`, also the Flatpak's; `pacman -R` or `flatpak uninstall`
+    alone leave them); `ps_psn` is excluded from backup and device transfer,
     and the Keystore key never leaves the device, so a restore cannot bring an old sign-in back. Each PSN call takes the token of its moment (`PsnApi(token: () -> String)`), so leaving after a long stream
     uses a refreshed one. The session id is recorded when PSN creates it and forgotten when PSN answers the leave
     (`PsRemotePlay.leave`): a confirmed leave, and an HTTP 404 too, which PSN gives when the console's end of the stream

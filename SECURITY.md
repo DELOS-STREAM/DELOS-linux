@@ -65,10 +65,11 @@ The paired PC or registered console sends video and audio and receives the user'
   opens Sony's page in the browser and takes the redirect address from the clipboard (as for pairing).
   Turning internet play off keeps the sealed tokens (so turning it on again needs no new sign-in); they are not used while it
   is off. **Sign out of PSN** (under the switch, after a confirmation), a refused refresh, removing the last paired
-  PlayStation, or uninstalling DELOS for Android deletes the tokens, the account and the console matches; there is no
-  known server-side revoke for this client, and the PSN account page can sign out every device. DELOS for Linux's
-  uninstaller keeps the settings and paired consoles in the data directory, and the sealed sign-in with them: Sign out of
-  PSN before uninstalling removes it. The preferences are excluded from backup
+  PlayStation, or uninstalling deletes the tokens, the account and the console matches; there is no known server-side
+  revoke for this client, and the PSN account page can sign out every device. DELOS for Linux's uninstaller
+  (`delos-installer.sh --uninstall`, `uninstall-user.sh`) keeps the settings and paired consoles in the data directory
+  but deletes the sealed record and its key (`ps_psn.json`, `psn_tokens.key`), also the Flatpak's; `pacman -R` or
+  `flatpak uninstall` alone cannot reach a user's data and leave them (Sign out of PSN first). The preferences are excluded from backup
   and device transfer and the Keystore key never leaves the device, so a restore cannot bring an old sign-in back. With
   internet play off, pairing's sign-in is the plain one above (no device id, nothing kept but the account ID). The client presents itself to PSN as Sony's Windows Remote Play client; this is not an official Sony feature
   (the settings say so). Over the internet the
@@ -171,7 +172,7 @@ Except for exported screenshots and the TV home screen row, this data is in priv
 | The diagnostic log and crash file | No |
 | Downloaded artwork and cached game facts | Yes, where the system backs up app files |
 | `ps_consoles`: PSN account ID (`account`), console names, addresses, MAC addresses, registration key (`regist`) and session credential (`morning`) | No: shared preferences are excluded from backup and device transfer |
-| `ps_psn` (from the first internet play sign-in until Sign out of PSN, a refused refresh, removing the last PlayStation or uninstalling DELOS for Android; kept while internet play is off, and on DELOS for Linux through an uninstall, as its settings are): whether internet play is on; the sealed record of the PSN access and refresh tokens, their expiry and this device's PSN device id (AES-GCM under an Android Keystore key; DELOS for Linux: under the key in `psn_tokens.key`, mode 0600); the PSN user id; each console's PSN device id; the id of a PSN session not yet left | No: shared preferences are excluded from backup and device transfer. DELOS for Linux keeps them in its own data directory and makes no backup |
+| `ps_psn` (from the first internet play sign-in until Sign out of PSN, a refused refresh, removing the last PlayStation or uninstalling (on DELOS for Linux through its uninstaller, which keeps the other settings); kept while internet play is off): whether internet play is on; the sealed record of the PSN access and refresh tokens, their expiry and this device's PSN device id (AES-GCM under an Android Keystore key; DELOS for Linux: under the key in `psn_tokens.key`, mode 0600); the PSN user id; each console's PSN device id; the id of a PSN session not yet left | No: shared preferences are excluded from backup and device transfer. DELOS for Linux keeps them in its own data directory and makes no backup |
 | PlayStation preferences (`ps_settings`) | No: shared preferences are excluded from backup and device transfer |
 | Stream screenshots exported through MediaStore to shared `Pictures/DELOS` | Outside private app storage; accessible to other apps with Android media access and subject to the user's media-backup settings |
 | Android TV home screen row: the 16:9 game cards (`files/tvchannel`), and the PC names, game names and signed launch links of the recently played games in the system TV provider | Cards: yes, where the system backs up app files. The TV provider entries are outside private app storage: the launcher reads them, and the cards reach it through the exported, read-only poster provider, which opens only files inside `cache/boxart` and `files/tvchannel` |
