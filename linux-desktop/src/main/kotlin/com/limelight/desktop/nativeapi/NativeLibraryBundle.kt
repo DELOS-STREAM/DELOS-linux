@@ -21,15 +21,42 @@ object NativeLibraryBundle {
 
     fun extract(name: String, cacheHome: Path = defaultCacheHome()): Path? = extract(name, cacheHome, ::bundled)
 
-    /** [resource] reads a bundled library's bytes (the JAR's, or a test's); null when this build bundles none. */
+    /**
+     * [resource] reads a bundled file's bytes (the JAR's, or a test's); null when this build bundles none. The third-party libraries a
+     * portable release carries ([BUNDLED_LIST], tools/linux/build-bundled-natives.sh) are unpacked first, beside the natives, where
+     * their RUNPATH `$ORIGIN` finds them (DELOS-STREAM/DELOS-linux#18).
+     */
     @Synchronized
     internal fun extract(name: String, cacheHome: Path, resource: (String) -> ByteArray?): Path? {
         require(name in allowed) { "Unknown DELOS native library resource" }
         val bytes = resource(name) ?: return null
-        require(bytes.size in 1..MAX_LIBRARY_BYTES) { "Bundled native library has an invalid size" }
         val root = cacheRoot(cacheHome)
         Files.createDirectories(root)
         runCatching { Files.setPosixFilePermissions(root, DIRECTORY_PERMISSIONS) }
+        if (dependenciesExtracted.add(root)) {
+            try {
+                bundledDependencies(resource).forEach { dependency ->
+                    install(root, dependency, checkNotNull(resource(dependency)) { "Listed bundled library is missing" })
+                }
+            } catch (failure: Exception) {
+                dependenciesExtracted.remove(root)
+                throw failure
+            }
+        }
+        return install(root, name, bytes)
+    }
+
+    /** The third-party libraries listed in [BUNDLED_LIST]; empty when the natives use the system's. */
+    private fun bundledDependencies(resource: (String) -> ByteArray?): List<String> {
+        val names = resource(BUNDLED_LIST)?.toString(Charsets.UTF_8)?.lineSequence()?.map(String::trim)?.filter(String::isNotEmpty)?.toList()
+            ?: return emptyList()
+        names.forEach { require(BUNDLED_NAME.matches(it) && it !in allowed) { "Invalid bundled library name" } }
+        return names
+    }
+
+    /** Writes [bytes] to [root]/[name] unless that file already holds exactly them. */
+    private fun install(root: Path, name: String, bytes: ByteArray): Path {
+        require(bytes.size in 1..MAX_LIBRARY_BYTES) { "Bundled native library has an invalid size" }
         val destination = root.resolve(name)
         if (Files.isRegularFile(destination) && Files.size(destination) == bytes.size.toLong() &&
             Files.readAllBytes(destination).contentEquals(bytes)) return destination
@@ -80,6 +107,11 @@ object NativeLibraryBundle {
     }
 
     private const val MOONLIGHT_CORE = "libmoonlight-common-c.so"
+    /** The release's list of bundled third-party libraries, one SONAME per line (tools/linux/build-bundled-natives.sh). */
+    private const val BUNDLED_LIST = "bundled-libraries.txt"
+    private val BUNDLED_NAME = Regex("lib[A-Za-z0-9_+-]+(\\.[A-Za-z0-9_+-]+)*\\.so(\\.[0-9]+)+")
+    /** Cache directories whose bundled third-party libraries this process has already unpacked. */
+    private val dependenciesExtracted = mutableSetOf<Path>()
     private const val MAX_LIBRARY_BYTES = 128 * 1024 * 1024
     private val DIRECTORY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
     private val LIBRARY_PERMISSIONS = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)

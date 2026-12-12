@@ -11,6 +11,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **DELOS installer for Linux:** Download one file and double-click it. It names your system, offers the package that fits it (the standard package for SteamOS and most systems, the Arch package on Arch, or the Flatpak), installs it, and can add DELOS to Steam with its artwork for Game Mode. Run it again to update or remove DELOS.
+- **One Linux package for SteamOS and most systems:** The standard Linux package now brings its own up-to-date video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **Linux frame pacing**: Choose how Delos presents frames in SDR streams from a PC or PlayStation. Lowest latency is still the default; Balanced, Balanced with FPS limit, Smoothest video and Fast V-Sync are available too.
 - **Surround sound on Auto on Linux:** Auto asks the PC for 7.1 or 5.1 when your system's sound output has that many channels (a receiver, a USB sound card or a virtual surround output), stereo otherwise. The statistics show the sound you get, such as "5.1".
 - **Phase lock on Linux**: SDR streams from a PC can use Phase lock to give late frames a short chance to make the next refresh. Turn on frame timing in Vibepollo first.

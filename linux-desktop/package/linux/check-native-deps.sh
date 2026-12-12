@@ -5,11 +5,20 @@
 # FFmpeg than the system has) stops streaming and the controllers. Run it on the target system itself: on a Steam Deck in
 # Desktop Mode's terminal, never inside a distrobox container (the container's libraries are not the system's).
 #
-# Usage: check-native-deps.sh [APP_DIRECTORY | PORTABLE_ARCHIVE]
+# Usage: check-native-deps.sh [--host-library SONAME]... [APP_DIRECTORY | PORTABLE_ARCHIVE]
 #   Default: the installed app beside this script (bin/../), else ~/.local/opt/delos-linux-preview.
+#   --host-library: a library the target system brings although this one lacks it (the release check in Steam Runtime's
+#   platform image, which takes the graphics driver stack from the host): reported, not a failure.
 # Exit status: 0 every dependency was found, 1 a dependency is missing (listed), 2 usage or unreadable package.
 set -euo pipefail
 
+usage() { printf 'Usage: %s [--host-library SONAME]... [APP_DIRECTORY | PORTABLE_ARCHIVE]\n' "$0" >&2; exit 2; }
+host_libraries=()
+while [[ ${1:-} == --host-library ]]; do
+    [[ -n ${2:-} ]] || usage
+    host_libraries+=("$2")
+    shift 2
+done
 source=${1:-}
 if [[ -z $source ]]; then
     here=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -17,7 +26,7 @@ if [[ -z $source ]]; then
         if compgen -G "$candidate/lib/app/*.jar" >/dev/null; then source=$candidate; break; fi
     done
 fi
-[[ -n $source && -e $source ]] || { printf 'Usage: %s [APP_DIRECTORY | PORTABLE_ARCHIVE]\n' "$0" >&2; exit 2; }
+[[ -n $source && -e $source ]] || usage
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/delos-native-deps.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -30,21 +39,22 @@ if [[ -f $source ]]; then
 fi
 compgen -G "$app/lib/app/*.jar" >/dev/null || { printf 'No DELOS application JARs under %s/lib/app\n' "$app" >&2; exit 2; }
 
-# The natives as DELOS unpacks them: every file of native/linux-x86_64/ in one directory, so their $ORIGIN run path resolves
+# The natives as DELOS unpacks them: every library of native/linux-x86_64/ (its own and a portable release's bundled
+# OpenSSL and FFmpeg) in one directory, so their $ORIGIN run path resolves
 natives="$work/native"
 mkdir "$natives"
 python3 - "$natives" "$app"/lib/app/*.jar <<'PY'
-import os, sys, zipfile
+import os, re, sys, zipfile
 target = sys.argv[1]
 for jar in sys.argv[2:]:
     with zipfile.ZipFile(jar) as archive:
         for member in archive.namelist():
-            if member.startswith('native/linux-x86_64/') and member.endswith('.so'):
+            if member.startswith('native/linux-x86_64/') and re.search(r'\.so(\.[0-9]+)*$', member):
                 with archive.open(member) as source, open(os.path.join(target, os.path.basename(member)), 'wb') as out:
                     out.write(source.read())
 PY
 shopt -s nullglob
-libraries=("$natives"/*.so)
+libraries=("$natives"/*.so "$natives"/*.so.*)
 (( ${#libraries[@]} > 0 )) || { printf 'The application JARs carry no native libraries\n' >&2; exit 2; }
 
 missing=0
@@ -56,15 +66,22 @@ for library in "${libraries[@]}"; do
         continue
     fi
     absent=$(awk '/=> not found/ { print $1 }' <<<"$report" | sort -u | paste -sd ' ' -)
-    if [[ -n $absent ]]; then
-        printf 'FAIL: %s needs %s, which this system does not have\n' "$name" "$absent"
+    host=()
+    lacking=()
+    for dependency in $absent; do
+        if [[ " ${host_libraries[*]} " == *" $dependency "* ]]; then host+=("$dependency"); else lacking+=("$dependency"); fi
+    done
+    if (( ${#lacking[@]} > 0 )); then
+        printf 'FAIL: %s needs %s, which this system does not have\n' "$name" "${lacking[*]}"
         missing=1
+    elif (( ${#host[@]} > 0 )); then
+        printf 'ok: %s (%s from the host)\n' "$name" "${host[*]}"
     else
         printf 'ok: %s\n' "$name"
     fi
 done
 if (( missing )); then
-    printf 'This DELOS package was built for a different system: on SteamOS use the SteamOS build or the Flatpak, on Arch or CachyOS the Arch package, elsewhere the Flatpak.\n'
+    printf 'This DELOS package does not fit this system: install DELOS with the DELOS installer, which picks the package for it, or use the Flatpak.\n'
     exit 1
 fi
 printf 'PASS: every DELOS native library finds its dependencies on this system\n'

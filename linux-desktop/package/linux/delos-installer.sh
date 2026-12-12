@@ -1,0 +1,697 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# DELOS installer for Linux (DELOS-STREAM/DELOS-linux#5): finds the system, offers the package that fits it, downloads it from
+# the GitHub release, checks its SHA-256, installs it, adds DELOS to Steam with its artwork if wanted, and removes it again.
+# Dialogs: kdialog (KDE, SteamOS), zenity (GNOME and others), else prompts in the terminal.
+#
+#   Double-click DELOS-Installer.desktop, or:  curl -fsSL <release>/delos-installer.sh | bash
+#   Without questions:                         bash delos-installer.sh --yes [--steam] [--mode portable|flatpak|pacman]
+# Run with --help for every option.
+set -euo pipefail
+
+readonly REPOSITORY=DELOS-STREAM/DELOS-linux
+# The release this installer belongs to, written in by the release workflow; unreplaced, the newest release is used
+readonly BUILT_FOR_TAG='@DELOS_RELEASE_TAG@'
+readonly FLATPAK_ID=io.github.delos_stream.DelosPreview
+readonly ARCH_PACKAGE=delos-linux-preview
+readonly STEAM_NAME=DELOS
+
+usage() {
+    cat <<'USAGE'
+Usage: delos-installer.sh [options]
+
+  --mode MODE      portable (standard: DELOS with its own libraries in your home folder), flatpak, or
+                   pacman (Arch and Arch-based systems: the Arch package with the system's libraries)
+  --portable, --flatpak, --pacman   the same as --mode MODE
+  --steam          add DELOS to Steam with its artwork (Steam closes for a moment and starts again)
+  --no-steam       do not add DELOS to Steam
+  --release TAG    install this release (default: the installer's own release, else the newest)
+  --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
+  --uninstall      remove DELOS (every installed package) and its Steam entry; settings stay
+  --yes            no questions: the standard package, no Steam entry unless --steam, no start at the end
+  --launch         start DELOS when done          --no-launch   do not start DELOS
+  --ui UI          kdialog, zenity or terminal (default: the desktop's dialogs, else the terminal)
+  -h, --help       this help
+USAGE
+}
+
+# Options (parse_args)
+action=install
+mode=ask
+steam=ask
+release=
+from=
+ui=auto
+interactive=1
+launch=ask
+
+usage_error() {
+    printf 'delos-installer: %s\n' "$1" >&2
+    usage >&2
+    exit 2
+}
+
+parse_args() {
+    local option value
+    while (( $# )); do
+        option=$1
+        value=
+        case $option in
+            --*=*) value=${option#*=}; option=${option%%=*} ;;
+        esac
+        case $option in
+            --mode|--release|--from|--ui)
+                if [[ -z $value ]]; then
+                    (( $# >= 2 )) && [[ -n $2 && $2 != --* ]] || usage_error "$option needs a value"
+                    value=$2
+                    shift
+                fi
+                case $option in
+                    --mode) mode=$value ;;
+                    --release) release=$value ;;
+                    --from) from=$value ;;
+                    --ui) ui=$value ;;
+                esac ;;
+            --portable|--flatpak|--pacman) mode=${option#--} ;;
+            --steam) steam=yes ;;
+            --no-steam) steam=no ;;
+            --uninstall) action=uninstall ;;
+            --yes|-y|--non-interactive) interactive=0 ;;
+            --launch) launch=yes ;;
+            --no-launch) launch=no ;;
+            -h|--help) action=help ;;
+            *) usage_error "unknown option: $option" ;;
+        esac
+        shift
+    done
+    case $mode in ask|auto|portable|flatpak|pacman) ;; *) usage_error "unknown mode: $mode" ;; esac
+    case $ui in auto|kdialog|zenity|terminal) ;; *) usage_error "unknown dialog program: $ui" ;; esac
+    if [[ -n $release && ! $release =~ ^[A-Za-z0-9._-]+$ ]]; then usage_error "invalid release tag: $release"; fi
+    if (( ! interactive )); then
+        [[ $mode == ask ]] && mode=auto
+        [[ $steam == ask ]] && steam=no
+        [[ $launch == ask ]] && launch=no
+    fi
+    return 0
+}
+
+# os_field FILE KEY: the value of KEY in an os-release file, quotes removed
+os_field() {
+    local line value
+    [[ -r $1 ]] || return 1
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line == "$2="* ]] || continue
+        value=${line#*=}
+        value=${value#[\"\']}
+        value=${value%[\"\']}
+        printf '%s' "$value"
+        return 0
+    done < "$1"
+    return 1
+}
+
+# detect_system [OS_RELEASE]: steamos, arch (Arch and every distribution like it: CachyOS, Manjaro, EndeavourOS) or other
+detect_system() {
+    local file=${1:-/etc/os-release} id like
+    id=$(os_field "$file" ID || true)
+    like=$(os_field "$file" ID_LIKE || true)
+    if [[ $id == steamos ]]; then
+        printf 'steamos'
+    elif [[ $id == arch || " $like " == *" arch "* ]]; then
+        printf 'arch'
+    else
+        printf 'other'
+    fi
+}
+
+# --- Dialogs -----------------------------------------------------------------------------------------------------------
+backend=terminal
+log_file=
+
+choose_ui() {
+    local graphical=0
+    [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && graphical=1
+    if (( ! interactive )); then backend=none; return; fi
+    case $ui in
+        kdialog|zenity) command -v "$ui" >/dev/null 2>&1 || usage_error "$ui is not installed"; backend=$ui ;;
+        terminal) backend=terminal ;;
+        auto)
+            if (( graphical )) && command -v kdialog >/dev/null 2>&1 &&
+                { [[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] || ! command -v zenity >/dev/null 2>&1; }; then
+                backend=kdialog
+            elif (( graphical )) && command -v zenity >/dev/null 2>&1; then
+                backend=zenity
+            else
+                backend=terminal
+            fi ;;
+    esac
+    if [[ $backend == terminal ]] && ! { : </dev/tty; } 2>/dev/null; then
+        printf 'delos-installer: no dialog program and no terminal; run it with --yes (see --help)\n' >&2
+        exit 2
+    fi
+}
+
+say() {
+    case $backend in
+        kdialog) kdialog --title DELOS --msgbox "$1" ;;
+        zenity) zenity --info --title=DELOS --width=420 --text="$1" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+
+fail() {
+    local text=$1
+    [[ -n $log_file ]] && text+=$'\n\nDetails: '"$log_file"
+    progress_end
+    case $backend in
+        kdialog) kdialog --title DELOS --error "$text" ;;
+        zenity) zenity --error --title=DELOS --width=420 --text="$text" ;;
+        *) printf 'DELOS installer: %s\n' "$text" >&2 ;;
+    esac
+    exit 1
+}
+
+cancelled() { progress_end; printf 'DELOS installer: cancelled\n' >&2; exit 1; }
+
+# ask TEXT: yes (0) or no (1)
+ask() {
+    local answer
+    case $backend in
+        kdialog) kdialog --title DELOS --yesno "$1" ;;
+        zenity) zenity --question --title=DELOS --width=420 --text="$1" ;;
+        terminal)
+            read -r -p "$1 [Y/n] " answer </dev/tty || cancelled
+            [[ -z $answer || $answer == [yY]* ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+# choose TEXT DEFAULT KEY LABEL [KEY LABEL]...: prints the chosen key
+choose() {
+    local text=$1 default=$2 index=1 answer arguments=() keys=()
+    shift 2
+    while (( $# )); do
+        keys+=("$1")
+        case $backend in
+            kdialog) arguments+=("$1" "$2" "$([[ $1 == "$default" ]] && echo on || echo off)") ;;
+            zenity) arguments+=("$([[ $1 == "$default" ]] && echo TRUE || echo FALSE)" "$1" "$2") ;;
+            *) arguments+=("$2") ;;
+        esac
+        shift 2
+    done
+    case $backend in
+        kdialog) kdialog --title DELOS --radiolist "$text" "${arguments[@]}" || cancelled ;;
+        zenity) zenity --list --radiolist --title=DELOS --width=640 --height=320 --text="$text" \
+            --column= --column=key --column=Package --hide-column=2 --print-column=2 "${arguments[@]}" || cancelled ;;
+        terminal)
+            printf '%s\n' "$text" >/dev/tty
+            for answer in "${arguments[@]}"; do printf '  %d) %s\n' "$index" "$answer" >/dev/tty; index=$((index + 1)); done
+            read -r -p "Choose 1-${#keys[@]} [1]: " answer </dev/tty || cancelled
+            [[ -z $answer ]] && answer=1
+            if ! [[ $answer =~ ^[0-9]+$ ]] || (( answer < 1 || answer > ${#keys[@]} )); then cancelled; fi
+            printf '%s\n' "${keys[answer - 1]}" ;;
+        *) printf '%s\n' "$default" ;;
+    esac
+}
+
+# option TEXT LABEL: a checkbox, on by default; 0 when ticked
+option() {
+    local answer
+    case $backend in
+        kdialog) answer=$(kdialog --title DELOS --checklist "$1" option "$2" on) || cancelled; [[ $answer == *option* ]] ;;
+        zenity) answer=$(zenity --list --checklist --title=DELOS --width=640 --height=240 --text="$1" \
+            --column= --column=key --column=Option --hide-column=2 --print-column=2 TRUE option "$2") || cancelled
+            [[ $answer == *option* ]] ;;
+        terminal) read -r -p "$2? [Y/n] " answer </dev/tty || cancelled; [[ -z $answer || $answer == [yY]* ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+progress_ref=()
+progress_fd=
+progress_begin() {
+    local qdbus
+    case $backend in
+        kdialog)
+            for qdbus in qdbus qdbus6 qdbus-qt6 qdbus-qt5; do command -v "$qdbus" >/dev/null 2>&1 && break; qdbus=; done
+            if [[ -n $qdbus ]]; then
+                read -r -a progress_ref <<<"$(kdialog --title DELOS --progressbar "$1" 100)"
+                progress_ref=("$qdbus" "${progress_ref[@]}")
+            fi ;;
+        zenity)
+            exec {progress_fd}> >(zenity --progress --title=DELOS --width=420 --auto-close --no-cancel --percentage=0 2>/dev/null || true) ;;
+    esac
+}
+progress() { # PERCENT TEXT
+    case $backend in
+        kdialog)
+            if (( ${#progress_ref[@]} )); then
+                "${progress_ref[@]}" setLabelText "$2" >/dev/null 2>&1 || true
+                "${progress_ref[@]}" Set '' value "$1" >/dev/null 2>&1 || true
+            else
+                kdialog --title DELOS --passivepopup "$2" 3 >/dev/null 2>&1 &
+            fi ;;
+        zenity) [[ -n $progress_fd ]] && printf '%s\n# %s\n' "$1" "$2" >&"$progress_fd" ;;
+        *) printf '[%3d%%] %s\n' "$1" "$2" ;;
+    esac
+    [[ -n $log_file ]] && printf '[%3d%%] %s\n' "$1" "$2" >>"$log_file"
+    return 0
+}
+progress_end() {
+    if (( ${#progress_ref[@]} )); then "${progress_ref[@]}" close >/dev/null 2>&1 || true; progress_ref=(); fi
+    if [[ -n $progress_fd ]]; then exec {progress_fd}>&-; progress_fd=; fi
+    return 0
+}
+
+# run COMMAND...: runs it with its output in the log
+run() { "$@" >>"$log_file" 2>&1; }
+
+# run_root COMMAND...: as root, through the desktop's password prompt (pkexec) or sudo
+# shellcheck disable=SC2024 # the log is the user's own file
+run_root() {
+    if [[ $(id -u) == 0 ]]; then run "$@"
+    elif [[ $backend == kdialog || $backend == zenity ]] && command -v pkexec >/dev/null 2>&1; then run pkexec "$@"
+    else sudo "$@" </dev/tty >>"$log_file" 2>&1
+    fi
+}
+
+# --- Packages ----------------------------------------------------------------------------------------------------------
+work=
+portable_root="$HOME/.local/opt/delos-linux-preview"
+
+flatpak_available() { command -v flatpak >/dev/null 2>&1; }
+pacman_available() { [[ $1 == arch ]] && command -v pacman >/dev/null 2>&1 && ! read_only_root; }
+read_only_root() { [[ $(findmnt -no OPTIONS / 2>/dev/null) =~ (^|,)ro(,|$) ]]; }
+
+installed_portable() { [[ -x $portable_root/bin/delos-linux-preview ]]; }
+installed_flatpak() { flatpak_available && flatpak info --user "$FLATPAK_ID" >/dev/null 2>&1; }
+installed_pacman() { command -v pacman >/dev/null 2>&1 && pacman -Q "$ARCH_PACKAGE" >/dev/null 2>&1; }
+
+fetch() { # URL DESTINATION
+    if command -v curl >/dev/null 2>&1; then run curl -fL --retry 3 -o "$2" "$1"
+    else run wget -O "$2" "$1"
+    fi
+}
+
+asset_urls=()
+# release_assets: the download URLs of the release's files (the GitHub API's browser_download_url)
+release_assets() {
+    local tag=$release api
+    [[ -z $tag && $BUILT_FOR_TAG != @*@ ]] && tag=$BUILT_FOR_TAG
+    if [[ -n $tag ]]; then api="https://api.github.com/repos/$REPOSITORY/releases/tags/$tag"
+    else api="https://api.github.com/repos/$REPOSITORY/releases?per_page=1"
+    fi
+    fetch "$api" "$work/release.json" || fail "The DELOS release could not be read from GitHub. Check the internet connection."
+    mapfile -t asset_urls < <(grep -o '"browser_download_url": *"[^"]*"' "$work/release.json" | sed 's/.*"\(https:[^"]*\)"$/\1/')
+    (( ${#asset_urls[@]} )) || fail "The DELOS release has no files."
+    if [[ -z $tag ]]; then
+        # The newest release only: its URLs share one tag
+        local first=${asset_urls[0]%/*}
+        local url kept=()
+        for url in "${asset_urls[@]}"; do [[ ${url%/*} == "$first" ]] && kept+=("$url"); done
+        asset_urls=("${kept[@]}")
+    fi
+}
+
+# obtain GLOB: downloads (or takes from --from) the release file matching GLOB with its .sha256 and checks it; prints its path
+obtain() {
+    local pattern=$1 file url name
+    if [[ -n $from ]]; then
+        for file in "$from"/$pattern; do [[ -f $file ]] && break; file=; done
+        [[ -n $file && -f $file.sha256 ]] || fail "No $pattern with its .sha256 file in $from."
+        cp -- "$file" "$file.sha256" "$work/"
+        name=${file##*/}
+    else
+        name=
+        for url in "${asset_urls[@]}"; do
+            # shellcheck disable=SC2053 # the pattern is a glob on purpose
+            [[ ${url##*/} == $pattern ]] && { name=${url##*/}; break; }
+        done
+        [[ -n $name ]] || fail "This DELOS release has no package for this choice ($pattern)."
+        fetch "$url" "$work/$name" || fail "Downloading $name failed."
+        fetch "$url.sha256" "$work/$name.sha256" || fail "Downloading the checksum of $name failed."
+    fi
+    (cd "$work" && sha256sum -c "$name.sha256" >>"$log_file" 2>&1) || fail "$name is damaged (its SHA-256 does not match). Try again."
+    printf '%s\n' "$work/$name"
+}
+
+install_portable() {
+    local archive root
+    archive=$(obtain 'delos-linux-*-x86_64.tar.gz')
+    progress 50 "Installing DELOS"
+    mkdir "$work/portable"
+    run tar -xzf "$archive" -C "$work/portable"
+    root=$(find "$work/portable" -mindepth 1 -maxdepth 1 -type d -print -quit)
+    run bash "$root/install-user.sh" "$root" </dev/null || fail "Installing DELOS failed."
+    launcher=$portable_root/bin/delos-linux-preview
+    steam_exe="\"$launcher\""
+    steam_start="\"$portable_root/bin/\""
+    steam_icon=$portable_root/lib/delos-linux-preview.png
+    steam_launch=
+    steam_flatpak=
+    art=$portable_root/steam-art
+}
+
+install_pacman() {
+    local package
+    package=$(obtain 'delos-linux-preview-*.pkg.tar.zst')
+    progress 50 "Installing the Arch package (your password may be asked)"
+    run_root pacman -U --noconfirm "$package" || fail "pacman could not install the DELOS package."
+    launcher=/usr/bin/delos-linux-preview
+    steam_exe="\"$launcher\""
+    steam_start='"/usr/bin/"'
+    steam_icon=/usr/share/icons/hicolor/192x192/apps/delos-linux-preview.png
+    steam_launch=
+    steam_flatpak=
+    art=/opt/delos-linux-preview/steam-art
+}
+
+install_flatpak() {
+    local bundle location
+    bundle=$(obtain 'delos-linux-*-x86_64.flatpak')
+    progress 50 "Installing the Flatpak (the Freedesktop runtime may be downloaded too)"
+    run flatpak install --user -y --bundle "$bundle" || fail "Flatpak could not install DELOS."
+    location=$(flatpak info --user --show-location "$FLATPAK_ID")
+    launcher=
+    steam_exe='"/usr/bin/flatpak"'
+    steam_start='"/usr/bin/"'
+    steam_icon=$(find "$HOME/.local/share/flatpak/exports/share/icons" -name "$FLATPAK_ID.png" -print -quit 2>/dev/null || true)
+    steam_launch="run $FLATPAK_ID"
+    steam_flatpak=$FLATPAK_ID
+    art=$location/files/lib/delos/steam-art
+}
+
+start_delos() {
+    case $installed_mode in
+        flatpak) setsid -f flatpak run "$FLATPAK_ID" >/dev/null 2>&1 ;;
+        *) setsid -f "$launcher" >/dev/null 2>&1 ;;
+    esac
+}
+
+# --- Steam -------------------------------------------------------------------------------------------------------------
+# steam_users: every local Steam account's config directory (native and Flatpak Steam)
+steam_users() {
+    local root seen=() resolved user
+    for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+        [[ -d $root/userdata ]] || continue
+        resolved=$(realpath -- "$root")
+        [[ " ${seen[*]} " == *" $resolved "* ]] && continue
+        seen+=("$resolved")
+        for user in "$resolved"/userdata/[1-9]*/config; do [[ -d $user ]] && printf '%s\n' "$user"; done
+    done
+}
+
+steam_running() { pgrep -x steam >/dev/null 2>&1; }
+steam_flatpak_installed() { flatpak_available && flatpak info com.valvesoftware.Steam >/dev/null 2>&1; }
+
+# Steam rewrites shortcuts.vdf when it exits: it is closed while DELOS edits the file, then started again
+steam_stop() {
+    local attempt
+    steam_running || return 0
+    if command -v steam >/dev/null 2>&1; then steam -shutdown >/dev/null 2>&1 &
+    else flatpak run com.valvesoftware.Steam -shutdown >/dev/null 2>&1 &
+    fi
+    for attempt in $(seq 1 40); do steam_running || return 0; sleep 1; done
+    printf 'Steam still runs after %s seconds\n' "$attempt" >>"$log_file"
+    return 1
+}
+steam_start() {
+    if command -v steam >/dev/null 2>&1; then setsid -f steam >/dev/null 2>&1
+    elif steam_flatpak_installed; then setsid -f flatpak run com.valvesoftware.Steam >/dev/null 2>&1
+    fi
+}
+
+steam_add() {
+    local users=() user appid was_running=0 grid
+    mapfile -t users < <(steam_users)
+    if (( ! ${#users[@]} )); then
+        steam_note="Steam has no signed-in account on this computer, so DELOS was not added to it."
+        return 0
+    fi
+    command -v python3 >/dev/null 2>&1 || { steam_note="Python 3 is missing, so DELOS was not added to Steam."; return 0; }
+    steam_running && was_running=1
+    steam_stop || { steam_note="Steam did not close, so DELOS was not added to it. Run the installer again with Steam closed."; return 0; }
+    for user in "${users[@]}"; do
+        appid=$(steam_helper add "$user/shortcuts.vdf" "$STEAM_NAME" "$steam_exe" "$steam_start" "$steam_icon" \
+            "$steam_launch" "$steam_flatpak" 2>>"$log_file") || { steam_note="DELOS could not be added to Steam."; continue; }
+        grid=$user/grid
+        mkdir -p "$grid"
+        [[ -f $art/cover.png ]] && cp -- "$art/cover.png" "$grid/${appid}p.png"
+        [[ -f $art/wide.png ]] && cp -- "$art/wide.png" "$grid/$appid.png"
+        [[ -f $art/hero.png ]] && cp -- "$art/hero.png" "$grid/${appid}_hero.png"
+        [[ -f $art/logo.png ]] && cp -- "$art/logo.png" "$grid/${appid}_logo.png"
+        printf 'Steam shortcut %s in %s\n' "$appid" "$user" >>"$log_file"
+    done
+    (( was_running )) && steam_start
+    return 0
+}
+
+steam_remove() {
+    local users=() user appid found=0 was_running=0
+    mapfile -t users < <(steam_users)
+    command -v python3 >/dev/null 2>&1 || return 0
+    for user in "${users[@]}"; do
+        [[ -n $(steam_helper find "$user/shortcuts.vdf" "$STEAM_NAME" 2>/dev/null) ]] && found=1
+    done
+    (( found )) || return 0
+    steam_running && was_running=1
+    steam_stop || { steam_note="Steam did not close, so the DELOS entry stays in Steam."; return 0; }
+    for user in "${users[@]}"; do
+        while read -r appid; do
+            [[ -n $appid ]] || continue
+            rm -f -- "$user/grid/${appid}p.png" "$user/grid/$appid.png" "$user/grid/${appid}_hero.png" \
+                "$user/grid/${appid}_logo.png" "$user/grid/${appid}_icon.png"
+        done < <(steam_helper remove "$user/shortcuts.vdf" "$STEAM_NAME" 2>>"$log_file")
+    done
+    (( was_running )) && steam_start
+    return 0
+}
+
+# Steam's binary shortcuts.vdf: add a DELOS shortcut (or find the one there), list or remove DELOS shortcuts. Everything else
+# in the file is written back byte for byte.
+steam_helper_source() {
+    cat <<'PY'
+import os, struct, sys, zlib
+
+def parse(data, pos):
+    items = []
+    while True:
+        kind = data[pos]; pos += 1
+        if kind == 0x08:
+            return items, pos
+        end = data.index(b'\0', pos)
+        key = data[pos:end]; pos = end + 1
+        if kind == 0x00:
+            value, pos = parse(data, pos)
+        elif kind == 0x01:
+            end = data.index(b'\0', pos)
+            value = data[pos:end]; pos = end + 1
+        elif kind in (0x02, 0x03):
+            value = data[pos:pos + 4]; pos += 4
+        elif kind in (0x07, 0x0a):
+            value = data[pos:pos + 8]; pos += 8
+        else:
+            raise ValueError('unknown shortcuts.vdf field type %d' % kind)
+        items.append([kind, key, value])
+
+def dump(items):
+    out = bytearray()
+    for kind, key, value in items:
+        out += bytes([kind]) + key + b'\0'
+        if kind == 0x00:
+            out += dump(value) + b'\x08'
+        elif kind == 0x01:
+            out += value + b'\0'
+        else:
+            out += value
+    return bytes(out)
+
+def load(path):
+    if not os.path.exists(path):
+        return [[0x00, b'shortcuts', []]]
+    with open(path, 'rb') as stream:
+        data = stream.read()
+    items, pos = parse(data, 0)
+    if pos != len(data) or len(items) != 1 or items[0][0] != 0x00 or items[0][1].lower() != b'shortcuts':
+        raise ValueError('not a shortcuts.vdf')
+    return items
+
+def field(entry, name):
+    for kind, key, value in entry:
+        if key.lower() == name.lower():
+            return value
+    return None
+
+def appid_of(entry):
+    value = field(entry, b'appid')
+    if value is not None:
+        return struct.unpack('<I', value)[0]
+    return zlib.crc32((field(entry, b'Exe') or b'') + (field(entry, b'AppName') or b'')) | 0x80000000
+
+def is_delos(entry, name):
+    if (field(entry, b'AppName') or b'').lower() != name.lower():
+        return False
+    exe = field(entry, b'Exe') or b''
+    launch = (field(entry, b'LaunchOptions') or b'') + (field(entry, b'FlatpakAppID') or b'')
+    return b'delos-linux-preview' in exe or b'io.github.delos_stream.' in launch
+
+def save(path, items):
+    if os.path.exists(path) and not os.path.exists(path + '.delos-backup'):
+        with open(path, 'rb') as source, open(path + '.delos-backup', 'wb') as backup:
+            backup.write(source.read())
+    temporary = path + '.delos-new'
+    with open(temporary, 'wb') as stream:
+        stream.write(dump(items) + b'\x08')
+    os.replace(temporary, path)
+
+def main(action, path, name, *rest):
+    name = name.encode()
+    items = load(path)
+    shortcuts = items[0][2]
+    delos = [entry for kind, key, entry in shortcuts if kind == 0x00 and is_delos(entry, name)]
+    if action == 'find':
+        for entry in delos:
+            print(appid_of(entry))
+    elif action == 'add':
+        if delos:
+            print(appid_of(delos[0]))
+            return
+        exe, start, icon, launch, flatpak = (value.encode() for value in rest)
+        appid = zlib.crc32(exe + name) | 0x80000000
+        integer = lambda number: struct.pack('<I', number)
+        entry = [[0x02, b'appid', integer(appid)], [0x01, b'AppName', name], [0x01, b'Exe', exe],
+                 [0x01, b'StartDir', start], [0x01, b'icon', icon], [0x01, b'ShortcutPath', b''],
+                 [0x01, b'LaunchOptions', launch], [0x02, b'IsHidden', integer(0)],
+                 [0x02, b'AllowDesktopConfig', integer(1)], [0x02, b'AllowOverlay', integer(1)],
+                 [0x02, b'OpenVR', integer(0)], [0x02, b'Devkit', integer(0)], [0x01, b'DevkitGameID', b''],
+                 [0x02, b'DevkitOverrideAppID', integer(0)], [0x02, b'LastPlayTime', integer(0)],
+                 [0x01, b'FlatpakAppID', flatpak], [0x00, b'tags', []]]
+        shortcuts.append([0x00, str(len(shortcuts)).encode(), entry])
+        save(path, items)
+        print(appid)
+    elif action == 'remove':
+        kept = [item for item in shortcuts if not (item[0] == 0x00 and is_delos(item[2], name))]
+        if len(kept) == len(shortcuts):
+            return
+        for index, item in enumerate(kept):
+            item[1] = str(index).encode()
+        items[0][2] = kept
+        save(path, items)
+        for entry in delos:
+            print(appid_of(entry))
+    else:
+        raise SystemExit('unknown action')
+
+main(*sys.argv[1:])
+PY
+}
+steam_helper() { python3 -c "$(steam_helper_source)" "$@"; }
+
+# --- Flows -------------------------------------------------------------------------------------------------------------
+uninstall_delos() {
+    local removed=()
+    progress_begin "Removing DELOS"
+    progress 10 "Removing DELOS"
+    if installed_portable; then
+        rm -rf -- "$portable_root"
+        rm -f -- "$HOME/.local/share/applications/delos-linux-preview.desktop"
+        removed+=("standard install")
+    fi
+    if installed_flatpak; then
+        run flatpak uninstall --user -y "$FLATPAK_ID" || fail "Flatpak could not remove DELOS."
+        removed+=("Flatpak")
+    fi
+    if installed_pacman; then
+        progress 40 "Removing the Arch package (your password may be asked)"
+        run_root pacman -R --noconfirm "$ARCH_PACKAGE" || fail "pacman could not remove the DELOS package."
+        removed+=("Arch package")
+    fi
+    progress 70 "Removing DELOS from Steam"
+    steam_remove
+    progress 100 "Done"
+    progress_end
+    if (( ${#removed[@]} )); then
+        say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder."
+    else
+        say "DELOS is not installed.${steam_note:+ $steam_note}"
+    fi
+}
+
+install_delos() {
+    local system=$1 pretty=$2 options=() steam_found=0
+    if [[ $mode == ask ]]; then
+        options=(portable "Standard (recommended): DELOS with its own libraries, in your home folder")
+        flatpak_available && options+=(flatpak "Flatpak: DELOS on the Freedesktop runtime, in its own sandbox")
+        pacman_available "$system" && options+=(pacman "Arch package (pacman): DELOS with this system's libraries; asks for your password")
+        mode=$(choose "Found: $pretty"$'\n\n'"How should DELOS be installed?" portable "${options[@]}") || exit 1
+    fi
+    [[ $mode == auto ]] && mode=portable
+    case $mode in
+        flatpak) flatpak_available || fail "Flatpak is not installed on this system." ;;
+        pacman) pacman_available "$system" || fail "The Arch package needs an Arch-based system with pacman and a writable system." ;;
+    esac
+    { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1 || steam_flatpak_installed; } && steam_found=1
+    if [[ $steam == ask ]]; then
+        steam=no
+        if (( steam_found )) &&
+            option "DELOS shows in Steam's library, Big Picture and Game Mode." \
+                "Add DELOS to Steam with its artwork (Steam closes for a moment and starts again)"; then
+            steam=yes
+        fi
+    fi
+
+    progress_begin "Installing DELOS"
+    progress 5 "Reading the DELOS release"
+    [[ -n $from ]] || release_assets
+    progress 15 "Downloading DELOS"
+    case $mode in
+        portable) install_portable ;;
+        pacman) install_pacman ;;
+        flatpak) install_flatpak ;;
+    esac
+    installed_mode=$mode
+    if [[ $steam == yes ]]; then
+        progress 85 "Adding DELOS to Steam"
+        steam_add
+    fi
+    progress 100 "Done"
+    progress_end
+    if [[ $launch == ask ]]; then
+        if ask "DELOS is installed.${steam_note:+ $steam_note}"$'\n\n'"Start DELOS now?"; then launch=yes; else launch=no; fi
+    else
+        printf 'DELOS is installed (%s).%s\n' "$mode" "${steam_note:+ $steam_note}"
+    fi
+    [[ $launch == yes ]] && start_delos
+    return 0
+}
+
+main() {
+    local system pretty state choice
+    parse_args "$@"
+    if [[ $action == help ]]; then usage; return 0; fi
+    [[ $(uname -m) == x86_64 ]] || { printf 'DELOS for Linux needs an x86-64 computer; this one is %s.\n' "$(uname -m)" >&2; exit 1; }
+    choose_ui
+    state=${XDG_STATE_HOME:-$HOME/.local/state}/delos
+    mkdir -p "$state"
+    log_file=$state/installer.log
+    : >"$log_file"
+    work=$(mktemp -d "${TMPDIR:-/tmp}/delos-installer.XXXXXX")
+    trap 'progress_end; rm -rf -- "$work"' EXIT
+    system=$(detect_system)
+    pretty=$(os_field /etc/os-release PRETTY_NAME || printf 'Linux')
+    printf 'DELOS installer on %s (%s), mode %s\n' "$pretty" "$system" "$mode" >>"$log_file"
+    steam_note=
+    if [[ $action == install && $backend != none ]] && { installed_portable || installed_flatpak || installed_pacman; }; then
+        choice=$(choose "Found: $pretty"$'\n\n'"DELOS is already installed." update \
+            update "Update or reinstall DELOS" uninstall "Remove DELOS") || exit 1
+        if [[ $choice == uninstall ]]; then action=uninstall; fi
+    elif [[ $action == install && $backend != none ]]; then
+        say "Welcome to the DELOS installer."$'\n\n'"Found: $pretty"
+    fi
+    if [[ $action == uninstall ]]; then uninstall_delos; else install_delos "$system" "$pretty"; fi
+}
+
+# Sourced by the tests with DELOS_INSTALLER_NO_MAIN=1. Standard input is closed for main: under `curl | bash` it is the script.
+if [[ ${DELOS_INSTALLER_NO_MAIN:-} != 1 ]]; then
+    main "$@" </dev/null
+fi

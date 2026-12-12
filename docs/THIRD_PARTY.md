@@ -413,3 +413,25 @@ No Moonlight Qt binary is bundled or used at runtime. Corresponding distro build
 recipes/source review is a public-distribution gate; this is a local test bundle,
 not a reproducible SDK/Flathub release. Exact archive/source verification and
 physical limits are recorded in PORTING.md and [SteamOS notes](LINUX_STEAMOS.md).
+
+## Linux release: bundled native libraries
+
+The standard portable Linux package carries OpenSSL 4.1.1 (Apache-2.0), FFmpeg 9.1 (LGPL-3.0-or-later, configured with
+`--enable-version3`, no GPL or non-free parts), dav1d 1.5.5 (BSD-2-Clause) and libplacebo 7.387.0 (LGPL-2.1-or-later;
+compiled with fast_float and the Steam Runtime SDK's glslang and SPIRV-Tools). They are not tracked: the
+[Linux release workflow](../.github/workflows/linux-release.yml) builds them from source in Steam Runtime 3's sniper SDK
+with `tools/linux/build-bundled-natives.sh`, which pins each version, URL and SHA-256 (libplacebo: tag and commit, with
+its submodules). The app carries their licence texts and a README with versions, sources, checksums and the FFmpeg
+configuration in `licenses/bundled-native`; the release carries their exact sources
+(`delos-linux-bundled-native-sources-<tag>.tar`). Build tools only, not shipped: NASM 3.02, Meson 1.11.1,
+patchelf 0.19.3 and the Eclipse Temurin JDKs (`tools/linux/install-temurin.sh`).
+
+## Linux Steam artwork
+
+`linux-desktop/package/linux/steam-art/` holds the DELOS team's own Steam library artwork that the DELOS installer puts in
+Steam's grid folder: `cover.png` (600×900), `wide.png` (920×430), `hero.png` (3840×1240) and `logo.png` (1280×295),
+the final F2 set the owner approved on the Steam Deck (2026-12-06). SHA-256: cover
+`412f2399e497503b32bcbe356e774383e957d62540c198259b0a3f09d6e411aa`, wide
+`e9db5add6da819e8d8a1a7eafbf5381ed83fface03d4fe17bf195a336769a9ef`, hero
+`6b6d53217eba3afd4d7e89b81eb0550eabf2552bb305c7313e79e52ffcc6bf84`, logo
+`a1171110f0cd6b98839731aa65a17ef69b0cada8a718ab7b62dddb0a2eff7e4b`. Licence: the repository's GPL-3.0.

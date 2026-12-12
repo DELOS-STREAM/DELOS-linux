@@ -106,6 +106,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// The third-party libraries a portable release carries beside the natives (DELOS-STREAM/DELOS-linux#18): `-PlinuxNativeBundle=DIR`
+// names tools/linux/build-bundled-natives.sh's bundle (DIR/lib: the libraries and bundled-libraries.txt; DIR/licenses). Without it
+// the natives use the system's OpenSSL, FFmpeg and libplacebo (the Arch package, development builds).
+val linuxNativeBundle: File? = providers.gradleProperty("linuxNativeBundle").orNull?.let { file(it) }
+
 tasks.processResources {
     from("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.png") { rename { "delos-icon.png" } }
     from("../app/src/main/res/font") { into("fonts") }
@@ -124,6 +129,7 @@ tasks.processResources {
     }
     from("package/linux/MOONLIGHT_QT_NOTICE.txt") { into("licenses/upstream/moonlight-qt") }
     from("package/linux/JNA_NOTICE.txt") { into("licenses/jna") }
+    linuxNativeBundle?.let { bundle -> from(bundle.resolve("licenses")) { into("licenses/bundled-native") } }
 }
 
 tasks.test {
@@ -141,7 +147,9 @@ val moonlightCoreLibrary = file("../build-linux/core/libmoonlight-common-c.so")
 val configureMoonlightCore = tasks.register<Exec>("configureMoonlightCore") {
     workingDir(projectDir)
     commandLine("cmake", "-S", moonlightCoreSource.absolutePath, "-B", moonlightCoreBuild.absolutePath,
-        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_BUILD_RPATH=\$ORIGIN", "-DCMAKE_INSTALL_RPATH=\$ORIGIN")
+        "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_BUILD_RPATH=\$ORIGIN", "-DCMAKE_INSTALL_RPATH=\$ORIGIN",
+        // RUNPATH $ORIGIN alone: no build path of a linked library (a bundled OpenSSL's prefix) in the shipped core
+        "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON")
     inputs.dir(moonlightCoreSource)
     inputs.property("nativeBuildType", "Release")
     inputs.property("nativeRpath", "\$ORIGIN")
@@ -230,6 +238,7 @@ val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") 
         include("libdelos-core-bridge.so", "libdelos-core-fallback.so", "libdelos-sdl-controller.so", "libdelos-trailer.so",
             "libdelos-volume.so", "libdelos-hdr.so")
     }
+    linuxNativeBundle?.let { bundle -> from(bundle.resolve("lib")) }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))
 }
 tasks.processResources {

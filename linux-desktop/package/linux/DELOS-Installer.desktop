@@ -1,0 +1,10 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=DELOS Installer
+Comment=Install, update or remove DELOS for Linux
+Exec=bash -c "curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/download/@DELOS_RELEASE_TAG@/delos-installer.sh | bash"
+Icon=system-software-install
+Terminal=false
+Categories=System;

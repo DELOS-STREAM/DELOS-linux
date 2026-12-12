@@ -65,7 +65,28 @@ Not on Linux yet: upscaling and frame generation (waiting for new research,
 [DELOS-android#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170)). The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 
-## 📥 Build and install
+## 📥 Install
+
+Download **`DELOS-Installer.desktop`** from the [release](https://github.com/DELOS-STREAM/DELOS-linux/releases) and
+double-click it (on the Steam Deck in Desktop Mode; allow it to run when asked). The installer names your system, offers
+the package that fits it, downloads it, checks its SHA-256, installs it and, if you tick the box, adds DELOS to Steam
+with its artwork for Game Mode and Big Picture. Run it again to update or remove DELOS. In a terminal, the same installer:
+
+```sh
+curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/download/<tag>/delos-installer.sh | bash
+# without questions:            ... | bash -s -- --yes --steam
+# remove DELOS:                 ... | bash -s -- --uninstall
+```
+
+| Package | For | What it is |
+|---|---|---|
+| Standard (`delos-linux-…-x86_64.tar.gz`) | SteamOS and every x86-64 distribution with glibc 2.31 or newer | DELOS with its own Java runtime and its own newest OpenSSL, FFmpeg and libplacebo, in your home folder; nothing system-wide |
+| Arch package (`delos-linux-preview-…pkg.tar.zst`) | Arch, CachyOS, Manjaro, EndeavourOS | Uses the system's libraries and updates with them (pacman, asks for your password) |
+| Flatpak (`delos-linux-…-x86_64.flatpak`) | Any distribution with Flatpak | DELOS on the Freedesktop runtime, in its own sandbox |
+
+Details for maintainers: [RELEASE_PROCESS.md](RELEASE_PROCESS.md#release-workflow-and-packages).
+
+## 🛠️ Build from source
 
 Requirements: JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg development libraries (`libavcodec`,
 `libavutil`, `libswscale`, `libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL, VA-API drivers,
@@ -83,13 +104,11 @@ system paths. On the Steam Deck, build inside a distrobox container (SteamOS has
 [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md#on-the-steam-deck). For Game Mode, add the installed launcher to Steam as a
 non-Steam game (automatic setup with artwork: [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)).
 
-On Arch or CachyOS, `linux-desktop/package/arch/package-arch.sh` builds a local pacman package. A Flatpak is planned
-([#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5)).
+On Arch or CachyOS, `linux-desktop/package/arch/package-arch.sh` builds a local pacman package.
 
-A package runs only on the kind of system it was built for, because DELOS uses the system's own OpenSSL and FFmpeg: the
-SteamOS build for the Steam Deck, the Arch package for Arch and CachyOS, the Flatpak anywhere else
-([which package for which system](docs/HANDOFF_LEE.md#which-package-for-which-system)). `check-native-deps.sh` in the
-package, run on the system itself, lists any library it lacks; the installer runs it too.
+A build from source uses the system's own OpenSSL, FFmpeg and libplacebo, so it runs only on systems with the same library
+versions ([which package for which system](docs/HANDOFF_LEE.md#which-package-for-which-system)). `check-native-deps.sh` in
+the package, run on the system itself, lists any library it lacks; `install-user.sh` runs it too.
 
 ## 🛠️ Technical notes
 
