@@ -33,6 +33,11 @@ successful package task to overwrite an existing archive; use a new approved
 artifact/version name. Version fields currently occur in `build.gradle.kts`,
 `package/arch/PKGBUILD` and `package/arch/package-arch.sh`.
 
+One version for every platform (owner, 2026-12-12): DELOS for Linux, Android and
+Apple release under the same number, and DELOS-android `docs/VERSIONING.md` sets
+it. DELOS for Linux uses Android's version; the preview suffix (`-preview-<N>`)
+only counts Linux packages of that version.
+
 ## Required release contents and checks
 
 - Uniquely versioned portable, Arch and Flatpak packages and the installer files from the
