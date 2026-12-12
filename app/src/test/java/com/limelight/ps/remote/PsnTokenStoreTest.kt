@@ -46,9 +46,23 @@ class PsnTokenStoreTest {
 
     // The store is a process singleton: its own preferences are cleared too, whichever test application made it
     @Before fun clean() { PsnTokenStore.seal = seal; prefs.edit().clear().commit(); store.signOut() }
-    @After fun restore() { PsnTokenStore.seal = PsnKeystoreSeal }
+    @After fun restore() { PsnTokenStore.seal = null }
 
     private fun tokens(access: String, expiresAtMs: Long, account: String = "111") = PsnTokens(access, "refresh-1", expiresAtMs, "duid-1", account)
+
+    @Test fun pairingSignInKeepsNothingAndInternetSignInKeepsTheTokensItGot() {
+        val account = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        // Pairing alone: the account id, no PSN call for tokens, nothing kept
+        assertEquals(PsAccountId.toBase64(account) to false, store.signIn("code", null, accountId = { account }, exchange = { _, _ -> fail("exchanged"); null to account }))
+        assertFalse(store.signedInFlow.value)
+        // PSN answered without a refresh token: the console still pairs, internet play stays off
+        assertEquals(PsAccountId.toBase64(account) to false, store.signIn("code", "duid-1", exchange = { _, _ -> null to account }))
+        assertFalse(store.signedInFlow.value)
+        // Internet play asked for and given: the tokens are kept
+        val t = tokens("access-1", now + 3_600_000L)
+        assertEquals(PsAccountId.toBase64(account) to true, store.signIn("code", "duid-1", exchange = { code, duid -> assertEquals("duid-1", duid); t to account }))
+        assertEquals(t, store.tokens)
+    }
 
     @Test fun withoutASignInThereAreNoTokensAndNoRefresh() {
         assertFalse(store.signedInFlow.value)

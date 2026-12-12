@@ -1,6 +1,5 @@
 package com.limelight.ps.remote
 
-import android.net.ConnectivityManager
 import com.limelight.ps.PsException
 import com.limelight.ps.PsInternetPlay
 import com.limelight.ps.PsLog
@@ -26,10 +25,6 @@ object PsRemotePlay : PsInternetPlay {
 
     override fun consoleRemoved(context: Context, consoleId: String, remaining: List<PsConsole>) =
         PsnTokenStore.get(context).consoleRemoved(consoleId, anyLeft = remaining.isNotEmpty())
-
-    /** Whether the network Android uses now is metered (PsRoutes.metered): mobile data, a hotspot that says so. */
-    fun metered(context: Context): Boolean =
-        runCatching { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true }.getOrDefault(false)
 
     /**
      * The session with the paired console [consoleId], named [names] (DELOS name, console nickname) for finding it among the

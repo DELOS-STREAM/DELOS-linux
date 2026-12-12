@@ -53,12 +53,16 @@ The paired PC or registered console sends video and audio and receives the user'
   certificate pairing. Sign-in obtains the PSN account ID; registration stores the console credentials used for
   later sessions. Sony's sign-in page runs in a JavaScript-enabled WebView; the app exchanges the authorization
   code for an account ID rather than collecting the password (`PsOAuth`, `PsSignInActivity`, `PsConsoleStore`).
-- Android internet play is opt-in (PlayStation settings → Network → Play over the internet). Only while it is on, the
+- Internet play (Android and DELOS for Linux) is opt-in (PlayStation settings → Network → Play over the internet). Only while it is on, the
   sign-in keeps PSN access and refresh tokens (`PsnTokenStore`), used only for internet play of a PS5 that is not on
   the local network (`ps/remote/`). The tokens include the `psn:clientapp` scope, so they are account credentials: they
   are never logged, and at rest they are sealed with AES-GCM under a non-exportable Android Keystore key without user
   authentication (IV and ciphertext in the preferences; a key that cannot be used counts as signed out, never plain
   text). This protects against a copied data partition or file-level extraction, not against code running as the app.
+  DELOS for Linux has no Keystore of that kind: the record is sealed the same way under a random 256-bit key in
+  `psn_tokens.key` in DELOS's data directory, created readable by the user only (0600; `PsnFileSeal`). That keeps the
+  tokens out of the preferences, backups and logs as plain text, not from other processes of the same user. Its sign-in
+  opens Sony's page in the browser and takes the redirect address from the clipboard (as for pairing).
   Turning internet play off, a refused refresh, or removing the last paired PlayStation deletes the tokens, the account
   and the console matches; there is no known server-side revoke for this client, and the PSN account page can sign out
   every device. With internet play off, the sign-in is the plain one above (no device id, nothing kept but the account

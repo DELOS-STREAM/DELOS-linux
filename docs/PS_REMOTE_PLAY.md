@@ -79,7 +79,7 @@ carry no controller index; multiple-controller support is outside this specifica
     its address stored. The stored address is asked directly at the same time, so a device behind another router or a
     phone's hotspot on the console's network still finds it. A console found by the start screen in the last minute is used
     only while an interface of this device is on its subnet. A found console always takes the LAN. Without an answer:
-    with internet play off, a PS4 or DELOS for Linux, the stored address as before. With internet play on (a PS5): while the
+    with internet play off or a PS4, the stored address as before. With internet play on (a PS5): while the
     stored address is on a subnet of an interface that is up (at home, the search was missed), the stored address first with
     5 ctrl tries, then internet play; off that subnet, internet play alone. A PS5 away from home with internet play off
     shows a notice that says where to turn it on; at home a console that is off is just off (no notice). A reconnect keeps
@@ -219,7 +219,7 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
 | `ps_metered_auto_bitrate` | Boolean | `true` | `PsPrefs.autoBitrate(prefs, metered)`: on a metered network the session is automatic (ceiling at most `ps_metered_bitrate`) when on, fixed (at most `ps_metered_bitrate`) when off; `ps_auto_bitrate` decides only on other networks. On by default: adapting below the cap never uses more data than holding it |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |
-| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | Android only, PS5 settings only; on opens pairing's sign-in screen, whose sign-in keeps the tokens, off signs this device out of PSN (item 11) |
+| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | PS5 settings only (DELOS for Linux too: Sony's page in the browser, the redirect address taken from the clipboard, tokens sealed with a 0600 key file, `PsnFileSeal`); on opens pairing's sign-in screen, whose sign-in keeps the tokens, off signs this device out of PSN (item 11) |
 | `ps_gyro_aim_sensitivity` | Legacy `"low"`, `"normal"`, `"high"` | Not an active setting | Migrates once to the two axis keys with factors 0.5, 1 or 2; removed after migration |
 
 
@@ -231,7 +231,7 @@ Paths in the first two groups are relative to `app/src/main/java/com/limelight/`
 |---|---|
 | `ps/PsClients.kt` | TCP registration client, session init and ctrl connection over a `PsCtrlTransport` (TCP on the LAN) |
 | `ps/PsRoute.kt` | How a session reaches the console: `PsLanRoute` (wake, TCP ctrl), the internet route registered by Android (`PsRoutes`), and the session id wait both share |
-| `ps/remote/` | Internet play (spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)): PSN tokens, API and push signalling, STUN, hole punch, RUDP, internet registration, the session flow (`PsRemoteSession`) and its route with its loader steps (`PsInternetRoute`) |
+| `ps/remote/` | Internet play (spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)): PSN tokens, API and push signalling, STUN, hole punch, RUDP, internet registration, the session flow (`PsRemoteSession`) and its route with its loader steps (`PsInternetRoute`); shared with DELOS for Linux except `PsRemotePlatform.android.kt` (registration, metered check, Keystore seal), whose desktop twin is `shell-desktop/.../ps/remote/PsRemotePlatform.kt` (`PsnFileSeal`) |
 | `ps/PsConnection.kt` | `StreamConnection` implementation, decoder/audio feeder, input, reconnection and haptics routing |
 | `ps/PsConstants.kt` | Generated interoperability constants; `tools/ps/gen_constants.py` verifies source-table checksums |
 | `ps/PsCrypto.kt` | Targets, RP crypt, registration/session key derivation and byte helpers |
@@ -293,6 +293,7 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `remote/PsStunAndCtrlTransportTest` | STUN parsing, port increment with gaps, one server per address, parallel discovery, a UDP-blocked network failing after one short wait, ctrl over another transport (host header, PS5 counter step) |
 | `remote/PsnSignallingTest` | PSN bodies and answers, session messages (Sony's invalid JSON), tokens, notification queue and auto-RESULT off the reader thread, bounded queue, closing ends every wait but the leave, failure reasons, leaving a session left behind, a fresh token per PSN call, a closed session calls nothing |
 | `remote/PsnTokenStoreTest` | PSN tokens sealed (never plain text; an unusable key means signed out), used while fresh, refreshed near their end, forgotten when PSN refuses them, on sign-out and with the last console; another account forgets the console matches; internet play only for a PS5 while it is on; a route closed before it opens asks PSN nothing; a sign-in without a refresh token still pairs |
+| `PsnFileSealTest` (shell-desktop) | The desktop seal: the key file is the user's alone (0600), the record opens only with it, a lost or damaged key counts as signed out |
 
 These tests exercise protocol logic or loopback peers, not a physical console. They do not establish hardware results.
 Device verification covers pairing and wake, stream playback, controller and touchpad input, audio and microphone,

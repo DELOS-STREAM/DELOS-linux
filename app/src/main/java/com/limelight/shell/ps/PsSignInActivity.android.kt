@@ -14,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsOAuth
 import com.limelight.ps.remote.PsnAuth
 import com.limelight.ps.remote.PsnTokenStore
@@ -49,13 +48,7 @@ class PsSignInActivity : Activity() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val code = PsOAuth.codeFrom(request.url.toString()) ?: return false
                     thread {
-                        val result = runCatching {
-                            if (duid == null) return@runCatching PsAccountId.toBase64(PsOAuth.accountId(code)) to false
-                            val (tokens, account) = PsnAuth.exchange(code, duid)
-                            val store = PsnTokenStore.get(applicationContext)
-                            if (tokens != null) store.tokens = tokens
-                            PsAccountId.toBase64(account) to (tokens != null && store.tokens != null)
-                        }
+                        val result = runCatching { PsnTokenStore.get(applicationContext).signIn(code, duid) }
                         runOnUiThread {
                             result.onSuccess { (account, kept) ->
                                 setResult(RESULT_OK, Intent().putExtra(EXTRA_ACCOUNT, account).putExtra(EXTRA_INTERNET_KEPT, kept))

@@ -22,7 +22,7 @@ public class DelosApplication extends Application {
         // The app language before anything shows text (Android 10-12: onto the application context; every version: adopts the old Language preference once)
         AppLanguage.initApplication(this);
         // PlayStation internet play: a console not found on this network is reached through PSN (ps/remote)
-        com.limelight.ps.remote.PsInternetRoute.Companion.register();
+        com.limelight.ps.remote.PsRemoteAndroid.registerInternetPlay();
         ProfilesManager profilesManager = ProfilesManager.getInstance();
         if (!profilesManager.load(this)) {
             DelosToast.show(this, R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR);

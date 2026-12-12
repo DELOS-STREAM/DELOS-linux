@@ -77,11 +77,5 @@ class PsInternetRoute internal constructor(
     companion object {
         private const val TAG = "PsRemote"
         private const val LOG_LINES = 20
-
-        /** Makes internet play PsConnection's route off this network and PsRoutes.metered Android's check (call once at start). */
-        fun register() {
-            PsRoutes.internet = PsRemotePlay
-            PsRoutes.metered = PsRemotePlay::metered
-        }
     }
 }

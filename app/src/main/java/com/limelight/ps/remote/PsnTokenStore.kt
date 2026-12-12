@@ -1,54 +1,19 @@
 package com.limelight.ps.remote
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsLog
+import com.limelight.ps.PsOAuth
 import com.limelight.shell.platform.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
+import java.util.Base64
 
 /** Seals the token record at rest: [seal] gives bytes only [open] can read back; both throw when the key is not usable. */
 interface PsnSeal {
     fun seal(plain: ByteArray): ByteArray
     fun open(sealed: ByteArray): ByteArray
-}
-
-/**
- * AES-GCM with a non-exportable key in the Android Keystore. No user authentication: a stream start must not ask for a fingerprint.
- * The sealed form is the IV's length, the IV, then the ciphertext with its tag.
- */
-object PsnKeystoreSeal : PsnSeal {
-    private const val ALIAS = "delos_psn_tokens"
-    private const val TRANSFORMATION = "AES/GCM/NoPadding"
-
-    private fun key(): SecretKey {
-        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keys.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
-        return generator.generateKey()
-    }
-
-    override fun seal(plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val iv = cipher.iv
-        return byteArrayOf(iv.size.toByte()) + iv + cipher.doFinal(plain)
-    }
-
-    override fun open(sealed: ByteArray): ByteArray {
-        val ivLength = sealed[0].toInt()
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 1, ivLength)) }
-        return cipher.doFinal(sealed, 1 + ivLength, sealed.size - 1 - ivLength)
-    }
 }
 
 /** Where a PSN session id waits until its leave is confirmed: a crash or a failed leave leaves it for the next start (9.12). */
@@ -57,11 +22,12 @@ interface PsnSessionRecord {
 }
 
 /**
- * What internet play keeps (opt-in: only while it is on): the PSN tokens, sealed with [seal] (Android Keystore; a key that cannot be
- * used counts as signed out, never plain text), which PSN console (duid) each paired console is, and a PSN session not yet left.
+ * What internet play keeps (opt-in: only while it is on): the PSN tokens, sealed at rest (platformSeal: the Android Keystore, DELOS for Linux a key file; a key that
+ * cannot be used counts as signed out, never plain text), which PSN console (duid) each paired console is, and a PSN session not yet left.
  * All in the app's private preferences, excluded from backup.
  */
 class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
+    private val app = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences("ps_psn", Context.MODE_PRIVATE)
     private val signedIn = MutableStateFlow(prefs.contains(SEALED))
 
@@ -77,13 +43,13 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     var tokens: PsnTokens?
         @Synchronized get() {
             val sealed = prefs.getString(SEALED, null) ?: return null
-            return runCatching { decode(String(seal.open(Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8)) }
+            return runCatching { decode(String(sealer().open(Base64.getDecoder().decode(sealed)), Charsets.UTF_8)) }
                 .onFailure { PsLog.w(TAG, "the kept PSN sign-in cannot be read: signed out (${it.javaClass.simpleName})") }
                 .getOrNull() ?: run { forget(); null }
         }
         @Synchronized set(value) {
             if (value == null) { forget(); return }
-            val sealed = runCatching { Base64.encodeToString(seal.seal(encode(value).toByteArray(Charsets.UTF_8)), Base64.NO_WRAP) }
+            val sealed = runCatching { Base64.getEncoder().encodeToString(sealer().seal(encode(value).toByteArray(Charsets.UTF_8))) }
                 .onFailure { PsLog.w(TAG, "the PSN sign-in cannot be sealed: not kept (${it.javaClass.simpleName})") }
                 .getOrNull() ?: run { forget(); return }
             val edit = prefs.edit().putString(SEALED, sealed).putString(ACCOUNT, value.account)
@@ -92,6 +58,8 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
             edit.apply()
             signedIn.value = true
         }
+
+    private fun sealer(): PsnSeal = seal ?: platformSeal(app)
 
     /** Forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account. */
     private fun forget() {
@@ -135,6 +103,19 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         if (anyLeft) forgetConsoleDuid(consoleId) else signOut()
     }
 
+    /**
+     * The account id (Base64) of Sony's sign-in [code]; with a [duid] (internet play asked for) the PSN tokens are kept too, and
+     * the second value says whether they were. Pairing never fails for internet play. Blocking network calls; PsSignInActivity and
+     * DELOS for Linux's clipboard sign-in.
+     */
+    fun signIn(code: String, duid: String?, accountId: (String) -> ByteArray = PsOAuth::accountId,
+               exchange: (String, String) -> Pair<PsnTokens?, ByteArray> = { c, d -> PsnAuth.exchange(c, d) }): Pair<String, Boolean> {
+        if (duid == null) return PsAccountId.toBase64(accountId(code)) to false
+        val (fresh, account) = exchange(code, duid)
+        if (fresh != null) tokens = fresh
+        return PsAccountId.toBase64(account) to (fresh != null && tokens != null)
+    }
+
     private fun consoleKeys() = prefs.all.keys.filter { it.startsWith(CONSOLE) }
 
     companion object {
@@ -146,8 +127,8 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         /** The plain keys of builds before sealing. */
         private val LEGACY = listOf("access", "refresh", "expires", "duid")
 
-        /** How the record is sealed; tests replace the Keystore, which Robolectric does not have. */
-        @Volatile internal var seal: PsnSeal = PsnKeystoreSeal
+        /** How the record is sealed when not the platform's (platformSeal); tests replace the Keystore, which Robolectric does not have. */
+        @Volatile internal var seal: PsnSeal? = null
 
         @Volatile private var instance: PsnTokenStore? = null
         fun get(context: Context): PsnTokenStore = instance ?: synchronized(this) { instance ?: PsnTokenStore(context).also { instance = it } }

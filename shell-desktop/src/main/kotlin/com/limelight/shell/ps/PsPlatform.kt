@@ -8,8 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.limelight.R
-import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsOAuth
+import com.limelight.ps.remote.PsnAuth
+import com.limelight.ps.remote.PsnTokenStore
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.Log
@@ -36,11 +37,12 @@ internal val psSignInNote get() = R.string.ps_sign_in_note_desktop
  * (PsOAuth.REDIRECT with the code) is taken from the clipboard once the player copied it there. Sony's client accepts only that
  * redirect, so no local listener can receive it. While the step waits, the clipboard is read every [CLIPBOARD_POLL_MS]; text that
  * was there when the sign-in began, or is not the redirect, is ignored ([PsRedirectWatch]). The code becomes the account id as on
- * Android (PsSignInActivity); nothing of it is stored but the account id. DELOS for Linux has no internet play ([internet] is never
- * true there).
+ * Android (PsSignInActivity); without [internet] nothing of it is stored but the account id. With [internet] (Play over the internet
+ * turned on) the page is asked for a client duid and the PSN tokens are kept sealed (PsnTokenStore.signIn, ps/remote/PsRemotePlatform.kt),
+ * as chiaki-ng does on desktops; Sony's code lasts only a few minutes, so the copy is taken as soon as it is there.
  */
 @Composable
-internal fun rememberPsSignIn(@Suppress("UNUSED_PARAMETER") internet: Boolean = false, result: (PsSignInOutcome?) -> Unit): () -> Unit {
+internal fun rememberPsSignIn(internet: Boolean = false, result: (PsSignInOutcome?) -> Unit): () -> Unit {
     val context = LocalContext.current
     val deliver by rememberUpdatedState(result)
     var watch by remember { mutableStateOf<PsRedirectWatch?>(null) }
@@ -49,16 +51,17 @@ internal fun rememberPsSignIn(@Suppress("UNUSED_PARAMETER") internet: Boolean = 
             while (true) {
                 val code = current.code(clipboardText())
                 if (code == null) { delay(CLIPBOARD_POLL_MS); continue }
-                val outcome = withContext(Dispatchers.IO) { runCatching { PsAccountId.toBase64(PsOAuth.accountId(code)) } }
-                deliver(outcome.fold({ PsSignInOutcome.Account(it) }, { PsSignInOutcome.Failed(it.message.orEmpty()) }))
+                val outcome = withContext(Dispatchers.IO) { runCatching { PsnTokenStore.get(context).signIn(code, current.duid) } }
+                deliver(outcome.fold({ (account, kept) -> PsSignInOutcome.Account(account, kept) }, { PsSignInOutcome.Failed(it.message.orEmpty()) }))
                 watch = null
                 return@LaunchedEffect
             }
         }
     }
     return {
-        runCatching { openUrl(context, PsOAuth.authorizeUrl()) }
-            .onSuccess { watch = PsRedirectWatch(clipboardText()) }
+        val duid = if (internet) PsnAuth.newDuid() else null
+        runCatching { openUrl(context, PsOAuth.authorizeUrl(duid)) }
+            .onSuccess { watch = PsRedirectWatch(clipboardText(), duid) }
             .onFailure { deliver(PsSignInOutcome.Failed(it.localizedMessage.orEmpty())) }
     }
 }
@@ -71,8 +74,11 @@ private fun clipboardText(): String? = runCatching {
     Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
 }.getOrNull()
 
-/** The clipboard as the sign-in watches it: [initial] was there before Sony's page opened (an old address must not count). */
-internal class PsRedirectWatch(private val initial: String?) {
+/**
+ * The clipboard as the sign-in watches it: [initial] was there before Sony's page opened (an old address must not count); [duid] is the
+ * client id the page was opened with for internet play, null for pairing alone.
+ */
+internal class PsRedirectWatch(private val initial: String?, val duid: String? = null) {
     /** The authorization code of [clipboard] when it is a new copy of Sony's redirect address; null otherwise. */
     fun code(clipboard: String?): String? {
         if (clipboard == null || clipboard == initial) return null

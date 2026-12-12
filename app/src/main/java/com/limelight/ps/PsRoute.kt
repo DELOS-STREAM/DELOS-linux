@@ -66,8 +66,8 @@ internal class PsLanRoute(override val address: InetAddress, private val console
 }
 
 /**
- * Internet play as the platform offers it: Android registers it at start (ps/remote, PsInternetRoute.register); DELOS for Linux
- * has none. It is opt-in: on only while a PSN sign-in for it is kept on this device (PlayStation settings, Network).
+ * Internet play as the platform offers it: Android registers it at start (ps/remote, registerInternetPlay), DELOS for Linux
+ * when its PlayStation stream host installs (PsStreams.install). It is opt-in: on only while a PSN sign-in for it is kept on this device (PlayStation settings, Network).
  */
 interface PsInternetPlay {
     /** Whether internet play is on: a PSN sign-in for it is kept on this device. */
@@ -87,7 +87,7 @@ object PsRoutes {
 
     /**
      * Whether the network the device uses now is metered (mobile data, a hotspot that says so), read at every session for the metered
-     * bitrate (PsPrefs.METERED_BITRATE) on every route: Android registers ConnectivityManager's answer (PsInternetRoute.register),
+     * bitrate (PsPrefs.METERED_BITRATE) on every route: Android registers ConnectivityManager's answer (registerInternetPlay),
      * DELOS for Linux NetworkManager's. Null: never metered.
      */
     @Volatile var metered: ((Context) -> Boolean)? = null
