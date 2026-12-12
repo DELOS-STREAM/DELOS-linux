@@ -72,6 +72,15 @@ full screen over the DELOS window, drawn by the HDR presenter
   frame or stops presenting, with a message. (Earlier previews ran the launch
   in the DELOS window over SDR copies and handed over: the game appeared
   twice.)
+- **Cancel while the stream decides.** B then reaches the stream (it takes
+  every key from its start), which cancels its loader. The start stops at its
+  next step (`NativeStream.goOn`): no HDR window opens, no pacing, request to
+  the PC, game launch or connection follows. The shell stayed resumed in front
+  of the stream, so its lifecycle passes through paused and back to resumed
+  (`ShellLifecycle`), as Android's shell activity does under a stream activity
+  that finishes: the shell's return ends its launch scene and gives the focus
+  to the started game, else to the screen's element. A D-pad press that still
+  finds no element focused gives the focus back first (`ShellFocus`).
 - **No compile on the screen.** libplacebo compiles a pass the first time it
   draws it (about 200 ms for the first picture on the Steam Deck, the same for
   the menu's first blur: 17 to 22 dropped frames). The `Warmer` draws, on a

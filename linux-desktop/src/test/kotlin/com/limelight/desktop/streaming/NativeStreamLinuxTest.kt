@@ -270,6 +270,64 @@ class NativeStreamLinuxTest {
     }
 
     /**
+     * B on the loader while the start is still on its way to the PC (the Steam Deck, DELOS-STREAM/DELOS-linux#20): the start stops
+     * where it is. The Deck's diagnostic log showed it going on after the cancel (the network's metered state, the frame pacing, an
+     * HDR window opened and closed); now nothing of it follows the cancel, the PC is never asked, the shell gets no result and the
+     * stream ends once.
+     */
+    @Test fun aStartCancelledOnItsWayGoesNoFurther() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-cancel").toFile()
+        // The diagnostic log, where the Deck showed the start going on: kept for the rest of the test run (DiagLog is process-wide)
+        com.limelight.diag.DiagLog.init(Context(Files.createTempDirectory("delos-native-cancel-log").toFile(), root, ShellText("en")))
+        // The PC: counts who comes to it
+        val pc = java.net.ServerSocket(0, 8, java.net.InetAddress.getLoopbackAddress())
+        val contacts = AtomicInteger()
+        thread(isDaemon = true) { runCatching { while (true) pc.accept().use { contacts.incrementAndGet() } } }
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val started = CopyOnWriteArrayList<Intent>()
+            app.activityStarter = { started += it }
+            val certificate = com.limelight.desktop.protocol.LinuxClientIdentity(root.toPath().resolve("pc")).clientCertificate
+            val intent = Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(DelosStreamActivity.EXTRA_HOST, "127.0.0.1")
+                .putExtra(DelosStreamActivity.EXTRA_PORT, pc.localPort)
+                .putExtra(DelosStreamActivity.EXTRA_HTTPS_PORT, pc.localPort)
+                .putExtra(DelosStreamActivity.EXTRA_PC_UUID, "0E4A6D1C-2A3B-4C5D-8E9F-A0B1C2D3E4F5")
+                .putExtra(DelosStreamActivity.EXTRA_SERVER_CERT, certificate.encoded)
+                .putExtra(DelosStreamActivity.EXTRA_APP_ID, 7)
+                .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "Desktop")
+            val asked = java.util.concurrent.CountDownLatch(1)
+            val answer = java.util.concurrent.CountDownLatch(1)
+            val ended = AtomicInteger()
+            // The network's metered state comes only once the player has cancelled
+            val stream = NativeStream(app, intent, meteredNetwork = {
+                asked.countDown()
+                answer.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                LinuxMeteredNetwork.State.YES
+            }) { ended.incrementAndGet() }
+            EventQueue.invokeAndWait { stream.start() }
+            assertTrue(asked.await(5, java.util.concurrent.TimeUnit.SECONDS), "the start reaches the network's check")
+            EventQueue.invokeAndWait { stream.cancelLoader() }
+            answer.countDown()
+            Thread.sleep(500)
+            repeat(3) { EventQueue.invokeAndWait {} }
+            com.limelight.diag.DiagLog.flush()
+            val log = com.limelight.diag.DiagLog.readAll()
+            val cancel = log.lastIndexOf("Stream start cancelled by the player")
+            assertTrue(cancel >= 0, "the cancel is in the log")
+            val after = log.substring(cancel)
+            assertFalse(after.contains("Network meteredState") || after.contains("Starting Desktop"), "the start went on after the cancel:\n$after")
+            assertEquals(0, contacts.get(), "the PC is never asked")
+            assertEquals(1, ended.get())
+            assertEquals(null, StreamResult.take(started.single()), "the shell comes back without a result")
+        } finally {
+            pc.close()
+            root.deleteRecursively()
+        }
+    }
+
+    /**
      * The decode-to-draw measurement of the in-window presentation: a 1280x800 clip at 90 fps (the Steam Deck OLED's screen) goes
      * through the stream's own video path (the native callbacks, FFmpeg, the renderer) at its frame rate, while a scene draws
      * [StreamFrames] as the DELOS window does while a stream shows ([com.limelight.desktop.nativeapi.WindowFramePacer]): when a
