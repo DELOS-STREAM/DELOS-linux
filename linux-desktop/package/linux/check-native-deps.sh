@@ -64,7 +64,7 @@ for library in "${libraries[@]}"; do
     fi
 done
 if (( missing )); then
-    printf 'This DELOS package was built for a different system. On SteamOS use the SteamOS build or the Flatpak; see RELEASE_NOTES.md.\n'
+    printf 'This DELOS package was built for a different system: on SteamOS use the SteamOS build or the Flatpak, on Arch or CachyOS the Arch package, elsewhere the Flatpak.\n'
     exit 1
 fi
 printf 'PASS: every DELOS native library finds its dependencies on this system\n'
