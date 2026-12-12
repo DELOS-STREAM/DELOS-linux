@@ -552,7 +552,9 @@ void recordReceived(PDECODE_UNIT unit) {
             const uint64_t nowUs = LiGetMicroseconds();
             const jlong ageNs = unit->enqueueTimeUs != 0 && unit->enqueueTimeUs <= nowUs
                 ? static_cast<jlong>((nowUs - unit->enqueueTimeUs) * 1000) : -1;
-            env->CallVoidMethod(g_renderer, g_video_received, static_cast<jlong>(unit->presentationTimeUs), ageNs);
+            // The unit's frame number and size feed DELOS Pearl's bit-rate input (Android: submitDecodeUnit's pearlQuality.add)
+            env->CallVoidMethod(g_renderer, g_video_received, static_cast<jlong>(unit->presentationTimeUs), ageNs,
+                                static_cast<jint>(unit->frameNumber), static_cast<jint>(unit->fullLength));
             finishCallback(env);
         }
     }
@@ -933,7 +935,7 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_controller_led == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_adaptive_triggers = env->GetMethodID(listenerClass, "onSetAdaptiveTriggers", "(IIII[B[B)V");
     if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
-    g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJ)V");
+    g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJII)V");
     if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_setup = env->GetMethodID(rendererClass, "setupVideo", "(IIII)[J");
     g_video_start = env->GetMethodID(rendererClass, "startVideo", "()V");

@@ -27,8 +27,11 @@ interface NativeConnectionListener {
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */
 interface NativeStreamRenderer {
-    /** PC decode unit completed [ageNanos] ago on the core clock; negative means unavailable. */
-    fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) = Unit
+    /**
+     * A decode unit completed [ageNanos] ago on the core clock (negative: unavailable); it is [bytes] long and belongs to frame
+     * [frameNumber] (DELOS Pearl's bit-rate input counts them).
+     */
+    fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long, frameNumber: Int, bytes: Int) = Unit
     fun usesPacedSlots(): Boolean = false
     fun chooseVideoSlot(preferred: Int, gpu: Boolean): Int = preferred
 

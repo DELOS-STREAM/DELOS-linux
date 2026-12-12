@@ -223,6 +223,7 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
             pacer.detach()
             renderer.logRenderCounters()
             renderer.releaseGpuImages()
+            renderer.releaseDelosOutput()
             renderer.arrival.release()
             renderer.ambient.release()
             renderer.detachComposeSurface()

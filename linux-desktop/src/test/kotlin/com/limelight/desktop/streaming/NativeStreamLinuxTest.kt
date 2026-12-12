@@ -511,10 +511,10 @@ class NativeStreamLinuxTest {
                 decoderChanges.incrementAndGet()
                 renderer.onDecoderStatus(description)
             }
-            override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) {
+            override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long, frameNumber: Int, bytes: Int) {
                 completions.incrementAndGet()
                 if (ageNanos >= 0L) measuredCompletions.incrementAndGet()
-                renderer.onVideoFrameReceived(presentationTimeUs, ageNanos)
+                renderer.onVideoFrameReceived(presentationTimeUs, ageNanos, frameNumber, bytes)
             }
         }
         renderer.gpuContext = { context }

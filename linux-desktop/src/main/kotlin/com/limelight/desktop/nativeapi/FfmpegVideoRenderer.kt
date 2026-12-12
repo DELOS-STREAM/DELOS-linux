@@ -86,10 +86,29 @@ class FfmpegVideoRenderer(
 ) : NativeStreamRenderer {
     /** The Skia context of the window's GL, on the drawing thread; the pipeline smoke brings its own. */
     var gpuContext: () -> DirectContext? = SkikoGlContext::current
-    // The GPU slots' images in the context that imported them (drawing thread only)
+    // The GPU slots' images in the context that imported them, and their GL textures (drawing thread only)
     private val gpuImages = arrayOfNulls<Image>(FRAME_SLOTS)
+    private val gpuTextures = IntArray(FRAME_SLOTS)
     private var gpuImagesGeneration = 0L
     private var gpuImagesContext: DirectContext? = null
+
+    /**
+     * The DELOS output of this stream's SDR pictures (DELOS Pearl, Sharpen only; Android's DelosOutput stage), null without it
+     * ([useDelosOutput]): the stream menu's live upscaler controls and the statistics read it.
+     */
+    @Volatile internal var delosOutput: com.limelight.binding.video.LinuxDelosOutput? = null
+        private set
+    private var outputPass: DelosOutputPass? = null
+
+    /** The stream draws its SDR pictures through the DELOS output, with [prefs]' upscaler settings; before [setupVideo]. */
+    fun useDelosOutput(prefs: com.limelight.preferences.PreferenceConfiguration) {
+        val output = com.limelight.binding.video.LinuxDelosOutput(prefs) {
+            System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] $it")
+            com.limelight.diag.DiagLog.i("Stream", it)
+        }
+        delosOutput = output
+        outputPass = DelosOutputPass(output)
+    }
     private val mutableFrame = MutableStateFlow<PresentedVideoFrame?>(null)
     val frame: StateFlow<PresentedVideoFrame?> = mutableFrame
     private val mutableDecoderStatus = MutableStateFlow("decoder status pending")
@@ -130,9 +149,10 @@ class FfmpegVideoRenderer(
 
     private val completedFrames = com.limelight.binding.video.FrameCompletionTimes()
 
-    override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long) {
+    override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long, frameNumber: Int, bytes: Int) {
         val now = System.nanoTime()
         completedFrames.remember(presentationTimeUs, if (ageNanos >= 0L && ageNanos < now) now - ageNanos else 0L)
+        delosOutput?.addDecodeUnit(frameNumber, bytes)
     }
 
     private var sdlTimer: Timer? = null
@@ -197,6 +217,8 @@ class FfmpegVideoRenderer(
         streamHeight = height
         streamFps = frameRate
         videoFormat = format
+        // DELOS Pearl's bit-rate input starts over with the stream's size (MediaCodecDecoderRenderer.java:1361)
+        delosOutput?.startStream(width, height, frameRate)
         if (slots.isNotEmpty() && slots.first().luma.width == width && slots.first().luma.height == height) {
             return addresses()
         }
@@ -489,11 +511,11 @@ class FfmpegVideoRenderer(
 
     private fun drawPosed(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean {
         if (arrival.active) {
-            if (arrival.draw(canvas, frame.width, frame.height, destination, gpuContext()) { target, area -> drawPicture(target, frame, area) }) return true
+            if (arrival.draw(canvas, frame.width, frame.height, destination, gpuContext()) { target, area -> drawPicture(target, frame, area, true) }) return true
             // A failed arrival leaves the plain picture (Android keeps the live game when the effect's GPU path fails)
             if (arrival.error == null) return false
         }
-        return drawPicture(canvas, frame, destination).also { if (it) arrival.drewPlainly() }
+        return drawPicture(canvas, frame, destination, true).also { if (it) arrival.drewPlainly() }
     }
 
     private val copyRequests = java.util.concurrent.ConcurrentLinkedQueue<(Bitmap?, Rect) -> Unit>()
@@ -535,13 +557,18 @@ class FfmpegVideoRenderer(
         }
     }.onFailure { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=$sessionId] The picture could not be copied: ${it.message ?: it}") }.getOrNull()
 
-    private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect): Boolean = when (val picture = frame.picture) {
-        is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination)
-        is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination)
-    }
+    /**
+     * Draws [frame] into [destination]; [upscaled]: through the DELOS output when it runs (the stream's own picture: the drawn frame
+     * and the launch arrival's; the screenshot copy and Ambient mode's fill read the picture as decoded).
+     */
+    private fun drawPicture(canvas: Canvas, frame: PresentedVideoFrame, destination: Rect, upscaled: Boolean = false): Boolean =
+        when (val picture = frame.picture) {
+            is GpuSlot -> drawGpuSlot(canvas, frame, picture, destination, upscaled)
+            is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination, upscaled)
+        }
 
-    /** A GPU slot is a texture of the window's GL: drawn as an image, no upload. */
-    private fun drawGpuSlot(canvas: Canvas, frame: PresentedVideoFrame, picture: GpuSlot, destination: Rect): Boolean {
+    /** A GPU slot is a texture of the window's GL: drawn as an image, no upload; through the DELOS output when [upscaled] and it runs. */
+    private fun drawGpuSlot(canvas: Canvas, frame: PresentedVideoFrame, picture: GpuSlot, destination: Rect, upscaled: Boolean): Boolean {
         val context = gpuContext()
         if (context == null) {
             NativeVideoFrames.disable("the window does not draw with GL")
@@ -558,13 +585,16 @@ class FfmpegVideoRenderer(
             context.resetGLAll()
             if (texture < 0) NativeVideoFrames.disable("the window's GL cannot read the video engine's surfaces")
             if (texture <= 0) return false
+            gpuTextures[picture.slot] = texture
             BackendTexture.makeGL(width = frame.width, height = frame.height, isMipmapped = false, textureId = texture,
                 textureTarget = GL_TEXTURE_2D, textureFormat = GL_RGBA8).use { backend ->
                 Image.adoptTextureFrom(context, backend, SurfaceOrigin.TOP_LEFT, ColorType.RGBA_8888)
             }.also { gpuImages[picture.slot] = it }
         }
-        // The decoder thread did not wait for the video engine; the slot is complete before Skia records it
+        // The decoder thread did not wait for the video engine; the slot is complete before Skia records it (or the output reads it)
         NativeVideoFrames.waitSlot(picture.generation, picture.slot)
+        // The DELOS output (Pearl, Sharpen only) reads the slot's texture itself and draws its own picture
+        if (upscaled && outputPass?.drawTexture(canvas, context, gpuTextures[picture.slot], frame, destination) == true) return true
         canvas.drawImageRect(image, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()), destination, LINEAR, null, true)
         return true
     }
@@ -574,15 +604,33 @@ class FfmpegVideoRenderer(
         for (index in gpuImages.indices) {
             gpuImages[index]?.close()
             gpuImages[index] = null
+            gpuTextures[index] = 0
         }
         gpuImagesContext = null
+    }
+
+    /** Frees the DELOS output's GPU objects, on the drawing thread when the video goes. */
+    fun releaseDelosOutput() {
+        outputPass?.release()
     }
 
     /**
      * Draws the 4:2:0 [slot]: its planes go to the GPU as they are (three eighths of BGRA's bytes) and a shader turns them into
      * colour there with the picture's own matrix and range.
      */
-    private fun drawYuv420(canvas: Canvas, frame: PresentedVideoFrame, slot: Yuv420Slot, destination: Rect): Boolean {
+    private fun drawYuv420(canvas: Canvas, frame: PresentedVideoFrame, slot: Yuv420Slot, destination: Rect, upscaled: Boolean): Boolean {
+        if (upscaled) {
+            val pass = outputPass
+            val context = gpuContext()
+            if (pass != null && context != null &&
+                pass.drawPlanes(canvas, context, frame, destination) { target ->
+                    drawYuvColour(target, frame, slot, Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()))
+                }) return true
+        }
+        return drawYuvColour(canvas, frame, slot, destination)
+    }
+
+    private fun drawYuvColour(canvas: Canvas, frame: PresentedVideoFrame, slot: Yuv420Slot, destination: Rect): Boolean {
         val pixels = slot.planes.mapNotNull { it.peekPixels() }
         try {
             if (pixels.size != 3) return false

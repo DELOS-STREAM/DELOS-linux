@@ -41,6 +41,53 @@ draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
 (the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
 time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 
+## DELOS output: DELOS Pearl and Sharpen only (SDR)
+
+The upscaler of Android's DelosOutput stage, ported 1:1 (docs/PEARL.md is its specification; owner, 2026-12-12).
+
+| Part | Where |
+|---|---|
+| The passes (Android's `Pearl.java`, line for line) | `binding/video/LinuxPearl.kt`; the shaders are Android's assets `delos/pearl_*.frag` and `sharpen_only.frag`, unchanged except the version line (`LinuxGlPrograms`: `#version 430`, or `410` on macOS for checks) |
+| The net, its bit-rate input, the CPU reference | `PearlNet`, `PearlQuality`, `PearlFilter`, shared with Android (`shell-desktop/shared-sources.txt`); the decode units' sizes come from the bridge (`onVideoFrameReceived(..., frameNumber, bytes)`, Android's `submitDecodeUnit`) |
+| The stage: controls, sizes, status, GPU time | `binding/video/LinuxDelosOutput.kt` (MediaCodecDecoderRenderer's live controls, `DelosOutputDimensions`, `effectiveSharpness`, timer queries for the statistics' Upscaling row) |
+| In the window's draw | `nativeapi/DelosOutputPass.kt`: the passes run in the DELOS window's GL (Skiko's context, `context.resetGLAll()` after), before Skia flushes the frame; Skia then draws the result into the picture's place with a bilinear resample (Android's `supersample_present.frag`). The result is copied into a texture of the window's own image (one GPU copy) so Skia never owns the stage's textures. 4:2:0 planes are turned into colour by Skia into a texture of the pass first |
+| GL calls | `nativeapi/LinuxGl.kt` + `src/native/delos_gl.cpp` (entry points through `glXGetProcAddressARB`; a missing one turns the stage off) |
+
+The input is the picture as decoded: a VA-API or PyroWave GPU slot (its top row first) or the CPU planes. PyroWave streams run Pearl
+here too (Android's PyroWave keeps SGSR 1 because its Vulkan renderer has no Pearl; on Linux its frames reach the same GL path).
+The screenshot and Ambient mode read the picture as decoded. A stage error draws the picture directly and reports the upscaler
+unavailable until it is switched again (Android's direct-output fallback).
+
+**HDR streams:** not yet. The HDR stream window presents through libplacebo/Vulkan; Pearl would have to run as Vulkan passes before
+libplacebo's mapping. The menu reports the upscaler unavailable there (DELOS-STREAM/DELOS-linux#29).
+
+**DELOS Tide:** not enabled. No desktop GL offers Android's driver motion estimation (`GL_QCOM_motion_estimation`); the port uses
+DELOS for Apple's own Lucas-Kanade flow in GLSL (`LinuxTideMotion.kt`, `LinuxTide.kt`, `LinuxTideCamera.kt`, with Android's shared
+`TideShaders`, `TideDecisions`, `TideCameraFit`). Owner decision 2026-12-12: this own-motion path becomes shared code in DELOS-android
+(also for non-Adreno Android GPUs) before Linux turns it on; until then `DesktopDecoders.frameGeneration` stays false.
+
+### Checks and cost
+
+`LinuxPearlGlTest` runs the app's passes in an offscreen GL of the window's kind against `PearlFilter` (synthetic 256×144 picture,
+three bit rates, Sharpness 0 and 100, both orientations): mean difference 0.24–0.26 code values, at most 9–13 at single edge pixels
+(the app's 8-bit and half-float storage), and Sharpen only within one code value of `SharpenOnly`.
+
+GPU time on the Steam Deck LCD (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6 compatibility), `LinuxPearlGpuTimeTest`
+(`DELOS_PEARL_BENCH=1`, median of 200 frames, 2026-12-12):
+
+| Stream → output | GPU | Wall time, GPU drained |
+|---|---|---|
+| 1280×720 → 1422×800 (720p filled to the panel's height) | 3.19 ms | 3.78 ms |
+| 1280×720 → 1706×960 (720p at its own size, supersampled 4/3) | 3.44 ms | 4.01 ms |
+| 1920×1080 → 1280×720 | 4.55 ms | 6.01 ms |
+| 1920×1080 → 1422×800 | 4.80 ms | 6.23 ms |
+| 1280×720 → 1920×1080 | 3.66 ms | 4.23 ms |
+| 1920×1080 → 2752×1548 | 6.63 ms | 8.08 ms |
+
+The stage's own per-pass split at 720p → 800p: deblock 0.49, net 0.55, mix and smooth 0.46, detail 0.49, upscale 1.08 ms. A 1080p
+stream on the Deck costs most because Pearl works at the stream's size; at 60 fps (16.7 ms) every case fits, at 90 Hz the 1080p ones
+take about a third of the frame.
+
 ## HDR streams: the HDR stream window (DELOS-linux#7)
 
 An X11 window is never HDR on a Wayland desktop, and the DELOS window is one

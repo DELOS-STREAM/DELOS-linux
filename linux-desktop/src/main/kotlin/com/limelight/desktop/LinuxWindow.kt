@@ -168,6 +168,10 @@ fun runLinuxShell(args: Array<String>) {
     // The stream window fills a fitted picture's bars with Ambient mode on both routes (AmbientPass): Settings → Appearance and the
     // menu's More → Visuals offer it, as Android 7.0 and later do
     com.limelight.shell.settings.DesktopDecoders.ambientFill = true
+    // The upscaler (DELOS Pearl, Sharpen only) runs in the DELOS window's GL on SDR streams (Android: DelosOutput.isSupported); a window
+    // asked to draw without OpenGL has none, and a GL that cannot run it reports the upscaler unavailable during the stream
+    com.limelight.shell.settings.DesktopDecoders.delosOutput =
+        com.limelight.desktop.nativeapi.VideoPaths.gpuFramesRefusal(System.getenv("SKIKO_RENDER_API") ?: System.getProperty("skiko.renderApi")) == null
     // Lines from later starts, kept until the shell exists (on the window's thread)
     var linkTarget: LinuxShell? = null
     val waitingLinks = ArrayList<String>()

@@ -98,7 +98,10 @@ internal class NativeStream(
     }
 
     /** The decoder's frames; the window draws them ([StreamVideo]). */
-    val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION)
+    val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION).also {
+        // Its SDR pictures go through the DELOS output (DELOS Pearl, Sharpen only) as the upscaler settings say; the menu changes it live
+        it.useDelosOutput(prefConfig)
+    }
 
     /** The window's keys, pointer and pads while the stream runs. */
     val input = StreamInput(this)
@@ -828,6 +831,21 @@ internal class NativeStream(
         override fun reportLaunchArrivalError(error: String) {
             hdrWindow?.arrival?.reportError(error) ?: renderer.arrival.reportError(error)
         }
+
+        // The upscaler (MediaCodecDecoderRenderer's live controls): the DELOS output runs on the DELOS window's SDR pictures; an HDR
+        // stream's window does not run it (docs: GRAPHICS_ARCHITECTURE.md, DELOS output), so there it is unavailable
+        private val output get() = renderer.delosOutput
+        override val isUpscalerAvailable: Boolean get() = output != null && hdrWindow == null
+        override val isUpscalingRequested: Boolean get() = output?.upscalerRequested == true
+        override val upscalingStatus: com.limelight.binding.video.UpscalerStatus
+            get() = output?.takeIf { hdrWindow == null }?.upscalingStatus
+                ?: if (isUpscalingRequested) com.limelight.binding.video.UpscalerStatus.UNAVAILABLE else com.limelight.binding.video.UpscalerStatus.OFF
+        override val isSupersamplingMode: Boolean get() = output?.isSupersamplingMode() == true
+        override val supersamplingLevel: Int get() = output?.supersamplingLevel ?: 1
+        override fun setUpscalingEnabled(enabled: Boolean) { output?.setUpscalingEnabled(enabled) }
+        override fun setUpscalingMode(mode: Int) { output?.setUpscalingMode(mode) }
+        override fun setUpscalingSharpness(percent: Int) { output?.setUpscalingSharpness(percent) }
+        override fun setSupersamplingLevel(level: Int) { output?.setSupersamplingLevel(level) }
     }
 
     override val launchStreamParameters: String
@@ -1077,11 +1095,13 @@ internal class NativeStream(
         // The window's estimated presents (LinuxPresentTimes): the DELOS window's, or in an HDR stream its HDR window's (feedStats)
         val presents = renderer.presents.take()
         val refreshHz = renderer.presents.refreshHz.takeIf { it > 0f } ?: WindowPacingMode.displayRefreshHz().toFloat()
+        // The DELOS output's line and GPU time (DelosOutput.getScaleDescription, gpuTimeMs: the Upscaling row), SDR streams only
+        val output = renderer.delosOutput?.takeIf { hdr == null && it.active }
         stats?.update(StreamStats(
             width, height, prefConfig.fps,
-            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), null,
+            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), output?.scaleDescription,
             window.lossPercent ?: -1f, rttMs, rttVarianceMs,
-            window.decodeMs ?: 0f, 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
+            window.decodeMs ?: 0f, output?.gpuTimeMs ?: 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
             renderLatency = latency,
         ).also {
