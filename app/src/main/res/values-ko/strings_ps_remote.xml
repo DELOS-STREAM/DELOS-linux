@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">인터넷 플레이가 켜졌어요</string>
     <string name="ps_internet_play_off">인터넷 플레이가 꺼졌어요: 이 기기는 PSN에서 로그아웃했어요</string>
     <string name="ps_internet_play_not_kept">PSN에서 저장할 수 있는 로그인을 받지 못했어요. 인터넷 플레이는 꺼진 상태로 남아요.</string>
+    <string name="ps_internet_indicator_on">인터넷 플레이 켜짐</string>
+    <string name="ps_internet_indicator_off">인터넷 플레이 꺼짐</string>
+    <string name="ps_internet_indicator_note">선택 사항이에요. PlayStation 설정에서 켤 수 있어요</string>
     <string name="ps_settings_section_internet">인터넷 플레이</string>
     <string name="ps_settings_internet_play_title">인터넷으로 플레이</string>
     <string name="ps_settings_internet_play_description">밖에서 PSN을 통해 PS5를 플레이해요. 켜면 Sony 로그인이 열리고, 로그인은 이 기기에 암호화되어 저장돼요. 끄면 이 기기가 PSN에서 로그아웃해요. PSN 계정 설정에서 모든 기기를 로그아웃할 수 있어요. 두 네트워크 모두 직접 연결을 허용해야 해요. Sony의 공식 기능이 아니에요.</string>

@@ -241,6 +241,11 @@ The start screen is shown on every launch.
    first launch. Under the circles each side has its settings pill: **PC settings** (the profile's Settings, the
    same for every PC) and **PlayStation settings** (#179). Both sides have the same heading, circles and pill in the
    same places; each pill has two quiet lines under it that hang below without moving them (`StartPill`): on the PC side a word about DELOS and a thank-you, on the PlayStation side the Sony notice. The greeting is the smaller start-screen heading (52, compact 42) and both sides stand 96 px (compact 40) above the middle (`StartLift`), so the notice keeps clear of the hint bar. The pill pops in after the circles (fade, growth, a small spring past its size; `popEntrance`) and the notice rises in after it. The side menu has no settings row. The focus starts on the first circle from the left on both sides; coming back to the start screen it returns to the element it was on (`StartFocus`), while that element is still there. Settings and PlayStation settings name no PC in the status bar: a badge in its place says "PC settings" or "PlayStation settings".
+   Between the heading and the circles both sides keep the room of one status line (`StartHeading`), so they stay level.
+   The PlayStation side shows there whether internet play is on, while a PS5 is paired (owner, 2026-12-12, prototype A;
+   `ps/PsInternetIndicator.kt · PsInternetLine`): on, the green status dot with its glow and "Internet play on"; off, the
+   dim dot with a shadow and "Internet play off · Optional, turn it on in PlayStation settings". It is a plain line: no
+   focus, no action. It follows the switch live; a platform without internet play and the PC side leave the line empty.
 2. The **current / last used profile** sits at the bottom-left, on the hint bar's line (`ProfileChip`,
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start

@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">O jogo pela internet está ativado</string>
     <string name="ps_internet_play_off">O jogo pela internet está desativado: este dispositivo saiu da PSN</string>
     <string name="ps_internet_play_not_kept">A PSN não forneceu uma entrada que possa ser guardada. O jogo pela internet continua desativado.</string>
+    <string name="ps_internet_indicator_on">Jogo pela internet ativado</string>
+    <string name="ps_internet_indicator_off">Jogo pela internet desativado</string>
+    <string name="ps_internet_indicator_note">Opcional, ative em Configurações do PlayStation</string>
     <string name="ps_settings_section_internet">Jogo pela internet</string>
     <string name="ps_settings_internet_play_title">Jogar pela internet</string>
     <string name="ps_settings_internet_play_description">Jogue no seu PS5 fora de casa pela PSN. Ao ativar, abre a entrada da Sony, e a entrada fica guardada criptografada neste dispositivo. Ao desativar, este dispositivo sai da PSN; nas configurações da sua conta PSN você pode sair de todos os dispositivos. As duas redes precisam permitir uma conexão direta. Não é um recurso oficial da Sony.</string>

@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">El juego por internet está activado</string>
     <string name="ps_internet_play_off">El juego por internet está desactivado: este dispositivo cerró la sesión de PSN</string>
     <string name="ps_internet_play_not_kept">PSN no dio un inicio de sesión que se pueda guardar. El juego por internet sigue desactivado.</string>
+    <string name="ps_internet_indicator_on">Juego por internet activado</string>
+    <string name="ps_internet_indicator_off">Juego por internet desactivado</string>
+    <string name="ps_internet_indicator_note">Opcional, actívalo en Ajustes de PlayStation</string>
     <string name="ps_settings_section_internet">Juego por internet</string>
     <string name="ps_settings_internet_play_title">Jugar por internet</string>
     <string name="ps_settings_internet_play_description">Juega con tu PS5 fuera de casa a través de PSN. Al activarlo se abre el inicio de sesión de Sony, y la sesión se guarda cifrada en este dispositivo. Al desactivarlo, este dispositivo cierra la sesión de PSN; en los ajustes de tu cuenta de PSN puedes cerrar la sesión en todos los dispositivos. Ambas redes deben permitir una conexión directa. No es una función oficial de Sony.</string>

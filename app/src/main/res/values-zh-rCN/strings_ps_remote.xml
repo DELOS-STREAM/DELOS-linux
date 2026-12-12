@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">通过互联网游玩已打开</string>
     <string name="ps_internet_play_off">通过互联网游玩已关闭：此设备已退出 PSN</string>
     <string name="ps_internet_play_not_kept">PSN 没有提供可保存的登录。通过互联网游玩保持关闭。</string>
+    <string name="ps_internet_indicator_on">通过互联网游玩：开</string>
+    <string name="ps_internet_indicator_off">通过互联网游玩：关</string>
+    <string name="ps_internet_indicator_note">可选，可在 PlayStation 设置中打开</string>
     <string name="ps_settings_section_internet">通过互联网游玩</string>
     <string name="ps_settings_internet_play_title">通过互联网游玩</string>
     <string name="ps_settings_internet_play_description">在外面通过 PSN 游玩你的 PS5。打开后会显示 Sony 的登录页面，登录信息会加密保存在此设备上。关闭后此设备会退出 PSN；在 PSN 账户设置中可以让所有设备退出。两边的网络都必须允许直接连接。这不是 Sony 的官方功能。</string>

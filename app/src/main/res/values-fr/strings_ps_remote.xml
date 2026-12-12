@@ -27,6 +27,9 @@
     <string name="ps_internet_play_on">Le jeu par internet est activé</string>
     <string name="ps_internet_play_off">Le jeu par internet est désactivé : cet appareil est déconnecté de PSN</string>
     <string name="ps_internet_play_not_kept">PSN n\'a pas fourni de connexion qui puisse être gardée. Le jeu par internet reste désactivé.</string>
+    <string name="ps_internet_indicator_on">Jeu par internet activé</string>
+    <string name="ps_internet_indicator_off">Jeu par internet désactivé</string>
+    <string name="ps_internet_indicator_note">Facultatif, à activer dans Paramètres PlayStation</string>
     <string name="ps_settings_section_internet">Jeu par internet</string>
     <string name="ps_settings_internet_play_title">Jouer par internet</string>
     <string name="ps_settings_internet_play_description">Joue à ta PS5 hors de chez toi via PSN. L\'activer ouvre la connexion de Sony, et la connexion est gardée chiffrée sur cet appareil. La désactiver déconnecte cet appareil de PSN ; les paramètres de ton compte PSN permettent de déconnecter tous les appareils. Les deux réseaux doivent permettre une connexion directe. Ce n\'est pas une fonction officielle de Sony.</string>

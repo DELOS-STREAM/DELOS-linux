@@ -28,6 +28,9 @@
     <string name="ps_internet_play_on">Internet play is on</string>
     <string name="ps_internet_play_off">Internet play is off: this device is signed out of PSN</string>
     <string name="ps_internet_play_not_kept">PSN did not give a sign-in that can be kept. Internet play stays off.</string>
+    <string name="ps_internet_indicator_on">Internet play on</string>
+    <string name="ps_internet_indicator_off">Internet play off</string>
+    <string name="ps_internet_indicator_note">Optional, turn it on in PlayStation settings</string>
     <string name="ps_settings_section_internet">Internet play</string>
     <string name="ps_settings_internet_play_title">Play over the internet</string>
     <string name="ps_settings_internet_play_description">Play your PS5 away from home through PSN. Turning this on opens Sony\'s sign-in, and the sign-in is kept on this device, encrypted. Turning it off signs this device out of PSN; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature.</string>
