@@ -4,6 +4,7 @@ package com.limelight.binding.video
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.desktop.nativeapi.NativeVideoFrames
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.UpscalerMode
 import org.junit.Assume.assumeTrue
 import kotlin.math.abs
 import kotlin.math.floor
@@ -128,6 +129,68 @@ class LinuxTideGlTest {
         } finally {
             stage.release()
             for (t in pictures + truths) if (t != 0) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
+    @Test fun theRepeatTestOnTheDecodedFrameFindsAnExactRepeatAndANewPicture() {
+        gl()
+        val w = 480
+        val h = 272
+        val tide = LinuxTide(2)
+        val first = picture(w, h, 0.0)
+        val copy = picture(w, h, 0.0)
+        val moved = picture(w, h, 9.0)
+        try {
+            assertEquals(LinuxTide.NEW_PICTURE, tide.classify(first))
+            assertEquals(LinuxTide.NEW_PICTURE, tide.onRealFrame(LinuxTide.NEW_PICTURE, first, w, h, 0L, 16_666_667L))
+            // The same picture decoded again (another texture): nothing to draw for it
+            assertEquals(LinuxTide.REPEAT, tide.classify(copy))
+            assertEquals(LinuxTide.NEW_PICTURE, tide.classify(moved))
+            assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
+        } finally {
+            tide.close()
+            for (t in intArrayOf(first, copy, moved)) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
+    @Test fun withSupersamplingTideWorksAtTheDisplaySizeAndARepeatKeepsThePicture() {
+        gl()
+        val prefs = PreferenceConfiguration().apply {
+            upscalerEnabled = true
+            upscalerMode = UpscalerMode.PEARL
+            supersamplingLevel = 1
+            frameGenMultiplier = 2
+        }
+        val stage = LinuxDelosOutput(prefs) {}
+        stage.startStream(128, 72, 60)
+        val period = 8_333_333L
+        val pictures = IntArray(3) { picture(128, 72, it * 6.0) }
+        val context = NativeVideoFrames.currentGlContext()
+        try {
+            var present = 1_000_000_000L
+            var number = 1L
+            for (k in pictures.indices) {
+                // A 30 fps game in a 60 fps stream: each picture decoded twice, on a 120 Hz display
+                for (copy in 0..1) {
+                    val output = assertNotNull(stage.render(pictures[k], 128, 72, false, 128, 72, number, context,
+                        (number - 1) * 16_666_667L, present, period))
+                    assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
+                    // Supersampled at 4/3 inside, but Tide's pictures and frames are the display's (shown unscaled)
+                    assertEquals(128 to 72, output.width to output.height)
+                    assertTrue(stage.isSupersamplingMode())
+                    number++
+                    present += 2 * period
+                }
+            }
+            // A repeat after a Sharpness change is drawn again (an update of the newest picture), at the display's size
+            stage.setUpscalingSharpness(100)
+            val updated = assertNotNull(stage.render(pictures.last(), 128, 72, false, 128, 72, number, context,
+                (number - 1) * 16_666_667L, present, period))
+            assertEquals(128 to 72, updated.width to updated.height)
+            assertTrue(stage.frameGenRunning, "frame generation stopped")
+        } finally {
+            stage.release()
+            for (t in pictures) LinuxGl.glDeleteTexture(t)
         }
     }
 

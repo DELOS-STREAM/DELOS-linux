@@ -15,10 +15,12 @@ import com.limelight.shell.settings.FrameBudgetStore
  * MediaCodecDecoderRenderer's (setUpscalingEnabled, setUpscalingMode, setUpscalingSharpness, setSupersamplingLevel,
  * getUpscalingStatus), the sizes [DelosOutputDimensions]'s. HDR streams go to the HDR window, which does not run it.
  *
- * DELOS Tide (frame generation, docs/FRAME_GENERATION.md) runs after it as on Android (DelosOutput.java:816-865): it keeps the
- * stage's picture (Pearl's, or the decoded one when the upscaler is off: Android's pass-through stage) as the newest of its pair and
- * fills the display's refreshes between two game pictures with generated frames. The window draws once per refresh while steps are
- * due ([nextDrawNanos]); each draw shows the step whose refresh it lands in, counted from the refresh the picture showed on.
+ * DELOS Tide (frame generation, docs/FRAME_GENERATION.md) works on the stage's picture as on Android (DelosOutput.java:788-865): its
+ * repeat test ([LinuxTide.classify]) reads the decoded frame first, so an exact repeat does not run Pearl again while the cached
+ * picture's settings hold; it keeps the stage's picture (Pearl's at the display's size, the supersampled one resampled once, or the
+ * decoded one when the upscaler is off: Android's pass-through stage) as the newest of its pair and fills the display's refreshes
+ * between two game pictures with generated frames, which the window shows unscaled. The window draws once per refresh while steps
+ * are due ([nextDrawNanos]); each draw shows the step whose refresh it lands in, counted from the refresh the picture showed on.
  *
  * Controls: any thread. [render]: the drawing thread with the window's GL context current; the caller resets Skia's GL state after.
  */
@@ -164,9 +166,20 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var plannedLevel = 0
     private var drawnQuality: UpscalerMode? = null
     private var version = 0L
-    // The upscaled picture and what it was made of: a redraw of the same picture at the same size reuses it
+    // The upscaled picture and what it was made of: a redraw of the same picture at the same size reuses it, and so does an exact
+    // repeat (LinuxTide.classify) while what the picture was drawn with holds ([lastSettings]: sizes, mode, Sharpness, supersampling
+    // level, orientation and Tide's display-size copy; the stage's output is SDR, so there is no HDR state to compare)
     private var lastKey: List<Any>? = null
+    private var lastSettings: List<Any>? = null
     private var lastOutput: Output? = null
+    // The last [upscaled] call drew the picture (false: it reused the cached one)
+    private var drewPicture = false
+    // Frame generation with supersampling: the supersampled picture resampled to the display, which Tide works on
+    private var generationTexture = 0
+    private var generationFramebuffer = 0
+    private var generationProgram = 0
+    private var generationWidth = 0
+    private var generationHeight = 0
     private val queries = IntArray(QUERIES)
     private val queryPending = BooleanArray(QUERIES)
     private var nextQuery = 0
@@ -241,37 +254,91 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             context = glContext
         }
         prepareState()
-        val base = if (upscalerActive) upscaled(source, width, height, topRowLast, presentationWidth, presentationHeight, picture) else null
-        if (!upscalerActive) scaleDescription = null
-        val picked = base ?: if (frameGenRunning) Output(source, width, height, picture) else return null
-        if (!frameGenRunning) {
-            if (tide != null) closeTide()
-            return picked
+        if (!frameGenRunning && tide != null) closeTide()
+        // Frame generation tests the decoded frame before anything is drawn for it (DelosOutput.java:788-800): a repeat of the game's
+        // newest picture (a 30 fps game in a 60 fps stream sends every picture twice) needs no new output picture, so DELOS Pearl does
+        // not run for it again unless what Pearl draws changed since its last picture; its refresh goes to the next generated step
+        val fresh = frameGenRunning && picture != lastPicture
+        var kind = LinuxTide.NEW_PICTURE
+        if (fresh) {
+            try {
+                kind = generator().classify(source)
+            } catch (e: RuntimeException) {
+                stopTide(e)
+            }
         }
+        val generating = frameGenRunning
+        val base = if (upscalerActive) upscaled(source, width, height, topRowLast, presentationWidth, presentationHeight, picture,
+            generating, kind) else null
+        if (!upscalerActive) scaleDescription = null
+        if (!generating) return base
+        if (base == null) {
+            // The decoded frame itself: a repeat reuses the newest picture only while its size holds
+            val settings = listOf<Any>(width, height)
+            if (kind == LinuxTide.REPEAT && settings != lastSettings) kind = LinuxTide.UPDATE
+            lastSettings = settings
+            lastOutput = null
+        } else if (kind == LinuxTide.REPEAT && drewPicture) {
+            // What Pearl draws changed since its last picture: the repeat's new output picture replaces the newest of the pair
+            kind = LinuxTide.UPDATE
+        }
+        val picked = base ?: Output(source, width, height, picture)
         return try {
-            frame(picked, picture, timestampNs, presentNanos, refreshNanos)
+            frame(generator(), kind, fresh, picked, picture, timestampNs, presentNanos, refreshNanos)
         } catch (e: RuntimeException) {
-            // DelosOutput.stopFrameGeneration: generation must never take the stream down
-            frameGenFailure = e.message ?: e.toString()
-            log("Frame generation stopped: $e")
-            closeTide()
+            stopTide(e)
             picked
         }
     }
 
-    /** The upscaler's picture (cached per picture and settings); null after it failed (the picture is drawn directly). */
-    private fun upscaled(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, picture: Long): Output? {
+    /** DelosOutput.stopFrameGeneration: generation must never take the stream down. */
+    private fun stopTide(e: RuntimeException) {
+        frameGenFailure = e.message ?: e.toString()
+        log("Frame generation stopped: $e")
+        closeTide()
+    }
+
+    private fun generator(): LinuxTide {
+        val generator = tide ?: LinuxTide(frameGenMultiplier).also {
+            it.log = log
+            tide = it
+            log("Frame generation on: up to $frameGenMultiplier frames per game frame")
+        }
+        if (generator.multiplier() != frameGenMultiplier) generator.setMultiplier(frameGenMultiplier)
+        return generator
+    }
+
+    /**
+     * The upscaler's picture (cached per picture and settings); null after it failed (the picture is drawn directly). With frame
+     * generation ([generating]) and supersampling it is the supersampled picture resampled to the display ([w] × [h]), which Tide works
+     * on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached picture while its settings hold.
+     */
+    private fun upscaled(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, picture: Long, generating: Boolean,
+                         kind: Int): Output? {
         val quality = mode
         val sharpness = outputSharpness()
         val level = supersamplingLevel
-        val key = listOf(picture, source, width, height, w, h, quality, sharpness, level, topRowLast)
+        val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating)
+        val key = listOf<Any>(picture, source) + settings
+        drewPicture = false
         if (key == lastKey) return lastOutput
+        if (kind == LinuxTide.REPEAT && settings == lastSettings && lastOutput != null) {
+            lastKey = key
+            return lastOutput
+        }
         return try {
             readTimes()
-            val output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level)
+            var output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level)
+            if (generating && supersampling && quality != UpscalerMode.SHARPEN_ONLY) {
+                // Frame generation runs at the display's size (DelosOutput.downscaleForGeneration): at 1440p for a 1080p display
+                // Tide's passes cost 1.8 times as much
+                output = Output(downscaleForGeneration(output.texture, w, h), w, h, output.version)
+            }
             lastKey = key
+            lastSettings = settings
             lastOutput = output
             ranOnce = true
+            drewPicture = true
             output
         } catch (e: RuntimeException) {
             // Android: the stage falls back to direct output and reports the upscaler unavailable; a switch tries again
@@ -284,21 +351,17 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     }
 
     /**
-     * DELOS Tide for this draw (DelosOutput.java:816-865 and onFrameGenTick, 976-1066): a new picture becomes the newest of the pair and
-     * shows its anchor (the first frame between the pair) or itself; a draw without one shows the step its refresh is planned for, the
-     * steps whose refresh has passed are skipped (late), and between steps the last image stays.
+     * DELOS Tide for this draw (DelosOutput.java:816-865 and onFrameGenTick, 976-1066): a new picture ([fresh], of [kind]) becomes the
+     * newest of the pair and shows its anchor (the first frame between the pair) or itself; a draw without one shows the step its
+     * refresh is planned for, the steps whose refresh has passed are skipped (late), and between steps the last image stays.
      */
-    private fun frame(base: Output, picture: Long, timestampNs: Long, presentNanos: Long, refreshNanos: Long): Output {
-        val generator = tide ?: LinuxTide(frameGenMultiplier).also {
-            it.log = log
-            tide = it
-            log("Frame generation on: up to $frameGenMultiplier frames per game frame")
-        }
-        if (generator.multiplier() != frameGenMultiplier) generator.setMultiplier(frameGenMultiplier)
+    private fun frame(generator: LinuxTide, classified: Int, fresh: Boolean, base: Output, picture: Long, timestampNs: Long,
+                      presentNanos: Long, refreshNanos: Long): Output {
         periodNanos = refreshNanos
-        if (picture != lastPicture) {
+        if (fresh) {
             lastPicture = picture
-            val kind = generator.onRealFrame(base.texture, base.width, base.height, timestampNs, refreshNanos)
+            val kind = if (classified == LinuxTide.REPEAT) classified
+                else generator.onRealFrame(classified, base.texture, base.width, base.height, timestampNs, refreshNanos)
             if (++tideFrames % 600 == 0L) log("Frame generation: $late late; ${generator.summary()}")
             if (kind == LinuxTide.NEW_PICTURE) {
                 pictureRefreshNanos = presentNanos
@@ -380,6 +443,54 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         shown = null
         lastPicture = -1L
         nextStepNanos = 0L
+        releaseGenerationTarget()
+    }
+
+    /**
+     * Frame generation with supersampling (DelosOutput.downscaleForGeneration): the supersampled [source] resampled bilinearly to the
+     * display's [w] × [h], the same picture the window's presentation makes of it (DelosOutputPass), made once per picture instead of
+     * per shown frame. Tide works on it and the window then shows it and the frames made from it unscaled.
+     */
+    private fun downscaleForGeneration(source: Int, w: Int, h: Int): Int {
+        if (generationProgram == 0) generationProgram = LinuxGlPrograms.program(TideShaders.FULLSCREEN, GENERATION_DOWNSCALE)
+        if (generationTexture == 0 || generationWidth != w || generationHeight != h) {
+            if (generationTexture != 0) LinuxGl.glDeleteTexture(generationTexture)
+            generationTexture = LinuxGl.glGenTexture()
+            LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, generationTexture)
+            LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, LinuxGl.GL_RGBA8, w, h)
+            for ((name, value) in listOf(LinuxGl.GL_TEXTURE_MIN_FILTER to LinuxGl.GL_LINEAR, LinuxGl.GL_TEXTURE_MAG_FILTER to LinuxGl.GL_LINEAR,
+                    LinuxGl.GL_TEXTURE_WRAP_S to LinuxGl.GL_CLAMP_TO_EDGE, LinuxGl.GL_TEXTURE_WRAP_T to LinuxGl.GL_CLAMP_TO_EDGE)) {
+                LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, name, value)
+            }
+            if (generationFramebuffer == 0) generationFramebuffer = LinuxGl.glGenFramebuffer()
+            LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, generationFramebuffer)
+            LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, generationTexture, 0)
+            LinuxGl.glDrawBuffers(intArrayOf(LinuxGl.GL_COLOR_ATTACHMENT0))
+            check(LinuxGl.glCheckFramebufferStatus(LinuxGl.GL_FRAMEBUFFER) == LinuxGl.GL_FRAMEBUFFER_COMPLETE) { "Frame generation framebuffer" }
+            generationWidth = w
+            generationHeight = h
+        }
+        LinuxGl.glBindVertexArray(vertexArray)
+        LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, generationFramebuffer)
+        LinuxGl.glViewport(0, 0, w, h)
+        LinuxGl.glUseProgram(generationProgram)
+        LinuxGl.glUniform2f(LinuxGl.glGetUniformLocation(generationProgram, "size"), w.toFloat(), h.toFloat())
+        LinuxTide.sampler(generationProgram, 0, "src", source)
+        LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLE_STRIP, 0, 4)
+        return generationTexture
+    }
+
+    private fun releaseGenerationTarget() {
+        runCatching {
+            if (generationTexture != 0) LinuxGl.glDeleteTexture(generationTexture)
+            if (generationFramebuffer != 0) LinuxGl.glDeleteFramebuffer(generationFramebuffer)
+            if (generationProgram != 0) LinuxGl.glDeleteProgram(generationProgram)
+        }
+        generationTexture = 0
+        generationFramebuffer = 0
+        generationProgram = 0
+        generationWidth = 0
+        generationHeight = 0
     }
 
     private fun draw(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, quality: UpscalerMode, sharpness: Int,
@@ -525,6 +636,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         outputTextureHeight = 0
         plan = null
         lastKey = null
+        lastSettings = null
         lastOutput = null
     }
 
@@ -552,15 +664,24 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         queryPending.fill(false)
         plan = null
         lastKey = null
+        lastSettings = null
         lastOutput = null
         tide = null
         shown = null
         lastPicture = -1L
         nextStepNanos = 0L
+        generationTexture = 0
+        generationFramebuffer = 0
+        generationProgram = 0
+        generationWidth = 0
+        generationHeight = 0
     }
 
     companion object {
         private const val QUERIES = 4
+        /** The display-size copy for frame generation: one bilinear tap per pixel (supersample_present.frag's resample). */
+        private const val GENERATION_DOWNSCALE = "#version 310 es\nprecision highp float; uniform sampler2D src; uniform vec2 size;\n" +
+            "out vec4 color; void main(){ color=vec4(textureLod(src,gl_FragCoord.xy/size,0.0).rgb,1.0); }"
         /** How long after the refresh before a step's own the window draws it (so it lands on its refresh, not the one before). */
         private const val STEP_LEAD_NANOS = 1_000_000L
 

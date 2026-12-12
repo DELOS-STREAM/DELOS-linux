@@ -3,6 +3,8 @@ package com.limelight.binding.video
 
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.desktop.nativeapi.NativeVideoFrames
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.UpscalerMode
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 
@@ -22,6 +24,7 @@ class LinuxTideGpuTimeTest {
             println("DELOS Tide GPU time on ${LinuxGl.glGetString(LinuxGl.GL_RENDERER)}, OpenGL ${LinuxGl.glGetString(LinuxGl.GL_VERSION)}")
             // The Steam Deck's panel and a 1080p stream; a slow pan, and a fast turn beyond the flow's reach (the fast camera search)
             for ((w, h) in listOf(1280 to 800, 1920 to 1080)) for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) measure(w, h, pan, label)
+            for ((w, h) in listOf(1280 to 800, 1920 to 1080)) for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) chain(w, h, pan, label)
         } finally {
             NativeVideoFrames.releaseOffscreenGl()
         }
@@ -64,7 +67,8 @@ class LinuxTideGpuTimeTest {
                 LinuxGl.glFinish()
                 var started = System.nanoTime()
                 LinuxGl.glBeginQuery(LinuxGl.GL_TIME_ELAPSED, query)
-                val kind = tide.onRealFrame(pictures[i % pictures.size], w, h, clock, PERIOD_NS)
+                val texture = pictures[i % pictures.size]
+                val kind = tide.onRealFrame(tide.classify(texture), texture, w, h, clock, PERIOD_NS)
                 check(kind == LinuxTide.NEW_PICTURE) { "picture $i not taken as new" }
                 val interpolates = tide.interpolates()
                 if (interpolates) tide.generateAnchor()
@@ -103,6 +107,56 @@ class LinuxTideGpuTimeTest {
         }
     }
 
+    /**
+     * The whole draw chain (Android's TideTimingInstrumentation chain bench): a 30 fps game in a 60 fps stream (every picture decoded
+     * twice) at the display's size with DELOS Pearl supersampling and Tide 2× on a 120 Hz display, through [LinuxDelosOutput.render]
+     * as the window calls it. Wall time with the GPU drained per event: a new picture (repeat test, Pearl, the display-size copy and
+     * Tide's anchor), its repeat (the repeat test only) and the draw for the refresh between them; the budget is one refresh.
+     */
+    private fun chain(w: Int, h: Int, pan: Double, label: String) {
+        val prefs = PreferenceConfiguration().apply {
+            upscalerEnabled = true
+            upscalerMode = UpscalerMode.PEARL
+            supersamplingLevel = 1
+            frameGenMultiplier = 2
+        }
+        val stage = LinuxDelosOutput(prefs) {}
+        stage.startStream(w, h, 60)
+        val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan) }
+        val context = NativeVideoFrames.currentGlContext()
+        val fresh = ArrayList<Double>()
+        val repeat = ArrayList<Double>()
+        val step = ArrayList<Double>()
+        try {
+            var present = 1_000_000_000L
+            for (i in 0 until 2 * (PAIRS + WARM_UP)) {
+                val number = i + 1L
+                LinuxGl.glFinish()
+                var started = System.nanoTime()
+                checkNotNull(stage.render(pictures[(i / 2) % pictures.size], w, h, false, w, h, number, context, i * STREAM_NS, present,
+                    PERIOD_NS))
+                LinuxGl.glFinish()
+                if (i >= 2 * WARM_UP) (if (i % 2 == 0) fresh else repeat) += (System.nanoTime() - started) / 1e6
+                // The step planned for the refresh between two decoded frames
+                val next = stage.nextDrawNanos()
+                if (next != 0L && next < present + 2 * PERIOD_NS) {
+                    started = System.nanoTime()
+                    checkNotNull(stage.render(pictures[(i / 2) % pictures.size], w, h, false, w, h, number, context, i * STREAM_NS,
+                        present + PERIOD_NS, PERIOD_NS))
+                    LinuxGl.glFinish()
+                    if (i >= 2 * WARM_UP) step += (System.nanoTime() - started) / 1e6
+                }
+                present += 2 * PERIOD_NS
+            }
+            check(stage.frameGenRunning) { "frame generation stopped" }
+            println("DELOS chain ${w}x$h, $label (Pearl supersampling, Tide 2x, 30-in-60 on 120 Hz): new picture ${ms(fresh)}; " +
+                "repeat ${ms(repeat)}; draw between decoded frames ${ms(step)}; budget %.2f ms".format(PERIOD_NS / 1e6))
+        } finally {
+            stage.release()
+            for (t in pictures) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
     /** Median and 95th percentile in ms. */
     private fun ms(values: List<Double>): String {
         if (values.isEmpty()) return "n/a"
@@ -114,5 +168,6 @@ class LinuxTideGpuTimeTest {
         const val PAIRS = 60
         const val WARM_UP = 6
         const val PERIOD_NS = 8_333_333L
+        const val STREAM_NS = 16_666_667L
     }
 }
