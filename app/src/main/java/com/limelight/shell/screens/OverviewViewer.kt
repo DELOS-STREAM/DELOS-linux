@@ -1,7 +1,6 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.SystemClock
-import com.limelight.shell.platform.ViewConfiguration
 import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +38,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -51,6 +49,7 @@ import com.limelight.shell.data.rememberIgdbImage
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.EaseOut
+import com.limelight.shell.ui.wheelPaging
 import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalStage
@@ -128,9 +127,6 @@ internal fun OverviewViewer(
     val feedback = LocalFeedback.current
     val k = stageUnit()
     val fit = remember(stage.stageWidth, stage.stageHeight) { Rect(0f, 0f, stage.stageWidth, stage.stageHeight) }
-    // A horizontal scroll's step in pixels (a tilt-wheel notch; a trackpad sends fractions of it)
-    val context = com.limelight.shell.platform.LocalContext.current
-    val scrollStep = remember(context) { ViewConfiguration.get(context).scaledHorizontalScrollFactor }
     val shell = LocalShell.current
     val kind = ControllerGlyphs.kind
     val controls = input
@@ -262,15 +258,15 @@ internal fun OverviewViewer(
         sliding = true
         scope.launch { slide.snapTo(OverviewViewerDecisions.follow(shown, media.size, x)) }
     }
-    /** A sideways swipe let go at [x]: past 90 px the item slides out and the one beside it in, then they swap; else it springs back. */
-    fun endSlide(x: Float) {
+    /** The item slides out towards [direction] (1: the next one comes in from the right) and [next] in, then they swap; null: it springs back. */
+    fun slideTo(next: Int?, direction: Int) {
         controls.onInput()
         val startedAt = shown
-        val next = OverviewViewerDecisions.slideTarget(shown, media.size, x, k, currentRequest.closing)
         val width = fit.width * k
         scope.launch {
             if (next != null) {
-                if (!reduced) slide.animateTo(-(if (x < 0f) 1f else -1f) * (width + SLIDE_GAP * k), tween(260, easing = EaseOut))
+                sliding = true
+                if (!reduced) slide.animateTo(-direction * (width + SLIDE_GAP * k), tween(260, easing = EaseOut))
                 if (!OverviewViewerDecisions.canCommit(startedAt, shown, currentRequest.closing)) return@launch
                 slidIn = true
                 feedback.play(Cue.MOVE)
@@ -281,6 +277,9 @@ internal fun OverviewViewer(
             }
         }
     }
+    /** A sideways swipe let go at [x]: past 90 px the item slides out and the one beside it in, then they swap; else it springs back. */
+    fun endSlide(x: Float) =
+        slideTo(OverviewViewerDecisions.slideTarget(shown, media.size, x, k, currentRequest.closing), if (x < 0f) 1 else -1)
     fun seek(side: Int) {
         val v = video ?: return
         feedback.play(Cue.MOVE)
@@ -439,7 +438,6 @@ internal fun OverviewViewer(
         // Touch: a tap toggles the overlay, a double tap in the left or right third seeks 5 s, a swipe sideways carries the item and
         // brings the next one in, a swipe down closes. Trackpad: a two-finger swipe sideways (a horizontal scroll) does the same.
         // Mouse: a click is a tap (Play is the dock's button; owner, 2026-11-21).
-        val browseScroll = remember { BrowseScroll() }
         var revealTap by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize()
             .pointerInput(shown, video != null) {
@@ -491,30 +489,14 @@ internal fun OverviewViewer(
                     }
                 }
             }
-            .pointerInput(shown) {
-                // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) carries the item like a finger; a pause
-                // in the scrolling lets it go (kept across items: [browseScroll])
-                val s = browseScroll
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = if (s.active) withTimeoutOrNull(BROWSE_SCROLL_PAUSE_MS) { awaitPointerEvent() } else awaitPointerEvent()
-                        if (event == null) {
-                            s.active = false
-                            endSlide(-s.sum)
-                            s.sum = 0f
-                            continue
-                        }
-                        if (event.type != PointerEventType.Scroll) continue
-                        val change = event.changes.firstOrNull() ?: continue
-                        val d = change.scrollDelta
-                        if (abs(d.x) <= abs(d.y)) continue
-                        change.consume()
-                        s.active = true
-                        s.sum += d.x * scrollStep
-                        follow(-s.sum)
-                    }
-                }
-            })
+            // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) moves exactly one item: the item follows the
+            // swipe a little, then the next one slides in; the swipe's momentum moves nothing, and the first and last items stop hard
+            .wheelPaging(
+                onFollow = { forward -> follow(OverviewViewerDecisions.wheelFollow(shown, media.size, -forward)) },
+                onPage = { direction ->
+                    slideTo(OverviewViewerDecisions.wheelTarget(shown, media.size, direction, currentRequest.closing), direction)
+                },
+            ))
         SeekFlash(dock, reduced)
         if (overlayPresent) {
             ViewerDock(
@@ -532,15 +514,6 @@ private val VIEWER_KEYS = setOf(
     Key.Back, Key.ButtonB,
     Key.ButtonY, Key.M,
 )
-
-/** A horizontal scroll carrying the viewer's item: its sideways travel so far (pixels) and whether one is going on. */
-private class BrowseScroll {
-    var sum = 0f
-    var active = false
-}
-
-/** A pause in the scrolling this long lets a trackpad's swipe go (milliseconds). */
-private const val BROWSE_SCROLL_PAUSE_MS = 120L
 
 /** The gap between the viewer's item and the one a swipe brings in beside it (stage pixels). */
 private const val SLIDE_GAP = 40f

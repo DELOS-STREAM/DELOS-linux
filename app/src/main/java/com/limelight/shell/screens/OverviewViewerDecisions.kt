@@ -12,6 +12,14 @@ internal object OverviewViewerDecisions {
     fun follow(shown: Int, count: Int, x: Float): Float =
         if (neighbor(shown, x) in 0 until count) x else x * .25f
 
+    /** A wheel's follow of [x] pixels (as [follow]): none towards a side without an item, the first and last items stop hard. */
+    fun wheelFollow(shown: Int, count: Int, x: Float): Float =
+        if (neighbor(shown, x) in 0 until count) x else 0f
+
+    /** The item a wheel's page in [direction] (1 forward, -1 back, 0 none) brings in, or null: none beyond the first or last item. */
+    fun wheelTarget(shown: Int, count: Int, direction: Int, closing: Boolean): Int? =
+        (shown + direction).takeIf { direction != 0 && canBrowse(it, shown, count, closing) }
+
     fun slideTarget(shown: Int, count: Int, x: Float, unit: Float, closing: Boolean): Int? =
         neighbor(shown, x).takeIf { abs(x) > 90f * unit && canBrowse(it, shown, count, closing) }
 

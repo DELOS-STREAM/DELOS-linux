@@ -1,10 +1,9 @@
 package com.limelight.shell.ui
 
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -13,7 +12,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ViewConfiguration
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -63,13 +61,13 @@ object WheelFinger {
 }
 
 /**
- * A carousel's wheel paging (docs/gui/CONTROLS_AND_TEXT.md, "Scrolling has one owner"): one swipe of a trackpad (or a notch of a mouse's tilt wheel) moves it
- * exactly one item. The row follows the swipe a little ([FOLLOW] of its travel), and once the swipe has gone a notch's [step] (pixels) or
+ * The media viewer's wheel paging (docs/gui/GAME_INFO.md, the viewer): one swipe of a trackpad (or a notch of a mouse's tilt wheel) moves it
+ * exactly one item. The item follows the swipe a little ([FOLLOW] of its travel), and once the swipe has gone a notch's [step] (pixels) or
  * ends short of it, it pages; the rest of that swipe, its momentum included, moves nothing. A swipe ends when its finger lifts
- * ([WheelFinger], where the platform reports it) or after a pause of [PAUSE_MS]. Pure state; [wheelPages] runs it on a lazy row.
+ * ([WheelFinger], where the platform reports it) or after a pause of [PAUSE_MS]. Pure state; [wheelPaging] runs it.
  */
 class WheelPaging(private val step: Float) {
-    /** What the row does after an input. */
+    /** What the item does after an input. */
     sealed interface Move {
         /** Stand [pixels] off the item at rest, following the swipe (positive: forward). */
         data class Follow(val pixels: Float) : Move
@@ -93,7 +91,7 @@ class WheelPaging(private val step: Float) {
     val active: Boolean get() = phase != Phase.IDLE
 
     /**
-     * A scroll of [delta] notches along the row (positive: forward) while the finger is [held] or [coasting] in its touch number [touch]
+     * A scroll of [delta] notches sideways (positive: forward) while the finger is [held] or [coasting] in its touch number [touch]
      * ([WheelFinger]).
      */
     fun scroll(delta: Float, held: Boolean, coasting: Boolean, touch: Int): Move {
@@ -164,7 +162,7 @@ class WheelPaging(private val step: Float) {
     }
 
     companion object {
-        /** How much of a swipe's travel the row follows before it pages. */
+        /** How much of a swipe's travel the item follows before it pages. */
         const val FOLLOW = .5f
 
         /** A swipe that ends shorter than this share of a notch goes back instead of paging. */
@@ -176,27 +174,28 @@ class WheelPaging(private val step: Float) {
 }
 
 /**
- * The row of [state] pages with the wheel ([WheelPaging]): a sideways scroll over it brings the next or previous item to the row's
- * anchor ([AnchorRow]) with the anchor's glide, at once with reduced motion. The row stops hard at both ends: nothing scrolls past the
- * first or the last item. A scroll that is mostly vertical while no swipe is going on stays the page's.
+ * The pointer's sideways scrolling over this element pages with [WheelPaging] (the full-screen media viewer): [onFollow] while a
+ * swipe goes on (pixels to stand off the item, forward positive), [onPage] once it pages (1 forward, -1 back, 0 back to the item).
+ * A scroll that is mostly vertical while no swipe is going on passes by.
  */
-fun Modifier.wheelPages(state: LazyListState): Modifier = composed {
+fun Modifier.wheelPaging(onFollow: (Float) -> Unit, onPage: (Int) -> Unit): Modifier = composed {
     val context = LocalContext.current
     val step = remember(context) { ViewConfiguration.get(context).scaledHorizontalScrollFactor }
-    wheelPagesBy(state, LocalReducedMotion.current, step)
+    wheelPagingBy(step, onFollow, onPage)
 }
 
-/** [wheelPages] with the wheel's [step] in pixels per notch. */
-internal fun Modifier.wheelPagesBy(state: LazyListState, reducedMotion: Boolean, step: Float): Modifier = composed {
+/** [wheelPaging] with the wheel's [step] in pixels per notch. */
+internal fun Modifier.wheelPagingBy(step: Float, onFollow: (Float) -> Unit, onPage: (Int) -> Unit): Modifier = composed {
     val paging = remember(step) { WheelPaging(step) }
-    val pager = remember(state) { RowPager(state) }
+    val follow by rememberUpdatedState(onFollow)
+    val page by rememberUpdatedState(onPage)
     val scope = rememberCoroutineScope()
-    pointerInput(paging, pager, reducedMotion) {
+    pointerInput(paging) {
         var watcher: Job? = null
         fun apply(move: WheelPaging.Move) {
             when (move) {
-                is WheelPaging.Move.Follow -> pager.follow(move.pixels)
-                is WheelPaging.Move.Page -> pager.page(move.direction, reducedMotion, scope)
+                is WheelPaging.Move.Follow -> follow(move.pixels)
+                is WheelPaging.Move.Page -> page(move.direction)
                 WheelPaging.Move.None -> Unit
             }
         }
@@ -217,60 +216,6 @@ internal fun Modifier.wheelPagesBy(state: LazyListState, reducedMotion: Boolean,
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-/** Moves a lazy row for [WheelPaging]: follows a swipe and glides an item to the anchor. */
-private class RowPager(private val state: LazyListState) {
-    /** How far the row stands off its rest, following a swipe (pixels). */
-    private var followed = 0f
-    /** The item a glide brings to the anchor, while it runs; the glides started so far. */
-    private var target: Int? = null
-    private var glides = 0
-    private var glide: Job? = null
-
-    /** A swipe's follow runs alongside a glide still going: both only add their distances. */
-    fun follow(pixels: Float) {
-        // The row clamps the move: it never follows past its first or last item
-        followed += state.dispatchRawDelta(pixels - followed)
-    }
-
-    fun page(direction: Int, reducedMotion: Boolean, scope: CoroutineScope) {
-        val info = state.layoutInfo
-        if (info.totalItemsCount == 0) return
-        val items = info.visibleItemsInfo
-        val running = target
-        // The item at rest at the anchor (at the end: the one nearest to it); a glide still going counts from its item
-        val current = running ?: items.minByOrNull { abs(it.offset + followed) }?.index ?: return
-        val index = if (direction == 0 && running == null) null else (current + direction).coerceIn(0, info.totalItemsCount - 1)
-        var reaches = true
-        // Null: the item is not laid out, the row jumps to it
-        val delta = if (index == null) -followed else items.firstOrNull { it.index == index }?.offset?.toFloat()?.let { offset ->
-            // At the end the row stops with the last item before the end padding
-            val lastItem = items.last()
-            if (offset > 0 && lastItem.index == info.totalItemsCount - 1) {
-                val end = (lastItem.offset + lastItem.size + info.afterContentPadding - info.viewportEndOffset).toFloat().coerceAtLeast(0f)
-                reaches = offset <= end
-                minOf(offset, end)
-            } else offset
-        }
-        followed = 0f
-        // An item the end keeps from the anchor is no item to count the next page from
-        target = index.takeIf { reaches }
-        val run = ++glides
-        glide?.cancel()
-        glide = scope.launch {
-            try {
-                when {
-                    delta == null -> state.scrollToItem(index!!)
-                    abs(delta) < .5f -> Unit
-                    reducedMotion -> state.scrollBy(delta)
-                    else -> state.animateScrollBy(delta, AnchorRow.Glide)
-                }
-            } finally {
-                if (glides == run) target = null
             }
         }
     }

@@ -37,6 +37,22 @@ class OverviewViewerDecisionsTest {
         assertEquals(-100f, OverviewViewerDecisions.follow(0, 3, -100f), 0f)
     }
 
+    @Test fun `a wheel stops hard at the first and last items`() {
+        // Back on the first item and forward on the last: the item does not move at all, nothing slides in
+        assertEquals(0f, OverviewViewerDecisions.wheelFollow(0, 3, 30f), 0f)
+        assertEquals(0f, OverviewViewerDecisions.wheelFollow(2, 3, -30f), 0f)
+        assertNull(OverviewViewerDecisions.wheelTarget(0, 3, -1, closing = false))
+        assertNull(OverviewViewerDecisions.wheelTarget(2, 3, 1, closing = false))
+        assertEquals(-30f, OverviewViewerDecisions.wheelFollow(0, 3, -30f), 0f)
+    }
+
+    @Test fun `a wheel's page brings in exactly the neighbour`() {
+        assertEquals(2, OverviewViewerDecisions.wheelTarget(1, 3, 1, closing = false))
+        assertEquals(0, OverviewViewerDecisions.wheelTarget(1, 3, -1, closing = false))
+        assertNull(OverviewViewerDecisions.wheelTarget(1, 3, 0, closing = false))
+        assertNull(OverviewViewerDecisions.wheelTarget(1, 3, 1, closing = true))
+    }
+
     @Test fun `button browse rejects closing unchanged and out of range targets`() {
         assertTrue(OverviewViewerDecisions.canBrowse(2, 1, 3, false))
         assertFalse(OverviewViewerDecisions.canBrowse(2, 1, 3, true))

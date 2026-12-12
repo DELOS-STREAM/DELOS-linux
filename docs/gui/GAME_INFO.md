@@ -642,9 +642,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    the page and rides along with a scrolling carousel. A finger sees it and the focused part's growth too: its first
    tap only focuses, and the ring shows that it did.
 5. Touch: focus first (a tap on an element that is not focused only focuses it), drag to scroll, pull down at the top
-   to close. Mouse: hovering focuses without scrolling, the wheel scrolls, a click activates. A sideways trackpad swipe
-   or tilt-wheel notch over a carousel moves it exactly one item, with hard stops at its first and last item
-   ([Controls and text](CONTROLS_AND_TEXT.md), "Scrolling has one owner").
+   to close. Mouse: hovering focuses without scrolling, the wheel scrolls, a click activates.
 6. Activating: Play starts or resumes the game (with another game running, the game's menu offers the choices);
    App settings opens the per-app settings; a screenshot or video opens the viewer; a link opens the browser; a
    similar game the user owns closes this overview and opens its own; one outside the library says so in a toast.
@@ -697,7 +695,11 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    sideways slide wins over its eventual index update; that completion cannot reopen the viewer.
 8. **Mouse and trackpad:** moving shows the dock; a click on the picture shows or hides the dock as a tap does (Play is the dock's button; owner, 2026-11-21); hovering the seek bar shows the
    time under the pointer; buttons light up under it. A horizontal scroll (a trackpad's two-finger swipe, a tilt
-   wheel) carries the item as a finger does; a 120 ms pause in the scrolling lets it go (owner, 2026-11-21).
+   wheel) moves exactly one item (`wheelPaging`, `WheelPaging`; owner, 2026-12-12): the item follows the swipe a little (half
+   its travel) and the next one slides in once the swipe has gone one wheel notch or ends; the rest of that swipe, its
+   momentum included, moves nothing, and the first and last items stop hard (no follow, no rubber band). Each tilt-wheel
+   notch is one item. A swipe ends when its finger lifts where the platform reports it (`WheelFinger`: the Steam Deck's left
+   trackpad on Linux) or after a 120 ms pause.
 9. **Reduced motion:** fades stay; the rises, the focus scale, the ring's glide, the slides and the flash's nudge go.
 
 **Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`). Videos are Steam trailers only and play only inside the app;
