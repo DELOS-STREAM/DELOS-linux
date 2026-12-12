@@ -80,15 +80,22 @@ public class PearlFilterTest {
     private static final float USUAL_QN = PearlQuality.normalised(0.16f);
     /** The ends and the middle of the bit-rate input's whole range (the app's cap keeps it at or below 0.42). */
     private static final float[] QNS = {-1.5f, 0f, 1.5f};
+    /** The net's strength at both ends: a small stream on a small output, and full. */
+    private static final float[] STRENGTHS = {PearlNet.SMALL_OUTPUT_STRENGTH, 1f};
 
     /** The whole of Pearl with the shipped net, on SDR video of the usual bit rate. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness) {
         return pearl(in, w, h, sharpness, USUAL_QN);
     }
 
-    /** The whole of Pearl with the shipped net, on SDR video, the net's bit-rate input at {@code qn}. */
+    /** The whole of Pearl with the shipped net at full strength, on SDR video, the net's bit-rate input at {@code qn}. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn) {
-        return PearlFilter.run(in, w, h, sharpness, NET, false, qn);
+        return pearl(in, w, h, sharpness, qn, 1f);
+    }
+
+    /** The whole of Pearl with the shipped net at {@code strength}, on SDR video, the bit-rate input at {@code qn}. */
+    private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, float strength) {
+        return PearlFilter.run(in, w, h, sharpness, strength, NET, false, qn);
     }
 
     /** The detail step with the same strength and clarity everywhere (the fixed look before the net), no residual. */
@@ -162,31 +169,35 @@ public class PearlFilterTest {
     @Test
     public void flatAreasStayFlatAtAnyScale() {
         // Flat stays flat (the net's maps barely vary on it, a quarter of a code value at most) and within a few tenths of
-        // a code value of its level, at any bit rate
+        // a code value of its level, at any bit rate and the net's strength
         PearlFilter.Picture flat = grey(12, 10, (x, y) -> 0.37f);
-        for (float qn : QNS)
-            for (int[] size : new int[][]{{24, 20}, {18, 15}, {12, 10}, {31, 17}}) {
-                PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn);
-                assertEquals(0.37f, min(out), 0.3f / 255f);
-                assertEquals(0.37f, max(out), 0.3f / 255f);
-                assertTrue("qn " + qn + ": " + (max(out) - min(out)) * 255f, max(out) - min(out) < 0.25f / 255f);
-            }
+        for (float strength : STRENGTHS)
+            for (float qn : QNS)
+                for (int[] size : new int[][]{{24, 20}, {18, 15}, {12, 10}, {31, 17}}) {
+                    PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn, strength);
+                    assertEquals(0.37f, min(out), 0.3f / 255f);
+                    assertEquals(0.37f, max(out), 0.3f / 255f);
+                    assertTrue("qn " + qn + ": " + (max(out) - min(out)) * 255f, max(out) - min(out) < 0.25f / 255f);
+                }
     }
 
     @Test
     public void blackStaysBlackAndWhiteStaysWhite() {
         // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, at any bit rate and scale, nor dim
         // SDR white by more than a quarter of a code value (the residual's black-level fold leaves it a little below; the
-        // 8-bit picture rounds it back to white)
-        for (boolean hdr : new boolean[]{false, true})
+        // 8-bit picture rounds it back to white), at the net's full and small-output strength
+        for (float strength : STRENGTHS) {
+            for (boolean hdr : new boolean[]{false, true})
+                for (float qn : QNS)
+                    for (int[] size : new int[][]{{24, 16}, {36, 24}, {48, 32}})
+                        for (float sharpness : new float[]{0f, 1f}) {
+                            PearlFilter.Picture black = PearlFilter.run(grey(24, 16, (x, y) -> 0f), size[0], size[1],
+                                    sharpness, strength, NET, hdr, qn);
+                            assertEquals(0f, max(black), 0f);
+                        }
             for (float qn : QNS)
-                for (int[] size : new int[][]{{24, 16}, {36, 24}, {48, 32}})
-                    for (float sharpness : new float[]{0f, 1f}) {
-                        PearlFilter.Picture black = PearlFilter.run(grey(24, 16, (x, y) -> 0f), size[0], size[1], sharpness,
-                                NET, hdr, qn);
-                        assertEquals(0f, max(black), 0f);
-                    }
-        for (float qn : QNS) assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn)), 0.25f / 255f);
+                assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn, strength)), 0.25f / 255f);
+        }
     }
 
     @Test
@@ -194,13 +205,14 @@ public class PearlFilterTest {
         // Black bars above and below a picture: beyond the net's reach (8 px) from the picture they stay exact black
         PearlFilter.Picture box = grey(64, 48,
                 (x, y) -> y < 16 || y >= 32 ? 0f : 0.4f + 0.2f * (float) (Math.sin(x / 3.0) * Math.cos(y / 2.0)));
-        for (boolean hdr : new boolean[]{false, true})
-            for (float qn : QNS) {
-                PearlFilter.Picture out = PearlFilter.detailed(box, 1f, NET, hdr, qn, PearlNet.sn(72, 48));
-                for (int y = 0; y < 48; y++)
-                    if (y < 8 || y >= 40)
-                        for (int x = 0; x < 64; x++) assertEquals(0f, out.at(1, x, y), 0f);
-            }
+        for (float strength : STRENGTHS)
+            for (boolean hdr : new boolean[]{false, true})
+                for (float qn : QNS) {
+                    PearlFilter.Picture out = PearlFilter.detailed(box, 1f, strength, NET, hdr, qn, PearlNet.sn(72, 48));
+                    for (int y = 0; y < 48; y++)
+                        if (y < 8 || y >= 40)
+                            for (int x = 0; x < 64; x++) assertEquals(0f, out.at(1, x, y), 0f);
+                }
     }
 
     // ---------------------------------------------------------------- detail

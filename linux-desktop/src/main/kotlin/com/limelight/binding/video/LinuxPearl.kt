@@ -32,6 +32,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
     private val smoothTopRowLast: Int
     private val detailTopRowLast: Int
     private val detailSharpness: Int
+    private val detailNetStrength: Int
     private val upscaleScale: Int
     // A framebuffer per picture drawn into (the net's with all their textures), attached once per stream size (Pearl.java:61-64)
     private val framebuffers = IntArray(8)
@@ -95,6 +96,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         smoothTopRowLast = LinuxGl.glGetUniformLocation(smoothProgram, "topRowLast")
         detailTopRowLast = LinuxGl.glGetUniformLocation(detailProgram, "topRowLast")
         detailSharpness = LinuxGl.glGetUniformLocation(detailProgram, "sharpness")
+        detailNetStrength = LinuxGl.glGetUniformLocation(detailProgram, "netStrength")
         upscaleScale = LinuxGl.glGetUniformLocation(upscaleProgram, "scale")
         for (i in framebuffers.indices) framebuffers[i] = LinuxGl.glGenFramebuffer()
         vertexArray = LinuxGl.glGenVertexArray()
@@ -112,10 +114,11 @@ internal class LinuxPearl(private val tenBit: Boolean) {
     /**
      * The upscaled picture: [source] ([w] × [h], a GL_TEXTURE_2D) into [outputFramebuffer] ([outW] × [outH]), as Pearl.render
      * (Pearl.java:261-341). [topRowLast]: the picture's top row is the texture's last row (where the decoder's block grid starts).
-     * [sharpness]: the Sharpness setting, 0..1. [hdr]: HDR video. [qn]: the net's bit-rate input ([PearlQuality.qn]).
+     * [sharpness]: the Sharpness setting, 0..1. [strength]: the net's strength ([PearlNet.strength] of the stream's and the
+     * display's heights). [hdr]: HDR video. [qn]: the net's bit-rate input ([PearlQuality.qn]).
      */
     fun render(source: Int, w: Int, h: Int, topRowLast: Boolean, outputFramebuffer: Int, outW: Int, outH: Int, sharpness: Float,
-               hdr: Boolean, qn: Float) {
+               strength: Float, hdr: Boolean, qn: Float) {
         if (w != streamWidth || h != streamHeight) {
             allocate(w, h)
             streamWidth = w
@@ -185,6 +188,7 @@ internal class LinuxPearl(private val tenBit: Boolean) {
         bind(smoothed, parameters, clarity, residual, mean)
         LinuxGl.glUniform1i(detailTopRowLast, flipped)
         LinuxGl.glUniform1f(detailSharpness, sharpness.coerceIn(0f, 1f))
+        LinuxGl.glUniform1f(detailNetStrength, strength)
         draw()
 
         mark("upscale")

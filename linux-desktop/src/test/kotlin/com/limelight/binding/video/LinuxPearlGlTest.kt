@@ -42,7 +42,7 @@ class LinuxPearlGlTest {
                 val stream = synthetic(w, h)
                 for (bpp in floatArrayOf(0.01f, 0.16f, 0.3f)) {
                     val qn = PearlQuality.normalised(bpp)
-                    val expected = PearlFilter.run(stream, ow, oh, sharpness, net, false, qn)
+                    val expected = PearlFilter.run(stream, ow, oh, sharpness, PearlNet.strength(h, oh), net, false, qn)
                     for (upsideDown in listOf(false, true)) {
                         val got = runPearl(pearl, stream, ow, oh, sharpness, qn, upsideDown)
                         val (mean, max) = difference(expected, got)
@@ -128,7 +128,8 @@ class LinuxPearlGlTest {
         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, framebuffer)
         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, target, 0)
         try {
-            pearl.render(source, stream.width, stream.height, upsideDown, framebuffer, ow, oh, sharpness, false, qn)
+            pearl.render(source, stream.width, stream.height, upsideDown, framebuffer, ow, oh, sharpness,
+                PearlNet.strength(stream.height, oh), false, qn)
             assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
             val out = read(target, ow, oh)
             return if (upsideDown) flipped(out) else out

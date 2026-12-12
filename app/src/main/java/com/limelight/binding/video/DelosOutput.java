@@ -795,9 +795,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 try {
                     if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit);
                 } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
-                // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row
+                // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
+                // The net's strength follows the display's height h, what the player sees after any supersampling
                 pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
-                        hdrActive,pearlQuality.qn());
+                        PearlNet.strength(height,h),hdrActive,pearlQuality.qn());
                 source = supersampleTexture;
                 sampledWidth = internalWidth;
                 sampledHeight = internalHeight;

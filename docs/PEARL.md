@@ -23,7 +23,8 @@ version: a tiny trained network that steers the same filter per pixel ([The net]
    `g6r` at stream rates up to 30 Mbps) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
    sharpens and lifts clarity there, behind a noise gate; no setting turns it off. It also follows the stream's measured
    bit rate and the upscale's scale ([Bit rate and scale](#bit-rate-and-scale)): sharper on usual streams, gentler as
-   the picture gets cleaner. The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
+   the picture gets cleaner, and gentler on a small stream shown on a small screen
+   ([Small streams on small screens](#small-streams-on-small-screens)). The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
    and clarity, linearly (see [Sharpness](#sharpness)); in Sharpen only it adds to that mode's own 50 %
    (`effectiveSharpness`: 50 + setting / 2). Without the upscaler (frame generation's pass-through) nothing is
    sharpened.
@@ -48,7 +49,8 @@ or HDR PQ/HLG code values), per colour channel.
 | Net (`delos/pearl_net_features.frag`, `pearl_net_context.frag`, `pearl_net_heads.frag`) | half the stream | [The net](#the-net): features of the deblocked picture's 2×2 blocks, three small layers, and nine raw outputs per half-size pixel into three textures (RGBA16F: the parameter heads and the four residual heads; R16F: the clarity head). Written with the picture's top row first, whatever the stream copy's orientation |
 | Deblock mix (`delos/pearl_mix.frag`) | stream | The deblocked picture mixed into the stream picture by the net's deblock map k (0..2: x1 = stream + k (deblocked − stream)), read bilinearly at each pixel's centre, into RGB10_A2 (two bits more than the 8-bit pictures: the mix falls between code values; RGBA16F for ten-bit video). Off the grid's borders x1 is the stream picture |
 | Smooth (`delos/pearl_smooth.frag`) | stream | A 3×3 blur (1 2 1 × 1 2 1) of x1 as four bilinear reads at the pixel's corners (each the mean of the 2×2 there), mixed in by the net's smoothing map m (0..1), read bilinearly at the pixel's centre. Mixing once per pixel in its own pass instead of in each of the blur's nine taps |
-| Detail (`delos/pearl_detail.frag`) | stream | Sharpen only's contrast-adaptive filter on the smoothed picture at the net's strength s (0..1.4, peak lobe 0.2 · √s), then the clarity lift: the result's luma minus the smoothed picture's mean (mip level 2, read bilinearly: a 4 px local mean), d, adds c · d / (1 + \|d\| / 0.06) to R, G and B alike (c from the net, 0..0.8; never more than c · 0.06). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1 |
+| Detail (`delos/pearl_detail.frag`) | stream | Sharpen only's contrast-adaptive filter on the smoothed picture at the net's strength s (0..1.4, peak lobe 0.2 · √s), then the clarity lift: the result's luma minus the smoothed picture's mean (mip level 2, read bilinearly: a 4 px local mean), d, adds c · d / (1 + \|d\| / 0.06) to R, G and B alike (c from the net, 0..0.8; never more than c · 0.06). The net's s, c and residual are first scaled by its strength k
+([Small streams on small screens](#small-streams-on-small-screens)). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1 |
 | Upscale (`delos/pearl_upscale.frag`) | upscaler's internal size | Twelve source pixels around the target position's 2×2 quad. The gradient of a 0.5 R + G + 0.5 B luma, weighted bilinearly over the quad, gives the edge's direction; how steadily each quad pixel's neighbours step gives how much of an edge it is. The Lanczos-2-like kernel (two polynomial factors) narrows across the edge and lengthens along it as that grows, its negative lobe deepening; the result is clamped to the quad's range so this pass never rings. The colours and the kernel's weights are half precision, the edge analysis full precision (below, [Cost](#cost)). Straight into the DELOS output's internal picture |
 | Presentation (`delos/supersample_present.frag`) | display | Bilinear resample of Pearl's picture (the downscale with supersampling); no sharpening of its own |
 
@@ -71,6 +73,23 @@ a held-out frame the net's average maps at about 20 Mbps (0.17 bits per pixel) a
 finest-band sharpening and less mid-band clarity than `g6r`'s 0.40 and 0.72); at Sharpness 100 that is about s 0.88
 and c 0.67. Sharpen only's peak lobe is 0.2 × √strength (`SharpenOnly.peak`); Pearl's own sharpen
 (`PearlFilter.sharpen`) lets the strength go past 1.
+
+### Small streams on small screens
+
+The owner, 2026-12-12: at Sharpness 0 a 720p stream on the Odin's 1080p 7" screen looked a little over-sharpened,
+a 1080p stream on the iPad (2752×1548) did not. Before the Sharpness setting adds to them, the net's detail strength s,
+clarity c and residual are multiplied by the net's strength k (`PearlNet.strength`, the detail pass's `netStrength`
+uniform, set once per frame); the deblocking, smoothing and gate maps are not touched:
+
+k = 1 − (1 − 0.7) · (1 − a) · (1 − b), a = clamp((stream height − 720) / (1080 − 720), 0, 1),
+b = clamp((display height − 1080) / (1440 − 1080), 0, 1)
+
+The display height is the picture's presentation height, after any supersampling (what the player sees). So 720p or
+less on a 1080p or smaller display runs at 0.7, a 1080p stream or a 1440p-or-larger display at exactly 1 (the maps
+bit for bit as before), and both heights ramp linearly between (900p on 1080p: 0.85; 720p on 1260p: 0.85). The
+constants (`SMALL_OUTPUT_STRENGTH` 0.7, `SMALL_STREAM_HEIGHT` 720, `FULL_STREAM_HEIGHT` 1080, `SMALL_OUTPUT_HEIGHT`
+1080, `FULL_OUTPUT_HEIGHT` 1440) are the one set to tune. The net's own training and its golden pictures are at k 1;
+the dump and GPU-time tools run at k 1.
 
 ## The net
 

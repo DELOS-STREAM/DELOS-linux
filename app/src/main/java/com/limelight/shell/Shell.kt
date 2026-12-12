@@ -905,7 +905,7 @@ fun Shell(
                         }
                         is Screen.PairPc -> PairPcScreen(screen, pcs, startup.defaultPc)
                         is Screen.PairPs -> com.limelight.shell.ps.PsPairScreen(screen)
-                        is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, screen.ps5)
+                        is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, screen.ps5, screen.startTab, screen.startRow)
                         is Screen.Artwork -> ArtworkScreen(screen)
                         is Screen.GameSettings -> GameSettingsScreen(screen, profileStore, appearance)
                         Screen.DebugInfo -> DebugInfoScreen()

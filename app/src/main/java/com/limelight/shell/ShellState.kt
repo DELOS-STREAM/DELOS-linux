@@ -80,9 +80,10 @@ sealed interface Screen {
 
     /**
      * The PlayStation stream settings of a PS5 ([ps5]) or a PS4, separate from the PC settings (#180): the button under the consoles
-     * on the start screen asks which ([com.limelight.shell.ps.PsModelLayer]).
+     * on the start screen asks which ([com.limelight.shell.ps.PsModelLayer]). [startTab] (a PsSettingsTab name) and [startRow] open it
+     * on a tab and row: back from internet play's sign-in, to its switch.
      */
-    data class PsSettings(val ps5: Boolean) : Screen {
+    data class PsSettings(val ps5: Boolean, val startTab: String? = null, val startRow: String? = null) : Screen {
         override val back: Screen get() = Start
     }
 

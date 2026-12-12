@@ -56,7 +56,7 @@ final class Pearl {
     private final int deblockProgram, meanProgram, featuresProgram, contextProgram, headsProgram, mixProgram, smoothProgram,
             detailProgram, upscaleProgram;
     private final int deblockTopRowLast, featuresTopRowLast, featuresHdr, featuresL1Bias, mixTopRowLast, smoothTopRowLast,
-            detailTopRowLast, detailSharpness;
+            detailTopRowLast, detailSharpness, detailNetStrength;
     private final int upscaleScale;
     // A framebuffer per picture drawn into (the net's with all their textures), attached once per stream size
     private final int[] framebuffers = new int[8];
@@ -117,6 +117,7 @@ final class Pearl {
         smoothTopRowLast = GLES31.glGetUniformLocation(smoothProgram, "topRowLast");
         detailTopRowLast = GLES31.glGetUniformLocation(detailProgram, "topRowLast");
         detailSharpness = GLES31.glGetUniformLocation(detailProgram, "sharpness");
+        detailNetStrength = GLES31.glGetUniformLocation(detailProgram, "netStrength");
         upscaleScale = GLES31.glGetUniformLocation(upscaleProgram, "scale");
         GLES31.glGenFramebuffers(framebuffers.length, framebuffers, 0);
         deblockedTarget = framebuffers[0];
@@ -255,11 +256,12 @@ final class Pearl {
     /**
      * Upscales the stream picture {@code source} ({@code w} x {@code h}) into the framebuffer {@code outputFramebuffer} of
      * {@code outW} x {@code outH}. {@code topRowLast}: the picture's top row is the texture's last row (where the decoder's
-     * block grid starts). {@code sharpness}: the Sharpness setting, 0..1. {@code hdr}: the stream is HDR video.
+     * block grid starts). {@code sharpness}: the Sharpness setting, 0..1. {@code strength}: the net's strength
+     * ({@link PearlNet#strength} of the stream's and the display's heights). {@code hdr}: the stream is HDR video.
      * {@code qn}: the net's bit-rate input ({@link PearlQuality#qn}); the scale input follows from the sizes.
      */
     void render(int source, int w, int h, boolean topRowLast, int outputFramebuffer, int outW, int outH, float sharpness,
-                boolean hdr, float qn) {
+                float strength, boolean hdr, float qn) {
         if (w != streamWidth || h != streamHeight) {
             allocate(w, h);
             streamWidth = w;
@@ -329,6 +331,7 @@ final class Pearl {
         bind(smoothed, parameters, clarity, residual, mean);
         GLES31.glUniform1i(detailTopRowLast, flipped);
         GLES31.glUniform1f(detailSharpness, Math.max(0f, Math.min(1f, sharpness)));
+        GLES31.glUniform1f(detailNetStrength, strength);
         draw();
 
         mark("upscale");

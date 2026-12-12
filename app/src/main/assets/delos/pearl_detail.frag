@@ -4,7 +4,8 @@
 // contrast-adaptive sharpen at the net's strength, then the clarity lift of the result's luma against the local mean
 // (the luma of mip level 2 of the smoothed picture, read bilinearly), soft-limited by CLARITY_KNEE and added to R, G and
 // B alike; both faded in by the noise gate (smoothstep of the five-pixel luma range from GATE_LOW to GATE_HIGH, both
-// scaled by the net's gate map); then the net's residual. The Sharpness setting adds to the net's strength and clarity.
+// scaled by the net's gate map); then the net's residual. The net's strength, clarity and residual are scaled by
+// netStrength (PearlNet.strength: below 1 for a small stream on a small output); the Sharpness setting adds after that.
 // PearlFilter.detail and PearlNet.params are the CPU reference and explain the constants; keep them in step. Per colour
 // channel, in the stream's encoding.
 precision highp float;
@@ -22,6 +23,8 @@ uniform highp sampler2D residual;
 uniform int topRowLast;
 // The Sharpness setting, 0..1
 uniform float sharpness;
+// The net's strength k (PearlNet.strength), 0.7..1
+uniform float netStrength;
 out vec4 color;
 
 const float GATE_LOW = 0.00392156862745098;
@@ -54,12 +57,12 @@ void main() {
     ivec2 picture = ivec2(q.x, topRowLast != 0 ? last.y - q.y : q.y);
     vec2 uv = (vec2(picture) + 0.5) / vec2(size);
     vec4 z = texture(parameters, uv);
-    float strength = min(DETAIL_MAX * sigmoid(z.z) + SHARPNESS_DETAIL * sharpness, DETAIL_MAX);
+    float strength = min(netStrength * (DETAIL_MAX * sigmoid(z.z)) + SHARPNESS_DETAIL * sharpness, DETAIL_MAX);
     float gateScale = pow(GATE_SCALE, squash(z.w));
-    float amount = CLARITY_MAX * sigmoid(texture(clarity, uv).x) + SHARPNESS_CLARITY * sharpness;
+    float amount = netStrength * (CLARITY_MAX * sigmoid(texture(clarity, uv).x)) + SHARPNESS_CLARITY * sharpness;
     vec4 r = texelFetch(residual, picture / 2, 0);
     int k = 2 * (picture.y & 1) + (picture.x & 1);
-    float rho = RESIDUAL_MAX * squash(k == 0 ? r.x : k == 1 ? r.y : k == 2 ? r.z : r.w);
+    float rho = netStrength * (RESIDUAL_MAX * squash(k == 0 ? r.x : k == 1 ? r.y : k == 2 ? r.z : r.w));
 
     vec3 e = at(q), b = at(q + ivec2(0, -1)), d = at(q + ivec2(-1, 0)), f = at(q + ivec2(1, 0)), h = at(q + ivec2(0, 1));
     float le = dot(e, LUMA), lb = dot(b, LUMA), ld = dot(d, LUMA), lf = dot(f, LUMA), lh = dot(h, LUMA);

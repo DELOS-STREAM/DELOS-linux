@@ -84,12 +84,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 
-/** The PlayStation pairing flow (prototype F, variant A's three steps). */
+/**
+ * The PlayStation pairing flow (prototype F, variant A's three steps), and [InternetSignIn]: internet play's sign-in from the
+ * PlayStation settings, the same sign-in screen without the steps, so every PSN sign-in in DELOS opens the same way.
+ */
 sealed interface PsPairStep {
     data object Find : PsPairStep
     data class SignIn(val host: PsHost) : PsPairStep
     data class Pin(val host: PsHost, val accountId: String) : PsPairStep
     data class Done(val name: String, val consoleId: String) : PsPairStep
+    data object InternetSignIn : PsPairStep
 }
 
 /**
@@ -230,6 +234,7 @@ fun PsPairScreen(screen: Screen.PairPs) {
         PsPairStep.Find -> FindStep(screen)
         is PsPairStep.SignIn -> SignInStep(screen, step)
         is PsPairStep.Pin -> PinStep(screen, step)
+        PsPairStep.InternetSignIn -> InternetSignInStep(screen)
         is PsPairStep.Done -> DoneStep(step)
     }
 }
@@ -275,33 +280,60 @@ private fun FindStep(screen: Screen.PairPs) {
 private fun SignInStep(screen: Screen.PairPs, step: PsPairStep.SignIn) {
     val shell = LocalShell.current
     val context = LocalContext.current
-    val res = textResources()
     val store = remember { PsConsoleStore.get(context) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val saved = store.accountId
-    val first = remember { FocusRequester() }
-    InitialFocus(first)
-    // Sony's page opens in its own full-screen activity, back there returns here (a desktop: the browser, the redirect address taken
-    // from the clipboard; psSignInNote says so). With internet play on, the sign-in keeps its PSN tokens again (the account may change)
+    // With internet play on, the sign-in keeps its PSN tokens again (the account may change)
     val internetPlay = PsRoutes.internet
     val internet = internetPlay?.let { remember { it.signedIn(context) }.collectAsStateWithLifecycle().value } ?: false
+    val back = screen.back ?: Screen.Start
+    SignInPrompt(step = 2, internet = internet, saved = store.accountId,
+        onKeep = { saved -> shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = back)) }) { outcome ->
+        store.accountId = outcome.id
+        shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, outcome.id), back = back))
+    }
+}
+
+/**
+ * Internet play's sign-in (PlayStation settings > Network): pairing's sign-in screen, which keeps the PSN tokens; back to the settings
+ * with a toast that says whether they were kept. Never the saved account: only a new sign-in gives the tokens.
+ */
+@Composable
+private fun InternetSignInStep(screen: Screen.PairPs) {
+    val shell = LocalShell.current
+    val context = LocalContext.current
+    val res = textResources()
+    SignInPrompt(step = null, internet = true, saved = null, onKeep = {}) { outcome ->
+        PsConsoleStore.get(context).accountId = outcome.id
+        if (outcome.internetKept) shell.showToast(res.getString(R.string.ps_internet_play_on), Symbols.PUBLIC, kind = com.limelight.utils.ToastKind.SUCCESS)
+        else shell.showToast(res.getString(R.string.ps_internet_play_not_kept), Symbols.ERROR, kind = com.limelight.utils.ToastKind.ERROR)
+        shell.navigate(screen.back ?: Screen.Start)
+    }
+}
+
+/**
+ * The sign-in screen of every PSN sign-in: the title, the note (or the failure) and the button that opens Sony's page in its own
+ * full-screen activity, back there returns here (a desktop: the browser, the redirect address taken from the clipboard; psSignInNote
+ * says so). [step]: pairing's progress line; [saved]: the account kept from an earlier sign-in, offered first; [internet]: the sign-in
+ * keeps the PSN tokens for internet play.
+ */
+@Composable
+private fun SignInPrompt(step: Int?, internet: Boolean, saved: String?, onKeep: (String) -> Unit, onAccount: (PsSignInOutcome.Account) -> Unit) {
+    val res = textResources()
+    var error by remember { mutableStateOf<String?>(null) }
+    val first = remember { FocusRequester() }
+    InitialFocus(first)
     val signIn = rememberPsSignIn(internet) { outcome ->
         when (outcome) {
-            is PsSignInOutcome.Account -> {
-                store.accountId = outcome.id
-                shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, outcome.id), back = screen.back ?: Screen.Start))
-            }
+            is PsSignInOutcome.Account -> onAccount(outcome)
             is PsSignInOutcome.Failed -> error = res.getString(R.string.ps_sign_in_failed, outcome.message)
             null -> Unit
         }
     }
     CenterColumn(gap = 44f) {
-        Steps(2)
+        if (step != null) Steps(step)
         Heading(stringResource(R.string.ps_sign_in_title), error ?: stringResource(psSignInNote))
         Row(horizontalArrangement = Arrangement.spacedBy(24.px)) {
-            if (saved != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, {
-                shell.navigate(Screen.PairPs(PsPairStep.Pin(step.host, saved), back = screen.back ?: Screen.Start))
-            }, Modifier.focusRequester(first), primary = true)
+            if (saved != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, { onKeep(saved) },
+                Modifier.focusRequester(first), primary = true)
             PillButton(stringResource(R.string.ps_sign_in_button), Symbols.PLAYSTATION_MARK, { error = null; signIn() },
                 if (saved == null) Modifier.focusRequester(first) else Modifier, primary = saved == null)
         }

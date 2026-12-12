@@ -9,5 +9,18 @@
     <style name="Theme.Delos.Companion" parent="Theme.Delos.Shell">
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+    <!-- PSN sign-in (PsSignInActivity, from every sign-in screen): Sony's page full screen over the dark window, faded in and out as
+         shell screens change instead of the system's slide from the side -->
+    <style name="Theme.Delos.PsSignIn" parent="Theme.Delos.Shell">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Delos.Fade</item>
+    </style>
+    <style name="Animation.Delos.Fade" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/delos_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/delos_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/delos_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/delos_fade_out</item>
+    </style>
     <color name="shell_window_background">#FF05080F</color>
 </resources>

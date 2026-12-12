@@ -79,10 +79,12 @@ public class PearlNetTest {
             for (int k = 0; k < z.length; k++)
                 for (int i = 0; i < z[k].length; i++) heads = Math.max(heads, Math.abs(z[k][i] - c.heads[k][i]));
             assertTrue(c.name + " heads " + heads, heads < GOLDEN);
-            PearlFilter.Picture detailed = PearlFilter.detailed(stream, c.sharpness, net, c.hdr, qn, sn);
+            // The PyTorch Pearl is the net at full strength (PearlNet.strength 1)
+            PearlFilter.Picture detailed = PearlFilter.detailed(stream, c.sharpness, 1f, net, c.hdr, qn, sn);
             float detail = difference(detailed, c.detailed);
             assertTrue(c.name + " detailed " + detail, detail < GOLDEN);
-            float output = difference(PearlFilter.run(stream, c.outWidth, c.outHeight, c.sharpness, net, c.hdr, qn), c.output);
+            float output = difference(PearlFilter.run(stream, c.outWidth, c.outHeight, c.sharpness, 1f, net, c.hdr, qn),
+                    c.output);
             assertTrue(c.name + " output " + output, output < GOLDEN);
         }
     }
@@ -103,7 +105,7 @@ public class PearlNetTest {
 
     /** The largest change of each parameter map between two sets of raw heads (the gate in its exponent, tanh). */
     private static float mapChange(float[][] a, float[][] b, int w, int h) {
-        PearlFilter.Params p = PearlNet.params(a, w, h, 0f), q = PearlNet.params(b, w, h, 0f);
+        PearlFilter.Params p = PearlNet.params(a, w, h, 0f, 1f), q = PearlNet.params(b, w, h, 0f, 1f);
         float d = 0f;
         for (int i = 0; i < w * h; i++) {
             d = Math.max(d, Math.abs(p.deblock[i] - q.deblock[i]));
@@ -199,7 +201,7 @@ public class PearlNetTest {
     public void theSharpnessSettingAddsToTheNetsDetailAndClarity() {
         // Heads at 0 everywhere: detail strength 0.7, gate scale 1, clarity 0.4, residual 0
         float[][] z = new float[PearlNet.PARAMETERS + PearlNet.RESIDUALS][4];
-        PearlFilter.Params s0 = PearlNet.params(z, 4, 4, 0f), s100 = PearlNet.params(z, 4, 4, 1f);
+        PearlFilter.Params s0 = PearlNet.params(z, 4, 4, 0f, 1f), s100 = PearlNet.params(z, 4, 4, 1f, 1f);
         assertEquals(1f, s0.deblock[5], 1e-6f);
         assertEquals(0.5f, s0.smooth[5], 1e-6f);
         assertEquals(0.7f, s0.detail[5], 1e-6f);
@@ -209,12 +211,74 @@ public class PearlNetTest {
         assertEquals(0.7f + PearlNet.SHARPNESS_DETAIL, s100.detail[5], 1e-6f);
         assertEquals(0.4f + PearlNet.SHARPNESS_CLARITY, s100.clarity[5], 1e-6f);
         // Out of range settings count as their end
-        assertEquals(s100.detail[5], PearlNet.params(z, 4, 4, 3f).detail[5], 0f);
+        assertEquals(s100.detail[5], PearlNet.params(z, 4, 4, 3f, 1f).detail[5], 0f);
         // The detail strength stays at its cap however strong the net and the setting
         z[2][0] = z[2][1] = z[2][2] = z[2][3] = 20f;
-        assertEquals(PearlNet.DETAIL_MAX, PearlNet.params(z, 4, 4, 1f).detail[5], 1e-6f);
+        assertEquals(PearlNet.DETAIL_MAX, PearlNet.params(z, 4, 4, 1f, 1f).detail[5], 1e-6f);
         // Without the residual heads there is no residual
-        assertNull(PearlNet.params(new float[PearlNet.PARAMETERS][4], 4, 4, 0f).residual);
+        assertNull(PearlNet.params(new float[PearlNet.PARAMETERS][4], 4, 4, 0f, 1f).residual);
+    }
+
+    @Test
+    public void theNetIsGentlerOnlyForASmallStreamOnASmallOutput() {
+        float small = PearlNet.SMALL_OUTPUT_STRENGTH;
+        // 720p (or less) shown at 1080p (or less): the small-output strength
+        assertEquals(small, PearlNet.strength(720, 1080), 1e-6f);
+        assertEquals(small, PearlNet.strength(540, 800), 1e-6f);
+        // A 1080p stream, or an output of 1440p or more: exactly full strength
+        assertEquals(1f, PearlNet.strength(1080, 1080), 0f);
+        assertEquals(1f, PearlNet.strength(1080, 1440), 0f);
+        assertEquals(1f, PearlNet.strength(1080, 1548), 0f);
+        assertEquals(1f, PearlNet.strength(720, 1440), 0f);
+        assertEquals(1f, PearlNet.strength(2160, 2160), 0f);
+        // Linear in each height between, so a resize never jumps
+        assertEquals(1f - (1f - small) / 2f, PearlNet.strength(900, 1080), 1e-6f);
+        assertEquals(1f - (1f - small) / 2f, PearlNet.strength(720, 1260), 1e-6f);
+        assertEquals(1f - (1f - small) / 4f, PearlNet.strength(900, 1260), 1e-6f);
+    }
+
+    @Test
+    public void theNetsStrengthScalesItsSharpeningOnly() {
+        // Heads 0.3 everywhere: the strength scales the net's detail strength, clarity and residual; the deblocking, the
+        // smoothing and the gate stay the net's, and the Sharpness setting adds its full increments after the scaling
+        float[][] z = new float[PearlNet.PARAMETERS + PearlNet.RESIDUALS][4];
+        for (float[] head : z) java.util.Arrays.fill(head, 0.3f);
+        float k = PearlNet.SMALL_OUTPUT_STRENGTH;
+        for (float sharpness : new float[]{0f, 1f}) {
+            PearlFilter.Params full = PearlNet.params(z, 4, 4, sharpness, 1f), small = PearlNet.params(z, 4, 4, sharpness, k);
+            for (int i = 0; i < 16; i++) {
+                assertEquals(full.deblock[i], small.deblock[i], 0f);
+                assertEquals(full.smooth[i], small.smooth[i], 0f);
+                assertEquals(full.gate[i], small.gate[i], 0f);
+                float addDetail = PearlNet.SHARPNESS_DETAIL * sharpness, addClarity = PearlNet.SHARPNESS_CLARITY * sharpness;
+                assertEquals(k * (full.detail[i] - addDetail) + addDetail, small.detail[i], 1e-6f);
+                assertEquals(k * (full.clarity[i] - addClarity) + addClarity, small.clarity[i], 1e-6f);
+                assertEquals(k * full.residual[i], small.residual[i], 1e-7f);
+            }
+        }
+    }
+
+    @Test
+    public void aFullStrengthStreamIsTheNetsOwnBitForBit() {
+        // 1080p to 1440p (and every other full-strength case) runs the maps exactly as the net makes them
+        float k = PearlNet.strength(1080, 1440);
+        java.util.Random random = new java.util.Random(116);
+        float[][] z = new float[PearlNet.PARAMETERS + PearlNet.RESIDUALS][4];
+        for (float[] head : z) for (int i = 0; i < head.length; i++) head[i] = 4f * random.nextFloat() - 2f;
+        for (float sharpness : new float[]{0f, 0.5f, 1f}) {
+            PearlFilter.Params p = PearlNet.params(z, 4, 4, sharpness, k);
+            for (int y = 0; y < 4; y++)
+                for (int x = 0; x < 4; x++) {
+                    int i = y * 4 + x;
+                    float u = (x + 0.5f) / 4, v = (y + 0.5f) / 4;
+                    float detail = PearlNet.DETAIL_MAX * PearlNet.sigmoid(PearlFilter.bilinear(z[2], 2, 2, u, v));
+                    assertEquals(Math.min(PearlNet.DETAIL_MAX, detail + PearlNet.SHARPNESS_DETAIL * sharpness), p.detail[i], 0f);
+                    assertEquals(PearlNet.CLARITY_MAX * PearlNet.sigmoid(PearlFilter.bilinear(z[4], 2, 2, u, v))
+                            + PearlNet.SHARPNESS_CLARITY * sharpness, p.clarity[i], 0f);
+                    float r = z[PearlNet.PARAMETERS + 2 * (y & 1) + (x & 1)][(y / 2) * 2 + x / 2];
+                    assertEquals(PearlNet.RESIDUAL_MAX * (float) Math.tanh(r), p.residual[i], 0f);
+                }
+        }
     }
 
     @Test
@@ -225,7 +289,7 @@ public class PearlNetTest {
             z[PearlNet.PARAMETERS + k][0] = 0.1f * (k + 1);
             z[PearlNet.PARAMETERS + k][1] = -0.1f * (k + 1);
         }
-        PearlFilter.Params p = PearlNet.params(z, 4, 2, 0f);
+        PearlFilter.Params p = PearlNet.params(z, 4, 2, 0f, 1f);
         float[] expected = {0.1f, 0.2f, -0.1f, -0.2f, 0.3f, 0.4f, -0.3f, -0.4f};
         for (int i = 0; i < expected.length; i++)
             assertEquals(PearlNet.RESIDUAL_MAX * (float) Math.tanh(expected[i]), p.residual[i], 1e-7f);

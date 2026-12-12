@@ -28,8 +28,8 @@ import com.limelight.R
 import com.limelight.binding.video.AmbientSettings
 import com.limelight.ps.PsPrefs
 import com.limelight.ps.PsRoutes
-import com.limelight.utils.ToastKind
 import com.limelight.shell.LocalShell
+import com.limelight.shell.Screen
 import com.limelight.shell.companion.CompanionHelp
 import com.limelight.shell.companion.PublishCompanionHelp
 import com.limelight.shell.companion.companionShowsHelp
@@ -71,7 +71,7 @@ private class PsRow(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolean) {
+fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolean, startTab: String? = null, startRow: String? = null) {
     val shell = LocalShell.current
     val context = LocalContext.current
     val res = textResources()
@@ -91,11 +91,13 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
-    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(PsSettingsTab.visible(emptySet()).indexOfFirst { it.name == startTab }.coerceAtLeast(0)) }
     // A device that hides every row of a tab (Ambient mode on DELOS for Linux) does not show the tab
     val shownTabs = remember(caps) { PsSettingsTab.visible(caps?.hidden.orEmpty()) }
     val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
     val rows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
+    // Back from a screen opened here (internet play's sign-in): its tab and row again
+    var landing by remember { mutableStateOf(startRow) }
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
     val focused = rows.firstOrNull { it.key == focusedKey }
     val transfer = rememberFocusTransfer()
@@ -121,7 +123,8 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     }
     LaunchedEffect(tab, navigation, caps) {
         if (caps == null) return@LaunchedEffect
-        val first = rows.firstOrNull()?.key ?: return@LaunchedEffect
+        val first = landing?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key ?: return@LaunchedEffect
+        landing = null
         snapshotFlow { window.isWindowFocused }.first { it }
         withFrameNanos { }
         withFrameNanos { }
@@ -326,7 +329,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
             RowValue.Slider(value, PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, " %") { prefs.edit().putInt(key, it).apply() })
     }
     // Internet play only where the platform has it (Android) and for a PS5 (a PS4 keeps the LAN path)
-    val internet = if (tab == PsSettingsTab.NETWORK && ps5) internetPlayRows(values, prefs) else emptyList()
+    val internet = if (tab == PsSettingsTab.NETWORK && ps5) internetPlayRows(values, prefs, ps5) else emptyList()
     return when (tab) {
         PsSettingsTab.NETWORK -> internet + listOf(
             toggle(PsPrefs.KEYFRAME_ON_LOSS, Symbols.REFRESH, R.string.ps_settings_keyframe_title, R.string.ps_settings_keyframe_description,
@@ -374,33 +377,23 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
 
 /**
  * Internet play's rows (PsRoutes.internet; none on a platform without it): the switch is the PSN sign-in itself (opt-in). Turning it
- * on opens Sony's sign-in, which keeps its tokens; turning it off forgets them and every console's PSN id (signing out of PSN on this
+ * on opens pairing's sign-in screen (PsPairStep.InternetSignIn), so Sony's page opens as every PSN sign-in does, and its sign-in keeps
+ * the tokens; back there returns to this row. Turning it off forgets them and every console's PSN id (signing out of PSN on this
  * device). The handover of a home stream needs it on.
  */
 @Composable
-private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences): List<PsRow> {
+private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<PsRow> {
     val play = PsRoutes.internet ?: return emptyList()
     val res = textResources()
     val shell = LocalShell.current
     val context = LocalContext.current
     val signedIn by remember(play) { play.signedIn(context) }.collectAsStateWithLifecycle()
-    val signIn = rememberPsSignIn(internet = true) { outcome ->
-        when (outcome) {
-            is PsSignInOutcome.Account -> {
-                PsConsoleStore.get(context).accountId = outcome.id
-                if (outcome.internetKept) shell.showToast(res.getString(R.string.ps_internet_play_on), Symbols.PUBLIC, kind = ToastKind.SUCCESS)
-                else shell.showToast(res.getString(R.string.ps_internet_play_not_kept), Symbols.ERROR, kind = ToastKind.ERROR)
-            }
-            is PsSignInOutcome.Failed -> shell.showToast(res.getString(R.string.ps_sign_in_failed, outcome.message), Symbols.ERROR, kind = ToastKind.ERROR)
-            null -> Unit
-        }
-    }
     val playText = res.getString(R.string.ps_settings_internet_play_description)
     val handoverText = res.getString(R.string.ps_settings_internet_handover_description)
     return listOf(
-        PsRow("ps_internet_play", Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
+        PsRow(INTERNET_PLAY, Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
             RowValue.Toggle(signedIn) { on ->
-                if (on) signIn()
+                if (on) shell.navigate(internetSignInScreen(ps5))
                 else { play.signOut(context); shell.showToast(res.getString(R.string.ps_internet_play_off), Symbols.LOGOUT) }
             }),
         PsRow(PsPrefs.INTERNET_HANDOVER, Symbols.WIFI_OFF, res.getString(R.string.ps_settings_internet_handover_title), handoverText, handoverText,
@@ -408,6 +401,12 @@ private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences): 
             enabled = signedIn),
     )
 }
+
+private const val INTERNET_PLAY = "ps_internet_play"
+
+/** Where the internet play switch goes: pairing's sign-in screen, back to the switch in the settings of this model ([ps5]). */
+internal fun internetSignInScreen(ps5: Boolean) =
+    Screen.PairPs(PsPairStep.InternetSignIn, back = Screen.PsSettings(ps5, startTab = PsSettingsTab.NETWORK.name, startRow = INTERNET_PLAY))
 
 /**
  * The description panel (a dock on a compact stage): the focused row's icon, name and help, or the tab and what this screen is for when

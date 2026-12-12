@@ -32,7 +32,8 @@ carry no controller index; multiple-controller support is outside this specifica
    background (`PlayStationBackground`: light ribbons under drifting light dust and out-of-focus lights), cross-faded with the user's background
    in 700 ms (instantly with reduced motion). The profile chip sits in the bottom-left corner in both modes; the Delos logo
    stays top-left.
-7. Pairing flow `Screen.PairPs`: Find (search, circles), Sign in (`PsSignInActivity`, Sony's page full screen), PIN (8-digit
+7. Pairing flow `Screen.PairPs`: Find (search, circles), Sign in (`PsSignInActivity`, Sony's page full screen, faded in and out with
+   `Theme.Delos.PsSignIn`), PIN (8-digit
    pad for the controller), Done (Play now or back to Start).
 8. Streams run in `DelosStreamActivity` behind the `StreamConnection` interface: `NvConnection` for PCs, `PsConnection` for
    consoles (intent extra `PsConnection.EXTRA_CONSOLE`). `PsConnection` wakes the console, retries ctrl while it wakes, and
@@ -83,7 +84,8 @@ carry no controller index; multiple-controller support is outside this specifica
     `ps_internet_handover` is on (below).
 
     Internet play (Android only, PS5; spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)) is
-    opt-in: PlayStation settings → Network → Internet play → **Play over the internet**. Turning it on opens Sony's sign-in
+    opt-in: PlayStation settings → Network → Internet play → **Play over the internet**. Turning it on opens pairing's sign-in
+    screen (`PsPairStep.InternetSignIn`, without the steps; back returns to the switch), whose button opens Sony's sign-in
     with a client duid; the access and refresh tokens are kept (`PsnTokenStore`), sealed with AES-GCM under a non-exportable
     Android Keystore key without user authentication. A key that cannot be used counts as signed out; tokens are never kept
     as plain text. Turning it off signs this device out: the tokens, the account, every console's PSN duid and a session id
@@ -195,7 +197,7 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (200,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |
-| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | Android only, PS5 settings only; on opens Sony's sign-in that keeps the tokens, off signs this device out of PSN (item 11) |
+| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | Android only, PS5 settings only; on opens pairing's sign-in screen, whose sign-in keeps the tokens, off signs this device out of PSN (item 11) |
 | `ps_gyro_aim_sensitivity` | Legacy `"low"`, `"normal"`, `"high"` | Not an active setting | Migrates once to the two axis keys with factors 0.5, 1 or 2; removed after migration |
 
 

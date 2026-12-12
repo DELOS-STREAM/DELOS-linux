@@ -395,7 +395,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             } else {
                 // DELOS Pearl reconstructs at the internal size; the window's draw only resamples to the display (DelosOutput.java:792-803)
                 val stage = pearl ?: LinuxPearl(false).also { pearl = it }
-                stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f, false,
+                stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
+                    // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)
+                    PearlNet.strength(height, h), false,
                     pearlQuality?.qn() ?: PearlQuality.normalised(0.125f))
             }
         } finally {

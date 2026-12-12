@@ -48,7 +48,7 @@ class LinuxPearlGpuTimeTest {
                 LinuxGl.glFinish()
                 val started = System.nanoTime()
                 LinuxGl.glBeginQuery(LinuxGl.GL_TIME_ELAPSED, query)
-                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f))
+                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, PearlNet.strength(h, oh), false, PearlQuality.normalised(0.16f))
                 LinuxGl.glEndQuery(LinuxGl.GL_TIME_ELAPSED)
                 LinuxGl.glFinish()
                 val ended = System.nanoTime()
@@ -63,7 +63,7 @@ class LinuxPearlGpuTimeTest {
                     open = name
                     if (name != null) LinuxGl.glBeginQuery(LinuxGl.GL_TIME_ELAPSED, passQueries.getOrPut(name) { LinuxGl.glGenQuery() })
                 }
-                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f))
+                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, PearlNet.strength(h, oh), false, PearlQuality.normalised(0.16f))
                 pearl.marks = null
                 LinuxGl.glFinish()
                 if (frame >= WARM_UP) for ((name, id) in passQueries) passes.getOrPut(name) { ArrayList() } += LinuxGl.glQueryResult(id) / 1e6

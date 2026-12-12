@@ -67,6 +67,17 @@ final class PearlNet {
     /** ... and this much clarity, on top of the net's maps: today's increments of the fixed Pearl it replaced. */
     static final float SHARPNESS_CLARITY = 0.15f;
 
+    /**
+     * The net's own sharpening on a small picture (owner, 2026-12-12): a 720p stream shown at 1080p on a 7" screen looked
+     * a little over-sharpened at Sharpness 0, a 1080p stream on a 1548p iPad did not. {@link #strength} scales the net's
+     * detail strength, clarity and residual by k before the Sharpness setting adds to them: k = SMALL_OUTPUT_STRENGTH for
+     * a stream up to SMALL_STREAM_HEIGHT shown up to SMALL_OUTPUT_HEIGHT tall, 1 from FULL_STREAM_HEIGHT or from
+     * FULL_OUTPUT_HEIGHT on, linear in each height between. The one set of constants to tune.
+     */
+    static final float SMALL_OUTPUT_STRENGTH = 0.7f;
+    static final int SMALL_STREAM_HEIGHT = 720, FULL_STREAM_HEIGHT = 1080;
+    static final int SMALL_OUTPUT_HEIGHT = 1080, FULL_OUTPUT_HEIGHT = 1440;
+
     /** The line of the net shaders that {@link #glsl} replaces. */
     static final String MARKER = "// PEARL_NET_WEIGHTS";
 
@@ -128,6 +139,22 @@ final class PearlNet {
     /** The scale input for an upscale from {@code streamHeight} to {@code outHeight}: 0 at 1.5x, 1 at 2x; 1:1 and downscales as 1x. */
     static float sn(int outHeight, int streamHeight) {
         return Math.max(-1f, Math.min(3f, ((float) outHeight / streamHeight - 1.5f) * 2f));
+    }
+
+    /**
+     * The net's strength k for a stream of {@code streamHeight} shown {@code outputHeight} tall (the display's size, after
+     * any supersampling): k = 1 - (1 - SMALL_OUTPUT_STRENGTH) (1 - a) (1 - b), with a = clamp((stream height - 720) /
+     * (1080 - 720), 0, 1) and b = clamp((output height - 1080) / (1440 - 1080), 0, 1). 720p to 1080p: 0.7; 1080p streams
+     * and outputs of 1440p or more: exactly 1.
+     */
+    static float strength(int streamHeight, int outputHeight) {
+        float a = ramp(streamHeight, SMALL_STREAM_HEIGHT, FULL_STREAM_HEIGHT);
+        float b = ramp(outputHeight, SMALL_OUTPUT_HEIGHT, FULL_OUTPUT_HEIGHT);
+        return 1f - (1f - SMALL_OUTPUT_STRENGTH) * (1f - a) * (1f - b);
+    }
+
+    private static float ramp(int value, int low, int high) {
+        return Math.max(0f, Math.min(1f, (float) (value - low) / (high - low)));
     }
 
     /** Layer 1's bias with the two constant inputs folded in: {@code bias[c] + W[c][q] qn + W[c][scale] sn}, into {@code out}. */
@@ -229,11 +256,12 @@ final class PearlNet {
 
     /**
      * Pearl's parameter maps for a {@code w} x {@code h} stream from the raw heads {@code z} at half size: the first five
-     * heads are read bilinearly at every stream pixel's centre and squeezed into their bounds, the Sharpness setting
+     * heads are read bilinearly at every stream pixel's centre and squeezed into their bounds; the detail strength, the
+     * clarity and the residual are scaled by the net's {@code strength} ({@link #strength}), then the Sharpness setting
      * ({@code sharpness}, 0..1) is added to the detail strength and the clarity; the residual heads are one per pixel of
-     * each 2x2 block (top left first, row by row).
+     * each 2x2 block (top left first, row by row). Deblocking, smoothing and the gate are not scaled.
      */
-    static PearlFilter.Params params(float[][] z, int w, int h, float sharpness) {
+    static PearlFilter.Params params(float[][] z, int w, int h, float sharpness, float strength) {
         int hw = half(w), hh = half(h);
         float t = Math.max(0f, Math.min(1f, sharpness));
         PearlFilter.Params p = new PearlFilter.Params(w, h, z.length > PARAMETERS);
@@ -244,11 +272,13 @@ final class PearlNet {
                 p.deblock[i] = DEBLOCK_MAX * sigmoid(PearlFilter.bilinear(z[0], hw, hh, u, v));
                 p.smooth[i] = SMOOTH_MAX * sigmoid(PearlFilter.bilinear(z[1], hw, hh, u, v));
                 p.detail[i] = Math.min(DETAIL_MAX,
-                        DETAIL_MAX * sigmoid(PearlFilter.bilinear(z[2], hw, hh, u, v)) + SHARPNESS_DETAIL * t);
+                        strength * (DETAIL_MAX * sigmoid(PearlFilter.bilinear(z[2], hw, hh, u, v))) + SHARPNESS_DETAIL * t);
                 p.gate[i] = (float) Math.pow(GATE_SCALE, Math.tanh(PearlFilter.bilinear(z[3], hw, hh, u, v)));
-                p.clarity[i] = CLARITY_MAX * sigmoid(PearlFilter.bilinear(z[4], hw, hh, u, v)) + SHARPNESS_CLARITY * t;
+                p.clarity[i] = strength * (CLARITY_MAX * sigmoid(PearlFilter.bilinear(z[4], hw, hh, u, v)))
+                        + SHARPNESS_CLARITY * t;
                 if (p.residual != null)
-                    p.residual[i] = RESIDUAL_MAX * (float) Math.tanh(z[PARAMETERS + 2 * (y & 1) + (x & 1)][(y / 2) * hw + x / 2]);
+                    p.residual[i] = strength
+                            * (RESIDUAL_MAX * (float) Math.tanh(z[PARAMETERS + 2 * (y & 1) + (x & 1)][(y / 2) * hw + x / 2]));
             }
         return p;
     }
