@@ -206,8 +206,9 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val boxImage by rememberBoxArt(LocalBoxArt.current, screen.pc, screen.app)
     val art = appArt(screen.pc, screen.app)
     val linkNote = guidance?.help(res, System.currentTimeMillis(), currentTransport(LocalContext.current))?.let { res.getString(R.string.settings_game_link_note, it) }
+    val budget = rememberFrameBudget()
     val detail = focused?.let {
-        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices) +
+        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
             if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
     }
     val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()

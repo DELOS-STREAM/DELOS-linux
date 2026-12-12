@@ -3,7 +3,8 @@
 ## Purpose
 
 Tide makes extra pictures between decoded pictures of a game. The UI calls it "DELOS Tide" and marks it beta.
-This document specifies the shipped interpolation path, the driver-extrapolation fallback, availability, settings,
+This document specifies the shipped interpolation path with its two motion sources (the Adreno driver's motion
+estimation and the own motion on every other GPU), the driver-extrapolation fallback, availability, settings,
 persistence and statistics.
 
 ## Scope
@@ -27,7 +28,8 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    uses half-size luma textures aligned to the driver block size. Tide bench, the device's own output on 59 Returnal
    30 → 60 cases: gain over holding 0.518 (extrapolation about 0.37), PSNR 31.8 dB; 1.2 ms per frame on the Odin.
    A driver with only `GL_QCOM_frame_extrapolation` (`glExtrapolateTex2DQCOM`) extrapolates past the newest picture
-   instead, with the damping below.
+   instead, with the damping below. A GPU with neither extension interpolates with the own motion
+   ([Own motion](#own-motion-non-adreno-gpus-2026-12-12)) instead of the driver's estimate.
 3. The warp filters block vectors with a 3 × 3 vector median. Where supported, a second estimate pre-shifts the older luma
    using the preceding field's mean motion, clamped by `CAP_X`/`CAP_Y` (30/25 luma pixels). Each block keeps the candidate
    with the smaller image difference before the median pass. Unsupported optional passes are disabled independently;
@@ -36,7 +38,9 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    64 × 36 difference grid. A picture repeats when changed cells do not exceed `MAX_CHANGED_CELLS` (`CELLS_X * CELLS_Y / 200`,
    about 0.5%). Immediately after a moving picture, a change below `REFINE_PERCENT` (35%) of that picture's changed-cell count is
    treated as a refinement. An exact repeat does not enter the input pair. Changed details replace the newest picture
-   without advancing its cadence and are shown when no generated step takes that refresh.
+   without advancing its cadence and are shown when no generated step takes that refresh. The test (`Tide.classify`) reads the
+   decoded frame before the upscaler, so DELOS Pearl does not run for an exact repeat while the cached picture's sizes, mode,
+   Sharpness and HDR state are unchanged.
 5. The selected multiplier is an upper bound on pictures shown per game picture: 2× adds at most one generated picture,
    3× adds at most two and 4× adds at most three. `onRealFrame` smooths the game interval and bounds the plan by the
    available display refreshes. An interval more than a quarter off the smoothed one (a 30 fps game's missed frame, 50 ms
@@ -59,10 +63,13 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    IDR (`OutputStageSwitch`, see [STREAM_QUALITY.md](STREAM_QUALITY.md)): the picture stays on screen throughout. With
    a stage running, a new multiplier applies to it directly.
 9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that PyroWave is inactive and `DelosOutput.isSupported` succeeds.
-   This UI-level availability check does not prove driver-extension support. `Tide.create` checks the current
-   GL context through native initialization: at least one of the two QCOM extension strings and its loaded entry point
-   is required. Neither extension means generation stays off. A runtime generation error closes the generator and
-   disables generation for that stage; decoded pictures continue.
+   Settings and the stream menu therefore offer Tide on every GPU (not on TVs, `SettingsCapabilities`). `Tide.create`
+   checks the current GL context: through native initialization at least one of the two QCOM extension strings and its
+   loaded entry point selects the driver's way; without either, the own motion is used where the context has GLES 3.1
+   and half-float render targets (GLES 3.2, `GL_EXT_color_buffer_half_float` or `GL_EXT_color_buffer_float`). Only a
+   context without those keeps generation off. Without GLES 3.2 or `EXT`/`OES_copy_image` the pair's pictures are
+   copied with a framebuffer blit instead of `glCopyImageSubData`. A runtime generation error (also a shader the driver rejects) closes the
+   generator and disables generation for that stage; decoded pictures continue.
 10. The statistics show the game's distinct-picture rate and the combined game-plus-generated rate, formatted as
     `game / shown FPS` by `StreamStats`. `DelosOutput.takeFrameGenRates` derives both from counter deltas; the first
     reading and an inactive generator return no rates. This is not a count of independently measured display scans.
@@ -107,6 +114,38 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    lifts interpolation from 0.519 to 0.578 at the true time.
 4. Cost on the Odin (headless): about 6–8 ms more on a fast pair, of which about 2.4 ms is the CPU fit in a debug build.
 
+### Own motion (non-Adreno GPUs, 2026-12-12)
+
+1. Owner decision (2026-12-12): Tide also runs on GPUs without the Adreno driver's motion estimation (Mali/MediaTek,
+   Xclipse/Exynos, Tensor, PowerVR). `TideMotion` estimates the motion with DELOS for Apple's algorithm and constants
+   (`MetalTide.swift` `TideMotion`, `TideShaders.metal` `tideLumaPyramid` and `tideFlow`) as GLES fragment passes
+   (`TideShaders.MOTION_BLUR`, `MOTION_LEVEL`, `MOTION_FLOW`): per picture a luma pyramid (the LUMA pass's luma with a
+   3 × 3 binomial filter, then three 2 × 2 means), per estimate a pyramidal Lucas-Kanade flow on an 8-pixel grid from the
+   coarsest level (a ±3 texel block match there, ±24 luma px) to the luma size: one vector per 8 × 8 luma px block, the
+   Odin driver's grid (120 × 67 for 1920 × 1080). Its vectors point where a block's content was in the older picture
+   (`TideFlow.SIGN`), so there is no orientation pass and no driver extrapolation; every pass after it (pre-shift with a
+   second estimate from the pre-shifted luma's pyramid, choice, vector median, best of nine, fast camera search, still
+   mask, dense field, `INTERP`) is the one the Adreno path runs. The log names the way: `interpolation (own motion)`.
+2. Adreno keeps the driver's way. Debug builds have a hidden switch to force the own motion there for comparison: the
+   intent extra `tide_motion` = `own` (`driver` restores the default) on a start of the Delos UI, e.g.
+   `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity -e tide_motion own`; it
+   applies to the generators of that process (`TideMotionSwitch`). Release builds ignore it.
+3. `TideFlow` (shared with DELOS for Linux, which always uses this way) holds the constants, the sizes and
+   `TideFlow.Reference`, the passes' arithmetic on the CPU (8-bit pyramid, half-float vectors) that the GPU checks
+   compare with.
+4. Checked (2026-12-12), synthetic textured pictures moved by a known amount (2.5/−1.25, 13/6, −20/9 and 0.3/0.7
+   luma px, luma 240 × 136 and 960 × 536):
+   - The GL passes on the Mac's OpenGL 4.1 against DELOS for Apple's Metal kernels on the same luma: inner cells
+     (three off each edge) differ by a median of 0.002–0.008 luma px, 0–3 % of them by more than 0.25 px (where a
+     large motion leaves a flat cost valley); against `TideFlow.Reference` likewise. Metal averages its pyramid
+     levels before rounding them to 8 bits, GL after: the small rest.
+   - Android emulator (API 33, ANGLE on SwiftShader, GLES 3.1, no QCOM extension, no `copy_image`):
+     `TideOwnMotionInstrumentation` passes; GL against the CPU reference within 0.25 luma px in all but 0–4 of 264
+     inner cells; a 30 fps pan on a 120 Hz plan generates 3 steps per pair, its halfway frame is 0.28 of 255 off
+     the true one (holding the picture: 12.9). The emulator's times are a CPU renderer's and say nothing about a GPU.
+5. Not verified on a non-Adreno device: a real Mali, Xclipse or Tensor GPU may reject a shader or run slower; such a
+   device's report decides what changes.
+
 ### Even steps, damping and the generated count (#172, 2026-12-06)
 
 1. A multiplier that cannot spread its frames evenly over the refreshes of one game frame runs as the largest count that
@@ -115,6 +154,42 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
 2. Damping shortens a pair's steps only when its picture difference fell under half of the previous pair's, from the
    full way at half down to 60 % at no difference (`damping`); before, any pair under 70 % was damped down to 30 %.
 3. The overlay's generated rate counts frames handed to the display (`Tide.countPresented`), not frames drawn.
+
+### Cost with supersampling and repeated frames (2026-12-12)
+
+1. With supersampling, Tide works on the picture at the display's size: Pearl's supersampled picture is resampled to the display
+   once per picture (`DelosOutput.downscaleForGeneration`, the presentation pass), and the presentation then shows it and every
+   generated frame unscaled. Before, the pair, the motion estimation's luma (half the picture's size) and every generated frame
+   were at the supersampled size (1440p on a 1080p display: 1.8 times the pixels).
+2. A 30 fps game in a 60 fps stream decodes every picture twice. The repeat arrives on the refresh where the picture itself is
+   shown as interpolation's last step; Pearl ran again for it before, and the GPU it held could make that step miss its refresh.
+   The repeat test now runs before Pearl (item 4 above), on two small sample pictures of the grid (`CELLS_X`·4 × `CELLS_Y`·4).
+3. Measured on the Odin before the change (`TideTimingInstrumentation` chain, headless, synthetic 1080p stream, 30 fps game in a
+   60 fps stream, 2× at 120 Hz, 1080p → 1440p → 1080p, median ms with the GPU drained around each event): a new picture's refresh
+   18.0 (SDR, slow pan), 26.4 (SDR, fast turn), 21.0 (HDR, slow pan), 28.8 (HDR, fast turn); the repeat's refresh, the repeat
+   and the picture's step together, 7.2 (SDR) and 8.8 (HDR). The refresh lasts 8.33 ms.
+
+### Frame budget note (2026-12-12)
+
+No toast, popup or message appears during a stream when the DELOS output cannot keep up (the earlier "Upscaler is too heavy"
+toast fired on an iPad that kept every frame). Instead each stream measures it and Settings says it afterwards, the same rule on
+Android, DELOS for Linux and DELOS for Apple (`FrameBudget.java`):
+
+1. Each statistics window of the output (about a second) gives the frames due, the stream's frames plus Tide's generated
+   refreshes (shown, late and GPU-busy steps), and the frames missed: a stream frame dropped because the GPU was still busy
+   (`FrameQueueStats.busySkipped`) and a generated refresh that came late or found the GPU busy (the "late" and "GPU busy"
+   counts of the "Frame generation:" log line). Windows with fewer than 20 frames (a paused stream) do not count.
+2. The windows are kept per combination: the output refresh rate the stream asks for (frame rate × Tide multiplier), the
+   upscaler's mode or off, the supersampling level where the mode scales (else 0) and the Tide multiplier, for example
+   `120hz-pearl-ss2-tide2`. A live change in the stream menu starts another combination.
+3. At the end of the stream a combination measured for at least 30 s gets a verdict: more than 5 % of its frames missed is a
+   miss, else it kept its budget. A miss is stored for the device (`FrameBudgetStore`, file `delos_frame_budget`, shared by all
+   profiles and hosts) with whether supersampling ran; a kept budget removes it; a shorter run leaves the previous result.
+4. While the settings shown (PC, per-app or PlayStation) form a combination with a stored miss, the help of the DELOS Pearl,
+   supersampling and DELOS Tide rows ends with a note (`help_note_frame_budget_supersampling` when supersampling ran, else
+   `help_note_frame_budget`): this device dropped frames with these settings last time, and what to lower.
+5. The GPU time per frame is not part of the rule: it read above the refresh interval on a device that showed every frame.
+   A GPU that really cannot keep up drops frames, and those are counted.
 
 ## Settings
 
@@ -150,6 +225,11 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | `java/com/limelight/binding/video/Tide.java` | Pair history, cadence plan, interpolation (driver extrapolation without motion estimation), vector processing and counters |
 | `java/com/limelight/binding/video/TideDecisions.java` | The CPU decisions without a GL context: difference-grid reading, repeat and refinement, interval smoothing, steps and refresh offsets, damping (`MAX_GAP_INTERVALS` and the cell constants) |
 | `java/com/limelight/binding/video/TideShaders.java` | The GLSL of `Tide` and `TideCamera`, apart from their GL calls; DELOS for Linux compiles it unchanged (`shell-desktop/shared-sources.txt`) |
+| `java/com/limelight/binding/video/TideMotion.java` | The own motion's GL passes (luma pyramids, flow) on GPUs without the driver's motion estimation |
+| `java/com/limelight/binding/video/TideFlow.java` | The own motion's constants, sizes and CPU reference (shared with DELOS for Linux) |
+| `java/com/limelight/binding/video/TideMotionSwitch.kt` | Debug builds' hidden `tide_motion` switch forcing the own motion |
+| `java/com/limelight/binding/video/FrameBudget.java` | The frame budget rule: combination key, per-stream tally and verdicts (shared with DELOS for Linux) |
+| `java/com/limelight/shell/settings/FrameBudgetStore.kt` | The device's stored misses and the Settings note of the Pearl, supersampling and Tide rows |
 | `java/com/limelight/binding/video/TideCamera.java`, `TideCameraFit.java` | The fast-camera search's GL passes; its constants and robust CPU fit (shared with DELOS for Linux like `TideDecisions`) |
 | `jni/pyrowave-renderer/sgsr_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls; the directory name does not imply PyroWave support |
 | `java/com/limelight/binding/video/DelosOutput.java` | GL-thread ownership, generated-step callbacks, SDR/HDR presentation, error handling and rate sampling |
@@ -171,10 +251,18 @@ QCOM GPU output. Paths are relative to `app/src/test/java/com/limelight/`.
 
 | Test | Coverage |
 |---|---|
+| `binding/video/FrameBudgetTest.java` | The frame budget rule: 5 % over 30 s, short runs, quiet windows, live changes, the combination key |
+| `shell/settings/FrameBudgetNoteTest.kt` | The Settings note from fake measured streams: which rows, which combination, cleared by a later stream that kept the budget |
 | `binding/video/StreamSurfaceControllerTest.java` — `frameGenerationNeedsADecoder` | Unavailable/default-off before a decoder exists; forwards availability, multiplier and live changes to a decoder |
 | `shell/StreamMenuLayoutTest.kt` | Frame-generation page focus return, PlayStation dock caret placement and help-text layout |
 | `shell/settings/SettingsHelpChoiceTest.kt` | Every frame-generation value has its own help text, shown without the shared description |
 | `binding/video/TideDecisionsTest.java` | Repeat and refinement detection, interval smoothing and gap reset, steps per multiplier, refresh offsets, damping |
+| `binding/video/TideFlowTest.java` | The own motion's CPU reference: sub-pixel and coarse-search motion recovered, still and flat pictures, luma sizes |
+
+Headless GPU checks (debug build, `app/src/debug/`): `TideOwnMotionInstrumentation` runs the own motion's GL passes
+against `TideFlow.Reference` and a synthetic 30 fps stream through `Tide` with the own motion (halfway frame against the
+true one and against holding); `TideTimingInstrumentation` (`-e motion own` forces the own motion) times the passes:
+`adb shell am instrument -w io.github.meitoncz.delos.debug/com.limelight.binding.video.TideOwnMotionInstrumentation`.
 
 Device verification compares off, 2×, 3× and 4× on a supported driver with a distinct-picture source rate below the
 panel refresh. The check records the source/game, device, Android and driver versions, SDR/HDR mode, statistics and
@@ -184,6 +272,8 @@ in Settings above. These instructions do not record a completed device run.
 ### Not verified
 
 - Devices/drivers beyond the recorded Odin observations; support on a different Snapdragon is not established by its name.
+- The own motion on a real non-Adreno GPU (Mali, Xclipse, Tensor, PowerVR): shader acceptance, GPU time and picture
+  quality there; a live stream with the own motion.
 - A complete 2×/3×/4×, PC/PS, SDR/HDR visual and cadence matrix. The research records an HDR PS5 observation, not that matrix.
 - Input-to-photon latency versus off, generation-only GPU-time percentiles, power use and sustained thermal behavior.
 - Automated GPU correctness, repeat/refinement classification and generated-step scheduling coverage.

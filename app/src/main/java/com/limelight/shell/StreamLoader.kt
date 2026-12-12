@@ -168,7 +168,7 @@ class StreamLoader private constructor(
             LaunchHandoff.lineAt = System.nanoTime()
         }
 
-        private fun lineFor(res: ShellText, message: String, pcName: String): String {
+        internal fun lineFor(res: ShellText, message: String, pcName: String): String {
             val m = message.lowercase()
             val key = STAGE_LINES.keys.firstOrNull { it in m } ?: return message
             val options = res.getStringArray(STAGE_LINES.getValue(key))
@@ -189,6 +189,16 @@ class StreamLoader private constructor(
             // PlayStation streams (PsConnection's stage names)
             "playstation wake" to R.array.stream_loader_lines_ps_wake,
             "remote play session" to R.array.stream_loader_lines_ps_session,
+            // Internet play (PsRemoteStep.stage): one set per step, both holes share theirs
+            "ps internet sign-in" to R.array.stream_loader_lines_ps_internet_sign_in,
+            "ps internet find" to R.array.stream_loader_lines_ps_internet_find,
+            "ps internet session" to R.array.stream_loader_lines_ps_internet_session,
+            "ps internet nat" to R.array.stream_loader_lines_ps_internet_nat,
+            "ps internet wake" to R.array.stream_loader_lines_ps_internet_wake,
+            "ps internet hole" to R.array.stream_loader_lines_ps_internet_hole,
+            "ps internet registration" to R.array.stream_loader_lines_ps_internet_register,
+            "ps internet ctrl" to R.array.stream_loader_lines_ps_internet_ctrl,
+            "ps internet switch" to R.array.stream_loader_lines_ps_internet_switch,
         )
 
         @JvmStatic fun greeting(res: ShellText, pcName: String): String = res.getString(R.string.stream_loader_greeting, pcName)
@@ -249,22 +259,24 @@ class StreamLoader private constructor(
             val quiet = intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)
             // A quiet loader has no opening, so the decoder prepares none (reduced motion's path). A TV takes the same calm path: the
             // hyperspace tunnel (an AGSL shader every frame) and the warped video arrival are beyond its GPU (docs/gui/PERFORMANCE.md)
-            val calm = appearance.reducedMotion || quiet || com.limelight.shell.ui.isTvDevice(activity)
+            val still = appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)
+            val calm = still || quiet
             val loader = StreamLoader(activity, pcName, info, calm, quiet)
             val colors = if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(activity))
             loader.detach = addStreamOverlay(activity) {
                 CompositionLocalProvider(LocalDelosColors provides colors) {
-                    Stage(textScale = appearance.uiScale / 100f) { LoaderScene(loader, card, calm) }
+                    // A return that turns into a new connection (the kept session was lost) shows the moving tunnel like any start
+                    Stage(textScale = appearance.uiScale / 100f) { LoaderScene(loader, card, calm, animated = !still) }
                 }
             }
             return loader
         }
 
-        @Composable private fun LoaderScene(loader: StreamLoader, card: LaunchCard, reducedMotion: Boolean) {
+        @Composable private fun LoaderScene(loader: StreamLoader, card: LaunchCard, reducedMotion: Boolean, animated: Boolean) {
             val progress = remember { Animatable(LaunchHandoff.progress) }
             val opening = remember { Animatable(0f) }
             val start = remember { LaunchHandoff.startedAt.takeIf { it != 0L } ?: System.nanoTime() }
-            val clock = if (reducedMotion) null else rememberLaunchClock(start)
+            val clock = if (!animated) null else rememberLaunchClock(start)
             val target = loader.target.floatValue
             var line by remember { mutableStateOf(loader.stages.currentLine) }
             var drained by remember { mutableStateOf(false) }

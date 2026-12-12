@@ -199,7 +199,7 @@ Bidirectional warp from N and N+1 at t = 0.5 with an occlusion mask (forward/bac
 
 **Automatic fallback:**
 - If generation plus the existing GPU work exceeds about 80 % of the refresh interval over a window, or frames start to miss their refresh, switch to repeat (no generation).
-- Report it once via the existing overload notice (`FlowGovernor` / `OverloadDetector` pattern).
+- Report it after the stream as the Settings frame budget note (`FrameBudget`; the in-stream overload toast was removed on 2026-12-12).
 
 ## 30 fps source with 1–3 generated frames (owner requirement, 2026-11-21)
 

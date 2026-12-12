@@ -319,10 +319,29 @@ public final class RumblePlayback {
 
     private abstract static class Output {
         int maximum;
+        // A rumble's first and last decision reach the diagnostic log, the ones between as a summary every 5 s (RumbleLogGate);
+        // in a debug build every decision goes to logcat
+        private final RumbleLogGate logGate = new RumbleLogGate();
+        private boolean ownLine;
 
         abstract void update(long nowMs, boolean hostEvent);
         abstract long delay(long nowMs);
         abstract void cancel(String reason);
+
+        /** Records a decision at [level] (0: off) of the output [label]; true when its line is to be written ([write]). */
+        final boolean logs(String label, int level) {
+            long nowMs = SystemClock.uptimeMillis();
+            ownLine = logGate.record(nowMs, level);
+            String summary = logGate.summary(nowMs, ownLine);
+            if (summary != null) LimeLog.info("RumblePlayback " + label + ": " + summary);
+            return ownLine || com.limelight.BuildConfig.DEBUG;
+        }
+
+        /** The line of the decision [logs] let through: the diagnostic log for a start or an end, else logcat only. */
+        final void write(String line) {
+            if (ownLine) LimeLog.info(line);
+            else android.util.Log.d("RumblePlayback", line);
+        }
     }
 
     private final class MotorOutput extends Output {
@@ -454,8 +473,10 @@ public final class RumblePlayback {
             }
             else if (amplitudeControl) {
                 play(VibrationEffect.createOneShot(EFFECT_DURATION_MS, amplitude));
-                logDecision(hostEvent, amplitude, "vibrate one-shot " + EFFECT_DURATION_MS + " ms amp " + amplitude
-                        + " via " + vibrateCall());
+                if (logs(label, amplitude)) {
+                    logDecision(hostEvent, amplitude, "vibrate one-shot " + EFFECT_DURATION_MS + " ms amp " + amplitude
+                            + " via " + vibrateCall());
+                }
             }
             else {
                 // Keep the legacy 20 ms PWM and truncation, without allocating a new array.
@@ -467,8 +488,10 @@ public final class RumblePlayback {
                 else {
                     vibrator.vibrate(pwm, 0, audioAttributes);
                 }
-                logDecision(hostEvent, amplitude, "vibrate PWM waveform on/off " + pwm[1] + "/" + pwm[2]
-                        + " ms repeating until cancelled via " + vibrateCall());
+                if (logs(label, amplitude)) {
+                    logDecision(hostEvent, amplitude, "vibrate PWM waveform on/off " + pwm[1] + "/" + pwm[2]
+                            + " ms repeating until cancelled via " + vibrateCall());
+                }
             }
         }
 
@@ -488,7 +511,9 @@ public final class RumblePlayback {
 
         private void cancelVibrator(boolean hostEvent, int amplitude, String reason) {
             vibrator.cancel();
-            logDecision(hostEvent, amplitude, "cancel via Vibrator.cancel() requested by " + reason);
+            if (logs(label, 0)) {
+                logDecision(hostEvent, amplitude, "cancel via Vibrator.cancel() requested by " + reason);
+            }
         }
 
         /**
@@ -504,7 +529,7 @@ public final class RumblePlayback {
                 return;
             }
             if (amplitude == issuedAmplitude) {
-                if (hostEvent) {
+                if (hostEvent && logs(label, amplitude)) {
                     logDecision(true, amplitude, "no vibrator call, the pulse waveform at amp " + amplitude
                             + " is already playing and repeats until cancelled");
                 }
@@ -513,9 +538,11 @@ public final class RumblePlayback {
             play(VibrationEffect.createWaveform(RumbleHaptics.pulseTimings(profile.pulseOnMs, profile.pulseOffMs),
                     RumbleHaptics.pulseAmplitudes(amplitude, RumbleTranslator.intensity(profile.minAmplitude, intensity)), 0));
             issuedAmplitude = amplitude;
-            logDecision(hostEvent, amplitude, "vibrate pulse waveform on/off " + Math.max(1, profile.pulseOnMs) + "/"
-                    + Math.max(1, profile.pulseOffMs) + " ms amp " + Math.max(profile.minAmplitude, amplitude)
-                    + " repeating until cancelled via " + vibrateCall());
+            if (logs(label, amplitude)) {
+                logDecision(hostEvent, amplitude, "vibrate pulse waveform on/off " + Math.max(1, profile.pulseOnMs) + "/"
+                        + Math.max(1, profile.pulseOffMs) + " ms amp " + Math.max(profile.minAmplitude, amplitude)
+                        + " repeating until cancelled via " + vibrateCall());
+            }
         }
 
         private void logDecision(boolean hostEvent, int amplitude, String action) {
@@ -529,7 +556,7 @@ public final class RumblePlayback {
             else {
                 line.append("tick");
             }
-            LimeLog.info(line.append(" -> ").append(label).append(" translated amp ").append(amplitude)
+            write(line.append(" -> ").append(label).append(" translated amp ").append(amplitude)
                     .append(": ").append(action).toString());
         }
 
@@ -591,9 +618,11 @@ public final class RumblePlayback {
             }
             if (maximum == 0) {
                 manager.cancel();
-                boolean rawZero = raw[0] == 0 && raw[1] == 0 && raw[2] == 0 && raw[3] == 0;
-                logDecision(hostEvent, "cancel via VibratorManager.cancel() requested by "
-                        + (!hostEvent ? REASON_TICK_ZERO : rawZero ? REASON_HOST_ZERO : REASON_TRANSLATED_ZERO));
+                if (logs(label, 0)) {
+                    boolean rawZero = raw[0] == 0 && raw[1] == 0 && raw[2] == 0 && raw[3] == 0;
+                    logDecision(hostEvent, "cancel via VibratorManager.cancel() requested by "
+                            + (!hostEvent ? REASON_TICK_ZERO : rawZero ? REASON_HOST_ZERO : REASON_TRANSLATED_ZERO));
+                }
                 return;
             }
             CombinedVibration.ParallelCombination combination = CombinedVibration.startParallel();
@@ -605,9 +634,11 @@ public final class RumblePlayback {
                 }
             }
             manager.vibrate(combination.combine(), vibrationAttributes);
-            logDecision(hostEvent, "vibrate parallel one-shots " + EFFECT_DURATION_MS
-                    + " ms (a channel at 0 is left out) via VibratorManager.vibrate(CombinedVibration, VibrationAttributes) ["
-                    + attributesLabel + "]");
+            if (logs(label, maximum)) {
+                logDecision(hostEvent, "vibrate parallel one-shots " + EFFECT_DURATION_MS
+                        + " ms (a channel at 0 is left out) via VibratorManager.vibrate(CombinedVibration, VibrationAttributes) ["
+                        + attributesLabel + "]");
+            }
         }
 
         private void logDecision(boolean hostEvent, String action) {
@@ -631,7 +662,7 @@ public final class RumblePlayback {
             for (int i = 0; i < Math.min(ids.length, amplitudes.length); i++) {
                 line.append(i == 0 ? "" : ",").append(amplitudes[i]);
             }
-            LimeLog.info(line.append("]: ").append(action).toString());
+            write(line.append("]: ").append(action).toString());
         }
 
         @Override

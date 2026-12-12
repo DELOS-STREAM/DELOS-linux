@@ -1,7 +1,8 @@
 package com.limelight.binding.video;
 
 /**
- * DELOS Tide's GLSL (docs/FRAME_GENERATION.md): the passes of {@link Tide} and of its fast-camera search {@link TideCamera},
+ * DELOS Tide's GLSL (docs/FRAME_GENERATION.md): the passes of {@link Tide}, of its fast-camera search {@link TideCamera} and of
+ * its own motion {@link TideMotion},
  * kept apart from their GL calls so that every platform that runs Tide with OpenGL draws the same shaders (DELOS for Linux
  * compiles this file as it is).
  */
@@ -215,5 +216,59 @@ final class TideShaders {
             " vec2 vg=(pn-q.xy/q.z)*s*sgn; vec2 vl=texture(local,c/span).rg*sgn;\n" +
             " float eo=miss(origin,vo); float eg=miss(origin,vg); float el=miss(origin,vl); float best=min(min(eg,el),eo);\n" +
             " vec2 v=vo; if(el<=best) v=vl; if(eg<=best) v=vg; color=vec4(v,0.0,1.0); }";
+
+    // ---- TideMotion (the own motion, DELOS for Apple's TideShaders.metal `tideLumaPyramid` and `tideFlow`) ----
+    // The compute kernels become fragment passes: a texel's centre is gl_FragCoord, as Apple's kernels count it.
+    /** tideLumaPyramid's level 0: the luma with a 3 × 3 binomial filter (1 2 1 × 1 2 1, edges repeated). */
+    static final String MOTION_BLUR = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D sharp; out vec4 color;\n" +
+            "void main(){ ivec2 p=ivec2(gl_FragCoord.xy); ivec2 last=textureSize(sharp,0)-ivec2(1); float v=0.0;\n" +
+            " for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++)\n" +
+            "  v+=texelFetch(sharp,clamp(p+ivec2(x,y),ivec2(0),last),0).r*float((2-abs(x))*(2-abs(y)));\n" +
+            " color=vec4(v/16.0,0.0,0.0,1.0); }";
+    /** tideLumaPyramid's levels 1-3: each texel the mean of the 2 × 2 below it. */
+    static final String MOTION_LEVEL = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D finer; out vec4 color;\n" +
+            "void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2; ivec2 last=textureSize(finer,0)-ivec2(1);\n" +
+            " float v=texelFetch(finer,min(p,last),0).r+texelFetch(finer,min(p+ivec2(1,0),last),0).r\n" +
+            "  +texelFetch(finer,min(p+ivec2(0,1),last),0).r+texelFetch(finer,min(p+ivec2(1,1),last),0).r;\n" +
+            " color=vec4(0.25*v,0.0,0.0,1.0); }";
+    /**
+     * tideFlow: pyramidal Lucas-Kanade on an 8-pixel grid, from [current] to [previous], inverse compositional (the current
+     * picture's gradients and their matrix once per cell, then only the previous picture per iteration). RG: where the cell's
+     * centre was in the previous picture, relative to now, in pixels of this level. The coarsest level starts from a bounded
+     * block match (±3 texels), every finer one from twice the coarser level's or from no motion where that matches better.
+     */
+    static final String MOTION_FLOW = "#version 310 es\n" +
+            "precision highp float; uniform sampler2D current; uniform sampler2D previous; uniform sampler2D coarse;\n" +
+            "uniform int coarsest; uniform ivec2 levelSize; out vec4 color;\n" +
+            "float prev(vec2 position){ return texture(previous,(position+0.5)/vec2(levelSize)).r; }\n" +
+            "float cur(ivec2 p){ return texelFetch(current,clamp(p,ivec2(0),levelSize-ivec2(1)),0).r; }\n" +
+            "ivec2 tap(ivec2 center,int i){ return clamp(center+ivec2((i&3)*2-3,(i>>2)*2-3),ivec2(0),levelSize-ivec2(1)); }\n" +
+            "float cost(ivec2 center,vec2 motion){ float c=0.0; for(int i=0;i<16;i++){ ivec2 p=tap(center,i);\n" +
+            "  c+=abs(cur(p)-prev(vec2(p)+motion)); } return c; }\n" +
+            "void main(){ ivec2 cell=ivec2(gl_FragCoord.xy); ivec2 center=min(cell*8+ivec2(4),levelSize-ivec2(1)); vec2 motion=vec2(0.0);\n" +
+            " float values[16]; for(int i=0;i<16;i++) values[i]=cur(tap(center,i));\n" +
+            " if(coarsest==0){ vec2 parentPixel=(vec2(center)+0.5)*0.5-0.5;\n" +
+            "  vec2 gridUv=(parentPixel/8.0)/vec2(textureSize(coarse,0)); motion=texture(coarse,gridUv).xy*2.0;\n" +
+            "  if(cost(center,vec2(0.0))<cost(center,motion)) motion=vec2(0.0);\n" +
+            " } else {\n" +
+            "  float best=0.0; for(int i=0;i<16;i++){ ivec2 p=tap(center,i); best+=abs(values[i]-texelFetch(previous,p,0).r); }\n" +
+            "  for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++){ if(best<=0.0) break; float c=0.0;\n" +
+            "   for(int i=0;i<16;i++){ ivec2 q=clamp(tap(center,i)+ivec2(x,y),ivec2(0),levelSize-ivec2(1));\n" +
+            "    c+=abs(values[i]-texelFetch(previous,q,0).r); if(c>=best) break; }\n" +
+            "   if(c<best){ best=c; motion=vec2(x,y); } }\n" +
+            " }\n" +
+            " ivec2 last=levelSize-ivec2(1); vec2 gradients[16]; vec3 m=vec3(0.0);\n" +
+            " for(int i=0;i<16;i++){ ivec2 p=tap(center,i);\n" +
+            "  vec2 g=0.5*vec2(cur(clamp(p+ivec2(1,0),ivec2(0),last))-cur(clamp(p-ivec2(1,0),ivec2(0),last)),\n" +
+            "   cur(clamp(p+ivec2(0,1),ivec2(0),last))-cur(clamp(p-ivec2(0,1),ivec2(0),last)));\n" +
+            "  gradients[i]=g; m+=vec3(g.x*g.x,g.x*g.y,g.y*g.y); }\n" +
+            " float determinant=m.x*m.z-m.y*m.y;\n" +
+            " if(determinant>=1e-8){ for(int iteration=0;iteration<6;iteration++){ vec2 rhs=vec2(0.0);\n" +
+            "  for(int i=0;i<16;i++){ ivec2 p=tap(center,i); rhs+=gradients[i]*(prev(vec2(p)+motion)-values[i]); }\n" +
+            "  vec2 delta=vec2(m.z*rhs.x-m.y*rhs.y,m.x*rhs.y-m.y*rhs.x)/determinant;\n" +
+            "  motion-=delta/max(1.0,length(delta)/2.0); if(dot(delta,delta)<0.0001) break; } }\n" +
+            " color=vec4(motion,0.0,1.0); }";
 
 }

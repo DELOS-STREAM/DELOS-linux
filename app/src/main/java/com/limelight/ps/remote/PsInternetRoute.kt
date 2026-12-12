@@ -15,8 +15,9 @@ import java.net.InetAddress
 
 /**
  * Internet play as a [PsRoute] (docs/research/ps-remote-play-internet.md): the PSN session, the holes and the registration are made
- * when it opens; ctrl, the data hole and the switch follow PsConnection's steps. Each step shows its loader line, and a failure
- * names the step it stopped at and the reason in the player's language. [close] works at any time, also while [open] runs.
+ * when it opens; ctrl, the data hole and the switch follow PsConnection's steps. Each step gives the loader its stage name (a funny
+ * line of its own), and a failure names the step it stopped at and the reason in the player's language. [close] works at any time,
+ * also while [open] runs.
  */
 class PsInternetRoute internal constructor(
     private val context: Context,
@@ -25,7 +26,7 @@ class PsInternetRoute internal constructor(
 ) : PsRoute {
     @Volatile private var session: PsRemoteSession? = null
     @Volatile private var closed = false
-    /** The loader line of the step running now. */
+    /** The failure screen's name of the step running now. */
     @Volatile private var step: String? = null
     private var logged = 0
 
@@ -36,10 +37,9 @@ class PsInternetRoute internal constructor(
     override val lateSessionId: Boolean get() = true
 
     private fun progress(s: PsRemoteStep) {
-        val text = context.getString(s.text)
-        step = text
+        step = context.getString(s.text)
         PsLog.i(TAG, "internet step: $s")
-        stage(text)
+        stage(s.stage)
     }
 
     override fun open() {

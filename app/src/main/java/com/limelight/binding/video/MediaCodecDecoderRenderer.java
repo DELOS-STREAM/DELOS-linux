@@ -1108,7 +1108,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private void configureOutputStage(DelosOutput stage) {
         stage.setLatencyStages(latency);
-        stage.setOverloadListener(this::onUpscalerOverload);
+        stage.setBudgetListener(this::onBudgetWindow);
         // The frame's render timestamp is its refresh with Phase lock and with Balanced's render-time release (#173)
         stage.setPresentAtFrameTimestamp(prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK ||
                 (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && releasesAtRefresh()));
@@ -2614,23 +2614,23 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (stages != null) stages.record(LatencyStages.PACING, System.nanoTime() - dequeueNs);
     }
 
-    // Upscaler modes (UpscalerMode index) already told about an overload during this stream, one bit each
-    private int overloadNotifiedModes;
+    // This stream's frame budget per combination of settings, stored as the device's result when the stream ends (FrameBudget)
+    private final FrameBudget.Tally frameBudget = new FrameBudget.Tally();
 
-    /**
-     * The DELOS output could not keep up with the stream's frame rate for about two seconds: one toast per stream and mode,
-     * nothing is changed automatically. The toast is posted to the UI thread by DelosToast.
-     */
-    private void onUpscalerOverload(int mode, boolean supersampling) {
-        synchronized (this) {
-            int bit = 1 << mode;
-            if ((overloadNotifiedModes & bit) != 0) return;
-            overloadNotifiedModes |= bit;
-        }
-        com.limelight.utils.DelosToast.show(context,
-                "Upscaler is too heavy for this frame rate: lower the supersampling or the frame rate",
-                com.limelight.utils.DelosToast.LONG, com.limelight.utils.ToastKind.WARNING);
+    /** A statistics window of the DELOS output, kept under the combination the stream runs now (the menu may change it live). */
+    private void onBudgetWindow(float seconds, int expected, int missed, boolean supersampling) {
+        frameBudget.add(FrameBudget.combination(prefs.fps, upscalerRequested, prefs.upscalerMode, prefs.supersamplingLevel,
+                prefs.frameGenMultiplier), seconds, expected, missed, supersampling);
     }
+
+    /** The stream ends: each combination measured long enough becomes the device's result, which the Settings notes read. */
+    private void recordFrameBudget() {
+        java.util.Map<String, FrameBudget.Verdict> verdicts = frameBudget.verdicts();
+        if (verdicts.isEmpty()) return;
+        LimeLog.info(frameBudget.describe());
+        new com.limelight.shell.settings.FrameBudgetStore(context).record(verdicts);
+    }
+
     /**
      * Latency mode fast path: drains all decoded frames without blocking and renders only
      * the newest one immediately, dropping older ones.
@@ -3022,6 +3022,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         DelosOutput replaced = outputSwitch.takeRetiring();
         if (replaced != null) replaced.close();
         if (output != null) { output.close(); output = null; }
+        recordFrameBudget();
     }
 
     @Override

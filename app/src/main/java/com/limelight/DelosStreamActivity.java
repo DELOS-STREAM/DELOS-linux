@@ -1138,6 +1138,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         @Override
+        public boolean loaderTakesKey(KeyEvent event) {
+            return cancelLoaderOnKey(event);
+        }
+
+        @Override
         public KeyBoardLayoutController visibleFullKeyboard() {
             return DelosStreamActivity.this.visibleFullKeyboard();
         }
@@ -1933,6 +1938,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             return;
         }
         DiagLog.i("Stream", "Stream started");
+        // A failed stream's report offer still pending in the shell is out of date now
+        com.limelight.diag.ProblemMonitor.streamStarted();
         if (conn.getServerAppVersion() != null) {
             DiagLog.i("Stream", StreamEncryption.read(conn.getServerAppVersion()).logLine());
         }
@@ -2030,16 +2037,36 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     public void rumble(short controllerNumber, short lowFreqMotor, short highFreqMotor) {
         if (prefConfig.enableRumble) {
-            LimeLog.info(String.format((Locale)null, "Rumble on gamepad %d: %04x %04x", controllerNumber, lowFreqMotor, highFreqMotor));
+            logRumble(controllerNumber & 0xF, "Rumble on gamepad ", controllerNumber, lowFreqMotor, highFreqMotor);
             controllerHandler.handleRumble(controllerNumber, lowFreqMotor, highFreqMotor);
         }
     }
 
     @Override
     public void rumbleTriggers(short controllerNumber, short leftTrigger, short rightTrigger) {
-        LimeLog.info(String.format((Locale)null, "Rumble on gamepad triggers %d: %04x %04x", controllerNumber, leftTrigger, rightTrigger));
+        logRumble(16 + (controllerNumber & 0xF), "Rumble on gamepad triggers ", controllerNumber, leftTrigger, rightTrigger);
 
         controllerHandler.handleRumbleTriggers(controllerNumber, leftTrigger, rightTrigger);
+    }
+
+    // One gate per gamepad and per gamepad's triggers: a rumble's start and end, and a summary every 5 s, reach the diagnostic
+    // log; every value goes to logcat in a debug build only (docs/RUMBLE.md, "Rumble diagnostics")
+    private final com.limelight.utils.RumbleLogGate[] rumbleLog = new com.limelight.utils.RumbleLogGate[32];
+
+    private void logRumble(int slot, String what, short controllerNumber, short first, short second) {
+        long now = SystemClock.uptimeMillis();
+        synchronized (rumbleLog) {
+            com.limelight.utils.RumbleLogGate gate = rumbleLog[slot];
+            if (gate == null) gate = rumbleLog[slot] = new com.limelight.utils.RumbleLogGate();
+            boolean own = gate.record(now, Math.max(first & 0xFFFF, second & 0xFFFF));
+            String summary = gate.summary(now, own);
+            if (summary != null) LimeLog.info(what + controllerNumber + ": " + summary);
+            if (own || BuildConfig.DEBUG) {
+                String line = String.format((Locale)null, "%s%d: %04x %04x", what, controllerNumber, first, second);
+                if (own) LimeLog.info(line);
+                else android.util.Log.d("Rumble", line);
+            }
+        }
     }
 
     /** Whether the stream is in HDR now (the screenshot tone-maps its PQ picture). */

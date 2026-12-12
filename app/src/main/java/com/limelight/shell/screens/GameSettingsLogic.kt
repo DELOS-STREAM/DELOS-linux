@@ -3,6 +3,7 @@ package com.limelight.shell.screens
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
 import com.limelight.shell.StatsPosition
+import com.limelight.shell.settings.FrameBudgetHistory
 import com.limelight.shell.settings.GameSettingsStore
 import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.SettingChoice
@@ -54,8 +55,9 @@ internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: Sett
     }
 
 /** The focused row's help: the global settings' details; the statistics corner explains its choice like its native row (its own text alone). */
-internal fun gameSettingDetails(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
-    if (spec.key != StatsPosition.KEY) return SettingsHelp.details(res, spec, values, choices)
+internal fun gameSettingDetails(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
+                                budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
+    if (spec.key != StatsPosition.KEY) return SettingsHelp.details(res, spec, values, choices, budget)
     val value = values[spec.key] as? String ?: StatsPosition.TOP_LEFT.name
     val help = NativeSettingsHelp.choice(res, spec.key, value)
     return if (help.isBlank()) spec.description else "${spec.choiceLabel(res, value, choices)}\n$help"

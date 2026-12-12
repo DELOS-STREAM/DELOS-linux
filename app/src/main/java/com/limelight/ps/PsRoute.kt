@@ -122,6 +122,17 @@ object PsRoutes {
             nif.interfaceAddresses.any { sameSubnet(it.address.address, it.networkPrefixLength.toInt(), target) }
         }
     }.getOrDefault(true)
+
+    /**
+     * This device's IPv4 address on the network it reaches the internet through, or null without one; no packet is sent. A different
+     * answer means another network (a hotspot instead of home Wi-Fi). Blocking (a socket call): never on the main thread.
+     */
+    fun localAddress(): String? = runCatching {
+        DatagramSocket().use { s ->
+            s.connect(InetAddress.getByName("8.8.8.8"), 53)
+            (s.localAddress as? java.net.Inet4Address)?.takeIf { !it.isAnyLocalAddress }?.hostAddress
+        }
+    }.getOrNull()
 }
 
 /**

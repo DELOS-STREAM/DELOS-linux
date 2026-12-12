@@ -1002,7 +1002,7 @@ None of the mechanisms changes the picture, adds a setting or touches moonlight-
 | 3 | HDR output without `glFinish` | `sgsr_hdr_output.cpp` | 0.2-0.5 ms (one wake after the GPU is idle), and the next frame's `updateTexImage` and command recording overlap the previous frame's GPU work |
 | 4 | GPU work in flight bounded to two frames | `GpuInFlight`, `DelosOutput.draw`, `sgsr_frame_timestamps.cpp` | Bounds the 70-140 ms measured with SGSR 2 at 4K to about 20 ms |
 | 5 | Honest GPU time | `GpuInFlight`, `DelosOutput` | None; the numbers mean what they say |
-| 6 | Overload notice | `OverloadDetector` | Tells the player when the upscaler cannot keep up |
+| 6 | Frame budget note | `FrameBudget`, `FrameBudgetStore` | Tells the player in Settings, after a stream, when a combination dropped frames on the device |
 | 7 | GL thread priority and EGL context priority | `DelosOutput` | None |
 | 8 | PyroWave present observability | `pyrowave_renderer.cpp` | None by itself; it shows whether MAILBOX is used and whether the compositor rotates |
 | 9 | Stage timestamps | `LatencyStages`, `DelosOutput`, `sgsr_frame_timestamps.cpp` | None; measurement only |
@@ -1070,11 +1070,11 @@ The device finding behind this bound is in
 2. The figure is not CPU submit time and not a backlog-dominated wall time.
 3. Until the first fence is read, or without fences, it is the CPU submit time.
 
-#### 6. Overload notice
+#### 6. Frame budget note
 
 | Part | Condition | Action |
 |---|---|---|
-| Overload notice | Two consecutive seconds with the GPU time above 90 % of the frame period, or with more than 20 % of the frames dropped for a busy GPU | One toast per stream and mode says "Upscaler is too heavy for this frame rate: lower the supersampling or the frame rate" (logged under `DelosSharpen`). No setting is changed |
+| Frame budget note | More than 5 % of the due frames (stream frames and DELOS Tide refreshes) missed over at least 30 s of one combination of settings in a stream | The help of the DELOS Pearl, supersampling and DELOS Tide rows notes it for that combination until a later stream with it keeps the budget ([FRAME_GENERATION.md](FRAME_GENERATION.md#frame-budget-note-2026-12-12)). Nothing appears during the stream and no setting is changed |
 
 #### 7. GL thread priority and EGL context priority
 
@@ -1125,7 +1125,7 @@ ADPF hint sessions are implemented: see
 | `app/src/main/java/com/limelight/binding/video/NanoPacer.java`, `DelosOutputPacing.java` | Fast V-Sync; the earlier release for the DELOS output |
 | `app/src/main/java/com/limelight/binding/video/DelosOutput.java`, `Pearl.java`, `DelosOutputDimensions.java` | The GLES output stage, DELOS Pearl and their sizes |
 | `app/src/main/java/com/limelight/binding/video/FrameQueue.java`, `GpuInFlight.java` | The count of queued frames; the bound of GPU frames in flight and the GPU execution time |
-| `app/src/main/java/com/limelight/binding/video/OverloadDetector.java` | The overload notice |
+| `app/src/main/java/com/limelight/binding/video/FrameBudget.java`, `shell/settings/FrameBudgetStore.kt` | The frame budget note |
 | `app/src/main/java/com/limelight/binding/video/LatencyStages.java` | Stage timestamps |
 | `app/src/main/java/com/limelight/binding/video/LatencyThreads.java` | Thread registration, big-core placement, the performance hint session |
 | `app/src/main/java/com/limelight/binding/video/SharpenOnly.java` | The CPU reference of Sharpen only |

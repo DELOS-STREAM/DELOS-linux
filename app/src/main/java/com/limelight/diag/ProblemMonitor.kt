@@ -36,6 +36,18 @@ object ProblemMonitor {
         return detection.problem
     }
 
+    /** When a stream last started in this process (wall clock): a failed stream offered before it is out of date. */
+    @Volatile private var streamStartedAtMs = 0L
+
+    /** A stream started (the stream activity's connectionStarted). */
+    @JvmStatic
+    fun streamStarted() { streamStartedAtMs = System.currentTimeMillis() }
+
+    /** Whether the offer for [problem] is out of date (ProblemDetector.outdated): the shell drops it instead of showing it. */
+    fun outdated(problem: Problem): Boolean = ProblemDetector.outdated(problem, streamStartedAtMs).also {
+        if (it) DiagLog.i("Problem", "Not offered: a stream started after ${problem.id}")
+    }
+
     /** The user dismissed or reported [problem]: its crash files are not needed any more. */
     fun resolve(problem: Problem) {
         DiagLog.i("Problem", "Handled: ${problem.kind} ${problem.id}")

@@ -55,7 +55,8 @@ or HDR PQ/HLG code values), per colour channel.
 | Presentation (`delos/supersample_present.frag`) | display | Bilinear resample of Pearl's picture (the downscale with supersampling); no sharpening of its own |
 
 The output sizes and supersampling are the DELOS output's (`DelosOutputDimensions`). The stage's GPU time, read from
-its frame fences, includes Pearl's passes: it is the statistics' "Upscaling" row and the overload detector's input.
+its frame fences, includes Pearl's passes: it is the statistics' "Upscaling" row. Whether Pearl keeps its frame budget on a device is measured from dropped frames, not
+from this time, and shown as a Settings note ([Frame budget note](FRAME_GENERATION.md#frame-budget-note-2026-12-12)).
 
 Why the sharpening runs at the stream's size: a 5-pixel sharpen after a 1.4–2× upscale works on detail with a period
 of about two output pixels, which the enlarged stream hardly has; at the stream's size the same filter lifts the

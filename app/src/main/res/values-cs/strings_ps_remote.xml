@@ -3,6 +3,7 @@
     <string name="ps_remote_step_sign_in">hra přes internet: přihlášení k PSN</string>
     <string name="ps_remote_step_find">hra přes internet: hledání konzole na PSN</string>
     <string name="ps_remote_step_session">hra přes internet: relace PSN</string>
+    <string name="ps_remote_step_nat">hra přes internet: zjišťování cesty sítí</string>
     <string name="ps_remote_step_wake">hra přes internet: probouzení konzole přes PSN</string>
     <string name="ps_remote_step_ctrl_hole">hra přes internet: připojování ke konzoli (ovládání)</string>
     <string name="ps_remote_step_register">hra přes internet: registrace u konzole</string>
@@ -31,5 +32,52 @@
     <string name="ps_settings_internet_play_description">Hraj na PS5 mimo domov přes PSN. Zapnutí otevře přihlášení Sony a přihlášení se uloží v tomto zařízení, šifrovaně. Vypnutí zařízení odhlásí z PSN; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony.</string>
     <string name="ps_settings_internet_handover_title">Hrát dál, když vypadne Wi-Fi</string>
     <string name="ps_settings_internet_handover_description">Když stream spuštěný doma ztratí Wi-Fi, pokračuje přes internet a PSN, třeba na mobilních datech. Vypnuto: stream čeká na domácí síť. Vyžaduje Hrát přes internet.</string>
-    <string name="ps_settings_metered_bitrate_description">Nejvyšší datový tok streamu z PlayStationu v síti, kterou Android označí jako měřenou, třeba mobilní data nebo některé hotspoty, doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
+    <string name="ps_settings_metered_bitrate_description">Nejvyšší datový tok streamu z PlayStationu v síti označené jako měřená (mobilní data, hotspot), doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Automatický datový tok v měřených sítích</string>
+    <string name="ps_settings_metered_auto_bitrate_description">V síti označené jako měřená (mobilní data, hotspot) si konzole volí datový tok sama, nejvýš do datového toku pro měřené sítě, a při potížích sítě ho sníží. Vypnuto: pevný datový tok, nejvýš do této hodnoty. Ostatní sítě se řídí Automatickým datovým tokem.</string>
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>Ukazuju u dveří průkazku PSN</item>
+        <item>Hledám nás na seznamu hostů PSN</item>
+        <item>Šacuju kapsy, kde jsou klíče od PSN</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>Ptám se PSN, kde bydlí %1$s</item>
+        <item>Hledám %1$s někde venku na internetu</item>
+        <item>Prohledávám na PSN všechny gauče, jestli tam není %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>Rezervuju na PSN stůl pro dva</item>
+        <item>Zakládám soukromou linku ke konzoli %1$s</item>
+        <item>Ať nás PSN seznámí s konzolí %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>Ptám se internetu, jak vypadáme zvenku</item>
+        <item>Počítám routery mezi námi a konzolí %1$s</item>
+        <item>Zjišťuju, které dveře nechal router otevřené</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>Budím %1$s přes půl města</item>
+        <item>Volám konzoli %1$s budíček</item>
+        <item>Zvoním přes PSN na zvonek konzole %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>Kopu tunel ke konzoli %1$s</item>
+        <item>Pašuju pakety přes dva routery</item>
+        <item>Házím pakety přes plot ke konzoli %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>Ukazuju konzoli %1$s občanku</item>
+        <item>Vyměňuju si tajné klíče s konzolí %1$s</item>
+        <item>Připomínám konzoli %1$s, kdo jsme</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>Podávám si s konzolí %1$s ruku na dálku</item>
+        <item>Otevírám relaci Remote Play oklikou přes internet</item>
+        <item>Hlásím konzoli %1$s, že jsme na cestách</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>Prosím konzoli %1$s, ať pošle obraz sem</item>
+        <item>Kutálím obraz tunelem</item>
+        <item>Zahřívám pixely na dlouhou trať</item>
+    </string-array>
 </resources>

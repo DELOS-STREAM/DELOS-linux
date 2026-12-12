@@ -37,9 +37,11 @@ object SettingsHelp {
 
     /**
      * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
-     * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice.
+     * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice. The upscaler,
+     * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]).
      */
-    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices): String {
+    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices,
+                budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value }
             ?: spec.choices.firstOrNull { it.value == value }?.let { it.copy(label = spec.storedLabel(value)) }
@@ -49,6 +51,9 @@ object SettingsHelp {
             head.takeIf { it.isNotBlank() },
             res.getString(R.string.help_note_unavailable).takeIf { selected != null && selected !in choices },
             context(res, spec.key, values).takeIf { it.isNotBlank() },
+            frameBudgetNote(spec.key, values, budget)?.let {
+                res.getString(if (it == FrameBudgetMiss.SUPERSAMPLED) R.string.help_note_frame_budget_supersampling else R.string.help_note_frame_budget)
+            },
         ).joinToString("\n")
     }
 

@@ -77,7 +77,7 @@ class PsSettingsLogicTest {
             "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
             "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
             "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",
-            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_internet_play", "ps_internet_handover", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
+            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_metered_auto_bitrate", "ps_internet_play", "ps_internet_handover", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
@@ -100,6 +100,7 @@ class PsSettingsLogicTest {
         assertTrue(stream.order("seekbar_bitrate_kbps") < stream.order("ps_unlock_bitrate"))
         // The metered bitrate follows the bitrate rows, as on PC; internet play has its own section, the handover under its switch
         assertEquals(stream.order("ps_unlock_bitrate") + 1, stream.order("ps_metered_bitrate"))
+        assertEquals(stream.order("ps_metered_bitrate") + 1, stream.order("ps_metered_auto_bitrate"))
         val network = PsSettingsTab.NETWORK
         assertEquals(R.string.ps_settings_section_internet, network.section("ps_internet_play"))
         assertEquals(network.order("ps_internet_play") + 1, network.order("ps_internet_handover"))
@@ -122,6 +123,13 @@ class PsSettingsLogicTest {
         assertEquals(5_000, PsPrefs.sessionBitrateKbps(30_000, metered = true, meteredKbps = 5_000))
         assertEquals(3_000, PsPrefs.sessionBitrateKbps(3_000, metered = true, meteredKbps = 5_000))
         assertEquals(30_000, PsPrefs.sessionBitrateKbps(30_000, metered = false, meteredKbps = 5_000))
+    }
+
+    @Test fun `a session's automatic bitrate is the metered choice on a metered network and the home choice elsewhere`() {
+        for (auto in listOf(false, true)) for (meteredAuto in listOf(false, true)) {
+            assertEquals(auto, PsPrefs.sessionAutoBitrate(auto, meteredAuto, metered = false))
+            assertEquals(meteredAuto, PsPrefs.sessionAutoBitrate(auto, meteredAuto, metered = true))
+        }
         // What the notice tells: 5 Mbit/s is 2.25 GB in an hour
         assertEquals(2.25, PsPrefs.gigabytesPerHour(5_000), 1e-9)
     }

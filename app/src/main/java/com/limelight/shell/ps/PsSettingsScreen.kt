@@ -224,6 +224,7 @@ private fun psRows(
     val unlocked = values[PsPrefs.UNLOCK_BITRATE] as? Boolean ?: false
     val maxBitrate = PsSettingsLogic.maxBitrate(unlocked)
     val height = (values["list_resolution"] as? String)?.substringAfter('x')?.toIntOrNull() ?: 1080
+    val budget = com.limelight.shell.screens.rememberFrameBudget()
     val classic = tab.classic.mapNotNull { key -> catalog.all.firstOrNull { it.key == key } }
         .filter { it.key !in (caps?.hidden ?: emptySet()) && (ps5 || it.key !in PsPrefs.PS5_ONLY) }
         .flatMap { pcSpec ->
@@ -255,11 +256,11 @@ private fun psRows(
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
-                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices), value,
+                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget), value,
                 enabled = caps != null && stream.enabled(spec, caps) && !(bitrate && auto), impact = impact(spec.key, values))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
-                meteredBitrateRow(res, spec, values, prefs)) else listOf(row)
+                meteredBitrateRow(res, spec, values, prefs), meteredAutoBitrateRow(res, values, prefs)) else listOf(row)
         }
     // A console row the device has no use for is hidden as the classic ones (PlayStation sound on device without USB host)
     val own = psOnlyRows(tab, values, prefs, ps5).filter { it.key !in (caps?.hidden ?: emptySet()) }
@@ -276,6 +277,15 @@ private fun meteredBitrateRow(res: com.limelight.shell.platform.ShellText, spec:
     return PsRow(PsPrefs.METERED_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.title_seekbar_metered_bitrate), text, text,
         RowValue.Slider(value, PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS, PsPrefs.METERED_BITRATE_STEP_KBPS, spec.unit, spec.divisor) {
             prefs.edit().putInt(PsPrefs.METERED_BITRATE, it).apply()
+        })
+}
+
+/** Automatic bitrate on a metered network (PsPrefs.METERED_AUTO_BITRATE), apart from the home choice; capped by the row above. */
+private fun meteredAutoBitrateRow(res: com.limelight.shell.platform.ShellText, values: Map<String, *>, prefs: SharedPreferences): PsRow {
+    val text = res.getString(R.string.ps_settings_metered_auto_bitrate_description)
+    return PsRow(PsPrefs.METERED_AUTO_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.ps_settings_metered_auto_bitrate_title), text, text,
+        RowValue.Toggle(values[PsPrefs.METERED_AUTO_BITRATE] as? Boolean ?: true) {
+            prefs.edit().putBoolean(PsPrefs.METERED_AUTO_BITRATE, it).apply()
         })
 }
 
@@ -468,8 +478,9 @@ internal object PsSettingsLogic {
      * The panel text of a console row: the selected choice's own console text (`ps_help_<key>_<value>`; every choice of the rows in
      * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
      */
-    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>): String {
-        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices)
+    fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
+                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE): String {
+        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget)
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }
         val own = selected?.let { com.limelight.shell.settings.lookup(res, "ps_help_${spec.key}_${com.limelight.shell.settings.slug(it.value)}") }

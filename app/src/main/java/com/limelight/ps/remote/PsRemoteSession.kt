@@ -14,8 +14,6 @@ import com.limelight.ps.PsRegisteredConsole
 import com.limelight.ps.PsTarget
 import java.io.ByteArrayInputStream
 import java.net.DatagramSocket
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.security.SecureRandom
@@ -23,11 +21,21 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** The steps of an internet connection, for the loader and the failure detail. */
-enum class PsRemoteStep(val text: Int) {
-    SIGN_IN(R.string.ps_remote_step_sign_in), FIND(R.string.ps_remote_step_find), SESSION(R.string.ps_remote_step_session),
-    WAKE(R.string.ps_remote_step_wake), CTRL_HOLE(R.string.ps_remote_step_ctrl_hole), REGISTER(R.string.ps_remote_step_register),
-    CTRL(R.string.ps_remote_step_ctrl), DATA_HOLE(R.string.ps_remote_step_data_hole), SWITCH(R.string.ps_remote_step_switch),
+/**
+ * The steps of an internet connection: [text] names the step on the failure screen, [stage] is the stage name the loader tells a
+ * funny line for (StreamLoader.STAGE_LINES; "ps internet hole" covers both holes, so their lines take turns).
+ */
+enum class PsRemoteStep(val text: Int, val stage: String) {
+    SIGN_IN(R.string.ps_remote_step_sign_in, "ps internet sign-in"),
+    FIND(R.string.ps_remote_step_find, "ps internet find"),
+    SESSION(R.string.ps_remote_step_session, "ps internet session"),
+    NAT(R.string.ps_remote_step_nat, "ps internet nat"),
+    WAKE(R.string.ps_remote_step_wake, "ps internet wake"),
+    CTRL_HOLE(R.string.ps_remote_step_ctrl_hole, "ps internet hole (control)"),
+    REGISTER(R.string.ps_remote_step_register, "ps internet registration"),
+    CTRL(R.string.ps_remote_step_ctrl, "ps internet ctrl"),
+    DATA_HOLE(R.string.ps_remote_step_data_hole, "ps internet hole (stream)"),
+    SWITCH(R.string.ps_remote_step_switch, "ps internet switch"),
 }
 
 /**
@@ -93,7 +101,8 @@ class PsRemoteSession(
         if (closed.get()) { leaveInBackground(id); live() }
         notifications.await(PsnNotification.SESSION_CREATED, PSN_MS, "session created")
         notifications.await(PsnNotification.MEMBER_CREATED, PSN_MS, "member created")
-        // 9.7 the ctrl OFFER's candidates, then 9.5 start
+        // 9.7 the ctrl OFFER's candidates (STUN: how this network looks from outside), then 9.5 start
+        progress(PsRemoteStep.NAT)
         val socket = holeSocket().also { ctrlSocket = it }
         live()
         val ctrlCandidates = candidates(socket, allocation = true)
@@ -214,14 +223,18 @@ class PsRemoteSession(
         if (id != null) leaveInBackground(id) else push.close()
     }
 
-    /** 9.12: leaves the session with a fresh token, then closes the push socket. A confirmed leave forgets the recorded id. */
+    /**
+     * 9.12: leaves the session with a fresh token, then closes the push socket. The recorded id goes once PSN answered
+     * ([PsRemotePlay.leave]: a session the console's end of the stream closed already answers HTTP 404); without an answer the
+     * next start leaves it.
+     */
     private fun leaveInBackground(id: String) {
         closing = thread(name = "ps-remote-close", isDaemon = true) {
             try {
-                api.leave(id)
-                record?.let { if (it.pendingSession == id) it.pendingSession = null }
                 // PSN confirms with "member deleted" or "session deleted"
-                runCatching { notifications.await(LEFT, LEAVE_MS, "member or session deleted", afterCancel = true) }
+                if (PsRemotePlay.leave(record, id, "the session", api::leave)) {
+                    runCatching { notifications.await(LEFT, LEAVE_MS, "member or session deleted", afterCancel = true) }
+                }
             } catch (e: Exception) {
                 PsLog.w(TAG, "leave (the next start leaves it): ${e.javaClass.simpleName}")
             } finally {
@@ -276,12 +289,7 @@ class PsRemoteSession(
         }
 
         /** This device's IPv4 address on its network (the route to the internet); no packet is sent. */
-        fun lanAddress(): String = runCatching {
-            DatagramSocket().use { s ->
-                s.connect(InetAddress.getByName("8.8.8.8"), 53)
-                (s.localAddress as? Inet4Address)?.takeIf { !it.isAnyLocalAddress }?.hostAddress
-            }
-        }.getOrNull() ?: NO_ADDRESS
+        fun lanAddress(): String = com.limelight.ps.PsRoutes.localAddress() ?: NO_ADDRESS
 
         /**
          * Which PSN console a paired one is (9.3): the one of the same name with Remote Play on, else the only one with Remote Play

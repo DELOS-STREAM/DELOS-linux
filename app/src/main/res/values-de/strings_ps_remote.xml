@@ -3,6 +3,7 @@
     <string name="ps_remote_step_sign_in">Spielen über das Internet: Anmeldung bei PSN</string>
     <string name="ps_remote_step_find">Spielen über das Internet: Konsole auf PSN suchen</string>
     <string name="ps_remote_step_session">Spielen über das Internet: PSN-Sitzung</string>
+    <string name="ps_remote_step_nat">Spielen über das Internet: Netzwerkweg wird geprüft</string>
     <string name="ps_remote_step_wake">Spielen über das Internet: Konsole über PSN aufwecken</string>
     <string name="ps_remote_step_ctrl_hole">Spielen über das Internet: Verbindung zur Konsole (Steuerung)</string>
     <string name="ps_remote_step_register">Spielen über das Internet: Registrierung bei der Konsole</string>
@@ -31,5 +32,52 @@
     <string name="ps_settings_internet_play_description">Spiele deine PS5 unterwegs über PSN. Beim Einschalten öffnet sich die Anmeldung von Sony, und die Anmeldung wird verschlüsselt auf diesem Gerät gespeichert. Ausschalten meldet dieses Gerät von PSN ab; in den Einstellungen deines PSN-Kontos kannst du alle Geräte abmelden. Beide Netzwerke müssen eine direkte Verbindung erlauben. Dies ist keine offizielle Funktion von Sony.</string>
     <string name="ps_settings_internet_handover_title">Weiterspielen, wenn das WLAN wegfällt</string>
     <string name="ps_settings_internet_handover_description">Verliert ein zu Hause gestarteter Stream das WLAN, läuft er über das Internet und PSN weiter, zum Beispiel mit mobilen Daten. Aus: Der Stream wartet auf das Heimnetz. Benötigt Über das Internet spielen.</string>
-    <string name="ps_settings_metered_bitrate_description">Die höchste Bitrate eines PlayStation-Streams in einem Netzwerk, das Android als getaktet einstuft, etwa mobile Daten oder manche Hotspots, zu Hause oder über das Internet. Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.</string>
+    <string name="ps_settings_metered_bitrate_description">Die höchste Bitrate eines PlayStation-Streams in einem als getaktet markierten Netzwerk (mobile Daten, Hotspot), zu Hause oder über das Internet. Niedrigere Werte verbrauchen weniger Daten. 5 Mbps sind etwa 2,3 GB pro Stunde.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Automatische Bitrate in getakteten Netzwerken</string>
+    <string name="ps_settings_metered_auto_bitrate_description">In einem als getaktet markierten Netzwerk (mobile Daten, Hotspot) wählt die Konsole die Bitrate selbst, höchstens bis zur Bitrate für getaktete Netzwerke, und senkt sie, wenn das Netzwerk Probleme hat. Aus: die feste Bitrate, höchstens bis zu diesem Wert. Andere Netzwerke folgen der automatischen Bitrate.</string>
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>Zeige den PSN-Pass an der Tür</item>
+        <item>Suche uns auf der PSN-Gästeliste</item>
+        <item>Klopfe die Taschen nach den PSN-Schlüsseln ab</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>Frage PSN, wo %1$s wohnt</item>
+        <item>Suche %1$s irgendwo da draußen im Internet</item>
+        <item>Schaue bei PSN unter jedem Sofa nach %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>Reserviere bei PSN einen Tisch für zwei</item>
+        <item>Lege eine Privatleitung zu %1$s</item>
+        <item>Bitte PSN, uns %1$s vorzustellen</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>Frage das Internet, wie wir von außen aussehen</item>
+        <item>Zähle die Router zwischen uns und %1$s</item>
+        <item>Prüfe, welche Türen der Router offen lässt</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>Wecke %1$s vom anderen Ende der Stadt</item>
+        <item>Schicke %1$s einen Weckruf</item>
+        <item>Klingle über PSN bei %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>Grabe einen Tunnel zu %1$s</item>
+        <item>Schmuggle Pakete an zwei Routern vorbei</item>
+        <item>Werfe Pakete über den Zaun zu %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>Zeige %1$s unseren Ausweis</item>
+        <item>Tausche geheime Schlüssel mit %1$s</item>
+        <item>Erinnere %1$s daran, wer wir sind</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>Schüttle %1$s aus der Ferne die Hand</item>
+        <item>Öffne die Remote-Play-Sitzung auf dem langen Weg</item>
+        <item>Sage %1$s, dass wir unterwegs sind</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>Bitte %1$s, das Bild hierher zu schicken</item>
+        <item>Rolle das Bild durch den Tunnel</item>
+        <item>Wärme die Fernverkehrspixel auf</item>
+    </string-array>
 </resources>

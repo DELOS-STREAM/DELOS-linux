@@ -159,7 +159,7 @@ com/limelight/binding/video/GpuInFlight.java
 com/limelight/binding/video/LatencyStages.java
 com/limelight/binding/video/LaunchArrival.java
 com/limelight/binding/video/LaunchArrivalHandover.java
-com/limelight/binding/video/OverloadDetector.java
+com/limelight/binding/video/FrameBudget.java
 com/limelight/binding/video/PacingStats.java
 com/limelight/binding/video/PhaseLockDriver.java
 com/limelight/binding/video/PhaseLockPacer.java
@@ -234,6 +234,7 @@ com/limelight/binding/video/PearlFilter.java
 com/limelight/binding/video/TideDecisions.java
 com/limelight/binding/video/TideShaders.java
 com/limelight/binding/video/TideCameraFit.java
+com/limelight/binding/video/TideFlow.java
 com/limelight/shell/LoaderCancel.kt
 com/limelight/shell/StreamMenuInput.kt
 com/limelight/shell/LaunchParameterPreferences.kt
@@ -364,6 +365,7 @@ com/limelight/shell/settings/MenuAutoSave.kt
 com/limelight/shell/settings/ProfileLayouts.kt
 com/limelight/shell/settings/SettingsCapabilities.kt
 com/limelight/shell/settings/SettingsCatalog.kt
+com/limelight/shell/settings/FrameBudgetStore.kt
 com/limelight/shell/settings/SettingsHelp.kt
 com/limelight/shell/settings/SettingsImpact.kt
 com/limelight/shell/settings/SettingsLayout.kt

@@ -344,6 +344,12 @@ fun Shell(
         val found = withContext(Dispatchers.IO) { ProblemMonitor.detectAtStart(appContext) }
         if (found != null && shell.problem == null) shell.problem = found
     }
+    // A failed stream the user got past ("Try again" streamed) is not offered when the shell shows again
+    val offerShown = shell.offerShown
+    LaunchedEffect(offerShown) {
+        val p = shell.problem
+        if (offerShown && p != null && ProblemMonitor.outdated(p)) shell.problem = null
+    }
     fun dismissProblem() {
         val p = shell.problem ?: return
         shell.problem = null

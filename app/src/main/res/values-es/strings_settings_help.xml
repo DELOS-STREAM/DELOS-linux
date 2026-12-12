@@ -11,7 +11,7 @@
     <string name="help_list_aspect_ratio_3_2">Más alta que 16:10, usada en algunos portátiles y tabletas como los dispositivos Surface. Elígela si esta pantalla o la del PC es 3:2.</string>
     <string name="help_list_fps">Define cuántos fotogramas de vídeo envía el PC cada segundo. Los valores altos hacen el movimiento más fluido, pero aumentan la carga del PC y del decodificador. Usa la frecuencia de actualización de la pantalla, salvo que tengas un motivo para usar otro valor.</string>
     <string name="help_seekbar_bitrate_kbps">Define la cantidad de datos de vídeo. Un bitrate más alto conserva más detalle en movimiento, pero una conexión que no pueda mantenerlo puede sufrir tirones o perder paquetes. Menú del stream → Bitrate solo cambia el stream actual.</string>
-    <string name="help_seekbar_metered_bitrate_kbps">Define un bitrate de vídeo aparte para las redes que Android marca como de uso medido, como los datos móviles o algunos puntos de acceso. Los valores bajos consumen menos datos, pero reducen el detalle de la imagen. Un valor de 0 usa una cuarta parte de tu bitrate de vídeo normal.</string>
+    <string name="help_seekbar_metered_bitrate_kbps">Define un bitrate de vídeo aparte para una red marcada como de uso medido (datos móviles, punto de acceso). Los valores bajos consumen menos datos, pero reducen el detalle de la imagen. Un valor de 0 usa una cuarta parte de tu bitrate de vídeo normal.</string>
     <string name="help_frame_pacing">Controla cuándo llegan a la pantalla los fotogramas decodificados: esperar menos ofrece una respuesta más rápida, mientras que el búfer puede hacer el movimiento más estable. Latencia mínima es la opción predeterminada. Los modos Warp piden fotogramas adicionales al PC y puede que no funcionen en todos los dispositivos.</string>
     <string name="help_checkbox_async_decode">Permite que el decodificador de vídeo entregue los fotogramas en cuanto están listos, en lugar de esperar a comprobaciones periódicas. Se aplica a H.264, HEVC y AV1. Desactívalo si la imagen se congela, se fragmenta o se vuelve inestable.</string>
     <string name="help_pref_low_latency_frame_balance">Comprueba el decodificador con más frecuencia y descarta los fotogramas antiguos en cola para no quedarse atrás. Al activarlo se selecciona el frame pacing Equilibrado, salvo cuando V-Sync rápido o Bloqueo de fase tienen prioridad.</string>
@@ -185,6 +185,8 @@
     <string name="help_note_hdr_edr">En el escritorio del Steam Deck, KDE solo ofrece EDR (rango ampliado), no HDR completo. El modo de juego tiene HDR completo.</string>
     <string name="help_note_pyrowave_modes">Con PyroWave, Pearl usa el filtro SGSR 1 anterior hasta que DELOS Pearl llegue a PyroWave.</string>
     <string name="help_note_sharpen_only">Esta opción no tiene efecto en el modo Solo nitidez, que no escala la imagen.</string>
+    <string name="help_note_frame_budget">La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba a desactivar DELOS Tide o DELOS Pearl, o baja la frecuencia de fotogramas.</string>
+    <string name="help_note_frame_budget_supersampling">La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba un supermuestreo menor (1,33×) o desactiva DELOS Pearl o DELOS Tide.</string>
 
     <string name="stream_help_resume">Cierra este menú y continúa el stream.</string>
     <string name="stream_help_keyboard">Abre o cierra el teclado en pantalla de Delos: la cruceta mueve, %1$s escribe, %2$s cierra. No es el teclado del sistema Android (Más).</string>

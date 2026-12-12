@@ -68,6 +68,13 @@ internal data class SettingsItem(
     val attached: Boolean = false,
 )
 
+/** The device's frame budget results ([com.limelight.shell.settings.FrameBudgetStore]) for the Settings screens' notes. */
+@Composable
+internal fun rememberFrameBudget(): com.limelight.shell.settings.FrameBudgetHistory {
+    val context = LocalContext.current
+    return remember(context) { com.limelight.shell.settings.FrameBudgetStore(context) }
+}
+
 /** The choice names and the alias words (English and localized, see [SearchAliases]) a setting can be found by, besides its own texts. */
 internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =
     (spec.choices.map { "${it.label} ${SettingsHelp.choice(res, spec.key, it.value)}" } + listOfNotNull(SearchAliases.terms(res, spec.key).ifEmpty { null }))
