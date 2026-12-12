@@ -385,11 +385,11 @@
     <string name="mouse_mode_absolute_touch_swapped">El ratón sigue al dedo (botones intercambiados)</string>
     <string name="keyboard_layout_set_1">Perfil 1</string>
     <string name="clipboard_sync_unsupported">Este servidor no admite la sincronización del portapapeles. Instala o actualiza tu servidor a la última versión de Apollo.</string>
-    <string name="send_clipboard_failed">No se pudo enviar el portapapeles: </string>
+    <string name="send_clipboard_failed">No se pudo enviar el portapapeles</string>
     <string name="external_display_info">Pantalla externa conectada con: %1$dx%2$d a %3$.1f Hz</string>
     <string name="no_external_display">No se ha detectado ninguna pantalla externa</string>
     <string name="no_game_instance">No hay ninguna instancia de app disponible</string>
-    <string name="get_clipboard_failed">No se pudo obtener el portapapeles: </string>
+    <string name="get_clipboard_failed">No se pudo obtener el portapapeles</string>
     <string name="send_clipboard_success">Portapapeles enviado correctamente</string>
     <string name="get_clipboard_success">Portapapeles obtenido correctamente</string>
     <string name="cancel">Cancelar</string>

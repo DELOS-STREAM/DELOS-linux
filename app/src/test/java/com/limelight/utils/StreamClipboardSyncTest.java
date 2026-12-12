@@ -11,6 +11,10 @@ import androidx.test.core.app.ApplicationProvider;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.preferences.PreferenceConfiguration;
 
+import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -21,6 +25,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {33}, shadows = {com.limelight.shadows.ShadowMoonBridge.class, com.limelight.shadows.ShadowGameManager.class})
@@ -29,6 +35,9 @@ public class StreamClipboardSyncTest {
     private PreferenceConfiguration prefs;
     private StreamClipboardSync sync;
     private boolean connected;
+    private NvHTTP http;
+    private String toast;
+    private final CountDownLatch toasted = new CountDownLatch(1);
 
     @Before
     public void setUp() {
@@ -38,7 +47,7 @@ public class StreamClipboardSyncTest {
         sync = new StreamClipboardSync(ctx, prefs, new StreamClipboardSync.Host() {
             @Override
             public NvHTTP httpConn() {
-                return null;
+                return http;
             }
 
             @Override
@@ -48,6 +57,8 @@ public class StreamClipboardSyncTest {
 
             @Override
             public void showToast(String text, ToastKind kind) {
+                toast = text;
+                toasted.countDown();
             }
         });
     }
@@ -109,5 +120,17 @@ public class StreamClipboardSyncTest {
         assertFalse(sync.handleFocusChange(false));
         assertFalse(sync.sendClipboard(true));
         assertFalse(sync.getClipboard(0));
+    }
+
+    @Test
+    public void sendFailure_showsNoExceptionText() throws Exception {
+        http = mock(NvHTTP.class);
+        // A failure that carries the copied text must not put it on screen
+        when(http.sendClipboard("secret password")).thenThrow(new IOException("bad request: secret password"));
+        prefs.smartClipboardSyncToast = true;
+        clipboard.setPrimaryClip(ClipData.newPlainText("label", "secret password"));
+        assertTrue(sync.sendClipboard(true));
+        assertTrue(toasted.await(5, TimeUnit.SECONDS));
+        assertFalse(toast.contains("secret"));
     }
 }

@@ -54,6 +54,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
 - **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.
 - **Settings on Linux:** Switches that only work on Android phones and tablets, such as screen orientation, the external display mode, the Joy-Con fix and force QWERTY, no longer show on Linux.
+- **Clipboard errors:** When sending or getting the clipboard fails, the message no longer shows technical details, which could include the copied text.
+- **PlayStation sound setting:** Sound on this device no longer shows in the PlayStation settings on devices that cannot take a USB controller, where it did nothing.
 - **Controller after a game start:** When you cancel a start or come back from a stream and the game is no longer where it was in the row, the controller now lands on the screen instead of on nothing.
 - **Mouse clicks from a controller:** A click held with A or B in mouse emulation is now let go when the controller disconnects or mouse emulation is turned off, instead of staying pressed on the PC.
 - **Total latency in the statistics:** The total latency now shows as "Total latency" next to the frame rate in Full and among the pinned readings in Compact, also with DELOS Pearl, Sharpen only and DELOS Tide and in PlayStation streams; with DELOS Tide it includes the small delay Tide adds. The frame-time chart stays inside its box, and with DELOS Tide it and the judder reading follow the game's own frame rate.

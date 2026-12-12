@@ -33,12 +33,14 @@ class SettingsCapabilitiesReadTest {
         val caps = read()
         assertTrue("checkbox_usb_driver" in caps.hidden)
         assertTrue("checkbox_dualsense_usb" in caps.hidden)
+        assertTrue(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE in caps.hidden)
         assertTrue("checkbox_enable_pip" in caps.hidden)
     }
 
     @Test fun usbHostAndPictureInPictureShowTheirRows() {
         val caps = read(PackageManager.FEATURE_USB_HOST, PackageManager.FEATURE_PICTURE_IN_PICTURE)
         assertFalse("checkbox_usb_driver" in caps.hidden)
+        assertFalse(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE in caps.hidden)
         assertFalse("checkbox_enable_pip" in caps.hidden)
     }
 

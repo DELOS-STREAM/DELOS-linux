@@ -422,11 +422,11 @@
     <string name="mouse_mode_absolute_touch_swapped">Mouse follows finger (buttons swapped)</string>
     <string name="keyboard_layout_set_1">Profile 1</string>
     <string name="clipboard_sync_unsupported">This server does not support clipboard sync. Please install or upgrade your server to the latest version of Apollo.</string>
-    <string name="send_clipboard_failed">Failed to send clipboard: </string>
+    <string name="send_clipboard_failed">Failed to send clipboard</string>
     <string name="external_display_info">External Display connected with: %1$dx%2$d at %3$.1fHz</string>
     <string name="no_external_display">No external display detected</string>
     <string name="no_game_instance">No app instance available</string>
-    <string name="get_clipboard_failed">Failed to get clipboard: </string>
+    <string name="get_clipboard_failed">Failed to get clipboard</string>
     <string name="send_clipboard_success">Clipboard sent successfully</string>
     <string name="get_clipboard_success">Clipboard get successfully</string>
     <string name="cancel">Cancel</string>

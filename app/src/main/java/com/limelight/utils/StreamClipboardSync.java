@@ -143,9 +143,9 @@ public final class StreamClipboardSync {
                             }
                         }
                     } catch (Exception e) {
-                        e.printStackTrace();
+                        // Clipboard exceptions can contain the transferred text; never log or show them
                         if (prefConfig.smartClipboardSyncToast) {
-                            host.showToast(context.getString(R.string.send_clipboard_failed) + e.getMessage(), ToastKind.ERROR);
+                            host.showToast(context.getString(R.string.send_clipboard_failed), ToastKind.ERROR);
                         }
                     }
                 }
@@ -194,9 +194,9 @@ public final class StreamClipboardSync {
                         host.showToast(context.getString(R.string.get_clipboard_success), ToastKind.SUCCESS);
                     }
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    // Clipboard exceptions can contain the transferred text; never log or show them
                     if (prefConfig.smartClipboardSyncToast) {
-                        host.showToast(context.getString(R.string.get_clipboard_failed) + e.getMessage(), ToastKind.ERROR);
+                        host.showToast(context.getString(R.string.get_clipboard_failed), ToastKind.ERROR);
                     }
                 }
                 clipboardSyncRunning = false;

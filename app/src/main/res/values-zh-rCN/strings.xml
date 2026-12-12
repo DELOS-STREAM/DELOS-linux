@@ -389,11 +389,11 @@
     <string name="mouse_mode_absolute_touch_swapped">鼠标跟随手指（按键互换）</string>
     <string name="keyboard_layout_set_1">方案 1</string>
     <string name="clipboard_sync_unsupported">此服务器不支持剪贴板同步。请安装或将服务器升级到最新版本的 Apollo。</string>
-    <string name="send_clipboard_failed">发送剪贴板失败：</string>
+    <string name="send_clipboard_failed">发送剪贴板失败</string>
     <string name="external_display_info">已连接外接显示器：%1$dx%2$d，%3$.1fHz</string>
     <string name="no_external_display">未检测到外接显示器</string>
     <string name="no_game_instance">没有可用的应用实例</string>
-    <string name="get_clipboard_failed">获取剪贴板失败：</string>
+    <string name="get_clipboard_failed">获取剪贴板失败</string>
     <string name="send_clipboard_success">剪贴板发送成功</string>
     <string name="get_clipboard_success">剪贴板获取成功</string>
     <string name="cancel">取消</string>

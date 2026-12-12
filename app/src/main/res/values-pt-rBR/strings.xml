@@ -385,11 +385,11 @@
     <string name="mouse_mode_absolute_touch_swapped">Mouse segue o dedo (botões trocados)</string>
     <string name="keyboard_layout_set_1">Perfil 1</string>
     <string name="clipboard_sync_unsupported">Este servidor não é compatível com a sincronização da área de transferência. Instale ou atualize seu servidor para a versão mais recente do Apollo.</string>
-    <string name="send_clipboard_failed">Falha ao enviar a área de transferência: </string>
+    <string name="send_clipboard_failed">Falha ao enviar a área de transferência</string>
     <string name="external_display_info">Tela externa conectada com: %1$dx%2$d a %3$.1fHz</string>
     <string name="no_external_display">Nenhuma tela externa detectada</string>
     <string name="no_game_instance">Nenhuma instância de app disponível</string>
-    <string name="get_clipboard_failed">Falha ao obter a área de transferência: </string>
+    <string name="get_clipboard_failed">Falha ao obter a área de transferência</string>
     <string name="send_clipboard_success">Área de transferência enviada com sucesso</string>
     <string name="get_clipboard_success">Área de transferência obtida com sucesso</string>
     <string name="cancel">Cancelar</string>

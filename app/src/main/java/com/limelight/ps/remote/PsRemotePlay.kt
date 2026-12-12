@@ -27,7 +27,8 @@ object PsRemotePlay : PsInternetPlay {
     override fun consoleRemoved(context: Context, consoleId: String, remaining: List<PsConsole>) =
         PsnTokenStore.get(context).consoleRemoved(consoleId, anyLeft = remaining.isNotEmpty())
 
-    override fun metered(context: Context): Boolean =
+    /** Whether the network Android uses now is metered (PsRoutes.metered): mobile data, a hotspot that says so. */
+    fun metered(context: Context): Boolean =
         runCatching { context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true }.getOrDefault(false)
 
     /**

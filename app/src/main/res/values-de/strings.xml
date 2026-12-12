@@ -414,11 +414,11 @@
     <string name="mouse_mode_absolute_touch_swapped">Maus folgt dem Finger (Tasten getauscht)</string>
     <string name="keyboard_layout_set_1">Profil 1</string>
     <string name="clipboard_sync_unsupported">Dieser Server unterstützt keinen Zwischenablage-Abgleich. Installiere die neueste Version von Apollo oder aktualisiere deinen Server darauf.</string>
-    <string name="send_clipboard_failed">Zwischenablage konnte nicht gesendet werden: </string>
+    <string name="send_clipboard_failed">Zwischenablage konnte nicht gesendet werden</string>
     <string name="external_display_info">Externes Display verbunden mit: %1$dx%2$d bei %3$.1fHz</string>
     <string name="no_external_display">Kein externes Display erkannt</string>
     <string name="no_game_instance">Keine App-Instanz verfügbar</string>
-    <string name="get_clipboard_failed">Zwischenablage konnte nicht geholt werden: </string>
+    <string name="get_clipboard_failed">Zwischenablage konnte nicht geholt werden</string>
     <string name="send_clipboard_success">Zwischenablage gesendet</string>
     <string name="get_clipboard_success">Zwischenablage geholt</string>
     <string name="cancel">Abbrechen</string>

@@ -175,7 +175,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                 PsRoutes.Kind.INTERNET -> {
                     val p = checkNotNull(play)
                     if (handover) listener.displayMessage(appContext.getString(
-                        if (p.metered(appContext)) R.string.ps_remote_handover_metered else R.string.ps_remote_handover))
+                        if (metered()) R.string.ps_remote_handover_metered else R.string.ps_remote_handover))
                     p.route(appContext, c, listener::stageStarting)
                 }
             }
@@ -344,8 +344,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         return PsStreamRequest(width = w, height = h, fps = if (prefs.fps >= 60) 60 else 30, bitrateKbps = bitrate, codec = codec)
     }
 
-    /** Whether the device's network is metered now (mobile data); never on a platform without the check. */
-    private fun metered(): Boolean = PsRoutes.internet?.metered(appContext) == true
+    /** Whether the device's network is metered now (mobile data); never on a platform without the check ([PsRoutes.metered]). */
+    private fun metered(): Boolean = PsRoutes.metered?.invoke(appContext) == true
 
     private fun streamListener(request: PsStreamRequest) = object : PsStreamListener {
         override fun onStreamInfo(width: Int, height: Int, videoHeader: ByteArray, audioHeader: ByteArray?) {

@@ -399,11 +399,11 @@
     <string name="mouse_mode_absolute_touch_swapped">Myš sleduje prst (prohozená tlačítka)</string>
     <string name="keyboard_layout_set_1">Profil 1</string>
     <string name="clipboard_sync_unsupported">Tento server nepodporuje synchronizaci schránky. Nainstaluj nebo aktualizuj server na nejnovější verzi Apollo.</string>
-    <string name="send_clipboard_failed">Odeslání schránky se nezdařilo: </string>
+    <string name="send_clipboard_failed">Odeslání schránky se nezdařilo</string>
     <string name="external_display_info">Externí displej připojen: %1$dx%2$d, %3$.1f Hz</string>
     <string name="no_external_display">Nebyl zjištěn žádný externí displej</string>
     <string name="no_game_instance">Není dostupná žádná instance aplikace</string>
-    <string name="get_clipboard_failed">Získání schránky se nezdařilo: </string>
+    <string name="get_clipboard_failed">Získání schránky se nezdařilo</string>
     <string name="send_clipboard_success">Schránka byla úspěšně odeslána</string>
     <string name="get_clipboard_success">Schránka byla úspěšně získána</string>
     <string name="cancel">Zrušit</string>

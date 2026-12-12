@@ -396,11 +396,11 @@
     <string name="mouse_mode_absolute_touch_swapped">マウスが指に追従（ボタン入れ替え）</string>
     <string name="keyboard_layout_set_1">プロフィール1</string>
     <string name="clipboard_sync_unsupported">このサーバーはクリップボード同期に対応していません。サーバーを最新版のApolloにインストールまたはアップグレードしてください。</string>
-    <string name="send_clipboard_failed">クリップボードを送信できませんでした：</string>
+    <string name="send_clipboard_failed">クリップボードを送信できませんでした</string>
     <string name="external_display_info">外部ディスプレイを接続しました：%1$dx%2$d、%3$.1fHz</string>
     <string name="no_external_display">外部ディスプレイが検出されません</string>
     <string name="no_game_instance">利用可能なアプリインスタンスがありません</string>
-    <string name="get_clipboard_failed">クリップボードを取得できませんでした：</string>
+    <string name="get_clipboard_failed">クリップボードを取得できませんでした</string>
     <string name="send_clipboard_success">クリップボードを送信しました</string>
     <string name="get_clipboard_success">クリップボードを取得しました</string>
     <string name="cancel">キャンセル</string>

@@ -385,11 +385,11 @@
     <string name="mouse_mode_absolute_touch_swapped">Миша йде за пальцем (кнопки поміняно)</string>
     <string name="keyboard_layout_set_1">Профіль 1</string>
     <string name="clipboard_sync_unsupported">Цей сервер не підтримує синхронізацію буфера обміну. Встанови або онови сервер до останньої версії Apollo.</string>
-    <string name="send_clipboard_failed">Не вдалося надіслати буфер обміну: </string>
+    <string name="send_clipboard_failed">Не вдалося надіслати буфер обміну</string>
     <string name="external_display_info">Підключено зовнішній екран: %1$dx%2$d, %3$.1fHz</string>
     <string name="no_external_display">Зовнішній екран не виявлено</string>
     <string name="no_game_instance">Немає доступного екземпляра застосунку</string>
-    <string name="get_clipboard_failed">Не вдалося отримати буфер обміну: </string>
+    <string name="get_clipboard_failed">Не вдалося отримати буфер обміну</string>
     <string name="send_clipboard_success">Буфер обміну успішно надіслано</string>
     <string name="get_clipboard_success">Буфер обміну успішно отримано</string>
     <string name="cancel">Скасувати</string>

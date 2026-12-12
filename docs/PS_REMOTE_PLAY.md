@@ -66,8 +66,8 @@ carry no controller index; multiple-controller support is outside this specifica
     The bitrate is a ceiling, not a constant rate: the console's encoder is variable-bitrate and sends what the picture
     needs below it, and no part of the protocol asks for a constant rate. A switch that made every congestion report
     claim no loss with a fixed bitrate (Keep bitrate high) was tried and removed pending a PS5 measurement (#190).
-    On a network Android marks as metered (`ConnectivityManager.isActiveNetworkMetered`, read at every session, so a
-    handover too), the request is at most `ps_metered_bitrate` (default 5 Mbit/s, about 2.3 GB per hour), for a fixed
+    On a network Android marks as metered (`ConnectivityManager.isActiveNetworkMetered`; DELOS for Linux: NetworkManager's
+    `Metered`; `PsRoutes.metered`, read at every session, so a handover too), the request is at most `ps_metered_bitrate` (default 5 Mbit/s, about 2.3 GB per hour), for a fixed
     bitrate and for the automatic ceiling alike, on the LAN (a metered hotspot) and over the internet. The start shows a
     notice with the cap and the data an hour uses at most; the PC streams' metered warning is not shown for a console.
 11. Console address and route (`PsRoutes.plan`): every start runs a broadcast search that stops at the paired console's
@@ -191,7 +191,7 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_visible_loss` | Boolean | `true` | Automatic bitrate reports loss remaining after FEC |
 | `ps_touchscreen_touchpad` | Boolean | `true` | Screen touches become DualSense touchpad touches, without a click |
 | `ps_dualsense_usb` | Boolean | `true` | Delos drives a USB DualSense, including voice-coil haptics, triggers and light bar |
-| `ps_sound_on_device` | Boolean | `true` | Keeps stream audio on the device instead of the USB DualSense |
+| `ps_sound_on_device` | Boolean | `true` | Keeps stream audio on the device instead of the USB DualSense; hidden without USB host (DELOS for Linux) |
 | `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (200,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |

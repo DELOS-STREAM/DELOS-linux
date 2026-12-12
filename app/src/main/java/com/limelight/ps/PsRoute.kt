@@ -80,12 +80,17 @@ interface PsInternetPlay {
     fun signOut(context: Context)
     /** [consoleId] is no longer paired; [remaining] are the consoles that still are. */
     fun consoleRemoved(context: Context, consoleId: String, remaining: List<PsConsole>)
-    /** Whether the network the device uses now is metered (mobile data, a hotspot that says so). */
-    fun metered(context: Context): Boolean
 }
 
 object PsRoutes {
     @Volatile var internet: PsInternetPlay? = null
+
+    /**
+     * Whether the network the device uses now is metered (mobile data, a hotspot that says so), read at every session for the metered
+     * bitrate (PsPrefs.METERED_BITRATE) on every route: Android registers ConnectivityManager's answer (PsInternetRoute.register),
+     * DELOS for Linux NetworkManager's. Null: never metered.
+     */
+    @Volatile var metered: ((Context) -> Boolean)? = null
 
     /** A route a session may take: the console found by the search, its stored address, or internet play. */
     enum class Kind { FOUND, STORED, INTERNET }

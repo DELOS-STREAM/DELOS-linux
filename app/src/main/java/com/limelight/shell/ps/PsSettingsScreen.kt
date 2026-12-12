@@ -208,7 +208,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     }
 }
 
-/** The rows of [tab]: its classic settings (device-hidden ones left out, choices narrowed to what the console streams), then its own. */
+/** The rows of [tab]: its classic settings (choices narrowed to what the console streams), then its own; device-hidden ones left out. */
 @Composable
 private fun psRows(
     tab: PsSettingsTab, catalog: SettingsCatalog, stream: StreamSettingsStore, controllerSettings: StreamSettingsStore,
@@ -258,7 +258,9 @@ private fun psRows(
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
                 meteredBitrateRow(res, spec, values, prefs)) else listOf(row)
         }
-    return (classic + psOnlyRows(tab, values, prefs, ps5)).sortedBy { tab.order(it.key) }
+    // A console row the device has no use for is hidden as the classic ones (PlayStation sound on device without USB host)
+    val own = psOnlyRows(tab, values, prefs, ps5).filter { it.key !in (caps?.hidden ?: emptySet()) }
+    return (classic + own).sortedBy { tab.order(it.key) }
 }
 
 /**
