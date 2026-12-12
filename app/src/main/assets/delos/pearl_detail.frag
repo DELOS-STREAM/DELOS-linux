@@ -2,15 +2,17 @@
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl, detail pass, at the stream's size, on the smoothed picture before the upscale: Sharpen only's
 // contrast-adaptive sharpen at the net's strength, then the clarity lift of the result's luma against the local mean
-// (mip level CLARITY_LEVEL of the smoothed picture, read bilinearly), soft-limited by CLARITY_KNEE and added to R, G and
+// (the luma of mip level 2 of the smoothed picture, read bilinearly), soft-limited by CLARITY_KNEE and added to R, G and
 // B alike; both faded in by the noise gate (smoothstep of the five-pixel luma range from GATE_LOW to GATE_HIGH, both
 // scaled by the net's gate map); then the net's residual. The Sharpness setting adds to the net's strength and clarity.
 // PearlFilter.detail and PearlNet.params are the CPU reference and explain the constants; keep them in step. Per colour
 // channel, in the stream's encoding.
 precision highp float;
 precision highp int;
-// The smoothed picture with its mip levels up to CLARITY_LEVEL (linear filtering between the texels of a level)
+// The smoothed picture
 uniform highp sampler2D source;
+// The luma of its mip level 2 (pearl_mean.frag, linear filtering)
+uniform highp sampler2D mean;
 // The net's heads 0-3 and 4 at half size, the picture's top row first (linear filtering)
 uniform highp sampler2D parameters;
 uniform highp sampler2D clarity;
@@ -27,7 +29,6 @@ const float GATE_HIGH = 0.023529411764705882;
 // SharpenOnly.MAX_PEAK and SharpenOnly.MIN_MAX: the sharpen is Sharpen only's filter
 const float MAX_PEAK = 0.2;
 const float MIN_MAX = 0.0001;
-const int CLARITY_LEVEL = 2;
 const float CLARITY_KNEE = 0.06;
 const float DETAIL_MAX = 1.4;
 const float GATE_SCALE = 4.0;
@@ -68,7 +69,7 @@ void main() {
     vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(MIN_MAX)), 0.0, 1.0));
     vec3 w = -amp * (MAX_PEAK * sqrt(strength));
     vec3 o = mix(e, clamp(((b + d + f + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0), g);
-    float diff = dot(o, LUMA) - dot(textureLod(source, (vec2(q) + 0.5) / vec2(size), float(CLARITY_LEVEL)).rgb, LUMA);
+    float diff = dot(o, LUMA) - texture(mean, (vec2(q) + 0.5) / vec2(size)).r;
     o += amount * diff / (1.0 + abs(diff) / CLARITY_KNEE) * g + rho;
     color = vec4(clamp(o, 0.0, 1.0), 1.0);
 }

@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
 import com.limelight.binding.video.AmbientSettings
 import com.limelight.ps.PsPrefs
+import com.limelight.ps.PsRoutes
+import com.limelight.utils.ToastKind
 import com.limelight.shell.LocalShell
 import com.limelight.shell.companion.CompanionHelp
 import com.limelight.shell.companion.PublishCompanionHelp
@@ -252,10 +254,24 @@ private fun psRows(
             val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
                 if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices), value,
                 enabled = caps != null && stream.enabled(spec, caps) && !(bitrate && auto), impact = impact(spec.key, values))
-            // Automatic bitrate sits right above the bitrate it replaces, the unlock below it
-            if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs)) else listOf(row)
+            // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
+            if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
+                meteredBitrateRow(res, spec, values, prefs)) else listOf(row)
         }
-    return (classic + psOnlyRows(tab, values, prefs)).sortedBy { tab.order(it.key) }
+    return (classic + psOnlyRows(tab, values, prefs, ps5)).sortedBy { tab.order(it.key) }
+}
+
+/**
+ * The most a stream asks for on a metered network (PsPrefs.METERED_BITRATE), as the PC streams' bitrate on metered networks; in the
+ * bitrate's units ([spec]).
+ */
+private fun meteredBitrateRow(res: com.limelight.shell.platform.ShellText, spec: SettingSpec, values: Map<String, *>, prefs: SharedPreferences): PsRow {
+    val text = res.getString(R.string.ps_settings_metered_bitrate_description)
+    val value = PsSettingsLogic.meteredBitrate(values[PsPrefs.METERED_BITRATE])
+    return PsRow(PsPrefs.METERED_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.title_seekbar_metered_bitrate), text, text,
+        RowValue.Slider(value, PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS, PsPrefs.METERED_BITRATE_STEP_KBPS, spec.unit, spec.divisor) {
+            prefs.edit().putInt(PsPrefs.METERED_BITRATE, it).apply()
+        })
 }
 
 private const val BITRATE_KEY = "seekbar_bitrate_kbps"
@@ -282,7 +298,7 @@ private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Bo
 
 /** The PlayStation-only rows of [tab], written straight to the [PsPrefs] keys; [values] makes them follow every change of the file. */
 @Composable
-private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: SharedPreferences): List<PsRow> {
+private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<PsRow> {
     val res = textResources()
     val askMicrophone = rememberPsMicrophone { prefs.edit().putBoolean(PsPrefs.MICROPHONE, true).apply() }
     fun toggle(key: String, icon: String, @StringRes label: Int, @StringRes description: Int, default: Boolean): PsRow {
@@ -307,8 +323,10 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
         return PsRow(key, Symbols.GYRO_AIM_SENSITIVITY, res.getString(label), text, text,
             RowValue.Slider(value, PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, " %") { prefs.edit().putInt(key, it).apply() })
     }
+    // Internet play only where the platform has it (Android) and for a PS5 (a PS4 keeps the LAN path)
+    val internet = if (tab == PsSettingsTab.NETWORK && ps5) internetPlayRows(values, prefs) else emptyList()
     return when (tab) {
-        PsSettingsTab.NETWORK -> listOf(
+        PsSettingsTab.NETWORK -> internet + listOf(
             toggle(PsPrefs.KEYFRAME_ON_LOSS, Symbols.REFRESH, R.string.ps_settings_keyframe_title, R.string.ps_settings_keyframe_description,
                 false),
             toggle(PsPrefs.VISIBLE_LOSS, Symbols.HIGH_QUALITY, R.string.ps_settings_visible_loss_title, R.string.ps_settings_visible_loss_description,
@@ -350,6 +368,43 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
         )
         else -> emptyList()
     }
+}
+
+/**
+ * Internet play's rows (PsRoutes.internet; none on a platform without it): the switch is the PSN sign-in itself (opt-in). Turning it
+ * on opens Sony's sign-in, which keeps its tokens; turning it off forgets them and every console's PSN id (signing out of PSN on this
+ * device). The handover of a home stream needs it on.
+ */
+@Composable
+private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences): List<PsRow> {
+    val play = PsRoutes.internet ?: return emptyList()
+    val res = textResources()
+    val shell = LocalShell.current
+    val context = LocalContext.current
+    val signedIn by remember(play) { play.signedIn(context) }.collectAsStateWithLifecycle()
+    val signIn = rememberPsSignIn(internet = true) { outcome ->
+        when (outcome) {
+            is PsSignInOutcome.Account -> {
+                PsConsoleStore.get(context).accountId = outcome.id
+                if (outcome.internetKept) shell.showToast(res.getString(R.string.ps_internet_play_on), Symbols.PUBLIC, kind = ToastKind.SUCCESS)
+                else shell.showToast(res.getString(R.string.ps_internet_play_not_kept), Symbols.ERROR, kind = ToastKind.ERROR)
+            }
+            is PsSignInOutcome.Failed -> shell.showToast(res.getString(R.string.ps_sign_in_failed, outcome.message), Symbols.ERROR, kind = ToastKind.ERROR)
+            null -> Unit
+        }
+    }
+    val playText = res.getString(R.string.ps_settings_internet_play_description)
+    val handoverText = res.getString(R.string.ps_settings_internet_handover_description)
+    return listOf(
+        PsRow("ps_internet_play", Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
+            RowValue.Toggle(signedIn) { on ->
+                if (on) signIn()
+                else { play.signOut(context); shell.showToast(res.getString(R.string.ps_internet_play_off), Symbols.LOGOUT) }
+            }),
+        PsRow(PsPrefs.INTERNET_HANDOVER, Symbols.WIFI_OFF, res.getString(R.string.ps_settings_internet_handover_title), handoverText, handoverText,
+            RowValue.Toggle(values[PsPrefs.INTERNET_HANDOVER] as? Boolean ?: false) { prefs.edit().putBoolean(PsPrefs.INTERNET_HANDOVER, it).apply() },
+            enabled = signedIn),
+    )
 }
 
 /**
@@ -425,6 +480,8 @@ internal object PsSettingsLogic {
         ((current as? Number)?.toInt() ?: PsPrefs.MIN_BITRATE_KBPS).coerceIn(PsPrefs.MIN_BITRATE_KBPS, maxBitrate(unlocked))
     fun relockedBitrate(current: Int, unlocked: Boolean) =
         if (!unlocked && current > PsPrefs.MAX_BITRATE_KBPS) PsPrefs.MAX_BITRATE_KBPS else current
+    fun meteredBitrate(current: Any?) = ((current as? Number)?.toInt() ?: PsPrefs.METERED_BITRATE_DEFAULT_KBPS)
+        .coerceIn(PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS)
     fun gyro(current: Any?, default: Int) = ((current as? Int) ?: default).coerceIn(PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX)
     fun <T> choiceIndex(options: List<T>, current: T) = options.indexOf(current).coerceAtLeast(0)
     fun nextChoice(index: Int, direction: Int, size: Int) = Math.floorMod(index + direction, size)

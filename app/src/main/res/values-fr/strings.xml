@@ -224,9 +224,9 @@
     <string name="summary_async_decode">MediaCodec fournit les tampons prêts par rappels au lieu d’une interrogation permanente. Pour H.264, HEVC et AV1 ; s’applique au prochain stream. Désactive si ton décodeur est moins stable.</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Agrandit la vidéo de plus faible résolution avec DELOS Pearl. Nécessite OpenGL ES 3.1 ; le HDR utilise la sortie P010 dix bits quand elle est prise en charge. Activable en direct dans le menu du stream. Choisissez une résolution de stream inférieure à celle de l’écran.</string>
+    <string name="summary_sgsr">DELOS Pearl est l’upscaler conçu par l’équipe DELOS. Un petit réseau neuronal entraîné par l’équipe l’adapte à chaque zone de l’image et au débit du stream : il nettoie la compression et garde les textures nettes. Il tourne sur le GPU et nécessite OpenGL ES 3.1 ; le HDR utilise la sortie P010 dix bits quand elle est prise en charge. Activable en direct dans le menu du stream. Choisissez une résolution de stream inférieure à celle de l’écran.</string>
     <string name="title_sgsr_quality">Mode</string>
-    <string name="summary_sgsr_quality">DELOS Pearl agrandit chaque image avec des contours nets et lisse les blocs de compression au lieu de les accentuer. Netteté seule n’affine qu’à la taille du stream. Le HDR et le changement en direct fonctionnent dans les deux modes.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl, l’upscaler conçu par l’équipe DELOS, agrandit chaque image ; son petit réseau entraîné s’adapte à chaque zone de l’image et au débit, nettoie la compression et garde les textures nettes. Netteté seule n’affine qu’à la taille du stream. Le HDR et le changement en direct fonctionnent dans les deux modes.</string>
     <string name="title_sgsr_sharpness">Netteté</string>
     <string name="summary_sgsr_sharpness">Netteté supplémentaire en plus de celle que DELOS Pearl applique déjà, de 0 à 100 ; 0 n’ajoute rien. Avec Netteté seule, elle s’ajoute aux 50 % du mode. Réglable en direct.</string>
     <string name="title_sgsr_supersampling_level">Qualité du supersampling</string>

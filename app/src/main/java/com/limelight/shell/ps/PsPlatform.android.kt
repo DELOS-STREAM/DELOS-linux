@@ -19,16 +19,17 @@ internal const val PLAYSTATION_SUPPORTED = true
 /** What the sign-in step tells before Sony's page opens: inside DELOS ([PsSignInActivity]). */
 internal val psSignInNote get() = com.limelight.R.string.ps_sign_in_note
 
+/** Sony's sign-in; with [internet] (internet play on) it also keeps the PSN tokens for internet play. */
 @Composable
-internal fun rememberPsSignIn(result: (PsSignInOutcome?) -> Unit): () -> Unit {
+internal fun rememberPsSignIn(internet: Boolean = false, result: (PsSignInOutcome?) -> Unit): () -> Unit {
     val launcher = rememberLauncherForActivityResult(PsSignInActivity.Contract) { outcome ->
         result(when (outcome) {
-            is PsSignInActivity.Outcome.Account -> PsSignInOutcome.Account(outcome.id)
+            is PsSignInActivity.Outcome.Account -> PsSignInOutcome.Account(outcome.id, outcome.internetKept)
             is PsSignInActivity.Outcome.Failed -> PsSignInOutcome.Failed(outcome.message)
             null -> null
         })
     }
-    return { launcher.launch(Unit) }
+    return { launcher.launch(internet) }
 }
 
 internal fun prefetchPsStream(context: Context, consoleId: String) {

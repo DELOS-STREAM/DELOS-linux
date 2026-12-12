@@ -249,12 +249,20 @@ internal class StreamStatsContent(
  * Where Compact's endless row stands (owner, 2026-12-10): it runs left at a steady speed, a swipe moves it by hand, and after the swipe
  * it waits before running on. In stage pixels, shared by every view that draws the capsule (the stream's and the stream menu's copy):
  * each frame advances it by the time since the last one, so two views drawing the same frame do not move it twice.
+ *
+ * It also keeps the capsule still while its values change: each reading keeps the widest width it has had ([slot]), so a value that
+ * gets shorter and longer again from one update to the next ("9.8 ms", "10.2 ms") no longer pushes everything after it back and forth,
+ * and when a reading does grow before the part of the row in view, the row moves on with it, so what is in view stays where it was.
  */
 internal class StatsTicker {
     private var offset = 0f
     private var lastNs = 0L
     private var holdUntilNs = 0L
     var dragging = false
+    /** The widest each reading has been, by key, in stage pixels. */
+    private val widest = HashMap<Int, Float>()
+    /** Where each running reading ended in its copy of the row at the last layout, by key, in stage pixels. */
+    private val ends = HashMap<Int, Float>()
 
     /** Moves the row by a swipe of [delta] stage pixels (right is positive). */
     fun drag(delta: Float) { offset -= delta }
@@ -272,6 +280,22 @@ internal class StatsTicker {
         if (length > 0f) offset = ((offset % length) + length) % length
         return offset
     }
+
+    /**
+     * The width (stage pixels) of the reading under [key] whose text is [width] wide: the widest it has been. Growing wider, it moves
+     * everything after it right by the difference; when it lies before the part of the row in view ([pinned]: before the row itself;
+     * or ending before the row's left edge), the row moves on by as much once it has run, so nothing in view moves.
+     */
+    fun slot(key: Int, width: Float, pinned: Boolean): Float {
+        val old = widest[key]
+        if (old != null && width <= old) return old
+        widest[key] = width
+        if (old != null && lastNs != 0L && (pinned || (ends[key] ?: Float.POSITIVE_INFINITY) <= offset)) offset += width - old
+        return width
+    }
+
+    /** The running reading under [key] ends [end] stage pixels into its copy of the row. */
+    fun placed(key: Int, end: Float) { ends[key] = end }
 }
 
 /**

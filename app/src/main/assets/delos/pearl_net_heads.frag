@@ -17,26 +17,34 @@ layout(location = 1) out vec4 clarity;
 layout(location = 2) out vec4 residual;
 
 // PEARL_NET_WEIGHTS
+// Entry o of a per-output array A of n outputs, each stride long, at k; zero past the last output (o is a constant, so
+// this folds away). LANES: outputs o .. o + 3 as one vector, so the GPU works on four channels at a time.
+#define AT(A, n, o, stride, k) ((o) < (n) ? A[min((o), (n) - 1) * (stride) + (k)] : 0.0)
+#define LANES(A, n, o, stride, k) vec4(AT(A, n, o, stride, k), AT(A, n, (o) + 1, stride, k), AT(A, n, (o) + 2, stride, k), AT(A, n, (o) + 3, stride, k))
 
 void main() {
     ivec2 last = textureSize(layer0, 0) - 1;
     ivec2 q = ivec2(gl_FragCoord.xy);
-    float d[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    for (int o = 0; o < CHANNELS; o++) d[o] = DW3_BIAS[o];
+    // The dilated depthwise 3x3, channels 0-3 and 4-7, then ReLU
+    vec4 d0 = LANES(DW3_BIAS, CHANNELS, 0, 1, 0), d1 = LANES(DW3_BIAS, CHANNELS, 4, 1, 0);
     for (int ky = 0; ky < 3; ky++)
         for (int kx = 0; kx < 3; kx++) {
             ivec2 p = clamp(q + 2 * ivec2(kx - 1, ky - 1), ivec2(0), last);
-            vec4 c0 = texelFetch(layer0, p, 0), c1 = texelFetch(layer1, p, 0);
-            float v[8] = float[8](c0.x, c0.y, c0.z, c0.w, c1.x, c1.y, c1.z, c1.w);
-            for (int o = 0; o < CHANNELS; o++) d[o] += DW3_WEIGHT[o * 9 + ky * 3 + kx] * v[o];
+            d0 += LANES(DW3_WEIGHT, CHANNELS, 0, 9, ky * 3 + kx) * texelFetch(layer0, p, 0);
+            d1 += LANES(DW3_WEIGHT, CHANNELS, 4, 9, ky * 3 + kx) * texelFetch(layer1, p, 0);
         }
-    float z[9] = float[9](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    for (int o = 0; o < HEADS; o++) {
-        float v = HEAD_BIAS[o];
-        for (int k = 0; k < CHANNELS; k++) v += HEAD_WEIGHT[o * CHANNELS + k] * max(d[k], 0.0);
-        z[o] = v;
+    d0 = max(d0, 0.0);
+    d1 = max(d1, 0.0);
+    // The heads: input channel k's column of weights times its value; heads 0-3, 4-7 and 8
+    vec4 z0 = LANES(HEAD_BIAS, HEADS, 0, 1, 0), z1 = LANES(HEAD_BIAS, HEADS, 4, 1, 0);
+    float z8 = AT(HEAD_BIAS, HEADS, 8, 1, 0);
+    for (int k = 0; k < CHANNELS; k++) {
+        float v = k < 4 ? d0[k] : d1[k - 4];
+        z0 += LANES(HEAD_WEIGHT, HEADS, 0, CHANNELS, k) * v;
+        z1 += LANES(HEAD_WEIGHT, HEADS, 4, CHANNELS, k) * v;
+        z8 += AT(HEAD_WEIGHT, HEADS, 8, CHANNELS, k) * v;
     }
-    parameters = vec4(z[0], z[1], z[2], z[3]);
-    clarity = vec4(z[4], 0.0, 0.0, 0.0);
-    residual = vec4(z[5], z[6], z[7], z[8]);
+    parameters = z0;
+    clarity = vec4(z1.x, 0.0, 0.0, 0.0);
+    residual = vec4(z1.yzw, z8);
 }

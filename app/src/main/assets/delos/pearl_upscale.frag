@@ -1,10 +1,14 @@
 #version 310 es
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
-// DELOS Pearl, pass 3 of 3, at the target's size: the edge-adaptive upscale of the detailed stream picture. Twelve
+// DELOS Pearl, upscale pass, at the target's size: the edge-adaptive upscale of the detailed stream picture. Twelve
 // source pixels around the 2x2 quad of the target position; the gradient of a cheap luma gives the edge's direction and
 // how much of an edge it is, the Lanczos-2-like kernel narrows across the edge and lengthens along it, and the result
 // is clamped to the quad's range so this pass never rings. PearlFilter.upscalePixel is the CPU reference and explains
 // the constants; keep the two in step. Per colour channel, in the stream's encoding.
+// The colours and the kernel's weights are half precision (mediump; 8 % less GPU time on the Adreno 740): the picture's
+// values fit exactly or within a 4096th; on the Odin the output stays 0.08-0.18 code values from PyTorch's on average,
+// as in full precision (1-2.5 % of the pixels move by one code value). The edge analysis stays full precision: its
+// gradients and floors would underflow in half precision.
 precision highp float;
 precision highp int;
 uniform highp sampler2D source;
@@ -34,7 +38,7 @@ void main() {
     vec2 base = floor(p);
     vec2 a = p - base;
     ivec2 b = ivec2(base);
-    vec3 c[12];
+    mediump vec3 c[12];
     float l[12];
     for (int i = 0; i < 12; i++) {
         c[i] = texelFetch(source, clamp(b + TAPS[i], ivec2(0), last), 0).rgb;
@@ -55,20 +59,24 @@ void main() {
     vec2 axes = vec2(1.0 + (stretch - 1.0) * edge, 1.0 - 0.5 * edge);
     float lobe = LOBE_FLAT + (LOBE_EDGE - LOBE_FLAT) * edge;
     float reach = 1.0 / lobe;
-    vec3 sum = vec3(0.0);
-    float total = 0.0;
+    // A tap's offset from the position in the kernel's frame (along the edge, across it), scaled by its axes: linear in
+    // the tap's whole-pixel offset, so each tap adds multiples of ex and ey to that of the base pixel
+    vec2 along = dir * axes.x, across = vec2(-dir.y, dir.x) * axes.y;
+    mediump vec2 ex = vec2(along.x, across.x), ey = vec2(along.y, across.y), origin = -(a.x * ex + a.y * ey);
+    mediump float lobeHalf = lobe, reachHalf = reach;
+    mediump vec3 sum = vec3(0.0);
+    mediump float total = 0.0;
     for (int i = 0; i < 12; i++) {
-        vec2 off = vec2(TAPS[i]) - a;
-        vec2 v = vec2(dot(off, dir), dot(off, vec2(-dir.y, dir.x))) * axes;
-        float r2 = min(dot(v, v), reach);
-        float window = WINDOW * r2 - 1.0;
+        mediump vec2 v = origin + float(TAPS[i].x) * ex + float(TAPS[i].y) * ey;
+        mediump float r2 = min(dot(v, v), reachHalf);
+        mediump float window = WINDOW * r2 - 1.0;
         window = 25.0 / 16.0 * window * window - 9.0 / 16.0;
-        float shape = lobe * r2 - 1.0;
-        float w = window * shape * shape;
+        mediump float shape = lobeHalf * r2 - 1.0;
+        mediump float w = window * shape * shape;
         sum += c[i] * w;
         total += w;
     }
-    vec3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
-    vec3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
+    mediump vec3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
+    mediump vec3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
     color = vec4(clamp(sum / total, lo, hi), 1.0);
 }

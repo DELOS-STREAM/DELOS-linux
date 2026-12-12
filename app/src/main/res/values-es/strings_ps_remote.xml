@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">juego por internet: inicio de sesión en PSN</string>
+    <string name="ps_remote_step_find">juego por internet: buscando la consola en PSN</string>
+    <string name="ps_remote_step_session">juego por internet: sesión de PSN</string>
+    <string name="ps_remote_step_wake">juego por internet: despertando la consola a través de PSN</string>
+    <string name="ps_remote_step_ctrl_hole">juego por internet: conectando con la consola (control)</string>
+    <string name="ps_remote_step_register">juego por internet: registro en la consola</string>
+    <string name="ps_remote_step_ctrl">juego por internet: abriendo la sesión</string>
+    <string name="ps_remote_step_data_hole">juego por internet: conectando con la consola (stream)</string>
+    <string name="ps_remote_step_switch">juego por internet: iniciando el stream</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">No se encontró %1$s en esta red. Para jugar fuera de casa, activa Jugar por internet en los ajustes de PlayStation (Red).</string>
+    <string name="ps_remote_handover">Wi-Fi perdido: cambiando al juego por internet</string>
+    <string name="ps_remote_handover_metered">Wi-Fi perdido: cambiando al juego por internet con datos móviles</string>
+    <string name="ps_metered_notice">Red de datos limitados: el stream usa como máximo %1$d Mbps, unos %2$s GB por hora.</string>
+    <string name="ps_remote_reason_sign_in">PSN ya no acepta el inicio de sesión. Vuelve a activar Jugar por internet en los ajustes de PlayStation.</string>
+    <string name="ps_remote_reason_psn">PSN no respondió a tiempo. Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="ps_remote_reason_no_console">No se encontró ninguna consola con Remote Play activado en tu cuenta de PSN.</string>
+    <string name="ps_remote_reason_console">La consola no respondió. Debe estar encendida o en modo de reposo, conectada a internet y con Remote Play activado.</string>
+    <string name="ps_remote_reason_nat">Esta red y la red de la consola no pueden conectarse directamente. Prueba otra red, como los datos móviles.</string>
+    <string name="ps_remote_reason_udp">Esta red bloquea la conexión que necesita el juego por internet. Prueba otra red, como los datos móviles.</string>
+    <string name="ps_remote_reason_ipv4">Esta red no tiene conexión IPv4, que el juego por internet necesita. Prueba otra red.</string>
+    <string name="ps_remote_reason_registration">La consola rechazó la conexión. Vuelve a vincularla en casa.</string>
+    <string name="ps_remote_reason_other">La conexión se cortó. Los detalles están en el registro de diagnóstico.</string>
+    <string name="ps_internet_play_on">El juego por internet está activado</string>
+    <string name="ps_internet_play_off">El juego por internet está desactivado: este dispositivo cerró la sesión de PSN</string>
+    <string name="ps_internet_play_not_kept">PSN no dio un inicio de sesión que se pueda guardar. El juego por internet sigue desactivado.</string>
+    <string name="ps_settings_section_internet">Juego por internet</string>
+    <string name="ps_settings_internet_play_title">Jugar por internet</string>
+    <string name="ps_settings_internet_play_description">Juega con tu PS5 fuera de casa a través de PSN. Al activarlo se abre el inicio de sesión de Sony, y la sesión se guarda cifrada en este dispositivo. Al desactivarlo, este dispositivo cierra la sesión de PSN; en los ajustes de tu cuenta de PSN puedes cerrar la sesión en todos los dispositivos. Ambas redes deben permitir una conexión directa. No es una función oficial de Sony.</string>
+    <string name="ps_settings_internet_handover_title">Seguir jugando si se pierde el Wi-Fi</string>
+    <string name="ps_settings_internet_handover_description">Si un stream iniciado en casa pierde el Wi-Fi, continúa por internet a través de PSN, por ejemplo con datos móviles. Desactivado: el stream espera a la red de casa. Requiere Jugar por internet.</string>
+    <string name="ps_settings_metered_bitrate_description">Lo máximo que usa un stream de PlayStation en una red que Android marca como de datos limitados, como los datos móviles o algunos puntos de acceso, en casa o por internet. Los valores bajos usan menos datos. 5 Mbps son unos 2,3 GB por hora.</string>
+</resources>

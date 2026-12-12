@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -316,6 +318,7 @@ private const val STATS_ROW_FADE = 64f
 private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String>, names: List<String>, shown: Set<StatsMetric>,
                          colors: DelosColors, locale: Locale, ticker: StatsTicker, readings: () -> Float) {
     val density = LocalDensity.current
+    val stagePx = with(density) { 1.px.toPx() }
     val reduceMotion = LocalReducedMotion.current
     val label = TextStyle(color = colors.text2, fontFamily = JetBrainsMono, fontSize = 16.fpx, lineHeight = 1.15.em)
     val reading = label.copy(fontSize = 22.fpx, fontWeight = FontWeight(650))
@@ -329,11 +332,17 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
             else values[metric.ordinal]
         val unavailable = text == "—" // l10n-ignore: unavailable data marker
         val style = if (pin) pinned else reading
-        Row(horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.let { row -> if (pin) row else row.onPlaced { ticker.placed(metric.ordinal, (it.positionInParent().x + it.size.width) / stagePx) } },
+            horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
             BasicText(if (tide) "FPS" else names[metric.ordinal], // l10n-ignore: FPS is the same in every language
                 style = label.copy(color = if (pin) colors.accent else colors.text2), maxLines = 1, softWrap = false)
-            // Every reading takes its own width: 8 px after its label, 32 px before the next one (owner, 2026-12-10)
-            BasicText(text, style = style.copy(textAlign = TextAlign.Right, fontWeight = if (unavailable) FontWeight.Normal else style.fontWeight,
+            // Every reading takes its own width: 8 px after its label, 32 px before the next one (owner, 2026-12-10). It keeps the
+            // widest it has been, right-aligned in it, so a value that changes length each update never jerks the row (StatsTicker.slot)
+            BasicText(text, Modifier.layout { measurable, constraints ->
+                    val value = measurable.measure(constraints.copy(minWidth = 0))
+                    val width = maxOf(value.width, (ticker.slot(metric.ordinal, value.width / stagePx, pin) * stagePx).roundToInt())
+                    layout(width, value.height) { value.place(width - value.width, 0) }
+                }, style = style.copy(fontWeight = if (unavailable) FontWeight.Normal else style.fontWeight,
                 color = if (unavailable) colors.text2 else statsColor(metric, s, colors)), maxLines = 1, softWrap = false)
         }
     }
@@ -345,7 +354,6 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
     val signStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 15.fpx, fontWeight = FontWeight(650), letterSpacing = .07.em)
     val groups = remember(shown) { statsRow { it in shown } }
     val tags = groups.map { (section, _) -> pageTag(section).uppercase(locale) }
-    val stagePx = with(density) { 1.px.toPx() }
     var unitWidth by remember { mutableIntStateOf(0) }
     var windowWidth by remember { mutableIntStateOf(0) }
     val runs = unitWidth > windowWidth && windowWidth > 0
@@ -385,8 +393,8 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
                 .let { box -> if (!runs) box else box.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
                     drawContent()
                     val edge = (fade / size.width).coerceAtMost(.5f)
-                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black,
-                        1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.horizontalGradient(*blockSafeStops(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black,
+                        1f to Color.Transparent)), blendMode = BlendMode.DstIn)
                 } },
             contentAlignment = Alignment.CenterStart) {
             Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer {

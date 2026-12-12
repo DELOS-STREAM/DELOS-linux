@@ -7,11 +7,20 @@ Writes, relative to the repository:
   app/src/main/assets/delos/pearl_net.json      the weights the app loads (PearlNet.java builds the shaders' constants
                                                 from it when Pearl starts; nothing else changes when it is swapped)
   app/src/test/resources/pearl_golden.json      small synthetic pictures run through this file's PyTorch Pearl
-                                                (pearlnet.py, the ground truth): PearlNetGoldenTest compares the CPU
-                                                reference with it, tools/pearl/check_glsl.py the shaders
+                                                (pearlnet.py, the ground truth) at a given bit rate and scale:
+                                                PearlNetTest compares the CPU reference with it, tools/pearl/check_glsl.py
+                                                the shaders
 
-The checkpoint is what build/pearl-net/train.py saves: {"args": {"name", "C", "depth", "residual", ...}, "state": ...}.
-The app runs the depth-3 net with up to 8 channels, with or without the residual heads (docs/PEARL.md).
+The checkpoint is what the training saves: {"args": {"name", "C", "depth", "residual", "cfg", ...}, "state": ...}.
+A net trained with the bit-rate and scale inputs (cfg "q" and "scale", build/pearl-retrain/train2.py) is exported as it
+is. A net of the older layout without them (g6r, build/pearl-net/train.py) gets zero weights for the two inputs, so it
+runs as it was trained. The app runs the depth-3 net with up to 8 channels, with or without the residual heads, the
+clarity bound 0.8 and no other input (docs/PEARL.md).
+
+Format 2 (format 1 was the layout without q and scale): "features" is 12 and l1's weight rows have 12 columns, the 10
+picture features and then q and scale ("inputs" names them). The app folds the last two into layer 1's bias once per
+frame. The residual heads' black-level fold (fold_residual_offset) covers the whole bit-rate and scale range. The tool
+stops without writing anything if black does not stay black.
 """
 import json, pathlib, sys
 
@@ -25,20 +34,27 @@ import pearlnet as pn  # noqa: E402
 
 WEIGHTS = REPO / "app/src/main/assets/delos/pearl_net.json"
 GOLDEN = REPO / "app/src/test/resources/pearl_golden.json"
-DEFAULT = REPO / "build/pearl-net/runs/g6r/best.pt"
-FORMAT = 1
+DEFAULT = REPO / "build/pearl-retrain/runs/gq1/best.pt"
+FORMAT = 2
+INPUTS = ["block luma 0 - mean (x16)", "block luma 1 - mean (x16)", "block luma 2 - mean (x16)",
+          "block luma 3 - mean (x16)", "block mean", "range5 max (x16)", "|luma - mip2| mean (x16)", "grid column",
+          "grid row", "hdr", "q", "scale"]
 # The Sharpness setting on top of the net's maps, as PearlNet.java applies them (docs/PEARL.md, "Sharpness")
 SHARPNESS_DETAIL, SHARPNESS_CLARITY, DETAIL_CAP = 0.3, 0.15, 1.4
 # How far below zero the residual heads stay on black after the offset is folded out (raw head units; 6/255 x 0.01 =
 # 0.06 code values of residual)
 BLACK_MARGIN = 0.01
+# The bits per pixel and scales the black-level fold and the flat check cover: wider than the app feeds the net (it caps
+# bpp at 0.01..0.3, PearlNet.Q_MAX_BPP) on purpose
+QS = [0.01, 0.03, 0.1, 0.3, 1.0, 3.0]
+SCALES = [1.0, 1.333, 1.4333, 1.5, 2.0, 3.0]
 
 
 def floats(t, digits=9):
     return [float(f"{v:.{digits}g}") for v in t.detach().double().flatten().tolist()]
 
 
-def layer(conv, depthwise=False):
+def layer(conv):
     w = conv.weight.detach()
     rows = w.reshape(w.shape[0], -1)  # [out][in] for 1x1, [channel][ky * 3 + kx] for the depthwise 3x3
     return {"weight": [floats(r) for r in rows], "bias": floats(conv.bias)}
@@ -59,70 +75,81 @@ def picture(seed, w=24, h=16):
     return np.clip(np.round(img), 0, 255).astype(np.uint8)
 
 
-def case(net, name, img, hdr, sharpness, out_scale, full):
+@torch.no_grad()
+def heads(net, x, hdr, bpp, scale):
+    """The raw heads on picture x (B,3,h,w) at bpp bits per pixel, upscaled by scale (output / stream height)."""
+    return net(pn.features(pn.deblock(x), torch.tensor([hdr]), torch.tensor([bpp]), torch.tensor([scale])))
+
+
+def case(net, name, img, hdr, sharpness, out_scale, bpp):
     h, w = img.shape[:2]
     x0 = torch.tensor(img, dtype=torch.float32).permute(2, 0, 1)[None] / 255
+    ow, oh = round(w * out_scale), round(h * out_scale)
     with torch.no_grad():
-        xdb = pn.deblock(x0)
-        z = net(pn.features(xdb, torch.tensor([hdr])))
+        z = heads(net, x0, hdr, bpp, oh / h)
         P = pn.params_from(z, (h, w))
         P["s"] = (P["s"] + SHARPNESS_DETAIL * sharpness).clamp(max=DETAIL_CAP)
         P["c"] = P["c"] + SHARPNESS_CLARITY * sharpness
-        xd = pn.pearl_stream(x0, P, xdb)
-        ow, oh = round(w * out_scale), round(h * out_scale)
+        xd = pn.pearl_stream(x0, P, pn.deblock(x0))
         out = pn.easu(xd, oh, ow)
-    c = {"name": name, "width": w, "height": h, "hdr": hdr, "sharpness": sharpness,
-         "input": img.reshape(-1).tolist(),
-         "heads": [floats(z[0, k], 7) for k in range(z.shape[1])],
-         "detailed": floats(xd[0].permute(1, 2, 0), 7)}
-    if full:
-        c.update(outWidth=ow, outHeight=oh, output=floats(out[0].permute(1, 2, 0), 7))
-    return c
-
-
-@torch.no_grad()
-def flat_heads(net, level, hdr, size=64):
-    """The residual heads (raw) on a flat picture of one level: the offset they add where there is nothing to correct."""
-    x = torch.full((1, 3, size, size), float(level))
-    return net(pn.features(pn.deblock(x), torch.tensor([hdr])))[0, 5:]
+    return {"name": name, "width": w, "height": h, "hdr": hdr, "sharpness": sharpness, "bpp": bpp, "scale": oh / h,
+            "input": img.reshape(-1).tolist(), "heads": [floats(z[0, k], 7) for k in range(z.shape[1])],
+            "detailed": floats(xd[0].permute(1, 2, 0), 7), "outWidth": ow, "outHeight": oh,
+            "output": floats(out[0].permute(1, 2, 0), 7)}
 
 
 @torch.no_grad()
 def fold_residual_offset(net):
     """Removes the residual heads' constant offset: on flat pictures the trained residual is not zero but a near-uniform
     lift (g6r: +1.8 code values on SDR black, +1.5 on PQ black), which would raise the black level. It cannot be folded
-    out exactly (it varies with the level and the HDR flag through the ReLU layers), so each residual head's bias drops
-    by the largest value it takes on black, SDR or PQ, plus BLACK_MARGIN: black then gets a residual below 0 (by more
-    than the float and half-float rounding of the CPU reference and the shaders), which the detail pass's clamp keeps at
-    exact black, and the rest of the flat range is left within a few tenths of a code value. Returns the amounts taken
-    off."""
+    out exactly (it varies with the level, the HDR flag, the bit rate and the scale through the ReLU layers), so each
+    residual head's bias drops by the largest value it takes on black, SDR or PQ, over QS and SCALES, plus BLACK_MARGIN:
+    black then gets a residual below 0 (by more than the float and half-float rounding of the CPU reference and the
+    shaders), which the detail pass's clamp keeps at exact black, and the rest of the flat range is left within a few
+    tenths of a code value. Returns the amounts taken off."""
     if not net.residual: return []
-    drop = torch.stack([flat_heads(net, 0.0, hdr).amax((1, 2)) for hdr in (False, True)]).amax(0) + BLACK_MARGIN
+    x = torch.zeros(1, 3, 64, 64)
+    drop = torch.stack([heads(net, x, hdr, b, s)[0, 5:].amax((1, 2))
+                        for hdr in (False, True) for b in QS for s in SCALES]).amax(0) + BLACK_MARGIN
     net.head.bias[5:] -= drop
     return drop.tolist()
 
 
 @torch.no_grad()
 def flat_report(net):
-    """The whole Pearl on flat pictures: the output's offset from the input, in code values (min, max)."""
+    """The whole Pearl on flat pictures, 1.5x: the output's offset from the input in code values (min, max over QS)."""
     rows = []
     for hdr in (False, True):
         for level in (0.0, 0.05, 0.2, 0.5, 0.8, 1.0):
             x = torch.full((1, 3, 32, 48), level)
-            o = pn.run(net, x, torch.tensor([hdr]), 48, 72)[0]
-            d = (o - level) * 255
+            d = torch.stack([pn.run(net, x, torch.tensor([hdr]), 48, 72, torch.tensor([b]))[0] - level for b in QS]) * 255
             rows.append((("PQ" if hdr else "SDR"), level, float(d.min()), float(d.max())))
     return rows
 
 
-def main():
-    path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+def load(path):
+    """The checkpoint as a pearlnet.PNet with the q and scale inputs, and its name."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
     a = ck["args"]
+    cfg = a.get("cfg", {})
     if a["depth"] != 3 or a["C"] > 8:
         sys.exit(f"the app runs the depth-3 net with up to 8 channels; this one has depth {a['depth']}, C {a['C']}")
-    net = pn.PNet(a["C"], a["residual"], a["depth"]).eval()
-    net.load_state_dict(ck["state"])
+    extra = [k for k, v in cfg.items() if v and k not in ("C", "residual", "q", "scale", "cmax")]
+    if extra or cfg.get("cmax", .8) != .8:
+        sys.exit(f"the app has no {extra or 'clarity bound other than 0.8'}")
+    state = dict(ck["state"])
+    w = state["l1.weight"]
+    if w.shape[1] == pn.NFEAT:  # the layout without q and scale: they get no weight
+        state["l1.weight"] = torch.cat([w, w.new_zeros(w.shape[0], pn.INPUTS - pn.NFEAT, 1, 1)], 1)
+    elif w.shape[1] != pn.INPUTS:
+        sys.exit(f"layer 1 has {w.shape[1]} inputs; the app has {pn.NFEAT} or {pn.INPUTS} (q and scale)")
+    net = pn.PNet(a["C"], a["residual"], 3).eval()
+    net.load_state_dict(state)
+    return net, a["name"]
+
+
+def main():
+    net, name = load(pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT)
     for kind, level, lo, hi in flat_report(net):
         print(f"trained, flat {kind} {level:.2f}: {lo:+.3f} .. {hi:+.3f} code values")
     drop = fold_residual_offset(net)
@@ -131,18 +158,22 @@ def main():
         print(f"exported, flat {kind} {level:.2f}: {lo:+.3f} .. {hi:+.3f} code values")
         if level == 0.0 and hi > 0.0:
             sys.exit(f"{kind} black does not stay black after the fold")
-    weights = {"format": FORMAT, "name": a["name"], "channels": a["C"], "features": pn.NFEAT, "residual": a["residual"],
+    weights = {"format": FORMAT, "name": name, "channels": net.C, "features": pn.INPUTS, "inputs": INPUTS,
+               "residual": net.residual, "knee": False, "clarityMax": 0.8,
+               "qNorm": "qn = clamp((log2(bpp) + 3) / 3, -1.5, 1.5); bpp = bits of the last 30 frames / (30 * stream width * height)",
+               "scaleNorm": "sn = clamp((output height / stream height - 1.5) * 2, -1, 3)",
                "residualOffsetRemoved": [float(f"{d:.9g}") for d in drop],
                "l1": layer(net.l1), "dw2": layer(net.dw2), "pw2": layer(net.pw2), "dw3": layer(net.dw3),
                "head": layer(net.head)}
     WEIGHTS.write_text(json.dumps(weights, separators=(",", ":")) + "\n")
-    golden = {"net": a["name"],
-              "cases": [case(net, "sdr", picture(116), False, 0.0, 1.5, True),
-                        case(net, "hdr sharpness 100", picture(117), True, 1.0, 1.5, False)]}
+    golden = {"net": name,
+              "cases": [case(net, "sdr 20 Mbps-like", picture(116), False, 0.0, 1.5, 0.16),
+                        case(net, "sdr near clean", picture(118), False, 0.0, 1.4333, 1.2),
+                        case(net, "hdr sharpness 100", picture(117), True, 1.0, 2.0, 0.08)]}
     GOLDEN.parent.mkdir(parents=True, exist_ok=True)
     GOLDEN.write_text(json.dumps(golden, separators=(",", ":")) + "\n")
     n = sum(p.numel() for p in net.parameters())
-    print(f"{a['name']}: {n} weights -> {WEIGHTS.relative_to(REPO)} ({WEIGHTS.stat().st_size} B), "
+    print(f"{name}: {n} weights -> {WEIGHTS.relative_to(REPO)} ({WEIGHTS.stat().st_size} B), "
           f"golden -> {GOLDEN.relative_to(REPO)} ({GOLDEN.stat().st_size} B)")
 
 

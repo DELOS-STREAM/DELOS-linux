@@ -29,9 +29,9 @@
     <string name="help_checkbox_enforce_display_mode">Pede ao Android com mais insistência que use o modo de tela selecionado. Tente quando a tela não mudar a taxa de atualização como esperado. Alguns firmwares lidam mal com isso; desative se a tela ficar instável.</string>
     <string name="help_checkbox_enable_hdr">Solicita vídeo HDR para realces mais brilhantes e uma gama maior de cores. O app em execução, a GPU do PC, o decodificador e a tela precisam suportar HDR. Requer um caminho compatível HEVC 10 bits, AV1 ou PyroWave; ativar não transforma conteúdo SDR em HDR.</string>
     <string name="help_checkbox_enable_fullexdisplay">Envia o stream para um monitor ou TV conectado usando a resolução e a taxa de atualização dessa tela. Este dispositivo continua sendo a tela de controle do menu. Use ao jogar em uma tela externa em vez da tela integrada.</string>
-    <string name="help_checkbox_sgsr">Usa o DELOS Pearl para ampliar um stream de resolução menor neste dispositivo. Pode melhorar a imagem ampliada, mas usa GPU. As mudanças feitas no menu do stream são salvas para esse app.</string>
+    <string name="help_checkbox_sgsr">Usa o DELOS Pearl, upscaler próprio da equipe DELOS, para ampliar um stream de resolução menor neste dispositivo. Uma pequena rede neural treinada pela equipe o adapta a cada parte da imagem e ao bitrate do stream: limpa a compressão e mantém as texturas nítidas. Usa GPU. As mudanças feitas no menu do stream são salvas para esse app.</string>
     <string name="help_list_pyrowave_chroma">Define quanto detalhe de cor o PyroWave envia. O 4:4:4 em resolução total pode deixar textos coloridos mais nítidos; o 4:2:0 exige menos largura de banda e trabalho da GPU. O HDR usa 4:2:0.</string>
-    <string name="help_list_sgsr_quality">O Pearl amplia com bordas nítidas e esconde os blocos da compressão; Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU.</string>
+    <string name="help_list_sgsr_quality">O Pearl é o upscaler próprio da equipe DELOS: uma pequena rede treinada o adapta a cada parte da imagem e ao bitrate, então limpa a compressão e mantém as texturas nítidas. Apenas nitidez mantém o tamanho do stream e só aplica nitidez, com menos GPU.</string>
     <string name="help_seekbar_sgsr_sharpness">Adiciona nitidez extra à própria do DELOS Pearl, que está sempre ativa. 0 não adiciona nada; demais pode deixar as bordas duras ou com ruído. Em Apenas nitidez, soma-se aos 50 %% do próprio modo.</string>
     <string name="help_list_sgsr_supersampling_level">Para um stream que já cabe na tela, renderiza a imagem em um tamanho interno maior neste dispositivo e depois a reduz. Isso pode refinar as bordas, mas usa mais tempo de GPU e memória; não pede ao PC um stream de resolução maior. Alterações feitas no menu do stream são salvas por app.</string>
     <string name="help_list_audio_config">Define o número de canais de áudio solicitados ao PC. Estéreo é adequado para a maioria dos portáteis e fones de ouvido. Escolha surround só quando todo o caminho de reprodução suportar esses canais; caso contrário, alguns sons podem faltar.</string>
@@ -137,7 +137,7 @@
     <string name="help_list_pyrowave_chroma_420">Envia a cor do PyroWave com metade da resolução em cada direção. Escolha para reduzir a largura de banda e a carga da GPU em relação ao 4:4:4, ou para HDR.</string>
     <string name="help_list_pyrowave_chroma_444">Envia a cor do PyroWave em resolução total, para textos coloridos e detalhes finos mais nítidos. Usa mais largura de banda e tempo de GPU. Volta para 4:2:0 se o PC não puder fornecê-la ou se o HDR estiver ativado.</string>
     <string name="help_list_sgsr_quality_sharpen">Sem ampliar; dá nitidez. Pouca GPU.</string>
-    <string name="help_list_sgsr_quality_pearl">Upscale nítido que esconde os blocos da compressão; mais uso de GPU.</string>
+    <string name="help_list_sgsr_quality_pearl">Upscaler próprio da equipe DELOS: limpa a compressão, mantém as texturas nítidas; mais uso de GPU.</string>
     <string name="help_list_sgsr_supersampling_level_1">Renderiza um stream do tamanho da tela com 1,33× a largura e a altura e depois o reduz: 1080p vira 2560 × 1440. Escolha para detalhes mais finos com menos custo de GPU que 2×. As alterações no menu do stream são mantidas por app.</string>
     <string name="help_list_sgsr_supersampling_level_2">Renderiza um stream do tamanho da tela com o dobro da largura e da altura e depois o reduz: 1080p vira 3840 × 2160. Escolha para detalhes mais finos quando houver mais tempo de GPU e memória disponíveis. As alterações no menu do stream são mantidas por app.</string>
     <string name="help_list_video_scale_mode_fit">Ajusta o stream inteiro nesta tela sem distorção. Escolha para manter todas as bordas; proporções diferentes deixam barras pretas.</string>
@@ -191,7 +191,7 @@
     <string name="stream_help_screen_brightness">Muda o brilho desta tela agora; o ajuste do sistema volta depois. Não afeta o PC nem monitores.</string>
     <string name="stream_help_bitrate">Pede outro bitrate sem reconectar. Requer Vibepollo; o PC pode limitar. Vale só neste stream.</string>
     <string name="stream_help_apply_bitrate">Envia o bitrate ao Vibepollo. O PC pode aceitar menos. Não altera os padrões salvos.</string>
-    <string name="stream_help_delos_pearl">Amplia streams menores ou suaviza nativos com supersampling. Usa GPU; aplica e salva na hora.</string>
+    <string name="stream_help_delos_pearl">Upscaler próprio da equipe DELOS: amplia streams menores ou faz supersampling dos nativos. Aplica e salva na hora.</string>
     <string name="stream_help_upscaling">Liga/desliga upscaler ou Apenas nitidez e salva. A imagem pode piscar.</string>
     <string name="stream_help_supersampling">Renderiza o stream nativo maior e o reduz. Usa GPU; fica salvo.</string>
     <string name="stream_help_supersampling_on">Renderiza maior internamente. Usa GPU.</string>

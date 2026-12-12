@@ -42,6 +42,34 @@ fun cssRadialCircle(center: Offset, size: Size, vararg stops: Pair<Float, Color>
     return Brush.radialGradient(*stops, center = center, radius = r.coerceAtLeast(1f))
 }
 
+/**
+ * [stops] (in order) for a Brush gradient, so it never has three or four intervals: Skia's GPU program for exactly those (the
+ * intervals between the stops plus the flat ones Skia adds before a first stop above 0 and after a last stop below 1) comes out
+ * wrong in 8×8-pixel blocks on some Vulkan drivers (RADV, Mesa 26.2, Steam Deck: DELOS-STREAM/DELOS-linux#12); two, and five or
+ * more, are drawn right. The stops added lie on the gradient (in a flat interval where there is one, otherwise in the middle of
+ * the widest), so it looks the same everywhere.
+ */
+fun blockSafeStops(vararg stops: Pair<Float, Color>): Array<out Pair<Float, Color>> {
+    val start = if (stops.first().first > 0f) 1 else 0
+    val intervals = stops.size - 1 + start + if (stops.last().first < 1f) 1 else 0
+    if (intervals !in 3..4) return stops
+    val list = ArrayList<Pair<Float, Color>>(stops.size + 4)
+    if (start == 1) list.add(0f to stops.first().second)
+    list.addAll(stops)
+    if (stops.last().first < 1f) list.add(1f to stops.last().second)
+    while (list.size - 1 < 5) {
+        val width = { i: Int -> list[i + 1].first - list[i].first }
+        val split = (0 until list.size - 1).filter { list[it].second == list[it + 1].second && width(it) > 0f }.maxByOrNull(width)
+            ?: (0 until list.size - 1).maxBy(width)
+        val (p0, c0) = list[split]
+        val (p1, c1) = list[split + 1]
+        // Skia interpolates the colours unpremultiplied, channel by channel: the middle of the line between them
+        list.add(split + 1, (p0 + p1) / 2f to Color((c0.red + c1.red) / 2f, (c0.green + c1.green) / 2f, (c0.blue + c1.blue) / 2f,
+            (c0.alpha + c1.alpha) / 2f))
+    }
+    return list.toTypedArray()
+}
+
 /** The first color (hue) of a game's placeholder art, from its name; the second is 35° further. */
 fun placeholderHue(name: String): Float = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
 

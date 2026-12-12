@@ -2,7 +2,7 @@
 <resources>
     <string name="stream_menu_tile_frame_gen">Gen. snímků</string>
     <string name="stream_menu_row_multiplier">Násobič</string>
-    <string name="stream_help_frame_generation">DELOS Tide, generování snímků (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned a uloží se.</string>
+    <string name="stream_help_frame_generation">DELOS Tide, vlastní interpolace snímků týmu DELOS (beta). Nejlépe s hrou na 60 fps; na 30 fps má artefakty. Platí hned a uloží se.</string>
     <string name="stream_help_frame_generation_on">Zapne nebo vypne DELOS Tide natrvalo.</string>
     <string name="stream_help_multiplier">Kolik snímků se ukáže na jeden snímek hry: 2× udělá z 30 fps 60, 4× 120.</string>
     <string name="stream_help_create">Stiskne na konzoli tlačítko Vytvořit: snímky obrazovky a klipy.</string>

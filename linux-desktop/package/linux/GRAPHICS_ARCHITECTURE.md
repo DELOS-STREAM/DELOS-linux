@@ -191,7 +191,11 @@ full screen over the DELOS window, drawn by the HDR presenter
   thread uses the device: the interface's thread only says that a new picture
   waits, and the presenter calls the renderer between its frames, so the two
   threads never wait on each other's locks (they did, and froze). Nothing is
-  drawn on the CPU, read back or uploaded.
+  drawn on the CPU, read back or uploaded. Skia's Vulkan gradients of exactly
+  three or four intervals come out wrong in 8×8-pixel blocks on the Steam
+  Deck's RADV (Mesa 26.2; DELOS-linux#12: the exit portal's specks), so the
+  shared gradients the HDR window draws go through `blockSafeStops` (Android
+  `ui/Art.kt`): five intervals, the same look.
   The window blends the newest picture over the video as plvk.cpp draws its
   overlays, in the colour the desktop shows SDR windows in: gamma 2.2 (KWin
   blends and shows sRGB content as gamma 2.2; the piecewise sRGB curve made the

@@ -2,16 +2,16 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">프레임 생성</string>
-    <string name="summary_frame_generation">베타 기능입니다. DELOS Tide는 스트리밍 영상을 위한 DELOS 의 프레임 생성입니다. GPU가 스트림 프레임 사이의 움직임을 추정하고 그 사이에 예측한 프레임을 보여 주어 움직임이 더 부드럽게 보입니다. 60 fps 게임에서 가장 좋습니다(60 → 120). 30 fps 게임은 아티팩트가 보입니다. 움직임 추정 또는 프레임 외삽을 지원하는 Adreno GPU 드라이버가 필요합니다.</string>
+    <string name="summary_frame_generation">베타 기능입니다. DELOS Tide는 DELOS 팀이 직접 만든 스트리밍 영상용 프레임 보간입니다. GPU가 스트림의 최신 두 프레임 사이의 움직임을 추정하고 그 사이에 계산한 프레임을 보여 주어 움직임이 더 부드럽게 보입니다. 게임의 각 프레임은 조금 늦게 표시됩니다. 60 fps 게임에서 가장 좋습니다(60 → 120). 30 fps 게임은 아티팩트가 보입니다. 움직임 추정 또는 프레임 외삽을 지원하는 Adreno GPU 드라이버가 필요합니다.</string>
     <string name="frame_generation_off">끄기</string>
     <string name="frame_generation_2x">2×</string>
     <string name="frame_generation_3x">3×</string>
     <string name="frame_generation_4x">4×</string>
-    <string name="help_list_frame_generation">DELOS Tide는 DELOS 에 내장된 스트리밍 영상용 프레임 생성입니다. GPU가 스트림의 두 프레임 사이의 움직임을 추정해 중간 프레임을 예측하므로 지연 없이 움직임이 더 부드럽게 보입니다. 60 fps 게임에서 가장 좋고, 30 fps에서는 빠른 움직임에 아티팩트가 보입니다. 움직임 추정을 지원하는 Adreno GPU가 필요합니다.</string>
+    <string name="help_list_frame_generation">DELOS Tide는 DELOS 팀이 직접 만든 스트리밍 영상용 프레임 보간입니다. GPU가 스트림의 최신 두 프레임 사이의 움직임을 추정해 중간 프레임을 만들므로 움직임이 더 부드럽게 보이고, 게임의 각 프레임은 조금 늦게 표시됩니다. 60 fps 게임에서 가장 좋고, 30 fps에서는 빠른 움직임에 아티팩트가 보입니다. 움직임 추정을 지원하는 Adreno GPU가 필요합니다.</string>
     <string name="help_list_frame_generation_1">스트림의 프레임만 보여 줍니다.</string>
-    <string name="help_list_frame_generation_2">게임 프레임마다 예측 프레임 1개: 60 → 120 fps.</string>
-    <string name="help_list_frame_generation_3">게임 프레임마다 예측 프레임 2개: 30 → 90 fps.</string>
-    <string name="help_list_frame_generation_4">게임 프레임마다 예측 프레임 3개: 30 → 120 fps.</string>
+    <string name="help_list_frame_generation_2">게임 프레임마다 중간 프레임 1개: 60 → 120 fps.</string>
+    <string name="help_list_frame_generation_3">게임 프레임마다 중간 프레임 2개: 30 → 90 fps.</string>
+    <string name="help_list_frame_generation_4">게임 프레임마다 중간 프레임 3개: 30 → 120 fps.</string>
     <!-- The badge under the name of a beta feature (DELOS Tide, the upscaler) -->
     <string name="setting_badge_beta">베타</string>
 </resources>

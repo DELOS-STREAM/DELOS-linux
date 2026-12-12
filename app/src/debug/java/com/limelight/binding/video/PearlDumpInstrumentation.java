@@ -23,21 +23,26 @@ import java.util.Locale;
 /**
  * DELOS Pearl's dump tool (#116): runs {@link Pearl} headlessly over pictures pushed to the device and writes what it makes,
  * so the device's output can be compared with the CPU reference ({@link PearlFilter#run}) and the PyTorch Pearl the net
- * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W)}; Sharpness as PearlNet.params adds it).
+ * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W, bpp)}; Sharpness as PearlNet.params
+ * adds it).
  *
  * <p>Input: {@code pearl/in/<name>.png} in the app's external files folder (8-bit RGB, the picture's top row first). Output:
  * {@code pearl/out/<name>_s<sharpness>.png} per Sharpness. Arguments: {@code -e size WxH} (the target size; default twice
- * the picture's) and {@code -e sharpness 0,100} (the Sharpness values, percent; this is the default). Run:
- * {@code adb shell am instrument -w [-e size 1920x1080] [-e sharpness 0,50,100]
+ * the picture's), {@code -e sharpness 0,100} (the Sharpness values, percent; this is the default) and {@code -e bpp 0.16}
+ * (the stream's bits per pixel the net is told, kept within PearlNet's bounds as in a stream; default 0.16, 20 Mbps at
+ * 1080p60). Run: {@code adb shell am instrument -w [-e size 1920x1080] [-e sharpness 0,50,100] [-e bpp 0.3]
  * io.github.meitoncz.delos.debug/com.limelight.binding.video.PearlDumpInstrumentation}.
  */
 public final class PearlDumpInstrumentation extends Instrumentation {
     private String size, sharpness;
+    private float qn;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         size = arguments != null ? arguments.getString("size") : null;
         sharpness = arguments != null ? arguments.getString("sharpness") : null;
+        String bpp = arguments != null ? arguments.getString("bpp") : null;
+        qn = PearlQuality.normalised(bpp != null ? Float.parseFloat(bpp) : 0.16f);
         start();
     }
 
@@ -115,7 +120,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
                 String name = picture.getName().substring(0, picture.getName().length() - 4);
                 for (String level : levels) {
                     int percent = Integer.parseInt(level.trim());
-                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f, false);
+                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f, false, qn);
                     File png = new File(out, String.format(Locale.ROOT, "%s_s%d.png", name, percent));
                     save(framebuffer, ow, oh, png);
                     report.append("Pearl ").append(picture.getName()).append(' ').append(w).append('x').append(h).append(" -> ")

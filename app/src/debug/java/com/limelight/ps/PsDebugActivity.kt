@@ -45,7 +45,7 @@ class PsDebugActivity : Activity() {
     /** Sony's sign-in page in [com.limelight.shell.ps.PsSignInActivity]; DELOS only receives the account id (spec 3.1). */
     private fun signIn() {
         @Suppress("DEPRECATION")
-        startActivityForResult(com.limelight.shell.ps.PsSignInActivity.Contract.createIntent(this, Unit), SIGN_IN)
+        startActivityForResult(com.limelight.shell.ps.PsSignInActivity.Contract.createIntent(this, false), SIGN_IN)
         say("Sign in on Sony's page; DELOS only receives the account id")
     }
 

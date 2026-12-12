@@ -29,9 +29,9 @@
     <string name="help_checkbox_enforce_display_mode">選択したディスプレイモードを使うよう、Androidにより強く要求します。画面のリフレッシュレートが期待どおりに切り替わらない場合に試してください。一部のデバイスのファームウェアではうまく動作しないため、表示が不安定になる場合はオフにしてください。</string>
     <string name="help_checkbox_enable_hdr">より明るいハイライトと広い色域のHDR映像を要求します。実行中のアプリ、ホストのGPU、デコーダー、画面のすべてがHDRに対応している必要があります。対応する10ビットのHEVC、AV1、またはPyroWaveの経路が必要です。有効にしてもSDRコンテンツがHDRになるわけではありません。</string>
     <string name="help_checkbox_enable_fullexdisplay">接続したモニターやテレビに、そのディスプレイの解像度とリフレッシュレートでストリームを送ります。このデバイスはメニュー操作用の画面として残ります。内蔵画面ではなく外部ディスプレイでプレイするときに使ってください。</string>
-    <string name="help_checkbox_sgsr">このデバイスで DELOS Pearl を使い、低い解像度のストリームを拡大します。拡大した映像がきれいになりますが、GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。</string>
+    <string name="help_checkbox_sgsr">DELOS チーム独自のアップスケーラー DELOS Pearl で、このデバイス上で低い解像度のストリームを拡大します。チームが学習させた小さなニューラルネットワークが映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU の負荷が増えます。ストリームメニューでの変更はそのアプリに保存されます。</string>
     <string name="help_list_pyrowave_chroma">PyroWave が送る色情報の量を選びます。フル解像度の4:4:4では色付きの文字がより鮮明になることがあり、4:2:0は帯域とGPU負荷が少なくて済みます。HDRでは4:2:0を使用します。</string>
-    <string name="help_list_sgsr_quality">Pearl はエッジをくっきり保って拡大し、圧縮のブロックノイズを目立たなくします。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。</string>
+    <string name="help_list_sgsr_quality">Pearl は DELOS チーム独自のアップスケーラーです。学習済みの小さなネットワークが映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。</string>
     <string name="help_seekbar_sgsr_sharpness">常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。</string>
     <string name="help_list_sgsr_supersampling_level">すでに画面に収まっているストリームを、このデバイス上でより大きな内部サイズでレンダリングしてから縮小します。輪郭が滑らかになることがありますが、GPU時間とメモリを多く使います。PCにより高解像度のストリームを要求するわけではありません。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_audio_config">PCに要求するオーディオチャンネル数を選びます。ほとんどの携帯機やヘッドホンにはステレオが適しています。サラウンドは再生経路全体がそのチャンネル数に対応している場合のみ選んでください。そうでないと一部の音が聞こえないことがあります。</string>
@@ -138,7 +138,7 @@
     <string name="help_list_pyrowave_chroma_420">PyroWaveの色情報を縦横それぞれ半分の解像度で送ります。4:4:4より帯域とGPU負荷を減らしたい場合や、HDRの場合に選んでください。</string>
     <string name="help_list_pyrowave_chroma_444">PyroWaveの色情報をフル解像度で送り、色付きの文字や細部をくっきり表示します。帯域とGPU時間が多く必要です。ホストが対応していない場合やHDRがオンの場合は4:2:0に切り替わります。</string>
     <string name="help_list_sgsr_quality_sharpen">拡大せずストリームのサイズでシャープ化。GPU負荷は小さいです。</string>
-    <string name="help_list_sgsr_quality_pearl">圧縮のブロックノイズを目立たせないシャープな拡大。GPU 負荷が増えます。</string>
+    <string name="help_list_sgsr_quality_pearl">DELOS チーム独自のアップスケーラー。圧縮ノイズを取り除き、質感をシャープに保ちます。GPU 負荷が増えます。</string>
     <string name="help_list_sgsr_supersampling_level_1">画面サイズのストリームを幅と高さ1.33倍でレンダリングしてから縮小します。1080pは2560 × 1440になります。2×より少ないGPU負荷で細部を精細にしたいときに選んでください。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_sgsr_supersampling_level_2">画面サイズのストリームを幅と高さ2倍でレンダリングしてから縮小します。1080pは3840 × 2160になります。GPU時間とメモリに余裕があり、細部を精細にしたいときに選んでください。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_video_scale_mode_fit">ストリーム全体を歪ませずにこの画面に収めます。端まですべて表示したいときに選んでください。アスペクト比が異なると黒帯が出ます。</string>
@@ -194,7 +194,7 @@
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
     <string name="stream_help_bitrate">再接続せずに、新しいビデオビットレートを要求します。Vibepolloが必要で、ホスト側で上限が設けられる場合があります。このストリームの間だけ有効です。</string>
     <string name="stream_help_apply_bitrate">要求したビットレートをVibepolloに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。</string>
-    <string name="stream_help_delos_pearl">低解像度のストリームをアップスケールするか、ネイティブ解像度のストリームをスーパーサンプリングします。GPU時間を消費します。リアルタイムに適用され、保存されます。</string>
+    <string name="stream_help_delos_pearl">DELOS チーム独自のアップスケーラー。低解像度のストリームを拡大するか、ネイティブ解像度をスーパーサンプリングします。すぐに適用され、保存されます。</string>
     <string name="stream_help_upscaling">アップスケーラー（または「シャープのみ」）をオン/オフします。次回も保持されます。ちらつくことがあります。</string>
     <string name="stream_help_supersampling">ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。保存されます。</string>
     <string name="stream_help_supersampling_on">より大きな内部サイズでレンダリングします。GPU時間を消費します。</string>

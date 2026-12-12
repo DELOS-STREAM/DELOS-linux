@@ -26,7 +26,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The cellular part of the network warning | No device with a SIM | Not tested |
 | Android TV and Google TV devices other than the TCL TV | No device; low-power TV boxes (Amlogic class) not tested | The TCL TV above |
 | Android TV remotes other than TCL's | No device | TCL remote; RayNeo Pocket TV Pro reported by a contributor |
-| PlayStation streams from a PS4 or over the internet | No PS4; no remote network test | PS5 on the local network |
+| PlayStation streams from a PS4 or over the internet (internet play, keeping a home stream going when Wi-Fi drops, the data a metered network uses) | No PS4; no remote network test | PS5 on the local network; internet play only in unit tests with stand-ins for PSN and the network |
 | Joy-Con rumble and interface haptics | No Joy-Cons | Not tested |
 | Low-latency audio (AAudio) actually lowering the delay | No device here grants a low-latency audio path; the TCL TV refuses it | On the TCL TV: the fallback to normal playback works |
 | Android 10, 11 and 12 | No device on these versions | Start, intro, profile and tutorial on an Android 10 emulator (1.6.2) |

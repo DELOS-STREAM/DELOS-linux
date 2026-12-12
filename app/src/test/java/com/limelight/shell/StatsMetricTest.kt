@@ -78,6 +78,32 @@ class StatsMetricTest {
         assertEquals(20f, ticker.advance(8 * s, 50f, 400f), .01f)
     }
 
+    @Test fun readingsThatChangeLengthNeverMoveWhatIsInView() {
+        val ticker = StatsTicker()
+        val s = 1_000_000_000L
+        // Before the row has run, a pinned reading growing ("—" becoming "60") does not start it part-way along
+        assertEquals(20f, ticker.slot(StatsMetric.DRAWN.ordinal, 20f, pinned = true), .01f)
+        assertEquals(33f, ticker.slot(StatsMetric.DRAWN.ordinal, 33f, pinned = true), .01f)
+        assertEquals(60f, ticker.slot(StatsMetric.TARGET.ordinal, 60f, pinned = false), .01f)
+        ticker.placed(StatsMetric.TARGET.ordinal, 100f)
+        assertEquals(40f, ticker.slot(StatsMetric.DECODE.ordinal, 40f, pinned = false), .01f)
+        ticker.placed(StatsMetric.DECODE.ordinal, 300f)
+        assertEquals(0f, ticker.advance(1L, 50f, 1000f), .01f)
+        assertEquals(200f, ticker.advance(4 * s + 1, 50f, 1000f), .01f)
+        // A value that gets shorter keeps its width, so nothing after it moves back
+        assertEquals(60f, ticker.slot(StatsMetric.TARGET.ordinal, 47f, pinned = false), .01f)
+        assertEquals(200f, ticker.advance(4 * s + 1, 50f, 1000f), .01f)
+        // Growing wider before the left edge (it ends at 100, the row stands at 200), the row moves on with it
+        assertEquals(73f, ticker.slot(StatsMetric.TARGET.ordinal, 73f, pinned = false), .01f)
+        assertEquals(213f, ticker.advance(4 * s + 1, 50f, 1013f), .01f)
+        // A reading in view that grows does not move the row
+        assertEquals(53f, ticker.slot(StatsMetric.DECODE.ordinal, 53f, pinned = false), .01f)
+        assertEquals(213f, ticker.advance(4 * s + 1, 50f, 1026f), .01f)
+        // A pinned reading that grows pushes the row's window right: the row moves on by as much
+        assertEquals(46f, ticker.slot(StatsMetric.DRAWN.ordinal, 46f, pinned = true), .01f)
+        assertEquals(226f, ticker.advance(4 * s + 1, 50f, 1026f), .01f)
+    }
+
     @Test fun readingsAStreamCannotHaveAreLeftOutAndTheirEmptyGroupWithThem() {
         // A PC stream without the output stage, DELOS Tide, PyroWave or a host processing report
         val pc = StreamStats(1920, 1080, 60f, 60f, 60f, "AV1", false, "c2.qti.av1.decoder", null, 0f, 3, 1, 1.4f, 0f,

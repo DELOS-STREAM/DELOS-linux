@@ -1,0 +1,191 @@
+package com.limelight.ps.remote
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.limelight.ps.PsAccountId
+import com.limelight.ps.PsRegisteredConsole
+import com.limelight.ps.PsTarget
+import com.limelight.shell.ps.PsConsole
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.IOException
+
+/**
+ * Internet play's sign-in: opt-in, sealed at rest, used while fresh, refreshed near its end, forgotten when PSN refuses it, on sign-out
+ * or with the last console; another account's console matches go.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PsnTokenStoreTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val store get() = PsnTokenStore.get(context)
+    private val prefs get() = context.getSharedPreferences("ps_psn", Context.MODE_PRIVATE)
+    private val now = System.currentTimeMillis()
+
+    /** A reversible stand-in for the Keystore (Robolectric has none): not plain text, and it can be made to fail. */
+    private class FakeSeal : PsnSeal {
+        var broken = false
+        override fun seal(plain: ByteArray): ByteArray { if (broken) throw IllegalStateException("no key"); return plain.map { (it.toInt() xor 0x5A).toByte() }.toByteArray() }
+        override fun open(sealed: ByteArray): ByteArray { if (broken) throw IllegalStateException("no key"); return sealed.map { (it.toInt() xor 0x5A).toByte() }.toByteArray() }
+    }
+    private val seal = FakeSeal()
+
+    // The store is a process singleton: its own preferences are cleared too, whichever test application made it
+    @Before fun clean() { PsnTokenStore.seal = seal; prefs.edit().clear().commit(); store.signOut() }
+    @After fun restore() { PsnTokenStore.seal = PsnKeystoreSeal }
+
+    private fun tokens(access: String, expiresAtMs: Long, account: String = "111") = PsnTokens(access, "refresh-1", expiresAtMs, "duid-1", account)
+
+    @Test fun withoutASignInThereAreNoTokensAndNoRefresh() {
+        assertFalse(store.signedInFlow.value)
+        assertNull(store.validTokens { fail("refreshed without tokens"); it })
+    }
+
+    @Test fun freshTokensAreUsedAsTheyAreAndSignInTurnsInternetPlayOn() {
+        val t = tokens("access-1", now + 3_600_000L)
+        store.tokens = t
+        assertTrue(store.signedInFlow.value)
+        assertEquals(t, store.validTokens { fail("refreshed fresh tokens"); it })
+    }
+
+    @Test fun theTokensAreNeverKeptAsPlainText() {
+        store.tokens = tokens("access-secret", now + 3_600_000L)
+        val stored = prefs.all.values.joinToString(" ")
+        assertFalse(stored.contains("access-secret"))
+        assertFalse(stored.contains("refresh-1"))
+        assertEquals("access-secret", store.tokens?.access)
+    }
+
+    @Test fun aKeyThatCannotBeUsedMeansSignedOutNeverPlainText() {
+        seal.broken = true
+        store.tokens = tokens("access-1", now + 3_600_000L)
+        assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
+        assertFalse(prefs.all.values.joinToString(" ").contains("access-1"))
+        // A record sealed before the key was lost is forgotten when it cannot be opened
+        seal.broken = false
+        store.tokens = tokens("access-2", now + 3_600_000L)
+        seal.broken = true
+        assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
+    }
+
+    @Test fun tokensNearTheirEndAreRefreshedAndKept() {
+        store.tokens = tokens("access-1", now + PsnTokens.REFRESH_MARGIN_MS - 1_000L)
+        val renewed = tokens("access-2", now + 3_600_000L)
+        var seen: PsnTokens? = null
+        assertEquals(renewed, store.validTokens { seen = it; renewed })
+        assertEquals("refresh-1", seen?.refresh)
+        // The next connection uses the stored new token without refreshing again
+        assertEquals(renewed, store.validTokens { fail("refreshed again"); it })
+    }
+
+    @Test fun aRefusalForgetsTheTokensButNoNetworkKeepsThem() {
+        val old = tokens("access-1", now - 1_000L)
+        store.tokens = old
+        try { store.validTokens { throw IOException("no network") }; fail() } catch (_: IOException) {}
+        assertEquals(old, store.tokens)
+        try { store.validTokens { throw PsnSignInNeeded("PSN token: HTTP 400") }; fail() } catch (_: PsnSignInNeeded) {}
+        assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
+        assertNull(store.validTokens { fail("refreshed after a refusal"); it })
+    }
+
+    @Test fun anotherAccountForgetsTheConsoleMatchesTheSameAccountKeepsThem() {
+        store.tokens = tokens("access-1", now + 3_600_000L, account = "111")
+        store.setConsoleDuid("aabbccddeeff", "duid-console")
+        store.tokens = tokens("access-2", now + 3_600_000L, account = "111")
+        assertEquals("duid-console", store.consoleDuid("aabbccddeeff"))
+        store.tokens = tokens("access-3", now + 3_600_000L, account = "222")
+        assertNull(store.consoleDuid("aabbccddeeff"))
+    }
+
+    @Test fun signingOutForgetsEverything() {
+        store.tokens = tokens("access-1", now + 3_600_000L)
+        store.setConsoleDuid("aabbccddeeff", "duid-console")
+        store.pendingSession = "session-1"
+        store.signOut()
+        assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
+        assertNull(store.consoleDuid("aabbccddeeff"))
+        assertNull(store.pendingSession)
+        assertTrue(prefs.all.isEmpty())
+    }
+
+    @Test fun removingAConsoleForgetsItsMatchAndTheLastOneTheSignIn() {
+        store.tokens = tokens("access-1", now + 3_600_000L)
+        store.setConsoleDuid("aa", "duid-a")
+        store.setConsoleDuid("bb", "duid-b")
+        store.consoleRemoved("aa", anyLeft = true)
+        assertNull(store.consoleDuid("aa"))
+        assertEquals("duid-b", store.consoleDuid("bb"))
+        assertTrue(store.signedInFlow.value)
+        store.consoleRemoved("bb", anyLeft = false)
+        assertNull(store.tokens)
+        assertNull(store.consoleDuid("bb"))
+    }
+
+    @Test fun internetPlayIsAvailableOnlyForAPs5WhileItIsOn() {
+        fun console(target: PsTarget) = PsConsole("aabbccddeeff", "Living room", "192.0.2.5",
+            PsRegisteredConsole(target, "0123abcd".toByteArray(), ByteArray(16), ByteArray(6), null, null))
+        assertFalse(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
+        store.tokens = tokens("access-1", now + 3_600_000L)
+        assertTrue(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
+        // A PS4 keeps the LAN path
+        assertFalse(PsRemotePlay.available(context, console(PsTarget.PS4_10)))
+        PsRemotePlay.signOut(context)
+        assertFalse(PsRemotePlay.available(context, console(PsTarget.PS5_1)))
+    }
+
+    @Test fun aRouteClosedBeforeItOpensReachesNoConsole() {
+        store.tokens = tokens("access-1", now + 3_600_000L)
+        val c = PsConsole("aabbccddeeff", "Living room", "192.0.2.5",
+            PsRegisteredConsole(PsTarget.PS5_1, "0123abcd".toByteArray(), ByteArray(16), ByteArray(6), null, null))
+        val steps = ArrayList<String>()
+        val route = PsRemotePlay.route(context, c) { steps += it }
+        // Back before the start went anywhere: it ends after the sign-in check, without asking PSN for the consoles
+        route.close()
+        try { route.open(); fail("opened a closed route") } catch (e: com.limelight.ps.PsException) { assertTrue(e.message!!.contains("closed")) }
+        assertEquals(1, steps.size)
+        assertNull(store.consoleDuid(c.id))
+    }
+
+    /** Sony's token endpoints, answered in place (no network): the token answer [tokenBody], then the user id. */
+    private fun sony(tokenBody: String) = OkHttpClient.Builder().addInterceptor { chain ->
+        val r = chain.request()
+        val body = if (r.url.encodedPath.endsWith("/token")) tokenBody else "{\"user_id\":\"1234567890\"}"
+        Response.Builder().request(r).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(body.toResponseBody("application/json".toMediaType())).build()
+    }.build()
+
+    @Test fun aSignInWithoutARefreshTokenStillPairs() {
+        // Pairing needs only the account id: an answer that cannot keep a sign-in gives it, without tokens
+        val (tokens, account) = PsnAuth.exchange("code", "duid-1", sony("{\"access_token\":\"A\",\"expires_in\":3600}"), "https://auth.example")
+        assertNull(tokens)
+        assertArrayEquals(PsAccountId.fromUserId("1234567890"), account)
+    }
+
+    @Test fun aFullSignInKeepsTokensForItsAccount() {
+        val (tokens, account) = PsnAuth.exchange("code", "duid-1",
+            sony("{\"access_token\":\"A\",\"refresh_token\":\"R\",\"expires_in\":3600}"), "https://auth.example")
+        assertNotNull(tokens)
+        assertEquals("R", tokens!!.refresh)
+        assertEquals("1234567890", tokens.account)
+        assertEquals("duid-1", tokens.duid)
+        assertEquals(8, account.size)
+    }
+}

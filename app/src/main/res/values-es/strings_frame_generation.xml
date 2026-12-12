@@ -2,16 +2,16 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">Generación de fotogramas</string>
-    <string name="summary_frame_generation">Beta. DELOS Tide es la generación de fotogramas de DELOS para vídeo transmitido: la GPU estima el movimiento entre los fotogramas de la transmisión y DELOS muestra entre ellos fotogramas predichos, de modo que el movimiento se ve más fluido. Mejor con un juego a 60 fps (60 → 120); un juego a 30 fps muestra artefactos. Requiere un controlador de GPU Adreno con estimación de movimiento o extrapolación de fotogramas.</string>
+    <string name="summary_frame_generation">Beta. DELOS Tide es la interpolación de fotogramas propia del equipo de DELOS para vídeo transmitido: la GPU estima el movimiento entre los dos fotogramas más recientes del stream y DELOS muestra fotogramas calculados entre ellos, de modo que el movimiento se ve más fluido. Cada fotograma del juego se muestra un poco más tarde. Mejor con un juego a 60 fps (60 → 120); un juego a 30 fps muestra artefactos. Requiere un controlador de GPU Adreno con estimación de movimiento o extrapolación de fotogramas.</string>
     <string name="frame_generation_off">Desactivada</string>
     <string name="frame_generation_2x">2×</string>
     <string name="frame_generation_3x">3×</string>
     <string name="frame_generation_4x">4×</string>
-    <string name="help_list_frame_generation">DELOS Tide es la generación de fotogramas integrada en DELOS para vídeo transmitido. La GPU estima el movimiento entre dos fotogramas del stream y predice los intermedios, así el movimiento se ve más fluido sin retardo extra. Mejor con un juego a 60 fps; a 30 fps el movimiento rápido muestra artefactos. Necesita una GPU Adreno con estimación de movimiento.</string>
+    <string name="help_list_frame_generation">DELOS Tide es la interpolación de fotogramas propia del equipo de DELOS para vídeo transmitido. La GPU estima el movimiento entre los dos fotogramas más recientes del stream y calcula los intermedios, así el movimiento se ve más fluido; cada fotograma del juego se muestra un poco más tarde. Mejor con un juego a 60 fps; a 30 fps el movimiento rápido muestra artefactos. Necesita una GPU Adreno con estimación de movimiento.</string>
     <string name="help_list_frame_generation_1">Solo se muestran los fotogramas de la transmisión.</string>
-    <string name="help_list_frame_generation_2">Un fotograma previsto por fotograma del juego: 60 → 120 fps.</string>
-    <string name="help_list_frame_generation_3">Dos fotogramas predichos por fotograma del juego: 30 → 90 fps.</string>
-    <string name="help_list_frame_generation_4">Tres fotogramas predichos por fotograma del juego: 30 → 120 fps.</string>
+    <string name="help_list_frame_generation_2">Un fotograma intermedio por fotograma del juego: 60 → 120 fps.</string>
+    <string name="help_list_frame_generation_3">Dos fotogramas intermedios por fotograma del juego: 30 → 90 fps.</string>
+    <string name="help_list_frame_generation_4">Tres fotogramas intermedios por fotograma del juego: 30 → 120 fps.</string>
     <!-- The badge under the name of a beta feature (DELOS Tide, the upscaler) -->
     <string name="setting_badge_beta">Beta</string>
 </resources>

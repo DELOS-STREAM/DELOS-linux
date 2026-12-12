@@ -56,6 +56,7 @@ com/limelight/diag/DeviceInfo.kt
 com/limelight/diag/DiagLogWriter.kt
 com/limelight/diag/IssueUrl.kt
 com/limelight/diag/LogScrubber.kt
+com/limelight/diag/QuitLog.kt
 com/limelight/diag/StreamSettingsSnapshot.kt
 com/limelight/ps/PsClients.kt
 com/limelight/ps/PsConnection.kt
@@ -72,6 +73,7 @@ com/limelight/ps/PsOAuth.kt
 com/limelight/ps/PsOpus.kt
 com/limelight/ps/PsProto.kt
 com/limelight/ps/PsRegistration.kt
+com/limelight/ps/PsRoute.kt
 com/limelight/ps/PsSenkusha.kt
 com/limelight/ps/PsSession.kt
 com/limelight/ps/PsSessionPark.kt

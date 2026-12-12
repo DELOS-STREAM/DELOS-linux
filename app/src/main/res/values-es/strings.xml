@@ -222,9 +222,9 @@
     <string name="summary_async_decode">MediaCodec entrega los búferes listos mediante callbacks en lugar de sondeo. Para H.264, HEVC y AV1; se aplica al próximo stream. Desactívalo si tu decodificador es menos estable.</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">Escalador</string>
-    <string name="summary_sgsr">Escala el vídeo de menor resolución con DELOS Pearl. Requiere OpenGL ES 3.1; HDR usa la salida P010 de diez bits donde se admite. Actívalo en directo en el menú del stream. Elige una resolución de stream menor que la de la pantalla.</string>
+    <string name="summary_sgsr">DELOS Pearl es el escalador propio del equipo de DELOS. Una pequeña red neuronal entrenada por el equipo lo adapta a cada parte de la imagen y al bitrate del stream: limpia la compresión y mantiene nítidas las texturas. Funciona en la GPU y requiere OpenGL ES 3.1; HDR usa la salida P010 de diez bits donde se admite. Actívalo en directo en el menú del stream. Elige una resolución de stream menor que la de la pantalla.</string>
     <string name="title_sgsr_quality">Modo</string>
-    <string name="summary_sgsr_quality">DELOS Pearl amplía cada fotograma con bordes nítidos y suaviza los bloques de la compresión en lugar de acentuarlos. Solo nitidez aplica nitidez al tamaño del stream. HDR y el cambio en directo funcionan en ambos modos.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl, el escalador propio del equipo de DELOS, amplía cada fotograma; su pequeña red entrenada se adapta a cada parte de la imagen y al bitrate, limpia la compresión y mantiene nítidas las texturas. Solo nitidez aplica nitidez al tamaño del stream. HDR y el cambio en directo funcionan en ambos modos.</string>
     <string name="title_sgsr_sharpness">Nitidez</string>
     <string name="summary_sgsr_sharpness">Nitidez adicional a la que ya aplica DELOS Pearl, de 0 a 100; 0 no añade nada. Con Solo nitidez se suma al 50 % propio del modo. Se puede ajustar en directo.</string>
     <string name="title_sgsr_supersampling_level">Calidad del supermuestreo</string>

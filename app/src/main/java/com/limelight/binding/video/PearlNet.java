@@ -12,19 +12,32 @@ import com.google.gson.Gson;
  * <p>The weights are data: {@link #WEIGHTS}, written by {@code tools/pearl/export_weights.py} from a trained checkpoint,
  * is the only file that changes when the net is retrained. {@link #glsl} turns it into the shaders' constants when Pearl
  * starts. The PyTorch definition the net was trained with ({@code tools/pearl/pearlnet.py}) is the ground truth;
- * PearlNetGoldenTest checks this class against it.
+ * PearlNetTest checks this class against it.
  *
- * <p>Layout (pearlnet.PNet, depth 3): ten features per half-size pixel, then a 1x1 layer to {@link #channels} channels,
- * a depthwise 3x3 and a 1x1 layer, a depthwise 3x3 with dilation 2, each followed by ReLU, then the 1x1 heads. Every
- * 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
+ * <p>Layout (pearlnet.PNet, depth 3): ten features per half-size pixel and two inputs constant over a frame (the
+ * stream's bit rate {@link #qn} and the upscale's scale {@link #sn}), then a 1x1 layer to {@link #channels} channels, a
+ * depthwise 3x3 and a 1x1 layer, a depthwise 3x3 with dilation 2, each followed by ReLU, then the 1x1 heads. The two
+ * constant inputs fold into layer 1's bias once per frame ({@link #l1Bias}), so the per-pixel work is that of the ten
+ * features. Every 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
  */
 final class PearlNet {
     /** The weights asset. */
     static final String WEIGHTS = "delos/pearl_net.json";
     /** The weights file's layout version, {@code export_weights.py}'s FORMAT. */
-    static final int FORMAT = 1;
+    static final int FORMAT = 2;
     /** Features per half-size pixel: the 2x2 luma block minus its mean (4), the mean, range, detail, grid x, grid y, HDR. */
     static final int FEATURES = 10;
+    /** Layer 1's inputs: the FEATURES, then the bit rate and the scale (columns {@link #Q_INPUT}, {@link #SCALE_INPUT}). */
+    static final int INPUTS = FEATURES + 2;
+    static final int Q_INPUT = FEATURES, SCALE_INPUT = FEATURES + 1;
+    /** The names the weights file gives the last two inputs. */
+    static final String Q_NAME = "q", SCALE_NAME = "scale";
+    /**
+     * The bits per stream pixel the net is fed are kept within these. The cap: near-clean streams (PC streams at 100 or
+     * 200 Mbps) run as at 0.3 bpp (37 Mbps at 1080p60), where the net sharpens like the fixed Pearl with less halo and
+     * noise; above it, the net backs off towards a soft, very clean picture (docs/PEARL.md, "Bit rate and scale").
+     */
+    static final float Q_MIN_BPP = 0.01f, Q_MAX_BPP = 0.3f;
     /** The most channels the passes carry: two RGBA16F targets. */
     static final int MAX_CHANNELS = 8;
     /** Heads: deblock, smoothing, detail strength, gate scale, clarity; with the residual four more (one per 2x2 pixel). */
@@ -67,6 +80,7 @@ final class PearlNet {
     String name;
     int channels;
     int features;
+    String[] inputs;
     boolean residual;
     Layer l1, dw2, pw2, dw3, head;
 
@@ -74,10 +88,13 @@ final class PearlNet {
     static PearlNet parse(String json) {
         PearlNet net = new Gson().fromJson(json, PearlNet.class);
         if (net == null || net.format != FORMAT) throw new IllegalArgumentException("Pearl net: unknown format");
-        if (net.features != FEATURES || net.channels < 1 || net.channels > MAX_CHANNELS)
-            throw new IllegalArgumentException("Pearl net: " + net.features + " features, " + net.channels + " channels");
+        if (net.features != INPUTS || net.channels < 1 || net.channels > MAX_CHANNELS)
+            throw new IllegalArgumentException("Pearl net: " + net.features + " inputs, " + net.channels + " channels");
+        if (net.inputs == null || net.inputs.length != INPUTS || !Q_NAME.equals(net.inputs[Q_INPUT])
+                || !SCALE_NAME.equals(net.inputs[SCALE_INPUT]))
+            throw new IllegalArgumentException("Pearl net: the last inputs are not " + Q_NAME + ", " + SCALE_NAME);
         int c = net.channels;
-        check(net.l1, c, FEATURES, "l1");
+        check(net.l1, c, INPUTS, "l1");
         check(net.dw2, c, 9, "dw2");
         check(net.pw2, c, c, "pw2");
         check(net.dw3, c, 9, "dw3");
@@ -98,6 +115,27 @@ final class PearlNet {
     static int half(int size) { return (size + 1) / 2; }
 
     static float sigmoid(float z) { return (float) (1.0 / (1.0 + Math.exp(-z))); }
+
+    /**
+     * The bit-rate input for a stream of {@code bpp} bits per pixel (averaged over the last frames): 0 at 0.125 bpp, 1 at
+     * 1 bpp, within -1.5..1.5. The caller keeps bpp within {@link #Q_MIN_BPP}..{@link #Q_MAX_BPP} (PearlQuality).
+     */
+    static float qn(float bpp) {
+        float q = (float) ((Math.log(Math.max(bpp, 1e-4f)) / Math.log(2.0) + 3.0) / 3.0);
+        return Math.max(-1.5f, Math.min(1.5f, q));
+    }
+
+    /** The scale input for an upscale from {@code streamHeight} to {@code outHeight}: 0 at 1.5x, 1 at 2x; 1:1 and downscales as 1x. */
+    static float sn(int outHeight, int streamHeight) {
+        return Math.max(-1f, Math.min(3f, ((float) outHeight / streamHeight - 1.5f) * 2f));
+    }
+
+    /** Layer 1's bias with the two constant inputs folded in: {@code bias[c] + W[c][q] qn + W[c][scale] sn}, into {@code out}. */
+    float[] l1Bias(float qn, float sn, float[] out) {
+        for (int c = 0; c < channels; c++)
+            out[c] = l1.bias[c] + l1.weight[c][Q_INPUT] * qn + l1.weight[c][SCALE_INPUT] * sn;
+        return out;
+    }
 
     // ---------------------------------------------------------------- the net, at half size
 
@@ -135,13 +173,17 @@ final class PearlNet {
         return f;
     }
 
-    /** The net on the features of a {@code hw} x {@code hh} half-size picture: heads() planes of raw head outputs. */
-    float[][] heads(float[][] features, int hw, int hh) {
+    /**
+     * The net on the features of a {@code hw} x {@code hh} half-size picture at the bit-rate input {@code qn} and the scale
+     * input {@code sn}: heads() planes of raw head outputs.
+     */
+    float[][] heads(float[][] features, int hw, int hh, float qn, float sn) {
         int n = hw * hh;
+        float[] bias = l1Bias(qn, sn, new float[channels]);
         float[][] a = new float[channels][n];
         for (int p = 0; p < n; p++)
             for (int o = 0; o < channels; o++) {
-                float v = l1.bias[o];
+                float v = bias[o];
                 for (int k = 0; k < FEATURES; k++) v += l1.weight[o][k] * features[k][p];
                 a[o][p] = Math.max(0f, v);
             }
@@ -213,13 +255,17 @@ final class PearlNet {
 
     // ---------------------------------------------------------------- the shaders' constants
 
-    /** The weights as GLSL constants, replacing {@link #MARKER} in the net shaders. */
+    /**
+     * The weights as GLSL constants, replacing {@link #MARKER} in the net shaders. Layer 1 gets the FEATURES columns of
+     * its weight only: its bias, with the bit rate and the scale folded in, is the features pass's {@code l1Bias} uniform.
+     */
     String glsl() {
         StringBuilder s = new StringBuilder();
         s.append("const int CHANNELS = ").append(channels).append(";\n");
         s.append("const int HEADS = ").append(heads()).append(";\n");
-        array(s, "L1_WEIGHT", l1.weight);
-        array(s, "L1_BIAS", new float[][]{l1.bias});
+        float[][] l1Features = new float[channels][];
+        for (int c = 0; c < channels; c++) l1Features[c] = java.util.Arrays.copyOf(l1.weight[c], FEATURES);
+        array(s, "L1_WEIGHT", l1Features);
         array(s, "DW2_WEIGHT", dw2.weight);
         array(s, "DW2_BIAS", new float[][]{dw2.bias});
         array(s, "PW2_WEIGHT", pw2.weight);

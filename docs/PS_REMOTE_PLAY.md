@@ -13,7 +13,7 @@ the Takion connection, video reassembly with Reed-Solomon recovery, Opus audio, 
 wired DualSense haptics and adaptive triggers, the PlayStation shell and settings, reconnection and background sessions.
 Console streams use `DelosStreamActivity`, its decoder, upscalers, frame pacing, statistics and stream menu.
 [Frame generation](FRAME_GENERATION.md) specifies Tide; [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies shared video processing.
-Internet play and PS4 hardware behavior are not verified. The protocol announces one controller and its feedback packets
+Internet play (Android, PS5) is not verified on a console by the DELOS team; PS4 hardware behavior is not verified. The protocol announces one controller and its feedback packets
 carry no controller index; multiple-controller support is outside this specification.
 
 ## Behavior
@@ -66,8 +66,47 @@ carry no controller index; multiple-controller support is outside this specifica
     The bitrate is a ceiling, not a constant rate: the console's encoder is variable-bitrate and sends what the picture
     needs below it, and no part of the protocol asks for a constant rate. A switch that made every congestion report
     claim no loss with a fixed bitrate (Keep bitrate high) was tried and removed pending a PS5 measurement (#190).
-11. Console address: every start runs a broadcast search that stops at the paired console's answer (host id = paired MAC), so
-    a console that moved to another address (Wi-Fi to Ethernet, a new lease) is found and its address stored.
+    On a network Android marks as metered (`ConnectivityManager.isActiveNetworkMetered`, read at every session, so a
+    handover too), the request is at most `ps_metered_bitrate` (default 5 Mbit/s, about 2.3 GB per hour), for a fixed
+    bitrate and for the automatic ceiling alike, on the LAN (a metered hotspot) and over the internet. The start shows a
+    notice with the cap and the data an hour uses at most; the PC streams' metered warning is not shown for a console.
+11. Console address and route (`PsRoutes.plan`): every start runs a broadcast search that stops at the paired console's
+    answer (host id = paired MAC), so a console that moved to another address (Wi-Fi to Ethernet, a new lease) is found and
+    its address stored. The stored address is asked directly at the same time, so a device behind another router or a
+    phone's hotspot on the console's network still finds it. A console found by the start screen in the last minute is used
+    only while an interface of this device is on its subnet. A found console always takes the LAN. Without an answer:
+    with internet play off, a PS4 or DELOS for Linux, the stored address as before. With internet play on (a PS5): while the
+    stored address is on a subnet of an interface that is up (at home, the search was missed), the stored address first with
+    5 ctrl tries, then internet play; off that subnet, internet play alone. A PS5 away from home with internet play off
+    shows a notice that says where to turn it on; at home a console that is off is just off (no notice). A reconnect keeps
+    the kind of path the stream had: a stream that started on the LAN never turns into internet play, unless
+    `ps_internet_handover` is on (below).
+
+    Internet play (Android only, PS5; spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)) is
+    opt-in: PlayStation settings → Network → Internet play → **Play over the internet**. Turning it on opens Sony's sign-in
+    with a client duid; the access and refresh tokens are kept (`PsnTokenStore`), sealed with AES-GCM under a non-exportable
+    Android Keystore key without user authentication. A key that cannot be used counts as signed out; tokens are never kept
+    as plain text. Turning it off signs this device out: the tokens, the account, every console's PSN duid and a session id
+    not yet left are deleted (there is no known revoke call; the PSN account page can sign out every device). Pairing signs
+    in as before while it is off (no duid, only the account id); while it is on, the pairing sign-in keeps new tokens, and a
+    PSN answer without a refresh token still pairs (only the tokens are not kept). A sign-in with another account forgets
+    the console matches; removing a console forgets its match, removing the last PlayStation signs out. A refused refresh
+    signs out. Each PSN call takes the token of its moment (`PsnApi(token: () -> String)`), so leaving after a long stream
+    uses a refreshed one. The session id is recorded when PSN creates it and forgotten when the leave is answered; a start
+    first leaves a recorded session (a crash, a kill by the system, a failed leave), and leaving waits for "member deleted" or
+    "session deleted". Back during the start closes the route at once: the push handshake, every PSN wait, STUN, the hole
+    punch sockets and the switch wait end. STUN asks Google's and Cloudflare's servers, one per address, all at once, and
+    waits 2 s in total; no answer fails the start as a network that blocks UDP, before the console is woken. A device
+    without an IPv4 route fails at once. The quiet waits of the hole punch end after 3 s at most. The failure screen names
+    the step and a translated reason (`PsRemoteFailure`: sign-in refused, PSN not answering, no matching console, console
+    not answering, NAT, UDP blocked, no IPv4, registration refused, other); the detail stays in the log. A console that does
+    not join forgets its PSN match, so the next start looks it up again. The RESULT replies to the console's signalling go
+    out on their own thread with a bounded queue; at most 64 unread notifications are kept.
+
+    `ps_internet_handover` (off by default, needs internet play): when a LAN stream goes silent (10 s), the reconnect may
+    take internet play if the console is not found on the new network, with the notice "Wi-Fi lost: switching to internet
+    play" (on mobile data when metered); a reconnect that may use the internet keeps trying for 60 s instead of 20 s. An
+    internet stream's reconnect searches the LAN first, so coming home returns to the LAN.
 12. Senkusha (spec 6.4, `PsSenkusha`): UDP 9297, Takion v7 without encryption; protocol request, empty BIG, ten echo pings
     for the round trip, binary searches for the largest packet from (MTU probes) and to (pings with don't-fragment) the
     console. The results go to the launch spec, message fragmentation (the smaller MTU) and don't-fragment on the stream
@@ -154,6 +193,9 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_dualsense_usb` | Boolean | `true` | Delos drives a USB DualSense, including voice-coil haptics, triggers and light bar |
 | `ps_sound_on_device` | Boolean | `true` | Keeps stream audio on the device instead of the USB DualSense |
 | `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (200,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
+| `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
+| `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |
+| Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | Android only, PS5 settings only; on opens Sony's sign-in that keeps the tokens, off signs this device out of PSN (item 11) |
 | `ps_gyro_aim_sensitivity` | Legacy `"low"`, `"normal"`, `"high"` | Not an active setting | Migrates once to the two axis keys with factors 0.5, 1 or 2; removed after migration |
 
 
@@ -163,7 +205,9 @@ Paths in the first two groups are relative to `app/src/main/java/com/limelight/`
 
 | Path | Role |
 |---|---|
-| `ps/PsClients.kt` | TCP registration client, session init and ctrl connection |
+| `ps/PsClients.kt` | TCP registration client, session init and ctrl connection over a `PsCtrlTransport` (TCP on the LAN) |
+| `ps/PsRoute.kt` | How a session reaches the console: `PsLanRoute` (wake, TCP ctrl), the internet route registered by Android (`PsRoutes`), and the session id wait both share |
+| `ps/remote/` | Internet play (spec: [research/ps-remote-play-internet.md](research/ps-remote-play-internet.md)): PSN tokens, API and push signalling, STUN, hole punch, RUDP, internet registration, the session flow (`PsRemoteSession`) and its route with its loader steps (`PsInternetRoute`) |
 | `ps/PsConnection.kt` | `StreamConnection` implementation, decoder/audio feeder, input, reconnection and haptics routing |
 | `ps/PsConstants.kt` | Generated interoperability constants; `tools/ps/gen_constants.py` verifies source-table checksums |
 | `ps/PsCrypto.kt` | Targets, RP crypt, registration/session key derivation and byte helpers |
@@ -218,6 +262,13 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `PsRegistrationErrorsLoopbackTest` | Registration error answers from a scripted console |
 | `PsStreamReliabilityLoopbackTest` | A silent console, resend until acked, a bad MAC dropped, the heartbeat timer and disconnect |
 | `PsConsoleStoreTest` | Console identity, rename/address updates, persistence, account id and debug-bench import |
+| `PsRouteTest` | The LAN route, the route plan (found here; at home the stored address before internet play; away internet play alone; a LAN reconnect never asks for the internet), the subnet test, the session id wait (LOGIN shortening the first wait over the internet) and the client-made session id |
+| `remote/PsInternetRegistrationTest` | Internet registration test vectors (PS5, PS4) and the request's host and keys |
+| `remote/PsRudpTest` | RUDP framing, counters across exchanges, ctrl re-send until acknowledged, re-sent frames dropped, FINISH |
+| `remote/PsHolePunchTest` | Candidate table, check packet layout, a loopback hole with OFFER/RESULT/ACCEPT, no answer after the rounds, the quiet wait's limit |
+| `remote/PsStunAndCtrlTransportTest` | STUN parsing, port increment with gaps, one server per address, parallel discovery, a UDP-blocked network failing after one short wait, ctrl over another transport (host header, PS5 counter step) |
+| `remote/PsnSignallingTest` | PSN bodies and answers, session messages (Sony's invalid JSON), tokens, notification queue and auto-RESULT off the reader thread, bounded queue, closing ends every wait but the leave, failure reasons, leaving a session left behind, a fresh token per PSN call, a closed session calls nothing |
+| `remote/PsnTokenStoreTest` | PSN tokens sealed (never plain text; an unusable key means signed out), used while fresh, refreshed near their end, forgotten when PSN refuses them, on sign-out and with the last console; another account forgets the console matches; internet play only for a PS5 while it is on; a route closed before it opens asks PSN nothing; a sign-in without a refresh token still pairs |
 
 These tests exercise protocol logic or loopback peers, not a physical console. They do not establish hardware results.
 Device verification covers pairing and wake, stream playback, controller and touchpad input, audio and microphone,
@@ -226,7 +277,11 @@ Tide verification is specified in [FRAME_GENERATION.md](FRAME_GENERATION.md#veri
 
 ### Not verified
 
-- PS4 hardware, internet play and wired-Ethernet streaming.
+- PS4 hardware and wired-Ethernet streaming.
+- Internet play on a console: start from rest mode and from on, over mobile data and a foreign Wi-Fi, Back during the start,
+  the failure reasons, the handover from Wi-Fi to mobile data, the metered bitrate's real data use, leaving after a long
+  stream, a start right after the app was killed mid-stream, whether internet registration replaces the LAN registration,
+  and whether a waking console joins within 30 s.
 - Physical stick, trigger and touchpad gameplay beyond the recorded gyro-aiming context; full controller/game coverage.
 - Audio listening through `PsOpus` and microphone voice chat on a console.
 - A separate PS5 game/device test record for wired DualSense haptics and adaptive triggers. The release records support

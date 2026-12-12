@@ -3,11 +3,15 @@
 // DELOS Pearl's net, pass 1 of 3, at half the stream's size: the features of the deblocked picture's 2x2 block, then the
 // net's first 1x1 layer with ReLU. PearlNet.features and PearlNet.heads are the CPU reference and explain the
 // features; keep the two in step. The weights come from PearlNet.WEIGHTS: Pearl puts them in place of the marker line.
+// Layer 1's bias is a uniform: the net's two inputs that are constant over a frame (the stream's bit rate and the
+// upscale's scale) are folded into it on the CPU (PearlNet.l1Bias).
 // The net's textures hold the picture's top row first, whatever the stream copy's orientation.
 precision highp float;
 precision highp int;
-// The deblocked picture with its mip levels up to CLARITY_LEVEL (linear filtering between the texels of a level)
+// The deblocked picture
 uniform highp sampler2D deblocked;
+// The luma of its mip level 2 (pearl_mean.frag, linear filtering)
+uniform highp sampler2D mean;
 // 1 when the picture's top row is the texture's last row (the stream copy of the DELOS output), 0 when it is the first
 uniform int topRowLast;
 // 1 for HDR video (PQ code values), 0 for SDR
@@ -18,9 +22,14 @@ layout(location = 1) out vec4 channels1;
 const int FEATURES = 10;
 const float FEATURE_SCALE = 16.0;
 const int GRID = 4;
-const int CLARITY_LEVEL = 2;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // PEARL_NET_WEIGHTS
+// Layer 1's bias with the bit rate and the scale folded in, per channel
+uniform float l1Bias[CHANNELS];
+// Entry o of a per-output array A of n outputs, each stride long, at k; zero past the last output (o is a constant, so
+// this folds away). LANES: outputs o .. o + 3 as one vector, so the GPU works on four channels at a time.
+#define AT(A, n, o, stride, k) ((o) < (n) ? A[min((o), (n) - 1) * (stride) + (k)] : 0.0)
+#define LANES(A, n, o, stride, k) vec4(AT(A, n, o, stride, k), AT(A, n, (o) + 1, stride, k), AT(A, n, (o) + 2, stride, k), AT(A, n, (o) + 3, stride, k))
 
 ivec2 size;
 
@@ -51,7 +60,7 @@ void main() {
         range = max(range, max(max(max(e, b), max(d, r)), h) - min(min(min(e, b), min(d, r)), h));
         ivec2 p = min(2 * q + ivec2(k & 1, k >> 1), size - 1);
         vec2 uv = (vec2(p.x, row(p.y)) + 0.5) / vec2(size);
-        detail += abs(e - dot(textureLod(deblocked, uv, float(CLARITY_LEVEL)).rgb, LUMA)) * 0.25;
+        detail += abs(e - texture(mean, uv).r) * 0.25;
     }
     for (int k = 0; k < 4; k++) f[k] = (f[k] - mu) * FEATURE_SCALE;
     f[4] = mu;
@@ -60,12 +69,11 @@ void main() {
     f[7] = (q.x % GRID) % 3 == 0 ? 1.0 : 0.0;
     f[8] = (q.y % GRID) % 3 == 0 ? 1.0 : 0.0;
     f[9] = hdr;
-    float a[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    for (int o = 0; o < CHANNELS; o++) {
-        float v = L1_BIAS[o];
-        for (int k = 0; k < FEATURES; k++) v += L1_WEIGHT[o * FEATURES + k] * f[k];
-        a[o] = max(v, 0.0);
+    vec4 a0 = LANES(l1Bias, CHANNELS, 0, 1, 0), a1 = LANES(l1Bias, CHANNELS, 4, 1, 0);
+    for (int k = 0; k < FEATURES; k++) {
+        a0 += LANES(L1_WEIGHT, CHANNELS, 0, FEATURES, k) * f[k];
+        a1 += LANES(L1_WEIGHT, CHANNELS, 4, FEATURES, k) * f[k];
     }
-    channels0 = vec4(a[0], a[1], a[2], a[3]);
-    channels1 = vec4(a[4], a[5], a[6], a[7]);
+    channels0 = max(a0, 0.0);
+    channels1 = max(a1, 0.0);
 }
