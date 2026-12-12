@@ -17,7 +17,7 @@ import java.nio.file.Files
 
 /**
  * The PlayStation start screen's internet play line on DELOS for Linux: the shell's PlayStation side gets internet play at install,
- * before the start screen is composed, so the shared line (PsStartContent) shows while a PS5 is paired, off until a PSN sign-in is kept.
+ * before the start screen is composed, so the shared line (PsStartContent) shows while a PS5 is paired, following the switch (off at first).
  */
 class PsInternetLineLinuxTest {
     @Test fun installGivesTheStartScreenInternetPlayAndItStartsOff() {
@@ -29,7 +29,8 @@ class PsInternetLineLinuxTest {
             PsStreams.install(app)
             val play = PsRoutes.internet
             assertSame(PsRemotePlay, play)
-            assertFalse("no PSN sign-in kept yet: the line says off", play!!.signedIn(app).value)
+            assertFalse("no PSN sign-in kept yet", play!!.signedIn(app).value)
+            assertFalse("the line follows the switch: off", play.on(app).value)
             val ps5 = PsConsole("a0", "PS5", "192.0.2.5",
                 PsRegisteredConsole(PsTarget.PS5_1, "0a0b0c0d".toByteArray(), ByteArray(16), ByteArray(6), null, 2))
             assertTrue(PsInternetIndicator.shown(listOf(ps5)))
