@@ -1,5 +1,7 @@
 # Current Linux project state
 
+> **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
+
 Preview 39 is published as an experimental pre-release with latest disabled:
 https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
 All 20 uploaded assets match sealed local SHA256 digests. Source/privacy gates

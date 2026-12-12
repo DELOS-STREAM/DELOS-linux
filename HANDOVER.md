@@ -1,5 +1,7 @@
 # Linux session handover
 
+> **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
+
 ## Preview 39 published — maintainer physical acceptance next
 
 Download: https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
@@ -56,7 +58,7 @@ Packages retain standard Preview 39 filenames inside rebuild4: portable tar.gz,
 Arch package under arch/, SteamOS Flatpak; recursive DELOS sources, native/GCC,
 Rust and OpenJDK source archives; matching sidecars and Steam Deck guide.
 Final recursive source generation/seal and authorized push/pre-release publication
-are next, then compare every uploaded digest. Use linux/linux-native and a new
+are next, then compare every uploaded digest. Use `main` and a new
 preview-39 tag only, pre-release=true/latest=false. Publication evidence will be
 recorded separately; this checkpoint claims no remote write.
 
