@@ -170,16 +170,19 @@ game start ends in the stream's "Couldn't start the stream" result with the miss
 
 ### Which package for which system
 
-The natives link the system's own OpenSSL, FFmpeg, SDL2 and libplacebo, so a package runs only where those library
-versions exist. Build each package on its target:
+Release packages come from the [Linux release workflow](../.github/workflows/linux-release.yml), run for a `preview-*`/`v*`
+tag or by hand; publishing stays manual ([RELEASE_PROCESS.md](../RELEASE_PROCESS.md#release-workflow-and-packages)). Players
+install with the DELOS installer (`delos-installer.sh`, `DELOS-Installer.desktop`), which picks the package:
 
-| Package | Built on | For |
-|---|---|---|
-| Portable archive for SteamOS (`install-user.sh`) | The Deck's `delos-steamos` container, checked with `check-native-deps.sh` on SteamOS | Steam Deck (SteamOS) |
-| Arch package (`package-arch.sh`) | Current Arch or CachyOS | Arch, CachyOS |
-| SteamOS Flatpak | Carries its own libraries on the Freedesktop runtime | Steam Deck and any other distribution, or when unsure |
+| Package | Built in | Libraries | For |
+|---|---|---|---|
+| Standard portable archive (`install-user.sh`) | Steam Runtime 3 "sniper" SDK container | Its own newest OpenSSL, FFmpeg (VA-API, dav1d) and libplacebo beside the natives (RUNPATH `$ORIGIN`, `tools/linux/build-bundled-natives.sh`); SDL2, PulseAudio, Opus, VA-API, Vulkan, X11/Wayland and GL from the system | SteamOS and every x86-64 distribution with glibc 2.31 or newer |
+| Arch package (`package-arch.sh`) | `archlinux` container | The system's (pacman resolves them) | Arch, CachyOS, Manjaro, EndeavourOS |
+| Flatpak (`package-flatpak.py`) | `archlinux` container, from the Arch build | Its own on the Freedesktop runtime | Any distribution with Flatpak |
 
-A SteamOS update that changes one of those libraries needs a new SteamOS build; `check-native-deps.sh` shows it.
+The workflow fails when `check-native-deps.sh` finds a library missing for the portable archive in sniper's platform image
+(the graphics stack, `libGLESv2.so.2`, comes from the host there). A local build (above) links the build system's own
+libraries and fits only systems with the same versions; `check-native-deps.sh` on the target shows it.
 
 ### Logs
 

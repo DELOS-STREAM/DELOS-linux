@@ -35,7 +35,8 @@ artifact/version name. Version fields currently occur in `build.gradle.kts`,
 
 ## Required release contents and checks
 
-- Uniquely versioned portable and Arch packages; corresponding DELOS source
+- Uniquely versioned portable, Arch and Flatpak packages and the installer files from the
+  [release workflow](#release-workflow-and-packages); corresponding DELOS source
   with exact recursive gitlink sources.
   GitHub's automatic source archive alone omits submodule contents.
 - Relative-filename SHA256 sidecars for every archive. Verify with
@@ -52,6 +53,43 @@ The Preview 29 draft includes `package/linux/package-source.py`, an untracked
 helper for committed recursive sources. Review and validate it before use; it
 is not yet an established release tool. Package source from the exact committed
 preview revision and ensure shipped binaries correspond to that source.
+
+## Release workflow and packages
+
+[`.github/workflows/linux-release.yml`](.github/workflows/linux-release.yml) builds every Linux release package. It runs for
+a pushed `preview-*` or `v*` tag, or by hand (Actions → Linux release → Run workflow, with the tag the installer should
+download from; default `preview-N` from `linux-desktop/build.gradle.kts`). It never runs on an ordinary push; start it only
+when the maintainer asks for CI. It uploads artifacts and publishes nothing.
+
+| Job | Container | Result |
+|---|---|---|
+| `portable` | Steam Runtime 3 "sniper" SDK (pinned build and digest) | Standard portable archive: `tools/linux/build-bundled-natives.sh` builds OpenSSL, FFmpeg, dav1d and libplacebo from pinned, checksummed sources; the natives link them and carry them in the JAR (`-PlinuxNativeBundle`, unpacked beside the natives, RUNPATH `$ORIGIN`). Runs the Linux tests, checks every native's RUNPATH and runs the packaged-runtime smoke without the build tree's libraries. |
+| `portable-check` | Steam Runtime 3 "sniper" platform | The archive's own `check-native-deps.sh`; any `not found` fails the release. Only `libGLESv2.so.2` may come from the host, as the runtime takes the graphics stack from it. |
+| `arch` | `archlinux:base-devel` | Natives built against Arch's libraries, the Linux tests, the Arch package (`package-arch.sh`) and the Flatpak (`package-flatpak.py`, Freedesktop runtime 26.08) from that build. |
+| `release-files` | GitHub's Ubuntu runner | shellcheck and `tools/linux/test-delos-installer.sh`; the installer files for the tag; `SHA256SUMS`; artifact `delos-linux-release`. |
+
+Which package for which system:
+
+| Package | For |
+|---|---|
+| Standard portable archive `delos-linux-<version>-preview-<N>-x86_64.tar.gz` | SteamOS and every x86-64 distribution with glibc 2.31 (sniper's) or newer. Carries its own newest OpenSSL, FFmpeg and libplacebo; takes SDL2, PulseAudio, Opus, VA-API, Vulkan, X11/Wayland and GL from the system. |
+| Arch package `delos-linux-preview-<version>.preview-<N>-x86_64.pkg.tar.zst` | Arch and Arch-based systems with pacman (CachyOS, Manjaro, EndeavourOS). Uses the system's libraries; pacman installs its dependencies. |
+| Flatpak `delos-linux-<version>-preview-<N>-x86_64.flatpak` | Any distribution with Flatpak. Its own libraries on the Freedesktop runtime. |
+| `DELOS-Installer.desktop`, `delos-installer.sh` | The entry for players: detects SteamOS (`ID=steamos`), Arch (`ID`/`ID_LIKE` `arch`) or another system, offers the fitting packages (standard by default, the Arch package on Arch, the Flatpak where Flatpak exists), checks the SHA-256 sidecar, installs, adds DELOS to Steam with its artwork when ticked, and uninstalls (`--uninstall`). Built for the release's tag; `--help` lists the non-interactive options. |
+
+Bundled libraries and notices:
+
+- Versions, URLs and SHA-256 are pinned in `tools/linux/build-bundled-natives.sh` (the newest stable releases when it
+  last changed). Before each release, check OpenSSL and FFmpeg for security releases and update the pinned lines.
+- FFmpeg is LGPL-3.0-or-later (`--enable-version3`, no GPL or non-free parts) with only what DELOS uses: H.264, HEVC
+  and AV1 (VA-API and dav1d) for the stream, and the trailer formats. libplacebo is Vulkan-only with glslang.
+- The app carries the licence texts and a README with versions, sources, checksums and the FFmpeg configuration under
+  `licenses/bundled-native`. Attach `delos-linux-bundled-native-sources-<tag>.tar` (the exact source archives) to
+  the release with the packages: it is the corresponding source of the bundled LGPL libraries.
+
+Publishing (manual, after the workflow passed): download the `delos-linux-release` artifact, run `sha256sum -c SHA256SUMS`
+and every sidecar's `sha256sum -c`, then publish the pre-release with all its files under the same tag the workflow built
+the installer for, and verify as below.
 
 ## Commit, push and verify
 

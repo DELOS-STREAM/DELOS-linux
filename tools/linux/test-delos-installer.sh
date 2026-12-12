@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests of linux-desktop/package/linux/delos-installer.sh: the system detection, the options and the Steam shortcut file
+# (shortcuts.vdf). No network, no Steam, no installation. Usage: bash tools/linux/test-delos-installer.sh
+set -uo pipefail
+
+installer="$(cd -- "$(dirname -- "$0")/../.." && pwd)/linux-desktop/package/linux/delos-installer.sh"
+fixtures=$(mktemp -d "${TMPDIR:-/tmp}/delos-installer-test.XXXXXX")
+trap 'rm -rf -- "$fixtures"' EXIT
+failures=0
+checks=0
+
+expect() { # NAME EXPECTED ACTUAL
+    checks=$((checks + 1))
+    if [[ $2 != "$3" ]]; then
+        printf 'FAIL: %s: expected [%s], got [%s]\n' "$1" "$2" "$3"
+        failures=$((failures + 1))
+    fi
+}
+
+# Each case in a fresh shell: parse_args exits on a usage error
+installer_shell() { DELOS_INSTALLER_NO_MAIN=1 bash -c 'set -euo pipefail; source "$0"; '"$1" "$installer" 2>/dev/null; }
+
+# --- System detection --------------------------------------------------------------------------------------------------
+os_release() { printf '%s\n' "${@:2}" > "$fixtures/$1"; printf '%s' "$fixtures/$1"; }
+detect() { installer_shell "detect_system '$1'"; }
+
+expect "SteamOS (ID_LIKE=arch)" steamos "$(detect "$(os_release steamos 'NAME="SteamOS"' 'ID=steamos' 'ID_LIKE=arch' 'VARIANT_ID=steamdeck')")"
+expect "Arch" arch "$(detect "$(os_release arch 'NAME="Arch Linux"' 'ID=arch')")"
+expect "CachyOS" arch "$(detect "$(os_release cachyos 'NAME="CachyOS Linux"' 'ID=cachyos' 'ID_LIKE=arch')")"
+expect "EndeavourOS (quoted ID_LIKE)" arch "$(detect "$(os_release endeavouros 'ID=endeavouros' 'ID_LIKE="arch"')")"
+expect "Manjaro" arch "$(detect "$(os_release manjaro 'ID=manjaro' "ID_LIKE='arch'")")"
+expect "Ubuntu" other "$(detect "$(os_release ubuntu 'ID=ubuntu' 'ID_LIKE=debian')")"
+expect "Fedora" other "$(detect "$(os_release fedora 'ID=fedora')")"
+expect "Bazzite" other "$(detect "$(os_release bazzite 'ID=bazzite' 'ID_LIKE="fedora"')")"
+expect "arch only as part of a word" other "$(detect "$(os_release archlike 'ID=foo' 'ID_LIKE="archer debian"')")"
+expect "no os-release" other "$(detect "$fixtures/missing")"
+expect "PRETTY_NAME" "SteamOS 3.9" "$(installer_shell "os_field '$(os_release pretty 'ID=steamos' 'PRETTY_NAME="SteamOS 3.9"')' PRETTY_NAME")"
+
+# --- Options -----------------------------------------------------------------------------------------------------------
+state() { installer_shell "parse_args $1; printf '%s ' \"\$action\" \"\$mode\" \"\$steam\" \"\$release\" \"\$from\" \"\$ui\" \"\$interactive\" \"\$launch\""; }
+status() { installer_shell "parse_args $1" >/dev/null; printf '%s' "$?"; }
+
+expect "defaults ask everything" "install ask ask   auto 1 ask " "$(state '')"
+expect "--yes answers everything" "install auto no   auto 0 no " "$(state '--yes')"
+expect "--yes keeps explicit choices" "install flatpak yes   auto 0 yes " "$(state '--yes --flatpak --steam --launch')"
+expect "--mode VALUE" "install pacman ask   auto 1 ask " "$(state '--mode pacman')"
+expect "--mode=VALUE" "install portable ask   auto 1 ask " "$(state '--mode=portable')"
+expect "--release and --from" "install ask no preview-40 /tmp/x auto 1 ask " "$(state '--release preview-40 --from /tmp/x --no-steam')"
+expect "--uninstall" "uninstall ask ask   auto 1 ask " "$(state '--uninstall')"
+expect "--ui terminal" "install ask ask   terminal 1 ask " "$(state '--ui terminal')"
+expect "--help" "help ask ask   auto 1 ask " "$(state '--help')"
+expect "unknown option" 2 "$(status '--frobnicate')"
+expect "unknown mode" 2 "$(status '--mode snap')"
+expect "unknown dialog program" 2 "$(status '--ui qt')"
+expect "--release needs a value" 2 "$(status '--release')"
+expect "--release takes no option as its value" 2 "$(status '--release --yes')"
+expect "unsafe release tag" 2 "$(status "--release '../x'")"
+
+# --- Steam shortcuts.vdf -----------------------------------------------------------------------------------------------
+if command -v python3 >/dev/null 2>&1; then
+    helper="$fixtures/steam_helper.py"
+    installer_shell steam_helper_source > "$helper"
+    vdf="$fixtures/shortcuts.vdf"
+    # Another game Steam added, with a tag and a 64-bit field, as Steam writes them
+    python3 - "$vdf" <<'PY'
+import struct, sys
+def s(k, v): return b'\x01' + k + b'\0' + v + b'\0'
+def i(k, v): return b'\x02' + k + b'\0' + struct.pack('<I', v)
+entry = (i(b'appid', 3123456789) + s(b'AppName', b'Other Game') + s(b'Exe', b'"/usr/bin/other"') +
+         b'\x07LastPlayTime64\0' + struct.pack('<Q', 7) + b'\x00tags\0' + s(b'0', b'Favorite') + b'\x08')
+open(sys.argv[1], 'wb').write(b'\x00shortcuts\0' + b'\x000\0' + entry + b'\x08' + b'\x08\x08')
+PY
+    original=$(od -An -tx1 "$vdf" | tr -d ' \n')
+    exe='"/home/player/.local/opt/delos-linux-preview/bin/delos-linux-preview"'
+    expected_appid=$(python3 -c 'import sys, zlib; print(zlib.crc32((sys.argv[1] + "DELOS").encode()) | 0x80000000)' "$exe")
+
+    appid=$(python3 "$helper" add "$vdf" DELOS "$exe" '"/home/player/.local/opt/delos-linux-preview/bin/"' /icon.png '' '')
+    expect "add: Steam's id for exe + name" "$expected_appid" "$appid"
+    expect "add: the entry is found" "$expected_appid" "$(python3 "$helper" find "$vdf" DELOS)"
+    expect "add again: the same entry" "$expected_appid" "$(python3 "$helper" add "$vdf" DELOS "$exe" '' '' '' '')"
+    expect "add again: no duplicate" 1 "$(python3 "$helper" find "$vdf" DELOS | wc -l | tr -d ' ')"
+    expect "a backup of the user's file" "$original" "$(od -An -tx1 "$vdf.delos-backup" | tr -d ' \n')"
+
+    removed=$(python3 "$helper" remove "$vdf" DELOS)
+    expect "remove: the removed id" "$expected_appid" "$removed"
+    expect "remove: the other game stays byte for byte" "$original" "$(od -An -tx1 "$vdf" | tr -d ' \n')"
+
+    # A DELOS shortcut Steam added itself (its own appid) is reused, never doubled
+    steam_added="$fixtures/steam-added.vdf"
+    python3 - "$steam_added" <<'PY'
+import struct, sys
+def s(k, v): return b'\x01' + k + b'\0' + v + b'\0'
+entry = (b'\x02appid\0' + struct.pack('<I', 2643893307) + s(b'AppName', b'DELOS') +
+         s(b'Exe', b'"/home/player/.local/opt/delos-linux-preview/bin/delos-linux-preview"') + s(b'LaunchOptions', b'%u'))
+open(sys.argv[1], 'wb').write(b'\x00shortcuts\0\x000\0' + entry + b'\x08\x08\x08')
+PY
+    expect "Steam's own DELOS shortcut is reused" 2643893307 "$(python3 "$helper" add "$steam_added" DELOS "$exe" '' '' '' '')"
+    expect "Flatpak shortcut is DELOS too" 1 "$(python3 "$helper" add "$fixtures/flatpak.vdf" DELOS '"/usr/bin/flatpak"' '' '' \
+        'run io.github.delos_stream.DelosPreview' io.github.delos_stream.DelosPreview >/dev/null &&
+        python3 "$helper" find "$fixtures/flatpak.vdf" DELOS | wc -l | tr -d ' ')"
+    expect "a file that is no shortcuts.vdf is refused" 1 "$(printf 'garbage' > "$fixtures/bad.vdf";
+        python3 "$helper" add "$fixtures/bad.vdf" DELOS "$exe" '' '' '' '' >/dev/null 2>&1; printf '%s' "$?")"
+else
+    printf 'SKIP: shortcuts.vdf tests need python3\n'
+fi
+
+printf '%d checks, %d failed\n' "$checks" "$failures"
+(( failures == 0 ))
