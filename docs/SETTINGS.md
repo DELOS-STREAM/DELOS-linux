@@ -116,7 +116,9 @@ The same localized heading component groups every console row without adding foc
 `PsSettingsLayout.kt` is the console row/section reference. Automatic bitrate precedes fixed bitrate and its unlock;
 **Bitrate on metered networks** (`ps_metered_bitrate`, 2–50 Mbps, default 5) follows them, as the PC streams' metered
 bitrate follows theirs: on a network Android (DELOS for Linux: NetworkManager) marks as metered a console stream asks for at most this, at home or over the
-internet. Network → Internet play has **Play over the internet** (opt-in; on means a PSN sign-in kept on this device,
+internet. **Automatic bitrate on metered networks** (`ps_metered_auto_bitrate`, default on) follows it: on a metered network
+the console adapts the bitrate up to that cap; off holds the fixed bitrate, at most the cap. `ps_auto_bitrate` then decides only
+on other networks. Network → Internet play has **Play over the internet** (opt-in; on means a PSN sign-in kept on this device,
 sealed with the Android Keystore; turning it on opens Sony's sign-in, off signs this device out of PSN) and **Keep playing
 when Wi-Fi drops** (`ps_internet_handover`, default off, usable only while internet play is on): a home stream that loses
 Wi-Fi continues through PSN. Both exist only where the platform has internet play (Android) and only in a PS5's settings.

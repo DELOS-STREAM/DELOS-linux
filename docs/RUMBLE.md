@@ -138,7 +138,11 @@ background.
 
 Every rumble decision is one line that starts with `RumblePlayback` (`LimeLog.info`: logcat and the app's diagnostic log, Debug
 info → Share diagnostic log). The host event itself is the line `Rumble on gamepad N: low high` (hex, `DelosStreamActivity`)
-that comes first. Read the lines of one stream like this:
+that comes first. A game sends its rumble many times a second, so the diagnostic log keeps only a rumble's start (zero to
+non-zero) and end (back to zero) line by line, per gamepad and per vibrator output; the values between are counted, and while a
+rumble goes on a summary such as `Rumble on gamepad 0: 287 more event(s) in 5000 ms, max 65535` or `RumblePlayback single#1a2b3c
+id=0: 287 more event(s) in 5000 ms, max 200` follows every 5 s and at its end (`RumbleLogGate`). A debug build writes every line
+to logcat as before (`adb logcat -s Rumble RumblePlayback`). Read the lines of one stream like this:
 
 | Line | Meaning |
 | --- | --- |

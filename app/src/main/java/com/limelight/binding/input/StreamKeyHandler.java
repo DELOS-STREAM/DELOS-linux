@@ -45,6 +45,9 @@ public final class StreamKeyHandler {
         /** Whether the stream menu takes the key (its shortcut, or the open menu on this display). */
         boolean streamMenuTakesKey(KeyEvent event);
 
+        /** Whether the stream loader takes the key: B, Back and Escape cancel it while it can be cancelled (LoaderKeys). */
+        boolean loaderTakesKey(KeyEvent event);
+
         /** The Full keyboard that is up, on this display or on the external control display; null when there is none. */
         @Nullable
         KeyBoardLayoutController visibleFullKeyboard();
@@ -302,9 +305,9 @@ public final class StreamKeyHandler {
     }
 
     public boolean handleKeyDown(KeyEvent event) {
-        // Delos: the stream menu shortcut first. The focused stream view gets keys before the activity's
-        // dispatchKeyEvent() (onKeyPreIme), and the controller handler below eats every gamepad button.
-        if (host.streamMenuTakesKey(event)) {
+        // Delos: the loader's cancel keys, then the stream menu shortcut. The focused stream view gets keys before the
+        // activity's dispatchKeyEvent() (onKeyPreIme), and the controller handler below eats every gamepad button.
+        if (host.loaderTakesKey(event) || host.streamMenuTakesKey(event)) {
             return true;
         }
 
@@ -397,7 +400,7 @@ public final class StreamKeyHandler {
 
     public boolean handleKeyUp(KeyEvent event) {
         // Delos: see handleKeyDown()
-        if (host.streamMenuTakesKey(event)) {
+        if (host.loaderTakesKey(event) || host.streamMenuTakesKey(event)) {
             return true;
         }
 

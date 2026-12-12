@@ -13,7 +13,7 @@
     <string name="help_list_aspect_ratio_3_2">比16:10更高，用于部分笔记本电脑和平板，例如Surface设备。本屏幕或电脑屏幕为3:2时选择它。</string>
     <string name="help_list_fps">设置电脑每秒发送的视频帧数。数值越高，动作越流畅，但会增加电脑和解码器的负担。除非有特别原因，否则请与屏幕刷新率保持一致。</string>
     <string name="help_seekbar_bitrate_kbps">设置视频数据预算。码率越高，运动画面保留的细节越多，但网络无法维持时可能卡顿或丢包。串流菜单 > 码率只更改当前串流。</string>
-    <string name="help_seekbar_metered_bitrate_kbps">为Android标记为按流量计费的网络（如移动数据或部分热点）单独设置视频码率。数值越低，用的流量越少，但画面细节会降低。设为0时使用常规视频码率的1/4。</string>
+    <string name="help_seekbar_metered_bitrate_kbps">为标记为计费的网络（移动数据、热点）单独设置视频码率。数值越低，用的流量越少，但画面细节会降低。设为0时使用常规视频码率的1/4。</string>
     <string name="help_frame_pacing">控制解码后的帧何时显示到屏幕：等待越少响应越快，而缓冲可让动作更稳定。默认为最低延迟。Warp模式会向电脑请求额外帧，可能并非所有设备都支持。</string>
     <string name="help_checkbox_async_decode">让视频解码器在帧就绪后立即输出，而不是等待定期检查。适用于H.264、HEVC和AV1。如果画面冻结、碎裂或不稳定，请关闭此项。</string>
     <string name="help_pref_low_latency_frame_balance">更频繁地检查解码器，并丢弃排队的旧帧，以免画面落后。启用后会选择“平衡”帧节奏，除非快速V-Sync或相位锁定优先。</string>

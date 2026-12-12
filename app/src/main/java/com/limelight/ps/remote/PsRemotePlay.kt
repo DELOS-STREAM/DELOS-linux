@@ -67,16 +67,27 @@ object PsRemotePlay : PsInternetPlay {
      */
     fun leaveLeftover(record: PsnSessionRecord, leave: (String) -> Unit) {
         val id = record.pendingSession ?: return
-        try {
+        if (leave(record, id, "a session left behind", leave)) PsLog.i(TAG, "left a session an earlier start left behind")
+    }
+
+    /**
+     * Leaves the PSN session [id] ([what] names it in the log); true when PSN confirmed it. An answer from PSN, a refusal too (HTTP
+     * 404: the console or PSN ended the session already), forgets it in [record]; without an answer it stays there, and the next
+     * start leaves it ([leaveLeftover]).
+     */
+    fun leave(record: PsnSessionRecord?, id: String, what: String, leave: (String) -> Unit): Boolean {
+        val left = try {
             leave(id)
-            PsLog.i(TAG, "left a session an earlier start left behind")
+            true
         } catch (e: PsException) {
-            if (e.httpStatus == null) { PsLog.i(TAG, "a session left behind could not be left: ${e.message}"); return }
-            PsLog.i(TAG, "a session left behind is gone already (HTTP ${e.httpStatus})")
+            if (e.httpStatus == null) { PsLog.i(TAG, "$what could not be left: ${e.message}"); return false }
+            PsLog.i(TAG, "$what is gone already (HTTP ${e.httpStatus})")
+            false
         } catch (e: java.io.IOException) {
-            PsLog.i(TAG, "a session left behind could not be left: ${e.javaClass.simpleName}")
-            return
+            PsLog.i(TAG, "$what could not be left: ${e.javaClass.simpleName}")
+            return false
         }
-        record.pendingSession = null
+        if (record != null && record.pendingSession == id) record.pendingSession = null
+        return left
     }
 }

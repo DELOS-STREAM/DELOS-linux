@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import com.limelight.ps.PsException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -206,6 +207,21 @@ class PsnSignallingTest {
         val offline = Record("old")
         PsRemotePlay.leaveLeftover(offline) { throw IOException("no network") }
         assertEquals("old", offline.pendingSession)
+    }
+
+    @Test fun theLeaveAtTheEndForgetsASessionTheConsoleAlreadyEnded() {
+        // The stream's end: PSN answers 404 when the console's side closed the session first; the next start must not leave it again
+        val record = Record("s1")
+        assertFalse(PsRemotePlay.leave(record, "s1", "the session") { throw PsException("PSN leave: HTTP 404", httpStatus = 404) })
+        assertNull(record.pendingSession)
+        // A confirmed leave
+        record.pendingSession = "s2"
+        assertTrue(PsRemotePlay.leave(record, "s2", "the session") {})
+        assertNull(record.pendingSession)
+        // No answer (the network is gone): kept for the next start
+        record.pendingSession = "s3"
+        assertFalse(PsRemotePlay.leave(record, "s3", "the session") { throw IOException("Software caused connection abort") })
+        assertEquals("s3", record.pendingSession)
     }
 
     /** PSN answered in place (no network): records each request's Authorization header and path. */

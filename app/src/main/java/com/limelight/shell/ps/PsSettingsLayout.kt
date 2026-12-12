@@ -20,6 +20,7 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "checkbox_enable_hdr",
             "ps_unlock_bitrate",
             "ps_metered_bitrate",
+            "ps_metered_auto_bitrate",
         )),
         PsSettingsSection(R.string.settings_section_timing, listOf(
             "frame_pacing",

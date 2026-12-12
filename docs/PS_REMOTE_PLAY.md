@@ -69,7 +69,10 @@ carry no controller index; multiple-controller support is outside this specifica
     claim no loss with a fixed bitrate (Keep bitrate high) was tried and removed pending a PS5 measurement (#190).
     On a network Android marks as metered (`ConnectivityManager.isActiveNetworkMetered`; DELOS for Linux: NetworkManager's
     `Metered`; `PsRoutes.metered`, read at every session, so a handover too), the request is at most `ps_metered_bitrate` (default 5 Mbit/s, about 2.3 GB per hour), for a fixed
-    bitrate and for the automatic ceiling alike, on the LAN (a metered hotspot) and over the internet. The start shows a
+    bitrate and for the automatic ceiling alike, on the LAN (a metered hotspot) and over the internet. Whether a metered
+    session is automatic or fixed is its own switch, `ps_metered_auto_bitrate` (default on; `PsPrefs.autoBitrate(prefs, metered)`),
+    so a player can hold a fixed bitrate at home and let the console adapt on mobile data; the loss report
+    (`PsPrefs.lossReport`) follows the session's choice. The start shows a
     notice with the cap and the data an hour uses at most; the PC streams' metered warning is not shown for a console.
 11. Console address and route (`PsRoutes.plan`): every start runs a broadcast search that stops at the paired console's
     answer (host id = paired MAC), so a console that moved to another address (Wi-Fi to Ethernet, a new lease) is found and
@@ -94,16 +97,30 @@ carry no controller index; multiple-controller support is outside this specifica
     PSN answer without a refresh token still pairs (only the tokens are not kept). A sign-in with another account forgets
     the console matches; removing a console forgets its match, removing the last PlayStation signs out. A refused refresh
     signs out. Each PSN call takes the token of its moment (`PsnApi(token: () -> String)`), so leaving after a long stream
-    uses a refreshed one. The session id is recorded when PSN creates it and forgotten when the leave is answered; a start
-    first leaves a recorded session (a crash, a kill by the system, a failed leave), and leaving waits for "member deleted" or
+    uses a refreshed one. The session id is recorded when PSN creates it and forgotten when PSN answers the leave
+    (`PsRemotePlay.leave`): a confirmed leave, and an HTTP 404 too, which PSN gives when the console's end of the stream
+    closed the session first (the Odin's field test of 2026-12-12: the leave at the stream's end failed and the next start
+    found the session gone, HTTP 404); only a leave without an answer keeps it, and the next start leaves it first (a
+    crash, a kill by the system, no network). Leaving waits for "member deleted" or
     "session deleted". Back during the start closes the route at once: the push handshake, every PSN wait, STUN, the hole
     punch sockets and the switch wait end. STUN asks Google's and Cloudflare's servers, one per address, all at once, and
     waits 2 s in total; no answer fails the start as a network that blocks UDP, before the console is woken. A device
     without an IPv4 route fails at once. The quiet waits of the hole punch end after 3 s at most. The failure screen names
-    the step and a translated reason (`PsRemoteFailure`: sign-in refused, PSN not answering, no matching console, console
-    not answering, NAT, UDP blocked, no IPv4, registration refused, other); the detail stays in the log. A console that does
+    the step (`PsRemoteStep.text`: sign-in, finding the console, PSN session, network path, waking, the two holes,
+    registration, session, switch) and a translated reason (`PsRemoteFailure`: sign-in refused, PSN not answering, no
+    matching console, console not answering, NAT, UDP blocked, no IPv4, registration refused, other); the detail stays in the
+    log. While it runs, each step gives the loader its own stage name (`PsRemoteStep.stage`), which `StreamLoader` turns into
+    a funny line of that step's set (`stream_loader_lines_ps_internet_*`, three per step, told in turn; both holes share one
+    set), like every other stage. A console that does
     not join forgets its PSN match, so the next start looks it up again. The RESULT replies to the console's signalling go
     out on their own thread with a bounded queue; at most 64 unread notifications are kept.
+
+    Over the internet the stream is tuned for a long path (`PsPrefs`, `PsConnection.streamSize`; the LAN keeps the
+    settings as they are): the resolution stays the player's choice on every route and network, never lowered
+    automatically (owner, 2026-12-12; a reconnect after repeated drops no longer steps down to 720p either), a keyframe asked for at every lost frame
+    (`keyframeOnLoss`, as the `ps_keyframe_on_loss` setting does on the LAN), and one more frame in the video queue and in
+    the audio buffer (start and most). The protocol has no FEC setting for the client: the console picks the FEC units per
+    frame, and the launch spec's `bwLoss` (0.001 in every known client) has no documented effect, so it is not changed.
 
     `ps_internet_handover` (off by default, needs internet play): when a LAN stream goes silent (10 s), the reconnect may
     take internet play if the console is not found on the new network, with the notice "Wi-Fi lost: switching to internet
@@ -124,7 +141,11 @@ carry no controller index; multiple-controller support is outside this specifica
 16. Background: leaving the stream activity without leaving the stream (Home, another app) parks the session
     (`PsSessionPark`) for 5 minutes with its heartbeats and acks running. Coming back to Delos opens the stream again by
     itself (`ShellActivity.onResume`, while the parked session still answers); starting the same console also takes it
-    back. Either way there is no wake and no new session, and the picture starts from a keyframe.
+    back. Either way there is no wake and no new session, and the picture starts from a keyframe. A parked session is not
+    taken back when this device is on another network than when the session opened (its IPv4 address toward the
+    internet, `PsRoutes.localAddress`: a hotspot left for home Wi-Fi), or when no packet of it arrives within 2 s; it is
+    closed and the same start opens a new session with the route plan (LAN first), with the moving tunnel. A failed
+    stream's report offer is dropped once a later stream started (`ProblemDetector.outdated`).
 17. DualSense: the console is told the controller is a DualSense, so it sends haptics as voice-coil PCM (audio marker 0x02).
     With `ps_dualsense_usb` on, `PsConnection` sends this waveform to `DualSenseHaptics` for a wired DualSense.
     Without that output, `PsStream` converts the mean PCM level per channel to rumble. Trigger effects (data type 11)
@@ -196,6 +217,7 @@ The shared `list_frame_generation` key defaults to `"1"` (off); see [FRAME_GENER
 | `ps_sound_on_device` | Boolean | `true` | Keeps stream audio on the device instead of the USB DualSense; hidden without USB host (DELOS for Linux) |
 | `ps_unlock_bitrate` | Boolean | `false` | Raises fixed-bitrate maximum from `MAX_BITRATE_KBPS` (50,000 kbit/s) to `UNLOCKED_MAX_BITRATE_KBPS` (200,000 kbit/s); minimum is `MIN_BITRATE_KBPS` (2,000 kbit/s) |
 | `ps_metered_bitrate` | Integer kbit/s; `MIN_BITRATE_KBPS`–`MAX_BITRATE_KBPS` (2,000–50,000), UI step `METERED_BITRATE_STEP_KBPS` (1,000) | `METERED_BITRATE_DEFAULT_KBPS` (5,000) | `PsPrefs.sessionBitrateKbps`: on a metered network the request is at most this, for a fixed bitrate and the automatic ceiling |
+| `ps_metered_auto_bitrate` | Boolean | `true` | `PsPrefs.autoBitrate(prefs, metered)`: on a metered network the session is automatic (ceiling at most `ps_metered_bitrate`) when on, fixed (at most `ps_metered_bitrate`) when off; `ps_auto_bitrate` decides only on other networks. On by default: adapting below the cap never uses more data than holding it |
 | `ps_internet_handover` | Boolean (PS5 file only) | `false` | A LAN stream's reconnect may continue over internet play when the console is not found on the new network; needs internet play on |
 | Play over the internet | Not a preference: on while `PsnTokenStore` keeps a sealed sign-in (`ps_psn`) | Off | Android only, PS5 settings only; on opens pairing's sign-in screen, whose sign-in keeps the tokens, off signs this device out of PSN (item 11) |
 | `ps_gyro_aim_sensitivity` | Legacy `"low"`, `"normal"`, `"high"` | Not an active setting | Migrates once to the two axis keys with factors 0.5, 1 or 2; removed after migration |

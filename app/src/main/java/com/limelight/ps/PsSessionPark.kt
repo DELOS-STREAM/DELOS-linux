@@ -10,23 +10,30 @@ internal class PsStreamInfo(val width: Int, val height: Int, val videoHeader: By
  * A PlayStation session kept alive while the stream activity is in the background (#121): the Takion stream keeps its heartbeats,
  * acks and controller state, the ctrl connection answers its heartbeats, and pictures and sound are dropped. Coming back to DELOS
  * opens the stream again by itself ([waiting], ShellActivity.onResume); starting the same
- * console again within [KEEP_MS] takes the session back without waking the console or a new session; after that, or when a
- * session for another console starts, the parked one is closed. One session at most.
+ * console again within [KEEP_MS] takes the session back without waking the console or a new session; after that, when a
+ * session for another console starts, or when this device is on another network now (a hotspot left for home Wi-Fi: the
+ * session's path is gone, a new one takes the LAN first), the parked one is closed. One session at most.
  */
 internal object PsSessionPark {
     private class Parked(val consoleId: String, val stream: PsStream, val ctrl: PsCtrl?, val request: PsStreamRequest, val info: PsStreamInfo,
-                         val at: Long)
+                         val internet: Boolean, val network: String?, val at: Long)
+
+    /** What [take] gives back: the session, and whether it runs over the internet. */
+    class Taken(val stream: PsStream, val ctrl: PsCtrl?, val request: PsStreamRequest, val info: PsStreamInfo, val internet: Boolean)
 
     private var parked: Parked? = null
 
-    /** Keeps [stream] and [ctrl] for [consoleId]; a session parked before is closed. */
+    /**
+     * Keeps [stream] and [ctrl] for [consoleId]; a session parked before is closed. [network] is this device's address when the
+     * session opened (PsRoutes.localAddress), [internet] whether it came over the internet.
+     */
     @Synchronized
-    fun park(consoleId: String, stream: PsStream, ctrl: PsCtrl?, request: PsStreamRequest, info: PsStreamInfo) {
+    fun park(consoleId: String, stream: PsStream, ctrl: PsCtrl?, request: PsStreamRequest, info: PsStreamInfo, internet: Boolean, network: String?) {
         closeParked()
         stream.listener = object : PsStreamListener {
             override fun onEnded(reason: String) { PsLog.i(TAG, "parked session ended: $reason"); drop(stream) }
         }
-        val p = Parked(consoleId, stream, ctrl, request, info, SystemClock.uptimeMillis())
+        val p = Parked(consoleId, stream, ctrl, request, info, internet, network, SystemClock.uptimeMillis())
         parked = p
         PsLog.i(TAG, "session parked")
         thread(name = "ps-park", isDaemon = true) {
@@ -35,15 +42,26 @@ internal object PsSessionPark {
         }
     }
 
-    /** The parked session of [consoleId], taken out of the park; null when there is none (any other parked session is closed). */
+    /**
+     * The parked session of [consoleId], taken out of the park; null when there is none (any other parked session is closed), or
+     * when this device is on another [network] than when it opened ([sameNetwork]: it is closed, and a new session starts).
+     */
     @Synchronized
-    fun take(consoleId: String): Triple<PsStream, PsCtrl?, Pair<PsStreamRequest, PsStreamInfo>>? {
+    fun take(consoleId: String, network: String?): Taken? {
         val p = parked ?: return null
         parked = null
         if (p.consoleId != consoleId) { close(p); return null }
+        if (!sameNetwork(p.network, network)) {
+            PsLog.i(TAG, "parked session not taken back: this device is on another network now")
+            close(p)
+            return null
+        }
         PsLog.i(TAG, "parked session taken back after ${(SystemClock.uptimeMillis() - p.at) / 1000} s")
-        return Triple(p.stream, p.ctrl, p.request to p.info)
+        return Taken(p.stream, p.ctrl, p.request, p.info, p.internet)
     }
+
+    /** Whether a session opened at the address [parked] still has its path at [now]: the same address, and one at all. */
+    fun sameNetwork(parked: String?, now: String?): Boolean = parked != null && parked == now
 
     /** The console whose parked session still answers (packets within [quietLimitMs]), so the shell can return into its stream; null otherwise. */
     @Synchronized

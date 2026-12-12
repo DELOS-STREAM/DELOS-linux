@@ -151,6 +151,17 @@ class ProblemDetectorTest {
             ProblemDetector.streamFailed(first.ledger, now + ProblemDetector.STREAM_OFFER_COOLDOWN_MS, "Connection lost", null).problem!!.kind)
     }
 
+    @Test fun aFailedStreamFollowedByAStreamThatRanIsNoLongerOffered() {
+        // A resume that failed, then "Try again" streamed: the card must not show up when the player leaves that stream
+        val failed = ProblemDetector.streamFailed(ProblemLedger(), now, "Couldn't start the stream", null).problem!!
+        assertTrue(ProblemDetector.outdated(failed, streamStartedAtMs = now + minute))
+        assertEquals(false, ProblemDetector.outdated(failed, streamStartedAtMs = now - minute))
+        assertEquals(false, ProblemDetector.outdated(failed, streamStartedAtMs = 0))
+        // A crash stays until it is answered, streams or not
+        val crash = Problem("crash-1", ProblemKind.JAVA_CRASH, now, "", "")
+        assertEquals(false, ProblemDetector.outdated(crash, streamStartedAtMs = now + minute))
+    }
+
     @Test fun theSessionMarkerTextRoundTrips() {
         val record = SessionRecord(123, 1000, 2000, inForeground = true)
         assertEquals(record, SessionRecord.parse(record.format()))

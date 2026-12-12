@@ -3,6 +3,7 @@
     <string name="ps_remote_step_sign_in">インターネット経由のプレイ: PSN にサインイン</string>
     <string name="ps_remote_step_find">インターネット経由のプレイ: PSN でコンソールを検索</string>
     <string name="ps_remote_step_session">インターネット経由のプレイ: PSN セッション</string>
+    <string name="ps_remote_step_nat">インターネット経由のプレイ: ネットワーク経路を確認中</string>
     <string name="ps_remote_step_wake">インターネット経由のプレイ: PSN 経由でコンソールを起動</string>
     <string name="ps_remote_step_ctrl_hole">インターネット経由のプレイ: コンソールに接続中（コントロール）</string>
     <string name="ps_remote_step_register">インターネット経由のプレイ: コンソールに登録中</string>
@@ -31,5 +32,52 @@
     <string name="ps_settings_internet_play_description">外出先から PSN 経由で PS5 をプレイします。オンにすると Sony のサインインが開き、サインインはこのデバイスに暗号化して保存されます。オフにするとこのデバイスは PSN からサインアウトします。PSN アカウントの設定ですべてのデバイスをサインアウトできます。両方のネットワークで直接接続が可能である必要があります。これは Sony の公式機能ではありません。</string>
     <string name="ps_settings_internet_handover_title">Wi-Fi が切れてもプレイを続ける</string>
     <string name="ps_settings_internet_handover_description">自宅で始めたストリームが Wi-Fi を失うと、モバイルデータなどでインターネットと PSN 経由で続きます。オフ: ストリームは自宅のネットワークを待ちます。「インターネット経由でプレイ」が必要です。</string>
-    <string name="ps_settings_metered_bitrate_description">Android が従量制とみなすネットワーク（モバイルデータや一部のテザリングなど）で、PlayStation のストリームが使う上限です。自宅でもインターネット経由でも適用されます。値が低いほどデータ使用量が減ります。5 Mbps は 1 時間あたり約 2.3 GB です。</string>
+    <string name="ps_settings_metered_bitrate_description">従量制としてマークされたネットワーク（モバイルデータ、テザリング）で、PlayStation のストリームが使う上限です。自宅でもインターネット経由でも適用されます。値が低いほどデータ使用量が減ります。5 Mbps は 1 時間あたり約 2.3 GB です。</string>
+    <string name="ps_settings_metered_auto_bitrate_title">従量制ネットワークでの自動ビットレート</string>
+    <string name="ps_settings_metered_auto_bitrate_description">従量制としてマークされたネットワーク（モバイルデータ、テザリング）では、本体がビットレートを自動で選び、従量制ネットワークのビットレートを上限とし、回線が不安定なときは下げます。オフ：固定ビットレートを使い、上限はその値です。ほかのネットワークは自動ビットレートの設定に従います。</string>
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>PSN のパスを入口で見せています</item>
+        <item>PSN のゲストリストで名前を確認中</item>
+        <item>PSN の鍵をポケットから探しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>%1$s の住所を PSN に聞いています</item>
+        <item>インターネットのどこかにいる %1$s を探しています</item>
+        <item>PSN のソファの下まで %1$s を探しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>PSN で二人分の席を予約中</item>
+        <item>%1$s への専用回線を開いています</item>
+        <item>PSN に %1$s を紹介してもらっています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>外からどう見えるかインターネットに聞いています</item>
+        <item>%1$s までのルーターを数えています</item>
+        <item>ルーターがどのドアを開けているか確認中</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>街の向こうから %1$s を起こしています</item>
+        <item>%1$s にモーニングコール中</item>
+        <item>PSN 経由で %1$s の呼び鈴を鳴らしています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>%1$s までトンネルを掘っています</item>
+        <item>2 台のルーターの間をパケットでこっそり通過中</item>
+        <item>フェンス越しに %1$s へパケットを投げています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>%1$s に身分証を見せています</item>
+        <item>%1$s と秘密の鍵を交換中</item>
+        <item>%1$s に自己紹介をし直しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>遠くから %1$s と握手中</item>
+        <item>遠回りしてリモートプレイのセッションを開いています</item>
+        <item>%1$s に旅先からだと伝えています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>%1$s に映像をこっちへ送ってもらっています</item>
+        <item>トンネルに映像を転がしています</item>
+        <item>長距離用のピクセルを温めています</item>
+    </string-array>
 </resources>

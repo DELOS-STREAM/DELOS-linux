@@ -144,4 +144,11 @@ object ProblemDetector {
         val problem = Problem("stream-$nowMs", ProblemKind.STREAM_FAILED, nowMs, title.take(Problem.SUMMARY_MAX), details.orEmpty())
         return Detection(problem, ledger.copy(streamOfferMs = nowMs))
     }
+
+    /**
+     * Whether the offer for [problem] is out of date: a failed stream the user already got past, because a stream started after it
+     * ([streamStartedAtMs]; "Try again" succeeded). Other problems stay until they are answered.
+     */
+    fun outdated(problem: Problem, streamStartedAtMs: Long): Boolean =
+        problem.kind == ProblemKind.STREAM_FAILED && streamStartedAtMs > problem.atMs
 }

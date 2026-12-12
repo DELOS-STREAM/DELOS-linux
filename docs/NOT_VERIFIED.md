@@ -35,4 +35,5 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The Android TV launcher banner | The TCL TV runs Google TV, which shows round app icons | Not tested |
 | The TV home screen row of recently played games and its wide cards | Not yet run on a TV | Unit tests against a simulated TV provider and of the cards |
 | The Ethernet icon in the status bar | The test devices are on Wi-Fi | Unit tests |
+| DELOS Tide on graphics chips other than Snapdragon's Adreno (MediaTek, Exynos, Google Tensor) | No such handheld or phone; the TCL TV hides Tide | The own motion on the Android emulator, on the Mac's OpenGL against DELOS for Apple's Metal, and on the Steam Deck (DELOS for Linux) |
 | Ambient mode (Blur and Glow) during a stream | Not yet run on a device | Unit tests of the Glow math, the edge sampling and the settings |

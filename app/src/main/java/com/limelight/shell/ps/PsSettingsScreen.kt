@@ -259,7 +259,7 @@ private fun psRows(
                 enabled = caps != null && stream.enabled(spec, caps) && !(bitrate && auto), impact = impact(spec.key, values))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
-                meteredBitrateRow(res, spec, values, prefs)) else listOf(row)
+                meteredBitrateRow(res, spec, values, prefs), meteredAutoBitrateRow(res, values, prefs)) else listOf(row)
         }
     // A console row the device has no use for is hidden as the classic ones (PlayStation sound on device without USB host)
     val own = psOnlyRows(tab, values, prefs, ps5).filter { it.key !in (caps?.hidden ?: emptySet()) }
@@ -276,6 +276,15 @@ private fun meteredBitrateRow(res: com.limelight.shell.platform.ShellText, spec:
     return PsRow(PsPrefs.METERED_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.title_seekbar_metered_bitrate), text, text,
         RowValue.Slider(value, PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS, PsPrefs.METERED_BITRATE_STEP_KBPS, spec.unit, spec.divisor) {
             prefs.edit().putInt(PsPrefs.METERED_BITRATE, it).apply()
+        })
+}
+
+/** Automatic bitrate on a metered network (PsPrefs.METERED_AUTO_BITRATE), apart from the home choice; capped by the row above. */
+private fun meteredAutoBitrateRow(res: com.limelight.shell.platform.ShellText, values: Map<String, *>, prefs: SharedPreferences): PsRow {
+    val text = res.getString(R.string.ps_settings_metered_auto_bitrate_description)
+    return PsRow(PsPrefs.METERED_AUTO_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.ps_settings_metered_auto_bitrate_title), text, text,
+        RowValue.Toggle(values[PsPrefs.METERED_AUTO_BITRATE] as? Boolean ?: true) {
+            prefs.edit().putBoolean(PsPrefs.METERED_AUTO_BITRATE, it).apply()
         })
 }
 

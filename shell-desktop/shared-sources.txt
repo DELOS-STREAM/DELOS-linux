@@ -234,6 +234,7 @@ com/limelight/binding/video/PearlFilter.java
 com/limelight/binding/video/TideDecisions.java
 com/limelight/binding/video/TideShaders.java
 com/limelight/binding/video/TideCameraFit.java
+com/limelight/binding/video/TideFlow.java
 com/limelight/shell/LoaderCancel.kt
 com/limelight/shell/StreamMenuInput.kt
 com/limelight/shell/LaunchParameterPreferences.kt

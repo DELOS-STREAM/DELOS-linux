@@ -541,7 +541,7 @@ public class RumblePlaybackTest {
     }
 
     @Test
-    public void aPulseLogsItsWaveformAndALaterEventAtTheSameAmplitudeSaysNothingWasCalled() {
+    public void aPulseLogsItsWaveformAndLaterEventsOfTheSameRumbleOnlyAsASummary() {
         playback.stop();
         playback = new RumblePlayback(RumblePresets.PULSE_25.profile);
         Vibrator vibrator = vibrator(true);
@@ -549,8 +549,16 @@ public class RumblePlaybackTest {
         String first = log.only("host 0400 0000");
         assertTrue(first, first.contains("translated amp 50: vibrate pulse waveform on/off 20/20 ms amp 50 repeating until cancelled via"));
         log.lines.clear();
+        // The rumble goes on: its events are counted, not written into the diagnostic log one by one
         playback.single(vibrator, TAIL, (short) 0);
-        assertTrue(log.only("host 0400 0000").contains("no vibrator call, the pulse waveform at amp 50 is already playing"));
+        assertTrue(log.lines.toString(), log.lines.isEmpty());
+        idle(RumbleLogGate.WINDOW_MS);
+        playback.single(vibrator, TAIL, (short) 0);
+        String summary = log.only("more event(s)");
+        assertTrue(summary, summary.startsWith("RumblePlayback single#") && summary.endsWith(": 2 more event(s) in 5000 ms, max 50"));
+        // Its end has a line of its own
+        playback.single(vibrator, (short) 0, (short) 0);
+        assertTrue(log.only("host 0000 0000").contains("cancel via Vibrator.cancel() requested by host zero"));
     }
 
     @Test

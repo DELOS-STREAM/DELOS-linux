@@ -140,6 +140,7 @@ class ShellActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Debug builds: the A/B measurement's extras (StreamAb), also on an art://launch link
         if (savedInstanceState == null) com.limelight.binding.video.StreamAb.configure(intent)
+        if (savedInstanceState == null) com.limelight.binding.video.TideMotionSwitch.configure(intent)
         ControllerGlyphs.start(this)
         com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
         placement = ShellPlacement(this)
@@ -239,6 +240,7 @@ class ShellActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         com.limelight.binding.video.StreamAb.configure(intent)
+        com.limelight.binding.video.TideMotionSwitch.configure(intent)
         ShellLink.from(this, intent)?.let { links.value = it }
         StreamResult.take(intent)?.let { results.value = it }
     }

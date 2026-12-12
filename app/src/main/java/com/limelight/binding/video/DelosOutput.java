@@ -199,6 +199,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private final android.util.SparseArray<ProgramUniforms> programUniforms = new android.util.SparseArray<>();
     private DelosOutputDimensions.Plan dimensionsPlan;
     private int plannedWidth, plannedHeight, plannedSupersamplingLevel;
+    // What the cached picture was drawn with: a repeated frame reuses it only while these hold (renderedQuality -1: none yet)
+    private int renderedQuality = -1;
+    private float renderedSharpness;
+    private boolean renderedHdr;
+    // Frame generation with supersampling: the supersampled picture resampled to the display, which Tide works on
+    private int generationTexture, generationFramebuffer, generationProgram, generationWidth, generationHeight;
 
     private static final class ProgramUniforms {
         final int viewport, strength, enabled, source, hdr, orient;
@@ -779,49 +785,73 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             activeInternalHeight = internalHeight;
             activePresentationWidth = w;
             activePresentationHeight = h;
-            int source = colorTexture;
-            int sampledWidth = width;
-            int sampledHeight = height;
-            int selectedProgram = supersamplePresentProgram;
-            if (sharpenOnly) {
-                try {
-                    if (sharpenProgram == 0) sharpenProgram = createUpscaleProgram(diagnosticContext,"delos/sharpen_only.frag");
-                } catch (Exception e) { throw new IllegalStateException("Sharpen only",e); }
-                selectedProgram = sharpenProgram;
-            } else {
-                // DELOS Pearl reconstructs at the internal size (its detail step sharpens at the stream size; the Sharpness
-                // setting strengthens it); the presentation pass only resamples to the display
-                ensureSupersampleTarget(internalWidth,internalHeight);
-                try {
-                    if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit);
-                } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
-                // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
-                // The net's strength follows the display's height h, what the player sees after any supersampling
-                pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
-                        PearlNet.strength(height,h),hdrActive,pearlQuality.qn());
-                source = supersampleTexture;
-                sampledWidth = internalWidth;
-                sampledHeight = internalHeight;
+            // Frame generation tests the decoded frame before anything is drawn for it: a repeat of the game's newest picture (a
+            // 30 fps game in a 60 fps stream sends every picture twice) needs no new output picture, so Pearl does not run for it
+            // again, unless what Pearl draws changed since its last picture; its refresh goes to the next generated step
+            Tide generator = arrivalActive ? null : frameGenerator();
+            int kind = Tide.NEW_PICTURE;
+            if (generator != null) {
+                try { kind = generator.classify(colorTexture); }
+                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; }
             }
-            if (outputWidth!=w || outputHeight!=h || dimensionsChanged) {
-                outputWidth=w; outputHeight=h;
-                LimeLog.info("DELOS output: " + width + "x" + height + " -> " + internalWidth + "x" +
-                        internalHeight + " -> " + w + "x" + h + (supersampling ? " (supersampling)" : ""));
+            final boolean renderedSame = !dimensionsChanged && cachedSource != 0 && renderedQuality == quality
+                    && renderedSharpness == sharpness && renderedHdr == hdrActive;
+            if (kind == Tide.REPEAT && !renderedSame) kind = Tide.UPDATE;
+            if (kind != Tide.REPEAT) {
+                int source = colorTexture;
+                int sampledWidth = width;
+                int sampledHeight = height;
+                int selectedProgram = supersamplePresentProgram;
+                if (sharpenOnly) {
+                    try {
+                        if (sharpenProgram == 0) sharpenProgram = createUpscaleProgram(diagnosticContext,"delos/sharpen_only.frag");
+                    } catch (Exception e) { throw new IllegalStateException("Sharpen only",e); }
+                    selectedProgram = sharpenProgram;
+                } else {
+                    // DELOS Pearl reconstructs at the internal size (its detail step sharpens at the stream size; the Sharpness
+                    // setting strengthens it); the presentation pass only resamples to the display
+                    ensureSupersampleTarget(internalWidth,internalHeight);
+                    try {
+                        if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit);
+                    } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
+                    // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
+                    // The net's strength follows the display's height h, what the player sees after any supersampling
+                    pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
+                            PearlNet.strength(height,h),hdrActive,pearlQuality.qn());
+                    source = supersampleTexture;
+                    sampledWidth = internalWidth;
+                    sampledHeight = internalHeight;
+                    if (generator != null && supersampling) {
+                        // Frame generation runs at the display's size: the supersampled picture is resampled to it once, and every
+                        // frame made from it is shown as it is (at 1440p Tide's passes cost 1.8 times as much, owner's stutter
+                        // report 2026-12-12)
+                        source = downscaleForGeneration(source,internalWidth,internalHeight,w,h);
+                        sampledWidth = w;
+                        sampledHeight = h;
+                    }
+                }
+                if (outputWidth!=w || outputHeight!=h || dimensionsChanged) {
+                    outputWidth=w; outputHeight=h;
+                    LimeLog.info("DELOS output: " + width + "x" + height + " -> " + internalWidth + "x" +
+                            internalHeight + " -> " + w + "x" + h + (supersampling ? " (supersampling)" : ""));
+                }
+                cacheFrame(source,selectedProgram,w,h,sampledWidth,sampledHeight,quality,
+                        sharpenOnly || (w>=width && h>=height));
+                renderedQuality = quality;
+                renderedSharpness = sharpness;
+                renderedHdr = hdrActive;
             }
-            cacheFrame(source,selectedProgram,w,h,sampledWidth,sampledHeight,quality,
-                    sharpenOnly || (w>=width && h>=height));
             if (arrivalActive) {
                 scheduleArrivalTick();
                 return;
             }
-            // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair;
-            // a repeat of the game's previous picture gives its refresh to the next generated step
-            Tide generator = frameGenerator();
-            int kind = Tide.NEW_PICTURE;
+            // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair
             if (generator != null) {
                 try {
-                    updateDisplayPeriod();
-                    kind = generator.onRealFrame(source,sampledWidth,sampledHeight,texture.getTimestamp(),displayPeriodNs);
+                    if (kind != Tide.REPEAT) {
+                        updateDisplayPeriod();
+                        kind = generator.onRealFrame(kind,cachedSource,cachedSampledWidth,cachedSampledHeight,texture.getTimestamp(),displayPeriodNs);
+                    }
                     // Interpolation: the frame shown on this picture's refresh is made now, before its slot is chosen; the
                     // picture's own arrival waits for its step, whose display time is the picture's
                     if (kind == Tide.NEW_PICTURE) {
@@ -835,7 +865,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                             + frameGenLogFrames + "; changed cells " + generator.recentChangedCells() + "; " + generator.generatedChanged()
                             + shownGaps());
                 }
-                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; }
+                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; kind = Tide.NEW_PICTURE; }
             }
             statsFrameArrivalNs = arrivalNs;
             statsDrawStartNs = drawStartNs;
@@ -947,14 +977,15 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private Tide frameGenerator() {
         int multiplier = frameGenMultiplier;
         if (multiplier <= 1 || displayPeriodNs <= 0 || arrivalOnly) {
-            if (frameGen != null) { frameGen.close(); frameGen = null; }
+            if (frameGen != null) { frameGen.close(); frameGen = null; releaseGenerationTarget(); }
             return null;
         }
         if (frameGen == null && !frameGenUnavailable) {
             frameGen = Tide.create(multiplier);
             frameGenUnavailable = frameGen == null;
             String state = frameGen != null ? "Frame generation on: up to " + multiplier + " frames per game frame"
-                    : "Frame generation unavailable: the GPU driver has neither frame extrapolation nor motion estimation";
+                    + (frameGen.ownMotion() ? ", own motion" : ", driver motion")
+                    : "Frame generation unavailable: no driver motion estimation and the GPU cannot run the own motion's passes";
             LimeLog.info(state);
             DiagLog.i("FrameGen",state);
         }
@@ -1451,6 +1482,46 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         }
     }
 
+    /**
+     * Frame generation with supersampling: the supersampled [source] ([sw] × [sh]) resampled to the display's [w] × [h] by the
+     * presentation pass, which then shows it and the frames made from it unscaled. The same picture as the presentation of the
+     * supersampled one, made once per picture instead of per shown frame.
+     */
+    private int downscaleForGeneration(int source, int sw, int sh, int w, int h) {
+        if (generationProgram == 0) {
+            try { generationProgram = createUpscaleProgram(diagnosticContext,"delos/supersample_present.frag",false); }
+            catch (Exception e) { throw new IllegalStateException("Frame generation downscale",e); }
+        }
+        if (generationTexture == 0 || generationWidth != w || generationHeight != h) {
+            if (generationTexture != 0) GLES31.glDeleteTextures(1,new int[]{generationTexture},0);
+            generationTexture = texture(GLES31.GL_TEXTURE_2D);
+            GLES31.glTexStorage2D(GLES31.GL_TEXTURE_2D,1,tenBit ? GLES31.GL_RGBA16F : GLES31.GL_RGBA8,w,h);
+            if (generationFramebuffer == 0) {
+                int[] id = new int[1];
+                GLES31.glGenFramebuffers(1,id,0);
+                generationFramebuffer = id[0];
+            }
+            GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,generationFramebuffer);
+            GLES31.glFramebufferTexture2D(GLES31.GL_FRAMEBUFFER,GLES31.GL_COLOR_ATTACHMENT0,GLES31.GL_TEXTURE_2D,generationTexture,0);
+            require(GLES31.glCheckFramebufferStatus(GLES31.GL_FRAMEBUFFER)==GLES31.GL_FRAMEBUFFER_COMPLETE,"Frame generation framebuffer");
+            generationWidth = w;
+            generationHeight = h;
+        }
+        GLES31.glBindFramebuffer(GLES31.GL_FRAMEBUFFER,generationFramebuffer);
+        drawProgram(generationProgram,source,w,h,sw,sh,false,true);
+        return generationTexture;
+    }
+
+    private void releaseGenerationTarget() {
+        if (generationTexture != 0) GLES31.glDeleteTextures(1,new int[]{generationTexture},0);
+        if (generationFramebuffer != 0) GLES31.glDeleteFramebuffers(1,new int[]{generationFramebuffer},0);
+        if (generationProgram != 0) {
+            programUniforms.remove(generationProgram);
+            GLES31.glDeleteProgram(generationProgram);
+        }
+        generationTexture = generationFramebuffer = generationProgram = generationWidth = generationHeight = 0;
+    }
+
     private void ensureSupersampleTarget(int width, int height) {
         if (supersampleTexture != 0 && supersampleWidth == width && supersampleHeight == height) return;
         if (supersampleTexture == 0) supersampleTexture = texture(GLES31.GL_TEXTURE_2D);
@@ -1562,6 +1633,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 if(supersampleTexture!=0) GLES31.glDeleteTextures(1,new int[]{supersampleTexture},0);
                 GLES31.glDeleteFramebuffers(1,new int[]{framebuffer},0);
                 if(supersampleFramebuffer!=0) GLES31.glDeleteFramebuffers(1,new int[]{supersampleFramebuffer},0);
+                releaseGenerationTarget();
             }
             EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT);
             if(window!=EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display,window);

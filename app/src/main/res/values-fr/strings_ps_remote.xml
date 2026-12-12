@@ -3,6 +3,7 @@
     <string name="ps_remote_step_sign_in">jeu à distance : connexion à PSN</string>
     <string name="ps_remote_step_find">jeu à distance : recherche de la console sur PSN</string>
     <string name="ps_remote_step_session">jeu à distance : session PSN</string>
+    <string name="ps_remote_step_nat">jeu à distance : vérification du chemin réseau</string>
     <string name="ps_remote_step_wake">jeu à distance : réveil de la console par PSN</string>
     <string name="ps_remote_step_ctrl_hole">jeu à distance : connexion à la console (contrôle)</string>
     <string name="ps_remote_step_register">jeu à distance : enregistrement auprès de la console</string>
@@ -31,5 +32,52 @@
     <string name="ps_settings_internet_play_description">Joue à ta PS5 hors de chez toi via PSN. L\'activer ouvre la connexion de Sony, et la connexion est gardée chiffrée sur cet appareil. La désactiver déconnecte cet appareil de PSN ; les paramètres de ton compte PSN permettent de déconnecter tous les appareils. Les deux réseaux doivent permettre une connexion directe. Ce n\'est pas une fonction officielle de Sony.</string>
     <string name="ps_settings_internet_handover_title">Continuer à jouer si le Wi-Fi coupe</string>
     <string name="ps_settings_internet_handover_description">Quand un stream lancé à la maison perd le Wi-Fi, il continue par internet via PSN, par exemple avec les données mobiles. Désactivé : le stream attend le réseau de la maison. Nécessite Jouer par internet.</string>
-    <string name="ps_settings_metered_bitrate_description">Le débit maximal d\'un stream PlayStation sur un réseau qu\'Android considère comme limité, comme les données mobiles ou certains points d\'accès, à la maison ou par internet. Une valeur plus basse consomme moins de données. 5 Mbps font environ 2,3 Go par heure.</string>
+    <string name="ps_settings_metered_bitrate_description">Le débit maximal d\'un stream PlayStation sur un réseau marqué comme limité (données mobiles, point d\'accès), à la maison ou par internet. Une valeur plus basse consomme moins de données. 5 Mbps font environ 2,3 Go par heure.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Débit automatique sur réseaux limités</string>
+    <string name="ps_settings_metered_auto_bitrate_description">Sur un réseau marqué comme limité (données mobiles, point d\'accès), la console choisit le débit, au plus le débit des réseaux limités, et le baisse quand le réseau peine. Désactivé : le débit fixe, au plus cette valeur. Les autres réseaux suivent le débit automatique.</string>
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>Je montre mon pass PSN à l’entrée</item>
+        <item>Je cherche mon nom sur la liste des invités PSN</item>
+        <item>Je fouille mes poches pour les clés PSN</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>Je demande à PSN où habite %1$s</item>
+        <item>Je cherche %1$s quelque part sur internet</item>
+        <item>Je regarde sous tous les canapés de PSN pour trouver %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>Je réserve une table pour deux sur PSN</item>
+        <item>J’ouvre une ligne privée vers %1$s</item>
+        <item>Je demande à PSN de me présenter %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>Je demande à internet de quoi j’ai l’air vu de dehors</item>
+        <item>Je compte les routeurs entre moi et %1$s</item>
+        <item>Je regarde quelles portes le routeur laisse ouvertes</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>Je réveille %1$s depuis l’autre bout de la ville</item>
+        <item>J’envoie un appel réveil à %1$s</item>
+        <item>Je sonne chez %1$s via PSN</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>Je creuse un tunnel jusqu’à %1$s</item>
+        <item>Je glisse des paquets entre deux routeurs</item>
+        <item>Je lance des paquets par-dessus la clôture vers %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>Je montre mes papiers à %1$s</item>
+        <item>J’échange des clés secrètes avec %1$s</item>
+        <item>Je rappelle à %1$s qui je suis</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>Je serre la main de %1$s à distance</item>
+        <item>J’ouvre la session Remote Play par le chemin le plus long</item>
+        <item>Je préviens %1$s que je suis en déplacement</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>Je demande à %1$s d’envoyer l’image par ici</item>
+        <item>Je fais rouler l’image dans le tunnel</item>
+        <item>Je chauffe les pixels longue distance</item>
+    </string-array>
 </resources>

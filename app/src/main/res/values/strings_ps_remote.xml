@@ -4,6 +4,7 @@
     <string name="ps_remote_step_sign_in">internet play: PSN sign-in</string>
     <string name="ps_remote_step_find">internet play: finding the console on PSN</string>
     <string name="ps_remote_step_session">internet play: PSN session</string>
+    <string name="ps_remote_step_nat">internet play: checking the network path</string>
     <string name="ps_remote_step_wake">internet play: waking the console through PSN</string>
     <string name="ps_remote_step_ctrl_hole">internet play: connecting to the console (control)</string>
     <string name="ps_remote_step_register">internet play: registering with the console</string>
@@ -32,5 +33,53 @@
     <string name="ps_settings_internet_play_description">Play your PS5 away from home through PSN. Turning this on opens Sony\'s sign-in, and the sign-in is kept on this device, encrypted. Turning it off signs this device out of PSN; your PSN account settings can sign out every device. Both networks must allow a direct connection. This is not an official Sony feature.</string>
     <string name="ps_settings_internet_handover_title">Keep playing when Wi-Fi drops</string>
     <string name="ps_settings_internet_handover_description">When a stream that started at home loses Wi-Fi, it continues over the internet through PSN, for example on mobile data. Off: the stream waits for the home network. Needs Play over the internet.</string>
-    <string name="ps_settings_metered_bitrate_description">The most a PlayStation stream uses on a network Android marks as metered, such as mobile data or some hotspots, at home or over the internet. Lower values use less data. 5 Mbps is about 2.3 GB per hour.</string>
+    <string name="ps_settings_metered_bitrate_description">The most a PlayStation stream uses on a network marked as metered (mobile data, hotspot), at home or over the internet. Lower values use less data. 5 Mbps is about 2.3 GB per hour.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Automatic bitrate on metered networks</string>
+    <string name="ps_settings_metered_auto_bitrate_description">On a network marked as metered (mobile data, hotspot), the console sets the bitrate itself, up to the bitrate on metered networks, and lowers it when the network struggles. Off: the fixed bitrate, at most that value. Other networks follow Automatic bitrate.</string>
+    <!-- Funny loader lines for the internet play steps (StreamLoader.STAGE_LINES, PsRemoteStep.stage); %1$s: the console name. -->
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>Showing our PSN pass at the door</item>
+        <item>Checking our name is on the PSN guest list</item>
+        <item>Patting our pockets for the PSN keys</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>Asking PSN where %1$s lives</item>
+        <item>Looking for %1$s out there on the internet</item>
+        <item>Checking every couch on PSN for %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>Booking a table for two on PSN</item>
+        <item>Opening a private line to %1$s</item>
+        <item>Getting PSN to introduce us to %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>Asking the internet how we look from outside</item>
+        <item>Counting the routers between us and %1$s</item>
+        <item>Checking which doors the router leaves open</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>Waking %1$s from across town</item>
+        <item>Sending %1$s a wake-up call</item>
+        <item>Ringing the doorbell at %1$s through PSN</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>Digging a tunnel to %1$s</item>
+        <item>Sneaking packets past two routers</item>
+        <item>Throwing packets over the fence to %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>Showing %1$s our ID</item>
+        <item>Swapping secret keys with %1$s</item>
+        <item>Reminding %1$s who we are</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>Shaking hands with %1$s from afar</item>
+        <item>Opening the Remote Play session the long way</item>
+        <item>Telling %1$s we are on the road</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>Asking %1$s to send the picture this way</item>
+        <item>Rolling the picture down the tunnel</item>
+        <item>Warming up the long-distance pixels</item>
+    </string-array>
 </resources>

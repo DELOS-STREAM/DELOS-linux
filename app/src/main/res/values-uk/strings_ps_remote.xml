@@ -3,6 +3,7 @@
     <string name="ps_remote_step_sign_in">гра через інтернет: вхід у PSN</string>
     <string name="ps_remote_step_find">гра через інтернет: пошук консолі в PSN</string>
     <string name="ps_remote_step_session">гра через інтернет: сеанс PSN</string>
+    <string name="ps_remote_step_nat">гра через інтернет: перевірка мережевого шляху</string>
     <string name="ps_remote_step_wake">гра через інтернет: пробудження консолі через PSN</string>
     <string name="ps_remote_step_ctrl_hole">гра через інтернет: підключення до консолі (керування)</string>
     <string name="ps_remote_step_register">гра через інтернет: реєстрація на консолі</string>
@@ -31,5 +32,52 @@
     <string name="ps_settings_internet_play_description">Грай на PS5 поза домом через PSN. Увімкнення відкриває вхід Sony, і вхід зберігається на цьому пристрої в зашифрованому вигляді. Вимкнення виводить цей пристрій з PSN; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з\'єднання. Це не офіційна функція Sony.</string>
     <string name="ps_settings_internet_handover_title">Грати далі, коли зникає Wi-Fi</string>
     <string name="ps_settings_internet_handover_description">Коли стрим, запущений удома, втрачає Wi-Fi, він продовжується через інтернет і PSN, наприклад на мобільних даних. Вимкнено: стрим чекає на домашню мережу. Потрібно Грати через інтернет.</string>
-    <string name="ps_settings_metered_bitrate_description">Найбільший бітрейт стриму PlayStation у мережі, яку Android позначає як мережу з обмеженим трафіком, наприклад мобільні дані чи деякі точки доступу, удома або через інтернет. Нижчі значення витрачають менше даних. 5 Mbps — це близько 2,3 ГБ на годину.</string>
+    <string name="ps_settings_metered_bitrate_description">Найбільший бітрейт стриму PlayStation у мережі, позначеній як лімітна (мобільні дані, точка доступу), удома або через інтернет. Нижчі значення витрачають менше даних. 5 Mbps — це близько 2,3 ГБ на годину.</string>
+    <string name="ps_settings_metered_auto_bitrate_title">Автоматичний бітрейт у лімітних мережах</string>
+    <string name="ps_settings_metered_auto_bitrate_description">У мережі, позначеній як лімітна (мобільні дані, точка доступу), консоль сама обирає бітрейт, не вище бітрейту для лімітних мереж, і знижує його, коли мережа не справляється. Вимкнено: фіксований бітрейт, не вище цього значення. Інші мережі дотримуються автоматичного бітрейту.</string>
+    <string-array name="stream_loader_lines_ps_internet_sign_in">
+        <item>Показую перепустку PSN на вході</item>
+        <item>Шукаю нас у списку гостей PSN</item>
+        <item>Нишпорю по кишенях у пошуках ключів від PSN</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_find">
+        <item>Питаю PSN, де живе %1$s</item>
+        <item>Шукаю %1$s десь в інтернеті</item>
+        <item>Зазираю під усі дивани PSN у пошуках %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_session">
+        <item>Бронюю в PSN столик на двох</item>
+        <item>Прокладаю приватну лінію до %1$s</item>
+        <item>Прошу PSN познайомити нас із %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_nat">
+        <item>Питаю інтернет, який вигляд ми маємо ззовні</item>
+        <item>Рахую роутери між нами та %1$s</item>
+        <item>Дивлюся, які двері роутер залишив відчиненими</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_wake">
+        <item>Буджу %1$s з іншого кінця міста</item>
+        <item>Дзвоню %1$s з будильником</item>
+        <item>Дзвоню через PSN у двері %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_hole">
+        <item>Копаю тунель до %1$s</item>
+        <item>Протягую пакети повз два роутери</item>
+        <item>Перекидаю пакети через паркан до %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_register">
+        <item>Показую %1$s посвідчення</item>
+        <item>Обмінююся таємними ключами з %1$s</item>
+        <item>Нагадую %1$s, хто ми</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_ctrl">
+        <item>Тисну руку %1$s здалеку</item>
+        <item>Відкриваю сеанс Remote Play довгим шляхом</item>
+        <item>Кажу %1$s, що ми в дорозі</item>
+    </string-array>
+    <string-array name="stream_loader_lines_ps_internet_switch">
+        <item>Прошу %1$s надіслати зображення сюди</item>
+        <item>Котю зображення тунелем</item>
+        <item>Розігріваю пікселі для далекої дороги</item>
+    </string-array>
 </resources>

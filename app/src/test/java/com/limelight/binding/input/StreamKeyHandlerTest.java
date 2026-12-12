@@ -52,12 +52,16 @@ public class StreamKeyHandlerTest {
     private final class FakeHost implements StreamKeyHandler.Host {
         final List<String> actions = new ArrayList<>();
         boolean grabbed = true;
+        boolean loaderShowing;
 
         @Override public NvConnection conn() { return conn; }
         @Override public KeyboardTranslator keyboardTranslator() { return translator; }
         @Override public ControllerHandler controllerHandler() { return controllers; }
         @Override public boolean isInputGrabbed() { return grabbed; }
         @Override public boolean streamMenuTakesKey(KeyEvent event) { return false; }
+        @Override public boolean loaderTakesKey(KeyEvent event) {
+            return loaderShowing && com.limelight.shell.LoaderKeys.decide(event) != com.limelight.shell.LoaderKey.NONE;
+        }
         @Override public KeyBoardLayoutController visibleFullKeyboard() { return null; }
         @Override public void toggleInputGrabLater() { actions.add("grab"); }
         @Override public void quit() { actions.add("quit"); }
@@ -362,5 +366,15 @@ public class StreamKeyHandlerTest {
         up(KeyEvent.KEYCODE_CTRL_LEFT);
 
         assertTrue(host.actions.isEmpty());
+    }
+
+    @Test
+    public void aGamepadBGoesToTheLoaderNotTheConsoleWhileTheLoaderShows() {
+        // The focused stream view hands keys over before the activity sees them (onKeyPreIme): B must still cancel the loader
+        host.loaderShowing = true;
+        assertTrue(handler.handleKeyDown(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_B)));
+        assertTrue(handler.handleKeyUp(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_B)));
+        verifyNoMoreInteractions(controllers);
+        verifyNoMoreInteractions(conn);
     }
 }

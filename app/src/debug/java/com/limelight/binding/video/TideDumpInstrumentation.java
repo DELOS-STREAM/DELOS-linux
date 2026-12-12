@@ -93,10 +93,10 @@ public final class TideDumpInstrumentation extends Instrumentation {
                 clock += 10_000_000_000L; // a gap: the generator starts a new pair
                 int z = load(new File(frames, f[1] + ".png")), a = load(new File(frames, f[2] + ".png")), b = load(new File(frames, f[3] + ".png"));
                 int w = width, h = height;
-                generator.onRealFrame(z, w, h, clock, PERIOD_NS);
-                generator.onRealFrame(a, w, h, clock + interval, PERIOD_NS);
+                generator.onRealFrame(generator.classify(z), z, w, h, clock, PERIOD_NS);
+                generator.onRealFrame(generator.classify(a), a, w, h, clock + interval, PERIOD_NS);
                 if (generator.benchHasWarp()) generator.benchWarp(1f); // the field of (z, a): the pre-shift of the next pair
-                generator.onRealFrame(b, w, h, clock + interval * 2, PERIOD_NS);
+                generator.onRealFrame(generator.classify(b), b, w, h, clock + interval * 2, PERIOD_NS);
                 float used = t * generator.benchDamping();
                 if (generator.benchHasDriver()) save(generator.benchDriver(used), w, h, fb[0], new File(out, id + "_driver.png"));
                 int[] info = {0, 0, 0, 0, 0, 0, 0};

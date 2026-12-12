@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,7 @@ class PsPrefsModelTest {
     /** What one congestion report tells the console for 100 units received, 10 missing, 2 of them beyond FEC (#190). */
     @Test fun theBitrateSettingsDecideWhatTheConsoleIsToldAboutLoss() {
         val prefs = PsPrefs.prefs(context, ps5 = true)
-        fun told() = PsPrefs.lossReport(prefs).counts(received = 100, measured = 10, visible = 2)
+        fun told() = PsPrefs.lossReport(prefs, metered = false).counts(received = 100, measured = 10, visible = 2)
         // Automatic, the default: only the loss the picture shows
         assertEquals(100 to 2, told())
         prefs.edit().putBoolean(PsPrefs.VISIBLE_LOSS, false).commit()
@@ -64,5 +65,24 @@ class PsPrefsModelTest {
         // A fixed bitrate: the loss held at 3 %
         prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, false).commit()
         assertEquals(100 to 3, told())
+    }
+
+    /** Home and metered networks keep their own choice of automatic or fixed bitrate (owner, 2026-12-12). */
+    @Test fun aMeteredNetworkHasItsOwnAutomaticBitrateChoice() {
+        val prefs = PsPrefs.prefs(context, ps5 = true)
+        // Defaults: automatic everywhere
+        assertTrue(PsPrefs.autoBitrate(prefs, metered = false))
+        assertTrue(PsPrefs.autoBitrate(prefs, metered = true))
+        // Fixed at home, automatic on mobile data: the metered session is told the loss, the home one holds it
+        prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, false).commit()
+        assertFalse(PsPrefs.autoBitrate(prefs, metered = false))
+        assertTrue(PsPrefs.autoBitrate(prefs, metered = true))
+        assertEquals(100 to 3, PsPrefs.lossReport(prefs, metered = false).counts(received = 100, measured = 10, visible = 2))
+        assertEquals(100 to 2, PsPrefs.lossReport(prefs, metered = true).counts(received = 100, measured = 10, visible = 2))
+        // Automatic at home, fixed on mobile data
+        prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, true).putBoolean(PsPrefs.METERED_AUTO_BITRATE, false).commit()
+        assertTrue(PsPrefs.autoBitrate(prefs, metered = false))
+        assertFalse(PsPrefs.autoBitrate(prefs, metered = true))
+        assertEquals(100 to 3, PsPrefs.lossReport(prefs, metered = true).counts(received = 100, measured = 10, visible = 2))
     }
 }
