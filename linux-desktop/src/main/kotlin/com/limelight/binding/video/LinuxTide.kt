@@ -27,8 +27,6 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var steps = 1
     private var nextStep = 1
     private var refreshes = 1
-    private var diffChanged = 0
-    private var diffError = 0
     private var lastPictureCells = 0
     private var pairError = 0
     private var previousPairError = 0
@@ -41,16 +39,9 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         private set
     private var refinements = 0L
     private var framebuffer = 0
-    private var diffProgram = 0
-    private var diffTexture = 0
-    private val diffPixels = java.nio.ByteBuffer.allocate(TideDecisions.CELLS_X * TideDecisions.CELLS_Y * 4)
-    private val diffBytes = ByteArray(TideDecisions.CELLS_X * TideDecisions.CELLS_Y * 4)
-    private val difference = TideDecisions.Difference()
-    // The repeat test ([classify], Tide.java:82-87): the difference grid's samples of a decoded frame, and which of the two holds the
-    // newest kept frame's
-    private val samples = IntArray(2)
-    private var keptSamples = -1
-    private var sampleProgram = 0
+    // The repeat test ([classify]): the decoded frames' grids of samples and their comparison (Tide.java's PictureChange)
+    private val vertexArray = LinuxGl.glGenVertexArray()
+    private val change = LinuxPictureChange(vertexArray)
     // The warp: a luma copy per ring slot (sharp, as the passes read it) and its pyramid (the motion's), the motion between the pair
     private val luma = IntArray(2)
     private var pyramids: Array<LinuxTideMotion.Pyramid>? = null
@@ -80,6 +71,7 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var preShiftOff = false
     private var shiftActive = false
     private var fieldPicture = -1L
+    private var pearlPicture = -1L
     private var stillRaw = 0
     private var still = 0
     private var stillProgram = 0
@@ -99,7 +91,6 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var denseTau = -1f
     private var stepWasPicture = false
     private var anchorReady = false
-    private val vertexArray = LinuxGl.glGenVertexArray()
 
     fun setMultiplier(multiplier: Int) { this.multiplier = multiplier }
 
@@ -133,37 +124,24 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
 
     /**
      * Tide.java classify: the repeat test of a decoded frame in [source], before the output's upscaler (any size: the test reads the
-     * same fixed grid of samples, [SAMPLES]): [NEW_PICTURE], an identical repeat of the newest picture ([REPEAT]: nothing to draw for
+     * same fixed grid of samples, [LinuxPictureChange]): [NEW_PICTURE], an identical repeat of the newest picture ([REPEAT]: nothing to draw for
      * it, DELOS Pearl can skip it), or the same picture with changed details ([UPDATE]). Its result goes to [onRealFrame] unless it is
      * a repeat. Only the grid's samples of the newest kept frame are held, so it costs two small passes and one short read.
      */
     fun classify(source: Int): Int {
-        LinuxGl.glBindVertexArray(vertexArray)
-        if (samples[0] == 0) {
-            sampleProgram = LinuxGlPrograms.program(TideShaders.FULLSCREEN, SAMPLES)
-            samples[0] = texture(LinuxGl.GL_RGBA16F, SAMPLES_WIDTH, SAMPLES_HEIGHT)
-            samples[1] = texture(LinuxGl.GL_RGBA16F, SAMPLES_WIDTH, SAMPLES_HEIGHT)
-        }
-        val current = if (keptSamples == 0) 1 else 0
-        bindTarget(samples[current], SAMPLES_WIDTH, SAMPLES_HEIGHT)
-        LinuxGl.glUseProgram(sampleProgram)
-        sampler(sampleProgram, 0, "src", source)
-        draw()
-        val previous = keptSamples
-        keptSamples = current
-        if (frames > 0 && previous >= 0) {
+        val comparable = change.sample(source)
+        if (frames > 0 && comparable) {
             // DIFF reads each cell's samples at the texel centres of these grids: the values the frames have there
-            diff(samples[current], samples[previous])
-            val changed = diffChanged
-            val holdError = diffError
+            change.compareNewest()
+            val changed = change.difference.changed
+            val holdError = change.difference.error
             val refinement = TideDecisions.refinement(changed, lastWasRepeat, lastPictureCells)
             if (TideDecisions.repeated(changed, refinement)) {
                 repeats++
                 lastWasRepeat = true
-                if (changed == 0) {
-                    keptSamples = previous
-                    return REPEAT
-                }
+                // An identical repeat keeps the reference it repeats
+                if (changed == 0) return REPEAT
+                change.keepNewest()
                 if (refinement) refinements++
                 return UPDATE
             }
@@ -171,8 +149,12 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
             previousPairError = pairError
             pairError = holdError
             // A cut or a sudden start (three times the difference of the pair before): no pre-shift for the next pair
-            if (previousPairError > 0 && pairError > previousPairError * 3L) fieldPicture = -1
+            if (previousPairError > 0 && pairError > previousPairError * 3L) {
+                fieldPicture = -1
+                pearlPicture = -1
+            }
         }
+        change.keepNewest()
         lastWasRepeat = false
         return NEW_PICTURE
     }
@@ -217,6 +199,7 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
             intervalNs = 0
             lastIntervalNs = 0
             fieldPicture = -1
+            pearlPicture = -1
         }
         pictures++
         return NEW_PICTURE
@@ -263,6 +246,7 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         anchorReady = false
         camera?.forget()
         fieldPicture = -1
+        pearlPicture = -1
     }
 
     /** Tide.java:572-620. */
@@ -289,6 +273,22 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         drawBest()
         drawFast()
         drawStill()
+        pearlPicture = pictures
+    }
+
+    /**
+     * Tide.java pearlMotion: DELOS Pearl's detail carry (#116): the field the warp samples, as the motion from Pearl's last picture
+     * back to it for the picture Pearl draws next (Pearl runs before this pair takes that picture: the same motion again), into
+     * [frame] for a stream of [streamWidth] × [streamHeight]. False (nothing set) when the newest pair has no estimated field or a
+     * cut came since (the own motion's orientation is always known here).
+     */
+    fun pearlMotion(frame: LinuxPearl.Frame, streamWidth: Int, streamHeight: Int): Boolean {
+        if (!motionReady || pearlPicture != pictures || lumaWidth == 0) return false
+        frame.motion = warpField()
+        // The warp shows a pixel moved by v x sign / luma size (uv) a step on: its content was at -v x sign before
+        frame.motionScaleX = -signX * streamWidth / lumaWidth
+        frame.motionScaleY = -signY * streamHeight / lumaHeight
+        return true
     }
 
     /** Tide.java:623-640. */
@@ -486,27 +486,6 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         }
     }
 
-    /** Tide.java:969-989: [a] against [b] on the 64 × 36 grid, read back. */
-    private fun diff(a: Int, b: Int) {
-        if (diffProgram == 0) {
-            diffProgram = LinuxGlPrograms.program(TideShaders.FULLSCREEN, TideShaders.DIFF)
-            diffTexture = texture(LinuxGl.GL_RGBA8, TideDecisions.CELLS_X, TideDecisions.CELLS_Y)
-        }
-        bindTarget(diffTexture, TideDecisions.CELLS_X, TideDecisions.CELLS_Y)
-        LinuxGl.glUseProgram(diffProgram)
-        sampler(diffProgram, 0, "a", a)
-        sampler(diffProgram, 1, "b", b)
-        draw()
-        LinuxGl.glActiveTexture(LinuxGl.GL_TEXTURE0)
-        LinuxGl.glReadPixelsBytes(0, 0, TideDecisions.CELLS_X, TideDecisions.CELLS_Y, LinuxGl.GL_RGBA, diffBytes)
-        diffPixels.clear()
-        diffPixels.put(diffBytes)
-        diffPixels.flip()
-        difference.read(diffPixels)
-        diffChanged = difference.changed
-        diffError = difference.error
-    }
-
     private fun bindTarget(texture: Int, w: Int, h: Int) {
         if (framebuffer == 0) framebuffer = LinuxGl.glGenFramebuffer()
         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, framebuffer)
@@ -572,20 +551,17 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         camera = null
         fastReady = false
         fieldPicture = -1
+        pearlPicture = -1
     }
 
     override fun close() {
-        deleteFrames()
-        for (p in intArrayOf(diffProgram, sampleProgram, lumaProgram, medianProgram, shiftProgram, lumaShiftProgram, chooseProgram,
+        change.close()
+        for (p in intArrayOf(lumaProgram, medianProgram, shiftProgram, lumaShiftProgram, chooseProgram,
                 stillProgram, stillSoftProgram, bestProgram, interpProgram, denseProgram)) if (p != 0) LinuxGl.glDeleteProgram(p)
-        if (diffTexture != 0) LinuxGl.glDeleteTexture(diffTexture)
-        for (t in samples) if (t != 0) LinuxGl.glDeleteTexture(t)
         if (framebuffer != 0) LinuxGl.glDeleteFramebuffer(framebuffer)
         LinuxGl.glDeleteVertexArray(vertexArray)
-        diffProgram = 0; sampleProgram = 0; lumaProgram = 0; medianProgram = 0; shiftProgram = 0; lumaShiftProgram = 0; chooseProgram = 0
-        diffTexture = 0; framebuffer = 0
-        samples.fill(0)
-        keptSamples = -1
+        lumaProgram = 0; medianProgram = 0; shiftProgram = 0; lumaShiftProgram = 0; chooseProgram = 0
+        framebuffer = 0
     }
 
     /** The log's line (part of Tide.java:506-544 that the desktop measures). */
@@ -606,11 +582,6 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         private const val CAP_X = 30
         private const val CAP_Y = 25
         val DRAW_BUFFER = intArrayOf(LinuxGl.GL_COLOR_ATTACHMENT0)
-        // Tide.java SAMPLES: the grid's samples, each at its texel centre in a CELLS_X·4 × CELLS_Y·4 picture (what DIFF reads of a full one)
-        private const val SAMPLES_WIDTH = TideDecisions.CELLS_X * 4
-        private const val SAMPLES_HEIGHT = TideDecisions.CELLS_Y * 4
-        private const val SAMPLES = "#version 310 es\nprecision highp float; uniform sampler2D src; out vec4 color;\n" +
-            "void main(){ color=vec4(texture(src,gl_FragCoord.xy/vec2($SAMPLES_WIDTH.0,$SAMPLES_HEIGHT.0)).rgb,1.0); }"
 
         /** [texture] on texture unit [unit] as [program]'s sampler [name] (Tide.java:770-774). */
         fun sampler(program: Int, unit: Int, name: String, texture: Int) {

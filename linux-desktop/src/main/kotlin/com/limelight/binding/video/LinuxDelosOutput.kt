@@ -43,16 +43,20 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     /** The decoder thread got [bytes] of frame [frameNumber] (every decode unit, as Android's submitDecodeUnit counts them). */
     fun addDecodeUnit(frameNumber: Int, bytes: Int) { pearlQuality?.add(frameNumber, bytes) }
 
-    /**
-     * The decoder thread's assembled frame `data[0 until length]` (MediaCodecDecoderRenderer.submitDecodeUnit's streamQp.add): its
-     * QP for DELOS Pearl ([PearlQuality.qp]), and the diagnostic log's 5 s summary of it.
-     */
     /** The stream's per-frame QP for DELOS Pearl ([PearlQuality.qp]), null before a stream starts. */
     val streamQp: StreamQp? get() = pearlQuality?.qp()
 
-    fun addPicture(data: ByteArray, length: Int) {
+    /**
+     * The decoder thread's assembled frame `data[0 until length]` of presentation time [ptsUs] (MediaCodecDecoderRenderer.submitDecodeUnit's
+     * streamQp.add and queued): its QP for DELOS Pearl ([PearlQuality.qp]), and the diagnostic log's 5 s summary of it. The frame is
+     * drawn with that presentation time in nanoseconds (both windows' timestampNs), which [StreamQp.drawn] finds it by: the decoder
+     * hands no other timestamp to the display here (Android's released render timestamp).
+     */
+    fun addPicture(data: ByteArray, length: Int, ptsUs: Long) {
         val streamQp = streamQp ?: return
         streamQp.add(data, length)
+        streamQp.queued(ptsUs)
+        streamQp.released(ptsUs, 0L)
         streamQp.takeSummary(System.nanoTime() / 1_000_000)?.let { LimeLog.info(it) }
     }
 
@@ -170,6 +174,10 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var context = 0L
     private var pearl: LinuxPearl? = null
     private var pearlTenBit = false
+    // Pearl's steps' inputs of the picture drawn now, and the repeat test before it shows a near-empty frame's previous picture again
+    // without frame generation (DelosOutput.java's pearlFrame and pearlRepeat, PearlSteps.PEARL_REUSE_NEAR_EMPTY)
+    private val pearlFrame = LinuxPearl.Frame()
+    private var pearlRepeat: LinuxPictureChange? = null
     private var sharpenProgram = 0
     private var sharpenViewport = -1
     private var sharpenStrength = -1
@@ -305,7 +313,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         }
         val generating = frameGenRunning
         val base = if (upscalerActive) upscaled(source, width, height, topRowLast, presentationWidth, presentationHeight, picture,
-            generating, kind, tenBit, hdr) else null
+            generating, kind, tenBit, hdr, timestampNs) else null
         if (!upscalerActive) scaleDescription = null
         if (!generating) return base
         if (base == null) {
@@ -347,10 +355,12 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     /**
      * The upscaler's picture (cached per picture and settings); null after it failed (the picture is drawn directly). With frame
      * generation ([generating]) and supersampling it is the supersampled picture resampled to the display ([w] × [h]), which Tide works
-     * on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached picture while its settings hold.
+     * on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached picture while its settings hold; without
+     * frame generation so does a near-empty repeat of the picture Pearl last drew (DelosOutput.java: the drawn picture's quantiser record
+     * by its [timestampNs], below a fifth of the stream's mean size, whose picture did not change on the repeat test's grid).
      */
     private fun upscaled(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, picture: Long, generating: Boolean,
-                         kind: Int, tenBit: Boolean, hdr: Boolean): Output? {
+                         kind: Int, tenBit: Boolean, hdr: Boolean, timestampNs: Long): Output? {
         val quality = mode
         val sharpness = outputSharpness()
         val level = supersamplingLevel
@@ -358,11 +368,42 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         val key = listOf<Any>(picture, source) + settings
         drewPicture = false
         if (key == lastKey) return lastOutput
-        if (kind == LinuxTide.REPEAT && settings == lastSettings && lastOutput != null) {
+        val renderedSame = settings == lastSettings && lastOutput != null
+        if (kind == LinuxTide.REPEAT && renderedSame) {
             lastKey = key
             return lastOutput
         }
         return try {
+            val streamQp = if (quality != UpscalerMode.SHARPEN_ONLY) pearlQuality?.qp() else null
+            val qpFrame = streamQp?.drawn(timestampNs) ?: 0L
+            var reuse = false
+            if (streamQp != null && !generating && PearlSteps.PEARL_REUSE_NEAR_EMPTY) {
+                val repeat = pearlRepeat ?: LinuxPictureChange(vertexArray()).also { pearlRepeat = it }
+                if (repeat.sample(source) && renderedSame && StreamQp.belowMean(qpFrame)) {
+                    repeat.compareNewest()
+                    reuse = repeat.difference.below(PearlSteps.REUSE_MAX_CHANGE)
+                }
+                // A reused frame keeps the reference it repeats
+                if (!reuse) repeat.keepNewest()
+            } else {
+                pearlRepeat?.forget()
+            }
+            if (reuse) {
+                lastKey = key
+                return lastOutput
+            }
+            pearlFrame.clear()
+            if (streamQp != null) {
+                pearlFrame.meanQstep = streamQp.meanQstep()
+                pearlFrame.qstep = streamQp.qstep(qpFrame)
+            }
+            // With frame generation Pearl keeps its result's luma and carries detail along Tide's motion (a refinement, or a repeat
+            // drawn again, of the same picture without motion)
+            if (generating) {
+                pearlFrame.tide = true
+                pearlFrame.samePicture = kind != LinuxTide.NEW_PICTURE
+                if (kind == LinuxTide.NEW_PICTURE) tide?.pearlMotion(pearlFrame, width, height)
+            }
             readTimes()
             var output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level, tenBit, hdr)
             if (generating && supersampling && quality != UpscalerMode.SHARPEN_ONLY) {
@@ -532,11 +573,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
 
     private fun draw(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, quality: UpscalerMode, sharpness: Int,
                      level: Int, tenBit: Boolean, hdr: Boolean): Output {
-        if (vertexArray == 0) {
-            vertexArray = LinuxGl.glGenVertexArray()
-            maxTextureSize = LinuxGl.glGetInteger(LinuxGl.GL_MAX_TEXTURE_SIZE)
-            log("DELOS output on " + LinuxGl.glGetString(LinuxGl.GL_RENDERER) + ", OpenGL " + LinuxGl.glGetString(LinuxGl.GL_VERSION))
-        }
+        vertexArray()
         if (drawnQuality != quality) {
             drawnQuality = quality
             log("DELOS output quality: " + quality.value())
@@ -590,7 +627,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                 stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
                     // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)
                     PearlNet.strength(height, h), hdr,
-                    pearlQuality?.qn() ?: PearlQuality.normalised(0.125f))
+                    pearlQuality?.qn() ?: PearlQuality.normalised(0.125f), pearlFrame)
             }
         } finally {
             LinuxGl.glEndQuery(LinuxGl.GL_TIME_ELAPSED)
@@ -611,6 +648,16 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             else -> "Upscaled to: $w × $h"
         }
         return Output(outputTexture, internalWidth, internalHeight, ++version)
+    }
+
+    /** The stage's vertex array (made with the context's first draw, which logs the GL it runs on). */
+    private fun vertexArray(): Int {
+        if (vertexArray == 0) {
+            vertexArray = LinuxGl.glGenVertexArray()
+            maxTextureSize = LinuxGl.glGetInteger(LinuxGl.GL_MAX_TEXTURE_SIZE)
+            log("DELOS output on " + LinuxGl.glGetString(LinuxGl.GL_RENDERER) + ", OpenGL " + LinuxGl.glGetString(LinuxGl.GL_VERSION))
+        }
+        return vertexArray
     }
 
     /** Skia's state that the passes must not inherit: scissor, blending, stencil, sRGB writes, masks and its bound buffers. */
@@ -668,11 +715,13 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private fun releaseUpscaler() {
         runCatching {
             pearl?.release()
+            pearlRepeat?.close()
             if (sharpenProgram != 0) LinuxGl.glDeleteProgram(sharpenProgram)
             if (outputTexture != 0) LinuxGl.glDeleteTexture(outputTexture)
             if (outputFramebuffer != 0) LinuxGl.glDeleteFramebuffer(outputFramebuffer)
         }
         pearl = null
+        pearlRepeat = null
         sharpenProgram = 0
         outputTexture = 0
         outputFramebuffer = 0
@@ -698,6 +747,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     /** Drops every GL name without deleting it (its context is gone or is not current). */
     private fun forget() {
         pearl = null
+        pearlRepeat = null
         sharpenProgram = 0
         outputTexture = 0
         outputFramebuffer = 0

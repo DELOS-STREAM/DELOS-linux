@@ -47,9 +47,11 @@ The upscaler of Android's DelosOutput stage, ported 1:1 (docs/PEARL.md is its sp
 
 | Part | Where |
 |---|---|
-| The passes (Android's `Pearl.java`, line for line) | `binding/video/LinuxPearl.kt`; the shaders are Android's assets `delos/pearl_*.frag` and `sharpen_only.frag`, unchanged except the version line (`LinuxGlPrograms`: `#version 430`, or `410` on macOS for checks) |
-| The net, its bit-rate input, the CPU reference | `PearlNet`, `PearlQuality`, `PearlFilter`, shared with Android (`shell-desktop/shared-sources.txt`); the decode units' sizes come from the bridge (`onVideoFrameReceived(..., frameNumber, bytes)`, Android's `submitDecodeUnit`) |
-| The stream's per-frame QP (docs/PEARL.md "Stream QP"; not used by the passes yet) | `StreamQp`, `StreamQpParser`, shared with Android; the bridge copies each assembled frame (PC and PlayStation streams, not PyroWave) into one reused Java array and calls `onVideoUnit(data, length)` (`reportUnitBytes`, Android's `submitDecodeUnit` `streamQp.add`); `LinuxDelosOutput.addPicture` reads it into `PearlQuality.qp` and logs the 5 s summary; Pearl reads it as `streamQp` |
+| The passes (Android's `Pearl.java`, line for line) | `binding/video/LinuxPearl.kt`, the net and the steps around it (docs/PEARL.md "Steps around the net": CDEF next to edges, still blend, detail carry, deband and grain at strength 0, the QP gate's scaling at exponent 0); the shaders are Android's assets `delos/pearl_*.frag` and `sharpen_only.frag`, unchanged except the version line (`LinuxGlPrograms`: `#version 430`, or `410` on macOS for checks) |
+| The net, its bit-rate input, the CPU references | `PearlNet`, `PearlQuality`, `PearlFilter`, `PearlSteps`, shared with Android (`shell-desktop/shared-sources.txt`); the decode units' sizes come from the bridge (`onVideoFrameReceived(..., frameNumber, bytes)`, Android's `submitDecodeUnit`) |
+| The stream's per-frame QP (docs/PEARL.md "Stream QP") | `StreamQp`, `StreamQpParser`, shared with Android; the bridge copies each assembled frame (PC and PlayStation streams, not PyroWave) into one reused Java array and calls `onVideoUnit(data, length)` (`reportUnitBytes`, Android's `submitDecodeUnit` `streamQp.add`) right after `onVideoFrameReceived` of the same unit; `LinuxDelosOutput.addPicture` reads it into `PearlQuality.qp` under the unit's presentation time (`queued` and `released` at once: both windows draw a frame with `timestampNs` = its presentation time × 1000, Android's render timestamp) and logs the 5 s summary. The stage finds the drawn picture's record with `StreamQp.drawn(timestampNs)`: the steps' mean Qstep and the near-empty test |
+| The steps' per-picture inputs | `LinuxPearl.Frame` (Android's `Pearl.Frame`), filled in `LinuxDelosOutput.upscaled`: the mean and the picture's Qstep, and with DELOS Tide on its result's luma, a refinement as the same picture, and Tide's motion field (`LinuxTide.pearlMotion`, Tide.java's: `LinuxTideMotion`'s field the warp samples, scaled to stream pixels) |
+| Reuse of a near-empty repeat | Without frame generation a frame whose decode unit is below a fifth of the 30-picture mean (`StreamQp.belowMean`) and whose picture did not change on the repeat test's grid (`LinuxPictureChange`, Android's `PictureChange`, which `LinuxTide.classify` uses too) shows the previous Pearl picture again |
 | The stage: controls, sizes, status, GPU time | `binding/video/LinuxDelosOutput.kt` (MediaCodecDecoderRenderer's live controls, `DelosOutputDimensions`, `effectiveSharpness`, timer queries for the statistics' Upscaling row) |
 | In the window's draw | `nativeapi/DelosOutputPass.kt`: the passes run in the DELOS window's GL (Skiko's context, `context.resetGLAll()` after), before Skia flushes the frame; Skia then draws the result into the picture's place with a bilinear resample (Android's `supersample_present.frag`). The result is copied into a texture of the window's own image (one GPU copy) so Skia never owns the stage's textures. 4:2:0 planes are turned into colour by Skia into a texture of the pass first |
 | GL calls | `nativeapi/LinuxGl.kt` + `src/native/delos_gl.cpp` (entry points through `glXGetProcAddressARB`; a missing one turns the stage off) |
@@ -86,6 +88,14 @@ three bit rates, Sharpness 0 and 100, both orientations): mean difference 0.24�
 (0.083; SDR 0.055; 0.09–0.15 % of the values over 16 codes), every value inside 0–1; through `LinuxDelosOutput` a 203-nit and a 1000-nit patch stay within 1.1 and 1.3
 ten-bit codes and a ramp keeps its ten-bit steps (362 levels across 384 pixels from 256 in the stream; 8 bits would leave about 100).
 
+The steps around the net (`pearlsStepsOnTheDesktopGlFollowTheCpuReference`, Android's `check_glsl.py --steps` on the Steam Deck OLED,
+2026-12-13): three pictures in a row (a picture; its right half moved 3 px, which a motion field says; a refinement of that one) with
+mean Qstep 20 and DELOS Tide on, so the CDEF smoothing, the still blend and the detail carry all run, against `PearlSteps.frame` (the CPU
+reference that Android's `PearlStepsTest` holds to the PyTorch steps within 2e-6): SDR mean 0.35–0.37 code values, single pixels up to
+11; HDR (Sharpness 100) mean 0.55–0.59 ten-bit codes, single pixels up to 83; both orientations alike. The steps themselves changed
+those pictures by 0.32–0.92 code values on average (HDR 0.38–1.84 ten-bit codes). `LinuxDelosOutputTest` checks that a unit's record
+is found by its presentation time in nanoseconds, the windows' `timestampNs`.
+
 `HdrDelosOutputTest` runs the whole HDR chain without a window (the presenter's stream copy, the bridge's GL, Pearl, the result back
 in Vulkan, drawn into a BT.2020 PQ target) against the plain path on a P010 BT.2020 PQ frame with a host's HDR10 metadata: on the
 Steam Deck OLED the 203-nit and 1000-nit patches are within 1.5 and 1.3 ten-bit codes of the plain path's (which shows them at PQ
@@ -112,6 +122,27 @@ GPU time on the Steam Deck OLED (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6 compa
 The stage's own per-pass split at 720p → 800p: deblock 0.49, net 0.55, mix and smooth 0.46, detail 0.49, upscale 1.08 ms. A 1080p
 stream on the Deck costs most because Pearl works at the stream's size; at 60 fps (16.7 ms) every case fits, at 90 Hz the 1080p ones
 take about a third of the frame.
+
+With the steps on (the same bench, 2026-12-13, `LinuxPearlGpuTimeTest`'s second row per size: the quantiser known, Tide's carry
+without motion on every frame, random pixels, so every block is an edge: the CDEF's worst case), against the same run without them:
+
+| Stream → output | GPU without | GPU with the steps |
+|---|---|---|
+| 1280×720 → 1422×800 | 3.60 ms (a warm-up outlier; 3.19 above) | 3.21 ms |
+| 1280×720 → 1706×960 | 2.77 ms | 3.41 ms |
+| 1920×1080 → 1280×720 | 3.67 ms | 6.13 ms |
+| 1920×1080 → 1422×800 | 3.79 ms | 6.22 ms |
+| 1280×720 → 1920×1080 | 2.58 ms | 3.52 ms |
+| 1920×1080 → 2752×1548 | 5.40 ms | 7.90 ms |
+| HDR 1280×720 → 1422×800 | 2.55 ms | 3.59 ms |
+| HDR 1920×1080 → 1422×800 | 4.81 ms | 7.39 ms |
+| HDR 1280×720 → 1920×1080 | 2.94 ms | 4.08 ms |
+| HDR 1920×1080 → 1920×1080 | 5.34 ms | 7.90 ms |
+
+The smoothing pass with the CDEF costs most on the Deck (1080p: 1.81 ms against 0.39 without it; cells 0.25, directions 0.02), then
+the carry (0.58 ms at 1080p, 0.75 in HDR); the change pass is 0.02 ms. On a real stream far fewer blocks are edges than on random
+pixels (Android's Mac bench: 4.27 ms on a stream frame against 4.71 on noise). A 1080p stream with every step stays inside 60 Hz
+(16.7 ms) but takes about two thirds of a 90 Hz refresh (11.1 ms) on its own.
 
 HDR (the HDR window's RGBA16F PQ pictures, the same bench, 2026-12-12; this run's SDR numbers were 2.48 ms for 720p → 800p and
 3.80 ms for 1080p → 800p):

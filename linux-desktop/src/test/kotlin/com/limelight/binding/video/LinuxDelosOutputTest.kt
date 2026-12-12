@@ -45,14 +45,17 @@ class LinuxDelosOutputTest {
         // with its parameter sets, QP 30 (StreamQpTest's fixture, checked against FFmpeg's trace_headers)
         val stream = java.io.File("../app/src/test/resources/streamqp/x265.hevc").readBytes()
         val stage = LinuxDelosOutput(prefs()) {}
-        stage.addPicture(stream, stream.size) // before a stream: nothing to read into
+        stage.addPicture(stream, stream.size, 16_667L) // before a stream: nothing to read into
         assertNull(stage.streamQp)
         stage.startStream(160, 90, 60, MoonBridge.VIDEO_FORMAT_H265)
-        stage.addPicture(stream, stream.size)
+        stage.addPicture(stream, stream.size, 33_333L)
         val frame = stage.streamQp!!.frame()
         assertTrue(StreamQp.known(frame))
         assertEquals(30, StreamQp.qp(frame))
         assertEquals(StreamQpParser.TYPE_INTRA, StreamQp.type(frame))
+        // The windows draw the frame at its presentation time in nanoseconds: Pearl finds the drawn picture's own record by it
+        assertEquals(frame, stage.streamQp!!.drawn(33_333_000L))
+        assertEquals(0L, stage.streamQp!!.drawn(16_667_000L))
     }
 
     @Test fun theSharpnessIsAndroidsEffectiveSharpness() {

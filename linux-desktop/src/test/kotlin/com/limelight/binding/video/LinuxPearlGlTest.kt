@@ -195,6 +195,92 @@ class LinuxPearlGlTest {
         }
     }
 
+    /**
+     * check_glsl.py's steps check on the desktop's GL: three pictures in a row (a picture; the same with its right half moved 3 px
+     * right, which DELOS Tide's motion field says; a refinement of that one, Tide's same picture) with the stream's quantiser and Tide
+     * on, so the CDEF smoothing, the still blend and the detail carry all run, against PearlSteps.frame (the CPU reference, which
+     * PearlStepsTest holds to the PyTorch steps within 2e-6), SDR and HDR, upright and upside down, with the app's storage.
+     */
+    @Test fun pearlsStepsOnTheDesktopGlFollowTheCpuReference() {
+        gl()
+        val net = PearlNet.parse(LinuxGlPrograms.asset(PearlNet.WEIGHTS))
+        val w = 256
+        val h = 144
+        val ow = 384
+        val oh = 216
+        val qn = PearlQuality.normalised(0.16f)
+        val strength = PearlNet.strength(h, oh)
+        for ((hdr, sharpness) in listOf(false to 0f, true to 1f)) {
+            val a = synthetic(w, h, pq = hdr)
+            val b = PearlFilter.Picture(w, h)
+            for (c in 0 until 3) for (y in 0 until h) for (x in 0 until w) b.set(c, x, y, a.at(c, if (x >= w / 2) x - 3 else x, y))
+            val random = java.util.Random(7)
+            val steps = if (hdr) 1023.0 else 255.0
+            val c = PearlFilter.Picture(w, h)
+            for (ch in 0 until 3) for (y in 0 until h) for (x in 0 until w) {
+                val v = (b.at(ch, x, y) + random.nextGaussian() / steps).coerceIn(0.0, 1.0)
+                c.set(ch, x, y, (Math.round(v * steps) / steps).toFloat())
+            }
+            // The right half's content was 3 px to the left: per pixel for the reference, per 8 x 8 cell in the field
+            val vx = IntArray(w * h) { if (it % w >= w / 2) -3 else 0 }
+            val none = IntArray(w * h)
+            for (upsideDown in listOf(false, true)) {
+                val pearl = LinuxPearl(hdr)
+                val field = motionField(w / 8, h / 8)
+                val history = PearlSteps.History()
+                try {
+                    for ((k, picture) in listOf(a to 20f, b to 28f, c to 14f).withIndex()) {
+                        val (stream, qstep) = picture
+                        val frame = LinuxPearl.Frame().apply {
+                            meanQstep = 20f
+                            this.qstep = qstep
+                            tide = true
+                            samePicture = k == 2
+                            if (k == 1) {
+                                motion = field
+                                motionScaleX = 1f
+                                motionScaleY = 1f
+                            }
+                        }
+                        val expected = PearlSteps.frame(stream, ow, oh, sharpness, strength, net, hdr, qn, 20f, qstep, history,
+                            if (k == 0) null else if (k == 1) vx else none, if (k == 0) null else none, k, PearlSteps.Tuning())
+                        val got = runPearl(pearl, stream, ow, oh, sharpness, qn, upsideDown, tenBit = hdr, frame = frame)
+                        val (mean, max) = difference(expected, got)
+                        val (stepsMean, _) = difference(expected, PearlFilter.run(stream, ow, oh, sharpness, strength, net, hdr, qn))
+                        val codes = if (hdr) 1023 else 255
+                        val case = "${if (hdr) "HDR S100" else "SDR"} picture $k${if (upsideDown) " upside down" else ""}"
+                        println("DELOS Pearl steps GL vs CPU $case: mean ${"%.3f".format(mean * codes)} max ${"%.2f".format(max * codes)} " +
+                            "${if (hdr) "ten-bit codes" else "code values"} (the steps changed it by ${"%.3f".format(stepsMean * codes)} on average)")
+                        if (k > 0) assertTrue(stepsMean * codes > 0.2f, "$case: the steps did not run")
+                        if (hdr) {
+                            // As pearlOnTenBitPqFollowsTheCpuReference: half floats, single edge pixels further off
+                            assertTrue(mean * 1023 < 1f, "$case: mean difference ${mean * 1023} ten-bit codes")
+                            assertTrue(max * 1023 < 128f, "$case: largest difference ${max * 1023} ten-bit codes")
+                        } else {
+                            // The app's storage against the float reference: Android's check measured 0.40-0.65 code values on average
+                            assertTrue(mean * 255 < 1f, "$case: mean difference ${mean * 255} code values")
+                            assertTrue(max * 255 < 20f, "$case: largest difference ${max * 255} code values")
+                        }
+                    }
+                } finally {
+                    pearl.release()
+                    LinuxGl.glDeleteTexture(field)
+                }
+            }
+        }
+    }
+
+    /** DELOS Tide's field as the carry reads it: [cw] × [ch] cells, x −3 in the right half, y 0 (the same either way up). */
+    private fun motionField(cw: Int, ch: Int): Int {
+        val data = FloatArray(cw * ch * 4)
+        for (y in 0 until ch) for (x in 0 until cw) if (x >= cw / 2) data[(y * cw + x) * 4] = -3f
+        val texture = LinuxGl.glGenTexture()
+        LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, texture)
+        LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, LinuxGl.GL_RGBA16F, cw, ch)
+        LinuxGl.glTexSubImage2DFloat(LinuxGl.GL_TEXTURE_2D, 0, 0, 0, cw, ch, LinuxGl.GL_RGBA, data)
+        return texture
+    }
+
     // ---- helpers ----
 
     /**
@@ -202,7 +288,7 @@ class LinuxPearlGlTest {
      * the stream is an RGBA16F picture of PQ code values (HDR video).
      */
     private fun runPearl(pearl: LinuxPearl, stream: PearlFilter.Picture, ow: Int, oh: Int, sharpness: Float, qn: Float,
-                         upsideDown: Boolean, tenBit: Boolean = false): PearlFilter.Picture {
+                         upsideDown: Boolean, tenBit: Boolean = false, frame: LinuxPearl.Frame = LinuxPearl.Frame()): PearlFilter.Picture {
         val source = upload(stream, upsideDown, tenBit)
         val target = LinuxGl.glGenTexture()
         LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, target)
@@ -212,7 +298,7 @@ class LinuxPearlGlTest {
         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, target, 0)
         try {
             pearl.render(source, stream.width, stream.height, upsideDown, framebuffer, ow, oh, sharpness,
-                PearlNet.strength(stream.height, oh), tenBit, qn)
+                PearlNet.strength(stream.height, oh), tenBit, qn, frame)
             assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
             val out = read(target, ow, oh)
             return if (upsideDown) flipped(out) else out

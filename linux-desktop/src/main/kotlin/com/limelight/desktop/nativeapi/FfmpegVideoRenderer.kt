@@ -149,14 +149,18 @@ class FfmpegVideoRenderer(
 
     private val completedFrames = com.limelight.binding.video.FrameCompletionTimes()
 
+    // The presentation time of the decode unit received last: its frame's bytes follow on the same thread (onVideoUnit)
+    private var receivedPtsUs = 0L
+
     override fun onVideoFrameReceived(presentationTimeUs: Long, ageNanos: Long, frameNumber: Int, bytes: Int) {
+        receivedPtsUs = presentationTimeUs
         val now = System.nanoTime()
         completedFrames.remember(presentationTimeUs, if (ageNanos >= 0L && ageNanos < now) now - ageNanos else 0L)
         delosOutput?.addDecodeUnit(frameNumber, bytes)
     }
 
     override fun onVideoUnit(data: ByteArray, length: Int) {
-        delosOutput?.addPicture(data, length)
+        delosOutput?.addPicture(data, length, receivedPtsUs)
     }
 
     private var sdlTimer: Timer? = null

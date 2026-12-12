@@ -404,6 +404,13 @@ draws the result with the frame's colour and HDR metadata (`linux-desktop/packag
 the Steam Deck OLED the whole chain keeps 203-nit and 1000-nit patches within 1.5 ten-bit codes of the plain HDR path and a ramp's
 ten-bit steps; GPU time 2.5 ms for 720p → 800p and 4.8 ms for 1080p → 800p (SDR 2.5 and 3.8 in the same run).
 
+DELOS for Linux runs the steps around the net the same way since 2026-12-13, in SDR and HDR streams (`LinuxPearl`, the shared step
+shaders and `PearlSteps`; `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS output): the drawn picture's quantiser record
+is found by its presentation time, the carry follows DELOS Tide's own motion field (`LinuxTide.pearlMotion`), and the reuse of a
+near-empty repeat uses the same grid test (`LinuxPictureChange`). On the Steam Deck OLED the GL steps follow `PearlSteps` within
+0.35–0.37 code values on average (HDR 0.55–0.59 ten-bit codes); every step on costs 1080p → 800p 6.2 ms against 3.8 (HDR 7.4 against 4.8),
+mostly the CDEF on random pixels' all-edge blocks.
+
 ## Evidence (2026-12-12): the steps around the net
 
 Local checks on the Mac; the steps bench's own numbers are in [Steps around the net](#steps-around-the-net).
