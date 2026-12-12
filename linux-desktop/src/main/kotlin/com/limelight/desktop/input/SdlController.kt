@@ -48,6 +48,17 @@ sealed interface PadEvent {
     /** The shell's wheel turned by a trackpad: [up] and [right] in 120ths of a notch. */
     data class Wheel(override val instance: Int, val up: Int, val right: Int) : PadEvent
 
+    /** The finger on the trackpad that turns the shell's wheel: [state] is [DOWN], [UP_SPINNING], [UP] or [STOPPED] (its spin). */
+    data class WheelFinger(override val instance: Int, val state: Int) : PadEvent {
+        companion object {
+            /** sdl_controller.cpp's WHEEL_FINGER_* states. */
+            const val DOWN = 0
+            const val UP_SPINNING = 1
+            const val UP = 2
+            const val STOPPED = 3
+        }
+    }
+
     /** A shell mouse button held by a trackpad's press: [button] is [LEFT] or [RIGHT]. */
     data class MouseButton(override val instance: Int, val button: Int, val down: Boolean) : PadEvent {
         companion object {
@@ -105,6 +116,7 @@ object SdlController {
                 7 -> events += PadEvent.Pointer(instance, first, second)
                 8 -> events += PadEvent.Wheel(instance, first, second)
                 9 -> events += PadEvent.MouseButton(instance, first, second != 0)
+                10 -> events += PadEvent.WheelFinger(instance, first)
             }
             i += 4
         }
@@ -197,7 +209,7 @@ object SdlController {
      * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own) or off: while no stream
      * runs, the Steam Deck's trackpads move DELOS's pointer, scroll and click as they drive the PC's mouse in a stream (the right
      * trackpad the pointer, its press the left button; the left trackpad the wheel, its press the right button), as
-     * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton].
+     * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton], and the wheel's finger as [PadEvent.WheelFinger].
      */
     fun setShellPointer(on: Boolean) {
         if (initialized) runCatching { nativeSetShellPointer(on) }

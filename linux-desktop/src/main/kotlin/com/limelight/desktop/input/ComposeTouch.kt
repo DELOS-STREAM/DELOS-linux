@@ -69,6 +69,7 @@ internal class ComposeTouch private constructor(private val mediator: Any) {
                 TrackpadPointer.Kind.PRESS -> PointerEventType.Press
                 TrackpadPointer.Kind.RELEASE -> PointerEventType.Release
                 TrackpadPointer.Kind.SCROLL -> PointerEventType.Scroll
+                TrackpadPointer.Kind.FINGER -> return
             },
             position = Offset(event.x, event.y),
             scrollDelta = Offset(event.scrollX, event.scrollY),

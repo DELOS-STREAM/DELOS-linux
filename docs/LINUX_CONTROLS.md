@@ -56,6 +56,10 @@ finger is on the trackpad and 100 ms after, so the PC gets each finger once. Wit
 pad (no trackpads) and the trackpads arrive as Steam's mouse in the window: captured, as relative motion; with "Remote desktop
 mouse" as positions.
 
+Without a stream in Game Mode the trackpads drive DELOS's own pointer, wheel and clicks the same way. DELOS also hears the left
+trackpad's finger come and go and its spin stop (`PadEvent.WheelFinger`, the shared `WheelFinger`), so a swipe over a Game info
+carousel ends at the lift and moves it exactly one item; the spin after it moves nothing there, while lists keep scrolling with it.
+
 ## PlayStation stream
 
 A console stream takes the pads itself: `sdl_controller.cpp` hands the forwarded state, arrivals, touchpad contacts and motion to

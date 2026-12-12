@@ -6,7 +6,10 @@ import com.limelight.desktop.input.TrackpadPointer
 import com.limelight.desktop.input.TrackpadPointer.Button
 import com.limelight.desktop.input.TrackpadPointer.Kind
 import com.limelight.desktop.input.TrackpadPointer.SceneEvent
+import com.limelight.shell.ui.WheelFinger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackpadPointerTest {
@@ -50,5 +53,26 @@ class TrackpadPointerTest {
         // 120ths of a notch up and right: Compose's wheel counts down and right as positive
         assertEquals(SceneEvent(Kind.SCROLL, 640f, 400f, primary = false, secondary = false, scrollX = 0.5f, scrollY = -1.5f),
             pointer.events(listOf(PadEvent.Wheel(1, up = 180, right = 60)), 1280f, 800f).single())
+    }
+
+    @Test fun theWheelsFingerComesInOrderWithItsScrollsAndTellsTheShell() {
+        val pointer = TrackpadPointer()
+        val events = pointer.events(listOf(
+            PadEvent.WheelFinger(1, PadEvent.WheelFinger.DOWN), PadEvent.Wheel(1, up = 0, right = 60),
+            PadEvent.WheelFinger(1, PadEvent.WheelFinger.UP_SPINNING), PadEvent.Wheel(1, up = 0, right = 30),
+        ), 1280f, 800f)
+        assertEquals(listOf(Kind.FINGER, Kind.SCROLL, Kind.FINGER, Kind.SCROLL), events.map { it.kind })
+        assertEquals(listOf(PadEvent.WheelFinger.DOWN, PadEvent.WheelFinger.UP_SPINNING), events.filter { it.kind == Kind.FINGER }.map { it.finger })
+        try {
+            TrackpadPointer.tellWheelFinger(PadEvent.WheelFinger.DOWN)
+            assertTrue(WheelFinger.held)
+            TrackpadPointer.tellWheelFinger(PadEvent.WheelFinger.UP_SPINNING)
+            assertFalse(WheelFinger.held)
+            assertTrue(WheelFinger.coasting)
+            TrackpadPointer.tellWheelFinger(PadEvent.WheelFinger.STOPPED)
+            assertFalse(WheelFinger.coasting)
+        } finally {
+            TrackpadPointer.tellWheelFinger(PadEvent.WheelFinger.UP)
+        }
     }
 }

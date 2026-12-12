@@ -369,7 +369,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         }
     }
 
-    private fun isTrackpadPointer(event: PadEvent) = event is PadEvent.Pointer || event is PadEvent.Wheel || event is PadEvent.MouseButton
+    private fun isTrackpadPointer(event: PadEvent) =
+        event is PadEvent.Pointer || event is PadEvent.Wheel || event is PadEvent.MouseButton || event is PadEvent.WheelFinger
 
     /**
      * One poll's trackpad pointer events ([TrackpadPointer]) to the window's Compose scene as a mouse: the input kind hears each move,
@@ -380,13 +381,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
-            .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE }
+            .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE || it.kind == TrackpadPointer.Kind.FINGER }
         for (event in events) {
+            if (event.kind == TrackpadPointer.Kind.FINGER) {
+                TrackpadPointer.tellWheelFinger(event.finger)
+                continue
+            }
             val action = when (event.kind) {
                 TrackpadPointer.Kind.MOVE -> if (event.primary || event.secondary) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
                 TrackpadPointer.Kind.PRESS -> MotionEvent.ACTION_DOWN
                 TrackpadPointer.Kind.SCROLL -> MotionEvent.ACTION_SCROLL
-                TrackpadPointer.Kind.RELEASE -> null
+                TrackpadPointer.Kind.RELEASE, TrackpadPointer.Kind.FINGER -> null
             }
             if (action != null) {
                 shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),
@@ -429,7 +434,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     DiagLog.i("Input", "Controller ${event.instance} button ${event.button} is ${KeyEvent.keyCodeToString(keyCode)}") // l10n-ignore
                 }
             }
-            is PadEvent.Stick, is PadEvent.Triggers, is PadEvent.Pointer, is PadEvent.Wheel, is PadEvent.MouseButton -> Unit
+            is PadEvent.Stick, is PadEvent.Triggers, is PadEvent.Pointer, is PadEvent.Wheel, is PadEvent.MouseButton, is PadEvent.WheelFinger -> Unit
         }
     }
 

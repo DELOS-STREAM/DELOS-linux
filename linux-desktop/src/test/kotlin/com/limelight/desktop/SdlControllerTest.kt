@@ -19,6 +19,7 @@ class SdlControllerTest {
             7, 7, -3, 12,
             8, 7, 240, -60,
             9, 7, 3, 1,
+            10, 7, 1, 0,
             5, 7, 0, 0,
         )
         val events = SdlController.decode(records) { if (it == 7) "Steam Deck" else "" }
@@ -31,6 +32,7 @@ class SdlControllerTest {
             PadEvent.Pointer(7, -3, 12),
             PadEvent.Wheel(7, 240, -60),
             PadEvent.MouseButton(7, PadEvent.MouseButton.RIGHT, true),
+            PadEvent.WheelFinger(7, PadEvent.WheelFinger.UP_SPINNING),
             PadEvent.Removed(7),
         ), events)
     }

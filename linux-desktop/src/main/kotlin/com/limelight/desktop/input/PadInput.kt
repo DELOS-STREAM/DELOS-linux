@@ -69,7 +69,7 @@ class PadInput {
             // The joystick's own changes are for the diagnostic log only; the controller's mapping of them arrives as buttons
             is PadEvent.Joystick -> emptyList()
             // The trackpads' pointer is the window's mouse (TrackpadPointer), no pad key
-            is PadEvent.Pointer, is PadEvent.Wheel, is PadEvent.MouseButton -> emptyList()
+            is PadEvent.Pointer, is PadEvent.Wheel, is PadEvent.MouseButton, is PadEvent.WheelFinger -> emptyList()
         }
     }
 

@@ -111,6 +111,12 @@ constexpr jint EVENT_JOYSTICK = 6; // a joystick's own button or hat changed: SD
 constexpr jint EVENT_POINTER = 7;      // the shell's pointer from a trackpad: pixels right, down
 constexpr jint EVENT_WHEEL = 8;        // the shell's wheel from a trackpad: 120ths of a notch up, right
 constexpr jint EVENT_MOUSE_BUTTON = 9; // the shell's mouse button from a trackpad: BUTTON_LEFT or BUTTON_RIGHT, 1 down / 0 up
+constexpr jint EVENT_WHEEL_FINGER = 10; // the finger on the shell's wheel trackpad: WHEEL_FINGER_*
+// EVENT_WHEEL_FINGER's states: the finger went down; it lifted with the wheel spinning on, or still; the spin stopped
+constexpr jint WHEEL_FINGER_DOWN = 0;
+constexpr jint WHEEL_FINGER_UP_SPINNING = 1;
+constexpr jint WHEEL_FINGER_UP = 2;
+constexpr jint WHEEL_FINGER_STOPPED = 3;
 // SDL's joystick (0x600) and game controller (0x650) events share one page of event types, up to 0x6FF.
 constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
 constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
@@ -1334,9 +1340,15 @@ void glideTrackpads(Uint32 now) {
     const bool shell = !streamForwarding;
     for (Pad& pad : pads) {
         for (int touchpad = 0; touchpad < 2; ++touchpad) {
+            Glide& glide = pad.glides[touchpad];
+            const bool spinning = glide.on && !glide.held;
             short x = 0, y = 0;
-            if (!glideStep(pad.glides[touchpad], now, x, y)) continue;
-            if (trackpadUse(pad.touchpads, touchpad, false, pad.touchpadAnnounced) == TRACKPAD_SCROLL) turnWheel(pad, shell, x, y, now);
+            const bool moved = glideStep(glide, now, x, y);
+            const bool wheel = trackpadUse(pad.touchpads, touchpad, false, pad.touchpadAnnounced) == TRACKPAD_SCROLL;
+            // The shell's carousels page once a swipe's spin is over (WheelFinger)
+            if (wheel && shell && spinning && !glide.on) pushEvent(EVENT_WHEEL_FINGER, pad.instance, WHEEL_FINGER_STOPPED, 0);
+            if (!moved) continue;
+            if (wheel) turnWheel(pad, shell, x, y, now);
             else movePointer(pad, touchpad, shell, x, y, now);
         }
     }
@@ -1379,7 +1391,14 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
         short x = 0, y = 0;
         const bool moved = trackpadReport(tracked, pad.glides[touch.touchpad], mouse, type == SDL_CONTROLLERTOUCHPADDOWN,
             type == SDL_CONTROLLERTOUCHPADUP, touch.finger, touch.x, touch.y, touch.timestamp, unitsX, unitsY, x, y);
-        if (wasDown != (tracked.finger >= 0)) noteTrackpadFinger(mouse ? 0 : 1, !wasDown, steadyMs());
+        if (wasDown != (tracked.finger >= 0)) {
+            noteTrackpadFinger(mouse ? 0 : 1, !wasDown, steadyMs());
+            // The shell hears the wheel's finger come and go: a swipe over a carousel ends at the lift (WheelFinger)
+            if (shell && !mouse) {
+                pushEvent(EVENT_WHEEL_FINGER, pad.instance,
+                    !wasDown ? WHEEL_FINGER_DOWN : pad.glides[touch.touchpad].on ? WHEEL_FINGER_UP_SPINNING : WHEEL_FINGER_UP, 0);
+            }
+        }
         if (moved) movePointer(pad, touch.touchpad, shell, x, y, touch.timestamp);
         return;
     }
