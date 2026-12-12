@@ -1,5 +1,14 @@
 # Android upstream synchronization
 
+## 2026-12-12 — merge of Android main a81d0d3fc (internet play at a glance)
+
+Merged Android `main` `a81d0d3fc` (`git merge android/main`). New: a docs note (`17f060fba`), the PlayStation bitrate
+unlock cap (`e16dae573`, already carried here as `c1bcbf926`), and the PlayStation start screen's internet play line with
+the status dot / status line component (`a81d0d3fc`). DELOS for Linux has no internet play
+(`PsRoutes.internet == null`), so the line never shows here; both start screen sides keep its room under the heading, so
+the Linux start screen's heading sits a little higher and the circles a little lower, level on both sides as on Android.
+The only conflict was CHANGELOG.md (the Linux lines kept); `app/` and `shell-desktop/` equal Android `main`.
+
 ## 2026-12-11 — merge of Android main 71311aa0a after Preview 39
 
 Merged Android `main` `71311aa0a` (`git merge android/main`, as AGENTS.md and the maintainer handoff ask) on top of the
