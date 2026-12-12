@@ -101,6 +101,6 @@ audio, input and actual scale/range on HD 630. Present estimates and synthetic
 GPU tests do not measure physical input-to-photon latency. Do not change system
 configuration or install a new JDK/driver to bypass missing acceptance.
 JDK 22+ launcher-exit behavior remains unverified on the available JDK 17.
-Coordinate the unresolved model contract with Michal using
+Coordinate the unresolved model contract with the DELOS lead using
 [model requirements](LINUX_AI_UPSCALING.md); no runtime selected and no training.
 Publish or release only after explicit approval.

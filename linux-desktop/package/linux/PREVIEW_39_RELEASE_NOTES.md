@@ -68,7 +68,7 @@ Intel monitor cannot test HDR. A negotiated HDR flag or screenshot is insufficie
 Issue #10 still has handheld menu APIs, PS park/resume, Warp/Warp2, VRR,
 diagnostics sharing, Android-only visibility and shared discovery/poll accounting
 gaps. Issue #16 integration does not supply absent GPU/console timing or replace
-physical parity acceptance. Coordinate Michal's future model/runtime requirements
+physical parity acceptance. Coordinate the DELOS lead's future model/runtime requirements
 before choosing an AI inference runtime.
 
 Preserve Preview 34/35 and other rollback packages. No stable promotion, 1.7.0

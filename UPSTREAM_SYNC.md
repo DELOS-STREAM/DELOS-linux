@@ -52,7 +52,7 @@ STREAM_QUALITY/STREAM_MENU content is retained with explicit current-source note
 The new Pearl is an edge-adaptive filter with stream-size sharpening, not a model
 training result or an inference-runtime decision. Its Android GPU implementation
 and debug instrumentation remain Android-only. Linux still disables DelosOutput;
-no upscaler is independently developed or enabled. Michal's future AI integration
+no upscaler is independently developed or enabled. The DELOS lead's future AI integration
 requires the model/format/operator/runtime contract first. Existing native core,
 PyroWave and Linux fixes are retained. No blind merge/rebase or remote writes.
 

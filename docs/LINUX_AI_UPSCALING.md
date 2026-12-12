@@ -1,11 +1,12 @@
 # Linux model integration contract
 
-The proposed DELOS AI upscaler is coordinated with Michal. Its model format is
-not confirmed. No new inference runtime, training job or Linux inference path is
-selected by this preparation work. Android's current Pearl is an edge-adaptive non-ML filter (3f6a6b03d), replacing
-the older FSRCNNX reference. Its sources/assets are synchronized unchanged; that
-is separate from Michal's proposed model. Linux still reports
-`delosOutput = false` and does not expose unsupported upscaling controls.
+DELOS Pearl runs in Linux streams: `LinuxPearl` is Android's `Pearl.java` on the
+DELOS window's GL, with Android's shader assets and its small trained net's
+weights (`PearlNet`), in SDR and HDR streams; Sharpen only and DELOS Tide run
+there too ([Pearl spec](PEARL.md)). This contract applies to any larger model
+that would go beyond that net. Such a model's format is not chosen, and no new
+inference runtime or training job is selected for Linux; the DELOS lead
+coordinates its requirements before any integration.
 
 ## Pipeline boundary
 
@@ -26,7 +27,7 @@ existing picture path without disabling streaming or repeatedly retrying it.
 ## Required model information
 
 Coordinate input/output shapes, supported scale factors, channel layout, colour
-space, numerical range, precision, temporal state and reset behavior with Michal.
+space, numerical range, precision, temporal state and reset behavior with the DELOS lead.
 Also establish model/export format and version, operators, weights licensing,
 memory budget, representative workloads, quality objective and latency budget.
 Only then compare runtimes against the exported model, renderer interoperability,

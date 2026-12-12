@@ -326,7 +326,7 @@ Tide verification is specified in [FRAME_GENERATION.md](FRAME_GENERATION.md#veri
 
 ## Evidence (2026-11-21)
 
-AYN Odin 2 Portal Max, Android 13, debug build of the branch: the bench's search found `PS5-113` (192.168.0.148, PS5,
+AYN Odin 2 Portal Max, Android 13, debug build of the branch: the bench's search found `PS5-113` (`<console address>`, PS5,
 status 200, firmware 14230000, target PS5 1.0).
 
 ## Evidence (2026-11-22)

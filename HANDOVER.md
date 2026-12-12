@@ -30,7 +30,7 @@ HDR and suspend/resume/reconnect/statistics. On HD630 compare Preview 34/35/39 a
 Moonlight with matched settings and overlay on/off. Recovery remains **No
 deliberate change / unsure**. Physical slowdown/recovery, Deck and HDR remain
 release blockers; current Intel monitor cannot test HDR. Existing #10/#16 parity
-gaps/new Auto surround and Michal model/runtime coordination are still pending.
+gaps/new Auto surround and the DELOS lead's model/runtime coordination are still pending.
 
 The sections below preserve preparation evidence; publication next steps in them
 are superseded by this current record.
@@ -69,7 +69,7 @@ Recovery is **No deliberate change / unsure**. The Intel monitor cannot test HDR
 No 1.7 release readiness or full functional/GUI parity is claimed. Use the shipped
 Steam Deck guide; never disable SteamOS read-only mode. Existing #10/#16 capability
 gaps remain listed below/in release notes; new upstream Auto surround is deferred.
-Coordinate Michal's model/format/runtime requirements before AI integration.
+Coordinate the DELOS lead's model/format/runtime requirements before AI integration.
 
 ## Historical checkpoints — superseded by the current audit
 
@@ -125,7 +125,7 @@ privacy/license-cleared or overwrite them during remediation.
   Fresh-load tests verify already-implemented clear-default keys preserve imports.
 - Synchronize Android app/ and shell-desktop/ to 3f6a6b03d after the final fetch.
   Current Pearl is an edge-adaptive non-ML filter. Linux output stays disabled;
-  no model is trained and no inference runtime is selected for Michal's proposal.
+  no model is trained and no inference runtime is selected for the DELOS lead's proposal.
 - Prepare a user-installable SteamOS Flatpak with the independent Valve WSI layer,
   runtime isolation, dependency/license inventory and LCD/OLED tester instructions.
   Broad host-OS access was rejected; the accepted route bundles the layer and
@@ -198,5 +198,5 @@ remain unavailable and physical parity/latency acceptance is pending. Details:
 SteamOS-specific limits, WSI compatibility and public dependency source/build
 recipe review are in [SteamOS notes](docs/LINUX_STEAMOS.md). No Flathub release
 or cross-GPU hardware pass is claimed. Coordinate the future model format,
-operators, colour/precision, memory and latency budget with Michal before any
+operators, colour/precision, memory and latency budget with the DELOS lead before any
 AI runtime decision; [integration contract](docs/LINUX_AI_UPSCALING.md).
