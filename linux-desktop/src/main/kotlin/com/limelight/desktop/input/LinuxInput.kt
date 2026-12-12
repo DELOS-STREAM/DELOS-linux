@@ -88,8 +88,27 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         }
     }
 
-    /** gamescope's focus changed (Steam's menu opened over DELOS or closed): the stream follows it as a window's focus. */
-    private fun gamescopeFocusChanged(focused: Boolean) = EventQueue.invokeLater { shell.streams.active?.handleFocusChange(focused) }
+    /**
+     * gamescope's focus changed (Steam's menu opened over DELOS or closed): the stream follows it as a window's focus. Steam's menus
+     * over a console stream for longer than [STEAM_PARK_MS] put DELOS in the background ([LinuxStreams.background]); the focus
+     * coming back returns into a parked console stream ([LinuxShell.resumeParkedConsole]).
+     */
+    private fun gamescopeFocusChanged(focused: Boolean) = EventQueue.invokeLater {
+        shell.streams.active?.handleFocusChange(focused)
+        if (focused) { steamPark.stop(); shell.resumeParkedConsole() } else steamPark.restart()
+    }
+
+    /** Steam's menus have stayed over DELOS: a console stream is parked as on Android when DELOS goes to the background. */
+    private val steamPark = javax.swing.Timer(STEAM_PARK_MS.toInt()) { shell.streams.background() }.apply { isRepeats = false }
+
+    /**
+     * The window is minimised: a console stream is parked (Android: DelosStreamActivity.onPause's parkOnStop, #121); shown again, it
+     * returns into the parked stream.
+     */
+    private val minimised = object : java.awt.event.WindowAdapter() {
+        override fun windowIconified(event: java.awt.event.WindowEvent) = shell.streams.background()
+        override fun windowDeiconified(event: java.awt.event.WindowEvent) = shell.resumeParkedConsole()
+    }
 
     /** gamescope runs this session (Steam Deck Game Mode): DELOS is the app on screen unless Steam's menus take the focus. */
     private val inGamescope = com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
@@ -111,6 +130,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)
         window.addWindowFocusListener(focus)
+        window.addWindowListener(minimised)
         if (InputDevice.getDevice(TOUCHSCREEN_ID) != null && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
             // The window's touches become DELOS's only where Compose can take them; else X keeps making pointer events of them
             composeTouch = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
@@ -150,6 +170,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         shell.streams.window = null
         Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
         window.removeWindowFocusListener(focus)
+        window.removeWindowListener(minimised)
+        steamPark.stop()
     }
 
     private fun onAwtKey(event: AwtKeyEvent): Boolean {
@@ -478,6 +500,12 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L
+
+        /**
+         * How long Steam's menus stay over a console stream before it is parked: the Quick Access menu for a moment (brightness, volume)
+         * keeps the stream; gamescope's focus cannot tell it from the full Steam menu.
+         */
+        const val STEAM_PARK_MS = 10_000L
 
         /** Compose pointer ids of the fingers: X's touch id above every id Compose gives the mouse. */
         private const val TOUCH_POINTER_BASE = 1L shl 32

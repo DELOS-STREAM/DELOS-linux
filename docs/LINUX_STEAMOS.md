@@ -103,8 +103,7 @@ A host gamescope version different from the bundled WSI needs compatibility
 verification. A runtime that cannot negotiate HDR must remain SDR; do not force it.
 
 Known functional gaps specific to handheld acceptance: menu brightness, zoom and
-direct-touch sensitivity remain hidden by the Android-owned desktop menu API;
-PS parking is absent. This package does not silently enable them. Warp/Warp2 and
+direct-touch sensitivity remain hidden by the Android-owned desktop menu API. This package does not silently enable them. Warp/Warp2 and
 VRR remain unavailable. Separate those limitations from new SteamOS defects.
 
 The two prospective testers, including OLED, must coordinate host availability;

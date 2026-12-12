@@ -27,7 +27,7 @@ keys are already implemented by shared SpecialKeys; a fresh-context integration
 test now verifies defaults clear/restore while imported shortcuts remain.
 Physical acceptance of those paths remains pending.
 
-Release gaps remain: Deck stream brightness/zoom/direct-touch controls, PS parking,
+Release gaps remain: Deck stream brightness/zoom/direct-touch controls,
 Warp/Warp2, VRR, diagnostics sharing and Android-only platform-option visibility. Sharing the GUI sources does not establish full functional parity.
 
 This audit covers the Android settings read at PC stream launch and the Linux
@@ -82,8 +82,7 @@ display policy, Android IME/event switches, second-display role and Material You
 need an Android-first applicability change. Do not fix a legacy diagnostic UI
 and claim the live shared shell is fixed.
 
-PS parking requires the shared lifecycle contract; normal focus-loss input
-release is implemented but is not park/resume. Diagnostics export still uses
+PS parking follows Android (docs/LINUX_CONTROLS.md, PlayStation limits). Diagnostics export still uses
 the desktop file/editor route rather than a share sheet. These are real remaining
 functional gaps, not physical test passes. Steam Deck/SteamOS packaging and
 acceptance are separate in [SteamOS notes](LINUX_STEAMOS.md).
