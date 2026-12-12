@@ -41,6 +41,21 @@ sealed interface PadEvent {
             const val SDL_JOYBUTTONUP = 0x604
         }
     }
+
+    /** The shell's pointer ([SdlController.setShellPointer]) moved by a trackpad: [dx] pixels right, [dy] down. */
+    data class Pointer(override val instance: Int, val dx: Int, val dy: Int) : PadEvent
+
+    /** The shell's wheel turned by a trackpad: [up] and [right] in 120ths of a notch. */
+    data class Wheel(override val instance: Int, val up: Int, val right: Int) : PadEvent
+
+    /** A shell mouse button held by a trackpad's click or tap: [button] is [LEFT] or [RIGHT]. */
+    data class MouseButton(override val instance: Int, val button: Int, val down: Boolean) : PadEvent {
+        companion object {
+            /** moonlight-common-c's BUTTON_LEFT and BUTTON_RIGHT, as the native code sends them. */
+            const val LEFT = 1
+            const val RIGHT = 3
+        }
+    }
 }
 
 /** Optional SDL2 game-controller adapter. It uses SDL's standardized Xbox mapping and owns no UI/platform code. */
@@ -87,6 +102,9 @@ object SdlController {
                 4 -> events += PadEvent.Added(instance, first, second, name(instance))
                 5 -> events += PadEvent.Removed(instance)
                 6 -> events += PadEvent.Joystick(instance, first, second ushr 16, second and 0xFFFF)
+                7 -> events += PadEvent.Pointer(instance, first, second)
+                8 -> events += PadEvent.Wheel(instance, first, second)
+                9 -> events += PadEvent.MouseButton(instance, first, second != 0)
             }
             i += 4
         }
@@ -175,6 +193,16 @@ object SdlController {
     const val TRACKPAD_MOUSE = 1
     const val TRACKPAD_WHEEL = 2
 
+    /**
+     * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own) or off: while no stream
+     * runs, the Steam Deck's trackpads move DELOS's pointer, scroll and click as they drive the PC's mouse in a stream (the right
+     * trackpad the pointer, its tap and click the left button; the left trackpad the wheel, its tap and click the right button), as
+     * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton].
+     */
+    fun setShellPointer(on: Boolean) {
+        if (initialized) runCatching { nativeSetShellPointer(on) }
+    }
+
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
     fun pollMotion(): FloatArray = if (initialized) runCatching { nativePollMotion() }.getOrDefault(FloatArray(0)) else FloatArray(0)
 
@@ -228,6 +256,16 @@ object SdlController {
     internal fun trackpadSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativeTrackpadSmoke() else null
+    }
+
+    /**
+     * One recorded touch of trackpad [touchpad] of a pad with [touchpads] through the native trackpad filter: [samples] has six floats a
+     * report (ms, 0 down / 1 move / 2 up, finger, x, y, 1 while pressed). The path (every unit sent either way), the end (x, y) and the
+     * taps; null without the native bridge.
+     */
+    internal fun trackpadReplay(samples: FloatArray, touchpads: Int, touchpad: Int): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeTrackpadReplay(samples, touchpads, touchpad) else null
     }
 
     /**
@@ -296,7 +334,9 @@ object SdlController {
     private external fun nativePadRulesSmoke(): IntArray
     private external fun nativeArrivalSmoke(): IntArray
     private external fun nativeTrackpadSmoke(): IntArray
+    private external fun nativeTrackpadReplay(samples: FloatArray, touchpads: Int, touchpad: Int): IntArray
     private external fun nativeTrackpadOwner(): Int
+    private external fun nativeSetShellPointer(on: Boolean)
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

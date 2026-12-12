@@ -50,6 +50,15 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val shadow = TouchShadow()
     private var shadowQueue: ShadowQueue? = null
     private var shadowsLogged = 0
+    private var steamClicksLogged = 0
+    /** When Steam's copy of the right trackpad's click last came (uptime ms): the lift that ends that press is no tap. Window thread. */
+    private var steamClickAt = Long.MIN_VALUE / 2
+    /**
+     * gamescope's Game Mode: the Steam Deck's trackpads drive DELOS's own pointer through the window's Compose scene (null: not in
+     * gamescope, or Compose has no route into its scene), drawn by [TrackpadCursor]. Steam's own mouse from the same fingers is dropped.
+     */
+    @Volatile private var trackpadScene: ComposeTouch? = null
+    private val trackpadPointer = TrackpadPointer()
     /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
     private val windowChanged = object : java.awt.event.ComponentAdapter() {
         override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
@@ -120,6 +129,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
                 watchWindow()
             }
+        }
+        if (inGamescope) {
+            trackpadScene = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
+            if (trackpadScene != null && shadowQueue == null) shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
         }
         gamescopeFocus = GamescopeFocus.start(inGamescope, System.getenv("SteamAppId"), ::gamescopeFocusChanged)
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
@@ -283,10 +296,23 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     /**
      * The window's event queue, which drops the pointer events X makes of a finger ([TouchShadow]) before AWT, Compose and the input
-     * kind see them: the finger reaches Compose as touch only. Every other event passes as it is.
+     * kind see them: the finger reaches Compose as touch only. In Game Mode it also drops Steam's mouse while a finger is on a Steam
+     * Deck trackpad ([steamCopy]); the right trackpad's physical click reaches DELOS only that way (SDL never sees it there), so its
+     * left button becomes the trackpad pointer's, where that pointer is. Every other event passes as it is.
      */
     private inner class ShadowQueue : EventQueue() {
         override fun dispatchEvent(event: AWTEvent) {
+            if (event is MouseEvent && fromWindow(event) && steamCopy()) {
+                if (event.button == MouseEvent.BUTTON1 && (event.id == MouseEvent.MOUSE_PRESSED || event.id == MouseEvent.MOUSE_RELEASED)) {
+                    if (steamClicksLogged < SHADOW_LOG_LINES) {
+                        steamClicksLogged++
+                        DiagLog.i("Input", "Steam's trackpad click taken as the trackpad pointer's: ${event.paramString().substringBefore(',')}") // l10n-ignore
+                    }
+                    steamClickAt = uptime()
+                    onTrackpad(listOf(PadEvent.MouseButton(-1, PadEvent.MouseButton.LEFT, event.id == MouseEvent.MOUSE_PRESSED)))
+                }
+                return
+            }
             if (event is MouseEvent && event !is MouseWheelEvent && isShadow(event)) {
                 if (shadowsLogged < SHADOW_LOG_LINES) {
                     shadowsLogged++
@@ -297,12 +323,24 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             super.dispatchEvent(event)
         }
 
-        private fun isShadow(event: MouseEvent): Boolean {
+        private fun fromWindow(event: MouseEvent): Boolean {
             val source = event.source as? Component ?: return false
-            if (source !== window && javax.swing.SwingUtilities.getWindowAncestor(source) !== window) return false
+            return source === window || javax.swing.SwingUtilities.getWindowAncestor(source) === window
+        }
+
+        private fun isShadow(event: MouseEvent): Boolean {
+            if (!fromWindow(event)) return false
+            val source = event.source as Component
             val scale = source.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
             return shadow.shadows(event.xOnScreen * scale, event.yOnScreen * scale, uptime())
         }
+
+        /**
+         * Whether the window's mouse is Steam's copy of a finger on a trackpad (its desktop layout makes a mouse of them too) that
+         * DELOS's own pointer already follows: a finger is on one or just left it, and no stream runs (a stream has its own rule).
+         */
+        private fun steamCopy(): Boolean =
+            trackpadScene != null && shell.streams.active == null && SdlController.trackpadOwner() != 0
 
         fun remove() = pop()
     }
@@ -316,6 +354,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         val controllers = SdlController.initialize()
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
+        if (controllers && trackpadScene != null) SdlController.setShellPointer(true)
         try {
             while (running) {
                 SdlThread.drain()
@@ -324,6 +363,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     val events = SdlController.poll()
                     events.forEach(::logPad)
                     events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                    if (events.any(::isTrackpadPointer)) {
+                        val pointer = events.filter(::isTrackpadPointer)
+                        EventQueue.invokeLater { onTrackpad(pointer) }
+                    }
                     // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
                     motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
                     val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
@@ -336,6 +379,45 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         } finally {
             SdlThread.release()
             if (controllers) SdlController.close()
+        }
+    }
+
+    private fun isTrackpadPointer(event: PadEvent) = event is PadEvent.Pointer || event is PadEvent.Wheel || event is PadEvent.MouseButton
+
+    /**
+     * One poll's trackpad pointer events ([TrackpadPointer]) to the window's Compose scene as a mouse: the input kind hears each move,
+     * wheel and press first (the hints switch to the mouse), then the scene gets it, and the drawn pointer follows. Window thread.
+     */
+    private fun onTrackpad(batch: List<PadEvent>) {
+        val scene = trackpadScene ?: return
+        // A quick physical press is also a short touch: its tap (the native left button, from a pad) would click twice
+        if (uptime() - steamClickAt < STEAM_CLICK_TAP_MS && batch.any { it is PadEvent.MouseButton && it.instance >= 0 && it.button == PadEvent.MouseButton.LEFT }) {
+            return onTrackpad(batch.filterNot { it is PadEvent.MouseButton && it.instance >= 0 && it.button == PadEvent.MouseButton.LEFT })
+        }
+        val size = scene.size() ?: return
+        // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
+        val events = trackpadPointer.events(batch, size.x, size.y)
+            .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE }
+        for (event in events) {
+            val action = when (event.kind) {
+                TrackpadPointer.Kind.MOVE -> if (event.primary || event.secondary) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
+                TrackpadPointer.Kind.PRESS -> MotionEvent.ACTION_DOWN
+                TrackpadPointer.Kind.SCROLL -> MotionEvent.ACTION_SCROLL
+                TrackpadPointer.Kind.RELEASE -> null
+            }
+            if (action != null) {
+                shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),
+                    touch = action == MotionEvent.ACTION_DOWN)
+            }
+            try {
+                scene.sendMouse(event, System.currentTimeMillis())
+            } catch (failure: Exception) {
+                DiagLog.e("Input", "Compose refused the trackpads' pointer; it stops", failure) // l10n-ignore
+                trackpadScene = null
+                TrackpadCursor.hide()
+                return
+            }
+            TrackpadCursor.show(event.x, event.y)
         }
     }
 
@@ -364,7 +446,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     DiagLog.i("Input", "Controller ${event.instance} button ${event.button} is ${KeyEvent.keyCodeToString(keyCode)}") // l10n-ignore
                 }
             }
-            is PadEvent.Stick, is PadEvent.Triggers -> Unit
+            is PadEvent.Stick, is PadEvent.Triggers, is PadEvent.Pointer, is PadEvent.Wheel, is PadEvent.MouseButton -> Unit
         }
     }
 
@@ -417,6 +499,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** How many dropped pointer events of a finger go to the diagnostic log. */
         private const val SHADOW_LOG_LINES = 12
+
+        /** How long after Steam's copy of a trackpad click a tap of that trackpad is the same press (ms). */
+        private const val STEAM_CLICK_TAP_MS = 400L
 
         private const val X_TOOLKIT = "sun.awt.X11.XToolkit"
 

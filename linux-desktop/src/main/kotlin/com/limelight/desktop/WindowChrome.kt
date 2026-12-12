@@ -118,6 +118,8 @@ object WindowChrome {
                     Buttons(actions, colors, 40.dp, 20.sp)
                 }
             }
+            // gamescope draws no pointer for the window: the Steam Deck trackpads' pointer is drawn here, above everything
+            com.limelight.desktop.input.TrackpadCursor.Overlay()
         }
     }
 

@@ -45,6 +45,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing**: Phase lock is no longer offered for PlayStation streams, because it needs help from the host that a console cannot give. If you had it chosen, the console streams with Lowest latency; Fast V-Sync stays available.
 
 ### Fixed
+- **Steam Deck trackpads on Linux:** The pointer no longer shakes, small moves are more precise and a tap clicks. In Game Mode the trackpads also work in DELOS itself: a pointer appears to point, click, scroll and right-click.
 - **DELOS for Linux on the Steam Deck:** After an update over an older version, the native app starts streams and reads the Deck's controls again. When a package does not fit the system because a library DELOS needs is missing, DELOS now says so instead of freezing, and the installer warns right away.
 - **Linux streaming settings**: Full colour range now reaches the PC stream, and turning off controller battery reports stops the native reports.
 - **PC resolution scale on Linux**: The saved 20–200% scale now reaches the PC, including values below 25%.

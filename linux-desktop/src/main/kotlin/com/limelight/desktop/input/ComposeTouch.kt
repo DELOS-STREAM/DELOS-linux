@@ -5,6 +5,8 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
@@ -46,6 +48,38 @@ internal class ComposeTouch private constructor(private val mediator: Any) {
             },
             pointers = event.fingers.map { ComposeScenePointer(PointerId(it.id), Offset(it.x, it.y), it.pressed, PointerType.Touch) },
             timeMillis = timeMillis,
+        )
+    }
+
+    /** The scene's size in pixels; null while the window is not on screen. */
+    fun size(): Offset? {
+        if (!container.isShowing) return null
+        val bounds = SCENE_PATH.sceneBounds.invoke(mediator) as Rect?
+        if (bounds != null && !bounds.isEmpty) return Offset(bounds.width, bounds.height)
+        val scale = container.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
+        return Offset((container.width * scale).toFloat(), (container.height * scale).toFloat())
+    }
+
+    /** A mouse event of the trackpads' pointer ([TrackpadPointer]), as AWT's mouse reaches the scene: hover, click, wheel. */
+    fun sendMouse(event: TrackpadPointer.SceneEvent, timeMillis: Long) {
+        val scene = SCENE_PATH.scene.invoke(mediator) as ComposeScene
+        scene.sendPointerEvent(
+            eventType = when (event.kind) {
+                TrackpadPointer.Kind.MOVE -> PointerEventType.Move
+                TrackpadPointer.Kind.PRESS -> PointerEventType.Press
+                TrackpadPointer.Kind.RELEASE -> PointerEventType.Release
+                TrackpadPointer.Kind.SCROLL -> PointerEventType.Scroll
+            },
+            position = Offset(event.x, event.y),
+            scrollDelta = Offset(event.scrollX, event.scrollY),
+            timeMillis = timeMillis,
+            type = PointerType.Mouse,
+            buttons = PointerButtons(isPrimaryPressed = event.primary, isSecondaryPressed = event.secondary),
+            button = when (event.button) {
+                TrackpadPointer.Button.PRIMARY -> PointerButton.Primary
+                TrackpadPointer.Button.SECONDARY -> PointerButton.Secondary
+                null -> null
+            },
         )
     }
 
