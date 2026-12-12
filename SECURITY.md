@@ -135,7 +135,7 @@ facts as unavailable.
 
 ### What Delos stores on the device
 
-Except for exported screenshots, this data is in private app storage, which other apps cannot read on an unrooted device.
+Except for exported screenshots and the TV home screen row, this data is in private app storage, which other apps cannot read on an unrooted device.
 
 | Data | Leaves the device in a backup |
 |---|---|
@@ -147,6 +147,7 @@ Except for exported screenshots, this data is in private app storage, which othe
 | `ps_consoles`: PSN account ID (`account`), console names, addresses, MAC addresses, registration key (`regist`) and session credential (`morning`) | No: shared preferences are excluded from backup and device transfer |
 | PlayStation preferences (`ps_settings`) | No: shared preferences are excluded from backup and device transfer |
 | Stream screenshots exported through MediaStore to shared `Pictures/DELOS` | Outside private app storage; accessible to other apps with Android media access and subject to the user's media-backup settings |
+| Android TV home screen row: the 16:9 game cards (`files/tvchannel`), and the PC names, game names and signed launch links of the recently played games in the system TV provider | Cards: yes, where the system backs up app files. The TV provider entries are outside private app storage: the launcher reads them, and the cards reach it through the exported, read-only poster provider, which opens only files inside `cache/boxart` and `files/tvchannel` |
 
 The pairing key is not protected by a password or by the Android Keystore: it relies on the app's private
 storage. After restoring a backup to a new device, each PC must be paired again.

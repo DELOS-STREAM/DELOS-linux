@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.settings.withAutoAudio
 import com.limelight.shell.platform.LocalActivity
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onSizeChanged
@@ -207,6 +208,7 @@ fun SettingsScreen(
     }
     LaunchedEffect(capabilities, profile.currentId, values["checkbox_unlock_fps"]) { capabilities?.let { stream.normalize(res, it) } }
     val act = settingsActions(profiles, stream)
+    val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
     // A row's search terms depend on its setting and the language only; the list is rebuilt on every focus move
     val searchTerms = remember(res) { HashMap<String, String>() }
     val classic = profiles.catalog.visible.filter { spec ->
@@ -220,7 +222,7 @@ fun SettingsScreen(
         val row = when (spec.kind) {
             SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
             SettingKind.CHOICE -> {
-                val choices = capabilities?.choices(res, spec, values) ?: spec.choices
+                val choices = (capabilities?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio)
                 RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->
                     nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) }
                 }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },

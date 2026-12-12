@@ -3,6 +3,7 @@ package com.limelight.desktop.nativeapi
 
 import org.jetbrains.skia.BackendRenderTarget
 import org.jetbrains.skia.Color
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.DirectContext
 import org.jetbrains.skia.Picture
 import org.jetbrains.skia.Surface
@@ -15,7 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
  * The HDR stream window's interface on the GPU (DELOS-STREAM/DELOS-linux#7). The UI thread records the interface as a Skia picture
  * (no GPU work) and [publish]es it; the HDR presenter's own thread, the only thread that uses its Vulkan device, replays the newest
  * picture with Skia's Vulkan backend straight into the picture the window shows over the video ([draw]). No thread but the
- * presenter's ever locks the device's queue or waits for the GPU, and nothing is drawn on the CPU, read back or uploaded.
+ * presenter's ever locks the device's queue or waits for the GPU, and nothing is drawn on the CPU, read back or uploaded (except by
+ * the opt-in diagnostic [HdrInterfaceDump]).
  */
 class HdrInterfaceRenderer {
     /** The newest recorded picture, not drawn yet. */
@@ -25,6 +27,8 @@ class HdrInterfaceRenderer {
     private var context: DirectContext? = null
     private var unavailable = false
     private val surfaces = HashMap<Long, Pair<BackendRenderTarget, Surface>>()
+    /** DELOS_HDR_DUMP_INTERFACE's diagnostic (#12), null normally. */
+    private val dump = HdrInterfaceDump.fromEnvironment()
 
     /** UI thread: [picture] (owned from now on) is the interface from the window's next picture on. Never waits. */
     fun publish(picture: Picture) {
@@ -44,20 +48,25 @@ class HdrInterfaceRenderer {
             val surface = surface(context, image, format, usage, layout, width, height) ?: return false
             val canvas = surface.canvas
             canvas.clear(Color.TRANSPARENT)
-            val recorded = picture.cullRect
-            // Recorded at the window's size; a picture of an earlier size is scaled until the next one comes
-            val scaled = recorded.width > 0f && recorded.height > 0f && (recorded.width != width.toFloat() || recorded.height != height.toFloat())
-            if (scaled) {
-                canvas.save()
-                canvas.scale(width / recorded.width, height / recorded.height)
-            }
-            canvas.drawPicture(picture)
-            if (scaled) canvas.restore()
+            drawScaled(canvas, picture, width, height)
             context.flushAndSubmit(surface, false)
+            dump?.capture(context, picture, width, height, ::drawScaled)
             return true
         } finally {
             picture.close()
         }
+    }
+
+    /** Draws [picture], recorded at the window's size; a picture of an earlier size is scaled until the next one comes. */
+    private fun drawScaled(canvas: Canvas, picture: Picture, width: Int, height: Int) {
+        val recorded = picture.cullRect
+        val scaled = recorded.width > 0f && recorded.height > 0f && (recorded.width != width.toFloat() || recorded.height != height.toFloat())
+        if (scaled) {
+            canvas.save()
+            canvas.scale(width / recorded.width, height / recorded.height)
+        }
+        canvas.drawPicture(picture)
+        if (scaled) canvas.restore()
     }
 
     /** The presenter's thread, as its device goes: frees Skia's surfaces and context (and a picture never drawn). */

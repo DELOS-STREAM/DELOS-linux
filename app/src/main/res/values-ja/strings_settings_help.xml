@@ -150,6 +150,7 @@
     <string name="help_list_audio_config_2">PCに2チャンネルのオーディオを要求します。携帯機のスピーカー、ほとんどのヘッドホン、サラウンド非対応の再生環境ではステレオを選んでください。</string>
     <string name="help_list_audio_config_51">PCに6チャンネルのオーディオを要求します。5.1chの再生環境が揃っている場合に選んでください。チャンネルが欠ける場合はステレオを使ってください。</string>
     <string name="help_list_audio_config_71">PCに8チャンネルのオーディオを要求します。7.1chの再生環境が揃っている場合に選んでください。チャンネルが欠ける場合はステレオを使ってください。</string>
+    <string name="help_list_audio_config_auto">ストリーム開始時にチャンネル数を選びます。デバイスの出力または空間オーディオが再生できる場合は7.1または5.1（HDMI、USB、AVレシーバー、ヘッドホンやスピーカーの空間オーディオ）、それ以外はステレオです。</string>
     <string name="help_list_rumble_feel_original">ゲームの振動をPCから届くまま再生します。</string>
     <string name="help_list_rumble_feel_gentle">ゲームの振動を弱め、やさしい感触にします。</string>
     <string name="help_list_rumble_feel_kick_only">ゲームの振動を短く強い一撃で始め、その後は通常の強さにします。</string>

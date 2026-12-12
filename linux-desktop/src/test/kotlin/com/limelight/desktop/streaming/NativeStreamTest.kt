@@ -74,6 +74,28 @@ class NativeStreamTest {
         }
     }
 
+    @Test fun autoSurroundAsksForWhatTheDefaultOutputPlays() {
+        // list_audio_config=auto (DelosStreamActivity.java:754): the default sink's channels decide, as SurroundAuto.decide on Android
+        val directory = java.nio.file.Files.createTempDirectory("delos-surround-auto").toFile()
+        try {
+            val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+            val prefs = com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs.json"))
+            prefs.edit().putString("list_audio_config", "auto").apply()
+            val config = PreferenceConfiguration.readPreferences(context, prefs)
+            val cases = mapOf(8 to (8 to 0x63F), 12 to (8 to 0x63F), 6 to (6 to 0x3F), 2 to (2 to 0x3), 0 to (2 to 0x3))
+            for ((sinkChannels, expected) in cases) {
+                val request = NativeStream.streamRequest(config, attachedPads = 0, outputChannels = sinkChannels)
+                assertEquals(expected, request.audioChannels to request.audioChannelMask, "sink channels $sinkChannels")
+            }
+            // A fixed choice ignores the output
+            prefs.edit().putString("list_audio_config", "51").apply()
+            val fixed = NativeStream.streamRequest(PreferenceConfiguration.readPreferences(context, prefs), attachedPads = 0, outputChannels = 2)
+            assertEquals(6 to 0x3F, fixed.audioChannels to fixed.audioChannelMask)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun aConsoleStreamNeverRunsPhaseLock() {
         val phaseLock = PreferenceConfiguration().apply { framePacing = PreferenceConfiguration.FRAME_PACING_PHASE_LOCK }
         assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, NativeStream.consolePreferences(phaseLock).framePacing)

@@ -1,18 +1,19 @@
 package com.limelight.binding.video;
 
 /**
- * DELOS Pearl's three steps as plain arithmetic (#116, owner 2026-12-11): the CPU reference of the GLES passes
- * {@code assets/delos/pearl_deblock.frag}, {@code pearl_detail.frag} and {@code pearl_upscale.frag} that {@link Pearl}
- * runs, and the one place their constants are explained. Keep the shaders and this class in step: PearlFilterTest
- * checks that they carry the same constants.
+ * DELOS Pearl's steps as plain arithmetic (#116, owner 2026-12-11): the CPU reference of the GLES passes
+ * {@code assets/delos/pearl_deblock.frag}, {@code pearl_smooth.frag}, {@code pearl_detail.frag} and
+ * {@code pearl_upscale.frag} that {@link Pearl} runs, and the one place their constants are explained. Keep the shaders
+ * and this class in step: PearlFilterTest checks that they carry the same constants. {@link PearlNet} is the reference
+ * of the net passes that pick the steps' strengths per pixel ({@link Params}).
  *
  * <p>The upscale follows the published idea of FidelityFX Super Resolution 1's edge-adaptive upscale, which the local
- * MetalFX study of 2026-12-11 measured to be what MetalFX Spatial runs. Around it, three steps for stream video: a light
- * deblocking of the decoder's 8 px block grid, then the detail step at the stream's size, before scaling: Sharpen
- * only's contrast-adaptive sharpen and a clarity lift of mid-sized local contrast, both behind a noise gate that leaves
- * areas of very low contrast (noise, banding steps, mosquito) alone. Sharpening at the stream's size lifts the
- * stream's own finest detail; a sharpen after the upscale works on frequencies the enlarged picture hardly has, which is
- * why the first version of this design looked softer than Sharpen only (clarity study, 2026-12-11). The code is our own.
+ * MetalFX study of 2026-12-11 measured to be what MetalFX Spatial runs. Before it, at the stream's size: a light
+ * deblocking of the decoder's 8 px block grid, mixed in as strongly as the net picks; a light 3x3 smoothing where the
+ * net picks it; then the detail step: a contrast-adaptive sharpen and a clarity lift of mid-sized local contrast, both
+ * behind a noise gate that leaves areas of very low contrast (noise, banding steps, mosquito) alone, and the net's own
+ * small luma correction. Sharpening at the stream's size lifts the stream's own finest detail; a sharpen after the
+ * upscale works on frequencies the enlarged picture hardly has (clarity study, 2026-12-11). The code is our own.
  *
  * <p>All values stay in the stream's encoding (SDR gamma, or the PQ/HLG code values of HDR video), 0..1, per colour
  * channel, as every presentation filter of the app does; the thresholds are code-value steps.
@@ -42,18 +43,7 @@ final class PearlFilter {
     /** Keeps the edge-length ratios finite where their divisor is 0 (the numerator is then 0 too). */
     static final float RATIO_FLOOR = 1e-6f;
 
-    /**
-     * The detail step's sharpen: Sharpen only's contrast-adaptive filter ({@link SharpenOnly#channel}) at this strength
-     * at Sharpness 0 (peak lobe 0.2 x sqrt 0.7 = 0.167) ...
-     */
-    static final float DETAIL_BASE = 0.7f;
-    /** ... and at Sharpness 100: Sharpen only's full strength (peak lobe 0.2). */
-    static final float DETAIL_MAX = 1f;
-    /** The clarity lift's amount at Sharpness 0 ... */
-    static final float CLARITY_BASE = 0.3f;
-    /** ... and at Sharpness 100. */
-    static final float CLARITY_MAX = 0.45f;
-    /** The clarity's local mean: this mip level of the deblocked picture (2x2 box averages, twice: a 4 px footprint). */
+    /** The clarity's local mean: this mip level of the smoothed picture (2x2 box averages, twice: a 4 px footprint). */
     static final int CLARITY_LEVEL = 2;
     /**
      * The clarity's soft limit: a luma difference d from the local mean lifts by amount x d / (1 + |d| / knee), linear
@@ -98,20 +88,46 @@ final class PearlFilter {
         }
     }
 
-    /** The Sharpness setting (0..1) as the detail step's sharpen strength: linear from DETAIL_BASE to DETAIL_MAX. */
-    static float detailStrength(float sharpness) {
-        return DETAIL_BASE + (DETAIL_MAX - DETAIL_BASE) * Math.max(0f, Math.min(1f, sharpness));
-    }
-
-    /** The Sharpness setting (0..1) as the clarity amount: linear from CLARITY_BASE to CLARITY_MAX. */
-    static float clarityAmount(float sharpness) {
-        return CLARITY_BASE + (CLARITY_MAX - CLARITY_BASE) * Math.max(0f, Math.min(1f, sharpness));
-    }
-
-    /** Hermite fade from 0 to 1 between the gate's thresholds, as GLSL's smoothstep. */
-    static float gate(float lumaRange) {
-        float t = Math.max(0f, Math.min(1f, (lumaRange - GATE_LOW) / (GATE_HIGH - GATE_LOW)));
+    /**
+     * Hermite fade from 0 to 1 between the gate's thresholds scaled by {@code scale} (the net's gate map), as GLSL's
+     * smoothstep.
+     */
+    static float gate(float lumaRange, float scale) {
+        float low = GATE_LOW * scale, high = GATE_HIGH * scale;
+        float t = Math.max(0f, Math.min(1f, (lumaRange - low) / (high - low)));
         return t * t * (3f - 2f * t);
+    }
+
+    /**
+     * Pearl's parameters at every stream pixel ({@link PearlNet#params} makes them from the net): how much of the
+     * deblocking is mixed in (0..2, 1 = as {@link #deblock} has it), how much of the 3x3 smoothing (0..1), the sharpen's
+     * strength, the noise gate's scale, the clarity amount, and the residual added to the result (null: none).
+     */
+    static final class Params {
+        final int width, height;
+        final float[] deblock, smooth, detail, gate, clarity, residual;
+
+        Params(int width, int height, boolean withResidual) {
+            this.width = width;
+            this.height = height;
+            int n = width * height;
+            deblock = new float[n];
+            smooth = new float[n];
+            detail = new float[n];
+            gate = new float[n];
+            clarity = new float[n];
+            residual = withResidual ? new float[n] : null;
+        }
+
+        /** The same parameters everywhere: full deblocking, no smoothing, the gate as its thresholds say, no residual. */
+        static Params constant(int width, int height, float detail, float clarity) {
+            Params p = new Params(width, height, false);
+            java.util.Arrays.fill(p.deblock, 1f);
+            java.util.Arrays.fill(p.detail, detail);
+            java.util.Arrays.fill(p.gate, 1f);
+            java.util.Arrays.fill(p.clarity, clarity);
+            return p;
+        }
     }
 
     // ---------------------------------------------------------------- step 1: deblocking, at the stream's size
@@ -147,33 +163,66 @@ final class PearlFilter {
         }
     }
 
-    // ---------------------------------------------------------------- step 2: detail, at the stream's size
+    // ---------------------------------------------------------------- step 2: smoothing, at the stream's size
 
-    /** The detail step with the Sharpness setting's strength and clarity amount. */
-    static Picture detail(Picture in, float sharpness) {
-        return detail(in, detailStrength(sharpness), clarityAmount(sharpness));
+    /**
+     * The deblocked picture mixed into the stream picture by the deblock map (x1 = stream + deblock (deblocked - stream)),
+     * then a 3x3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map.
+     */
+    static Picture smooth(Picture stream, Picture deblocked, Params p) {
+        Picture mixed = new Picture(stream.width, stream.height);
+        for (int c = 0; c < 3; c++)
+            for (int i = 0; i < mixed.planes[c].length; i++)
+                mixed.planes[c][i] = stream.planes[c][i] + p.deblock[i] * (deblocked.planes[c][i] - stream.planes[c][i]);
+        Picture out = new Picture(stream.width, stream.height);
+        for (int y = 0; y < stream.height; y++)
+            for (int x = 0; x < stream.width; x++)
+                for (int c = 0; c < 3; c++) {
+                    float blur = 0f;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            blur += mixed.at(c, x + dx, y + dy) * (2 - Math.abs(dx)) * (2 - Math.abs(dy));
+                    float e = mixed.at(c, x, y);
+                    out.set(c, x, y, e + p.smooth[y * stream.width + x] * (blur / 16f - e));
+                }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- step 3: detail, at the stream's size
+
+    /**
+     * Sharpen only's contrast-adaptive filter for one channel ({@link SharpenOnly#channel}), at a strength that may go
+     * past Sharpen only's 1 (peak lobe 0.2 x sqrt strength), up to {@link PearlNet#DETAIL_MAX}.
+     */
+    static float sharpen(float e, float up, float left, float right, float down, float strength) {
+        float mn = Math.min(Math.min(Math.min(left, e), Math.min(right, up)), down);
+        float mx = Math.max(Math.max(Math.max(left, e), Math.max(right, up)), down);
+        float w = -SharpenOnly.amplitude(mn, mx) * SharpenOnly.MAX_PEAK * (float) Math.sqrt(strength);
+        return Math.max(0f, Math.min(1f, ((up + left + right + down) * w + e) / (1f + 4f * w)));
     }
 
     /**
-     * Every pixel of the deblocked picture: Sharpen only's filter at {@code strength}, then the clarity lift of its luma
-     * against the local mean ({@link #clarityLift}, added to R, G and B alike), both faded in by the noise gate of the
-     * pixel's cross; clamped to 0..1.
+     * Every pixel of the smoothed picture: the sharpen at the pixel's strength, then the clarity lift of its luma against
+     * the local mean ({@link #clarityLift}, added to R, G and B alike), both faded in by the noise gate of the pixel's
+     * cross at the pixel's gate scale, then the residual added to R, G and B; clamped to 0..1.
      */
-    static Picture detail(Picture in, float strength, float clarity) {
+    static Picture detail(Picture in, Params p) {
         Mip mean = Mip.of(in, CLARITY_LEVEL);
         Picture out = new Picture(in.width, in.height);
         float[] rgb = new float[3];
         for (int y = 0; y < in.height; y++) {
             for (int x = 0; x < in.width; x++) {
-                float g = gate(crossLumaRange(in, x, y));
+                int i = y * in.width + x;
+                float g = gate(crossLumaRange(in, x, y), p.gate[i]);
                 for (int c = 0; c < 3; c++) {
                     float e = in.at(c, x, y);
-                    float cas = SharpenOnly.channel(e, in.at(c, x, y - 1), in.at(c, x - 1, y), in.at(c, x + 1, y),
-                            in.at(c, x, y + 1), strength);
+                    float cas = sharpen(e, in.at(c, x, y - 1), in.at(c, x - 1, y), in.at(c, x + 1, y),
+                            in.at(c, x, y + 1), p.detail[i]);
                     rgb[c] = e + (cas - e) * g;
                 }
                 float luma = rgb[0] * LUMA[0] + rgb[1] * LUMA[1] + rgb[2] * LUMA[2];
-                float lift = clarityLift(luma - mean.sample((x + 0.5f) / in.width, (y + 0.5f) / in.height), clarity) * g;
+                float lift = clarityLift(luma - mean.sample((x + 0.5f) / in.width, (y + 0.5f) / in.height), p.clarity[i]) * g;
+                if (p.residual != null) lift += p.residual[i];
                 for (int c = 0; c < 3; c++) out.set(c, x, y, Math.max(0f, Math.min(1f, rgb[c] + lift)));
             }
         }
@@ -222,22 +271,26 @@ final class PearlFilter {
             return new Mip(w, h, l);
         }
 
-        private float at(int x, int y) {
-            return luma[Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))];
-        }
-
         /** Bilinear read at the normalised position (u, v), 0..1 across the picture. */
-        float sample(float u, float v) {
-            float sx = u * width - 0.5f, sy = v * height - 0.5f;
-            int x = (int) Math.floor(sx), y = (int) Math.floor(sy);
-            float ax = sx - x, ay = sy - y;
-            float top = at(x, y) + (at(x + 1, y) - at(x, y)) * ax;
-            float bottom = at(x, y + 1) + (at(x + 1, y + 1) - at(x, y + 1)) * ax;
-            return top + (bottom - top) * ay;
-        }
+        float sample(float u, float v) { return bilinear(luma, width, height, u, v); }
     }
 
-    // ---------------------------------------------------------------- step 3: edge-adaptive upscale
+    /**
+     * A bilinear read of a {@code w} x {@code h} plane at the normalised position (u, v), 0..1 across it, the edge
+     * repeated outside, as a linearly filtered texture read clamped to its edge.
+     */
+    static float bilinear(float[] plane, int w, int h, float u, float v) {
+        float sx = u * w - 0.5f, sy = v * h - 0.5f;
+        int x = (int) Math.floor(sx), y = (int) Math.floor(sy);
+        float ax = sx - x, ay = sy - y;
+        int x0 = Math.max(0, Math.min(w - 1, x)), x1 = Math.max(0, Math.min(w - 1, x + 1));
+        int y0 = Math.max(0, Math.min(h - 1, y)) * w, y1 = Math.max(0, Math.min(h - 1, y + 1)) * w;
+        float top = plane[y0 + x0] + (plane[y0 + x1] - plane[y0 + x0]) * ax;
+        float bottom = plane[y1 + x0] + (plane[y1 + x1] - plane[y1 + x0]) * ax;
+        return top + (bottom - top) * ay;
+    }
+
+    // ---------------------------------------------------------------- step 4: edge-adaptive upscale
 
     /** The luma the upscale analyses: 0.5 R + G + 0.5 B (twice a rough luma, cheap and colour-blind enough). */
     static float analysisLuma(Picture p, int x, int y) {
@@ -337,8 +390,19 @@ final class PearlFilter {
         return Math.max(Math.max(Math.max(e, b), Math.max(d, f)), h) - Math.min(Math.min(Math.min(e, b), Math.min(d, f)), h);
     }
 
-    /** The whole of DELOS Pearl: deblock, detail with the Sharpness setting (0..1), upscale to the target size. */
-    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness) {
-        return upscale(detail(deblock(stream), sharpness), outWidth, outHeight);
+    /**
+     * The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0..1, on top), smoothing,
+     * detail, upscale to the target size. {@code hdr}: the stream is HDR video (PQ code values).
+     */
+    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, PearlNet net, boolean hdr) {
+        return upscale(detailed(stream, sharpness, net, hdr), outWidth, outHeight);
+    }
+
+    /** Pearl up to the upscale: the detailed picture at the stream's size. */
+    static Picture detailed(Picture stream, float sharpness, PearlNet net, boolean hdr) {
+        Picture deblocked = deblock(stream);
+        float[][] z = net.heads(PearlNet.features(deblocked, hdr), PearlNet.half(stream.width), PearlNet.half(stream.height));
+        Params p = PearlNet.params(z, stream.width, stream.height, sharpness);
+        return detail(smooth(stream, deblocked, p), p);
     }
 }

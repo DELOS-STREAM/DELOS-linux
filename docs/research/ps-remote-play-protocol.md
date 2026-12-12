@@ -752,7 +752,7 @@ Send every 200 ms.
 - video: per frame, the units received and the units missing (source + FEC);
 - audio: the packets counted against the frame-index range.
 
-The console adapts its bitrate to the reported loss. Clamping the reported loss to a maximum (for example 3 % on LAN) keeps the bitrate high on links with sporadic loss; a user setting is advisable [OBS].
+The console adapts its bitrate to the reported loss. Clamping the reported loss to a maximum (for example 3 % on LAN) keeps the bitrate high on links with sporadic loss; a user setting is advisable [OBS]. chiaki-ng clamps to a user maximum of 0–100 % (default 5 %) and moves the clamped share into "received"; its maintainer recommends 0 % or 3 % to minimise the lowering ([chiaki-ng #519](https://github.com/chiaki-ng/chiaki-ng/issues/519)). The reports only lower or restore the target; they cannot raise the rate past the launch-spec ceiling.
 
 ### 5.9 Clarifications (2026-11-21, answers to the implementer)
 
@@ -914,7 +914,7 @@ It measures RTT and MTU, which feed the launch spec and BIG fragmentation. Every
 |---|---|
 | Codec | PS5: ctrl `RP-StreamingType` + launch spec `videoCodec`/`dynamicRange`. PS4: H.264 only |
 | Resolution / fps | Launch spec `streamResolutions` (one entry). Known working: 640×360, 960×540, 1280×720, 1920×1080 at 30 or 60 fps. PS4 base: up to 720p; PS4 Pro and PS5: up to 1080p [OBS] |
-| Bitrate | Launch spec `bwKbpsSent` (kbit/s). Reference presets: 2000 (360p), 6000 (540p), 10000 (720p), 15000 (1080p); chiaki-ng lets users set 2000–100000. The console treats it as a ceiling; reported effective rates for PS5 1080p are about 30–50 Mbit/s [UNVERIFIED] |
+| Bitrate | Launch spec `bwKbpsSent` (kbit/s). Reference presets: 2000 (360p), 6000 (540p), 10000 (720p), 15000 (1080p); chiaki-ng lets users set 2000–100000. The console treats it as a ceiling: its CONNECTIONQUALITY target is the request ÷ 1.03 (15000 → 14.563 M, 50000 → 48.543 M, 65000 → 63.106 M, 100000 → 97.087 M bit/s [OBS, DELOS log and [Veyra](https://github.com/Likely7/Veyra-NRVideo/blob/main/docs/history/reports/PS5_SOURCE_FIDELITY_AUDIT_2026-09-13.md), [atameric](https://github.com/atameric/ps5-portal-high-bitrate)]). The encoder is variable-bitrate below it (menus a few Mbit/s). PS Portal relays that raise its 25000 request report measured rates of ~58 Mbit/s at 65000 and ~83 at 100000; past ~100000 no gain is reported ([portal-boost](https://github.com/Talgold3/portal-boost), PXPlay's developer) [UNVERIFIED with DELOS]. No field for a constant rate, fixed QP or minimum rate is known; `RP-StartBitrate` is zero in every known client |
 | HDR | PS5 HEVC with `dynamicRange: HDR` and streaming type 3. The stream is HEVC Main10 with PQ [UNVERIFIED metadata delivery; read the VUI of the SPS] |
 | Adaptive resolution | PS5 `adaptiveStreamMode: resize`. The console may switch between the profiles of STREAMINFO; the switch is signalled by the adaptive index (5.6) |
 
@@ -1310,7 +1310,7 @@ The implementer should record them, encrypted, on a test console once LAN stream
 | Q1 | AV header offsets of 5.6 (payload start, NALU-flag bytes) and the meaning of the unknown bytes 0x12–0x14 | A one-byte error corrupts every frame |
 | Q2 | Whether the console checks the key-position spacing rule (5.5) | A simpler rule is possible if not |
 | Q3 | Whether BANG `ecdh_sig` = HMAC(handshake_key, console pub key) | Mutual authentication |
-| Q4 | Effective maximum bitrate and resolution per console (PS5 1080p60 ceiling; any 1440p/4K or 120 fps) | Product defaults |
+| Q4 | Effective maximum bitrate and resolution per console (PS5 1080p60 ceiling; any 1440p/4K or 120 fps). A 4K request made a PS5 offer only ≤ 720p ([atameric](https://github.com/atameric/ps5-portal-high-bitrate)). A DELOS GTA 6 capture at a 50000 ceiling averaged 11 Mbit/s with an SPS HRD of 9.95 Mbit/s VBR while keyframes reached the ceiling ÷ fps (#190) | Product defaults |
 | Q5 | HDR metadata delivery (SEI vs. VUI only) and colour range | HDR presentation on the Odin and the iPad |
 | Q6 | Haptics PCM sample rate and endianness | DualSense haptics |
 | Q7 | Audio channel layouts for 5.1/7.1 consoles (launch spec says 5.1) | Stereo-only devices need downmix |

@@ -150,6 +150,7 @@
     <string name="help_list_audio_config_2">PC에 오디오 채널 2개를 요청해요. 휴대용 기기 스피커, 대부분의 헤드폰 또는 서라운드를 지원하지 않는 재생 환경에서는 스테레오를 선택하세요.</string>
     <string name="help_list_audio_config_51">PC에 오디오 채널 6개를 요청해요. 완전한 5.1 재생 환경에서 선택하세요. 채널이 빠지면 스테레오를 사용하세요.</string>
     <string name="help_list_audio_config_71">PC에 오디오 채널 8개를 요청해요. 완전한 7.1 재생 환경에서 선택하세요. 채널이 빠지면 스테레오를 사용하세요.</string>
+    <string name="help_list_audio_config_auto">스트림을 시작할 때 채널을 골라요. 기기의 출력이나 공간 음향이 재생할 수 있으면 7.1 또는 5.1(HDMI, USB, 리시버, 헤드폰이나 스피커의 공간 음향), 아니면 스테레오예요.</string>
     <string name="help_list_rumble_feel_original">게임 럼블을 PC가 보낸 그대로 재생해요.</string>
     <string name="help_list_rumble_feel_gentle">게임 럼블을 부드럽고 약하게 해요.</string>
     <string name="help_list_rumble_feel_kick_only">럼블마다 짧고 강하게 시작한 뒤 보통 세기로 진동해요.</string>

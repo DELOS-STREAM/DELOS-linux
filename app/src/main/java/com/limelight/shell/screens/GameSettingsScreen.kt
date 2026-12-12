@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.settings.withAutoAudio
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.R
@@ -303,6 +304,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
                         // The global settings' section headings, over the first row of each section
                         var previous = ""
+                        val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
                         rows.forEach { spec ->
                             if (spec.section != previous) {
                                 key("section-${spec.section}") { SectionHeading(spec.section) }
@@ -310,7 +312,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             }
                             key(spec.key) {
                                 val current = values[spec.key] ?: spec.default
-                                val choices = if (spec.kind == SettingKind.CHOICE) caps?.choices(res, spec, values) ?: spec.choices else spec.choices
+                                val choices = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
                                 val value = when (spec.kind) {
                                     SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
                                     SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->

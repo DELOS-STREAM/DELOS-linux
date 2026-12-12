@@ -454,6 +454,12 @@ std::string LinuxAudioRenderer::backendName() const {
     return impl->backend;
 }
 
+int LinuxAudioRenderer::streamChannels() const {
+    if (impl == nullptr) return 0;
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    return impl->sourceChannels;
+}
+
 bool LinuxAudioRenderer::decoderSmoke(int& decodedFrames, int& concealedFrames, std::uint64_t& checksum) {
     constexpr int sampleRate = 48000;
     constexpr int channels = 2;

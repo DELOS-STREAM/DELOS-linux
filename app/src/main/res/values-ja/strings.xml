@@ -203,6 +203,10 @@
     <string name="audioconf_stereo">ステレオ</string>
     <string name="audioconf_51surround">5.1サラウンド</string>
     <string name="audioconf_71surround">7.1サラウンド</string>
+    <string name="audioconf_auto">自動</string>
+    <string name="audioconf_auto_preview">%1$s（%2$s）</string>
+    <string name="audioconf_spatial_audio">空間オーディオ</string>
+    <string name="audioconf_auto_stereo">ステレオ</string>
 
     <string name="videoformat_auto">自動</string>
     <string name="videoformat_av1always">AV1</string>

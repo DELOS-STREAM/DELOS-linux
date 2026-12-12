@@ -41,6 +41,8 @@
     <string name="stats_overlay_vrr">VRR</string>
     <string name="stats_overlay_game">Jeu / affichées</string>
     <string name="stats_overlay_encryption">Chiffrement</string>
+    <string name="stats_overlay_audio">Audio</string>
+    <string name="stats_overlay_audio_spatial">spatial</string>
     <string name="stats_overlay_active">Oui</string>
     <string name="stats_overlay_inactive">Non</string>
     <string name="stats_overlay_format">Format et sortie</string>

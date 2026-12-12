@@ -55,7 +55,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🌈 | **HDR** | One HDR window for the whole stream (Vulkan + libplacebo), with the menu, blur, toasts and statistics drawn in it. Full HDR in Game Mode and on HDR displays; on the Steam Deck desktop KDE offers EDR only, and the menu still matches SDR exactly. |
 | ⏱️ | **Frame pacing** | Lowest latency (default), Balanced, Smoothest, Fast V-Sync and Phase lock (PC streams), one implementation for SDR and HDR. |
 | 🌊 | **PyroWave** | Vibepollo's low-latency codec, decoded on the GPU (SDR). |
-| 🔊 | **Surround** | Stereo, 5.1 and 7.1, with a stereo downmix; PulseAudio or PipeWire. |
+| 🔊 | **Surround** | Stereo, 5.1 and 7.1, or Auto (what your sound output plays), with a stereo downmix; PulseAudio or PipeWire. |
 | 🕹️ | **Steam Deck** | Back buttons: R4 stream menu, L4 Guide, R5 mouse, L5 Task View; trackpads as mouse and scroll wheel; gyro on other pads as an option. |
 | 📊 | **Statistics** | The full panel and the compact pill with all readings, as on Android. |
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen. |

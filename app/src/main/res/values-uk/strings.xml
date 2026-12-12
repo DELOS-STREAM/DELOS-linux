@@ -192,6 +192,10 @@
     <string name="audioconf_stereo">Стерео</string>
     <string name="audioconf_51surround">Об’ємний 5.1</string>
     <string name="audioconf_71surround">Об’ємний 7.1</string>
+    <string name="audioconf_auto">Авто</string>
+    <string name="audioconf_auto_preview">%1$s (%2$s)</string>
+    <string name="audioconf_spatial_audio">просторовий звук</string>
+    <string name="audioconf_auto_stereo">стерео</string>
 
     <string name="videoformat_auto">Автоматично</string>
     <string name="videoformat_av1always">AV1</string>

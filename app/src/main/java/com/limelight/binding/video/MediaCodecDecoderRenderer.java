@@ -1488,8 +1488,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /**
      * The sharpening the output stage draws, 0-100. The Sharpness setting is extra sharpening (owner, 2026-12-06): DELOS
-     * Pearl always sharpens on its own and draws the setting as more of its detail step (PearlFilter.detailStrength,
-     * PearlFilter.clarityAmount); Sharpen only starts from 50 %, the setting adding up to the other half. Without the
+     * Pearl always sharpens on its own and draws the setting as more of its detail step (PearlNet.SHARPNESS_DETAIL,
+     * PearlNet.SHARPNESS_CLARITY on top of the net's maps); Sharpen only starts from 50 %, the setting adding up to the other half. Without the
      * upscaler (frame generation's pass-through) nothing is sharpened.
      */
     static int effectiveSharpness(boolean requested, UpscalerMode mode, int setting) {
@@ -1679,6 +1679,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 hostFrames > 0 ? stats[PyroWaveRenderer.STAT_HOST_LATENCY_TOTAL] / 10f / hostFrames : -1f,
                 realtimeNetData, stats[PyroWaveRenderer.STAT_ONE_PERCENT_LOW_FPS_X100] / 100f, backlog, sharpenCost,
                 linkMonitor.reading(), null, null, vrrActive);
+        snapshot.setAudio(com.limelight.binding.audio.SurroundAuto.getReading());
         snapshot.setMeasurements(new com.limelight.shell.StreamMeasurements(
                 gpuFrames > 0 ? gpuFrames / seconds : -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f,
                 streamDisplay().getRefreshRate(), null, null, null, null, null,
@@ -3270,6 +3271,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         latencySummary != null ? latencySummary.stage(LatencyStages.AVAILABLE_TO_PRESENT) : null,
                         vrrActive,
                         frameGenRates != null ? frameGenRates[0] : -1f, frameGenRates != null ? frameGenRates[1] : -1f);
+                snapshot.setAudio(com.limelight.binding.audio.SurroundAuto.getReading());
                 if (frameWindow != null && frameWindow.durationNs > 0) {
                     // DELOS output: the display's own present times (EGL timestamps) instead of the MediaCodec render callback
                     DisplayTimestampTracker.PresentWindow presents = activeOutput != null ? activeOutput.takePresentWindow() : null;

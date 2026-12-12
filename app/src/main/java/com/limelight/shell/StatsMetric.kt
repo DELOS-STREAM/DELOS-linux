@@ -9,7 +9,7 @@ internal enum class StatsMetric(val slots: Int) {
     TOTAL(8), HOST(8), DECODE(9), QUEUE(9), WAIT(9), HANDOFF(9), RENDER(9),
     UPSCALE(9), GENERATION(9), PYROWAVE(9), COLOUR(9), SHARPEN(9),
     RTT(8), VARIATION(8), LOSS(8), TARGET(11), RECEIVE_RATE(11), REPAIRS(7), KEYFRAME_WAITS(6),
-    RESOLUTION(11), CODEC(8), RANGE(7), DECODER(14), DISPLAY(7), VRR(4), GAME_SHOWN(13), ENCRYPTION(12);
+    RESOLUTION(11), CODEC(8), RANGE(7), DECODER(14), DISPLAY(7), VRR(4), GAME_SHOWN(13), ENCRYPTION(12), AUDIO(14);
 
     companion object {
         /** On every Compact page (owner, 2026-12-06: the total latency joined them). */
@@ -22,7 +22,7 @@ internal enum class StatsMetric(val slots: Int) {
             listOf(VARIATION, TARGET, RECEIVE_RATE),
             listOf(REPAIRS, KEYFRAME_WAITS),
             listOf(RESOLUTION, CODEC, RANGE, DECODER),
-            listOf(DISPLAY, VRR, GAME_SHOWN, ENCRYPTION),
+            listOf(DISPLAY, VRR, GAME_SHOWN, ENCRYPTION, AUDIO),
         )
     }
 }
@@ -30,7 +30,7 @@ internal enum class StatsMetric(val slots: Int) {
 /**
  * Whether a reading can have a value in this stream (owner, 2026-12-10: a reading that cannot is hidden, not shown as a dash): the
  * PC's processing time only when it reports it, the output stage's passes only while they run, the console's figures only in a
- * PlayStation stream, encryption only when known. Readings that are merely not measured yet stay (a dash), and so do the pins.
+ * PlayStation stream, encryption only when known, the sound only while it plays. Readings that are merely not measured yet stay (a dash), and so do the pins.
  */
 internal fun statsApplicable(metric: StatsMetric, s: StreamStats, encrypted: Boolean): Boolean = when (metric) {
     StatsMetric.HOST -> s.hostMs >= 0f
@@ -42,6 +42,7 @@ internal fun statsApplicable(metric: StatsMetric, s: StreamStats, encrypted: Boo
     StatsMetric.SHARPEN -> s.sharpen?.gpuTimed == true
     StatsMetric.REPAIRS, StatsMetric.KEYFRAME_WAITS -> s.console != null
     StatsMetric.ENCRYPTION -> encrypted
+    StatsMetric.AUDIO -> s.audio != null
     else -> true
 }
 

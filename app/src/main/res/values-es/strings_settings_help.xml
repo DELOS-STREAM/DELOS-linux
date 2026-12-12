@@ -149,6 +149,7 @@
     <string name="help_list_audio_config_2">Solicita dos canales de audio al PC. Elige Estéreo para altavoces de dispositivos portátiles, la mayoría de auriculares o una reproducción sin sonido envolvente.</string>
     <string name="help_list_audio_config_51">Solicita seis canales de audio al PC. Elígelo con una reproducción 5.1 completa; usa Estéreo si faltan canales.</string>
     <string name="help_list_audio_config_71">Solicita ocho canales de audio al PC. Elígelo con una reproducción 7.1 completa; usa Estéreo si faltan canales.</string>
+    <string name="help_list_audio_config_auto">Elige los canales al iniciar el stream: 7.1 o 5.1 cuando la salida del dispositivo o su audio espacial pueden reproducirlos (HDMI, USB, un receptor, audio espacial en auriculares o altavoces); si no, estéreo.</string>
     <string name="help_list_rumble_feel_original">Reproduce la vibración del juego tal cual la envía el PC.</string>
     <string name="help_list_rumble_feel_gentle">Vibración del juego más suave y débil.</string>
     <string name="help_list_rumble_feel_kick_only">Cada vibración empieza con un golpe corto y fuerte, luego normal.</string>

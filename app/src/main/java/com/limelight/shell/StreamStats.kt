@@ -127,6 +127,9 @@ class StreamStats @JvmOverloads constructor(
 
     /** A PlayStation stream's own figures (F9), set by the stream activity; null for a PC stream. */
     var console: ConsoleStats? = null
+
+    /** The stream's sound (channels, spatial audio); null while the device plays none. */
+    var audio: com.limelight.binding.audio.AudioReading? = null
     var consoleRepairedPerSecond: Float? = null
 
     /** Optional precise measurement window; unpublished timings remain negative. */

@@ -103,6 +103,19 @@ internal val platformUnportedKeys: Set<String> = setOf(
     "list_frame_generation",
     "checkbox_enable_audiofx",
     "checkbox_low_latency_audio",
+
+    // Android display and input controls a desktop has no counterpart for (owner, 2026-12-05, DELOS-STREAM/DELOS-linux#10):
+    // screen orientation, the external-display and display-mode switches, the Joy-Con fix, the soft keyboard's QWERTY and
+    // commit-text paths and Android's synthetic key events
+    "checkbox_auto_orientation",
+    "checkbox_auto_invert_video_resolution",
+    "checkbox_enable_fullexdisplay",
+    "checkbox_enforce_display_mode",
+    "checkbox_reduce_refresh_rate",
+    "checkbox_enable_joyconfix",
+    "checkbox_force_qwerty",
+    "checkbox_enable_commit_text",
+    "checkbox_ignore_synth_events",
     // PyroWave's upscaler (SGSR on Android's Vulkan renderer) is not ported; PyroWave itself is
 ) + UPSCALER_KEYS
 

@@ -159,6 +159,7 @@
     <string name="help_list_audio_config_2">Fordert zwei Audiokanäle vom PC an. Wähle Stereo für Handheld-Lautsprecher, die meisten Kopfhörer oder eine Wiedergabe ohne Surround-Unterstützung.</string>
     <string name="help_list_audio_config_51">Fordert sechs Audiokanäle vom PC an. Wähle es bei vollständiger 5.1-Wiedergabe; nutze Stereo, wenn Kanäle fehlen.</string>
     <string name="help_list_audio_config_71">Fordert acht Audiokanäle vom PC an. Wähle es bei vollständiger 7.1-Wiedergabe; nutze Stereo, wenn Kanäle fehlen.</string>
+    <string name="help_list_audio_config_auto">Wählt die Kanäle beim Streamstart: 7.1 oder 5.1, wenn der Ausgang des Geräts oder sein räumlicher Klang sie wiedergeben kann (HDMI, USB, ein Receiver, räumlicher Klang über Kopfhörer oder Lautsprecher), sonst Stereo.</string>
     <string name="help_list_rumble_feel_original">Gibt die Vibration unverändert wieder, genau wie vom PC.</string>
     <string name="help_list_rumble_feel_gentle">Macht Spiel-Rumble weicher und schwächer.</string>
     <string name="help_list_rumble_feel_kick_only">Startet Spiel-Rumble mit kurzem, starkem Stoß, dann normal.</string>

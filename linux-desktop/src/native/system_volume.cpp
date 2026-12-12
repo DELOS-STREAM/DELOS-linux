@@ -17,8 +17,9 @@
 #include <string>
 
 namespace {
-// The reading: ready (a default sink is known), volume in percent of full, muted, bus, active port's type, port named headphones
-constexpr int kFields = 6;
+// The reading: ready (a default sink is known), volume in percent of full, muted, bus, active port's type, port named headphones,
+// the sink's channel count (what Auto surround asks the PC for, SurroundAuto.kt)
+constexpr int kFields = 7;
 constexpr int kBusOther = 0;
 constexpr int kBusBluetooth = 1;
 constexpr int kBusUsb = 2;
@@ -80,6 +81,7 @@ void onSink(pa_context*, const pa_sink_info* info, int eol, void* data) {
         0,
 #endif
         named ? 1 : 0,
+        static_cast<int>(info->channel_map.channels),
     };
     publish(m, values);
 }

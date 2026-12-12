@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntSize
 import com.limelight.DelosStreamActivity
 import com.limelight.R
+import com.limelight.binding.audio.SurroundAuto
 import com.limelight.binding.video.LatencyStages
 import com.limelight.binding.video.LinuxPresentTimes
 import com.limelight.binding.video.PyroWaveFormats
@@ -25,6 +26,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.nvstream.NvConnectionListener
 import com.limelight.desktop.nativeapi.NativePsMedia
+import com.limelight.desktop.nativeapi.SystemVolume
 import com.limelight.desktop.nativeapi.WindowPacingMode
 import com.limelight.ps.PsConnection
 import com.limelight.ps.PsPrefs
@@ -160,6 +162,9 @@ internal class NativeStream(
     /** The console stream, once it started ([connectPlayStation]); null for a PC stream. */
     @Volatile private var console: PsConnection? = null
     override val playStation: PsConnection? get() = console
+
+    /** The console stream's sound output while it plays (the statistics overlay's Audio reading). */
+    @Volatile private var psAudio: PsAudioOutput? = null
 
     /** How the picture fills the window; a console stream's menu changes it live ([setPlayStationVideoScaleMode]). UI thread state. */
     var scaleMode by mutableStateOf(prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT)
@@ -305,7 +310,8 @@ internal class NativeStream(
             }
             DiagLog.i("Stream", "Starting a PlayStation stream, engine: native (DELOS window)" + if (hdrStream) ", HDR" else "") // l10n-ignore
             val presentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION
-            started.start(PsAudioOutput(), PsVideoDecoder(this, renderer) { presentation }, psListener)
+            val audio = PsAudioOutput().also { psAudio = it }
+            started.start(audio, PsVideoDecoder(this, renderer) { presentation }, psListener)
         } catch (failure: Exception) {
             DiagLog.e("Stream", "The PlayStation stream did not start", failure) // l10n-ignore
             runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
@@ -1014,6 +1020,8 @@ internal class NativeStream(
             renderLatency = latency,
         ).also {
             it.console = ps?.consoleStats()
+            // The sound's channels while it plays (MediaCodecDecoderRenderer.java:3274 snapshot.setAudio)
+            it.audio = SurroundAuto.reading(if (ps != null) psAudio?.playingChannels ?: 0 else live?.audioChannels() ?: 0)
             // The overlay's readings as MediaCodecDecoderRenderer.java:3243 fills them: Moonlight Qt's decode time, its frame queue delay
             // (decoded and handed over until the window began drawing it), the engine's hand-off, and from the presents the trace,
             // the presented 1 % low, judder and Render + sync; what Linux does not measure stays unavailable
@@ -1158,9 +1166,12 @@ internal class NativeStream(
         /**
          * The request the PC gets (the profile's video settings, plus the audio channels, the virtual display and the gamepad mask
          * Android sends): [attachedPads] are the controllers attached now; [hdr] asks for an HDR stream (the HDR stream window is open).
+         * Surround on Auto asks for what the default sink's [outputChannels] play (DelosStreamActivity.java:754, SurroundAuto).
          */
-        fun streamRequest(prefs: PreferenceConfiguration, attachedPads: Int = SdlController.connectedControllers(), hdr: Boolean = false, metered: Boolean = false): LinuxStreamRequest {
-            val channels = prefs.audioConfiguration?.channelCount ?: 2
+        fun streamRequest(prefs: PreferenceConfiguration, attachedPads: Int = SdlController.connectedControllers(), hdr: Boolean = false, metered: Boolean = false,
+                          outputChannels: Int = SystemVolume.outputChannels): LinuxStreamRequest {
+            val audio = if (prefs.audioConfigAuto) SurroundAuto.configuration(outputChannels) else prefs.audioConfiguration
+            val channels = audio?.channelCount ?: 2
             return LinuxStreamRequest(
                 width = prefs.width,
                 height = prefs.height,
@@ -1169,7 +1180,7 @@ internal class NativeStream(
                 resolutionScalePercent = prefs.resolutionScaleFactor,
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
-                audioChannelMask = prefs.audioConfiguration?.channelMask ?: 0x3,
+                audioChannelMask = audio?.channelMask ?: 0x3,
                 controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController),
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,

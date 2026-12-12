@@ -149,6 +149,7 @@
     <string name="help_list_audio_config_2">Demande deux canaux audio au PC. Choisis Stéréo pour les haut-parleurs d’une console portable, la plupart des casques ou une sortie audio sans prise en charge du surround.</string>
     <string name="help_list_audio_config_51">Demande six canaux audio au PC. Choisis-le avec une sortie audio 5.1 complète ; utilise Stéréo s’il manque des canaux.</string>
     <string name="help_list_audio_config_71">Demande huit canaux audio au PC. Choisis-le avec une sortie audio 7.1 complète ; utilise Stéréo s’il manque des canaux.</string>
+    <string name="help_list_audio_config_auto">Choisit les canaux au début du stream : 7.1 ou 5.1 quand la sortie de l’appareil ou son audio spatial peut les restituer (HDMI, USB, un ampli, audio spatial au casque ou sur les haut-parleurs), sinon stéréo.</string>
     <string name="help_list_rumble_feel_original">Vibration du jeu inchangée, telle que le PC l\'envoie.</string>
     <string name="help_list_rumble_feel_gentle">Adoucit et atténue la vibration du jeu.</string>
     <string name="help_list_rumble_feel_kick_only">Lance chaque vibration par une impulsion forte, puis normale.</string>

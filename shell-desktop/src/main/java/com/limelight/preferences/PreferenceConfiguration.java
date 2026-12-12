@@ -347,6 +347,8 @@ public class PreferenceConfiguration {
     public int vibrateFallbackToDeviceStrength;
     public boolean touchscreenTrackpad;
     public MoonBridge.AudioConfiguration audioConfiguration;
+    /** Surround is "Auto": the stream start picks the channels from the device's output (SurroundAuto). */
+    public boolean audioConfigAuto;
     public int framePacing;
     // Delos: opt-in stream-quality controls, stored in the regular profile overlay.
     public boolean asyncDecode;
@@ -817,6 +819,7 @@ public class PreferenceConfiguration {
         }
 
         String audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG);
+        config.audioConfigAuto = audioConfig.equals("auto");
         if (audioConfig.equals("71")) {
             config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_71_SURROUND;
         }

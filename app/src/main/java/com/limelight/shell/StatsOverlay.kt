@@ -56,7 +56,7 @@ private val labels = listOf(
     R.string.stats_overlay_loss, R.string.stats_overlay_target, R.string.stats_overlay_rate, R.string.stats_overlay_repairs,
     R.string.stats_overlay_keyframe, R.string.stats_overlay_resolution, R.string.stats_overlay_codec, R.string.stats_overlay_range,
     R.string.stats_overlay_decoder, R.string.stats_overlay_display, R.string.stats_overlay_vrr, R.string.stats_overlay_game,
-    R.string.stats_overlay_encryption,
+    R.string.stats_overlay_encryption, R.string.stats_overlay_audio,
 )
 
 /**
@@ -104,7 +104,8 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
     val inactive = stringResource(R.string.stats_overlay_inactive)
     val resource = textResources()
     val encrypt = com.limelight.diag.StreamEncryption.last?.shortText(resource)
-    val values = remember(s, active, inactive, encrypt) { statsValues(s, active, inactive, encrypt) }
+    val spatial = stringResource(R.string.stats_overlay_audio_spatial)
+    val values = remember(s, active, inactive, encrypt, spatial) { statsValues(s, active, inactive, encrypt, spatial) }
     // Readings this stream cannot have stay out of both overlays instead of showing a dash
     val shown = remember(s, encrypt) { StatsMetric.entries.filter { statsApplicable(it, s, encrypt != null) }.toSet() }
     val measurer = rememberTextMeasurer()
@@ -423,7 +424,7 @@ private fun statsColor(metric: StatsMetric, s: StreamStats, colors: DelosColors)
     null -> colors.text
 }
 
-internal fun statsValues(s: StreamStats, active: String, inactive: String, encryption: String?): List<String> { // l10n-ignore
+internal fun statsValues(s: StreamStats, active: String, inactive: String, encryption: String?, spatial: String = ""): List<String> { // l10n-ignore
     val m = s.measurements
     val locale = Locale.getDefault() // l10n-ignore: called outside composition, with the display locale
     fun number(value: Number?, unit: String = "", decimals: Int = 0, cap: Int = 999) = statsNumber(value, decimals, cap, unit, locale)
@@ -442,6 +443,7 @@ internal fun statsValues(s: StreamStats, active: String, inactive: String, encry
         statsDecoderName(s.decoder), number(m?.refreshHz, " Hz"),
         (if (s.vrr) active else inactive).take(4),
         if (s.gameFps >= 0 && s.shownFps >= 0) "${number(s.gameFps)} / ${fps(s.shownFps)}" else "—", encryption ?: "—",
+        s.audio?.text(spatial) ?: "—",
     )
 }
 

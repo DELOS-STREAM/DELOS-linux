@@ -1,5 +1,15 @@
 # Android upstream synchronization
 
+## 2026-12-11 — merge of Android main 71311aa0a after Preview 39
+
+Merged Android `main` `71311aa0a` (`git merge android/main`, as AGENTS.md and the maintainer handoff ask) on top of the
+published Preview 39 line. New since `3f6a6b03d`: the PlayStation Keep bitrate high switch, added and reverted (no net
+change); Auto surround with the statistics Audio reading (`f1ba78a8f`); the learned Pearl net (`71311aa0a`, Android GPU
+output only; Linux keeps DelosOutput disabled). Conflicts came only from the earlier file-copy sync: `app/` and
+`shell-desktop/` were taken from Android `main` (`git diff android/main -- app shell-desktop` is empty), README and the
+Linux changelog lines kept. The `.gitmodules` URL case change arrives with it (same repository).
+The Linux side of Auto surround (the PulseAudio sink decides, the Audio reading) is ported in its own commit.
+
 ## 2026-12-11 — final source-compliance fetch
 
 Fetched `f1ba78a8f45ee5425fb66c80ae0dbe2100b0f5e3`. Reviewed its Auto surround,

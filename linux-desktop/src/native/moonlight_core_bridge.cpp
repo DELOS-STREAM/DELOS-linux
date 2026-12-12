@@ -1706,6 +1706,16 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeVideoStats(
     return result;
 }
 
+// The stream's sound for the statistics overlay's Audio reading (Android: AndroidAudioRenderer.publishReading): its channels while
+// the audio renderer plays it, 0 before it opened or after it closed. The UI thread asks once a second: it never waits for a renderer
+// that is opening (a sound server connection can take seconds), it reads 0 then.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioChannels(JNIEnv*, jobject) {
+    std::unique_lock<std::mutex> guard(g_audio_renderer_mutex, std::try_to_lock);
+    if (!guard.owns_lock() || g_audio_renderer == nullptr) return 0;
+    return g_audio_renderer->streamChannels();
+}
+
 // The audio side of the stream's diagnostic log (LinuxAudioRenderer::Stats): sample rate, channels, packets submitted, packets Opus
 // refused, sample frames written and dropped, packets left out by the 40 ms queue bound, and the loudest sample since the last call
 // (0: the PC sends silence), and the sound server's underruns. Null before the audio renderer exists.

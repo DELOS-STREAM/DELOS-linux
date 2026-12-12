@@ -1,5 +1,9 @@
 # SGSR2-DV
 
+> **Removed on 2026-12-06.** DELOS Pearl ([PEARL.md](PEARL.md)) replaced every SGSR mode in the MediaCodec
+> stage; this page stays as the record of SGSR2-DV's design and measurements. PyroWave's Vulkan SGSR passes go
+> with the Pearl port to Vulkan.
+
 ## Purpose
 
 SGSR2-DV ("Delos Video") is an adaptation of Qualcomm's SGSR 2 for decoded video, not engine-integrated

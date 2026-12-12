@@ -50,6 +50,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     @Volatile private var lastPacketMs = 0L
     private val rttInfo = AtomicLong(0)
     private var qualityLogs = 0
+    private var loggedTarget = 0
     private var connectThread: Thread? = null
     // The session's stream info and request, kept so a parked session can set up the decoder again (PsSessionPark)
     @Volatile private var streamInfo: PsStreamInfo? = null
@@ -177,8 +178,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         val measured = request.copy(mtuIn = net.mtuIn, mtuOut = net.mtuOut, rttMs = net.rttMs, dontFragment = net.measured)
         if (!running) { abandonSession(); return }
         val s = PsStream(address, c.console.target, id, session.crypt, measured, streamListener(measured),
-            keyframeOnLoss = psPrefs.getBoolean(PsPrefs.KEYFRAME_ON_LOSS, false), holdBitrate = !PsPrefs.autoBitrate(psPrefs),
-            visibleLossOnly = psPrefs.getBoolean(PsPrefs.VISIBLE_LOSS, true))
+            keyframeOnLoss = psPrefs.getBoolean(PsPrefs.KEYFRAME_ON_LOSS, false), lossReport = PsPrefs.lossReport(psPrefs))
         stream = s
         s.start()
         // stop() ran meanwhile: it closed what it saw, this session is closed here
@@ -321,9 +321,12 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         }
 
         // The console's own rtt figure does not match the link (about 190 for a 6 ms ping on the Odin, 2026-11-22): it is logged;
-        // the network latency shown is the round trip DELOS measures on the Takion acks
+        // the network latency shown is the round trip DELOS measures on the Takion acks. The target is logged at first and then on
+        // every change of 5 % or more, so a log shows whether the console stepped its bitrate down during a stream (#190)
         override fun onConnectionQuality(rtt: Double, targetKbps: Int) {
-            if (qualityLogs < 3) { qualityLogs++; PsLog.i(TAG, "connection quality: rtt=$rtt target=$targetKbps") }
+            if (qualityLogs < 3 || Math.abs(targetKbps.toLong() - loggedTarget) * 20 >= loggedTarget) {
+                qualityLogs++; loggedTarget = targetKbps; PsLog.i(TAG, "connection quality: rtt=$rtt target=$targetKbps")
+            }
             // The field carries bits per second (48543000 seen at 1080p, 2026-11-22)
             consoleTargetKbps = targetKbps / 1000
         }

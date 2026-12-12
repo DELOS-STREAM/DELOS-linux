@@ -252,7 +252,7 @@ private fun psRows(
             val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
                 if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices), value,
                 enabled = caps != null && stream.enabled(spec, caps) && !(bitrate && auto), impact = impact(spec.key, values))
-            // Automatic bitrate sits right above the bitrate it replaces, the unlock right below it
+            // Automatic bitrate sits right above the bitrate it replaces, the unlock below it
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs)) else listOf(row)
         }
     return (classic + psOnlyRows(tab, values, prefs)).sortedBy { tab.order(it.key) }

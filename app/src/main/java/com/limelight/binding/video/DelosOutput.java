@@ -793,7 +793,8 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit);
                 } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
                 // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row
-                pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness);
+                pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
+                        hdrActive);
                 source = supersampleTexture;
                 sampledWidth = internalWidth;
                 sampledHeight = internalHeight;

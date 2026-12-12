@@ -203,6 +203,10 @@
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">Prostorový 5.1</string>
     <string name="audioconf_71surround">Prostorový 7.1</string>
+    <string name="audioconf_auto">Automaticky</string>
+    <string name="audioconf_auto_preview">%1$s (%2$s)</string>
+    <string name="audioconf_spatial_audio">prostorový zvuk</string>
+    <string name="audioconf_auto_stereo">stereo</string>
 
     <string name="videoformat_auto">Automaticky</string>
     <string name="videoformat_av1always">AV1</string>

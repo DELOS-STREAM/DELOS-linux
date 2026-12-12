@@ -46,7 +46,7 @@ in process (the same delos-common-c as Android).
 | Video (HDR) | **One HDR window** (SDL + Vulkan + libplacebo) for the whole HDR stream, from the launch tunnel to the exit. The interface is recorded as Skia pictures on the UI thread and replayed by the presenter thread, the only Vulkan user. | `hdr_presenter*.cpp`, `HdrStreamWindow.kt`, `HdrOverlayScene.kt`, `HdrEntrance.kt` |
 | PyroWave | Vulkan decode → GL zero copy, CPU fallback; SDR only (HDR is a follow-up). | `pyrowave*` |
 | Frame pacing | One shared implementation for both presenters: Lowest latency (default), Balanced, Smoothest, Fast V-Sync, Phase lock (PC streams only, never PlayStation). | `StreamPacing`, `PacedDraws`, `WindowPacingMode.kt`, `LinuxPhaseLock.kt` |
-| Audio | Opus → PulseAudio protocol (PipeWire works); stereo, 5.1 and 7.1 with stereo downmix. | `linux_audio_renderer.cpp` |
+| Audio | Opus → PulseAudio protocol (PipeWire works); stereo, 5.1 and 7.1 with stereo downmix; Auto asks for the default sink's channels (`SurroundAuto.kt`, the sink followed by `SystemVolume`); the statistics' Audio reading. | `linux_audio_renderer.cpp` |
 | Input | Keyboard, mouse, SDL pads with rumble; held keys released on focus loss and menu open. **Steam Deck:** R4 = stream menu (also closes it), L4 = Guide, R5 = mouse emulation, L5 = Task View; right trackpad = mouse, left = scroll. Non-PS pads report as Steam/Xbox type with no motion by default (Vibepollo's DualSense emulation stole game audio); gyro is opt-in ("Gyroscope on other gamepads"). **Game Mode:** Steam's `SDL_GAMECONTROLLER_IGNORE_DEVICES` hides the Deck's own pad (28de:1205); DELOS removes it from the list and skips Steam Input's virtual copy, which has no back buttons. gamescope turns touches into a mouse unless its touch mode is Passthrough: while DELOS has gamescope's focus it writes `STEAM_TOUCH_CLICK_MODE` 4 on every root that holds a mode and gives the old mode back when it loses the focus or ends (`GamescopeTouchMode.kt`). | `streaming/StreamInput.kt`, `input/`, `sdl_controller.cpp`, `PadMenuButtons.kt` |
 | PlayStation | Remote Play through the shared `PsConnection`. | `PsStreamHost.kt` |
 | Other ports | Stats overlay (Full and Compact, all 33 readings), Ambient mode, volume dial (libpulse), packet-loss prevention, stream screenshots (`$XDG_PICTURES_DIR/DELOS`, fallback `~/Pictures/DELOS`). | shared code plus Linux producers |
@@ -64,6 +64,10 @@ preview line with its own UI and the worker. They are history; where they disagr
 - **Threads.** The UI thread only records Skia pictures; the presenter thread is the only Vulkan user and replays them
   (no lock-order deadlocks by construction). A watchdog thread ends a stream whose HDR window gets no frames, and logs
   where the UI thread is stuck.
+- **Interface dump** ([#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12)). `DELOS_HDR_DUMP_INTERFACE=<directory>`
+  saves every interface picture the HDR window gets, drawn again by Skia on the GPU (`-gpu.png`) and on the CPU (`-cpu.png`);
+  the newest 120 pairs stay, so after a stream they show the exit portal's first phase. Diagnostics only: it reads back on the
+  presenter thread.
 - **No silent fallback.** A frame the HDR window refuses is counted and logged, never shown in the DELOS window.
 - **Shader warm-up.** A `Warmer` draws every pass the window will need off screen before the reveal; compiled shaders are
   cached in `$XDG_CACHE_HOME/delos/hdr-shaders.cache`. First picture: 2–4 ms after the reveal (was about 210 ms).
