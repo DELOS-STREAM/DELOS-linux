@@ -138,26 +138,30 @@ final class PearlFilter {
      * a real edge or texture); its two pixels then move towards each other by the H.264 in-loop filter's estimate of
      * the step, (4 (q0 - p0) + (p1 - q1)) / 8, at most {@link #BLOCK_SHIFT}. Luma decides, the three channels move.
      */
-    static Picture deblock(Picture in) {
+    static Picture deblock(Picture in) { return deblock(in, 1f); }
+
+    /** {@link #deblock} with its three limits scaled by {@code scale} (PearlSteps.qpScale; 1 in the app). */
+    static Picture deblock(Picture in, float scale) {
         Picture across = in.copy();
         for (int y = 0; y < in.height; y++)
-            for (int border = BLOCK; border <= in.width - 2; border += BLOCK) smoothBorder(in, across, border, y, 1, 0);
+            for (int border = BLOCK; border <= in.width - 2; border += BLOCK) smoothBorder(in, across, border, y, 1, 0, scale);
         Picture out = across.copy();
         for (int x = 0; x < in.width; x++)
-            for (int border = BLOCK; border <= in.height - 2; border += BLOCK) smoothBorder(across, out, x, border, 0, 1);
+            for (int border = BLOCK; border <= in.height - 2; border += BLOCK) smoothBorder(across, out, x, border, 0, 1, scale);
         return out;
     }
 
     /** One border: q0 at (x, y), p0 one step of (dx, dy) before it, p1 and q1 the next pixels out. */
-    private static void smoothBorder(Picture src, Picture dst, int x, int y, int dx, int dy) {
+    private static void smoothBorder(Picture src, Picture dst, int x, int y, int dx, int dy, float scale) {
         float lp1 = src.luma(x - 2 * dx, y - 2 * dy), lp0 = src.luma(x - dx, y - dy);
         float lq0 = src.luma(x, y), lq1 = src.luma(x + dx, y + dy);
-        if (!(Math.abs(lp0 - lq0) < BLOCK_STEP && Math.abs(lp1 - lp0) < BLOCK_FLAT && Math.abs(lq1 - lq0) < BLOCK_FLAT))
+        float step = BLOCK_STEP * scale, flat = BLOCK_FLAT * scale, most = BLOCK_SHIFT * scale;
+        if (!(Math.abs(lp0 - lq0) < step && Math.abs(lp1 - lp0) < flat && Math.abs(lq1 - lq0) < flat))
             return;
         for (int c = 0; c < 3; c++) {
             float p1 = src.at(c, x - 2 * dx, y - 2 * dy), p0 = src.at(c, x - dx, y - dy);
             float q0 = src.at(c, x, y), q1 = src.at(c, x + dx, y + dy);
-            float shift = Math.max(-BLOCK_SHIFT, Math.min(BLOCK_SHIFT, ((q0 - p0) * 4f + (p1 - q1)) / 8f));
+            float shift = Math.max(-most, Math.min(most, ((q0 - p0) * 4f + (p1 - q1)) / 8f));
             dst.set(c, x - dx, y - dy, p0 + shift);
             dst.set(c, x, y, q0 - shift);
         }
@@ -167,25 +171,20 @@ final class PearlFilter {
 
     /**
      * The deblocked picture mixed into the stream picture by the deblock map (x1 = stream + deblock (deblocked - stream)),
-     * then a 3x3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map.
+     * then a 3x3 blur (1 2 1 by 1 2 1, the edge repeated) of x1 mixed in by the smoothing map ({@link PearlSteps#smooth}
+     * without its CDEF).
      */
     static Picture smooth(Picture stream, Picture deblocked, Params p) {
+        return PearlSteps.smooth(mix(stream, deblocked, p), null, 0f, p.smooth);
+    }
+
+    /** The deblocked picture mixed into the stream picture by the deblock map: the deblock mix pass. */
+    static Picture mix(Picture stream, Picture deblocked, Params p) {
         Picture mixed = new Picture(stream.width, stream.height);
         for (int c = 0; c < 3; c++)
             for (int i = 0; i < mixed.planes[c].length; i++)
                 mixed.planes[c][i] = stream.planes[c][i] + p.deblock[i] * (deblocked.planes[c][i] - stream.planes[c][i]);
-        Picture out = new Picture(stream.width, stream.height);
-        for (int y = 0; y < stream.height; y++)
-            for (int x = 0; x < stream.width; x++)
-                for (int c = 0; c < 3; c++) {
-                    float blur = 0f;
-                    for (int dy = -1; dy <= 1; dy++)
-                        for (int dx = -1; dx <= 1; dx++)
-                            blur += mixed.at(c, x + dx, y + dy) * (2 - Math.abs(dx)) * (2 - Math.abs(dy));
-                    float e = mixed.at(c, x, y);
-                    out.set(c, x, y, e + p.smooth[y * stream.width + x] * (blur / 16f - e));
-                }
-        return out;
+        return mixed;
     }
 
     // ---------------------------------------------------------------- step 3: detail, at the stream's size
@@ -206,19 +205,29 @@ final class PearlFilter {
      * the local mean ({@link #clarityLift}, added to R, G and B alike), both faded in by the noise gate of the pixel's
      * cross at the pixel's gate scale, then the residual added to R, G and B; clamped to 0..1.
      */
-    static Picture detail(Picture in, Params p) {
+    static Picture detail(Picture in, Params p) { return detail(in, p, 1f, 0f, null); }
+
+    /**
+     * {@link #detail} with the gate's thresholds scaled by {@code gateScale} (PearlSteps.qpScale), the gate's shut
+     * share starting from the debanded pixel ({@link PearlSteps#deband} at {@code debandThreshold}; 0: none), and each
+     * pixel's gate written to {@code gateOut} (null: not kept) for the detail carry.
+     */
+    static Picture detail(Picture in, Params p, float gateScale, float debandThreshold, float[] gateOut) {
         Mip mean = Mip.of(in, CLARITY_LEVEL);
         Picture out = new Picture(in.width, in.height);
-        float[] rgb = new float[3];
+        float[] rgb = new float[3], base = new float[3];
         for (int y = 0; y < in.height; y++) {
             for (int x = 0; x < in.width; x++) {
                 int i = y * in.width + x;
-                float g = gate(crossLumaRange(in, x, y), p.gate[i]);
+                float g = gate(crossLumaRange(in, x, y), p.gate[i] * gateScale);
+                if (gateOut != null) gateOut[i] = g;
+                if (debandThreshold > 0f) PearlSteps.deband(in, x, y, debandThreshold, base);
+                else for (int c = 0; c < 3; c++) base[c] = in.at(c, x, y);
                 for (int c = 0; c < 3; c++) {
                     float e = in.at(c, x, y);
                     float cas = sharpen(e, in.at(c, x, y - 1), in.at(c, x - 1, y), in.at(c, x + 1, y),
                             in.at(c, x, y + 1), p.detail[i]);
-                    rgb[c] = e + (cas - e) * g;
+                    rgb[c] = base[c] + (cas - base[c]) * g;
                 }
                 float luma = rgb[0] * LUMA[0] + rgb[1] * LUMA[1] + rgb[2] * LUMA[2];
                 float lift = clarityLift(luma - mean.sample((x + 0.5f) / in.width, (y + 0.5f) / in.height), p.clarity[i]) * g;

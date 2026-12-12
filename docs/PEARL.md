@@ -36,22 +36,29 @@ version: a tiny trained network that steers the same filter per pixel ([The net]
 
 ## Pipeline
 
-Nine passes after the stream copy, each the GLSL twin of a step of `PearlFilter` or `PearlNet` (the CPU references
-that document the constants; `PearlFilterTest` checks the shaders carry the same ones, `PearlNetTest` checks the CPU
-reference against the PyTorch Pearl the net was trained through). All values stay in the stream's encoding (SDR gamma,
-or HDR PQ/HLG code values), per colour channel.
+Passes after the stream copy, each the GLSL twin of a step of `PearlFilter`, `PearlNet` or `PearlSteps` (the CPU
+references that document the constants; `PearlFilterTest` and `PearlStepsTest` check the shaders carry the same ones,
+`PearlNetTest` and `PearlStepsTest` check the CPU references against the PyTorch Pearl). All values stay in the
+stream's encoding (SDR gamma, or HDR PQ/HLG code values), per colour channel. The passes marked "step" are the
+[steps around the net](#steps-around-the-net) (2026-12-12); they run only while the stream's quantiser is known
+(CDEF, still blend, carry), with DELOS Tide's motion (carry) or while switched on (grain, deband).
 
 | Pass | Size | What it does |
 |---|---|---|
 | Stream copy | stream | The decoder's picture resolved to a 2D texture (RGBA8; RGBA16F for ten-bit video), drawn upright: with the usual flipped SurfaceTexture transform the picture's top row is the texture's last row (`transform[5] < 0`), which the deblocking needs to find the grid |
 | Deblock (`delos/pearl_deblock.frag`) | stream | At every 8 px block border (columns, then rows, counted from the picture's left and top) where the BT.709 luma step is below 0.06 and both sides are flat (below 0.012 to the next pixel), the two border pixels move towards each other by the H.264 in-loop filter's estimate, (4 (q0 − p0) + (p1 − q1)) / 8, at most 0.03. Luma decides, R, G and B move. Real edges, texture and steps off the grid stay. Every pixel runs the same code on the 4×4 window of its borders (a GPU wave always straddles the grid, so branches would make it run every path) |
-| Mean (`delos/pearl_mean.frag`) | a quarter of the stream | The luma of mip level 2 (each texel the mean of the 4×4 block below it, an odd last row or column left out, as `PearlFilter.Mip`) in one pass of four bilinear reads at the corners of the block's 2×2 groups (weights of exactly ½), into R16F. Made of the deblocked picture for the net's features, and of the smoothed one for the clarity |
+| Mean (`delos/pearl_mean.frag`) | a quarter of the stream | The luma of mip level 2 (each texel the mean of the 4×4 block below it, an odd last row or column left out, as `PearlFilter.Mip`) in one pass of four bilinear reads at the corners of the block's 2×2 groups (weights of exactly ½), into R16F. Made of the deblocked picture for the net's features and the still blend (two in turn: this picture's and the last one's), and of the smoothed one for the clarity |
 | Net (`delos/pearl_net_features.frag`, `pearl_net_context.frag`, `pearl_net_heads.frag`) | half the stream | [The net](#the-net): features of the deblocked picture's 2×2 blocks, three small layers, and nine raw outputs per half-size pixel into three textures (RGBA16F: the parameter heads and the four residual heads; R16F: the clarity head). Written with the picture's top row first, whatever the stream copy's orientation |
 | Deblock mix (`delos/pearl_mix.frag`) | stream | The deblocked picture mixed into the stream picture by the net's deblock map k (0..2: x1 = stream + k (deblocked − stream)), read bilinearly at each pixel's centre, into RGB10_A2 (two bits more than the 8-bit pictures: the mix falls between code values; RGBA16F for ten-bit video). Off the grid's borders x1 is the stream picture |
-| Smooth (`delos/pearl_smooth.frag`) | stream | A 3×3 blur (1 2 1 × 1 2 1) of x1 as four bilinear reads at the pixel's corners (each the mean of the 2×2 there), mixed in by the net's smoothing map m (0..1), read bilinearly at the pixel's centre. Mixing once per pixel in its own pass instead of in each of the blur's nine taps |
+| Step: CDEF cells (`delos/pearl_cdef_stats.frag`) | per 4×4 px | Per cell of x1 (two per 8×8 block each way, from the picture's top left): the luma's minimum and maximum, and the sums gx², gy², gx·gy of each pixel's gradient at its upper left corner (RGBA16F + R16F) |
+| Step: CDEF directions (`delos/pearl_cdef_dir.frag`) | per 8×8 px | Per block: 0 where the block with its 4 px apron spans less than 0.08 of luma, else 1 + its direction (of AV1's eight: the one along the structure tensor's lines), RGBA8 |
+| Smooth (`delos/pearl_smooth.frag`) | stream | In a block with a direction (step): the CDEF-like filter of x1 along it (primary taps ±1, ±2 px, weights 4 and 2 of 16; secondary taps 45° either side, weights 2 and 1, at a quarter of the strength; each tap's difference constrained as AV1's `constrain`, damping 4; kept within the taps' range; in 8-bit units), mixed in by smoothstep(0.08, 0.2) of the luma range of the pixel and its twelve taps. Then a 3×3 blur (1 2 1 × 1 2 1) of x1 as four bilinear reads at the pixel's corners (each the mean of the 2×2 there), mixed in by the net's smoothing map m (0..1), read bilinearly at the pixel's centre. Mixing once per pixel in its own pass instead of in each of the blur's nine taps |
+| Step: Change (`delos/pearl_change.frag`) | a quarter of the stream | The largest \|now − before\| of the deblocked picture's 4 px means over each texel's 3×3, R16F: where the picture stayed still |
 | Detail (`delos/pearl_detail.frag`) | stream | Sharpen only's contrast-adaptive filter on the smoothed picture at the net's strength s (0..1.4, peak lobe 0.2 · √s), then the clarity lift: the result's luma minus the smoothed picture's mean (mip level 2, read bilinearly: a 4 px local mean), d, adds c · d / (1 + \|d\| / 0.06) to R, G and B alike (c from the net, 0..0.8; never more than c · 0.06). The net's s, c and residual are first scaled by its strength k
-([Small streams on small screens](#small-streams-on-small-screens)). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1 |
-| Upscale (`delos/pearl_upscale.frag`) | upscaler's internal size | Twelve source pixels around the target position's 2×2 quad. The gradient of a 0.5 R + G + 0.5 B luma, weighted bilinearly over the quad, gives the edge's direction; how steadily each quad pixel's neighbours step gives how much of an edge it is. The Lanczos-2-like kernel (two polynomial factors) narrows across the edge and lengthens along it as that grows, its negative lobe deepening; the result is clamped to the quad's range so this pass never rings. The colours and the kernel's weights are half precision, the edge analysis full precision (below, [Cost](#cost)). Straight into the DELOS output's internal picture |
+([Small streams on small screens](#small-streams-on-small-screens)). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1. Steps: the gate's closed share starts from the debanded pixel (when deband is on), and the still blend mixes in the previous result where the change stays low. The gate goes into alpha and, while Tide runs, the result's luma into a second R16F target (the carry's inputs). The result is Pearl's history (two in turn) |
+| Step: Carry (`delos/pearl_carry.frag`) | stream | While DELOS Tide's motion is there: the previous result's finest band where it holds more detail (below, [Detail carry](#detail-carry)); its 3×3 lumas from four `textureGather` reads each |
+| Step: Grain (`delos/pearl_grain_measure.frag`, `pearl_grain_detect.frag`) | half the stream | Only while the grain is on (off): per 2×2 block of the result its luma mean, mean deviation and range, then the smear map |
+| Upscale (`delos/pearl_upscale.frag`) | upscaler's internal size | Twelve source pixels around the target position's 2×2 quad. The gradient of a 0.5 R + G + 0.5 B luma, weighted bilinearly over the quad, gives the edge's direction; how steadily each quad pixel's neighbours step gives how much of an edge it is. The Lanczos-2-like kernel (two polynomial factors) narrows across the edge and lengthens along it as that grows, its negative lobe deepening; the result is clamped to the quad's range so this pass never rings. The colours and the kernel's weights are half precision, the edge analysis full precision (below, [Cost](#cost)). While the grain is on, the grain is added. Straight into the DELOS output's internal picture |
 | Presentation (`delos/supersample_present.frag`) | display | Bilinear resample of Pearl's picture (the downscale with supersampling); no sharpening of its own |
 
 The output sizes and supersampling are the DELOS output's (`DelosOutputDimensions`). The stage's GPU time, read from
@@ -91,6 +98,98 @@ bit for bit as before), and both heights ramp linearly between (900p on 1080p: 0
 constants (`SMALL_OUTPUT_STRENGTH` 0.7, `SMALL_STREAM_HEIGHT` 720, `FULL_STREAM_HEIGHT` 1080, `SMALL_OUTPUT_HEIGHT`
 1080, `FULL_OUTPUT_HEIGHT` 1440) are the one set to tune. The net's own training and its golden pictures are at k 1;
 the dump and GPU-time tools run at k 1.
+
+## Steps around the net
+
+Six steps measured on the steps bench of 2026-12-12 (`build/sr-bench/out/pearl-steps.md`, Fable's proposals: 6
+held-out clips in 30-in-60, HEVC on NVENC and VideoToolbox, 1080p → 2752×1548 and 720p → 1080p, `gq1`) and built into
+Pearl. `PearlSteps` holds their constants and CPU reference, `tools/pearl/pearlsteps.py` the
+PyTorch ground truth. Their strengths follow the stream's mean quantiser step Q (`StreamQp.meanQstep()`, never one
+picture's: with a picture's own Qstep the CDEF flickered on VideoToolbox's repeats, +24..+53 %, with the mean ±1 %);
+with Q unknown (no picture read yet) the CDEF, the still blend and the carry are off. The decoded error a quantiser
+step stands for: σ(Q) = 0.4 · Q^0.65 code values (`SIGMA_Q_SCALE`, `SIGMA_Q_POWER`; the bench's fit over NVENC and
+VideoToolbox HEVC: QP 22 1.4, QP 28 2.2, QP 34 3.6).
+
+| Step | Constant: default | On the bench (against `gq1`) |
+|---|---|---|
+| [Reuse of a near-empty frame](#reuse-of-a-near-empty-frame) | `PEARL_REUSE_NEAR_EMPTY`: on, `REUSE_MAX_CHANGE` 16/255 | VideoToolbox repeat flicker −80..−90 %, every pass saved on those frames; NVENC's repeats are refinements, never near-empty |
+| [CDEF](#cdef) | `CDEF_STRENGTH` 4 (× √(Q/16), at most `CDEF_MAX` 15), `CDEF_SECONDARY` 0.25, `CDEF_DAMPING` 4, `CDEF_EDGE_LO`/`HI` 0.08/0.2 | ringing next to edges −9..−11 %, texture stability −2..−3 %, texture ≤ −1 % |
+| [Still blend](#still-blend) | `STILL_BLEND` 0.5, `STILL_T` 0.75 (× σ) | LPIPS −1..−2 % (NVENC), flat noise −2 %, repeat flicker −2..−16 %; slow smooth gradients lag a little (+1..+3 %) |
+| [Detail carry](#detail-carry) | `CARRY_WEIGHT` 0.85 with Tide's motion, else off; `CARRY_LIMIT` 8/255, `CARRY_AGREE` 1 (× σ), `CARRY_ENERGY_LO`/`HI` 1.1/1.6 | NVENC: smeared texture −4..−9 %, I-frames LPIPS −7 %; repeat-pair flicker +3..+4 % |
+| [Grain](#grain-and-deband) | `GRAIN_AMPLITUDE` 0 (bench 1.5/255) | never counted as restored texture; LPIPS +1..+3 % at 2752×1548, −1 % at 1080p: the owner's eyes decide |
+| [Deband](#grain-and-deband) | `DEBAND_K` 0 (bench 3) | no banding in the held-out clips; −17 % banding error on synthetic dark gradients |
+| [QP gate scaling](#qp-gate-scaling) | `PEARL_QP_GATE_EXP` 0 | cleaner, but smeared texture +5..+18 % and the pair of a 30-in-60 picture pulses |
+
+All six together on the bench ("ship set", the bench's own forms): NVENC LPIPS −2..−3 %, ringing −9..−10 %, smeared
+texture −3..−4 %, repeat flicker −6..−7 %, slow gradients +2..+3 %, I-frames LPIPS −14 %; VideoToolbox ringing
+−9..−10 %, repeat flicker −70..−81 %. Nothing here restores texture the encoder never sent.
+
+### Reuse of a near-empty frame
+
+A repeated game frame that the encoder sends almost empty shows Pearl's previous picture again, without any pass, as
+DELOS Tide already shows an identical repeat: the DELOS output looks up the drawn picture's quantiser record
+(`StreamQp.drawn`, [Stream QP](#stream-qp)); when it is below the mean of the pictures before it, nothing that
+changes Pearl's look changed (the stream and output sizes, the mode, Sharpness, HDR) and no sample of the repeat
+test's grid (`PictureChange`, Tide's 64 × 36 cells of 4 × 4 samples) moved by 16 code values or more since the
+picture Pearl last drew, the cached picture is presented again. The grid test runs only on such frames (it reads back
+9 KB and waits for that pass): VideoToolbox's repeats change at most 6–22 code values in single pixels (a few cells by
+more than 12), while a cursor, a HUD change or text steps by far more. With frame generation running, Tide's own
+repeat test decides instead (an identical repeat already skips Pearl; a refinement runs it).
+
+### CDEF
+
+Next to edges, the deblock mix is smoothed along the local direction with AV1's constrained filter before the net's
+3×3 blur (the Smooth pass): per 8×8 block a direction from the structure tensor (two GPU passes, the cells' statistics
+and the blocks' directions); per pixel of a block near an edge the primary taps ±1 and ±2 px along it (weights 4 and 2
+of 16) at strength 4 · √(Q/16) code values and the secondary taps 45° either side (2 and 1) at a quarter of it, each
+tap's difference constrained (kept while small, dropped above the strength, damping 4), the sum kept within the taps'
+range; mixed in by smoothstep(0.08, 0.2) of the luma range of the pixel and its taps. Texture away from edges is not
+touched (over the whole picture the filter flattened texture: HF −20 %, LPIPS +6 %). The blur of the net's smoothing
+map then works on the unfiltered mix, the pixel itself filtered [a GPU simplification of the bench's order]. The
+direction: the bench's line-sum search (AV1's) fell back to direction 0 for every block (its empty lines gave NaN
+costs, which argmax picks) and still removed the ringing; AV1's search in a GPU pass cost the Mac 1.3 ms at 1080p, so
+the app takes the structure tensor's direction.
+
+### Still blend
+
+After the detail step, where the deblocked picture did not change, half of Pearl's previous picture is mixed in:
+xd += 0.5 · (1 − smoothstep(t, 2t, Δ)) · (prev − xd), t = 0.75 · σ(Q), Δ the largest change of the deblocked picture's
+4 px means over 3×3 means (the Change pass, read bilinearly; the bench measured the 3×3 largest change of single
+pixels, which needs two full-size reads more). The history (Pearl's last result and its means) is forgotten when the
+stream's size or orientation, HDR, Sharpness or the net's strength change; a picture after a cut changes everywhere,
+so nothing is blended.
+
+### Detail carry
+
+Only while DELOS Tide runs and has the motion of its newest pair (`Tide.pearlMotion`: the field its warp samples,
+oriented, estimated for that pair, no cut since); off otherwise (the bench's own block search would cost about 1 ms
+more). Pearl draws a picture before Tide takes it into its pair, so the newest pair's motion stands for the motion
+from Pearl's last picture to this one [INFERENCE: a steady motion; where it changed, the agreement test below holds the
+carry back]; on Tide's refinement of the same picture the motion is zero. Per pixel: the previous result's 3×3 luma
+at the pixel moved by its cell's vector (integer stream px), its 1 2 1 blur G, fine band H = y − G and energy
+E = mean |y − G| over the 3×3, the same of the current result; w = 0.85 · agree · energy · gate, agree = 1 −
+smoothstep(σ, 3σ, |G − G_prev|), energy = smoothstep(1.1, 1.6, E_prev / E), gate the detail pass's; the luma moves by
+clamp(w (H_prev − H), ±8/255), on R, G and B. Fable's formula as written (blend towards the history everywhere) blurred
+on the bench (smeared texture +9..+23 %): the carry acts only where the history holds more fine detail and the gate is
+open. The bench's carry used σ 1 Gaussians and a 3×3 box of |H|; the app's form uses the 3×3 around each pixel.
+
+### Grain and deband
+
+Implemented with strength 0; turning either on is a change of its constant (the shaders compile their code in only
+then). Grain: a smear detector at half size (per 2×2 block of the result its luma mean, mean deviation and range;
+over 3×3 blocks: mid-sized structure without a matching fine band, away from edges, × clamp(Q/16, 0.5, 1.5)), and at
+the output a 64 × 64 blue-ish noise tile (white noise minus its 1 2 1 blur, unit RMS) at a new offset every picture,
+× the amplitude, the smear map and a fade-in from dark (smoothstep 0.03..0.15 of the luma). Deband: in the gate's
+closed share, two rounds of four taps at the pixel's fixed angle and radius (8–16 px, then half): where all stay within
+the threshold (3 · Q/16 code values, 1..4) of the value, their mean, plus a fixed ±0.5 code value dither (not on a
+perfectly flat area: black stays black). The pattern is fixed (a per-frame one flickered on VideoToolbox's repeats,
++40..+54 %).
+
+### QP gate scaling
+
+`PEARL_QP_GATE_EXP` 0: the deblocking's three limits and the gate's thresholds would scale by clamp((Qstep /
+meanQstep)^exp, 0.5, 2) with the drawn picture's own Qstep. Off: the bench found it flattening texture where the QP is
+high and the repeat of a 30-in-60 picture pulsing. Kept for experiments.
 
 ## The net
 
@@ -144,8 +243,8 @@ PyroWave streams do not run the net (see Behavior 2), so they have no bit-rate i
 
 ### Stream QP
 
-Every frame's quantiser, read from the bitstream the stream already carries (2026-12-12, #116): an input for Pearl's
-steps and its net, not used by the filter yet. `StreamQpParser` reads the fields before the arithmetic-coded data, on
+Every frame's quantiser, read from the bitstream the stream already carries (2026-12-12, #116): the input of Pearl's
+[steps](#steps-around-the-net) (their strengths follow `meanQstep()`). `StreamQpParser` reads the fields before the arithmetic-coded data, on
 the decoder thread, from every decode unit (`MediaCodecDecoderRenderer.submitDecodeUnit`, which PlayStation streams
 pass too); no decoder API is involved (Android's QP keys are for encoders only).
 
@@ -157,22 +256,31 @@ pass too); no decoder API is involved (Android's QP keys are for encoders only).
 
 `StreamQp` (owned by `PearlQuality`, so Pearl reaches it as `pearlQuality.qp()`) publishes per picture one volatile
 long (`frame()`): whether the header was read, the QP, intra or inter (H.264 I/SI slices and IDR, HEVC I slices and
-IRAP pictures, AV1 key and intra-only frames), a near-empty flag, a 12-bit picture counter and the unit's bytes. From
-it:
+IRAP pictures, AV1 key and intra-only frames), the near-empty and below-mean flags, an 11-bit picture counter and the
+unit's bytes. From it:
 
 - **Qstep** = 2^((QP − 4) / 6) for H.264 and HEVC, in 8-bit code values (a ten-bit stream's QP is on the same scale);
   AV1's quantiser table (`Ac_Qlookup`, 8-bit) / 8, which puts it on the HEVC scale (both reach about 228 at the top)
   [INFERENCE: the scale match, not measured against decoded error].
 - **meanQstep()**: the geometric mean of the last 30 read pictures' Qstep (as `PearlQuality.FRAMES`), the stream's
   level without one picture's swing.
-- **Near-empty**: an inter picture below 0.006 bits per pixel (`NEAR_EMPTY_BPP`, about 1.5 KB at 1080p): an unchanged
-  picture or a repeated game frame that the encoder skips.
+- **Near-empty**: an inter picture below 0.006 bits per pixel (`NEAR_EMPTY_BPP`, about 1.5 KB at 1080p), or **below
+  the mean**: an inter picture smaller than a fifth of the mean size of the 30 pictures before it (`NEAR_EMPTY_RATIO`
+  0.2): an unchanged picture or a repeated game frame that the encoder skips. On the steps bench's 30-in-60 streams the
+  fifth caught 90 % of VideoToolbox's repeats (the bit rule alone 60 %) and no new picture of NVENC or VideoToolbox.
+  Only the below-mean flag lets Pearl show its previous picture again ([Reuse](#reuse-of-a-near-empty-frame)): on a
+  still desktop every unit is near-empty by the bit rule, a moving cursor and a blinking caret included.
+- **The drawn picture's record** (`drawn(timestamp)`): `frame()` is the newest picture the decoder was given, which
+  with the usual one-frame queue is the drawn one or the one after it. So the decoder thread records which
+  presentation time each picture went into the codec with (`queued`) and which render timestamp its decoded frame was
+  handed to the display with (`released`, every release path; a frame released without one carries its presentation
+  time), and the DELOS output looks the drawn SurfaceTexture frame's timestamp up (the last 32 pictures); unknown: 0.
 
 Unknown syntax, damage or a stream joined without its parameter sets gives an unread picture (only its size and
-counter), never an exception; the next parameter sets or key frame recover. The value is the newest picture given to
-the decoder, with the usual one-frame decoder queue the drawn one or the one after it. The decoder thread writes a
-line to the diagnostic log every 5 s: `Stream QP 5.0 s: 300 pictures, QP min 22 avg 27.3 max 35, Qstep avg 9.12,
-5 intra, 0 near-empty, 0 unread` (AV1: `base_q_idx`).
+counter), never an exception; the next parameter sets or key frame recover. The decoder thread writes a line to the
+diagnostic log every 5 s: `Stream QP 5.0 s: 300 pictures, QP min 22 avg 27.3 max 35, Qstep avg 9.12, 5 intra,
+0 near-empty, 0 unread, drawn 298 known 2 unknown` (AV1: `base_q_idx`; "drawn": the DELOS output's look-ups that
+found the drawn picture and that did not).
 
 Limits: the slice's or frame's base QP only. Encoders with adaptive quantisation move QP per block around it
 (`cu_qp_delta`, arithmetic-coded, not read); both NVENC and VideoToolbox do. A multi-slice picture reports its first
@@ -295,6 +403,39 @@ into an RGBA16F texture of its PQ code values, the GL passes run on it with Pear
 draws the result with the frame's colour and HDR metadata (`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS output). On
 the Steam Deck OLED the whole chain keeps 203-nit and 1000-nit patches within 1.5 ten-bit codes of the plain HDR path and a ramp's
 ten-bit steps; GPU time 2.5 ms for 720p → 800p and 4.8 ms for 1080p → 800p (SDR 2.5 and 3.8 in the same run).
+
+## Evidence (2026-12-12): the steps around the net
+
+Local checks on the Mac; the steps bench's own numbers are in [Steps around the net](#steps-around-the-net).
+
+- **Bench bug found:** the bench's CDEF direction search (`steps.py cdef`) gave every block direction 0: its line
+  partitions for the directions 0, 2, 4 and 6 have empty lines, whose 0/0 cost is NaN, and argmax picks a NaN (checked
+  on the CPU and MPS). Its CDEF results are those of a fixed diagonal direction with horizontal and vertical secondary
+  taps; on cs2 VideoToolbox 720p 5 and 10 Mbps a working search (AV1's, empty lines skipped) removed ringing about as
+  well (−12 % against −11 %).
+- **Shaders against PyTorch** (`tools/pearl/check_glsl.py`, the steps over three pictures in a row: a picture, its right
+  half moved 3 px with that motion in the field, a refinement of it; mean Qstep 20, Tide on): with float textures the
+  stream-size result is identical (0.000 code values) and the output within 0.026 (SDR) and 0.082 (HDR, Sharpness 100)
+  code values, upright and upside down; with deband (k 3), grain (2/255) and the QP gate scaling (exponent 1) on, within
+  2.1 code values in single pixels (mean 0.0003: the deband's threshold test tips where the GPU's bilinear reads
+  differ). With the app's storage (RGBA8, RGB10_A2, half floats) 0.40–0.65 code values on average against PyTorch's
+  float result (the 8-bit history adds to the usual 0.27–0.30). The steps changed that picture by 0.7–0.9 code values
+  on average (up to 13).
+- **CPU reference against PyTorch** (`PearlStepsTest`, `resources/pearl_steps_golden.json` from
+  `tools/pearl/steps_golden.py`): each step within 2e-6 (deband 1e-5, grain 2e-5); the CDEF codes and the hash exact.
+- **GPU time**, Mac (M6) over OpenGL 4.1 (`check_glsl.py --time`, the app's storage, median of 200 frames, two runs
+  each alternating with main's passes in one session; every step on, Tide's carry without motion on every frame):
+  1080p → 2752×1548 3.41–3.45 ms before, 4.61–4.71 with the steps on random pixels (every block an edge: the CDEF's
+  worst case), 4.27 on a 1080p stream frame (cs2); 1080p → 2160p 4.20–4.58 against 5.26–5.83; 720p → 1080p 2.08–2.23
+  against 2.55–2.77. Per pass at 1080p: CDEF cells 0.27–0.35, directions 0.15–0.21, the smoothing +0.15, change 0.11–0.15,
+  the detail pass +0.1–0.2, carry 0.55–0.64 ms. The first forms were slower and were changed: AV1's line-sum search in
+  one pass per block 1.3 ms (its arrays spill; now the structure tensor over 4 px cells), the 5×5 range of every pixel
+  in a block near an edge (now the range of its taps), the deband's unused code in the detail pass +0.13 ms (now
+  compiled in only while on), and 3×3 reads of the carry's lumas (now four `textureGather` each).
+- **Adreno 740 [estimate]** with the cost model of the steps bench (0.15 ms + 0.036 ms per read per full-size 1080p pass):
+  CDEF cells and directions ~0.15 ms, the smoothing's CDEF in about a third of the pixels ~0.2 ms, change ~0.03 ms,
+  the detail pass's still blend and luma ~0.08 ms, carry ~0.55 ms: ≈ 0.45 ms without Tide's carry and ≈ 1.0 ms with
+  it at 1080p (×0.45 at 720p), within the bench's 0.9–1.2 ms. Not measured on the Odin.
 
 ## Evidence (2026-12-12): the retrained net `gq1`
 
@@ -503,7 +644,9 @@ Returnal, 1080p at 10 Mbps → 2880×1620:
   reports median and p95 wall time per frame (`glFinish` after each) for 540p → 1080p, 720p → 1080p, 720p → 1440p and
   1080p → 1440p, at Sharpness 0 and 100; then, at Sharpness 0, the time per frame of 60 frames back to back, the CPU
   time to issue a frame (and each pass), and each pass's GPU time (GL_EXT_disjoint_timer_query, else `glFinish`
-  around each pass).
+  around each pass). Every step runs there as in a stream at QP 28 with DELOS Tide (the same picture again: the still
+  blend and the carry without motion on every frame after the first); the timings in [Cost](#cost) were measured
+  before the steps.
 - Output: push 8-bit RGB PNGs to `/sdcard/Android/data/io.github.meitoncz.delos.debug/files/pearl/in/`, run
   `adb shell am instrument -w [-e size 1920x1080] [-e sharpness 0,100] [-e bpp 0.16] io.github.meitoncz.delos.debug/com.limelight.binding.video.PearlDumpInstrumentation`
   and pull `files/pearl/out/<name>_s<sharpness>.png` (default: twice the picture's size, Sharpness 0 and 100, 0.16
@@ -511,7 +654,7 @@ Returnal, 1080p at 10 Mbps → 2880×1620:
   `PearlFilter.run(picture, W, H, sharpness / 100, net, false, PearlQuality.normalised(bpp))`, the PyTorch one
   `tools/pearl/pearlnet.py`'s `run(net, x, hdr, H, W, bpp, quant=True)` with the Sharpness added as `PearlNet.params` does
   (its `q8` steps are the RGBA8 intermediates and output). The pictures are uploaded top row first, so the grid starts
-  at the texture's first row there.
+  at the texture's first row there. The dump runs without the steps (no stream quantiser).
 
 ## History: the FSRCNNX Pearl (2026-12-06 to 2026-12-11)
 
@@ -522,6 +665,13 @@ MetalFX study then showed it passing on compression artefacts that the deblockin
 fraction of the cost.
 
 ## Not verified
+
+- The steps around the net (2026-12-12) on a device: their GPU time (Adreno estimate in the evidence below), the
+  look of the carry in long pans and fast turns, the still blend on slow gradients, the reuse on a real host's
+  repeated frames (the drawn picture's record is found by its render timestamp: the diagnostic line's "drawn" counts
+  show how often), and HDR (the thresholds are code values, measured on SDR and tone-mapped clips only). The carry's
+  motion is Tide's newest pair's, one picture old [INFERENCE: steady motion]. The PS5's encoder's repeat policy is
+  unknown.
 
 - A real stream's look and frame pacing on a device, and HDR (ten-bit) streams there: the Odin checks above ran
   headless on 8-bit pictures. The flushes' gain was measured headless; in a stream the frame's other passes share the

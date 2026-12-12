@@ -393,6 +393,9 @@ public class PearlFilterTest {
         upscale.put("WINDOW", PearlFilter.WINDOW);
         upscale.put("DIRECTION_FLOOR", PearlFilter.DIRECTION_FLOOR);
         upscale.put("RATIO_FLOOR", PearlFilter.RATIO_FLOOR);
+        upscale.put("GRAIN_TILE", (float) PearlSteps.GRAIN_TILE);
+        upscale.put("GRAIN_DARK_LO", PearlSteps.GRAIN_DARK_LO);
+        upscale.put("GRAIN_DARK_HI", PearlSteps.GRAIN_DARK_HI);
         assertConstants(Pearl.UPSCALE, upscale);
         Matcher taps = Pattern.compile("TAPS\\[12\\] = ivec2\\[12\\]\\(([^;]*)\\);").matcher(shader(Pearl.UPSCALE));
         assertTrue(taps.find());
@@ -414,11 +417,22 @@ public class PearlFilterTest {
         detail.put("RESIDUAL_MAX", PearlNet.RESIDUAL_MAX);
         detail.put("SHARPNESS_DETAIL", PearlNet.SHARPNESS_DETAIL);
         detail.put("SHARPNESS_CLARITY", PearlNet.SHARPNESS_CLARITY);
+        detail.put("DEBAND_RADIUS", PearlSteps.DEBAND_RADIUS);
+        detail.put("DEBAND_DITHER", PearlSteps.DEBAND_DITHER);
         assertConstants(Pearl.DETAIL, detail);
         assertLuma(Pearl.DETAIL);
 
         assertConstants(Pearl.MIX, Collections.singletonMap("DEBLOCK_MAX", PearlNet.DEBLOCK_MAX));
-        assertConstants(Pearl.SMOOTH, Collections.singletonMap("SMOOTH_MAX", PearlNet.SMOOTH_MAX));
+        Map<String, Float> smooth = new HashMap<>();
+        smooth.put("SMOOTH_MAX", PearlNet.SMOOTH_MAX);
+        smooth.put("CDEF_BLOCK", (float) PearlSteps.CDEF_BLOCK);
+        smooth.put("CDEF_SECONDARY", PearlSteps.CDEF_SECONDARY);
+        smooth.put("CDEF_DAMPING", PearlSteps.CDEF_DAMPING);
+        smooth.put("CDEF_EDGE_LO", PearlSteps.CDEF_EDGE_LO);
+        smooth.put("CDEF_EDGE_HI", PearlSteps.CDEF_EDGE_HI);
+        assertConstants(Pearl.SMOOTH, smooth);
+        assertLuma(Pearl.SMOOTH);
+        assertLuma(Pearl.UPSCALE);
         assertConstants(Pearl.MEAN, Collections.singletonMap("CLARITY_LEVEL", (float) PearlFilter.CLARITY_LEVEL));
         assertLuma(Pearl.MEAN);
 

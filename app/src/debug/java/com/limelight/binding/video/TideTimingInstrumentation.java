@@ -143,6 +143,8 @@ public final class TideTimingInstrumentation extends Instrumentation {
         }
         int present = DelosOutput.program(CHAIN_VERTEX, presentSource.toString("UTF-8"));
         Pearl pearl = new Pearl(getTargetContext(), tenBit);
+        // Pearl's steps as in a stream at QP 28 (Qstep 16) with frame generation: the carry along Tide's motion
+        Pearl.Frame steps = new Pearl.Frame();
         Tide generator = Tide.create(2);
         check(generator != null && generator.benchHasWarp(), "the driver offers no motion estimation");
         final int games = 40, warmup = 4;
@@ -159,7 +161,11 @@ public final class TideTimingInstrumentation extends Instrumentation {
                 long a = System.nanoTime();
                 pass(copy, fb[0], STREAM_W, STREAM_H, source);
                 int kind = displaySize ? generator.classify(color) : Tide.NEW_PICTURE;
-                pearl.render(color, STREAM_W, STREAM_H, false, fb[1], INTERNAL_W, INTERNAL_H, 0.5f, PearlNet.strength(STREAM_H, DISPLAY_H), tenBit, PearlQuality.normalised(0.16f));
+                steps.clear();
+                steps.meanQstep = 16f;
+                steps.tide = true;
+                generator.pearlMotion(steps, STREAM_W, STREAM_H);
+                pearl.render(color, STREAM_W, STREAM_H, false, fb[1], INTERNAL_W, INTERNAL_H, 0.5f, PearlNet.strength(STREAM_H, DISPLAY_H), tenBit, PearlQuality.normalised(0.16f), steps);
                 if (displaySize) pass(present, fb[3], DISPLAY_W, DISPLAY_H, internal);
                 else kind = generator.classify(internal);
                 kind = generator.onRealFrame(kind, picture, pictureW, pictureH, clock, DISPLAY_PERIOD_NS);
@@ -172,7 +178,10 @@ public final class TideTimingInstrumentation extends Instrumentation {
                 pass(copy, fb[0], STREAM_W, STREAM_H, source);
                 if (displaySize) kind = generator.classify(color);
                 else {
-                    pearl.render(color, STREAM_W, STREAM_H, false, fb[1], INTERNAL_W, INTERNAL_H, 0.5f, PearlNet.strength(STREAM_H, DISPLAY_H), tenBit, PearlQuality.normalised(0.16f));
+                    steps.clear();
+                    steps.meanQstep = 16f;
+                    steps.tide = steps.samePicture = true;
+                    pearl.render(color, STREAM_W, STREAM_H, false, fb[1], INTERNAL_W, INTERNAL_H, 0.5f, PearlNet.strength(STREAM_H, DISPLAY_H), tenBit, PearlQuality.normalised(0.16f), steps);
                     kind = generator.classify(internal);
                 }
                 check(kind == Tide.REPEAT, "the repeat was not recognised");

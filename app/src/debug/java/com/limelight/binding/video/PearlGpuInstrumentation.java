@@ -21,11 +21,24 @@ import java.util.Map;
 /**
  * Runs DELOS Pearl ({@link Pearl}) headlessly on a device and reports its GPU time per frame for the usual stream sizes,
  * without an Activity, decoder or stream: {@code adb shell am instrument -w <app>/com.limelight.binding.video.PearlGpuInstrumentation},
- * at Sharpness 0 and 100 (the same passes; only their strengths differ), and each pass's GPU time at Sharpness 0.
+ * at Sharpness 0 and 100 (the same passes; only their strengths differ), and each pass's GPU time at Sharpness 0, with
+ * every step of {@link PearlSteps} running ({@link #STEPS}).
  * {@link PearlDumpInstrumentation} writes its pictures.
  */
 public final class PearlGpuInstrumentation extends Instrumentation {
     private static final int WARMUP = 10, FRAMES = 60;
+    /**
+     * Every step on, as in a stream at QP 28 (Qstep 16) with DELOS Tide running: the same picture again each frame, so
+     * the still blend and the detail carry (without motion) run on every frame after the first.
+     */
+    private static final Pearl.Frame STEPS = new Pearl.Frame();
+
+    static {
+        STEPS.meanQstep = 16f;
+        STEPS.qstep = 16f;
+        STEPS.tide = true;
+        STEPS.samePicture = true;
+    }
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         start();
@@ -103,7 +116,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             double[] ms = new double[FRAMES];
             for (int i = 0; i < WARMUP + FRAMES; i++) {
                 long start = System.nanoTime();
-                pearl.render(source, w, h, false, framebuffer, ow, oh, sharpness, 1f, false, PearlQuality.normalised(0.16f));
+                pearl.render(source, w, h, false, framebuffer, ow, oh, sharpness, 1f, false, PearlQuality.normalised(0.16f), STEPS);
                 GLES31.glFinish();
                 if (i >= WARMUP) ms[i - WARMUP] = (System.nanoTime() - start) / 1e6;
             }
@@ -113,10 +126,10 @@ public final class PearlGpuInstrumentation extends Instrumentation {
                     w, h, ow, oh, Math.round(sharpness * 100), ms[FRAMES / 2], ms[FRAMES * 95 / 100]));
         }
         // Frames back to back, the GPU drained once: the GPU's time per frame without the wait for each frame
-        for (int i = 0; i < WARMUP; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f));
+        for (int i = 0; i < WARMUP; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
         GLES31.glFinish();
         long start = System.nanoTime();
-        for (int i = 0; i < FRAMES; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f));
+        for (int i = 0; i < FRAMES; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
         GLES31.glFinish();
         double backToBack = (System.nanoTime() - start) / 1e6 / FRAMES;
         // The CPU's time to issue one frame's calls (the GPU drained before each)
@@ -134,7 +147,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             GLES31.glFinish();
             current[0] = null;
             long t = System.nanoTime();
-            pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f));
+            pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
             cpu[i] = (System.nanoTime() - t) / 1e6;
         }
         pearl.marks = null;
@@ -182,7 +195,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             for (int i = 0; i < WARMUP + FRAMES; i++) {
                 names.clear();
                 if (!queries) GLES31.glFinish();
-                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f));
+                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
                 GLES31.glFinish();
                 if (i < WARMUP) {
                     times.clear();

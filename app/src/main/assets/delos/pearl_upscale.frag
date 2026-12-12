@@ -3,17 +3,25 @@
 // DELOS Pearl, upscale pass, at the target's size: the edge-adaptive upscale of the detailed stream picture. Twelve
 // source pixels around the 2x2 quad of the target position; the gradient of a cheap luma gives the edge's direction and
 // how much of an edge it is, the Lanczos-2-like kernel narrows across the edge and lengthens along it, and the result
-// is clamped to the quad's range so this pass never rings. PearlFilter.upscalePixel is the CPU reference and explains
-// the constants; keep the two in step. Per colour channel, in the stream's encoding.
+// is clamped to the quad's range so this pass never rings; then the smear-targeted grain while it is on.
+// PearlFilter.upscalePixel and PearlSteps.grain are the CPU reference and explain the constants; keep them in step. Per
+// colour channel, in the stream's encoding.
 // The colours and the kernel's weights are half precision (mediump; 8 % less GPU time on the Adreno 740): the picture's
 // values fit exactly or within a 4096th; on the Odin the output stays 0.08-0.18 code values from PyTorch's on average,
 // as in full precision (1-2.5 % of the pixels move by one code value). The edge analysis stays full precision: its
 // gradients and floors would underflow in half precision.
 precision highp float;
 precision highp int;
+// PEARL_STEP_OPTIONS (Pearl defines PEARL_GRAIN here while the grain is on)
 uniform highp sampler2D source;
 // The source size over the target size: target pixel centres map onto source pixel centres
 uniform highp vec2 scale;
+// The smear-targeted grain (PearlSteps.grain; amplitude 0: off): the 64x64 grain tile, read at the picture's offset,
+// and the smear map at half the source's size (pearl_grain_detect.frag, linear filtering)
+uniform highp sampler2D grainTile;
+uniform highp sampler2D smear;
+uniform float grainAmplitude;
+uniform ivec2 grainOffset;
 out vec4 color;
 
 const float LOBE_FLAT = 0.5;
@@ -21,6 +29,10 @@ const float LOBE_EDGE = 0.21;
 const float WINDOW = 0.4;
 const float DIRECTION_FLOOR = 0.000030517578125;
 const float RATIO_FLOOR = 0.000001;
+const int GRAIN_TILE = 64;
+const float GRAIN_DARK_LO = 0.03;
+const float GRAIN_DARK_HI = 0.15;
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const ivec2 TAPS[12] = ivec2[12](ivec2(0, -1), ivec2(1, -1), ivec2(-1, 0), ivec2(0, 0), ivec2(1, 0), ivec2(2, 0),
         ivec2(-1, 1), ivec2(0, 1), ivec2(1, 1), ivec2(2, 1), ivec2(0, 2), ivec2(1, 2));
 
@@ -78,5 +90,13 @@ void main() {
     }
     mediump vec3 lo = min(min(c[3], c[4]), min(c[7], c[8]));
     mediump vec3 hi = max(max(c[3], c[4]), max(c[7], c[8]));
-    color = vec4(clamp(sum / total, lo, hi), 1.0);
+    highp vec3 o = clamp(sum / total, lo, hi);
+#ifdef PEARL_GRAIN
+    if (grainAmplitude > 0.0) {
+        float n = texelFetch(grainTile, (ivec2(gl_FragCoord.xy) + grainOffset) & (GRAIN_TILE - 1), 0).r;
+        float s = texture(smear, gl_FragCoord.xy * scale / vec2(last + 1)).r;
+        o = clamp(o + grainAmplitude * s * smoothstep(GRAIN_DARK_LO, GRAIN_DARK_HI, dot(o, LUMA)) * n, 0.0, 1.0);
+    }
+#endif
+    color = vec4(o, 1.0);
 }

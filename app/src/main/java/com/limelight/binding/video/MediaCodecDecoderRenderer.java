@@ -2192,7 +2192,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                         videoDecoder.releaseOutputBuffer(nextOutputBuffer, frameTimeNanos);
                     }
                     int meta = nextOutputBuffer & (QUEUED_META - 1);
-                    abReleased(queuedPtsUs[meta], queuedDequeueNs[meta], releaseNs, timestampNs);
+                    released(queuedPtsUs[meta], queuedDequeueNs[meta], releaseNs, timestampNs);
 
                     lastRenderedFrameTimeNanos = frameTimeNanos;
                     activeWindowVideoStats.totalFramesRendered++;
@@ -2415,7 +2415,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         final long releaseNs = System.nanoTime();
         videoDecoder.releaseOutputBuffer(index, decision.releaseTimestampNs);
         final long doneNs = System.nanoTime();
-        abReleased(ptsUs, dequeueNs, releaseNs, decision.releaseTimestampNs);
+        released(ptsUs, dequeueNs, releaseNs, decision.releaseTimestampNs);
         // From the frame (or the wake-up for its refresh) to the release's return: the budget a refresh must leave
         if (!decision.forced) phaseLock.onReleased(doneNs - Math.max(dequeueNs, stepNs));
         PacingStats stats = pacingStats;
@@ -2511,7 +2511,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     abDecodedUnmeasured(drained - 1);
                                     final long releaseNs = System.nanoTime();
                                     videoDecoder.releaseOutputBuffer(lastIndex, releaseNs);
-                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
+                                    released(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
                                     PacingStats stats = pacingStats;
                                     if (stats != null) {
                                         for (int i = 0; i < drained; i++) stats.onDrop();
@@ -2529,14 +2529,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                     // Use a PTS that will cause this frame to never be dropped
                                     final long releaseNs = System.nanoTime();
                                     videoDecoder.releaseOutputBuffer(lastIndex, 0);
-                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, 0);
+                                    released(presentationTimeUs, dequeueNs, releaseNs, 0);
                                 }
                                 else {
                                     // Use a PTS that will cause this frame to be dropped if another comes in within
                                     // the same V-sync period
                                     final long releaseNs = System.nanoTime();
                                     videoDecoder.releaseOutputBuffer(lastIndex, releaseNs);
-                                    abReleased(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
+                                    released(presentationTimeUs, dequeueNs, releaseNs, releaseNs);
                                 }
 
                                 recordPacing(dequeueNs);
@@ -2666,7 +2666,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         final long releaseNs = System.nanoTime();
         videoDecoder.releaseOutputBuffer(newestIndex, releaseNs);
-        abReleased(newestPtsUs, newestDequeueNs, releaseNs, releaseNs);
+        released(newestPtsUs, newestDequeueNs, releaseNs, releaseNs);
         activeWindowVideoStats.totalFramesRendered++;
         frameTimes.add(System.nanoTime());
         recordPacing(newestDequeueNs);
@@ -2687,7 +2687,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         refreshRelease.decide(releaseNs, balanced ? RefreshRelease.Policy.NEWEST : RefreshRelease.Policy.IN_ORDER,
                 minIntervalNs, refreshDecision);
         videoDecoder.releaseOutputBuffer(index, refreshDecision.timestampNs);
-        abReleased(ptsUs, dequeueNs, releaseNs, refreshDecision.timestampNs);
+        released(ptsUs, dequeueNs, releaseNs, refreshDecision.timestampNs);
     }
 
     // The A/B figures (AbFrames); each is a no-op while the measurement is not armed
@@ -2708,6 +2708,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private void abSkipped() {
         AbFrames ab = abFrames;
         if (ab != null) ab.onSkipped();
+    }
+
+    /**
+     * The frame of presentation time {@code ptsUs} was released from {@code releaseNs} until now with render timestamp
+     * {@code timestampNs}: Pearl's StreamQp learns which picture that timestamp shows, the A/B measures it.
+     */
+    private void released(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+        PearlQuality quality = pearlQuality;
+        if (quality != null) quality.qp().released(ptsUs, timestampNs);
+        abReleased(ptsUs, dequeueNs, releaseNs, timestampNs);
     }
 
     /** The frame was released from {@code releaseNs} until now with render timestamp {@code timestampNs}. */
@@ -3599,6 +3609,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (!queueNextInputBuffer(timestampUs, codecFlags)) {
             return MoonBridge.DR_NEED_IDR;
         }
+        // Pearl finds the drawn picture's QP record by this presentation time (StreamQp.drawn)
+        streamQp.queued(timestampUs);
 
         return MoonBridge.DR_OK;
     }

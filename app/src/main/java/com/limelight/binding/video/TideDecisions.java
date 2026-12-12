@@ -10,15 +10,21 @@ final class TideDecisions {
     private static final int MAX_GAP_INTERVALS = 3;
 
     static final class Difference {
-        int changed, error;
+        /** The cells that changed, the summed mean difference, and the largest cell's largest sample difference x 8 x 255. */
+        int changed, error, largest;
 
         void read(ByteBuffer pixels) {
-            changed = error = 0;
+            changed = error = largest = 0;
             for (int i = 0; i < CELLS_X * CELLS_Y; i++) {
-                if ((pixels.get(i * 4) & 0xFF) > CHANGED_LEVEL) changed++;
+                int most = pixels.get(i * 4) & 0xFF;
+                if (most > CHANGED_LEVEL) changed++;
+                largest = Math.max(largest, most);
                 error += pixels.get(i * 4 + 1) & 0xFF;
             }
         }
+
+        /** Whether no sample moved by {@code limit} (0..1/8 of a code value range) or more. */
+        boolean below(float limit) { return largest < limit * 8f * 255f; }
     }
 
     static boolean refinement(int changed, boolean lastWasRepeat, int lastPictureCells) {

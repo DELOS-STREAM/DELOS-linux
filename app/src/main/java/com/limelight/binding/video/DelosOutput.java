@@ -58,6 +58,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private Pearl pearl;
     // DELOS Pearl's bit-rate input, measured by the decoder (null for the stream arrival, which never runs Pearl)
     private final PearlQuality pearlQuality;
+    // Pearl's steps' inputs of the picture drawn now, and the repeat test before it shows a near-empty frame's previous
+    // picture again without frame generation (PearlSteps.PEARL_REUSE_NEAR_EMPTY)
+    private final Pearl.Frame pearlFrame = new Pearl.Frame();
+    private PictureChange pearlRepeat;
     private final int width, height;
     private volatile float sharpness;
     private volatile int mode;
@@ -797,7 +801,22 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             final boolean renderedSame = !dimensionsChanged && cachedSource != 0 && renderedQuality == quality
                     && renderedSharpness == sharpness && renderedHdr == hdrActive;
             if (kind == Tide.REPEAT && !renderedSame) kind = Tide.UPDATE;
-            if (kind != Tide.REPEAT) {
+            // DELOS Pearl: the drawn picture's quantiser record (by its timestamp) and, without frame generation, whether
+            // it is a near-empty repeat of the picture Pearl last drew, which then shows again as frame generation shows
+            // an identical repeat (the steps bench: VideoToolbox's repeats, 2026-12-12)
+            final StreamQp streamQp = pearlQuality != null && !sharpenOnly ? pearlQuality.qp() : null;
+            final long qpFrame = streamQp != null ? streamQp.drawn(texture.getTimestamp()) : 0L;
+            boolean reuse = false;
+            if (streamQp != null && generator == null && !arrivalActive && PearlSteps.PEARL_REUSE_NEAR_EMPTY) {
+                if (pearlRepeat == null) pearlRepeat = new PictureChange();
+                if (pearlRepeat.sample(colorTexture) && renderedSame && StreamQp.belowMean(qpFrame)) {
+                    pearlRepeat.compareNewest();
+                    reuse = pearlRepeat.difference.below(PearlSteps.REUSE_MAX_CHANGE);
+                }
+                // A reused frame keeps the reference it repeats
+                if (!reuse) pearlRepeat.keepNewest();
+            } else if (pearlRepeat != null) pearlRepeat.forget();
+            if (kind != Tide.REPEAT && !reuse) {
                 int source = colorTexture;
                 int sampledWidth = width;
                 int sampledHeight = height;
@@ -816,8 +835,20 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
                     // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
                     // The net's strength follows the display's height h, what the player sees after any supersampling
+                    pearlFrame.clear();
+                    if (streamQp != null) {
+                        pearlFrame.meanQstep = streamQp.meanQstep();
+                        pearlFrame.qstep = streamQp.qstep(qpFrame);
+                    }
+                    // With frame generation Pearl keeps its result's luma and carries detail along Tide's motion (a
+                    // refinement of the same picture without motion)
+                    if (generator != null) {
+                        pearlFrame.tide = true;
+                        pearlFrame.samePicture = kind == Tide.UPDATE;
+                        if (kind == Tide.NEW_PICTURE) generator.pearlMotion(pearlFrame,width,height);
+                    }
                     pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
-                            PearlNet.strength(height,h),hdrActive,pearlQuality.qn());
+                            PearlNet.strength(height,h),hdrActive,pearlQuality.qn(),pearlFrame);
                     source = supersampleTexture;
                     sampledWidth = internalWidth;
                     sampledHeight = internalHeight;
@@ -1632,6 +1663,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 releaseArrival();
                 if(copyProgram!=0) GLES31.glDeleteProgram(copyProgram);
                 if (pearl != null) { pearl.release(); pearl = null; }
+                if (pearlRepeat != null) { pearlRepeat.close(); pearlRepeat = null; }
                 if(supersamplePresentProgram!=0) GLES31.glDeleteProgram(supersamplePresentProgram);
                 if(sharpenProgram!=0) GLES31.glDeleteProgram(sharpenProgram);
                 if(sharpenMeter!=null) { sharpenMeter.close(); sharpenMeter=null; }

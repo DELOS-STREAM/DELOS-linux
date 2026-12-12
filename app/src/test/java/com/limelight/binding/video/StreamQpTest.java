@@ -98,8 +98,8 @@ public class StreamQpTest {
 
     @Test
     public void flagsNearEmptyInterFramesAgainstTheStreamsSize() throws IOException {
-        // A still picture: the encoder spends 18 to 273 bytes on each inter frame, near-empty at 1080p (below 1555 bytes),
-        // not at 160x90 (below 10 bytes)
+        // A still picture: the encoder spends 18 to 273 bytes on each inter frame, near-empty at 1080p (below 1555 bytes);
+        // at 160x90 (below 10 bytes) only where a frame is below a fifth of the mean of the ones before it
         List<byte[]> units = units("still.hevc", HEVC);
         StreamQp at1080 = new StreamQp(HEVC, 1920, 1080), atClip = new StreamQp(HEVC, W, H);
         int inter = 0;
@@ -111,10 +111,89 @@ public class StreamQpTest {
             if (frame == before) continue;
             boolean intra = StreamQp.type(frame) == StreamQpParser.TYPE_INTRA;
             assertEquals(!intra, StreamQp.nearEmpty(frame));
-            assertFalse(StreamQp.nearEmpty(atClip.frame()));
+            long clip = atClip.frame();
+            assertEquals(StreamQp.belowMean(clip), StreamQp.nearEmpty(clip));
+            assertEquals(StreamQp.belowMean(clip), StreamQp.belowMean(frame));
             if (!intra) inter++;
         }
         assertEquals(5, inter);
+    }
+
+    /** {@code unit} with zero bytes appended up to {@code length} (trailing zeros, which no header reads). */
+    private static byte[] padded(byte[] unit, int length) {
+        return java.util.Arrays.copyOf(unit, Math.max(length, unit.length));
+    }
+
+    @Test
+    public void aRepeatAmongMovingPicturesIsBelowTheMean() throws IOException {
+        // A 30-in-60 stream: thirty moving inter pictures of 5000 bytes, then one below a fifth of their mean (a repeated
+        // frame, as VideoToolbox sends it), then one at a fifth of the (now lower) mean, which is a real picture
+        List<byte[]> units = units("x265.hevc", HEVC);
+        byte[] inter = units.get(units.size() - 1);
+        StreamQp qp = new StreamQp(HEVC, 1920, 1080);
+        for (byte[] unit : units) qp.add(unit, unit.length);
+        for (int i = 0; i < 30; i++) qp.add(padded(inter, 5000), 5000);
+        assertFalse(StreamQp.belowMean(qp.frame()));
+        qp.add(padded(inter, 999), 999);
+        assertTrue(StreamQp.belowMean(qp.frame()));
+        assertTrue(StreamQp.nearEmpty(qp.frame()));
+        // The mean is now (29 x 5000 + 999) / 30 = 4867, a fifth of it 973: 999 bytes is above it
+        qp.add(padded(inter, 999), 999);
+        assertFalse(StreamQp.belowMean(qp.frame()));
+        // Key frames are never near-empty
+        byte[] key = null;
+        for (byte[] unit : units) {
+            long before = qp.frame();
+            qp.add(unit, unit.length);
+            if (qp.frame() != before && StreamQp.type(qp.frame()) == StreamQpParser.TYPE_INTRA) key = unit;
+        }
+        assertNotNull(key);
+        StreamQp fresh = new StreamQp(HEVC, 1920, 1080);
+        for (int i = 0; i < 30; i++) fresh.add(padded(inter, 50_000), 50_000);
+        for (byte[] unit : units) {
+            fresh.add(unit, unit.length);
+            if (StreamQp.type(fresh.frame()) == StreamQpParser.TYPE_INTRA) assertFalse(StreamQp.nearEmpty(fresh.frame()));
+        }
+    }
+
+    @Test
+    public void theDrawnPictureIsFoundByItsRenderTimestamp() throws IOException {
+        List<byte[]> units = units("x265.hevc", HEVC);
+        StreamQp qp = new StreamQp(HEVC, W, H);
+        long[] records = new long[units.size()];
+        long pts = 1_000;
+        int pictures = 0;
+        for (byte[] unit : units) {
+            long before = qp.frame();
+            qp.add(unit, unit.length);
+            if (qp.frame() == before) {
+                qp.queued(pts); // a parameter set: no picture to record
+                continue;
+            }
+            records[pictures++] = qp.frame();
+            qp.queued(pts + pictures * 16_667L);
+        }
+        // Released in order, each with a render timestamp of its own, the third one without (its presentation time)
+        for (int i = 0; i < pictures; i++) qp.released(pts + (i + 1) * 16_667L, i == 2 ? 0L : 5_000_000_000L + i);
+        assertEquals(records[0], qp.drawn(5_000_000_000L));
+        assertEquals(records[4], qp.drawn(5_000_000_004L));
+        assertEquals(records[2], qp.drawn((pts + 3 * 16_667L) * 1000L));
+        assertEquals(0L, qp.drawn(123L)); // never released
+        // An unknown presentation time records nothing
+        qp.released(42L, 7L);
+        assertEquals(0L, qp.drawn(7L));
+        // Only the last TRACKED pictures are remembered
+        for (int i = 0; i < StreamQp.TRACKED; i++) {
+            qp.add(units.get(units.size() - 1), units.get(units.size() - 1).length);
+            qp.queued(9_000_000L + i);
+            qp.released(9_000_000L + i, 6_000_000_000L + i);
+        }
+        assertEquals(0L, qp.drawn(5_000_000_000L));
+        assertTrue(StreamQp.known(qp.drawn(6_000_000_000L + StreamQp.TRACKED - 1)));
+        String line = qp.takeSummary(0);
+        assertNull(line);
+        line = qp.takeSummary(StreamQp.SUMMARY_MS);
+        assertTrue(line, line.endsWith("drawn " + (3 + 1) + " known 3 unknown"));
     }
 
     @Test
@@ -211,7 +290,8 @@ public class StreamQpTest {
         assertNotNull(line);
         // 30 28 24 25 24 25 23 27 25 25: min 23, mean 25.6, max 30, two key frames
         assertTrue(line, line.startsWith("Stream QP 5.0 s: 10 pictures, QP min 23 avg 25.6 max 30, Qstep avg "));
-        assertTrue(line, line.endsWith(", 2 intra, 0 near-empty, 0 unread"));
+        assertTrue(line, line.contains(", 2 intra, "));
+        assertTrue(line, line.endsWith(" 0 unread, drawn 0 known 0 unknown"));
         assertNull(qp.takeSummary(12_000)); // no pictures in the next window
     }
 

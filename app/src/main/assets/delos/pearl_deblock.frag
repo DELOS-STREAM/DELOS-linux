@@ -11,6 +11,8 @@ precision highp int;
 uniform highp sampler2D source;
 // 1 when the picture's top row is the texture's last row (the stream copy of the DELOS output), 0 when it is the first
 uniform int topRowLast;
+// The three limits' scale (PearlSteps.qpScale: the picture's quantiser against the stream's; 1 while that is off)
+uniform float qpScale;
 out vec4 color;
 
 const int BLOCK = 8;
@@ -22,8 +24,9 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // How far p0 moves towards q0 (and q0 back towards p0) across the border p1 p0 | q0 q1; zero unless it is a block edge
 vec3 borderShift(vec3 p1, vec3 p0, vec3 q0, vec3 q1) {
     float lp1 = dot(p1, LUMA), lp0 = dot(p0, LUMA), lq0 = dot(q0, LUMA), lq1 = dot(q1, LUMA);
-    bool blockEdge = abs(lp0 - lq0) < BLOCK_STEP && abs(lp1 - lp0) < BLOCK_FLAT && abs(lq1 - lq0) < BLOCK_FLAT;
-    return blockEdge ? clamp(((q0 - p0) * 4.0 + (p1 - q1)) * 0.125, -BLOCK_SHIFT, BLOCK_SHIFT) : vec3(0.0);
+    float edge = BLOCK_STEP * qpScale, flatness = BLOCK_FLAT * qpScale, most = BLOCK_SHIFT * qpScale;
+    bool blockEdge = abs(lp0 - lq0) < edge && abs(lp1 - lp0) < flatness && abs(lq1 - lq0) < flatness;
+    return blockEdge ? clamp(((q0 - p0) * 4.0 + (p1 - q1)) * 0.125, -most, most) : vec3(0.0);
 }
 
 // The pixel's role at the borders along one axis, by its picture position v in a picture n long: 1 when it is p0 (the

@@ -8,8 +8,11 @@ import java.util.Locale;
  *
  * <p>The decoder thread adds every decode unit ({@link #add}) and drains the diagnostic summary ({@link #takeSummary});
  * the GL thread reads {@link #frame} and {@link #meanQstep} once per frame: the frame is one volatile long, so the
- * fields of one picture always come together. It is the newest picture the decoder was given, which with the usual one-frame decoder queue is the drawn
- * one or the one after it.
+ * fields of one picture always come together. It is the newest picture the decoder was given, which with the usual
+ * one-frame decoder queue is the drawn one or the one after it. The drawn picture's own record comes from
+ * {@link #drawn}: the decoder thread tells which presentation time a picture went into the codec with ({@link #queued})
+ * and which render timestamp its decoded frame was handed to the display with ({@link #released}); the GL thread looks
+ * up the timestamp of the frame it draws.
  */
 final class StreamQp {
     /**
@@ -17,12 +20,20 @@ final class StreamQp {
      * 1.5 KB at 1080p, where VideoToolbox's repeated frames measured about 1 KB and a moving picture tens of KB.
      */
     static final float NEAR_EMPTY_BPP = 0.006f;
+    /**
+     * An inter picture smaller than this share of the mean size of the {@link #MEAN_FRAMES} pictures before it is
+     * near-empty too, and {@link #belowMean}: on the steps bench's 30-in-60 streams (2026-12-12) this caught 90 % of
+     * VideoToolbox's repeated frames (the bit rule alone 60 %) and no new picture of NVENC or VideoToolbox.
+     */
+    static final float NEAR_EMPTY_RATIO = 0.2f;
     /** The pictures {@link #meanQstep} averages over, as {@link PearlQuality#FRAMES}. */
     static final int MEAN_FRAMES = PearlQuality.FRAMES;
     /** The diagnostic summary's window. */
     static final long SUMMARY_MS = 5000;
+    /** The pictures queued or released whose records {@link #drawn} can still find. */
+    static final int TRACKED = 32;
 
-    private static final long KNOWN = 1L << 18, NEAR_EMPTY = 1L << 19;
+    private static final long KNOWN = 1L << 18, NEAR_EMPTY = 1L << 19, BELOW_MEAN = 1L << 31;
 
     /**
      * AV1's quantiser for 8-bit video per base_q_idx (AV1 specification 7.12.2, Ac_Qlookup[0]). Divided by 8 it is on
@@ -57,6 +68,18 @@ final class StreamQp {
     private final float[] logQsteps = new float[MEAN_FRAMES];
     private int logCount, logNewest = -1;
     private double logSum;
+    // The sizes of the last MEAN_FRAMES pictures, decoder thread only
+    private final int[] sizes = new int[MEAN_FRAMES];
+    private int sizeCount, sizeNewest = -1;
+    private long sizeSum;
+    // The newest picture's record until it is queued (0: the last unit was no picture), decoder thread only
+    private long unqueued;
+    // Presentation times and their records (queued), render timestamps and theirs (released); guarded by this
+    private final long[] queuedPts = new long[TRACKED], queuedFrame = new long[TRACKED];
+    private final long[] shownTimestamp = new long[2 * TRACKED], shownFrame = new long[2 * TRACKED];
+    private int queuedNext, shownNext;
+    // drawn's look-ups that found their picture and that did not, for the summary; guarded by this
+    private int drawnFound, drawnMissed;
 
     // The summary's window, decoder thread only
     private long windowStartMs = -1;
@@ -73,6 +96,7 @@ final class StreamQp {
 
     /** Reads the decode unit {@code data[0..length)}; a unit with a picture becomes the newest {@link #frame}. */
     void add(byte[] data, int length) {
+        unqueued = 0;
         int result;
         try {
             result = parser.parse(data, length);
@@ -82,12 +106,20 @@ final class StreamQp {
             result = StreamQpParser.UNKNOWN;
         }
         if (result == StreamQpParser.NO_PICTURE) return;
-        long value = ((long) length << 32) | ((long) (sequence = (sequence + 1) & 0xFFF) << 20);
+        long value = ((long) length << 32) | ((long) (sequence = (sequence + 1) & 0x7FF) << 20);
         boolean isKnown = result != StreamQpParser.UNKNOWN;
         if (isKnown) {
             value |= KNOWN | (StreamQpParser.type(result) << 16) | (result & 0xFFFF);
-            if (StreamQpParser.type(result) == StreamQpParser.TYPE_INTER && length <= nearEmptyBytes) value |= NEAR_EMPTY;
+            if (StreamQpParser.type(result) == StreamQpParser.TYPE_INTER) {
+                if (sizeCount > 0 && length < NEAR_EMPTY_RATIO * sizeSum / sizeCount) value |= BELOW_MEAN | NEAR_EMPTY;
+                if (length <= nearEmptyBytes) value |= NEAR_EMPTY;
+            }
         }
+        sizeNewest = (sizeNewest + 1) % MEAN_FRAMES;
+        if (sizeCount == MEAN_FRAMES) sizeSum -= sizes[sizeNewest];
+        else sizeCount++;
+        sizes[sizeNewest] = length;
+        sizeSum += length;
         if (isKnown) {
             float log = (float) (Math.log(qstep(value)) / Math.log(2.0));
             logNewest = (logNewest + 1) % MEAN_FRAMES;
@@ -98,6 +130,7 @@ final class StreamQp {
             meanQstep = (float) Math.pow(2.0, logSum / logCount);
         }
         frame = value;
+        unqueued = value;
         frames++;
         if (isKnown) {
             int qp = StreamQpParser.qp(result);
@@ -109,6 +142,54 @@ final class StreamQp {
             if (StreamQpParser.type(result) == StreamQpParser.TYPE_INTRA) intra++;
             if ((value & NEAR_EMPTY) != 0) nearEmptyFrames++;
         }
+    }
+
+    /** The picture of the last {@link #add}ed unit went into the codec with presentation time {@code ptsUs}. */
+    void queued(long ptsUs) {
+        if (unqueued == 0) return;
+        synchronized (this) {
+            queuedPts[queuedNext] = ptsUs;
+            queuedFrame[queuedNext] = unqueued;
+            queuedNext = (queuedNext + 1) % TRACKED;
+        }
+        unqueued = 0;
+    }
+
+    /**
+     * The decoded frame of presentation time {@code ptsUs} was handed to the display with render timestamp
+     * {@code timestampNs}. A frame released without one carries its presentation time in nanoseconds, which is
+     * recorded too.
+     */
+    synchronized void released(long ptsUs, long timestampNs) {
+        for (int i = 1; i <= TRACKED; i++) {
+            int slot = (queuedNext - i + TRACKED) % TRACKED;
+            if (queuedPts[slot] != ptsUs || queuedFrame[slot] == 0) continue;
+            if (timestampNs > 0) show(timestampNs, queuedFrame[slot]);
+            show(ptsUs * 1000L, queuedFrame[slot]);
+            return;
+        }
+    }
+
+    private void show(long timestampNs, long value) {
+        shownTimestamp[shownNext] = timestampNs;
+        shownFrame[shownNext] = value;
+        shownNext = (shownNext + 1) % shownTimestamp.length;
+    }
+
+    /**
+     * The record of the picture whose decoded frame carries the render timestamp {@code timestampNs} (the drawn
+     * SurfaceTexture frame's), or 0 when it is not known.
+     */
+    synchronized long drawn(long timestampNs) {
+        for (int i = 1; i <= shownTimestamp.length; i++) {
+            int slot = (shownNext - i + shownTimestamp.length) % shownTimestamp.length;
+            if (shownTimestamp[slot] == timestampNs && shownFrame[slot] != 0) {
+                drawnFound++;
+                return shownFrame[slot];
+            }
+        }
+        drawnMissed++;
+        return 0;
     }
 
     /** The newest picture's packed state: {@link #known}, {@link #qp}, {@link #type}, {@link #qstep}, ... of it. */
@@ -126,10 +207,18 @@ final class StreamQp {
     static int qp(long frame) { return (short) frame; }
     /** {@link StreamQpParser#TYPE_INTRA} or {@link StreamQpParser#TYPE_INTER}; 0 if not {@link #known}. */
     static int type(long frame) { return (int) (frame >>> 16) & 3; }
-    /** An inter picture of almost no bits: an unchanged picture or a repeated game frame, which some encoders skip. */
+    /**
+     * An inter picture of almost no bits (below {@link #NEAR_EMPTY_BPP}, or {@link #belowMean}): an unchanged picture
+     * or a repeated game frame, which some encoders skip.
+     */
     static boolean nearEmpty(long frame) { return (frame & NEAR_EMPTY) != 0; }
-    /** A counter of pictures (12 bits, wrapping): a new value is a new picture. */
-    static int sequence(long frame) { return (int) (frame >>> 20) & 0xFFF; }
+    /**
+     * An inter picture below {@link #NEAR_EMPTY_RATIO} of the mean size of the pictures before it: a repeated frame
+     * among moving ones. Not a still desktop's frames, which are all small alike.
+     */
+    static boolean belowMean(long frame) { return (frame & BELOW_MEAN) != 0; }
+    /** A counter of pictures (11 bits, wrapping): a new value is a new picture. */
+    static int sequence(long frame) { return (int) (frame >>> 20) & 0x7FF; }
     /** The picture's decode unit size in bytes. */
     static int bytes(long frame) { return (int) (frame >>> 32); }
 
@@ -154,12 +243,18 @@ final class StreamQp {
     String takeSummary(long nowMs) {
         if (windowStartMs < 0) windowStartMs = nowMs;
         if (nowMs - windowStartMs < SUMMARY_MS || frames == 0) return null;
+        int found, missed;
+        synchronized (this) {
+            found = drawnFound;
+            missed = drawnMissed;
+            drawnFound = drawnMissed = 0;
+        }
         String line = known == 0
                 ? String.format(Locale.ROOT, "Stream QP %.1f s: %d pictures, none read", (nowMs - windowStartMs) / 1000f, frames)
                 : String.format(Locale.ROOT,
-                "Stream QP %.1f s: %d pictures, QP min %d avg %.1f max %d, Qstep avg %.2f, %d intra, %d near-empty, %d unread",
+                "Stream QP %.1f s: %d pictures, QP min %d avg %.1f max %d, Qstep avg %.2f, %d intra, %d near-empty, %d unread, drawn %d known %d unknown",
                 (nowMs - windowStartMs) / 1000f, frames, minQp, (double) sumQp / known, maxQp, sumQstep / known, intra,
-                nearEmptyFrames, frames - known);
+                nearEmptyFrames, frames - known, found, missed);
         windowStartMs = nowMs;
         frames = known = intra = nearEmptyFrames = 0;
         sumQp = 0;

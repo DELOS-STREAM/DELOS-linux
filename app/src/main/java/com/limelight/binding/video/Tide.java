@@ -29,8 +29,6 @@ import static com.limelight.binding.video.TideShaders.*;
 final class Tide implements AutoCloseable {
     private static final int OFFERS_EXTRAPOLATION = 1, OFFERS_MOTION_ESTIMATION = 2, OWN_MOTION = 4;
     private static final int GL_MOTION_ESTIMATION_SEARCH_BLOCK_X_QCOM = 0x8C90, GL_MOTION_ESTIMATION_SEARCH_BLOCK_Y_QCOM = 0x8C91;
-    /** The difference grid: cells of 4 × 4 samples each. */
-    private static final int CELLS_X = TideDecisions.CELLS_X, CELLS_Y = TideDecisions.CELLS_Y;
     /**
      * A cell changed when one of its samples moved by more than about 3 / 255 (the shader scales the largest difference by 8). A frame
      * repeats the previous picture when at most [MAX_CHANGED_CELLS] cells changed (re-encoding noise), or, right after a picture that
@@ -64,8 +62,6 @@ final class Tide implements AutoCloseable {
     private int steps, nextStep, refreshes;
     private final int[] query = new int[1];
     private volatile int multiplier;
-    // The latest difference test: changed cells and the summed mean difference
-    private int diffChanged, diffError;
     private int lastPictureCells;
     // How far the last two pairs moved (summed difference) and the share of a step this pair extrapolates: a pair that moved
     // less than the one before (a camera slowing to a stop) is extrapolated less, so the stop does not overshoot and snap back
@@ -80,15 +76,9 @@ final class Tide implements AutoCloseable {
     private final int[] recentChanged = new int[12];
     private int recentCount;
     private final int[] intervalRefreshes = new int[7];
-    private int framebuffer, diffProgram, diffTexture;
-    private final ByteBuffer diffPixels = ByteBuffer.allocateDirect(CELLS_X * CELLS_Y * 4).order(ByteOrder.nativeOrder());
-    private final TideDecisions.Difference difference = new TideDecisions.Difference();
-    // The repeat test ([classify]): the difference grid's samples of a decoded frame, each at its texel centre in a
-    // CELLS_X·4 × CELLS_Y·4 picture (what [DIFF] reads of a full picture), and which of the two holds the newest kept frame's
-    private static final String SAMPLES = "#version 310 es\nprecision highp float; uniform sampler2D src; out vec4 color;\n" +
-            "void main(){ color=vec4(texture(src,gl_FragCoord.xy/vec2(" + CELLS_X * 4 + ".0," + CELLS_Y * 4 + ".0)).rgb,1.0); }";
-    private final int[] samples = new int[2];
-    private int keptSamples = -1, sampleProgram;
+    private int framebuffer;
+    // The repeat test ([classify]) and the orientation check: the decoded frames' grids of samples and the comparisons
+    private final PictureChange change = new PictureChange();
     // The warp: a luma copy per ring slot, the motion between the pair, and the vectors' orientation (found on a moving pair)
     private final int[] luma = new int[2];
     private int lumaWidth, lumaHeight, motion, lumaProgram, warpProgram;
@@ -111,7 +101,7 @@ final class Tide implements AutoCloseable {
     // blocks that kept the plain estimate, and the second estimation's time
     private int shiftTexture, lumaShifted, motionShifted, motionChosen, shiftProgram, lumaShiftProgram, chooseProgram, blockX, blockY;
     private boolean shiftChecked, preShiftOff, shiftActive;
-    private long fieldPicture = -1, shiftedPairs, estimatedPairs, shiftMeasured, keptBlocks, chosenBlocks, secondNs, secondCount;
+    private long fieldPicture = -1, pearlPicture = -1, shiftedPairs, estimatedPairs, shiftMeasured, keptBlocks, chosenBlocks, secondNs, secondCount;
     private float shiftLengthSum;
     // Stage 1c's still mask of the current pair at the luma size (raw and softened); off where its shaders cannot run
     private int stillRaw, still, stillProgram, stillSoftProgram;
@@ -239,22 +229,11 @@ final class Tide implements AutoCloseable {
      * are held for the test, so it costs two small passes and one short read, wherever it runs.
      */
     int classify(int source) {
-        if (samples[0] == 0) {
-            sampleProgram = DelosOutput.program(FULLSCREEN, SAMPLES);
-            samples[0] = texture(GLES30.GL_RGBA16F, CELLS_X * 4, CELLS_Y * 4);
-            samples[1] = texture(GLES30.GL_RGBA16F, CELLS_X * 4, CELLS_Y * 4);
-        }
-        final int current = keptSamples == 0 ? 1 : 0;
-        bindTarget(samples[current], CELLS_X * 4, CELLS_Y * 4);
-        GLES31.glUseProgram(sampleProgram);
-        sampler(sampleProgram, 0, "src", source);
-        GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
-        final int previous = keptSamples;
-        keptSamples = current;
-        if (frames > 0 && previous >= 0) {
+        final boolean comparable = change.sample(source);
+        if (frames > 0 && comparable) {
             // DIFF reads each cell's samples at the texel centres of these grids: the values the frames have there
-            diff(samples[current], samples[previous]);
-            final int changed = diffChanged, holdError = diffError;
+            change.compareNewest();
+            final int changed = change.difference.changed, holdError = change.difference.error;
             recentChanged[recentCount++ % recentChanged.length] = changed;
             // A refinement directly follows its picture: after a repeat the next frame is the game's next picture, however little
             // it moved (a slowing camera, a small object on a still scene)
@@ -262,10 +241,9 @@ final class Tide implements AutoCloseable {
             if (TideDecisions.repeated(changed, refinement)) {
                 repeats++;
                 lastWasRepeat = true;
-                if (changed == 0) {
-                    keptSamples = previous;
-                    return REPEAT;
-                }
+                // An identical repeat keeps the reference it repeats
+                if (changed == 0) return REPEAT;
+                change.keepNewest();
                 if (refinement) refinements++;
                 return UPDATE;
             }
@@ -277,8 +255,9 @@ final class Tide implements AutoCloseable {
             if (damping < 1f) dampedPairs++;
             // A cut or a sudden start (three times the difference of the pair before): the camera's motion so far says nothing
             // about the next pair, which is estimated without a pre-shift
-            if (previousPairError > 0 && pairError > previousPairError * 3L) fieldPicture = -1;
+            if (previousPairError > 0 && pairError > previousPairError * 3L) fieldPicture = pearlPicture = -1;
         }
+        change.keepNewest();
         lastWasRepeat = false;
         return NEW_PICTURE;
     }
@@ -321,7 +300,7 @@ final class Tide implements AutoCloseable {
             // The first frame, or one after a gap: no pair to extrapolate from yet
             frames = 1;
             intervalNs = lastIntervalNs = 0;
-            fieldPicture = -1;
+            fieldPicture = pearlPicture = -1;
         }
         pictures++;
         return NEW_PICTURE;
@@ -492,7 +471,7 @@ final class Tide implements AutoCloseable {
         steps = refreshes = nextStep = 1;
         motionReady = anchorReady = false;
         if (camera != null) camera.forget();
-        fieldPicture = -1;
+        fieldPicture = pearlPicture = -1;
     }
 
     /**
@@ -550,6 +529,22 @@ final class Tide implements AutoCloseable {
         drawBest();
         drawFast();
         drawStill();
+        pearlPicture = pictures;
+    }
+
+    /**
+     * DELOS Pearl's detail carry (#116): the field the warp samples, as the motion from Pearl's last picture back to it for
+     * the picture Pearl draws next (Pearl runs before this pair takes that picture: the same motion again), into
+     * [frame] for a stream of [streamWidth] × [streamHeight]. False (nothing set) when the newest pair has no estimated
+     * field, a cut came since, or the vectors' orientation is not known yet.
+     */
+    boolean pearlMotion(Pearl.Frame frame, int streamWidth, int streamHeight) {
+        if (!motionReady || !oriented || pearlPicture != pictures || lumaWidth == 0) return false;
+        frame.motion = warpField();
+        // The warp shows a pixel moved by v x sign / luma size (uv) a step on: its content was at -v x sign before
+        frame.motionScaleX = -signX * streamWidth / lumaWidth;
+        frame.motionScaleY = -signY * streamHeight / lumaHeight;
+        return true;
     }
 
     /**
@@ -820,9 +815,9 @@ final class Tide implements AutoCloseable {
      * signs of x and y on a pair that moved; the smallest error wins.
      */
     private void orient() {
-        diff(ring[1 - newest], ring[newest]);
-        if (diffChanged < MOVING_PAIR_CELLS) return;
-        final int moved = diffError;
+        change.compare(ring[1 - newest], ring[newest]);
+        if (change.difference.changed < MOVING_PAIR_CELLS) return;
+        final int moved = change.difference.error;
         int best = Integer.MAX_VALUE;
         float bestX = 1f, bestY = 1f;
         for (float sx = -1f; sx <= 1f; sx += 2f) {
@@ -830,8 +825,8 @@ final class Tide implements AutoCloseable {
                 signX = sx;
                 signY = sy;
                 drawWarp(ring[1 - newest], 1f, false);
-                diff(output, ring[newest]);
-                if (diffError < best) { best = diffError; bestX = sx; bestY = sy; }
+                change.compare(output, ring[newest]);
+                if (change.difference.error < best) { best = change.difference.error; bestX = sx; bestY = sy; }
             }
         }
         signX = bestX;
@@ -907,32 +902,6 @@ final class Tide implements AutoCloseable {
             LimeLog.warning("Frame generation: dense field off: " + e.getMessage());
             return false;
         }
-    }
-
-    /**
-     * Compares [a] and [b] on a 64 × 36 grid drawn on the GPU and read back (about 9 KB, one short wait for this pass): [diffChanged]
-     * the cells that changed, [diffError] the summed mean difference.
-     */
-    private void diff(int a, int b) {
-        if (diffProgram == 0) {
-            diffProgram = DelosOutput.program(FULLSCREEN, DIFF);
-            diffTexture = texture(GLES31.GL_RGBA8, CELLS_X, CELLS_Y);
-        }
-        bindTarget(diffTexture, CELLS_X, CELLS_Y);
-        GLES31.glUseProgram(diffProgram);
-        GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
-        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, a);
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(diffProgram, "a"), 0);
-        GLES31.glActiveTexture(GLES31.GL_TEXTURE1);
-        GLES31.glBindTexture(GLES31.GL_TEXTURE_2D, b);
-        GLES31.glUniform1i(GLES31.glGetUniformLocation(diffProgram, "b"), 1);
-        GLES31.glDrawArrays(GLES31.GL_TRIANGLE_STRIP, 0, 4);
-        GLES31.glActiveTexture(GLES31.GL_TEXTURE0);
-        diffPixels.clear();
-        GLES31.glReadPixels(0, 0, CELLS_X, CELLS_Y, GLES31.GL_RGBA, GLES31.GL_UNSIGNED_BYTE, diffPixels);
-        difference.read(diffPixels);
-        diffChanged = difference.changed;
-        diffError = difference.error;
     }
 
     /** [source] into [target] ([w] × [h], the same format): a direct copy, or a framebuffer blit where the context has none. */
@@ -1040,7 +1009,7 @@ final class Tide implements AutoCloseable {
         ownMotion = null;
         pyramids = null;
         shiftedPyramid = null;
-        fieldPicture = -1;
+        fieldPicture = pearlPicture = -1;
         // The statistics picture has the motion field's size
         if (statsTexture != 0) GLES31.glDeleteTextures(1, new int[]{statsTexture}, 0);
         statsTexture = 0;
@@ -1050,14 +1019,11 @@ final class Tide implements AutoCloseable {
     @Override
     public void close() {
         deleteFrames();
-        for (int program : new int[]{diffProgram, sampleProgram, lumaProgram, warpProgram, medianProgram, statsProgram, shiftProgram, lumaShiftProgram, chooseProgram, stillProgram, stillSoftProgram, bestProgram, interpProgram, denseProgram}) if (program != 0) GLES31.glDeleteProgram(program);
-        if (diffTexture != 0) GLES31.glDeleteTextures(1, new int[]{diffTexture}, 0);
-        if (samples[0] != 0) GLES31.glDeleteTextures(2, samples, 0);
+        change.close();
+        for (int program : new int[]{lumaProgram, warpProgram, medianProgram, statsProgram, shiftProgram, lumaShiftProgram, chooseProgram, stillProgram, stillSoftProgram, bestProgram, interpProgram, denseProgram}) if (program != 0) GLES31.glDeleteProgram(program);
         if (framebuffer != 0) GLES31.glDeleteFramebuffers(1, new int[]{framebuffer}, 0);
         if (readFramebuffer != 0) GLES31.glDeleteFramebuffers(1, new int[]{readFramebuffer}, 0);
-        diffProgram = sampleProgram = lumaProgram = warpProgram = medianProgram = statsProgram = shiftProgram = lumaShiftProgram = chooseProgram = diffTexture = framebuffer = readFramebuffer = 0;
-        samples[0] = samples[1] = 0;
-        keptSamples = -1;
+        lumaProgram = warpProgram = medianProgram = statsProgram = shiftProgram = lumaShiftProgram = chooseProgram = framebuffer = readFramebuffer = 0;
     }
 
     private static native int nativeInit();
