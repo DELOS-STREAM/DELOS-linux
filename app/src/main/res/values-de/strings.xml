@@ -246,9 +246,9 @@
     <string name="summary_async_decode">MediaCodec liefert fertige Puffer per Callback statt per Polling. Für H.264, HEVC und AV1; gilt für den nächsten Stream. Schalte es aus, wenn dein Decoder weniger stabil läuft.</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Skaliert Video mit niedrigerer Auflösung mit DELOS Pearl hoch. Benötigt OpenGL ES 3.1; HDR nutzt, wo unterstützt, die 10-Bit-Ausgabe P010. Im Stream-Menü live umschaltbar. Wähle eine Stream-Auflösung unter der Display-Auflösung.</string>
+    <string name="summary_sgsr">DELOS Pearl ist der eigene Upscaler des DELOS-Teams. Ein kleines neuronales Netz, das das Team trainiert hat, passt ihn an jeden Bildbereich und an die Bitrate des Streams an: Er bereinigt Kompressionsspuren und hält Texturen scharf. Er läuft auf der GPU und benötigt OpenGL ES 3.1; HDR nutzt, wo unterstützt, die 10-Bit-Ausgabe P010. Im Stream-Menü live umschaltbar. Wähle eine Stream-Auflösung unter der Display-Auflösung.</string>
     <string name="title_sgsr_quality">Modus</string>
-    <string name="summary_sgsr_quality">DELOS Pearl vergrößert jedes Bild mit scharfen Kanten und glättet Kompressionsblöcke, statt sie nachzuschärfen. „Nur schärfen“ schärft nur in Stream-Größe. HDR und Live-Umschalten funktionieren in beiden Modi.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl, der eigene Upscaler des DELOS-Teams, vergrößert jedes Bild; sein kleines trainiertes Netz passt sich an jeden Bildbereich und an die Bitrate an, bereinigt Kompressionsspuren und hält Texturen scharf. „Nur schärfen“ schärft nur in Stream-Größe. HDR und Live-Umschalten funktionieren in beiden Modi.</string>
     <string name="title_sgsr_sharpness">Schärfe</string>
     <string name="summary_sgsr_sharpness">Zusätzliche Schärfe zu der, die DELOS Pearl schon anwendet, von 0 bis 100; 0 fügt nichts hinzu. Bei „Nur schärfen“ kommt sie zu den 50 % des Modus hinzu. Live einstellbar.</string>
     <string name="title_sgsr_supersampling_level">Supersampling-Qualität</string>

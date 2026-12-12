@@ -12,12 +12,14 @@ import com.limelight.binding.video.LatencyStages
 import com.limelight.binding.video.LinuxPresentTimes
 import com.limelight.binding.video.PyroWaveFormats
 import com.limelight.desktop.input.SdlController
+import com.limelight.desktop.X11Opacity
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
 import com.limelight.desktop.nativeapi.HdrSupport
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightConnection
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
+import com.limelight.desktop.nativeapi.WindowFrames
 import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxStreamRequest
@@ -79,6 +81,8 @@ internal class NativeStream(
     private val noFrameMs: Long = NO_FRAME_MS,
     /** The DELOS window (its display, the HDR stream window's keys: LinuxStreams); null in tests. */
     private val host: StreamWindowHost? = null,
+    /** Whether the network is metered ([LinuxMeteredNetwork.read]); tests give their own. Stream thread. */
+    private val meteredNetwork: () -> LinuxMeteredNetwork.State = LinuxMeteredNetwork::read,
     private val onEnded: (NativeStream) -> Unit,
 ) : StreamSession(app, intent), NativeConnectionListener {
     /** The console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream (DelosStreamActivity.psConsoleId). */
@@ -188,7 +192,11 @@ internal class NativeStream(
     /** The DELOS window's display width in AWT units (the HDR interface's layout width); 0 when unknown. */
     fun displayWidth(): Int = host?.window?.graphicsConfiguration?.bounds?.width ?: 0
 
-    /** Prepares the session over pinned HTTPS and runs the native connection's handshake. Stream thread. */
+    /**
+     * Prepares the session over pinned HTTPS and runs the native connection's handshake. Stream thread. A stream that is left while it
+     * starts (the player's Cancel, DELOS closing) goes no further than the step it is in ([goOn]): no HDR window, frame pacing, toast,
+     * request to the PC, game launch or connection follows the cancel, and a request the closed transport broke ends quietly.
+     */
     private fun connect() {
         // An earlier stream's stop and Quit game retries must be over first: a late quit of that stream would quit the game
         // launched now, and its connection still holds the native core (StreamStops). Cancelling the loader ends the wait.
@@ -205,19 +213,23 @@ internal class NativeStream(
         psConsoleId?.let { connectPlayStation(it); return }
         try {
             val target = StreamTarget.from(intent)
+            goOn("the HDR check")
             // HDR as DelosStreamActivity decides it: the display (here the presenter's window surface) shows HDR10 and the decoder
             // has a Main10 profile; the stream window then opens, and takes over the launch, before the launch asks the PC for HDR. A
             // window that does not open counts as a display without HDR10.
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
+            goOn("the HDR stream window")
             // PyroWave when chosen and this computer decodes it (Vulkan); the PC falls back to the usual codecs without it. SDR only
             // here, so a PyroWave stream opens no HDR stream window
             val pyroWave = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.PYROWAVE &&
                 NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE)
             val hdr = if (!pyroWave && probed.streamable && hdrCodecOffered(prefConfig, probed)) openHdrWindow(probed) else probed
+            goOn("the frame pacing")
             val hdrStream = hdrWindow != null
             hdrWindow.let { window -> runOnUiThread { hdrStreamWindow = window; entrance.decided(window != null) } }
             configureWindowPacing(hdrStream, pyroWave)
-            val metered = LinuxMeteredNetwork.read()
+            val metered = meteredNetwork()
+            goOn("the PC's pairing check")
             val request = streamRequest(prefConfig, hdr = hdrStream, metered = metered.metered)
             requestedBitrateKbps = request.bitrateKbps
             DiagLog.i("Stream", "Network meteredState=$metered launchBitrateKbps=${request.bitrateKbps}")
@@ -229,7 +241,10 @@ internal class NativeStream(
                 pinnedServerCertificate = target.certificate, initialHttpsPort = host.httpsPort,
             )
             synchronized(lock) {
-                if (finishing) { transport.close(); return }
+                if (finishing) {
+                    transport.close()
+                    throw StartLeft("the PC's pairing check")
+                }
                 this.transport = transport
             }
             val serverInfo = transport.serverInfo()
@@ -237,12 +252,16 @@ internal class NativeStream(
                 "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
             }
             serverCommands = transport.serverCommands(serverInfo)
+            goOn("the app list")
             val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
             val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
+            // The game is launched (and a running one quit, below) only for a stream the player still wants
+            goOn("the game's launch")
             // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
             val session = transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
                 LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             serverAppVersion = session.serverAppVersion
+            goOn("the connection")
             DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
             val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
@@ -255,16 +274,40 @@ internal class NativeStream(
                 selectedPresentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION, listener = this, renderer = renderer,
             )
             synchronized(lock) {
-                if (finishing) { started.close("the stream ended before it connected"); return }
+                if (finishing) {
+                    started.close("the stream ended before it connected")
+                    throw StartLeft("the connection")
+                }
                 connection = started
                 connecting = true
             }
             val result = try { started.startBlocking(host.addresses.first()) } finally { connecting = false }
             if (result != 0) runOnUiThread { failToStart(null, result, null) }
         } catch (failure: Exception) {
-            DiagLog.e("Stream", "The stream did not start", failure) // l10n-ignore
-            runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
+            startEnded(failure, "The stream did not start") // l10n-ignore
         }
+    }
+
+    /** The stream was left (the player's Cancel, DELOS closing) while it started: its start stops before [step]. */
+    private class StartLeft(val step: String) : Exception(step)
+
+    /** Stream thread: the start goes on to [step] only while the stream is wanted. */
+    private fun goOn(step: String) {
+        if (finishing) throw StartLeft(step)
+    }
+
+    /**
+     * The start ended with [failure] (stream thread): a stream that was left stops quietly, the start's step or the request its
+     * closed transport broke in the log; any other failure is logged as [what] and shows the result overlay.
+     */
+    private fun startEnded(failure: Exception, what: String) {
+        if (failure is StartLeft || finishing) {
+            val where = if (failure is StartLeft) "before ${failure.step}" else "in ${failure.message ?: failure.javaClass.simpleName}"
+            DiagLog.i("Stream", "The stream start stopped $where: the stream was left") // l10n-ignore
+            return
+        }
+        DiagLog.e("Stream", what, failure)
+        runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
     }
 
     /**
@@ -292,13 +335,16 @@ internal class NativeStream(
      * rest is the same. HDR only when this display and decoder can show it (the HDR stream window opens and takes over the launch,
      * as for a PC); otherwise the console sends SDR HEVC, or H.264 where HEVC cannot be decoded. The shared
      * PsConnection wakes the console, opens the session and hands its frames, sound and feedback to the engine ([PsVideoDecoder],
-     * [PsAudioOutput]) and to [psListener]. Stream thread.
+     * [PsAudioOutput]) and to [psListener]. Stream thread; a stream left meanwhile goes no further, as [connect]'s.
      */
     private fun connectPlayStation(consoleId: String) {
         try {
+            goOn("the HDR check")
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
+            goOn("the HDR stream window")
             val offered = prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && probed.main10Hevc
             val hdr = if (probed.streamable && offered) openHdrWindow(probed) else probed
+            goOn("the frame pacing")
             val hdrStream = hdrWindow != null
             hdrWindow.let { window -> runOnUiThread { hdrStreamWindow = window; entrance.decided(window != null) } }
             configureWindowPacing(hdrStream)
@@ -306,12 +352,13 @@ internal class NativeStream(
             if (prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 && !NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_H265)) {
                 prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264
             }
+            goOn("the console's session")
             startWarnings(prefConfig, av1Decodable = false, hdr = hdr).forEach { warning ->
                 runOnUiThread { DelosToast.show(this, getString(warning), DelosToast.LONG, ToastKind.WARNING) }
             }
             val started = PsConnection(applicationContext, consoleId, prefConfig)
             synchronized(lock) {
-                if (finishing) return
+                if (finishing) throw StartLeft("the console's session")
                 console = started
             }
             DiagLog.i("Stream", "Starting a PlayStation stream, engine: native (DELOS window)" + if (hdrStream) ", HDR" else "") // l10n-ignore
@@ -319,8 +366,7 @@ internal class NativeStream(
             val audio = PsAudioOutput().also { psAudio = it }
             started.start(audio, PsVideoDecoder(this, renderer) { presentation }, psListener)
         } catch (failure: Exception) {
-            DiagLog.e("Stream", "The PlayStation stream did not start", failure) // l10n-ignore
-            runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
+            startEnded(failure, "The PlayStation stream did not start") // l10n-ignore
         }
     }
 
@@ -650,13 +696,13 @@ internal class NativeStream(
             VolumeHud.detach(session)
             onEnded(session)
             if (closingHdrWindow != null) {
-                showDelosWindow()
-                javax.swing.Timer(HDR_EXIT_HANDOVER_MS) {
+                val handOver: () -> Unit = {
                     closingHdrWindow.hide()
                     keepAboveForHdr(false)
                     // The HDR window had the focus: the DELOS window takes it back, or its keys, pads and volume dial stay dead
                     host?.window?.let { it.toFront(); it.requestFocus() }
-                }.apply { isRepeats = false }.start()
+                }
+                if (!showDelosWindow(handOver)) javax.swing.Timer(HDR_EXIT_HANDOVER_MS) { handOver() }.apply { isRepeats = false }.start()
             }
         }
     }
@@ -835,10 +881,24 @@ internal class NativeStream(
         DiagLog.i("Window", "HDR stream: the DELOS window is hidden while the HDR stream window shows (gamescope)") // l10n-ignore
     }
 
-    private fun showDelosWindow() {
-        if (!delosWindowHidden) return
+    /**
+     * Brings the hidden DELOS window back at the stream's end and runs [then] (the HDR window leaves) once it has drawn: shown again,
+     * it still has the picture of the moment it was hidden (the launch tunnel), and gamescope shows the newest mapped window of the
+     * app at once. Fully transparent, it is no window gamescope shows or focuses ([X11Opacity]), so the HDR window's last picture
+     * stays until the DELOS window has drawn [EXIT_FRESH_FRAMES] pictures; then it turns opaque. False when the window was not
+     * hidden (a desktop). UI thread.
+     */
+    private fun showDelosWindow(then: () -> Unit): Boolean {
+        if (!delosWindowHidden) return false
         delosWindowHidden = false
-        host?.window?.isVisible = true
+        val window = host?.window ?: return false
+        val veiled = X11Opacity.set(window, transparent = true)
+        window.isVisible = true
+        WindowFrames.after(window, EXIT_FRESH_FRAMES, EXIT_DRAW_WAIT_MS) {
+            if (veiled) X11Opacity.set(window, transparent = false)
+            then()
+        }
+        return true
     }
 
     /** The DELOS window above the desktop's panels while an HDR stream window is open (a desktop only; gamescope hides it). UI thread. */
@@ -1118,10 +1178,20 @@ internal class NativeStream(
         private const val FOCUS_SETTLE_MS = 150
 
         /**
-         * How long the HDR stream window keeps its last picture after the stream ended, so the DELOS window under it has drawn what
-         * follows before the HDR window goes.
+         * On a desktop, how long the HDR stream window keeps its last picture after the stream ended, so the DELOS window under it has
+         * drawn what follows before the HDR window goes.
          */
         private const val HDR_EXIT_HANDOVER_MS = 100
+
+        /**
+         * In gamescope, the DELOS window's pictures drawn after it came back before it turns opaque ([showDelosWindow]). The first
+         * one still composes the dashboard (the shell resumes as it is composed), the next ones the exit's cover and portal
+         * (Shell's resume), so it turns opaque as the fourth starts, the third already on the window.
+         */
+        private const val EXIT_FRESH_FRAMES = 4
+
+        /** The longest the HDR window's last picture waits for them (about 150 ms on the Steam Deck). */
+        private const val EXIT_DRAW_WAIT_MS = 500
 
         /** The UI thread's stack frames the HDR watchdog logs when the UI thread stops turning. */
         private const val UI_STACK_FRAMES = 12

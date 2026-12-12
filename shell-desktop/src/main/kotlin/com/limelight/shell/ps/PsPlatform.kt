@@ -36,10 +36,11 @@ internal val psSignInNote get() = R.string.ps_sign_in_note_desktop
  * (PsOAuth.REDIRECT with the code) is taken from the clipboard once the player copied it there. Sony's client accepts only that
  * redirect, so no local listener can receive it. While the step waits, the clipboard is read every [CLIPBOARD_POLL_MS]; text that
  * was there when the sign-in began, or is not the redirect, is ignored ([PsRedirectWatch]). The code becomes the account id as on
- * Android (PsSignInActivity); nothing of it is stored but the account id.
+ * Android (PsSignInActivity); nothing of it is stored but the account id. DELOS for Linux has no internet play ([internet] is never
+ * true there).
  */
 @Composable
-internal fun rememberPsSignIn(result: (PsSignInOutcome?) -> Unit): () -> Unit {
+internal fun rememberPsSignIn(@Suppress("UNUSED_PARAMETER") internet: Boolean = false, result: (PsSignInOutcome?) -> Unit): () -> Unit {
     val context = LocalContext.current
     val deliver by rememberUpdatedState(result)
     var watch by remember { mutableStateOf<PsRedirectWatch?>(null) }

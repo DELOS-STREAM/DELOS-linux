@@ -126,6 +126,33 @@ object PsPrefs {
         else -> 30_000
     }
 
+    /**
+     * Int kbit/s, [MIN_BITRATE_KBPS]..[MAX_BITRATE_KBPS] in steps of [METERED_BITRATE_STEP_KBPS], default [METERED_BITRATE_DEFAULT_KBPS]:
+     * the most a stream asks for on a network Android calls metered (mobile data, some hotspots), on the LAN or over the internet,
+     * as the PC streams' bitrate on metered networks. 5 Mbit/s is about 2.3 GB per hour.
+     */
+    const val METERED_BITRATE = "ps_metered_bitrate"
+    const val METERED_BITRATE_DEFAULT_KBPS = 5_000
+    const val METERED_BITRATE_STEP_KBPS = 1_000
+
+    fun meteredBitrateKbps(prefs: SharedPreferences): Int =
+        prefs.getInt(METERED_BITRATE, METERED_BITRATE_DEFAULT_KBPS).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS)
+
+    /**
+     * The bitrate a session asks for: the [chosen] one (fixed, or the automatic ceiling), at most [meteredKbps] on a [metered]
+     * network. The console takes it as a ceiling, so automatic bitrate still moves below it.
+     */
+    fun sessionBitrateKbps(chosen: Int, metered: Boolean, meteredKbps: Int): Int = if (metered) minOf(chosen, meteredKbps) else chosen
+
+    /** The data an hour of a stream at [kbps] uses at most, in gigabytes (10^9 bytes). */
+    fun gigabytesPerHour(kbps: Int): Double = kbps * 3600.0 / 8 / 1_000_000
+
+    /**
+     * Boolean, default false: a PS5 stream that started at home goes on over the internet through PSN when this device leaves the
+     * console's network (Wi-Fi to mobile data), instead of ending. Needs internet play on (a PSN sign-in kept on this device).
+     */
+    const val INTERNET_HANDOVER = "ps_internet_handover"
+
     private const val RESOLUTION = "list_resolution"
     private const val FPS = "list_fps"
     private const val FORMAT = "video_format"

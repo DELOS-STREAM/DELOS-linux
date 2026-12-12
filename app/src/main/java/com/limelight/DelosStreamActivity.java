@@ -540,10 +540,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             });
         }
 
-        // Warn the user if they're on a metered connection
+        // Warn the user if they're on a metered connection (a console stream says it itself, with its metered bitrate: PsConnection)
         ConnectivityManager connMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         boolean isMetered = connMgr.isActiveNetworkMetered();
-        if (isMetered) {
+        if (isMetered && psConsoleId == null) {
             displayTransientMessage(getResources().getString(R.string.conn_metered));
         }
 
@@ -1791,6 +1791,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                         final String quitName = AppLaunchTitle.known(launch.appName);
                         String failure = null;
                         boolean quit = false;
+                        DiagLog.i(com.limelight.diag.QuitLog.TAG, "Quit from the stream menu");
                         for (int attempt = 0; attempt < 12 && !quit; attempt++) {
                             try {
                                 sleep(attempt == 0 ? 1000 : 1500);

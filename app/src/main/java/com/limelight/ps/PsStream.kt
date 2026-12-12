@@ -73,9 +73,12 @@ class PsStream(
     private val keyframeOnLoss: Boolean = false,
     /** What the congestion reports tell the console about loss (PsPrefs.lossReport). */
     private val lossReport: PsLossReport = PsLossReport.HELD,
+    /** Internet play (ps/remote): the punched data socket, already connected to the console, instead of a new one to UDP 9296. */
+    connected: DatagramSocket? = null,
 ) : AutoCloseable {
     private val v12 = target.takionVersion >= 12
-    private val socket = DatagramSocket()
+    private val external = connected != null
+    private val socket = connected ?: DatagramSocket()
     private val rng = SecureRandom()
     private val ownTag = rng.nextInt().let { if (it == 0) 1 else it }
     private var consoleTag = 0
@@ -127,7 +130,7 @@ class PsStream(
     val lostTotal = java.util.concurrent.atomic.AtomicLong()
 
     fun start() {
-        socket.connect(InetSocketAddress(host, 9296))
+        if (!external) socket.connect(InetSocketAddress(host, 9296))
         socket.receiveBufferSize = 0x19000 * 4
         if (request.dontFragment) PsSenkusha.dontFragment(socket)
         handshake()

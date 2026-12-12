@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">гра через інтернет: вхід у PSN</string>
+    <string name="ps_remote_step_find">гра через інтернет: пошук консолі в PSN</string>
+    <string name="ps_remote_step_session">гра через інтернет: сеанс PSN</string>
+    <string name="ps_remote_step_wake">гра через інтернет: пробудження консолі через PSN</string>
+    <string name="ps_remote_step_ctrl_hole">гра через інтернет: підключення до консолі (керування)</string>
+    <string name="ps_remote_step_register">гра через інтернет: реєстрація на консолі</string>
+    <string name="ps_remote_step_ctrl">гра через інтернет: відкриття сеансу</string>
+    <string name="ps_remote_step_data_hole">гра через інтернет: підключення до консолі (стрим)</string>
+    <string name="ps_remote_step_switch">гра через інтернет: запуск стриму</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">%1$s не знайдено в цій мережі. Щоб грати поза домом, увімкни Грати через інтернет у налаштуваннях PlayStation (Мережа).</string>
+    <string name="ps_remote_handover">Wi-Fi зник: перемикаю на гру через інтернет</string>
+    <string name="ps_remote_handover_metered">Wi-Fi зник: перемикаю на гру через інтернет через мобільні дані</string>
+    <string name="ps_metered_notice">Мережа з обмеженим трафіком: стрим використовує щонайбільше %1$d Mbps, близько %2$s ГБ на годину.</string>
+    <string name="ps_remote_reason_sign_in">PSN більше не приймає вхід. Знову увімкни Грати через інтернет у налаштуваннях PlayStation.</string>
+    <string name="ps_remote_reason_psn">PSN не відповіла вчасно. Перевір з\'єднання і спробуй ще раз.</string>
+    <string name="ps_remote_reason_no_console">У твоєму обліковому записі PSN не знайдено консолі з увімкненим Remote Play.</string>
+    <string name="ps_remote_reason_console">Консоль не відповіла. Вона має бути увімкнена або в режимі спокою, підключена до інтернету, з увімкненим Remote Play.</string>
+    <string name="ps_remote_reason_nat">Ця мережа і мережа консолі не можуть з\'єднатися напряму. Спробуй іншу мережу, наприклад мобільні дані.</string>
+    <string name="ps_remote_reason_udp">Ця мережа блокує з\'єднання, потрібне для гри через інтернет. Спробуй іншу мережу, наприклад мобільні дані.</string>
+    <string name="ps_remote_reason_ipv4">Ця мережа не має з\'єднання IPv4, потрібного для гри через інтернет. Спробуй іншу мережу.</string>
+    <string name="ps_remote_reason_registration">Консоль відхилила з\'єднання. Сполучи її знову вдома.</string>
+    <string name="ps_remote_reason_other">З\'єднання обірвалося. Подробиці є в журналі діагностики.</string>
+    <string name="ps_internet_play_on">Гру через інтернет увімкнено</string>
+    <string name="ps_internet_play_off">Гру через інтернет вимкнено: цей пристрій вийшов з PSN</string>
+    <string name="ps_internet_play_not_kept">PSN не дала входу, який можна зберегти. Гра через інтернет залишається вимкненою.</string>
+    <string name="ps_settings_section_internet">Гра через інтернет</string>
+    <string name="ps_settings_internet_play_title">Грати через інтернет</string>
+    <string name="ps_settings_internet_play_description">Грай на PS5 поза домом через PSN. Увімкнення відкриває вхід Sony, і вхід зберігається на цьому пристрої в зашифрованому вигляді. Вимкнення виводить цей пристрій з PSN; у налаштуваннях облікового запису PSN можна вийти на всіх пристроях. Обидві мережі мають дозволяти пряме з\'єднання. Це не офіційна функція Sony.</string>
+    <string name="ps_settings_internet_handover_title">Грати далі, коли зникає Wi-Fi</string>
+    <string name="ps_settings_internet_handover_description">Коли стрим, запущений удома, втрачає Wi-Fi, він продовжується через інтернет і PSN, наприклад на мобільних даних. Вимкнено: стрим чекає на домашню мережу. Потрібно Грати через інтернет.</string>
+    <string name="ps_settings_metered_bitrate_description">Найбільший бітрейт стриму PlayStation у мережі, яку Android позначає як мережу з обмеженим трафіком, наприклад мобільні дані чи деякі точки доступу, удома або через інтернет. Нижчі значення витрачають менше даних. 5 Mbps — це близько 2,3 ГБ на годину.</string>
+</resources>

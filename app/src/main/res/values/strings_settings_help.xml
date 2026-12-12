@@ -37,9 +37,9 @@
     <string name="help_checkbox_enforce_display_mode">Asks Android more forcefully to use the selected display mode. Try it when the screen does not switch refresh rate as expected. Some device firmware handles this poorly; turn it off if display behavior becomes unstable.</string>
     <string name="help_checkbox_enable_hdr">Requests HDR video for brighter highlights and a wider range of colors. The running app, host GPU, decoder and screen must all support HDR. Requires a supported 10-bit HEVC, AV1 or PyroWave path; enabling it cannot turn SDR content into HDR.</string>
     <string name="help_checkbox_enable_fullexdisplay">Sends the stream to a connected monitor or TV using that display\'s resolution and refresh rate. This device remains the control screen for the menu. Use it when playing on an external display rather than the built-in screen.</string>
-    <string name="help_checkbox_sgsr">Uses DELOS Pearl to enlarge a lower-resolution stream on this device. This can improve the enlarged picture but costs GPU time. Changes made in the stream menu are saved for that app.</string>
+    <string name="help_checkbox_sgsr">Uses DELOS Pearl, the DELOS team\'s own upscaler, to enlarge a lower-resolution stream on this device. A small neural network the team trained adapts it to each part of the picture and to the stream\'s bitrate: it cleans up compression and keeps texture sharp. It costs GPU time. Changes made in the stream menu are saved for that app.</string>
     <string name="help_list_pyrowave_chroma">Chooses how much color detail PyroWave sends. Full-resolution 4:4:4 can make colored text clearer; 4:2:0 needs less bandwidth and GPU work. HDR uses 4:2:0.</string>
-    <string name="help_list_sgsr_quality">Pearl upscales with crisp edges and hides compression blocks; Sharpen only keeps the stream\'s size and only sharpens, for less GPU time.</string>
+    <string name="help_list_sgsr_quality">Pearl is the DELOS team\'s own upscaler: a small trained network adapts it to each part of the picture and to the bitrate, so it cleans up compression and keeps texture sharp. Sharpen only keeps the stream\'s size and only sharpens, for less GPU time.</string>
     <string name="help_seekbar_sgsr_sharpness">Adds extra sharpening on top of DELOS Pearl\'s own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode\'s own 50%%.</string>
     <string name="help_list_sgsr_supersampling_level">For a stream that already fits the screen, renders it at a larger internal size on this device and then reduces it. This can refine edges but uses more GPU time and memory; it does not ask the PC for a higher-resolution stream. Stream-menu changes are saved per app.</string>
     <string name="help_list_audio_config">Chooses the number of audio channels requested from the PC. Stereo suits most handhelds and headphones. Choose surround only when the complete playback path supports its channels, otherwise some sounds may be missing.</string>
@@ -146,7 +146,7 @@
     <string name="help_list_pyrowave_chroma_420">Sends PyroWave color at half resolution in each direction. Pick it to reduce bandwidth and GPU load compared with 4:4:4, or for HDR.</string>
     <string name="help_list_pyrowave_chroma_444">Sends PyroWave color at full resolution for clearer colored text and fine detail. Costs more bandwidth and GPU time. Falls back to 4:2:0 if the host cannot provide it or HDR is on.</string>
     <string name="help_list_sgsr_quality_sharpen">No scaling; sharpens at stream size. Costs little GPU.</string>
-    <string name="help_list_sgsr_quality_pearl">Sharp upscale that hides compression blocks; more GPU.</string>
+    <string name="help_list_sgsr_quality_pearl">The DELOS team\'s own upscaler: cleans up compression, keeps texture sharp; more GPU.</string>
     <string name="help_list_sgsr_supersampling_level_1">Renders a screen-sized stream at 1.33× its width and height, then shrinks it: 1080p becomes 2560 × 1440. Choose it for finer detail at a lower GPU cost than 2×. Stream menu changes are kept per app.</string>
     <string name="help_list_sgsr_supersampling_level_2">Renders a screen-sized stream at twice its width and height, then shrinks it: 1080p becomes 3840 × 2160. Choose it for finer detail with more GPU time and memory available. Stream menu changes are kept per app.</string>
     <string name="help_list_video_scale_mode_fit">Fits the whole stream on this screen without distortion. Choose it to keep every edge; differing aspect ratios leave black bars.</string>
@@ -209,7 +209,7 @@
     <string name="stream_help_screen_brightness">Changes this device\'s screen brightness now; the system setting returns afterwards. Not the PC or a monitor.</string>
     <string name="stream_help_bitrate">Requests a new video bitrate without reconnecting. Needs Vibepollo; the host may cap it. Lasts for this stream.</string>
     <string name="stream_help_apply_bitrate">Sends the requested bitrate to Vibepollo. The accepted value can be lower. Saved defaults are unchanged.</string>
-    <string name="stream_help_delos_pearl">Upscales a low-resolution stream, or supersamples a native one. Costs GPU time; applies live and is kept.</string>
+    <string name="stream_help_delos_pearl">The DELOS team\'s own upscaler: enlarges a low-resolution stream or supersamples a native one. Applies live and is kept.</string>
     <string name="stream_help_upscaling">Turns the upscaler, or Sharpen only, on or off; kept for later streams. May flicker.</string>
     <string name="stream_help_supersampling">Renders a native-resolution stream at a larger size, then reduces it. Costs GPU time; kept.</string>
     <string name="stream_help_supersampling_on">Renders at a larger internal size. Costs GPU time.</string>

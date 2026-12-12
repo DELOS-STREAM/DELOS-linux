@@ -7,6 +7,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -41,25 +42,75 @@ bool flipFaceButtons = false;
 bool batteryReport = true;
 // ControllerHandler.BATTERY_RECHECK_INTERVAL_MS: a pad's battery is read this often and sent when it changed
 constexpr int BATTERY_RECHECK_SECONDS = 120;
-// Touchpad as mouse: a full swipe across the touchpad moves the mouse this many pixels (half that up and down on a pad's one wide
-// touchpad, the same on the Steam Deck's square trackpads)
+// Touchpad as mouse: a full swipe across the touchpad at a middling speed moves the mouse this many pixels (half that up and down on a
+// pad's one wide touchpad, the same on the Steam Deck's square trackpads); TRACKPAD_*_GAIN scales it with the finger's speed
 constexpr float TOUCHPAD_MOUSE_PIXELS = 1200.0f;
+// A trackpad mouse that feels like Steam's own: the finger's position is smoothed over about this long and its speed over this long.
+// The Deck's trackpads report every 4 ms with a jitter of a few thousandths of the pad; followed raw, a resting or slightly shaking
+// finger wandered the mouse by hundreds of pixels a second
+constexpr float TRACKPAD_SMOOTHING_MS = 35.0f;
+constexpr float TRACKPAD_SPEED_MS = 60.0f;
+// A finger slower than this (pad widths a second) rests and moves nothing; up to twice this the movement fades in
+constexpr float TRACKPAD_REST_SPEED = 0.1f;
+// Acceleration: a slow finger moves the mouse or wheel this share of its units a stroke, a fast one this share, eased between these
+// speeds (pad widths a second), so small moves are precise and a flick crosses the screen or a long list. The wheel's curve is steeper
+// (the owner, 2026-12-12): a slow swipe across the pad scrolls about four notches, a fast one about forty, then spins on
+struct Acceleration {
+    float slowGain, fastGain;
+};
+constexpr Acceleration MOUSE_ACCELERATION{0.35f, 1.25f};
+constexpr Acceleration WHEEL_ACCELERATION{0.4f, 4.5f};
+constexpr float TRACKPAD_SLOW_SPEED = 0.15f;
+constexpr float TRACKPAD_FAST_SPEED = 2.5f;
 // The Steam Deck's left trackpad is the wheel, as in Steam's desktop layout: a full swipe across scrolls this many 120ths of a notch
-// (six notches, about 5 mm of the 32.5 mm pad each)
-constexpr float TRACKPAD_SCROLL_UNITS = 6 * 120.0f;
-// SDL 3's Valve pads with two trackpads (the Steam Deck, Valve's newer Steam Controller) report the right trackpad's click as joystick
-// button 16 (SDL_GAMEPAD_BUTTON_STEAM_DECK_RIGHT_TOUCHPAD, the mapping's misc2, which the SDL 2 API has no name for, so under
-// sdl2-compat it is only a joystick button) and the left one's as the touchpad button. SDL 2's own Deck driver has no trackpads.
+// (ten notches, about 3 mm of the 32.5 mm pad each) before WHEEL_ACCELERATION
+constexpr float TRACKPAD_SCROLL_UNITS = 10 * 120.0f;
+// The wheel is a flywheel the whole time: its speed eases towards the finger's (accelerated) speed over this long while a finger is
+// on it, so a finger at rest slows it smoothly and a new touch never stops it hard
+constexpr float WHEEL_FLYWHEEL_MS = 200.0f;
+// A flick glides on, as Steam's trackball mouse and its scroll wheel's spin do on the Deck: a finger lifted faster than [start] (pad
+// widths a second) keeps its speed, which fades over [fadeMs] (Steam's friction) until it is slower than [stop] (units a second). A
+// touch stops the trackball; the wheel's flywheel takes the finger again, and a flick hands it the finger's speed, so its spin
+// follows the release speed
+struct GlideFriction {
+    float start, fadeMs, stop;
+};
+constexpr GlideFriction WHEEL_GLIDE{0.5f, 500.0f, 50.0f};
+constexpr GlideFriction TRACKBALL_GLIDE{0.8f, 260.0f, 25.0f};
+// The Steam Deck's trackpads have no switch: as in Steam, a press is the finger's pressure (SDL's, 0..1) rising to
+// TRACKPAD_PRESS_PRESSURE, and it lets go below TRACKPAD_RELEASE_PRESSURE, with a haptic click each way. A touch never clicks.
+// Measured on a Deck OLED in Game Mode (2026-12-12, raw 0..32767): a resting finger reads 800 to 1600 and a firm press 4400 to 12800;
+// Steam's own click went down at about 2650 and up at about 1500. The firmware's click bit (SDL's trackpad buttons) needs about 9000,
+// which a firm press of the right trackpad did not reach.
+constexpr float TRACKPAD_PRESS_PRESSURE = 0.08f;
+constexpr float TRACKPAD_RELEASE_PRESSURE = 0.045f;
+// The trackpads' haptics, as Steam gives them: the Deck's own haptic command on that trackpad (Steam's tick and click; SDL's rumble
+// where it is refused) for each notch the wheel turns and each so many pixels the pointer moves, at most one in this many ms, and a
+// click when a trackpad's press goes down and when it comes up. The rumble fallback never plays over the PC's rumble.
+constexpr Uint8 HAPTIC_TICK = 1;
+constexpr Uint8 HAPTIC_CLICK = 2;
+constexpr Uint8 DECK_HAPTIC_COMMAND = 0xEA; // ID_TRIGGER_HAPTIC_CMD (SDL's steam/controller_constants.h)
+constexpr Uint32 TRACKPAD_TICK_GAP_MS = 25;
+constexpr float WHEEL_TICK_UNITS = 120.0f;
+constexpr float POINTER_TICK_PIXELS = 80.0f;
+constexpr Uint16 TRACKPAD_RUMBLE_STRENGTH = 0x5000;
+constexpr Uint32 TRACKPAD_RUMBLE_MS = 18;
+// SDL 3's Valve pads with two trackpads (the Steam Deck, Valve's newer Steam Controller) report the right trackpad's firmware click as
+// joystick button 16 (SDL_GAMEPAD_BUTTON_STEAM_DECK_RIGHT_TOUCHPAD, the mapping's misc2, which the SDL 2 API has no name for, so
+// under sdl2-compat it is only a joystick button) and the left one's as the touchpad button. SDL 2's own Deck driver has no trackpads.
 constexpr int VALVE_RIGHT_PAD_CLICK_BUTTON = 16;
 // After a finger leaves a trackpad that drives the PC's mouse or wheel, the window's own pointer motion or wheel stays Steam's copy
-// of it this long (see trackpadOwnerUntil)
-constexpr long long TRACKPAD_STEAM_COPY_MS = 100;
+// of it this long (see trackpadOwnerUntil): Steam's own trackball and wheel spin keep moving it for a moment
+constexpr long long TRACKPAD_STEAM_COPY_MS = 1000;
 constexpr jint EVENT_BUTTON = 1;   // button, 1 down / 0 up
 constexpr jint EVENT_STICK = 2;    // left stick x, y (SDL range, y down)
 constexpr jint EVENT_TRIGGERS = 3; // left, right trigger (0..32767)
 constexpr jint EVENT_ADDED = 4;    // USB vendor, product
 constexpr jint EVENT_REMOVED = 5;
 constexpr jint EVENT_JOYSTICK = 6; // a joystick's own button or hat changed: SDL event type, index << 16 | value (the first few, for the log)
+constexpr jint EVENT_POINTER = 7;      // the shell's pointer from a trackpad: pixels right, down
+constexpr jint EVENT_WHEEL = 8;        // the shell's wheel from a trackpad: 120ths of a notch up, right
+constexpr jint EVENT_MOUSE_BUTTON = 9; // the shell's mouse button from a trackpad: BUTTON_LEFT or BUTTON_RIGHT, 1 down / 0 up
 // SDL's joystick (0x600) and game controller (0x650) events share one page of event types, up to 0x6FF.
 constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
 constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
@@ -71,6 +122,11 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
+// The shell's pointer (SdlController.setShellPointer, gamescope's Game Mode): while no stream runs, the Steam Deck's trackpads move
+// DELOS's own pointer, scroll and click (EVENT_POINTER, EVENT_WHEEL, EVENT_MOUSE_BUTTON) as they drive the PC's mouse in a stream
+bool shellPointer = false;
+// Until when (SDL's ms) the PC's rumble runs (nativeRumble): the trackpads' haptic ticks wait for it
+Uint32 hostRumbleUntil = 0;
 // Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: PadMenuButtons on the Kotlin side), on the pad it came from.
 bool guideDown = false;
 SDL_JoystickID guideInstance = -1;
@@ -119,10 +175,23 @@ struct ControllerState {
     bool operator!=(const ControllerState& other) const { return !(*this == other); }
 };
 
-// The finger a trackpad follows as the PC's mouse or wheel (-1: none), where it was and the movement not yet sent.
+// The finger a trackpad follows as the PC's mouse or wheel (-1: none): its smoothed position, speed and velocity (pad widths a
+// second) at the time of its last report (SDL's ms) and the acceleration's gain then, and the movement not yet sent.
 struct TrackpadFinger {
     int finger = -1;
-    float x = 0, y = 0, restX = 0, restY = 0;
+    float x = 0, y = 0, restX = 0, restY = 0, speed = 0, vx = 0, vy = 0, gain = 0;
+    Uint32 at = 0;
+};
+
+// A trackpad's glide (GlideFriction): the trackball after a flick, or the wheel's flywheel. Its friction, its speed and the speed it
+// eases towards (units a second: the finger's while one [held] the flywheel, else none), the units not yet sent and its time (SDL's ms).
+struct Glide {
+    bool on = false;
+    GlideFriction friction{};
+    float vx = 0, vy = 0, restX = 0, restY = 0;
+    Uint32 at = 0;
+    bool held = false;
+    float tx = 0, ty = 0;
 };
 
 // One SDL game controller and what the PC knows of it (Android's ControllerHandler context of an input device).
@@ -160,11 +229,23 @@ struct Pad {
     Uint32 accelSentAt = 0;
     Uint32 gyroSentAt = 0;
     // SDL's touchpads of the pad (the Steam Deck's two: 0 the left, 1 the right), its right one's click as a joystick button (-1:
-    // none), the finger each of the first two follows as the PC's mouse or wheel, and the left mouse button its click holds
+    // none), the finger each of the first two follows as the PC's mouse or wheel, whether each of them is pressed by its finger's
+    // pressure (trackpadPressDown) and pressed at all (pressTrackpads), the left mouse button its click holds and the right one the
+    // Deck's left trackpad's click holds, and the shell's mouse buttons the clicks hold (bit 1 left, 2 right)
     int touchpads = 0;
     int rightPadClickButton = -1;
     TrackpadFinger trackpadFingers[2];
+    bool pressureDown[2] = {false, false};
+    bool trackpadDown[2] = {false, false};
     bool touchpadClick = false;
+    bool touchpadRightClick = false;
+    int shellButtons = 0;
+    // Each trackpad's glide after a flick (as SDL numbers them), and the haptics: the wheel's units and the pointer's pixels since
+    // their last tick, and when the last pulse was
+    Glide glides[2];
+    float wheelTickUnits = 0;
+    float pointerTickPixels = 0;
+    Uint32 tickAt = 0;
     // The battery the PC was told of (LI_BATTERY_STATE_*, percentage; -1: nothing yet) and when it was last read
     int batteryState = -1;
     int batteryPercent = -1;
@@ -530,28 +611,41 @@ TouchContact touchContact(int touchpads, int touchpad, int finger, float x) {
 
 /**
  * A full stroke across a trackpad of [use] on a pad with [touchpads], sideways ([unitsX]) and down ([unitsY]): the mouse's pixels
- * (half up and down on a pad's one wide touchpad, the same on the Deck's square ones), or the wheel's 120ths of a notch, a finger
- * going up scrolling up and going right scrolling right.
+ * (half up and down on a pad's one wide touchpad, the same on the Deck's square ones), or the wheel's 120ths of a notch, scrolling
+ * naturally as on a touch screen: the content follows the finger, so a finger going up scrolls down and going right scrolls left.
  */
 void trackpadUnits(int touchpads, TrackpadUse use, float& unitsX, float& unitsY) {
     if (use == TRACKPAD_SCROLL) {
-        unitsX = TRACKPAD_SCROLL_UNITS;
-        unitsY = -TRACKPAD_SCROLL_UNITS;
+        unitsX = -TRACKPAD_SCROLL_UNITS;
+        unitsY = TRACKPAD_SCROLL_UNITS;
     } else {
         unitsX = TOUCHPAD_MOUSE_PIXELS;
         unitsY = touchpads >= 2 ? TOUCHPAD_MOUSE_PIXELS : TOUCHPAD_MOUSE_PIXELS / 2;
     }
 }
 
+float smoothstep(float from, float to, float value) {
+    const float t = std::clamp((value - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
+
 /**
- * Touchpad as mouse: the first finger down on a trackpad ([down], a press; [up], a lift; else a move) is followed and its movement
- * from (0..1) [x], [y] goes out as whole units, [unitsX] and [unitsY] for a stroke across the pad, the rest kept for the next move.
- * True when ([outX], [outY]) has something to send.
+ * Touchpad as mouse: the first finger down on a trackpad ([down], a press; [up], a lift; else a move) is followed at SDL's [time] (ms).
+ * Its position (0..1) [x], [y] is smoothed over TRACKPAD_SMOOTHING_MS and its speed over TRACKPAD_SPEED_MS; a finger slower than
+ * TRACKPAD_REST_SPEED moves nothing (the trackpad's jitter), up to twice that it fades in. The smoothed movement goes out as whole
+ * units, [unitsX] and [unitsY] for a stroke across the pad, times the [acceleration] at the finger's speed, the rest kept for the next
+ * move. A touch never clicks: only a press of the trackpad does (TrackpadPress). True when ([outX], [outY]) is a movement to send.
  */
-bool followFinger(TrackpadFinger& tracked, bool down, bool up, int finger, float x, float y, float unitsX, float unitsY, short& outX,
-                  short& outY) {
+bool followFinger(TrackpadFinger& tracked, bool down, bool up, int finger, float x, float y, Uint32 time, float unitsX, float unitsY,
+                  const Acceleration& acceleration, short& outX, short& outY) {
     if (down) {
-        if (tracked.finger < 0) tracked = {finger, x, y, 0, 0};
+        if (tracked.finger < 0) {
+            tracked = TrackpadFinger{};
+            tracked.finger = finger;
+            tracked.x = x;
+            tracked.y = y;
+            tracked.at = time;
+        }
         return false;
     }
     if (finger != tracked.finger) return false;
@@ -559,15 +653,162 @@ bool followFinger(TrackpadFinger& tracked, bool down, bool up, int finger, float
         tracked.finger = -1;
         return false;
     }
-    tracked.restX += (x - tracked.x) * unitsX;
-    tracked.restY += (y - tracked.y) * unitsY;
-    tracked.x = x;
-    tracked.y = y;
+    const float seconds = std::max<Uint32>(time - tracked.at, 1) / 1000.0f;
+    tracked.at = time;
+    const float follow = 1 - std::exp(-seconds * 1000 / TRACKPAD_SMOOTHING_MS);
+    const float dx = (x - tracked.x) * follow;
+    const float dy = (y - tracked.y) * follow;
+    tracked.x += dx;
+    tracked.y += dy;
+    const float settle = 1 - std::exp(-seconds * 1000 / TRACKPAD_SPEED_MS);
+    tracked.speed += (std::hypot(dx, dy) / seconds - tracked.speed) * settle;
+    tracked.vx += (dx / seconds - tracked.vx) * settle;
+    tracked.vy += (dy / seconds - tracked.vy) * settle;
+    const float fade = smoothstep(TRACKPAD_REST_SPEED, 2 * TRACKPAD_REST_SPEED, tracked.speed);
+    tracked.gain = acceleration.slowGain
+        + (acceleration.fastGain - acceleration.slowGain) * smoothstep(TRACKPAD_SLOW_SPEED, TRACKPAD_FAST_SPEED, tracked.speed);
+    const float gain = tracked.gain;
+    tracked.restX += dx * unitsX * gain * fade;
+    tracked.restY += dy * unitsY * gain * fade;
     outX = static_cast<short>(tracked.restX);
     outY = static_cast<short>(tracked.restY);
     tracked.restX -= outX;
     tracked.restY -= outY;
     return outX != 0 || outY != 0;
+}
+
+/**
+ * The lift of [tracked] at [time]: a flick faster than [friction]'s start sets [glide] going at the finger's last speed ([unitsX],
+ * [unitsY] a stroke, times its last gain). True when it glides.
+ */
+bool startGlide(Glide& glide, const TrackpadFinger& tracked, const GlideFriction& friction, float unitsX, float unitsY, Uint32 time) {
+    if (tracked.speed < friction.start) return false;
+    glide = Glide{true, friction, tracked.vx * unitsX * tracked.gain, tracked.vy * unitsY * tracked.gain, tracked.restX, tracked.restY, time};
+    return true;
+}
+
+/**
+ * The wheel's flywheel [glide] and its finger: [down] at [time] it takes hold (a spinning wheel keeps spinning), and each move sets
+ * the speed it eases towards: the finger's smoothed speed ([unitsX], [unitsY] a stroke, times the acceleration's gain, faded in above
+ * TRACKPAD_REST_SPEED as the mouse is) along its main axis only, so a swipe down never scrolls sideways too. [up] it lets go: a flick
+ * hands it the finger's speed at once (the spin follows the release speed), and it glides on with WHEEL_GLIDE's friction; a wheel
+ * slower than its stop speed stops there.
+ */
+void driveFlywheel(Glide& glide, const TrackpadFinger& tracked, bool down, bool up, float unitsX, float unitsY, Uint32 time) {
+    if (down && !glide.on) glide = Glide{true, WHEEL_GLIDE, 0, 0, 0, 0, time};
+    if (!glide.on) return;
+    const float fade = smoothstep(TRACKPAD_REST_SPEED, 2 * TRACKPAD_REST_SPEED, tracked.speed);
+    float fingerX = tracked.vx * unitsX * tracked.gain * fade;
+    float fingerY = tracked.vy * unitsY * tracked.gain * fade;
+    if (std::abs(fingerY) >= std::abs(fingerX)) fingerX = 0;
+    else fingerY = 0;
+    glide.held = !up && tracked.finger >= 0;
+    if (glide.held) {
+        glide.tx = fingerX;
+        glide.ty = fingerY;
+        return;
+    }
+    if (tracked.speed >= glide.friction.start && std::hypot(fingerX, fingerY) > std::hypot(glide.vx, glide.vy)) {
+        glide.vx = fingerX;
+        glide.vy = fingerY;
+    }
+    glide.tx = glide.ty = 0;
+    if (std::hypot(glide.vx, glide.vy) < glide.friction.stop) glide.on = false;
+}
+
+/**
+ * The [glide] at SDL's [time] (ms): the whole units it went since its last step ([outX], [outY]). Its speed eases towards its target
+ * over WHEEL_FLYWHEEL_MS while held, else fades over its friction's time and stops below its stop speed. True when there is
+ * something to send.
+ */
+bool glideStep(Glide& glide, Uint32 time, short& outX, short& outY) {
+    outX = outY = 0;
+    if (!glide.on || static_cast<Sint32>(time - glide.at) <= 0) return false;
+    const float easeMs = glide.held ? WHEEL_FLYWHEEL_MS : glide.friction.fadeMs;
+    const float seconds = static_cast<float>(time - glide.at) / 1000;
+    const float ease = std::exp(-seconds * 1000 / easeMs);
+    glide.at = time;
+    // The distance a speed easing exponentially towards its target covers in the step
+    glide.restX += glide.tx * seconds + (glide.vx - glide.tx) * easeMs / 1000 * (1 - ease);
+    glide.restY += glide.ty * seconds + (glide.vy - glide.ty) * easeMs / 1000 * (1 - ease);
+    glide.vx = glide.tx + (glide.vx - glide.tx) * ease;
+    glide.vy = glide.ty + (glide.vy - glide.ty) * ease;
+    if (!glide.held && std::hypot(glide.vx, glide.vy) < glide.friction.stop) glide.on = false;
+    outX = static_cast<short>(glide.restX);
+    outY = static_cast<short>(glide.restY);
+    glide.restX -= outX;
+    glide.restY -= outY;
+    return outX != 0 || outY != 0;
+}
+
+/**
+ * One report of a finger on a trackpad that is the mouse ([mouse]) or the wheel: the followed finger ([tracked], followFinger) and the
+ * trackpad's [glide]. Any touch of the mouse's trackpad stops its trackball, and the followed finger's lift sets it rolling after a
+ * flick; the wheel turns only by its flywheel, which the followed finger drives. True when ([outX], [outY]) moves the pointer.
+ */
+bool trackpadReport(TrackpadFinger& tracked, Glide& glide, bool mouse, bool down, bool up, int finger, float x, float y, Uint32 time,
+                    float unitsX, float unitsY, short& outX, short& outY) {
+    const bool followed = down ? tracked.finger < 0 : finger == tracked.finger;
+    if (down && mouse) glide.on = false;
+    const bool moved = followFinger(tracked, down, up, finger, x, y, time, unitsX, unitsY,
+        mouse ? MOUSE_ACCELERATION : WHEEL_ACCELERATION, outX, outY);
+    if (!followed) return false;
+    if (!mouse) {
+        driveFlywheel(glide, tracked, down, up, unitsX, unitsY, time);
+        return false;
+    }
+    if (up) startGlide(glide, tracked, TRACKBALL_GLIDE, unitsX, unitsY, time);
+    return moved;
+}
+
+/** Whether a trackpad's press, [down] until now, is down at its finger's [pressure] (0..1; 0 without a finger), TRACKPAD_*_PRESSURE. */
+bool trackpadPressDown(bool down, float pressure) {
+    return pressure >= (down ? TRACKPAD_RELEASE_PRESSURE : TRACKPAD_PRESS_PRESSURE);
+}
+
+// replayTrackpad's result: the units sent until the lift (their path, the sum of every unit either way, and where they ended: x, y),
+// the presses, and what the glide sent after the lift (the wheel's spin, the mouse's trackball): its units (x, y) and how long it ran
+using TrackpadReplay = std::array<jint, 7>;
+
+/**
+ * One recorded touch of trackpad [touchpad] of a pad with [touchpads] through the trackpad filter as that trackpad's use on a PC has
+ * it and the poll runs it: [values] holds six floats a report (SDL's ms, 0 down / 1 move / 2 up, finger, x, y, pressure 0..1); the
+ * trackpad's glide steps to each report's time before it, and every 4 ms after the lift.
+ */
+TrackpadReplay replayTrackpad(const std::vector<jfloat>& values, int touchpads, int touchpad) {
+    const TrackpadUse use = trackpadUse(touchpads, touchpad, false, false);
+    float unitsX = 0, unitsY = 0;
+    trackpadUnits(touchpads, use, unitsX, unitsY);
+    TrackpadFinger tracked;
+    Glide glide;
+    bool pressDown = false;
+    jint path = 0, netX = 0, netY = 0, presses = 0;
+    const auto send = [&](short x, short y) {
+        path += std::abs(x) + std::abs(y);
+        netX += x;
+        netY += y;
+    };
+    for (size_t i = 0; i + 5 < values.size(); i += 6) {
+        const Uint32 time = static_cast<Uint32>(values[i]);
+        const int kind = static_cast<int>(values[i + 1]);
+        short x = 0, y = 0;
+        if (glideStep(glide, time, x, y)) send(x, y);
+        if (trackpadReport(tracked, glide, use == TRACKPAD_MOUSE, kind == 0, kind == 2, static_cast<int>(values[i + 2]), values[i + 3],
+                values[i + 4], time, unitsX, unitsY, x, y))
+            send(x, y);
+        const bool down = trackpadPressDown(pressDown, kind == 2 ? 0.0f : values[i + 5]);
+        if (down && !pressDown) ++presses;
+        pressDown = down;
+    }
+    jint glideX = 0, glideY = 0, glideMs = 0;
+    for (const Uint32 start = glide.at; glide.on && glideMs < 10000;) {
+        short x = 0, y = 0;
+        glideStep(glide, glide.at + 4, x, y);
+        glideX += x;
+        glideY += y;
+        glideMs = static_cast<jint>(glide.at - start);
+    }
+    return {path, netX, netY, presses, glideX, glideY, glideMs};
 }
 
 long long steadyMs() {
@@ -584,18 +825,24 @@ int trackpadOwner(long long now) {
     return (trackpadOwnerUntil[0] > now ? 1 : 0) | (trackpadOwnerUntil[1] > now ? 2 : 0);
 }
 
-/** Whether [pad]'s right trackpad is clicked (SDL 3's Valve pads with two trackpads). */
-bool rightPadClicked(const Pad& pad) {
-    return pad.rightPadClickButton >= 0 && SDL_JoystickGetButton(SDL_GameControllerGetJoystick(pad.controller), pad.rightPadClickButton) != 0;
-}
-
 /**
  * Whether the click of [pad]'s touchpad that moves the PC's mouse is down, for the left mouse button (Android leaves a touchpad's
- * click to its mouse handling): the right trackpad's click on a pad with two, else the touchpad button of its [own] state.
+ * click to its mouse handling): the right trackpad's press on a pad with two (pressTrackpads), else the touchpad button of its [own]
+ * state.
  */
 bool mouseClickDown(const Pad& pad, const ControllerState& own) {
-    if (pad.touchpads >= 2) return trackpadUse(pad.touchpads, 1, false, pad.touchpadAnnounced) == TRACKPAD_MOUSE && rightPadClicked(pad);
+    if (pad.touchpads >= 2) return trackpadUse(pad.touchpads, 1, false, pad.touchpadAnnounced) == TRACKPAD_MOUSE && pad.trackpadDown[1];
     return trackpadUse(pad.touchpads, 0, false, pad.touchpadAnnounced) == TRACKPAD_MOUSE && (own.buttons & TOUCHPAD_FLAG) != 0;
+}
+
+/** Whether [pad]'s left trackpad is the PC's wheel (the Steam Deck's): its press is then the right mouse button, never the pad's touchpad button. */
+bool wheelTrackpad(const Pad& pad) {
+    return pad.touchpads >= 2 && trackpadUse(pad.touchpads, 0, false, pad.touchpadAnnounced) == TRACKPAD_SCROLL;
+}
+
+/** Whether the press of [pad]'s trackpad that is the PC's wheel is down (pressTrackpads), for the right mouse button. */
+bool mouseRightClickDown(const Pad& pad) {
+    return wheelTrackpad(pad) && pad.trackpadDown[0];
 }
 
 const char* moonlightControllerTypeName(uint8_t type) {
@@ -859,14 +1106,24 @@ void forwardPads() {
     for (Pad& pad : pads) {
         if (!SDL_GameControllerGetAttached(pad.controller)) continue;
         ControllerState own = readController(pad.controller);
-        // A console's DualSense touchpad: the right trackpad's click is its click too (the left one's is already SDL's touchpad button)
-        if (padSink != nullptr && rightPadClicked(pad)) own.buttons |= TOUCHPAD_FLAG;
+        // A console's DualSense touchpad: a press of either trackpad of a pad with two is its click (pressTrackpads)
+        if (padSink != nullptr && pad.touchpads >= 2) {
+            if (pad.trackpadDown[0] || pad.trackpadDown[1]) own.buttons |= TOUCHPAD_FLAG;
+            else own.buttons &= ~static_cast<int>(TOUCHPAD_FLAG);
+        }
         // Touchpad as mouse: the click of the touchpad that moves the mouse is the left mouse button too, also before the pad's first
         // input (the mouse needs no controller number); a console has no mouse
         const bool click = padSink == nullptr && !streamHeld && mouseClickDown(pad, own);
         if (click != pad.touchpadClick) {
             pad.touchpadClick = click;
             LiSendMouseButtonEvent(click ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        }
+        // The press of the trackpad that is the wheel (the Deck's left one) is the right mouse button instead of the pad's button
+        if (padSink == nullptr && wheelTrackpad(pad)) own.buttons &= ~static_cast<int>(TOUCHPAD_FLAG);
+        const bool rightClick = padSink == nullptr && !streamHeld && mouseRightClickDown(pad);
+        if (rightClick != pad.touchpadRightClick) {
+            pad.touchpadRightClick = rightClick;
+            LiSendMouseButtonEvent(rightClick ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
         }
         if (!pad.assigned) {
             if (own == ControllerState{}) continue;
@@ -889,6 +1146,28 @@ void forwardPads() {
         sendControllerState(pad.number, current);
         pad.previous = current;
         pad.previousValid = true;
+    }
+}
+
+// The shell's mouse buttons a pad holds (Pad.shellButtons)
+constexpr int SHELL_LEFT = 1;
+constexpr int SHELL_RIGHT = 2;
+
+/** [pad]'s shell mouse buttons are [buttons] (SHELL_* bits) now: each change goes to Kotlin (EVENT_MOUSE_BUTTON). */
+void setShellButtons(Pad& pad, int buttons) {
+    for (const int bit : {SHELL_LEFT, SHELL_RIGHT}) {
+        if (((pad.shellButtons ^ buttons) & bit) == 0) continue;
+        pushEvent(EVENT_MOUSE_BUTTON, pad.instance, bit == SHELL_LEFT ? BUTTON_LEFT : BUTTON_RIGHT, (buttons & bit) != 0 ? 1 : 0);
+    }
+    pad.shellButtons = buttons;
+}
+
+/** The shell's pointer (shellPointer): the trackpads' presses are its buttons as in a stream, the mouse's the left, the wheel's the right. */
+void shellPointerButtons() {
+    for (Pad& pad : pads) {
+        if (pad.touchpads == 0 || !SDL_GameControllerGetAttached(pad.controller)) continue;
+        const ControllerState own = readController(pad.controller);
+        setShellButtons(pad, (mouseClickDown(pad, own) ? SHELL_LEFT : 0) | (mouseRightClickDown(pad) ? SHELL_RIGHT : 0));
     }
 }
 
@@ -942,6 +1221,8 @@ void closeController(SDL_JoystickID which) {
             if (guideInstance == which) guideInstance = -1;
             if (it->mouseEmulation) releaseEmulatedMouse(*it);
             if (it->touchpadClick) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+            if (it->touchpadRightClick) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+            setShellButtons(*it, 0);
             SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
             it = pads.erase(it);
@@ -975,21 +1256,115 @@ void queueMotion(const SDL_ControllerSensorEvent& sensor) {
 }
 #endif
 
+/**
+ * A haptic pulse of [pad]'s trackpad [touchpad] at SDL's [now] (ms), [kind] HAPTIC_TICK (at most one in TRACKPAD_TICK_GAP_MS) or
+ * HAPTIC_CLICK: on a Steam Deck its own haptic command (SDL's Deck driver passes a whole feature report through
+ * SDL_GameControllerSendEffect: report id, type, length, then side 1 left / 2 right and the command), else, or when that is refused,
+ * a short rumble of that side's motor.
+ */
+void trackpadHaptic(Pad& pad, int touchpad, Uint8 kind, Uint32 now) {
+    if (kind == HAPTIC_TICK && now - pad.tickAt < TRACKPAD_TICK_GAP_MS) return;
+    pad.tickAt = now;
+#if SDL_VERSION_ATLEAST(2, 0, 16)
+    if (pad.steamDeck) {
+        Uint8 report[65] = {};
+        report[1] = DECK_HAPTIC_COMMAND;
+        report[3] = touchpad == 0 ? 1 : 2;
+        report[4] = kind;
+        if (SDL_GameControllerSendEffect(pad.controller, report, sizeof(report)) == 0) return;
+    }
+#endif
+    if (static_cast<Sint32>(hostRumbleUntil - now) > 0) return;
+    const Uint16 strength = kind == HAPTIC_CLICK ? TRACKPAD_RUMBLE_STRENGTH * 3 / 2 : TRACKPAD_RUMBLE_STRENGTH;
+    SDL_GameControllerRumble(pad.controller, touchpad == 0 ? strength : 0, touchpad != 0 ? strength : 0, TRACKPAD_RUMBLE_MS);
+}
+
+/**
+ * The presses of [pad]'s first two trackpads at SDL's [now] (ms), on a pad with two (Valve's): each is down while its finger's
+ * pressure holds it (pressureDown, from handleTouchpad) or the firmware's click button is down (the left one's touchpad button, the
+ * right one's joystick button), and its haptic click plays when it goes down and when it comes up ([haptics]: while the trackpads
+ * are the shell's pointer or the stream's).
+ */
+void pressTrackpads(Pad& pad, Uint32 now, bool haptics) {
+    if (pad.touchpads < 2) return;
+    const bool firmware[2] = {pressed(pad.controller, SDL_CONTROLLER_BUTTON_TOUCHPAD), pad.rightPadClickButton >= 0
+        && SDL_JoystickGetButton(SDL_GameControllerGetJoystick(pad.controller), pad.rightPadClickButton) != 0};
+    for (int touchpad = 0; touchpad < 2; ++touchpad) {
+        const bool down = pad.pressureDown[touchpad] || firmware[touchpad];
+        if (down == pad.trackpadDown[touchpad]) continue;
+        pad.trackpadDown[touchpad] = down;
+        if (haptics) trackpadHaptic(pad, touchpad, HAPTIC_CLICK, now);
+    }
+}
+
+/**
+ * [pad]'s wheel trackpad (its left one) turned by [x] right and [y] up (120ths of a notch) at SDL's [now]: the shell's wheel ([shell])
+ * or the PC's (not while the stream menu holds the pads), with a haptic tick for each notch.
+ */
+void turnWheel(Pad& pad, bool shell, short x, short y, Uint32 now) {
+    if (shell) {
+        pushEvent(EVENT_WHEEL, pad.instance, y, x);
+    } else {
+        if (streamHeld) return;
+        if (y != 0) LiSendHighResScrollEvent(y);
+        if (x != 0) LiSendHighResHScrollEvent(x);
+    }
+    pad.wheelTickUnits += static_cast<float>(std::abs(x) + std::abs(y));
+    if (pad.wheelTickUnits < WHEEL_TICK_UNITS) return;
+    pad.wheelTickUnits = std::fmod(pad.wheelTickUnits, WHEEL_TICK_UNITS);
+    trackpadHaptic(pad, 0, HAPTIC_TICK, now);
+}
+
+/** [pad]'s mouse trackpad [touchpad] moved the pointer by ([x], [y]) pixels at SDL's [now]: the shell's or the PC's, with ticks. */
+void movePointer(Pad& pad, int touchpad, bool shell, short x, short y, Uint32 now) {
+    if (shell) {
+        pushEvent(EVENT_POINTER, pad.instance, x, y);
+    } else {
+        if (streamHeld) return;
+        LiSendMouseMoveEvent(x, y);
+    }
+    pad.pointerTickPixels += static_cast<float>(std::abs(x) + std::abs(y));
+    if (pad.pointerTickPixels < POINTER_TICK_PIXELS) return;
+    pad.pointerTickPixels = std::fmod(pad.pointerTickPixels, POINTER_TICK_PIXELS);
+    trackpadHaptic(pad, touchpad, HAPTIC_TICK, now);
+}
+
+/** Every trackpad gliding after a flick goes on at SDL's [now] (ms): the wheel turns, the pointer rolls on as a trackball. */
+void glideTrackpads(Uint32 now) {
+    const bool shell = !streamForwarding;
+    for (Pad& pad : pads) {
+        for (int touchpad = 0; touchpad < 2; ++touchpad) {
+            short x = 0, y = 0;
+            if (!glideStep(pad.glides[touchpad], now, x, y)) continue;
+            if (trackpadUse(pad.touchpads, touchpad, false, pad.touchpadAnnounced) == TRACKPAD_SCROLL) turnWheel(pad, shell, x, y, now);
+            else movePointer(pad, touchpad, shell, x, y, now);
+        }
+    }
+}
+
 #if SDL_VERSION_ATLEAST(2, 0, 14)
 /**
  * A finger on a pad's touchpad (ControllerHandler.tryHandleTouchpadEvent), SDL's position and pressure already 0..1, as its
  * [trackpadUse] has it: a touch contact for the pad's own touchpad (its number, so only once it is announced), the PC's mouse moved
- * by the first finger down, or the PC's wheel (the Deck's left trackpad: a finger up scrolls up, as on a wheel). While the stream
- * menu holds the pads nothing goes out, but the followed fingers still come and go.
+ * by the first finger down, or the PC's wheel (the Deck's left trackpad, scrolling naturally: the content follows the finger) turned
+ * by its flywheel (trackpadReport). A touch never clicks; the wheel ticks each notch, the pointer every so many pixels. While the
+ * stream menu holds the pads nothing goes out, but the followed fingers still come and go. Without a stream the shell's pointer
+ * (shellPointer) takes the mouse and wheel instead. A finger's pressure presses the first two trackpads of a pad with two
+ * (trackpadPressDown; pressTrackpads makes the click of it), whatever they drive.
  */
 void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
-    if (!streamForwarding) return;
+    const bool shell = !streamForwarding && shellPointer;
     for (Pad& pad : pads) {
         if (pad.instance != touch.which) continue;
-        const TrackpadUse use = trackpadUse(pad.touchpads, touch.touchpad, padSink != nullptr, pad.touchpadAnnounced);
+        if (pad.touchpads >= 2 && touch.touchpad >= 0 && touch.touchpad < 2 && touch.finger == 0) {
+            bool& down = pad.pressureDown[touch.touchpad];
+            down = trackpadPressDown(down, type == SDL_CONTROLLERTOUCHPADUP ? 0.0f : touch.pressure);
+        }
+        if (!streamForwarding && !shell) return;
+        const TrackpadUse use = trackpadUse(pad.touchpads, touch.touchpad, !shell && padSink != nullptr, pad.touchpadAnnounced);
         if (use == TRACKPAD_UNUSED) return;
         if (use == TRACKPAD_TOUCHES) {
-            if (!pad.announced || streamHeld) return;
+            if (shell || !pad.announced || streamHeld) return;
             const uint8_t kind = type == SDL_CONTROLLERTOUCHPADDOWN ? LI_TOUCH_EVENT_DOWN
                 : type == SDL_CONTROLLERTOUCHPADUP ? LI_TOUCH_EVENT_UP : LI_TOUCH_EVENT_MOVE;
             const TouchContact contact = touchContact(pad.touchpads, touch.touchpad, touch.finger, touch.x);
@@ -1002,16 +1377,10 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
         TrackpadFinger& tracked = pad.trackpadFingers[touch.touchpad];
         const bool wasDown = tracked.finger >= 0;
         short x = 0, y = 0;
-        const bool moved = followFinger(tracked, type == SDL_CONTROLLERTOUCHPADDOWN, type == SDL_CONTROLLERTOUCHPADUP, touch.finger,
-            touch.x, touch.y, unitsX, unitsY, x, y);
+        const bool moved = trackpadReport(tracked, pad.glides[touch.touchpad], mouse, type == SDL_CONTROLLERTOUCHPADDOWN,
+            type == SDL_CONTROLLERTOUCHPADUP, touch.finger, touch.x, touch.y, touch.timestamp, unitsX, unitsY, x, y);
         if (wasDown != (tracked.finger >= 0)) noteTrackpadFinger(mouse ? 0 : 1, !wasDown, steadyMs());
-        if (!moved || streamHeld) return;
-        if (mouse) {
-            LiSendMouseMoveEvent(x, y);
-        } else {
-            if (y != 0) LiSendHighResScrollEvent(y);
-            if (x != 0) LiSendHighResHScrollEvent(x);
-        }
+        if (moved) movePointer(pad, touch.touchpad, shell, x, y, touch.timestamp);
         return;
     }
 }
@@ -1083,9 +1452,15 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
             SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
     }
 
+    if (streamForwarding || shellPointer) glideTrackpads(SDL_GetTicks());
+    for (Pad& pad : pads) {
+        if (SDL_GameControllerGetAttached(pad.controller)) pressTrackpads(pad, SDL_GetTicks(), streamForwarding || shellPointer);
+    }
     if (streamForwarding) {
         forwardPads();
         logControllerDiagnosticsIfDue();
+    } else if (shellPointer) {
+        shellPointerButtons();
     }
     jintArray result = env->NewIntArray(static_cast<jsize>(pendingEvents.size()));
     if (result && !pendingEvents.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(pendingEvents.size()), pendingEvents.data());
@@ -1112,6 +1487,7 @@ bool firstRumbleLogged = false;
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeRumble(JNIEnv*, jobject, jint number, jint low, jint high, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);
+    hostRumbleUntil = low > 0 || high > 0 ? SDL_GetTicks() + static_cast<Uint32>(std::max(milliseconds, 0)) : 0;
     bool rumbled = false;
     std::string instances;
     for (const Pad& pad : pads) {
@@ -1169,10 +1545,15 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     guideInstance = -1;
     for (Pad& pad : pads) {
         if (pad.mouseEmulation && !shouldForward) releaseEmulatedMouse(pad);
-        // The left mouse button a touchpad's click holds goes up with the stream, and no finger is followed into the next one
+        // The mouse buttons a touchpad's click holds go up with the stream (the shell's as the stream starts), and no finger is
+        // followed into the next one
         if (pad.touchpadClick && !shouldForward) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
-        pad.touchpadClick = false;
+        if (pad.touchpadRightClick && !shouldForward) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+        pad.touchpadClick = pad.touchpadRightClick = false;
+        setShellButtons(pad, 0);
         for (TrackpadFinger& finger : pad.trackpadFingers) finger = TrackpadFinger{};
+        for (Glide& glide : pad.glides) glide = Glide{};
+        pad.wheelTickUnits = pad.pointerTickPixels = 0;
         pad.mouseEmulation = false;
         pad.emulatingSpecial = false;
         pad.accelRateHz = pad.gyroRateHz = 0;
@@ -1530,15 +1911,41 @@ Java_com_limelight_desktop_input_SdlController_nativeTrackpadOwner(JNIEnv*, jobj
     return trackpadOwner(steadyMs());
 }
 
+// The shell's pointer [on] (gamescope's Game Mode) or off: while no stream runs, the trackpads drive DELOS's own pointer.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetShellPointer(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    shellPointer = on == JNI_TRUE;
+    for (Pad& pad : pads) {
+        if (!streamForwarding) for (TrackpadFinger& finger : pad.trackpadFingers) finger = TrackpadFinger{};
+        if (!shellPointer) setShellButtons(pad, 0);
+    }
+}
+
+// One recorded touch of trackpad [touchpad] of a pad with [touchpads] through the trackpad filter (replayTrackpad): [samples] holds
+// six floats a report (SDL's ms, 0 down / 1 move / 2 up, finger, x, y, pressure 0..1).
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeTrackpadReplay(JNIEnv* env, jobject, jfloatArray samples, jint touchpads, jint touchpad) {
+    const jsize count = env->GetArrayLength(samples);
+    std::vector<jfloat> values(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(samples, 0, count, values.data());
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const TrackpadReplay out = replayTrackpad(values, touchpads, touchpad);
+    jintArray result = env->NewIntArray(static_cast<jsize>(out.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(out.size()), out.data());
+    return result;
+}
+
 // The trackpad rules without SDL devices, in order: the use (TrackpadUse) of the Deck's right and left trackpads on a PC, its right
 // one on a console, a DualSense's touchpad on a PC, another pad's one touchpad on a PC, a pad without touchpad, a third touchpad; with
-// "Touchpad as mouse" a DualSense's touchpad on a PC and on a console. Then the Deck's right trackpad: a finger down at the middle and
-// moved by (+1/8, -1/8) gives the mouse's x and y, a second finger's move and a move after the lift send nothing (0, 0); its left
-// trackpad moved by the same gives the wheel's horizontal and vertical; a DualSense's touchpad moved by (+1/8, +1/8) as the mouse gives
-// x and y. Then the console's contacts (finger, x in percent): the Deck's left and right trackpads at their middle, a DualSense's second
-// finger at its middle. Then the window's copy: a finger down on the mouse's trackpad at 1000 ms, lifted at 1000 ms, asked at 1050
-// and 1100 ms, then the wheel's at 2000 ms. Then the mouse click from the touchpad button of another pad's one touchpad and of a
-// DualSense's. The live settings are kept aside.
+// "Touchpad as mouse" a DualSense's touchpad on a PC and on a console. Then the Deck's right trackpad (followFinger's result): a second
+// finger's move and a move after the lift. Then a trackpad's press (trackpadPressDown) as the pressure goes just under the press
+// threshold, to it, between the thresholds, just under the release threshold and between them again. Then the console's contacts
+// (finger, x in percent): the Deck's left and right trackpads at their middle, a DualSense's second finger at its middle. Then the
+// window's copy: a finger down on the mouse's trackpad at 1000 ms, lifted at 1000 ms, asked at 1050 and 2100 ms, then the wheel's at
+// 2000 ms. Then the left mouse button from the touchpad button of another pad's one touchpad and of a DualSense's; the Deck's left
+// and right buttons with only its touchpad button, with its right trackpad pressed (pressTrackpads), then with its left one pressed;
+// a DualSense's right button. The live settings are kept aside.
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeTrackpadSmoke(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
@@ -1550,29 +1957,26 @@ Java_com_limelight_desktop_input_SdlController_nativeTrackpadSmoke(JNIEnv* env, 
     touchpadAsMouse = true;
     values.insert(values.end(), {trackpadUse(1, 0, false, true), trackpadUse(1, 0, true, true)});
     touchpadAsMouse = false;
-    const auto stroke = [&values](int touchpads, TrackpadUse use, float toX, float toY, bool more) {
-        float unitsX = 0, unitsY = 0;
-        trackpadUnits(touchpads, use, unitsX, unitsY);
-        TrackpadFinger tracked;
-        short x = 0, y = 0;
-        followFinger(tracked, true, false, 0, 0.5f, 0.5f, unitsX, unitsY, x, y);
-        followFinger(tracked, false, false, 0, toX, toY, unitsX, unitsY, x, y);
-        values.insert(values.end(), {x, y});
-        if (!more) return;
-        const bool second = followFinger(tracked, false, false, 1, 0.75f, 0.75f, unitsX, unitsY, x, y);
-        followFinger(tracked, false, true, 0, toX, toY, unitsX, unitsY, x, y);
-        const bool afterLift = followFinger(tracked, false, false, 0, 0.5f, 0.5f, unitsX, unitsY, x, y);
-        values.insert(values.end(), {second ? 1 : 0, afterLift ? 1 : 0});
-    };
-    stroke(2, TRACKPAD_MOUSE, 0.625f, 0.375f, true);
-    stroke(2, TRACKPAD_SCROLL, 0.625f, 0.375f, false);
-    stroke(1, TRACKPAD_MOUSE, 0.625f, 0.625f, false);
+    const float units = TOUCHPAD_MOUSE_PIXELS;
+    short x = 0, y = 0;
+    TrackpadFinger followed;
+    followFinger(followed, true, false, 0, 0.5f, 0.5f, 0, units, units, MOUSE_ACCELERATION, x, y);
+    const bool second = followFinger(followed, false, false, 1, 0.9f, 0.9f, 4, units, units, MOUSE_ACCELERATION, x, y);
+    followFinger(followed, false, true, 0, 0.5f, 0.5f, 8, units, units, MOUSE_ACCELERATION, x, y);
+    const bool afterLift = followFinger(followed, false, false, 0, 0.9f, 0.9f, 12, units, units, MOUSE_ACCELERATION, x, y);
+    values.insert(values.end(), {second ? 1 : 0, afterLift ? 1 : 0});
+    const float between = (TRACKPAD_PRESS_PRESSURE + TRACKPAD_RELEASE_PRESSURE) / 2;
+    bool pressDown = false;
+    for (const float pressure : {TRACKPAD_PRESS_PRESSURE - 0.01f, TRACKPAD_PRESS_PRESSURE, between, TRACKPAD_RELEASE_PRESSURE - 0.01f, between}) {
+        pressDown = trackpadPressDown(pressDown, pressure);
+        values.push_back(pressDown ? 1 : 0);
+    }
     for (const TouchContact contact : {touchContact(2, 0, 0, 0.5f), touchContact(2, 1, 0, 0.5f), touchContact(1, 0, 1, 0.5f)})
         values.insert(values.end(), {static_cast<jint>(contact.finger), static_cast<jint>(std::lround(contact.x * 100))});
     noteTrackpadFinger(0, true, 1000);
     values.push_back(trackpadOwner(1000));
     noteTrackpadFinger(0, false, 1000);
-    values.insert(values.end(), {trackpadOwner(1050), trackpadOwner(1100)});
+    values.insert(values.end(), {trackpadOwner(1050), trackpadOwner(2100)});
     noteTrackpadFinger(1, true, 2000);
     values.push_back(trackpadOwner(2000));
     ControllerState clicked{};
@@ -1581,6 +1985,15 @@ Java_com_limelight_desktop_input_SdlController_nativeTrackpadSmoke(JNIEnv* env, 
     other.touchpads = dualSense.touchpads = 1;
     dualSense.touchpadAnnounced = true;
     values.insert(values.end(), {mouseClickDown(other, clicked) ? 1 : 0, mouseClickDown(dualSense, clicked) ? 1 : 0});
+    Pad deck;
+    deck.touchpads = 2;
+    values.push_back(mouseClickDown(deck, clicked) ? 1 : 0);
+    deck.trackpadDown[1] = true;
+    values.insert(values.end(), {mouseClickDown(deck, ControllerState{}) ? 1 : 0, mouseRightClickDown(deck) ? 1 : 0});
+    deck.trackpadDown[1] = false;
+    deck.trackpadDown[0] = true;
+    values.insert(values.end(), {mouseClickDown(deck, ControllerState{}) ? 1 : 0, mouseRightClickDown(deck) ? 1 : 0,
+        mouseRightClickDown(dualSense) ? 1 : 0});
     touchpadAsMouse = savedAsMouse;
     trackpadOwnerUntil[0] = savedOwners[0];
     trackpadOwnerUntil[1] = savedOwners[1];

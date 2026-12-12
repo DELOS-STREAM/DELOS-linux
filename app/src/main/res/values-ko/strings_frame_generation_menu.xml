@@ -2,7 +2,7 @@
 <resources>
     <string name="stream_menu_tile_frame_gen">프레임 생성</string>
     <string name="stream_menu_row_multiplier">배수</string>
-    <string name="stream_help_frame_generation">DELOS Tide, 프레임 생성(베타). 60 fps 게임에서 가장 좋아요. 30 fps에서는 아티팩트가 보여요. 바로 적용되고 유지돼요.</string>
+    <string name="stream_help_frame_generation">DELOS Tide, DELOS 팀이 직접 만든 프레임 보간(베타). 60 fps 게임에서 가장 좋아요. 30 fps에서는 아티팩트가 보여요. 바로 적용되고 유지돼요.</string>
     <string name="stream_help_frame_generation_on">DELOS Tide를 켜거나 끄고 유지해요.</string>
     <string name="stream_help_multiplier">게임 프레임 하나당 보여 주는 프레임 수: 2×는 30 fps를 60으로, 4×는 120으로 만들어요.</string>
     <string name="stream_help_create">본체의 만들기 버튼을 눌러요: 스크린샷과 클립.</string>

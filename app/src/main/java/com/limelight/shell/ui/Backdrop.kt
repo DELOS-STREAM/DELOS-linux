@@ -831,7 +831,8 @@ private fun DrawScope.drawSilk(p: BgParams, paths: BackgroundPaths) {
             val a = (if (p.dark) .26f else .3f) * (if (i == 3) .6f else 1f)
             val l = if (p.dark) 60f else 62f
             val brush = Brush.horizontalGradient(
-                0f to hsl(h, 85f * sat, l, 0f), .3f to hsl(h, 85f * sat, l, a), .7f to hsl(h + 30f, 85f * sat, l + 8f, a), 1f to hsl(h, 85f * sat, l, 0f),
+                *blockSafeStops(0f to hsl(h, 85f * sat, l, 0f), .3f to hsl(h, 85f * sat, l, a), .7f to hsl(h + 30f, 85f * sat, l + 8f, a),
+                    1f to hsl(h, 85f * sat, l, 0f)),
                 startX = 0f, endX = p.w,
             )
             drawPath(fill, brush, blendMode = blend)

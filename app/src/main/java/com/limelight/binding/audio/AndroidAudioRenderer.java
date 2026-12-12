@@ -158,6 +158,8 @@ public class AndroidAudioRenderer implements AudioRenderer {
     /** Delos: the sound's channels and whether the system spatializes it, for the statistics overlay; kept current while it plays. */
     private int readingChannels;
     private Object spatialListener;
+    // AudioManager.getSpatializer() returns a new Spatializer each call; a listener is removed only from the one it was added to
+    private Object spatializer;
 
     private void publishReading(int channels) {
         readingChannels = channels;
@@ -167,7 +169,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
                 @Override public void onSpatializerEnabledChanged(android.media.Spatializer s, boolean enabled) { updateReading(); }
                 @Override public void onSpatializerAvailableChanged(android.media.Spatializer s, boolean available) { updateReading(); }
             };
-            context.getSystemService(AudioManager.class).getSpatializer().addOnSpatializerStateChangedListener(context.getMainExecutor(), listener);
+            android.media.Spatializer s = context.getSystemService(AudioManager.class).getSpatializer();
+            s.addOnSpatializerStateChangedListener(context.getMainExecutor(), listener);
+            spatializer = s;
             spatialListener = listener;
         }
     }
@@ -405,9 +409,10 @@ public class AndroidAudioRenderer implements AudioRenderer {
     public void cleanup() {
         SurroundAuto.setReading(null);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && spatialListener != null) {
-            context.getSystemService(AudioManager.class).getSpatializer()
+            ((android.media.Spatializer) spatializer)
                     .removeOnSpatializerStateChangedListener((android.media.Spatializer.OnSpatializerStateChangedListener) spatialListener);
             spatialListener = null;
+            spatializer = null;
         }
         if (aaudio != 0) releaseAAudio();
         if (track == null) return;

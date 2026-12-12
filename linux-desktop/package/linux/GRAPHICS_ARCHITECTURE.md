@@ -72,6 +72,15 @@ full screen over the DELOS window, drawn by the HDR presenter
   frame or stops presenting, with a message. (Earlier previews ran the launch
   in the DELOS window over SDR copies and handed over: the game appeared
   twice.)
+- **Cancel while the stream decides.** B then reaches the stream (it takes
+  every key from its start), which cancels its loader. The start stops at its
+  next step (`NativeStream.goOn`): no HDR window opens, no pacing, request to
+  the PC, game launch or connection follows. The shell stayed resumed in front
+  of the stream, so its lifecycle passes through paused and back to resumed
+  (`ShellLifecycle`), as Android's shell activity does under a stream activity
+  that finishes: the shell's return ends its launch scene and gives the focus
+  to the started game, else to the screen's element. A D-pad press that still
+  finds no element focused gives the focus back first (`ShellFocus`).
 - **No compile on the screen.** libplacebo compiles a pass the first time it
   draws it (about 200 ms for the first picture on the Steam Deck, the same for
   the menu's first blur: 17 to 22 dropped frames). The `Warmer` draws, on a
@@ -93,10 +102,18 @@ full screen over the DELOS window, drawn by the HDR presenter
   before that.
 - **The second window stays unseen.** KDE Plasma: the window asks the Plasma
   shell (`org_kde_plasma_surface`) to stay out of the task bar and the window
-  switcher (`hdr_session.cpp`). gamescope shows one window of an app: while the
-  HDR window shows, the DELOS window is hidden, and it comes back before the
-  HDR window leaves. The stream counts as focused while either window has
-  focus (150 ms settle), and clipboard sync follows that.
+  switcher (`hdr_session.cpp`). gamescope shows one window of an app (the
+  newest mapped one): while the HDR window shows, the DELOS window is hidden.
+  At the end it comes back fully transparent (`_NET_WM_WINDOW_OPACITY` 0, no
+  window gamescope shows or focuses), because a shown-again window still has
+  the picture it was hidden with (the launch tunnel flashed for about 140 ms,
+  DELOS-linux#12); when its fourth new picture starts (at most 500 ms), the
+  earlier ones showing the exit's flat cover and arriving portal, it turns
+  opaque and the HDR window leaves: the portal goes on from the HDR window's
+  last, flat picture as on Android. The shell keeps that cover while the
+  portal arrives, even as the window resumes again with each focus change.
+  The stream counts as focused while either window has focus (150 ms
+  settle), and clipboard sync follows that.
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,
@@ -191,7 +208,11 @@ full screen over the DELOS window, drawn by the HDR presenter
   thread uses the device: the interface's thread only says that a new picture
   waits, and the presenter calls the renderer between its frames, so the two
   threads never wait on each other's locks (they did, and froze). Nothing is
-  drawn on the CPU, read back or uploaded.
+  drawn on the CPU, read back or uploaded. Skia's Vulkan gradients of exactly
+  three or four intervals come out wrong in 8×8-pixel blocks on the Steam
+  Deck's RADV (Mesa 26.2; DELOS-linux#12: the exit portal's specks), so the
+  shared gradients the HDR window draws go through `blockSafeStops` (Android
+  `ui/Art.kt`): five intervals, the same look.
   The window blends the newest picture over the video as plvk.cpp draws its
   overlays, in the colour the desktop shows SDR windows in: gamma 2.2 (KWin
   blends and shows sRGB content as gamma 2.2; the piecewise sRGB curve made the

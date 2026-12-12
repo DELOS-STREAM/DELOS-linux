@@ -6,8 +6,9 @@ Pearl: deblock (8 px grid) -> detail at stream size (Sharpen only's CAS at
 strength s behind the 1..6/255 5-tap luma range gate, clarity c * d / (1 + |d| / 0.06), d = luma - mip level 2 of the
 smoothed picture) -> FSR 1 EASU 12-tap upscale with the 2x2 clamp.
 
-The network runs at half the stream size on features of the deblocked picture and outputs bounded per-pixel parameters,
-read bilinearly at the stream size:
+The network runs at half the stream size on features of the deblocked picture, plus two inputs constant over a frame
+(the stream's bit rate, qn, and the upscale's scale, sn; see features), and outputs bounded per-pixel parameters, read
+bilinearly at the stream size:
   kdb   deblock strength      x1 = x0 + kdb (deblock(x0) - x0)        [0, 2]      Pearl: 1
   m     smoothing             x2 = x1 + m (blur3x3(x1) - x1)           [0, 1]      Pearl: 0
   s     detail strength       CAS strength                             [0, 1.4]    Pearl: 0.7 + 0.3 t
@@ -154,11 +155,24 @@ def easu(lr, H, W, clamp=True):
 # ---------------- the parameter network ----------------
 NAMES = ("kdb", "m", "s", "gam", "c")
 NFEAT = 10
+# Layer 1's inputs: the NFEAT picture features, then the stream's bit rate (q) and scale, constant over a frame
+INPUTS = NFEAT + 2
 
 
-def features(xdb, hdr):
-    """(B,10,h/2,w/2): the 2x2 luma block minus its mean (x16), the mean, the 5-tap range (2x2 max, x16), |luma - mip 2|
-    (2x2 mean, x16), the 8 px grid's border columns/rows (half-size index mod 4 in {0, 3}), the HDR flag."""
+def qn(bpp):
+    """The bit-rate input: bpp = bits per stream pixel, averaged over the last 30 frames (0.125 bpp -> 0, 1 bpp -> 1)."""
+    return ((torch.log2(bpp.clamp_min(1e-4)) + 3) / 3).clamp(-1.5, 1.5)
+
+
+def sn(scale):
+    """The scale input: scale = output height / stream height (1.5 -> 0, 2 -> 1; 1:1 and downscales as 1)."""
+    return ((scale - 1.5) * 2).clamp(-1, 3)
+
+
+def features(xdb, hdr, bpp, scale):
+    """(B,12,h/2,w/2): the 2x2 luma block minus its mean (x16), the mean, the 5-tap range (2x2 max, x16), |luma - mip 2|
+    (2x2 mean, x16), the 8 px grid's border columns/rows (half-size index mod 4 in {0, 3}), the HDR flag, qn(bpp) and
+    sn(scale). The last two are constant per frame: the app folds them into layer 1's bias."""
     Y = luma(xdb)
     U = F.pixel_unshuffle(Y, 2)
     mu = U.mean(1, keepdim=True)
@@ -167,18 +181,18 @@ def features(xdb, hdr):
     B, _, h, w = U.shape
     gx = ((torch.arange(w, device=xdb.device) % 4) % 3 == 0).to(xdb.dtype).view(1, 1, 1, w).expand(B, 1, h, w)
     gy = ((torch.arange(h, device=xdb.device) % 4) % 3 == 0).to(xdb.dtype).view(1, 1, h, 1).expand(B, 1, h, w)
-    hf = hdr.to(xdb.dtype).view(B, 1, 1, 1).expand(B, 1, h, w)
-    return torch.cat([(U - mu) * 16, mu, r, dm, gx, gy, hf], 1)
+    const = lambda v: v.to(xdb.dtype).view(B, 1, 1, 1).expand(B, 1, h, w)
+    return torch.cat([(U - mu) * 16, mu, r, dm, gx, gy, const(hdr), const(qn(bpp)), const(sn(scale))], 1)
 
 
 class PNet(nn.Module):
-    """1x1 (10->C) -> depthwise 3x3 + 1x1 -> depthwise 3x3 dilation 2 [+ 1x1 -> depthwise 3x3 for depth 4] -> 1x1 heads,
+    """1x1 (12->C) -> depthwise 3x3 + 1x1 -> depthwise 3x3 dilation 2 [+ 1x1 -> depthwise 3x3 for depth 4] -> 1x1 heads,
     ReLU between, replicate padding (texture clamp), all at half the stream size."""
 
     def __init__(self, C=6, residual=False, depth=3):
         super().__init__()
         self.C, self.residual, self.depth = C, residual, depth
-        self.l1 = nn.Conv2d(NFEAT, C, 1)
+        self.l1 = nn.Conv2d(INPUTS, C, 1)
         self.dw2 = nn.Conv2d(C, C, 3, padding=1, groups=C, padding_mode="replicate"); self.pw2 = nn.Conv2d(C, C, 1)
         self.dw3 = nn.Conv2d(C, C, 3, padding=2, dilation=2, groups=C, padding_mode="replicate")
         if depth == 4:
@@ -192,7 +206,7 @@ class PNet(nn.Module):
             self.head.bias[1] = -6.0  # m ~ 0
             self.head.bias[4] = math.log(.375 / .625)  # c = 0.3
 
-    def macs_per_half_px(self):
+    def macs_per_half_px(self):  # q and scale fold into layer 1's bias: no MAC
         C = self.C
         m = NFEAT * C + 9 * C + C * C + 9 * C + C * self.K
         if self.depth == 4: m += C * C + 9 * C
@@ -235,11 +249,13 @@ def pearl_stream(x0, P, xdb=None, quant=False):
     return q8(xd) if quant else xd
 
 
-def run(net, x0, hdr, H, W, quant=False, P=None):
-    """Full learned Pearl: (B,3,h,w) decoded stream -> (B,3,H,W), plus the parameter maps. net None = today's Pearl."""
+def run(net, x0, hdr, H, W, bpp, quant=False, P=None):
+    """Full learned Pearl: (B,3,h,w) decoded stream at bpp bits per pixel (B,) -> (B,3,H,W), plus the parameter maps.
+    net None = today's Pearl."""
     xdb = deblock(x0)
     if P is None:
-        P = const_params(x0) if net is None else params_from(net(features(xdb, hdr)), x0.shape[2:])
+        scale = torch.full((x0.shape[0],), H / x0.shape[2])
+        P = const_params(x0) if net is None else params_from(net(features(xdb, hdr, bpp, scale)), x0.shape[2:])
     xd = pearl_stream(x0, P, xdb, quant)
     o = easu(xd, H, W)
     return (q8(o) if quant else o), P

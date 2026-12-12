@@ -1,9 +1,11 @@
 #version 310 es
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
-// DELOS Pearl, pass 1 of 3, at the stream's size: smooths the decoder's 8 px block borders where the picture is flat
+// DELOS Pearl, deblocking pass, at the stream's size: smooths the decoder's 8 px block borders where the picture is flat
 // on both sides and the step is small (a block edge, not a real edge). Vertical borders first, then horizontal ones on
 // that result, as PearlFilter.deblock does; PearlFilter.java is the CPU reference and explains the constants. Keep the
 // two in step. Values stay in the stream's encoding (SDR gamma or HDR code values).
+// Every pixel runs the same code on the 4x4 window of its borders (a border pixel's p1 p0 q0 q1 in both directions):
+// the pixels of a GPU wave always straddle the grid, so branches would make every wave run every path.
 precision highp float;
 precision highp int;
 uniform highp sampler2D source;
@@ -17,15 +19,6 @@ const float BLOCK_FLAT = 0.012;
 const float BLOCK_SHIFT = 0.03;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-ivec2 size;
-
-// A pixel by picture position (x from the left, y from the top), the nearest edge pixel outside the picture
-vec3 at(int x, int y) {
-    x = clamp(x, 0, size.x - 1);
-    y = clamp(y, 0, size.y - 1);
-    return texelFetch(source, ivec2(x, topRowLast != 0 ? size.y - 1 - y : y), 0).rgb;
-}
-
 // How far p0 moves towards q0 (and q0 back towards p0) across the border p1 p0 | q0 q1; zero unless it is a block edge
 vec3 borderShift(vec3 p1, vec3 p0, vec3 q0, vec3 q1) {
     float lp1 = dot(p1, LUMA), lp0 = dot(p0, LUMA), lq0 = dot(q0, LUMA), lq1 = dot(q1, LUMA);
@@ -33,24 +26,31 @@ vec3 borderShift(vec3 p1, vec3 p0, vec3 q0, vec3 q1) {
     return blockEdge ? clamp(((q0 - p0) * 4.0 + (p1 - q1)) * 0.125, -BLOCK_SHIFT, BLOCK_SHIFT) : vec3(0.0);
 }
 
-// The pixel once the vertical borders (between columns 8k-1 and 8k, up to the second last column) are smoothed
-vec3 acrossColumns(int x, int y) {
-    vec3 c = at(x, y);
-    int m = x % BLOCK;
-    if (m == BLOCK - 1 && x + 1 <= size.x - 2) return c + borderShift(at(x - 1, y), c, at(x + 1, y), at(x + 2, y));
-    if (m == 0 && x >= BLOCK && x <= size.x - 2) return c - borderShift(at(x - 2, y), at(x - 1, y), c, at(x + 1, y));
-    return c;
+// The pixel's role at the borders along one axis, by its picture position v in a picture n long: 1 when it is p0 (the
+// last pixel before a border, up to the second last pixel's border), -1 when it is q0, 0 elsewhere
+float side(int v, int n) {
+    int m = v % BLOCK;
+    return m == BLOCK - 1 && v + 1 <= n - 2 ? 1.0 : m == 0 && v >= BLOCK && v <= n - 2 ? -1.0 : 0.0;
 }
 
 void main() {
-    size = textureSize(source, 0);
+    ivec2 size = textureSize(source, 0);
     int x = int(gl_FragCoord.x);
     int y = topRowLast != 0 ? size.y - 1 - int(gl_FragCoord.y) : int(gl_FragCoord.y);
-    vec3 c = acrossColumns(x, y);
-    int m = y % BLOCK;
-    if (m == BLOCK - 1 && y + 1 <= size.y - 2)
-        c += borderShift(acrossColumns(x, y - 1), c, acrossColumns(x, y + 1), acrossColumns(x, y + 2));
-    else if (m == 0 && y >= BLOCK && y <= size.y - 2)
-        c -= borderShift(acrossColumns(x, y - 2), acrossColumns(x, y - 1), c, acrossColumns(x, y + 1));
-    color = vec4(c, 1.0);
+    float sx = side(x, size.x), sy = side(y, size.y);
+    // The window's columns (rows) p1 p0 q0 q1 of the pixel's border, the pixel at p0 or q0; at no border the pixel is
+    // p0 and the window's other pixels do not count (the edge repeated: they may lie outside the picture)
+    int cx = sx < 0.0 ? 2 : 1, cy = sy < 0.0 ? 2 : 1;
+    ivec4 xs = clamp(ivec4(x - cx) + ivec4(0, 1, 2, 3), 0, size.x - 1);
+    ivec4 ys = clamp(ivec4(y - cy) + ivec4(0, 1, 2, 3), 0, size.y - 1);
+    if (topRowLast != 0) ys = size.y - 1 - ys;
+    // Each window row once its vertical border is smoothed (0 x the shift where the pixel is at none)
+    vec3 across[4];
+    for (int j = 0; j < 4; j++) {
+        vec3 p1 = texelFetch(source, ivec2(xs.x, ys[j]), 0).rgb, p0 = texelFetch(source, ivec2(xs.y, ys[j]), 0).rgb;
+        vec3 q0 = texelFetch(source, ivec2(xs.z, ys[j]), 0).rgb, q1 = texelFetch(source, ivec2(xs.w, ys[j]), 0).rgb;
+        across[j] = (cx == 1 ? p0 : q0) + sx * borderShift(p1, p0, q0, q1);
+    }
+    vec3 c = cy == 1 ? across[1] : across[2];
+    color = vec4(c + sy * borderShift(across[0], across[1], across[2], across[3]), 1.0);
 }

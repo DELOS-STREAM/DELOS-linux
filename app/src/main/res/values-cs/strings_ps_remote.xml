@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">hra přes internet: přihlášení k PSN</string>
+    <string name="ps_remote_step_find">hra přes internet: hledání konzole na PSN</string>
+    <string name="ps_remote_step_session">hra přes internet: relace PSN</string>
+    <string name="ps_remote_step_wake">hra přes internet: probouzení konzole přes PSN</string>
+    <string name="ps_remote_step_ctrl_hole">hra přes internet: připojování ke konzoli (ovládání)</string>
+    <string name="ps_remote_step_register">hra přes internet: registrace u konzole</string>
+    <string name="ps_remote_step_ctrl">hra přes internet: otevírání relace</string>
+    <string name="ps_remote_step_data_hole">hra přes internet: připojování ke konzoli (stream)</string>
+    <string name="ps_remote_step_switch">hra přes internet: spouštění streamu</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">%1$s nebyla v této síti nalezena. Pro hraní mimo domov zapni Hrát přes internet v nastavení PlayStationu (Síť).</string>
+    <string name="ps_remote_handover">Wi-Fi vypadla: přepínám na hru přes internet</string>
+    <string name="ps_remote_handover_metered">Wi-Fi vypadla: přepínám na hru přes internet přes mobilní data</string>
+    <string name="ps_metered_notice">Měřená síť: stream použije nejvýš %1$d Mbps, asi %2$s GB za hodinu.</string>
+    <string name="ps_remote_reason_sign_in">PSN už přihlášení nepřijímá. Znovu zapni Hrát přes internet v nastavení PlayStationu.</string>
+    <string name="ps_remote_reason_psn">PSN neodpověděla včas. Zkontroluj připojení a zkus to znovu.</string>
+    <string name="ps_remote_reason_no_console">Na tvém účtu PSN není žádná konzole se zapnutým Remote Play.</string>
+    <string name="ps_remote_reason_console">Konzole neodpověděla. Musí být zapnutá nebo v klidovém režimu, připojená k internetu a se zapnutým Remote Play.</string>
+    <string name="ps_remote_reason_nat">Tahle síť a síť konzole se nemůžou spojit přímo. Zkus jinou síť, třeba mobilní data.</string>
+    <string name="ps_remote_reason_udp">Tahle síť blokuje spojení, které hra přes internet potřebuje. Zkus jinou síť, třeba mobilní data.</string>
+    <string name="ps_remote_reason_ipv4">Tahle síť nemá připojení IPv4, které hra přes internet potřebuje. Zkus jinou síť.</string>
+    <string name="ps_remote_reason_registration">Konzole spojení odmítla. Spáruj ji znovu doma.</string>
+    <string name="ps_remote_reason_other">Spojení se přerušilo. Podrobnosti jsou v diagnostickém logu.</string>
+    <string name="ps_internet_play_on">Hra přes internet je zapnutá</string>
+    <string name="ps_internet_play_off">Hra přes internet je vypnutá: zařízení je odhlášené z PSN</string>
+    <string name="ps_internet_play_not_kept">PSN nedala přihlášení, které jde uchovat. Hra přes internet zůstává vypnutá.</string>
+    <string name="ps_settings_section_internet">Hra přes internet</string>
+    <string name="ps_settings_internet_play_title">Hrát přes internet</string>
+    <string name="ps_settings_internet_play_description">Hraj na PS5 mimo domov přes PSN. Zapnutí otevře přihlášení Sony a přihlášení se uloží v tomto zařízení, šifrovaně. Vypnutí zařízení odhlásí z PSN; v nastavení účtu PSN můžeš odhlásit všechna zařízení. Obě sítě musí povolit přímé spojení. Nejde o oficiální funkci Sony.</string>
+    <string name="ps_settings_internet_handover_title">Hrát dál, když vypadne Wi-Fi</string>
+    <string name="ps_settings_internet_handover_description">Když stream spuštěný doma ztratí Wi-Fi, pokračuje přes internet a PSN, třeba na mobilních datech. Vypnuto: stream čeká na domácí síť. Vyžaduje Hrát přes internet.</string>
+    <string name="ps_settings_metered_bitrate_description">Nejvyšší datový tok streamu z PlayStationu v síti, kterou Android označí jako měřenou, třeba mobilní data nebo některé hotspoty, doma i přes internet. Nižší hodnota spotřebuje méně dat. 5 Mbps je asi 2,3 GB za hodinu.</string>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ps_remote_step_sign_in">인터넷 플레이: PSN 로그인</string>
+    <string name="ps_remote_step_find">인터넷 플레이: PSN에서 콘솔 찾는 중</string>
+    <string name="ps_remote_step_session">인터넷 플레이: PSN 세션</string>
+    <string name="ps_remote_step_wake">인터넷 플레이: PSN으로 콘솔 깨우는 중</string>
+    <string name="ps_remote_step_ctrl_hole">인터넷 플레이: 콘솔에 연결 중(컨트롤)</string>
+    <string name="ps_remote_step_register">인터넷 플레이: 콘솔에 등록 중</string>
+    <string name="ps_remote_step_ctrl">인터넷 플레이: 세션 여는 중</string>
+    <string name="ps_remote_step_data_hole">인터넷 플레이: 콘솔에 연결 중(스트림)</string>
+    <string name="ps_remote_step_switch">인터넷 플레이: 스트림 시작 중</string>
+    <string name="ps_remote_failed">%1$s (%2$s)</string>
+    <string name="ps_remote_not_signed_in">이 네트워크에서 %1$s을(를) 찾지 못했어요. 밖에서 플레이하려면 PlayStation 설정(네트워크)에서 인터넷으로 플레이를 켜세요.</string>
+    <string name="ps_remote_handover">Wi-Fi 끊김: 인터넷 플레이로 전환하는 중</string>
+    <string name="ps_remote_handover_metered">Wi-Fi 끊김: 모바일 데이터로 인터넷 플레이로 전환하는 중</string>
+    <string name="ps_metered_notice">종량제 네트워크: 스트림은 최대 %1$d Mbps, 시간당 약 %2$s GB를 사용해요.</string>
+    <string name="ps_remote_reason_sign_in">PSN이 더 이상 로그인을 받지 않아요. PlayStation 설정에서 인터넷으로 플레이를 다시 켜세요.</string>
+    <string name="ps_remote_reason_psn">PSN이 제시간에 응답하지 않았어요. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="ps_remote_reason_no_console">PSN 계정에서 리모트 플레이가 켜진 콘솔을 찾지 못했어요.</string>
+    <string name="ps_remote_reason_console">콘솔이 응답하지 않았어요. 콘솔이 켜져 있거나 휴식 모드이고, 인터넷에 연결되어 있으며 리모트 플레이가 켜져 있어야 해요.</string>
+    <string name="ps_remote_reason_nat">이 네트워크와 콘솔의 네트워크는 직접 연결할 수 없어요. 모바일 데이터 같은 다른 네트워크를 사용해 보세요.</string>
+    <string name="ps_remote_reason_udp">이 네트워크가 인터넷 플레이에 필요한 연결을 막고 있어요. 모바일 데이터 같은 다른 네트워크를 사용해 보세요.</string>
+    <string name="ps_remote_reason_ipv4">이 네트워크에는 인터넷 플레이에 필요한 IPv4 연결이 없어요. 다른 네트워크를 사용해 보세요.</string>
+    <string name="ps_remote_reason_registration">콘솔이 연결을 거부했어요. 집 네트워크에서 다시 등록하세요.</string>
+    <string name="ps_remote_reason_other">연결이 끊겼어요. 자세한 내용은 진단 로그에 있어요.</string>
+    <string name="ps_internet_play_on">인터넷 플레이가 켜졌어요</string>
+    <string name="ps_internet_play_off">인터넷 플레이가 꺼졌어요: 이 기기는 PSN에서 로그아웃했어요</string>
+    <string name="ps_internet_play_not_kept">PSN에서 저장할 수 있는 로그인을 받지 못했어요. 인터넷 플레이는 꺼진 상태로 남아요.</string>
+    <string name="ps_settings_section_internet">인터넷 플레이</string>
+    <string name="ps_settings_internet_play_title">인터넷으로 플레이</string>
+    <string name="ps_settings_internet_play_description">밖에서 PSN을 통해 PS5를 플레이해요. 켜면 Sony 로그인이 열리고, 로그인은 이 기기에 암호화되어 저장돼요. 끄면 이 기기가 PSN에서 로그아웃해요. PSN 계정 설정에서 모든 기기를 로그아웃할 수 있어요. 두 네트워크 모두 직접 연결을 허용해야 해요. Sony의 공식 기능이 아니에요.</string>
+    <string name="ps_settings_internet_handover_title">Wi-Fi가 끊겨도 계속 플레이</string>
+    <string name="ps_settings_internet_handover_description">집에서 시작한 스트림이 Wi-Fi를 잃으면 모바일 데이터 등으로 인터넷과 PSN을 통해 계속돼요. 끄면 스트림이 집 네트워크를 기다려요. 인터넷으로 플레이가 필요해요.</string>
+    <string name="ps_settings_metered_bitrate_description">Android가 종량제로 표시한 네트워크(모바일 데이터, 일부 핫스폿 등)에서 PlayStation 스트림이 사용하는 최대값이에요. 집에서도 인터넷으로도 적용돼요. 값이 낮을수록 데이터를 적게 써요. 5 Mbps는 시간당 약 2.3 GB예요.</string>
+</resources>

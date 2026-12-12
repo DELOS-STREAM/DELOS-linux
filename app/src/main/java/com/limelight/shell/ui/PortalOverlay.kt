@@ -137,9 +137,10 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                         val halo = 36f * k
                         val outer = radius + halo
                         drawCircle(
+                            // Never three or four intervals (blockSafeStops): the glow came out in blocks on some Vulkan drivers
                             Brush.radialGradient(
-                                0f to Color.Transparent, ((radius - halo) / outer).coerceAtLeast(0f) to Color.Transparent,
-                                radius / outer to colors.glow, 1f to Color.Transparent,
+                                *blockSafeStops(0f to Color.Transparent, ((radius - halo) / outer).coerceAtLeast(0f) to Color.Transparent,
+                                    radius / outer to colors.glow, 1f to Color.Transparent),
                                 center = center, radius = outer,
                             ),
                             radius = outer, center = center, alpha = alpha,
@@ -151,7 +152,8 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                     if (f > 0f && f < 1f) {
                         val r = 100f * k * (.5f + 15.5f * f)
                         drawCircle(
-                            Brush.radialGradient(0f to colors.accent, .45f to colors.accent2, .7f to Color.Transparent, center = center, radius = r),
+                            Brush.radialGradient(*blockSafeStops(0f to colors.accent, .45f to colors.accent2, .7f to Color.Transparent),
+                                center = center, radius = r),
                             radius = r, center = center, alpha = 1f - f,
                         )
                     }

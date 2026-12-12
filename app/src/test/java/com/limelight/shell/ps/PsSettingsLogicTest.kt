@@ -1,6 +1,7 @@
 package com.limelight.shell.ps
 
 import com.limelight.R
+import com.limelight.ps.PsPrefs
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -60,7 +61,7 @@ class PsSettingsLogicTest {
             PsSettingsTab.STREAM to listOf(R.string.settings_section_video, R.string.settings_section_timing),
             PsSettingsTab.PICTURE to listOf(R.string.settings_section_picture, R.string.settings_section_enhancement,
                 R.string.settings_native_section_displays, R.string.settings_native_section_statistics),
-            PsSettingsTab.NETWORK to listOf(R.string.settings_section_network),
+            PsSettingsTab.NETWORK to listOf(R.string.settings_section_network, R.string.ps_settings_section_internet),
             PsSettingsTab.CONTROLLER to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble, R.string.settings_section_motion),
             PsSettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio),
             PsSettingsTab.APPEARANCE to listOf(R.string.title_ambient_mode),
@@ -76,7 +77,7 @@ class PsSettingsLogicTest {
             "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
             "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
             "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",
-            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
+            "ps_auto_bitrate", "ps_unlock_bitrate", "ps_metered_bitrate", "ps_internet_play", "ps_internet_handover", "ps_keyframe_on_loss", "ps_visible_loss", "ps_video_queue",
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
@@ -97,6 +98,11 @@ class PsSettingsLogicTest {
         // Owner's order: the automatic bitrate switch sits right under the bitrate slider it controls
         assertEquals(stream.order("seekbar_bitrate_kbps") + 1, stream.order("ps_auto_bitrate"))
         assertTrue(stream.order("seekbar_bitrate_kbps") < stream.order("ps_unlock_bitrate"))
+        // The metered bitrate follows the bitrate rows, as on PC; internet play has its own section, the handover under its switch
+        assertEquals(stream.order("ps_unlock_bitrate") + 1, stream.order("ps_metered_bitrate"))
+        val network = PsSettingsTab.NETWORK
+        assertEquals(R.string.ps_settings_section_internet, network.section("ps_internet_play"))
+        assertEquals(network.order("ps_internet_play") + 1, network.order("ps_internet_handover"))
         val picture = PsSettingsTab.PICTURE
         assertEquals(R.string.settings_native_section_displays, picture.section("checkbox_enable_pip"))
         assertTrue(picture.order("checkbox_sgsr") < picture.order("list_sgsr_quality"))
@@ -106,5 +112,17 @@ class PsSettingsLogicTest {
         assertTrue(controls.order("checkbox_gamepad_motion_fallback") < controls.order("checkbox_force_device_motion"))
         assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_h"))
         assertTrue(controls.order("ps_gyro_aim") < controls.order("ps_gyro_aim_v"))
+    }
+
+    @Test fun `the metered bitrate caps a session only on a metered network`() {
+        assertEquals(PsPrefs.METERED_BITRATE_DEFAULT_KBPS, PsSettingsLogic.meteredBitrate(null))
+        assertEquals(PsPrefs.MIN_BITRATE_KBPS, PsSettingsLogic.meteredBitrate(500))
+        assertEquals(PsPrefs.MAX_BITRATE_KBPS, PsSettingsLogic.meteredBitrate(900_000))
+        // A fixed bitrate or the automatic ceiling, whichever is set, is held to the metered value; never raised to it
+        assertEquals(5_000, PsPrefs.sessionBitrateKbps(30_000, metered = true, meteredKbps = 5_000))
+        assertEquals(3_000, PsPrefs.sessionBitrateKbps(3_000, metered = true, meteredKbps = 5_000))
+        assertEquals(30_000, PsPrefs.sessionBitrateKbps(30_000, metered = false, meteredKbps = 5_000))
+        // What the notice tells: 5 Mbit/s is 2.25 GB in an hour
+        assertEquals(2.25, PsPrefs.gigabytesPerHour(5_000), 1e-9)
     }
 }

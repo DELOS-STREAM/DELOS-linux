@@ -993,20 +993,35 @@ public class NvHTTP implements PairingTransport {
         return performAndroidTlsHack(client).newCall(request);
     }
 
+    // Delos: the request, the PC's answer and the time it took go to the diagnostic log (no address, no pin)
     public boolean quitApp() throws IOException, XmlPullParserException {
-        String xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), "cancel");
-        if (getXmlString(xmlStr, "cancel", true).equals("0")) {
-            return false;
+        com.limelight.diag.DiagLog.i(com.limelight.diag.QuitLog.TAG, "Asking the PC to quit the running app");
+        long started = System.nanoTime();
+        String value = null;
+        try {
+            String xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), "cancel");
+            value = getXmlString(xmlStr, "cancel", true);
+            if (value.equals("0")) {
+                com.limelight.diag.DiagLog.w(com.limelight.diag.QuitLog.TAG,
+                        com.limelight.diag.QuitLog.cancelLine(value, null, (System.nanoTime() - started) / 1_000_000));
+                return false;
+            }
+
+            // Newer GFE versions will just return success even if quitting fails
+            // if we're not the original requestor.
+            if (getCurrentGame(getServerInfo(true)) != 0) {
+                // Generate a synthetic GfeResponseException letting the caller know
+                // that they can't kill someone else's stream.
+                throw new HostHttpResponseException(599, "");
+            }
+        } catch (IOException | XmlPullParserException | RuntimeException e) {
+            com.limelight.diag.DiagLog.w(com.limelight.diag.QuitLog.TAG,
+                    com.limelight.diag.QuitLog.cancelLine(value, e, (System.nanoTime() - started) / 1_000_000));
+            throw e;
         }
 
-        // Newer GFE versions will just return success even if quitting fails
-        // if we're not the original requestor.
-        if (getCurrentGame(getServerInfo(true)) != 0) {
-            // Generate a synthetic GfeResponseException letting the caller know
-            // that they can't kill someone else's stream.
-            throw new HostHttpResponseException(599, "");
-        }
-
+        com.limelight.diag.DiagLog.i(com.limelight.diag.QuitLog.TAG,
+                com.limelight.diag.QuitLog.cancelLine(value, null, (System.nanoTime() - started) / 1_000_000));
         return true;
     }
 

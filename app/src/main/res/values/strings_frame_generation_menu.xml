@@ -2,7 +2,7 @@
 <resources>
     <string name="stream_menu_tile_frame_gen">Frame-gen</string>
     <string name="stream_menu_row_multiplier">Multiplier</string>
-    <string name="stream_help_frame_generation">DELOS Tide, frame generation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once and is kept.</string>
+    <string name="stream_help_frame_generation">DELOS Tide, the DELOS team\'s own frame interpolation (beta). Best with a game at 60 fps; 30 fps shows artefacts. Applies at once and is kept.</string>
     <string name="stream_help_frame_generation_on">Turns DELOS Tide on or off and keeps it.</string>
     <string name="stream_help_multiplier">How many frames are shown per game frame: 2× makes a 30 fps game 60, 4× makes it 120.</string>
     <string name="stream_help_create">Presses the Create button on the console: screenshots and clips.</string>

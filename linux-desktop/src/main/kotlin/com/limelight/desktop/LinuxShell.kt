@@ -10,7 +10,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -142,6 +141,9 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         }
     }
     private val loggedPadKeys = HashSet<Long>()
+
+    /** The shell's focus while none of its elements has it: the screen's element, else its first one, takes it back. */
+    private val focus = ShellFocus { shell.restoreScreenFocus }
 
     init {
         // DelosApplication.onCreate
@@ -304,7 +306,9 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             InputKinds.isKeyboard(InputDevice.getDevice(event.deviceId)) -> keyboardAsPad(event, typing)
             else -> event
         }
-        return if (keys.dispatch(shellEvent)) null else shellEvent
+        if (keys.dispatch(shellEvent)) return null
+        // A D-pad press that finds no element focused only gives the focus back, as Android's window does
+        return if (focus.takesKey(shellEvent)) null else shellEvent
     }
 
     /** A touch, a click or a pointer move reached the window ([touch]: a press, else a move or the wheel). */
@@ -446,11 +450,13 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         // The stream covers the shell once it shows its own launch (an HDR stream's window: once it shows its content)
         val covered = stream != null && !stream.holdsShell
         DisposableEffect(window) {
-            val follow = LifecycleEventObserver { _, _ -> shellLifecycle.follow(window.currentState, streams.active?.holdsShell == false) }
+            val follow = LifecycleEventObserver { _, _ ->
+                shellLifecycle.follow(window.currentState, streams.active?.holdsShell == false, streams.active != null)
+            }
             window.addObserver(follow)
             onDispose { window.removeObserver(follow) }
         }
-        androidx.compose.runtime.SideEffect { shellLifecycle.follow(window.currentState, covered) }
+        androidx.compose.runtime.SideEffect { shellLifecycle.follow(window.currentState, covered, stream != null) }
         val lifecycle = shellLifecycle.lifecycle
         DisposableEffect(lifecycle) {
             val observer = LifecycleEventObserver { _, event ->
@@ -468,18 +474,17 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             }
         }
         // The window has the focus but no element of the shell has it, for a moment longer than any hand-over: the screen's element is
-        // focused again, silently, as Android gives a key with nothing focused to the screen's element. In gamescope the DELOS window
-        // is hidden during an HDR stream and its element's focus goes with it, and after a stream the exit portal that held the focus
-        // goes away: a pad then moved nothing until a touch focused something.
-        var shellHasFocus by androidx.compose.runtime.remember { mutableStateOf(false) }
+        // focused again, silently, else the shell's first element ([ShellFocus]), as Android gives a key with nothing focused to the
+        // screen. In gamescope the DELOS window is hidden during an HDR stream and its element's focus goes with it, and after a stream
+        // the exit portal that held the focus goes away: a pad then moved nothing until a touch focused something. A D-pad press that
+        // still finds nothing focused does the same ([dispatchKey]).
         val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-        androidx.compose.runtime.LaunchedEffect(windowFocused, stream == null, shellHasFocus) {
-            if (!windowFocused || stream != null || shellHasFocus) return@LaunchedEffect
+        androidx.compose.runtime.LaunchedEffect(windowFocused, stream == null, focus.held) {
+            if (!windowFocused || stream != null || focus.held) return@LaunchedEffect
             // The shell's own hand-overs (a layer closing, the return from a stream) put the focus back first
             kotlinx.coroutines.delay(FOCUS_RETURN_MS)
             feedback.silenceNextFocus()
-            val restored = runCatching { shell.restoreScreenFocus?.invoke() == true }.getOrDefault(false)
-            DiagLog.i("Window", "No element had the focus: ${if (restored) "the screen's element took it" else "the screen has none to take it"}") // l10n-ignore
+            DiagLog.i("Window", "No element had the focus: ${focus.restore().line}") // l10n-ignore
         }
         val shown = text
         // A finger taps, drags, flings and long-presses at Android's thresholds, not Compose for Desktop's
@@ -495,7 +500,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                 androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
                 TextKeyboardHost(textKeyboard) {
-                Box(Modifier.onFocusChanged { shellHasFocus = it.hasFocus }) {
+                Box(with(focus) { Modifier.shellFocus() }) {
                     CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
                         // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
                         Box(Modifier.arrowFocus().drawWithContent { if (!covered) drawContent() }) {
@@ -569,9 +574,23 @@ internal class ShellLifecycle : androidx.lifecycle.LifecycleOwner {
     private val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
     override val lifecycle: Lifecycle get() = registry
 
-    /** Takes the state of [window], at most CREATED while [covered]. Never DESTROYED: the window's end is the app's end. */
-    fun follow(window: Lifecycle.State, covered: Boolean) {
+    /** A stream runs while the shell stays resumed in front of it (its launch scene, while an HDR stream decides its window). */
+    private var heldByStream = false
+
+    /**
+     * Takes the state of [window], at most CREATED while a stream [covered] the shell. Never DESTROYED: the window's end is the app's
+     * end. A stream ([streaming]) that ends while the shell still showed its launch, never stopped, pauses and resumes the shell, as
+     * Android's shell activity is paused under the stream's and resumed when that finishes: the shell's return from the stream runs
+     * then (its launch scene ends, the focus goes back to the game).
+     */
+    fun follow(window: Lifecycle.State, covered: Boolean, streaming: Boolean) {
         val target = if (covered && window.isAtLeast(Lifecycle.State.STARTED)) Lifecycle.State.CREATED else window
+        if (target != Lifecycle.State.RESUMED) heldByStream = false
+        else if (streaming) heldByStream = true
+        else if (heldByStream) {
+            heldByStream = false
+            if (registry.currentState == Lifecycle.State.RESUMED) registry.currentState = Lifecycle.State.STARTED
+        }
         if (target == Lifecycle.State.DESTROYED || target == registry.currentState) return
         registry.currentState = if (target == Lifecycle.State.INITIALIZED) Lifecycle.State.CREATED else target
     }

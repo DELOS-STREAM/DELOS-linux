@@ -2,6 +2,7 @@ package com.limelight.nvstream.http;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
@@ -85,6 +86,24 @@ public class NvHttpTlsPinningTest {
         assertEquals(SERVER_INFO, clientPinnedTo(hostIdentity.cert).getServerInfo(true));
         assertEquals(1, host.requests.size());
         assertTrue(host.requests.get(0).target.startsWith("/serverinfo?"));
+    }
+
+    @Test
+    public void quitRefusedByTheHostIsNotAQuit() throws Exception {
+        try (FakeTlsHost refusing = new FakeTlsHost(hostIdentity, "<root status_code=\"200\"><cancel>0</cancel></root>")) {
+            NvHTTP http = new NvHTTP(new ComputerDetails.AddressTuple("127.0.0.1", closedHttpPort),
+                    refusing.port(), "0123456789ABCDEF", hostIdentity.cert, client);
+            assertFalse(http.quitApp());
+            assertTrue(refusing.requests.get(0).target.startsWith("/cancel?"));
+        }
+    }
+
+    @Test
+    public void quitNeverReachesAHostWithAnotherCert() throws Exception {
+        NvHTTP http = clientPinnedTo(other.cert);
+
+        assertThrows(SSLException.class, http::quitApp);
+        assertEquals(0, host.requests.size());
     }
 
     @Test

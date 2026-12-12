@@ -1,5 +1,6 @@
 package com.limelight.shell.data
 
+import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Intent
 import com.limelight.DelosStreamActivity
@@ -52,8 +53,11 @@ class GameLauncher(private val activity: Activity, private val repo: PcRepositor
 
     /** Quits the running game on the PC; [QuitResult.text] is the message to show. */
     suspend fun quit(pc: Pc, app: App): QuitResult = withContext(Dispatchers.IO) {
-        val binder = repo.binder ?: return@withContext QuitResult(QuitOutcome.STARTING)
+        val binder = repo.binder ?: return@withContext QuitResult(QuitOutcome.STARTING).also {
+            DiagLog.w("Quit", "Quit from the library: the PC list is still starting")
+        }
         val details = binder.getComputer(pc.uuid) ?: pc.details
+        DiagLog.i("Quit", "Quit from the library")
         try {
             val http = NvHTTP(
                 ServerHelper.getCurrentAddressFromComputer(details), details.httpsPort, binder.uniqueId, details.serverCert,

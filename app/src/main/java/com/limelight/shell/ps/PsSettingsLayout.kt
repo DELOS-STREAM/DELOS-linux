@@ -19,6 +19,7 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "video_format",
             "checkbox_enable_hdr",
             "ps_unlock_bitrate",
+            "ps_metered_bitrate",
         )),
         PsSettingsSection(R.string.settings_section_timing, listOf(
             "frame_pacing",
@@ -49,6 +50,11 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "ps_keyframe_on_loss",
             "ps_visible_loss",
             "ps_video_queue",
+        )),
+        // Internet play (Android, PS5): the opt-in that keeps a PSN sign-in, and the handover of a home stream to it
+        PsSettingsSection(R.string.ps_settings_section_internet, listOf(
+            "ps_internet_play",
+            "ps_internet_handover",
         )),
     )),
     CONTROLLER(R.string.settings_tab_controls, Symbols.SPORTS_ESPORTS, listOf(

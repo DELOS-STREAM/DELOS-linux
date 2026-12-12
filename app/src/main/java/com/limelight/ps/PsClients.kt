@@ -43,7 +43,7 @@ internal object PsHttp {
     }
 }
 
-class PsException(message: String, val reason: Long? = null, val httpStatus: Int? = null) : Exception(message) {
+open class PsException(message: String, val reason: Long? = null, val httpStatus: Int? = null) : Exception(message) {
     /** Preserve the console's unsigned 32-bit reason across NvConnectionListener's signed Int API. */
     val stageErrorCode: Int get() = reason?.toInt() ?: -1
 
@@ -89,13 +89,77 @@ object PsRegistrationClient {
 }
 
 /**
- * The ctrl channel (4.1–4.5): session init for the nonce, then the ctrl request and its binary messages. Holds the TCP socket for
+ * How the ctrl channel reaches the console: TCP on the LAN ([PsTcpCtrlTransport]), RUDP over the internet (ps/remote). Session init is
+ * one request and its answer; the ctrl request's answer opens a channel that carries the binary ctrl messages (header ‖ body).
+ */
+interface PsCtrlTransport : AutoCloseable {
+    /** host:port for the `Host` headers. */
+    val hostHeader: String
+    /** Extra steps of the local crypt counter right after the ctrl request is built (internet play on a PS5, 9.10). */
+    val ctrlCounterSkip: Int get() = 0
+    /** Sends the session init request; returns the console's answer (its header). */
+    fun sessionInit(request: ByteArray): PsHttpResponse
+    /** Sends the ctrl request; returns the answer, after which the channel stays open. */
+    fun openCtrl(request: ByteArray): PsHttpResponse
+    /** Sends one ctrl message. */
+    fun write(message: ByteArray)
+    /** The next ctrl message, or null when the channel ended. Blocks. */
+    fun read(): ByteArray?
+}
+
+/** The LAN ctrl transport: a TCP connection per request to [port] (9295); the ctrl one is held for the whole session. */
+class PsTcpCtrlTransport(private val host: InetAddress, private val port: Int) : PsCtrlTransport {
+    @Volatile private var socket: Socket? = null
+    override val hostHeader: String get() = "${host.hostAddress}:$port"
+
+    private fun connect(): Socket {
+        val s = Socket()
+        s.connect(InetSocketAddress(host, port), 5000)
+        s.soTimeout = 5000
+        return s
+    }
+
+    override fun sessionInit(request: ByteArray): PsHttpResponse = connect().use { s ->
+        s.getOutputStream().apply { write(request); flush() }
+        PsHttp.readResponse(s.getInputStream())
+    }
+
+    override fun openCtrl(request: ByteArray): PsHttpResponse {
+        val s = connect()
+        s.tcpNoDelay = true
+        try {
+            s.getOutputStream().apply { write(request); flush() }
+            val r = PsHttp.readResponse(s.getInputStream())
+            // The held ctrl connection waits for messages without a time-out (heartbeats keep it alive); set once, not per read
+            if (r.status == 200) { s.soTimeout = 0; socket = s } else s.close()
+            return r
+        } catch (e: Exception) { s.close(); throw e }
+    }
+
+    override fun write(message: ByteArray) { socket?.getOutputStream()?.apply { write(message); flush() } }
+
+    override fun read(): ByteArray? {
+        val s = socket ?: return null
+        val input = s.getInputStream()
+        val header = PsHttp.readBody(input, 8)
+        if (header.size < 8) return null
+        val length = ByteBuffer.wrap(header).int
+        return header + PsHttp.readBody(input, length)
+    }
+
+    override fun close() { runCatching { socket?.close() }; socket = null }
+}
+
+/**
+ * The ctrl channel (4.1–4.5): session init for the nonce, then the ctrl request and its binary messages. Holds the [transport] for
  * the whole session; [readLoop] answers heartbeats and reports the session id.
  */
-class PsCtrl(private val host: InetAddress, private val port: Int, val console: PsRegisteredConsole, private val codec: PsCodec) : AutoCloseable {
+class PsCtrl(private val transport: PsCtrlTransport, val console: PsRegisteredConsole, private val codec: PsCodec) : AutoCloseable {
+    constructor(host: InetAddress, port: Int, console: PsRegisteredConsole, codec: PsCodec) : this(PsTcpCtrlTransport(host, port), console, codec)
+
     lateinit var crypt: RpCrypt
         private set
-    private var socket: Socket? = null
+    private var opened = false
     private var localCounter = 0L
     private var remoteCounter = 0L
     var serverType: Int = -1
@@ -104,25 +168,22 @@ class PsCtrl(private val host: InetAddress, private val port: Int, val console: 
     /** Session init then ctrl; returns after the console accepted the ctrl request. */
     fun open(did: ByteArray = PsSession.newDid()) {
         val target = console.target
-        val nonce = Socket().use { s ->
-            s.connect(InetSocketAddress(host, port), 5000)
-            s.soTimeout = 5000
-            val path = if (target.pre10) "/sce/rp/session" else "${target.sessionPrefix}init"
-            val head = "GET $path HTTP/1.1\r\nHost: ${host.hostAddress}:$port\r\nUser-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: 0\r\n" +
-                "RP-Registkey: ${PsSession.registKeyHeader(console.registKey)}\r\nRp-Version: ${target.rpVersion}\r\n\r\n"
-            s.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); flush() }
-            val r = PsHttp.readResponse(s.getInputStream())
+        val host = transport.hostHeader
+        val initPath = if (target.pre10) "/sce/rp/session" else "${target.sessionPrefix}init"
+        val init = "GET $initPath HTTP/1.1\r\nHost: $host\r\nUser-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: 0\r\n" +
+            "RP-Registkey: ${PsSession.registKeyHeader(console.registKey)}\r\nRp-Version: ${target.rpVersion}\r\n\r\n"
+        val nonce = transport.sessionInit(init.toByteArray(Charsets.US_ASCII)).let { r ->
             if (r.status != 200) throw PsException("session refused (${r.status}, reason ${r.reason?.toString(16)}, version ${r.header("RP-Version")})", r.reason, r.status)
             Base64.getDecoder().decode(r.header("RP-Nonce") ?: throw PsException("no nonce")).also { if (it.size != 16) throw PsException("nonce size ${it.size}") }
         }
         crypt = RpCrypt.session(target, nonce, console.morning)
         Thread.sleep(10)
         val (headers, next) = PsSession.ctrlHeaders(crypt, console.registKey, did, codec)
-        localCounter = next
+        localCounter = next + transport.ctrlCounterSkip
         val values = headers.toMap()
         val path = if (target.pre10) "/sce/rp/session/ctrl" else "${target.sessionPrefix}ctrl"
         val head = buildString {
-            append("GET $path HTTP/1.1\r\nHost: ${host.hostAddress}:$port\r\nUser-Agent: remoteplay Windows\r\nConnection: keep-alive\r\nContent-Length: 0\r\n")
+            append("GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: remoteplay Windows\r\nConnection: keep-alive\r\nContent-Length: 0\r\n")
             append("RP-Auth: ${values["RP-Auth"]}\r\nRP-Version: ${target.rpVersion}\r\nRP-Did: ${values["RP-Did"]}\r\nRP-ControllerType: 3\r\nRP-ClientType: 11\r\n")
             append("RP-OSType: ${values["RP-OSType"]}\r\nRP-ConPath: 1\r\n")
             if (target.ps5) append("RP-PadProcNo: 3\r\n")
@@ -130,47 +191,44 @@ class PsCtrl(private val host: InetAddress, private val port: Int, val console: 
             values["RP-StreamingType"]?.let { append("RP-StreamingType: $it\r\n") }
             append("\r\n")
         }
-        val s = Socket()
-        s.connect(InetSocketAddress(host, port), 5000)
-        s.soTimeout = 5000
-        s.tcpNoDelay = true
-        s.getOutputStream().apply { write(head.toByteArray(Charsets.US_ASCII)); flush() }
-        val r = PsHttp.readResponse(s.getInputStream())
-        if (r.status != 200) { s.close(); throw PsException("ctrl refused (${r.status}, reason ${r.reason?.toString(16)})", r.reason, r.status) }
+        val r = transport.openCtrl(head.toByteArray(Charsets.US_ASCII))
+        if (r.status != 200) { transport.close(); throw PsException("ctrl refused (${r.status}, reason ${r.reason?.toString(16)})", r.reason, r.status) }
         r.header("RP-Server-Type")?.let { serverType = u(crypt.decrypt(0, Base64.getDecoder().decode(it))[0]); remoteCounter = 1 }
-        if (r.header("RP-Prohibit") == "1") { s.close(); throw PsException("this content cannot be streamed") }
-        socket = s
+        if (r.header("RP-Prohibit") == "1") { transport.close(); throw PsException("this content cannot be streamed") }
+        opened = true
     }
 
     fun send(type: Int, payload: ByteArray = ByteArray(0)) {
-        val body = if (payload.isEmpty()) payload else crypt.encrypt(localCounter++, payload)
-        val out = ByteBuffer.allocate(8 + body.size).putInt(body.size).putShort(type.toShort()).putShort(0).put(body).array()
-        synchronized(this) { socket?.getOutputStream()?.apply { write(out); flush() } }
+        synchronized(this) {
+            if (!opened) return
+            val body = if (payload.isEmpty()) payload else crypt.encrypt(localCounter++, payload)
+            transport.write(ByteBuffer.allocate(8 + body.size).putInt(body.size).putShort(type.toShort()).putShort(0).put(body).array())
+        }
     }
 
-    /** Reads ctrl messages until the socket closes. Heartbeats are answered here; everything else goes to [onMessage]. */
+    /** Reads ctrl messages until the channel closes. Heartbeats are answered here; everything else goes to [onMessage]. */
     fun readLoop(onMessage: (type: Int, payload: ByteArray) -> Unit) {
-        val input = socket?.getInputStream() ?: return
-        socket?.soTimeout = 0
-        val header = ByteArray(8)
+        if (!opened) return
         while (true) {
-            if (PsHttp.readBody(input, 8).also { it.copyInto(header) }.size < 8) return
-            val b = ByteBuffer.wrap(header)
-            val length = b.int
+            val message = transport.read() ?: return
+            if (message.size < 8) return
+            val b = ByteBuffer.wrap(message)
+            b.int
             val type = b.short.toInt() and 0xFFFF
-            val raw = PsHttp.readBody(input, length)
+            val raw = message.copyOfRange(8, message.size)
             val payload = if (raw.isEmpty()) raw else crypt.decrypt(remoteCounter++, raw)
             if (type == HEARTBEAT_REQ) send(HEARTBEAT_REP) else onMessage(type, payload)
         }
     }
 
-    override fun close() { runCatching { socket?.close() }; socket = null }
+    override fun close() { opened = false; runCatching { transport.close() } }
 
     companion object {
         const val SESSION_ID = 0x0033
         const val HEARTBEAT_REQ = 0x00FE
         const val HEARTBEAT_REP = 0x01FE
         const val LOGIN_PIN_REQ = 0x0004
+        const val LOGIN = 0x0005
         const val GOTO_BED = 0x0050
         const val MIC_TOGGLE = 0x0036
         const val MIC_CONNECT = 0x0030

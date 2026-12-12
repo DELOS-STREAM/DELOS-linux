@@ -53,6 +53,20 @@ The paired PC or registered console sends video and audio and receives the user'
   certificate pairing. Sign-in obtains the PSN account ID; registration stores the console credentials used for
   later sessions. Sony's sign-in page runs in a JavaScript-enabled WebView; the app exchanges the authorization
   code for an account ID rather than collecting the password (`PsOAuth`, `PsSignInActivity`, `PsConsoleStore`).
+- Android internet play is opt-in (PlayStation settings → Network → Play over the internet). Only while it is on, the
+  sign-in keeps PSN access and refresh tokens (`PsnTokenStore`), used only for internet play of a PS5 that is not on
+  the local network (`ps/remote/`). The tokens include the `psn:clientapp` scope, so they are account credentials: they
+  are never logged, and at rest they are sealed with AES-GCM under a non-exportable Android Keystore key without user
+  authentication (IV and ciphertext in the preferences; a key that cannot be used counts as signed out, never plain
+  text). This protects against a copied data partition or file-level extraction, not against code running as the app.
+  Turning internet play off, a refused refresh, or removing the last paired PlayStation deletes the tokens, the account
+  and the console matches; there is no known server-side revoke for this client, and the PSN account page can sign out
+  every device. With internet play off, the sign-in is the plain one above (no device id, nothing kept but the account
+  ID). The client presents itself to PSN as Sony's Windows Remote Play client; this is not an official Sony feature
+  (the settings say so). Over the internet the
+  console is reached by a direct UDP path (hole punching, no relay); it is authenticated by the PSN session and by a
+  registration whose keys derive from the console's PSN `customData1` and the account ID, and the stream keeps the
+  same encryption as on the LAN.
 
 ### What is encrypted
 
@@ -110,6 +124,10 @@ Outbound connections:
 | `auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize` (HTTPS) | PSN sign-in: Android in a JavaScript-enabled WebView; DELOS for Linux in the system browser (no web view of its own) | OAuth client ID, scopes and redirect URL; Sony receives the sign-in |
 | `auth.api.sonyentertainmentnetwork.com/2.0/oauth/token` and `/token/<access_token>` (HTTPS) | Authorization-code exchange and account-ID lookup | Authorization code or access token and Basic client credentials |
 | `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | Android: the WebView intercepts the authorization code instead of loading this URL. DELOS for Linux: the browser loads it and the user copies its address; DELOS reads the clipboard every 0.5 s only while the sign-in step waits, takes only text that is new since the step began, starts with this exact URL and carries a code, exchanges the code at once and keeps only the account ID. No local listener: Sony's client accepts only this redirect URL, so a loopback callback cannot receive it |
+| `web.np.playstation.com/api/cloudAssistedNavigation` and `/api/sessionManager` (HTTPS) | Android internet play of a PS5 not found on the local network | PSN access token, the console list request, a Remote Play session, the start command and session messages carrying this device's network addresses (local, public) and ports |
+| `mobile-pushcl.np.communication.playstation.net` (HTTPS), then the push server it names (`wss://<host>/np/pushNotification`) | Android internet play, for the length of the connection setup and the stream | PSN access token; Sony pushes the session's notifications |
+| `stun.l.google.com`, `stun1.l.google.com` to `stun4.l.google.com` (UDP 19302), `stun.cloudflare.com` (UDP 3478) | Android internet play, at every connection, all at once with one server per address: up to four for the control path, up to three for the stream path | STUN Binding requests; the servers see the public IP address and port |
+| The PS5 over the internet (UDP, the address and port PSN signalling gives) | Android internet play | Connectivity checks, then registration, session and control over RUDP, Senkusha and the Takion stream, as on the LAN |
 | `images.igdb.com` (HTTPS) | Game images are displayed | Image-ID and size requests |
 | `store.steampowered.com` (HTTPS) | The user opens a Steam store link | App-ID URL |
 | Steam media URLs on `*.steamstatic.com` and `*.steampowered.com` (HTTPS) | Trailers and screenshots supplied by the metadata service | Media requests; the service filters these host suffixes |
@@ -145,6 +163,7 @@ Except for exported screenshots and the TV home screen row, this data is in priv
 | The diagnostic log and crash file | No |
 | Downloaded artwork and cached game facts | Yes, where the system backs up app files |
 | `ps_consoles`: PSN account ID (`account`), console names, addresses, MAC addresses, registration key (`regist`) and session credential (`morning`) | No: shared preferences are excluded from backup and device transfer |
+| `ps_psn` (Android, only while internet play is on): the sealed record of the PSN access and refresh tokens, their expiry and this device's PSN device id (AES-GCM, Android Keystore key); the PSN user id; each console's PSN device id; the id of a PSN session not yet left | No: shared preferences are excluded from backup and device transfer |
 | PlayStation preferences (`ps_settings`) | No: shared preferences are excluded from backup and device transfer |
 | Stream screenshots exported through MediaStore to shared `Pictures/DELOS` | Outside private app storage; accessible to other apps with Android media access and subject to the user's media-backup settings |
 | Android TV home screen row: the 16:9 game cards (`files/tvchannel`), and the PC names, game names and signed launch links of the recently played games in the system TV provider | Cards: yes, where the system backs up app files. The TV provider entries are outside private app storage: the launcher reads them, and the cards reach it through the exported, read-only poster provider, which opens only files inside `cache/boxart` and `files/tvchannel` |

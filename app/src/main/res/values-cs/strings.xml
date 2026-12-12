@@ -233,9 +233,9 @@
     <string name="summary_async_decode">MediaCodec předává hotové vyrovnávací paměti přes zpětná volání místo opakovaného dotazování. Pro H.264, HEVC a AV1; platí od příštího streamu. Vypni, pokud je tvůj dekodér méně stabilní.</string>
     <string name="title_sgsr">DELOS Pearl</string>
     <string name="subtitle_sgsr">Upscaler</string>
-    <string name="summary_sgsr">Zvětší video s nižším rozlišením pomocí DELOS Pearl. Vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Zapnout ho můžeš za chodu v nabídce streamu. Zvol rozlišení streamu nižší než rozlišení displeje.</string>
+    <string name="summary_sgsr">DELOS Pearl je vlastní upscaler týmu DELOS. Malá neuronová síť, kterou tým natrénoval, ho přizpůsobí každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Běží na GPU a vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Zapnout ho můžeš za chodu v nabídce streamu. Zvol rozlišení streamu nižší než rozlišení displeje.</string>
     <string name="title_sgsr_quality">Režim</string>
-    <string name="summary_sgsr_quality">DELOS Pearl zvětší každý snímek s ostrými hranami a kostičky z komprese místo zostření vyhladí. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
+    <string name="summary_sgsr_quality">DELOS Pearl, vlastní upscaler týmu DELOS, zvětší každý snímek; jeho malá natrénovaná síť se přizpůsobí každé části obrazu i bitrate, vyčistí kompresi a textury nechá ostré. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
     <string name="title_sgsr_sharpness">Ostrost</string>
     <string name="summary_sgsr_sharpness">Zostření navíc k tomu, které už dělá DELOS Pearl, od 0 do 100; 0 nepřidá nic. U režimu Jen zostření se přičte k jeho vlastním 50 %. Lze měnit za chodu.</string>
     <string name="title_sgsr_supersampling_level">Kvalita supersamplingu</string>

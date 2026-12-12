@@ -334,9 +334,10 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         }
     }
 
-    // If the element that had the focus before a menu opened is gone, the focused game takes it back
+    // If the element that had the focus before a menu opened is gone, the focused game takes it back. Keyed on this PC's requesters: a
+    // restorer made for an earlier PC would ask that PC's map, whose requesters no cover of this row uses
     val currentFocused by rememberUpdatedState(focused)
-    DisposableEffect(shell) {
+    DisposableEffect(shell, requesters) {
         shell.restoreScreenFocus = { runCatching { requester(currentFocused).requestFocus() }.getOrDefault(false) }
         onDispose { shell.restoreScreenFocus = null }
     }

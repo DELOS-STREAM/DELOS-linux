@@ -224,6 +224,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int videoFormat;
     private volatile Surface renderTarget;
     private volatile DelosOutput output;
+    // DELOS Pearl's bit-rate input (#116): measured from the decode units' sizes, made per stream in setup()
+    private volatile PearlQuality pearlQuality;
     // Per-frame stage times for measuring where the render path spends its time; null while not wanted
     private volatile LatencyStages latency;
     private volatile boolean outputFailed;
@@ -1081,7 +1083,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /** The GL output stage for the current settings, null when it is unavailable; {@code attachLater} for a live switch. */
     private DelosOutput createOutputStage(boolean attachLater) {
-        return DelosOutput.create(context, surfaceHost, renderTarget, initialWidth, initialHeight,
+        return DelosOutput.create(context, surfaceHost, renderTarget, initialWidth, initialHeight, pearlQuality,
                 outputSharpness(),
                 upscalerRequested ? prefs.upscalerMode.index() : UpscalerMode.SHARPEN_ONLY.index(),
                 prefs.supersamplingLevel,
@@ -1356,6 +1358,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.initialWidth = invertResolution ? height : width;
         this.initialHeight = invertResolution ? width : height;
         this.videoFormat = format;
+        pearlQuality = new PearlQuality(width, height, prefs.bitrate, targetFps);
         if (streamCapture != null) streamCapture.close();
         streamCapture = StreamCapture.start(context, format);
         this.refreshRate = redrawRate;
@@ -3148,6 +3151,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         StreamCapture capture = streamCapture;
         if (capture != null) capture.write(decodeUnitData, decodeUnitLength, frameNumber, frameType, receiveTimeUs);
+        pearlQuality.add(frameNumber, decodeUnitLength);
 
         if (lastFrameNumber == 0) {
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
