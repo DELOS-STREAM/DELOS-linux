@@ -1,14 +1,113 @@
 # DELOS for Linux: maintainer handoff (read this first)
 
-Updated 2026-12-06. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
+Updated 2026-12-12. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
 whole file before touching code, then [AGENTS.md](../AGENTS.md). The GitHub issues are the live state. This file explains
-the system, the rules and how to work. Tracking issue: [#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4).
+the system, the rules and how to work. Former tracking issue: [#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4) (closed).
 
-**Status: not ready for release yet, but close.** The interface, the stream engine, HDR, Game Mode and the Steam Deck
-controls work on the owner's Steam Deck OLED. What still stands before a first release: the open items of section 7
-(above all the owner's desktop (KDE) check of the HDR window fixes, packaging
-[#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) and Steam setup
-[#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)). No release, version or tag without the owner's word.
+**Status: release candidate on `main`, not released.** Preview 39 (`preview-39`, branch `linux-native`) is merged into
+`main` (`33e98470e`), and everything below landed on `main` after it. The interface, the stream engine, HDR, Game Mode,
+the Steam Deck controls, DELOS Pearl and DELOS Tide (SDR and HDR) and the release packages work; the release workflow
+ran green on `main` `5b6f0ace6` ([run](https://github.com/DELOS-STREAM/DELOS-linux/actions/runs/49022332949)). What
+stands before a release: the known leftovers in "Known leftovers" below and the open issues of section 7. No release,
+version or tag without the owner's word.
+
+## What changed since Preview 39 (2026-12-12)
+
+All on `main`, from `5f6ad8201` (merge of PR #17, Android parity after Preview 39) to `5b6f0ace6`. Shared code came in
+with real merges of DELOS-android `main` (`git merge android/main`), never as copied files.
+
+**Fixes found on the Steam Deck**
+- **Stale natives, ABI mismatch, silent freeze** ([#18](https://github.com/DELOS-STREAM/DELOS-linux/issues/18),
+  `b283ee44f`, `25ade1cf0`). An install over Preview 32 kept an old `libmoonlight-common-c.so` in `~/.cache/delos/native`:
+  `NativeLibraryBundle.loadMoonlightDependency` trusted the file beside the adapter, so `extract()`'s byte comparison never
+  ran. Under it, the Preview 39 natives were built on a newer system (OpenSSL 4 `libcrypto.so.4`, `libavcodec.so.63`,
+  `libavutil.so.61`, `libswscale.so.10`, libplacebo 387) than SteamOS 3.9.5 (`libcrypto.so.3`, `.62`, `.60`, `.9`, 360).
+  A refused library was swallowed and `MoonBridge.init` then threw on the AWT thread at game start: A did nothing and the
+  window froze. Now an adapter in the cache always takes the bundled core through `extract()`; a refused library is
+  logged with the missing file and shown as an error toast; `libdelos-core-fallback.so` (libc only) supplies
+  `MoonBridge.init` so the shell keeps working and a game start ends in "Couldn't start the stream";
+  `package/linux/check-native-deps.sh` runs `ldd` on the packaged natives (packaged smoke, `install-user.sh`, release CI).
+- **Steam Deck trackpads** ([#19](https://github.com/DELOS-STREAM/DELOS-linux/issues/19), `52e2109a4`, `f8ed66113`,
+  `638a8d285`, `85888c79a`, `85b194794`, `88e68dc6a`): a native pointer in streams and in the shell (smoothing, haptics, the
+  DELOS pointer in Game Mode), press by pressure, natural scrolling with a flywheel, scroll travel by swipe speed; the
+  wheel's finger is reported to the shell (`EVENT_WHEEL_FINGER`), so the media viewer pages one item per swipe
+  (`766829797`, `ced220f04`). Details in section 1, Input. Owner-checked on the Deck.
+- **HDR exit specks and stripes** ([#12](https://github.com/DELOS-STREAM/DELOS-linux/issues/12), `0a92d3b9e`, `124d9a018`,
+  `5bb3cee05`; Android `1456572c4`, `5cb00d4d7`). The interface dump showed Skia's Vulkan backend on the Deck's GPU (RADV)
+  drawing gradients with exactly **3 or 4 intervals** wrong (8×8 blocks; 1, 2 and 5-11 intervals are fine; Skia's
+  implicit flat intervals before a first stop above 0 and after a last stop below 1 count). The shared UI now keeps
+  gradients off that program. A second cause: gamescope switched to the DELOS window as soon as it was mapped, showing its
+  stale launch-tunnel picture for about 140 ms; the window now turns opaque for gamescope (`_NET_WM_WINDOW_OPACITY`) only
+  once it draws the exit, and the shell keeps the exit cover through a resume while the portal arrives. Owner-checked on
+  `8408410c0` (Game Mode, Disconnect and Quit app).
+- **Cancel during the launch** ([#20](https://github.com/DELOS-STREAM/DELOS-linux/issues/20), `0d231467e`; Android
+  `51b627dc5`): a cancelled start stops at its next step (no HDR window, pacing, PC request or connection after it), a
+  stream that ends while the launch scene still shows pauses and resumes the shell, and a shell with no focused element
+  gives the focus back to the screen's element (else the first one) before a D-pad press is handled. Owner-checked.
+
+**Features**
+- **DELOS Pearl and Sharpen** in the DELOS window for SDR streams (`531c4b667`; `LinuxPearl` is `Pearl.java` line for line
+  on GL) and **DELOS Tide** with the shared own motion (`285e04bd3`, `TideShaders`/`TideFlow`, scheduled by the window's
+  pacer); Tide at the display size and no Pearl for repeated frames (`41a85c529`).
+- **Pearl and Tide in HDR streams** ([#29](https://github.com/DELOS-STREAM/DELOS-linux/issues/29),
+  [#30](https://github.com/DELOS-STREAM/DELOS-linux/issues/30), `fa88f2eea`): the HDR window copies each frame into an
+  RGBA16F texture (PQ code values, no tone mapping), lends it to the bridge's GL context as OPAQUE_FD memory, runs
+  `LinuxDelosOutput` there and draws the result with the frame's colour and HDR metadata; `HdrFramePacer` plans Tide's
+  steps. **HDR gating** in the same commit: HDR is offered only where a display shows it (section 2, Detection).
+- **Frame budget note** (`52f917ac2`, Android `6237768fd`): `LinuxFrameBudgetMeter` counts due and missed pictures and
+  Tide steps per combination; at the stream's end the verdicts go to `FrameBudgetStore` and the Settings rows show the
+  note (replaces the overload toast; nothing shows during the stream).
+- **Per-frame stream QP** (`b08d2b528`, Android `7b6e86674`): the bridge hands every assembled H.264/HEVC/AV1 frame to
+  `onVideoUnit`; the shared `StreamQpParser` reads base QP and frame type into `PearlQuality.qp` (logged, not used by the
+  passes yet; DELOS-android#116).
+- **PlayStation**: internet play through PSN (`8918d98d2`; sign-in in the browser, the redirect address from the
+  clipboard; tokens sealed under a 0600 key file, see #31); the session kept for five minutes while DELOS is minimised
+  or under Steam's menus for over 10 s, resumed when it comes back (`5040fdb29`, Android `PsSessionPark`); the metered
+  bitrate applied to PS streams too, with Auto on metered networks (`cbea81f69`, `263c0b4e4`); the bitrate unlock capped
+  at 100 Mbit/s (`c1bcbf926`).
+- **Stream menu** (`46bc9bb80`, hooks Android `89ea2b011`): brightness of the built-in panel through logind
+  `Session.SetBrightness` (restored at the stream's end, hidden without a backlight), Android's pan and zoom (`PanZoom`,
+  SDR only), touch sensitivity (`StreamTouch`).
+- **Diagnostics export** saved to the XDG Downloads folder with *Open folder* (Android `b76c720ce`).
+- **Statistics**: the PyroWave backlog reading (`3aea84542`); every reading of
+  [#16](https://github.com/DELOS-STREAM/DELOS-linux/issues/16) is now fed.
+- **Release CI, installer, packages** ([#24](https://github.com/DELOS-STREAM/DELOS-linux/issues/24),
+  [#25](https://github.com/DELOS-STREAM/DELOS-linux/issues/25), merge `73343bcd9`): the release workflow (tags
+  `preview-*`/`v*` or by hand, publishes nothing) builds the portable archive in Steam Runtime 3 sniper with its own
+  OpenSSL, FFmpeg and libplacebo (RUNPATH `$ORIGIN`), checks it in sniper's platform image, builds the Arch package and
+  the Flatpak, and the DELOS installer with the Steam shortcut and its artwork plus `SHA256SUMS` (section 4).
+  `4f584e363` links libpthread for glibc before 2.34; `5b6f0ace6` skips the Pearl/Tide GL tests below desktop GL 4.1
+  (the sniper runner's software GL).
+- [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) is closed: Material You is N/A on Linux (DELOS's own
+  palette), Warp/Warp2 and VRR are N/A for this release (no frame-timeline or per-compositor VRR control from a client
+  window; settings hidden). [#27](https://github.com/DELOS-STREAM/DELOS-linux/issues/27) closed as not planned,
+  [#28](https://github.com/DELOS-STREAM/DELOS-linux/issues/28) fixed in the shared texts (Android `263c0b4e4`).
+
+**Workflow: `main` only.** `main` is the one development line. Every change is a short branch from `main`, merged back
+once its tests pass, then deleted; `linux-native` and `linux/real-shell` are history (do not push to them).
+
+## Known leftovers (before a release)
+
+- **Preview 39 copied Android code instead of merging it.** The Preview 39 line synced `app/` and `shell-desktop/` as
+  copied files ([UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md)), so the history does not show which Android commit each file
+  came from, and the first real `git merge android/main` after it (2026-12-11, `71311aa0a`) hit conflicts in those
+  files. Always merge; `git diff android/main -- app shell-desktop` must stay empty.
+- **FFmpeg 6 or newer is required, with no guard.** The natives use FFmpeg 6 APIs (`AV_CODEC_FLAG_COPY_OPAQUE` in
+  `ffmpeg_video_decoder.cpp`, `ch_layout` in `trailer_decoder.cpp`); an older FFmpeg fails at compile time with no clear
+  message. Add a version check (CMake or `LIBAVCODEC_VERSION_MAJOR`) or document the minimum.
+- **Per-frame JNI under a lock.** `cbVideoSubmit` (`moonlight_core_bridge.cpp`) holds `g_video_decoder_mutex` for the
+  whole decode unit, including the per-frame Java callbacks (received frame, `onVideoUnit` for the stream QP). A slow
+  Java side stalls the decode thread; move the callbacks out of the lock.
+- **HDR zoom not offered.** Pan and zoom works in SDR only; the HDR stream window draws the picture natively and does not
+  apply the zoom yet.
+- **Two flaky draw-rate tests** in `NativeStreamLinuxTest`: `decodedFramesAreDrawnAsTheyArrive` and
+  `pyroWaveFramesAreDrawnAsTheyArrive` fail intermittently on the Deck (drawn 73-91 of 360) on unchanged code; make their
+  timing robust instead of retrying them.
+- **PSN tokens and libsecret** ([#31](https://github.com/DELOS-STREAM/DELOS-linux/issues/31), open): keep the token key in
+  a Secret Service keyring when one runs; the 0600 key file stays the fallback.
+- **Not verified on devices:** a PS5 over the internet, Pearl/Tide in a live stream (SDR and HDR), HDR gating on a
+  desktop SDR or HDR monitor, brightness/zoom/touch sensitivity on the Deck's screen, the export toast in a desktop
+  session (see each commit's "Not verified").
 
 ## 0. Ten rules that matter most
 
@@ -43,21 +142,24 @@ in process (the same delos-common-c as Android).
 | Linux host | Window, fullscreen, settings store, discovery, pairing transport, the stream screen around the shared UI. | `linux-desktop/src/main/kotlin/com/limelight/desktop/` |
 | Engine | In-process: Android's `MoonBridge` JNI and delos-common-c built for Linux. The Moonlight Qt worker is removed ([#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6)). | `linux-desktop/src/native/moonlight_core_bridge.cpp`, `streaming/NativeStream.kt` |
 | Video (SDR) | FFmpeg, VA-API first, zero copy: VA surface → dma-buf → EGL image → GL planes the Compose stream screen draws (Lee's `6e0dc6de5`). CPU path as fallback. | `ffmpeg_video_decoder.cpp`, `va_surface_export.cpp`, `video_gl_frames.cpp` |
-| Video (HDR) | **One HDR window** (SDL + Vulkan + libplacebo) for the whole HDR stream, from the launch tunnel to the exit. The interface is recorded as Skia pictures on the UI thread and replayed by the presenter thread, the only Vulkan user. | `hdr_presenter*.cpp`, `HdrStreamWindow.kt`, `HdrOverlayScene.kt`, `HdrEntrance.kt` |
+| Video (HDR) | **One HDR window** (SDL + Vulkan + libplacebo) for the whole HDR stream, from the launch tunnel to the exit. The interface is recorded as Skia pictures on the UI thread and replayed by the presenter thread, the only Vulkan user. DELOS Pearl and Tide run on RGBA16F copies of the frames through the bridge's GL context (`fa88f2eea`). | `hdr_presenter*.cpp`, `HdrStreamWindow.kt`, `HdrOverlayScene.kt`, `HdrEntrance.kt` |
+| DELOS output (SDR) | DELOS Pearl, Sharpen and DELOS Tide inside the DELOS window's Skia draw, ported line for line from Android; the frame budget note from `LinuxFrameBudgetMeter`; the per-frame stream QP for Pearl. | `LinuxDelosOutput`, `LinuxPearl`, `LinuxTide*`, `DelosOutputPass` |
 | PyroWave | Vulkan decode → GL zero copy, CPU fallback; SDR only (HDR is a follow-up). | `pyrowave*` |
 | Frame pacing | One shared implementation for both presenters: Lowest latency (default), Balanced, Smoothest, Fast V-Sync, Phase lock (PC streams only, never PlayStation). | `StreamPacing`, `PacedDraws`, `WindowPacingMode.kt`, `LinuxPhaseLock.kt` |
 | Audio | Opus → PulseAudio protocol (PipeWire works); stereo, 5.1 and 7.1 with stereo downmix; Auto asks for the default sink's channels (`SurroundAuto.kt`, the sink followed by `SystemVolume`); the statistics' Audio reading. | `linux_audio_renderer.cpp` |
 | Input | Keyboard, mouse, SDL pads with rumble; held keys released on focus loss and menu open. **Steam Deck:** R4 = stream menu (also closes it), L4 = Guide, R5 = mouse emulation, L5 = Task View. **Trackpads** ([#19](https://github.com/DELOS-STREAM/DELOS-linux/issues/19)): right = mouse (press = left click, hold = drag), left = wheel with natural scrolling, the content following the finger (press = right click); a touch never clicks. The pads have no switch: a press is the finger's pressure (SDL's touchpad pressure) rising to 0.08 and letting go below 0.045, measured against Steam's own click (`trackpadPressDown`, `pressTrackpads`, tested with recorded pressure in `deck-trackpad-pressure.txt`); the firmware's click bit (about 0.27) counts too. The finger is smoothed over about 35 ms, movement below 0.1 pad widths/s is ignored (the pads' jitter) and the speed is accelerated (mouse 0.35x to 1.25x of 1200 px per pad width, wheel 0.4x to 4.5x of ten notches); the wheel is a flywheel whose speed eases towards the finger's over 200 ms along its main axis only, takes the finger's speed on a flick and spins on after the lift, and a flick of the mouse rolls on as a trackball (`GlideFriction`, `driveFlywheel`, tested with recorded Deck samples in `deck-trackpad-probe.txt`); the Deck's own haptic command (`SDL_GameControllerSendEffect`, feature report 0xEA) ticks each wheel notch and every 80 px of pointer movement and clicks when a press goes down and when it comes up. In Game Mode the same trackpads drive the shell: `SdlController.setShellPointer` makes the native side send pointer, wheel and button events, which reach Compose as a mouse through `ComposeTouch`; Steam's own mouse from the same fingers is dropped, and `TrackpadCursor` draws the pointer (gamescope shows none), hidden 3 s after the last trackpad input or when another input kind takes over. Non-PS pads report as Steam/Xbox type with no motion by default (Vibepollo's DualSense emulation stole game audio); gyro is opt-in ("Gyroscope on other gamepads"). **Game Mode:** Steam's `SDL_GAMECONTROLLER_IGNORE_DEVICES` hides the Deck's own pad (28de:1205); DELOS removes it from the list and skips Steam Input's virtual copy, which has no back buttons. gamescope turns touches into a mouse unless its touch mode is Passthrough: while DELOS has gamescope's focus it writes `STEAM_TOUCH_CLICK_MODE` 4 on every root that holds a mode and gives the old mode back when it loses the focus or ends (`GamescopeTouchMode.kt`). | `streaming/StreamInput.kt`, `input/`, `sdl_controller.cpp`, `PadMenuButtons.kt` |
-| PlayStation | Remote Play through the shared `PsConnection`. | `PsStreamHost.kt` |
-| Other ports | Stats overlay (Full and Compact, all 33 readings), Ambient mode, volume dial (libpulse), packet-loss prevention, stream screenshots (`$XDG_PICTURES_DIR/DELOS`, fallback `~/Pictures/DELOS`). | shared code plus Linux producers |
+| PlayStation | Remote Play through the shared `PsConnection`; internet play through PSN, session park/resume, metered bitrate. | `PsStreamHost.kt` |
+| Other ports | Stats overlay (Full and Compact, all readings fed), Ambient mode, volume dial (libpulse), packet-loss prevention, stream screenshots (`$XDG_PICTURES_DIR/DELOS`, fallback `~/Pictures/DELOS`), stream-menu brightness (logind), pan and zoom (SDR), touch sensitivity, diagnostics export to Downloads. | shared code plus Linux producers |
 
 Older documents (`PROJECT_STATE.md`, `HANDOVER.md`, `PORTING.md`, `BUGS.md`, `DECISIONS.md`) describe the earlier
 preview line with its own UI and the worker. They are history; where they disagree, this file and the code win.
 
 ## 2. HDR in detail (the hardest part; read before touching it)
 
-- **Detection.** HDR is offered where the window's Vulkan surface lists HDR10 and the PC streams HEVC Main10 or AV1 10-bit.
-  `DELOS_HDR=off` never offers it, `DELOS_HDR=force` forces it for tests.
+- **Detection.** HDR is offered only where a display shows it (`fa88f2eea`): gamescope's own HDR output, an output in HDR
+  mode or with headroom (`wp_color_management`), an EDID listing PQ without colour management, or the Steam Deck OLED panel
+  by its EDID; and the PC streams HEVC Main10 or AV1 10-bit. `DELOS_HDR=off` never offers it, `DELOS_HDR=force` forces it
+  for tests.
 - **One entrance.** The HDR window opens at launch at full size, stays transparent until KWin's open animation is over
   (`HdrReveal`), shows the launch tunnel, then the arrival, all in HDR. The DELOS window never draws the game (no SDR copy).
   `HdrEntrance` is one state machine (deciding → opening → connecting → arriving → live, or failed) with time limits.
@@ -100,8 +202,8 @@ preview line with its own UI and the worker. They are history; where they disagr
 
 | Branch | Use |
 |---|---|
-| `main` | The development line and the default branch (since 2026-12-06). Base new work on a branch from it and merge the branch back when it is done and tested. |
-| `linux-native`, `linux/real-shell` | The former development line, merged into `main`; kept until the owner removes them. Do not push to them. |
+| `main` | The only development line and the default branch (since 2026-12-06). Base new work on a short branch from it, merge the branch back when it is done and tested, then delete it. |
+| `linux-native`, `linux/real-shell` | History: Preview 39 and the earlier line, merged into `main`; kept until the owner removes them. Do not push to them. |
 | `lee/backend-fixes` | Lee's lifecycle and benchmark branch; reviewed and partly carried (section 8). |
 
 Remote `android` = DELOS-android; its `main` is merged in regularly (`git merge android/main`). Branch names follow [Conventional Branch](https://conventionalbranch.org)
@@ -220,21 +322,19 @@ against Moonlight Qt (2026-12-04) are in [#6](https://github.com/DELOS-STREAM/DE
 - **PC:** Windows with Vibepollo. Stream the "Desktop" app only; leave TestUFO full screen for A/B runs. One stream at a
   time.
 - **PlayStation 5:** only with the owner; end with Disconnect.
-- DELOS is in the Deck's Steam library as a non-Steam app with the final artwork (manual for now; automation is
-  [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)).
+- DELOS is in the Deck's Steam library as a non-Steam app with the final artwork; the DELOS installer adds the shortcut
+  and its artwork ([#24](https://github.com/DELOS-STREAM/DELOS-linux/issues/24)).
 
 ## 7. Open work (check each issue's latest comments first)
 
 | Issue | What |
 |---|---|
-| [#7](https://github.com/DELOS-STREAM/DELOS-linux/issues/7) | HDR: the owner's desktop (KDE) check of the HDR window fixes; PS5 in Game Mode; an HDR TV through the dock; PyroWave HDR. Game Mode verified 2026-12-06: Steam Deck back buttons, touch, audio, statistics trace, focus after a stream, Steam's menus. |
-| [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10) | Parity gaps from the 2026-12-05 item-by-item audit: backlight brightness, zoom and touch sensitivity, PS session parking, settings that do nothing on Linux (implement or hide), metered bitrate, Warp pacing, VRR, diagnostics share. |
-| [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11) | Add DELOS to Steam from the installer and settings, with cover, wide, hero and logo (`Delos-wt/steam-art`, final F2 set). |
-| [#9](https://github.com/DELOS-STREAM/DELOS-linux/issues/9) | Screenshots: implemented; needs one verified save on the Deck. |
-| [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) | Packaging: Arch package and Flatpak (Flatpak is the main route for SteamOS and Bazzite). |
-| [#6](https://github.com/DELOS-STREAM/DELOS-linux/issues/6) | Engine: SDR path 1 % low, loss recovery, audio backlog guard. |
-| [#8](https://github.com/DELOS-STREAM/DELOS-linux/issues/8), [#2](https://github.com/DELOS-STREAM/DELOS-linux/issues/2), [#3](https://github.com/DELOS-STREAM/DELOS-linux/issues/3) | Earlier parity and platform-layer work. |
-| [DELOS-android#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170) | Upscaling and frame generation on Linux wait for this research (a better PC algorithm first). |
+| [#14](https://github.com/DELOS-STREAM/DELOS-linux/issues/14) | Deck checks: mouse capture under gamescope, Steam's on-screen keyboard characters, no double input in Desktop Mode, R3 interface language in Game Mode. |
+| [#5](https://github.com/DELOS-STREAM/DELOS-linux/issues/5) | Packaging: the Arch package and Flatpak are built by the release workflow; AUR publication and Flatpak distribution remain. |
+| [#31](https://github.com/DELOS-STREAM/DELOS-linux/issues/31) | PSN token key in a Secret Service keyring (libsecret) when one runs. |
+| [#26](https://github.com/DELOS-STREAM/DELOS-linux/issues/26) | Port per-game aspect ratio from the WSGF database (after Android). |
+| "Known leftovers" above | FFmpeg guard, JNI under the decoder lock, HDR zoom, the two flaky draw-rate tests. |
+| [DELOS-android#116](https://github.com/DELOS-STREAM/DELOS-android/issues/116), [#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170) | Pearl research (the stream QP is plumbed, not yet used) and desktop upscaler research. |
 | [DELOS-android#176](https://github.com/DELOS-STREAM/DELOS-android/issues/176) | Parity sweep across Android, Apple and Linux. |
 
 Not wanted on Linux: on-screen touch controls, the companion screen.
