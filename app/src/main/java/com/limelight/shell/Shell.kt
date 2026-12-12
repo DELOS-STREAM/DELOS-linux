@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -227,6 +228,8 @@ fun Shell(
     val returningFromStream = remember { mutableStateOf(false) }
     // Stays set until the next launch: the overlay it cleared leaves without a fade (a fade would run after the return)
     val launchExitInstant = remember { mutableStateOf(false) }
+    // The exit portal's arrival in this window while it runs (the resume that took StreamExit's arrival started it)
+    val exitArrival = remember { mutableStateOf<Job?>(null) }
     val activity = LocalActivity.current
     // What the system shows while this window comes back to the front is NOT drawn by us: it is a snapshot starting window. Recorded on
     // the Odin (the SurfaceFlinger layer list showed "SnapshotStartingWindow" for this task during the flash): it held the last frame
@@ -499,23 +502,26 @@ fun Shell(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val arrival = StreamExit.take()
         if (arrival != null || returningFromStream.value) feedback.play(Cue.STREAM_END)
-        // Not coming back through the exit portal (a cancelled or failed launch): the cover of the hand-over goes away
-        if (arrival == null && shell.exitCover) {
+        // Not coming back through the exit portal (a cancelled or failed launch): the cover of the hand-over goes away. A resume while
+        // the portal still arrives keeps it: on a desktop the window resumes again with every focus change (DELOS for Linux: the
+        // dashboard showed through the portal as the window took the focus back from the HDR stream window, DELOS-linux#12)
+        if (arrival == null && shell.exitCover && exitArrival.value?.isActive != true) {
             shell.exitCover = false
             shell.exitLights = false
         }
         arrival?.let { exit ->
-            scope.launch {
-                // Quit game: the portal waits, with its text and pulses, until the PC has really quit the game (at most 25 s),
-                // and only then bursts into the dashboard. Disconnect bursts at once.
-                val waitForQuit = StreamExit.quitting
-                // The chosen animated background fades in over the dashboard first (the dashboard's own background still
-                // settles after the return), and only then does the portal burst into it
-                shell.exitCover = true
-                // The flat background first (what the system window and the end of the stream window's scene showed), then the lights
-                shell.exitLights = true
-                shell.portalBurst = false
-                shell.portal = Portal(-1, if (waitForQuit) Symbols.POWER_SETTINGS_NEW else Symbols.HOME, exit.label, exit.sub, cancellable = false, arriving = true)
+            // Quit game: the portal waits, with its text and pulses, until the PC has really quit the game (at most 25 s),
+            // and only then bursts into the dashboard. Disconnect bursts at once.
+            val waitForQuit = StreamExit.quitting
+            // The chosen animated background fades in over the dashboard first (the dashboard's own background still
+            // settles after the return), and only then does the portal burst into it. Set at once, not in the coroutine: the first
+            // frame after the return already has them
+            shell.exitCover = true
+            // The flat background first (what the system window and the end of the stream window's scene showed), then the lights
+            shell.exitLights = true
+            shell.portalBurst = false
+            shell.portal = Portal(-1, if (waitForQuit) Symbols.POWER_SETTINGS_NEW else Symbols.HOME, exit.label, exit.sub, cancellable = false, arriving = true)
+            exitArrival.value = scope.launch {
                 delay(if (waitForQuit) 400 else 600)
                 if (waitForQuit) {
                     var waited = 0
