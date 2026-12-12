@@ -601,13 +601,13 @@ TouchContact touchContact(int touchpads, int touchpad, int finger, float x) {
 
 /**
  * A full stroke across a trackpad of [use] on a pad with [touchpads], sideways ([unitsX]) and down ([unitsY]): the mouse's pixels
- * (half up and down on a pad's one wide touchpad, the same on the Deck's square ones), or the wheel's 120ths of a notch, a finger
- * going up scrolling up and going right scrolling right.
+ * (half up and down on a pad's one wide touchpad, the same on the Deck's square ones), or the wheel's 120ths of a notch, scrolling
+ * naturally as on a touch screen: the content follows the finger, so a finger going up scrolls down and going right scrolls left.
  */
 void trackpadUnits(int touchpads, TrackpadUse use, float& unitsX, float& unitsY) {
     if (use == TRACKPAD_SCROLL) {
-        unitsX = TRACKPAD_SCROLL_UNITS;
-        unitsY = -TRACKPAD_SCROLL_UNITS;
+        unitsX = -TRACKPAD_SCROLL_UNITS;
+        unitsY = TRACKPAD_SCROLL_UNITS;
     } else {
         unitsX = TOUCHPAD_MOUSE_PIXELS;
         unitsY = touchpads >= 2 ? TOUCHPAD_MOUSE_PIXELS : TOUCHPAD_MOUSE_PIXELS / 2;
@@ -1224,7 +1224,7 @@ void glideTrackpads(Uint32 now) {
 /**
  * A finger on a pad's touchpad (ControllerHandler.tryHandleTouchpadEvent), SDL's position and pressure already 0..1, as its
  * [trackpadUse] has it: a touch contact for the pad's own touchpad (its number, so only once it is announced), the PC's mouse moved
- * by the first finger down, or the PC's wheel (the Deck's left trackpad: a finger up scrolls up, as on a wheel). A flick glides on
+ * by the first finger down, or the PC's wheel (the Deck's left trackpad, scrolling naturally: the content follows the finger). A flick glides on
  * (the wheel spins, the mouse rolls as a trackball) until a touch stops it. A tap clicks: the mouse's trackpad the left button, the
  * wheel's the right one, with a haptic click; the wheel ticks each notch, the pointer every so many pixels. While the stream menu
  * holds the pads nothing goes out, but the followed fingers still come and go. Without a stream the shell's pointer (shellPointer)

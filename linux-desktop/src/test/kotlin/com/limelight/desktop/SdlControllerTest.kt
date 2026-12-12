@@ -130,11 +130,12 @@ class SdlControllerTest {
         // Slow moves (424, -303 followed as reported) go at about half the speed: small moves are precise
         val slow = replay(95407)!!
         assertTrue("slow moves ended at ${slow[1]}, ${slow[2]}", slow[1] in 140..260 && slow[2] in -260..-120)
-        // The left trackpad is the wheel, accelerated more than the mouse: a fast swipe down 0.98 of the pad scrolls about 15 notches
-        // down (six at the middling speed), then spins on for about 7 more over about a second, as a phone's list does
+        // The left trackpad is the wheel, accelerated more than the mouse and scrolling naturally (the content follows the finger): a
+        // fast swipe down 0.98 of the pad scrolls about 15 notches up (six at the middling speed), then spins on for about 7 more over
+        // about a second, as a phone's list does
         val wheel = replay(108000)!!
-        assertTrue("wheel turned ${wheel[2]}", wheel[2] in -2100..-1600)
-        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in -1100..-550 && wheel[6] in 700..1500)
+        assertTrue("wheel turned ${wheel[2]}", wheel[2] in 1600..2100)
+        assertTrue("wheel spun ${wheel[5]} over ${wheel[6]} ms", wheel[5] in 550..1100 && wheel[6] in 700..1500)
     }
 
     /** A finger on the Deck's right trackpad moving right from 0.2 to 0.8 of it in [moveMs], resting [restMs], then lifted. */
