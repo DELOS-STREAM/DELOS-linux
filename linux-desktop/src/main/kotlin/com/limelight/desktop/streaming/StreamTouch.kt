@@ -132,21 +132,66 @@ internal class StreamTouch(
         }
         val sent = when (action) {
             // Move events may impact all active pointers
-            Action.MOVE -> fingers.all { send(type, it) }
+            Action.MOVE -> fingers.all { send(type, it, action) }
             // Cancel impacts all active pointers
             Action.CANCEL -> sendTouch(type, 0, 0f, 0f, 0f) != MoonBridge.LI_ERR_UNSUPPORTED
             // Up and down are specific to the action index
-            else -> send(type, fingers[actionIndex])
+            else -> send(type, fingers[actionIndex], action)
         }
         // The PC holds fingers until the last one lifts or a cancel
         if (sent) hostTouches = action != Action.CANCEL && action != Action.UP
         return sent
     }
 
-    private fun send(type: Byte, finger: Finger): Boolean {
-        val x = finger.x.coerceIn(0f, area.widthPx.toFloat()) / area.widthPx
-        val y = finger.y.coerceIn(0f, area.heightPx.toFloat()) / area.heightPx
+    private fun send(type: Byte, finger: Finger, action: Action): Boolean {
+        val (sensitiveX, sensitiveY) = sensitive(action, finger)
+        val x = sensitiveX.coerceIn(0f, area.widthPx.toFloat()) / area.widthPx
+        val y = sensitiveY.coerceIn(0f, area.heightPx.toFloat()) / area.heightPx
         return sendTouch(type, finger.id, x, y, finger.pressure) != MoonBridge.LI_ERR_UNSUPPORTED
+    }
+
+    /** A finger's motion under the touch sensitivity (StreamPointerHandler's SensitivityBean): where it was and where it was sent. */
+    private class Sensitivity {
+        var lastAbsoluteX = -1f
+        var lastAbsoluteY = -1f
+        var lastX = 0f
+        var lastY = 0f
+    }
+
+    private val sensitivity = HashMap<Int, Sensitivity>()
+
+    /**
+     * StreamPointerHandler.getStreamViewRelativeSensitivityXY: with the touch sensitivity on and not 100 %, a finger's motion reaches
+     * the PC scaled by touchSensitivityX and Y, on the right half of the picture only unless it is global (Android measures the half on
+     * the screen; the picture is centred in the window here). A finger that goes down starts afresh; one that leaves the half forgets
+     * its offset, so it does not jump when it comes back.
+     */
+    private fun sensitive(action: Action, finger: Finger): Pair<Float, Float> {
+        if (!prefs.enableTouchSensitivity || prefs.touchSensitivityX == 100 && prefs.touchSensitivityY == 100) return finger.x to finger.y
+        if (action == Action.DOWN || action == Action.POINTER_DOWN) sensitivity.remove(finger.id)
+        if (!prefs.touchSensitivityGlobal && finger.x < area.widthPx / 2f) {
+            sensitivity.remove(finger.id)
+            return finger.x to finger.y
+        }
+        var x = finger.x
+        var y = finger.y
+        if (action == Action.MOVE) {
+            val last = sensitivity.getOrPut(finger.id) { Sensitivity() }
+            if (last.lastAbsoluteX != -1f) {
+                x = last.lastX + (finger.x - last.lastAbsoluteX) * 0.01f * prefs.touchSensitivityX
+                y = last.lastY + (finger.y - last.lastAbsoluteY) * 0.01f * prefs.touchSensitivityY
+            }
+            if (prefs.touchSensitivityRotationAuto) {
+                if (x >= area.widthPx) x = area.widthPx / 2f
+                if (y >= area.heightPx) y = area.heightPx / 2f
+            }
+            last.lastAbsoluteX = finger.x
+            last.lastAbsoluteY = finger.y
+            last.lastX = x
+            last.lastY = y
+        }
+        if (action == Action.UP || action == Action.POINTER_UP) sensitivity.remove(finger.id)
+        return x to y
     }
 
     private fun handleTouchInput(action: Action, fingers: List<Finger>, actionIndex: Int, eventTime: Long) {

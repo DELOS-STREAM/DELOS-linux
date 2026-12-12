@@ -127,6 +127,27 @@ internal class NativeStream(
      */
     val holdsShell: Boolean get() = entrance.holdsShell
 
+    /** The panel's backlight for the stream menu's brightness ([LinuxBacklight]); null until the stream starts and without one. */
+    @Volatile private var backlight: LinuxBacklight? = null
+    override val screenBrightness: com.limelight.shell.StreamBrightness? get() = backlight
+
+    /** The picture's pan and zoom (StreamPointerHandler's pan and zoom mode); [StreamScreen] draws and drives it. */
+    val panZoom = PanZoom(prefConfig.alignDisplayTopCenter).also {
+        if (prefConfig.rememberZoomPan) it.restore(prefConfig.zoomScale, prefConfig.panOffsetX, prefConfig.panOffsetY)
+    }
+    private var zoomMode by mutableStateOf(false)
+
+    /** The HDR stream window draws the picture itself, unzoomed: the mode is offered in SDR streams only. */
+    override val zoomAvailable: Boolean get() = hdrStreamWindow == null
+    override val zoomOn: Boolean get() = zoomMode
+
+    /** StreamPointerHandler.toggleZoomMode: the fingers zoom and pan the picture instead of reaching the PC, and back. */
+    override fun toggleZoom() {
+        zoomMode = !zoomMode
+        input.touchScreen.cancel()
+        DelosToast.show(this, if (zoomMode) R.string.pan_zoom_mode_enabled else R.string.pan_zoom_mode_disabled, DelosToast.SHORT)
+    }
+
     /** The stream menu; null until the stream has started its interface ([start]). */
     var menu: StreamMenu? = null
         private set
@@ -214,6 +235,8 @@ internal class NativeStream(
             runOnUiThread { failToStart(null, 0, failure.summary) }
             return
         }
+        // The panel's backlight, looked up off the UI thread (logind answers within a second)
+        backlight = LinuxBacklight.open()
         psConsoleId?.let { connectPlayStation(it); return }
         // A console session parked in the background would compete with this stream for the network (DelosStreamActivity)
         PsConnection.closeParkedSession()
@@ -675,6 +698,16 @@ internal class NativeStream(
         }
         input.stop()
         rumble.stop()
+        // The panel's own brightness again (Android's window brightness ends with the stream window), and the zoom kept for the next
+        // stream when the user keeps it (StreamPointerHandler.saveZoomAndPan)
+        backlight?.let { light -> Thread({ light.restore() }, "DELOS backlight").apply { isDaemon = true }.start() }
+        if (prefConfig.rememberZoomPan) {
+            com.limelight.shell.platform.PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putFloat("number_zoom_scale", panZoom.scale)
+                .putFloat("number_pan_offset_x", panZoom.x)
+                .putFloat("number_pan_offset_y", panZoom.y)
+                .apply()
+        }
         val quit = quitOnStop
         val fetchClipboard = clipboardOnStop
         val appName = intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
@@ -1068,6 +1101,8 @@ internal class NativeStream(
     /** MouseModeController.setStreamMouseMode: applies at once and is kept as this game's own value (the profile without a game). */
     override fun setStreamMouseMode(mode: Int) {
         if (!StreamTouch.isKnownMode(mode)) return
+        // A new touchscreen mode leaves the pan and zoom mode (StreamPointerHandler.exitZoomMode)
+        zoomMode = false
         input.setMouseMode(mode)
         com.limelight.shell.settings.MenuSaveRule.save(this, mapOf<String, Any>("mouse_mode_list" to mode.toString()))
     }

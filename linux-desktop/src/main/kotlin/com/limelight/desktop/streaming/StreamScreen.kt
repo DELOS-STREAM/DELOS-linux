@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -111,7 +112,19 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
         }
     }
     Box(if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(Color.Black)) {
-        val video = if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize().graphicsLayer {
+        // The pan and zoom mode (PanZoom): the picture scaled from its top left and moved, in the window's pixels; the pointer below
+        // gets the picture's own coordinates through the same transform, so touches and the mouse still land where they show
+        val video = if (hdr) Modifier.fillMaxSize() else Modifier.fillMaxSize()
+            .onSizeChanged { stream.panZoom.resize(it.width.toFloat(), it.height.toFloat()) }
+            .pointerInput(stream) { panZoomFingers(stream) }
+            .graphicsLayer {
+                val zoom = stream.panZoom
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = zoom.scale
+                scaleY = zoom.scale
+                translationX = zoom.x
+                translationY = zoom.y
+            }.graphicsLayer {
             val scale = stream.videoScale.value
             scaleX = scale
             scaleY = scale
@@ -167,7 +180,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                         val swiped = swipeKind != null &&
                             input.touch(swipeKind, event.changes.count { it.pressed }, finger.position.x, finger.position.y, size.height, density)
                         val area = current?.let { VideoPointerMapper.area(size.width.toFloat(), size.height.toFloat(), it.width, it.height, mode, alignTop) }
-                        if (!swiped && area != null) {
+                        // In the pan and zoom mode the fingers move the picture (panZoomFingers), nothing reaches the PC
+                        if (!swiped && area != null && !stream.zoomOn) {
                             val contacts = event.changes.map {
                                 StreamTouch.Contact((it.id.value and 0xFFFF_FFFFL).toInt(), it.position.x, it.position.y, it.pressed,
                                     it.previousPressed, it.pressure)
@@ -265,6 +279,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
         if (drawn) renderer.recordComposeDraw(frame, drawStart)
     } finally {
         renderer.endComposeDraw(frame)
+    }
+}
+
+/**
+ * StreamPointerHandler's pan and zoom mode: while it is on, the fingers held on the window zoom and pan the picture ([PanZoom.fingers]),
+ * seen before the picture's own pointer input, in the window's pixels (outside the picture's transform).
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.panZoomFingers(stream: NativeStream) = awaitPointerEventScope {
+    while (true) {
+        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+        if (!stream.zoomOn || event.changes.none { it.type == PointerType.Touch }) continue
+        val held = event.changes.filter { it.type == PointerType.Touch && it.pressed && it.previousPressed }
+        stream.panZoom.fingers(held.map { it.previousPosition.x to it.previousPosition.y }, held.map { it.position.x to it.position.y })
     }
 }
 
