@@ -11,6 +11,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **PyroWave reading in the Linux statistics:** In a PyroWave stream the statistics now show the PyroWave decoding time, as on Android.
 - **PlayStation internet play on Linux (not verified on a console yet):** Turn on Play over the internet in the PlayStation settings to play your PS5 from anywhere through PSN, as on Android. Sign in on Sony's page in your browser and copy the address it ends on; Delos takes it from the clipboard.
 - **PlayStation streams wait in the background on Linux:** Minimise Delos, or stay in Steam's menu for more than 10 seconds in Game Mode, and your PS5 session is kept for five minutes; come back and the game is there again at once. After a network change Delos simply starts a new session.
 - **DELOS Pearl and Sharpen only on Linux:** The upscaler now works in Linux streams too, SDR and HDR, the same as on Android: Pearl, Sharpen only, Sharpness and supersampling, in Settings and in the stream menu. In HDR the picture keeps its full HDR brightness and colour.
