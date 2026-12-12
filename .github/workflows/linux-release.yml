@@ -1,0 +1,242 @@
+# DELOS for Linux release packages (DELOS-STREAM/DELOS-linux#18, #5). Runs for a pushed preview-*/v* tag or by hand, never on
+# every push. Builds:
+#   - the portable package (tarball): natives built in Valve's Steam Runtime 3 "sniper" SDK with their own newest OpenSSL,
+#     FFmpeg (VA-API, dav1d) and libplacebo beside them (RUNPATH $ORIGIN); for SteamOS and every distribution with sniper's
+#     glibc 2.31 or newer. Checked with ldd in sniper's platform image, where any missing library fails the run.
+#   - the Arch package: natives linked against Arch's own libraries, built on Arch (pacman resolves them)
+#   - the Flatpak: the Arch build on the Freedesktop runtime (linux-desktop/package/flatpak/package-flatpak.py)
+#   - the DELOS installer (script and double-click launcher) and SHA256SUMS
+# Publishing a release stays manual (RELEASE_PROCESS.md): this workflow only uploads the files as artifacts.
+name: Linux release
+
+on:
+  push:
+    tags: ['preview-*', 'v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Tag the installer downloads from (default preview-N from linux-desktop/build.gradle.kts)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DELOS_DEPS: /opt/delos-deps
+
+jobs:
+  portable:
+    name: Portable package (Steam Runtime sniper)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container:
+      image: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261110.268881@sha256:ee829e4437aa6470b1c094ce52b99f4723ac4b32ccd0c8e13e8750a9949d728c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: JDKs (17 for the code, 25 to package)
+        run: |
+          bash tools/linux/install-temurin.sh 17 /opt/jdk17
+          bash tools/linux/install-temurin.sh 25 /opt/jdk25
+
+      - name: OpenSSL, FFmpeg and libplacebo to bundle
+        run: bash tools/linux/build-bundled-natives.sh "$DELOS_DEPS"
+
+      - name: Build, test and package
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          export JAVA_HOME=/opt/jdk25 DELOS_PACKAGING_JDK=/opt/jdk25
+          export PKG_CONFIG_PATH="$DELOS_DEPS/prefix/lib/pkgconfig" OPENSSL_ROOT_DIR="$DELOS_DEPS/prefix"
+          # The build tree's natives and tests find the bundled libraries here; the package finds them through $ORIGIN
+          export LD_LIBRARY_PATH="$DELOS_DEPS/bundle/lib"
+          mkdir -p .gradle-linux
+          printf 'org.gradle.java.installations.paths=/opt/jdk17\norg.gradle.java.installations.auto-download=false\n' \
+            > .gradle-linux/gradle.properties
+          xvfb-run -a ./linux-desktop/gradlew test createDistributable writeLinuxTarChecksum \
+            -PlinuxNativeBundle="$DELOS_DEPS/bundle" --console=plain --no-daemon --max-workers=2
+
+      - name: Natives carry RUNPATH $ORIGIN only
+        run: |
+          mkdir /tmp/natives
+          for jar in linux-desktop/build/compose/binaries/main/app/delos-linux-preview/lib/app/*.jar; do
+            unzip -qo "$jar" 'native/linux-x86_64/*' -d /tmp/natives 2>/dev/null || true
+          done
+          status=0
+          # shellcheck disable=SC2016 # $ORIGIN is literal
+          for library in /tmp/natives/native/linux-x86_64/*.so*; do
+            [ "${library##*/}" = bundled-libraries.txt ] && continue
+            paths=$(readelf -d "$library" | sed -n 's/.*(\(RUNPATH\|RPATH\)).*\[\(.*\)\]/\1 \2/p')
+            case $paths in
+              ''|'RUNPATH $ORIGIN'|'RPATH $ORIGIN') printf 'ok: %s %s\n' "${library##*/}" "$paths" ;;
+              *) printf 'FAIL: %s has %s\n' "${library##*/}" "$paths"; status=1 ;;
+            esac
+          done
+          test -s /tmp/natives/native/linux-x86_64/bundled-libraries.txt
+          exit "$status"
+
+      - name: Packaged runtime smoke without the build tree's libraries
+        run: |
+          archive=$(ls linux-desktop/build/distributions/delos-linux-*-x86_64.tar.gz)
+          env -u LD_LIBRARY_PATH xvfb-run -a bash linux-desktop/package/linux/smoke-packaged-runtime.sh "$archive"
+
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable-test-reports
+          path: linux-desktop/build/reports/tests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable
+          if-no-files-found: error
+          path: |
+            linux-desktop/build/distributions/delos-linux-*-x86_64.tar.gz
+            linux-desktop/build/distributions/delos-linux-*-x86_64.tar.gz.sha256
+
+      # The exact sources of the bundled libraries (LGPL corresponding source), attached to the release with the packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundled-native-sources
+          if-no-files-found: error
+          path: |
+            ${{ env.DELOS_DEPS }}/sources/
+            ${{ env.DELOS_DEPS }}/bundle/licenses/README.txt
+
+  portable-check:
+    name: Portable package in Steam Runtime's platform (ldd)
+    needs: portable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: registry.gitlab.steamos.cloud/steamrt/sniper/platform:3.0.20261110.268881@sha256:9eec7621a632eb7a6f518b15f338f2addae7275cb6cc23006d0aea5fa231b494
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portable
+          path: dist
+
+      # The package's own check-native-deps.sh. Steam Runtime takes the graphics driver stack from the host; libGLESv2 is part
+      # of every desktop's libglvnd/Mesa. Anything else ldd cannot find fails the release.
+      - name: Every native finds its libraries
+        run: |
+          archive=$(ls dist/delos-linux-*-x86_64.tar.gz)
+          tar -xzf "$archive" --wildcards '*/check-native-deps.sh' -O > /tmp/check-native-deps.sh
+          bash /tmp/check-native-deps.sh --host-library libGLESv2.so.2 "$archive"
+
+  arch:
+    name: Arch package and Flatpak (Arch's libraries)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    container:
+      image: archlinux:base-devel
+      # flatpak build runs bubblewrap, which needs namespaces the default container profile blocks
+      options: --privileged
+    steps:
+      - name: Build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git cmake ninja pkgconf sdl2-compat ffmpeg opus libpulse openssl libva mesa \
+            libglvnd libdrm libx11 libplacebo vulkan-icd-loader vulkan-headers wayland python xorg-server-xvfb \
+            flatpak gamescope unzip
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: JDKs (17 for the code, 25 to package)
+        run: |
+          bash tools/linux/install-temurin.sh 17 /opt/jdk17
+          bash tools/linux/install-temurin.sh 25 /opt/jdk25
+
+      - name: Build, test and package (Arch's libraries)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          export JAVA_HOME=/opt/jdk25 DELOS_PACKAGING_JDK=/opt/jdk25
+          mkdir -p .gradle-linux
+          printf 'org.gradle.java.installations.paths=/opt/jdk17\norg.gradle.java.installations.auto-download=false\n' \
+            > .gradle-linux/gradle.properties
+          xvfb-run -a ./linux-desktop/gradlew test createDistributable writeLinuxTarChecksum packagedRuntimeSmoke \
+            --console=plain --no-daemon --max-workers=2
+
+      - name: Arch package
+        run: |
+          useradd --create-home builder
+          install -d -o builder /tmp/arch-out
+          chmod -R a+rX "$GITHUB_WORKSPACE"
+          runuser -u builder -- env DELOS_ARCH_OUTPUT_DIR=/tmp/arch-out bash linux-desktop/package/arch/package-arch.sh
+          mkdir -p dist
+          cp /tmp/arch-out/*.pkg.tar.zst /tmp/arch-out/*.pkg.tar.zst.sha256 dist/
+
+      - name: Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+          archive=$(ls linux-desktop/build/distributions/delos-linux-*-x86_64.tar.gz)
+          name=$(basename "$archive" .tar.gz)
+          python3 linux-desktop/package/flatpak/package-flatpak.py "$archive" --work-dir /tmp/flatpak-work \
+            --output "dist/$name.flatpak" --revision "$GITHUB_SHA"
+
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch-test-reports
+          path: linux-desktop/build/reports/tests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch-and-flatpak
+          if-no-files-found: error
+          path: dist/
+
+  release-files:
+    name: Installer and checksums
+    needs: [portable, portable-check, arch]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer checks
+        run: |
+          shellcheck linux-desktop/package/linux/delos-installer.sh linux-desktop/package/linux/check-native-deps.sh \
+            tools/linux/build-bundled-natives.sh tools/linux/install-temurin.sh tools/linux/test-delos-installer.sh
+          bash tools/linux/test-delos-installer.sh
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+
+      - name: Release files
+        env:
+          INPUT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+        run: |
+          tag=$INPUT_TAG
+          if [ -z "$tag" ]; then
+            tag="preview-$(sed -n 's/^val previewVersion = "\([0-9]*\)"/\1/p' linux-desktop/build.gradle.kts)"
+          fi
+          mkdir -p release
+          cp artifacts/portable/* artifacts/arch-and-flatpak/* release/
+          tar -cf "release/delos-linux-bundled-native-sources-$tag.tar" -C artifacts/bundled-native-sources .
+          sed "s/@DELOS_RELEASE_TAG@/$tag/g" linux-desktop/package/linux/delos-installer.sh > release/delos-installer.sh
+          chmod 755 release/delos-installer.sh
+          sed "s/@DELOS_RELEASE_TAG@/$tag/g" linux-desktop/package/linux/DELOS-Installer.desktop > release/DELOS-Installer.desktop
+          chmod 755 release/DELOS-Installer.desktop
+          (cd release && for file in delos-installer.sh DELOS-Installer.desktop; do sha256sum "$file" > "$file.sha256"; done)
+          sums=$(cd release && find . -type f ! -name '*.sha256' -printf '%P\n' | LC_ALL=C sort | xargs sha256sum)
+          printf '%s\n' "$sums" > release/SHA256SUMS
+          (cd release && for sidecar in *.sha256; do sha256sum -c "$sidecar"; done)
+          ls -l release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: delos-linux-release
+          if-no-files-found: error
+          path: release/
