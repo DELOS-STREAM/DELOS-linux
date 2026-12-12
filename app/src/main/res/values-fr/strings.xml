@@ -389,11 +389,11 @@
     <string name="mouse_mode_absolute_touch_swapped">La souris suit le doigt (boutons inversés)</string>
     <string name="keyboard_layout_set_1">Profil 1</string>
     <string name="clipboard_sync_unsupported">Ce serveur ne gère pas la synchro du presse-papiers. Installe ou mets à jour ton serveur avec la dernière version d’Apollo.</string>
-    <string name="send_clipboard_failed">Échec de l’envoi du presse-papiers </string>
+    <string name="send_clipboard_failed">Échec de l’envoi du presse-papiers</string>
     <string name="external_display_info">Écran externe connecté : %1$dx%2$d à %3$.1f Hz</string>
     <string name="no_external_display">Aucun écran externe détecté</string>
     <string name="no_game_instance">Aucune instance d’appli disponible</string>
-    <string name="get_clipboard_failed">Échec de la récupération du presse-papiers </string>
+    <string name="get_clipboard_failed">Échec de la récupération du presse-papiers</string>
     <string name="send_clipboard_success">Presse-papiers envoyé</string>
     <string name="get_clipboard_success">Presse-papiers récupéré</string>
     <string name="cancel">Annuler</string>
