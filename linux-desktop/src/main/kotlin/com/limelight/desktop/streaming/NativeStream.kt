@@ -659,6 +659,9 @@ internal class NativeStream(
         connectedFlag = false
         packetLossKeepAlive.stop()
         logAbSummary()
+        // The frame budget measured by the DELOS output becomes the device's result for the Settings notes (FrameBudget); nothing
+        // was shown during the stream
+        renderer.delosOutput?.recordFrameBudget(app)
         // The HDR stream window keeps its last picture until the DELOS window under it shows what follows the stream, then goes clear
         // and leaves (the reverse of its opening); it closes on the stop thread, after the connection (its frames stop)
         val closingHdrWindow = synchronized(lock) { hdrWindow.also { hdrWindow = null } }

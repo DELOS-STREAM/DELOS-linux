@@ -4,6 +4,8 @@ package com.limelight.binding.video
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
+import com.limelight.shell.platform.Context
+import com.limelight.shell.settings.FrameBudgetStore
 
 /**
  * The DELOS output in the DELOS window (SDR): Android's DelosOutput stage for the desktop. Each decoded picture, already a GL
@@ -183,6 +185,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var rateGenerated = 0L
     private var late = 0L
     private var tideFrames = 0L
+    // The frame budget (FrameBudget): this stream's tally per combination and the current window (drawing thread)
+    private val frameBudget = FrameBudget.Tally()
+    private val budgetMeter = LinuxFrameBudgetMeter()
 
     /**
      * The picture [source] ([width] × [height]) through the stage for a presentation of [presentationWidth] × [presentationHeight]
@@ -192,7 +197,40 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      * when the stage is off or failed (draw the picture directly).
      */
     fun render(source: Int, width: Int, height: Int, topRowLast: Boolean, presentationWidth: Int, presentationHeight: Int,
-               picture: Long, glContext: Long, timestampNs: Long = 0L, presentNanos: Long = 0L, refreshNanos: Long = 0L): Output? {
+               picture: Long, glContext: Long, timestampNs: Long = 0L, presentNanos: Long = 0L, refreshNanos: Long = 0L): Output? =
+        stage(source, width, height, topRowLast, presentationWidth, presentationHeight, picture, glContext, timestampNs, presentNanos,
+            refreshNanos).also { measure(picture, it != null) }
+
+    /**
+     * The frame budget of this draw (Android DelosOutput.onQueueWindow and MediaCodecDecoderRenderer.onBudgetWindow): while the stage
+     * runs, every picture is due and those never drawn are missed, and each finished window goes into the tally under the
+     * combination that runs now (the stream menu may change it live). Tide's steps are counted where they are made ([frame]).
+     */
+    private fun measure(picture: Long, ran: Boolean) {
+        if (!ran) {
+            budgetMeter.reset()
+            return
+        }
+        val now = System.nanoTime()
+        budgetMeter.drew(picture, now)
+        val window = budgetMeter.close(now) ?: return
+        frameBudget.add(FrameBudget.combination(prefs.fps, upscalerActive, mode, supersamplingLevel, frameGenMultiplier),
+            window.seconds, window.expected, window.missed, supersampling)
+    }
+
+    /**
+     * The stream ends (NativeStream.finish; Android MediaCodecDecoderRenderer.recordFrameBudget): each combination measured long
+     * enough becomes the device's result, which the Settings notes read.
+     */
+    fun recordFrameBudget(context: Context) {
+        val verdicts = frameBudget.verdicts()
+        if (verdicts.isEmpty()) return
+        log(frameBudget.describe())
+        FrameBudgetStore(context).record(verdicts)
+    }
+
+    private fun stage(source: Int, width: Int, height: Int, topRowLast: Boolean, presentationWidth: Int, presentationHeight: Int,
+                      picture: Long, glContext: Long, timestampNs: Long, presentNanos: Long, refreshNanos: Long): Output? {
         place(width, height, presentationWidth, presentationHeight)
         if (!active || width <= 0 || height <= 0 || presentationWidth <= 0 || presentationHeight <= 0) {
             if (tide != null && !frameGenRunning) closeTide()
@@ -281,10 +319,12 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             while (generator.hasStep() && generator.nextOffset() < offset) {
                 generator.skipStep()
                 late++
+                budgetMeter.tideStep(late = true)
             }
             if (generator.hasStep() && generator.nextOffset() == offset) {
                 val image = generator.generate()
                 generator.countPresented()
+                budgetMeter.tideStep(late = false)
                 show(image, base)
             }
         }
