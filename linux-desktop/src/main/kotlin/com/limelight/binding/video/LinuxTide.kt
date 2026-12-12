@@ -19,6 +19,8 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var frames = 0
     private var width = 0
     private var height = 0
+    // The pictures' storage, the source's own (Tide.java's internalFormat): RGBA8 in SDR, RGBA16F for an HDR stream's PQ code values
+    private var internalFormat = 0
     private var newestTimestampNs = 0L
     private var intervalNs = 0L
     private var lastIntervalNs = 0L
@@ -177,13 +179,16 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
 
     /**
      * Tide.java onRealFrame: the output picture of a decoded frame that [classify] found to be [kind] was drawn into [source]
-     * ([w] × [h], RGBA8). A new picture becomes the newest of the pair and the steps until the next one are planned from the interval
-     * to the previous picture and the display refresh ([periodNs]). An [UPDATE] replaces the newest picture (its motion is estimated
-     * again), so a detail that changed is never held back until the next picture. After a new output size every frame starts a new pair.
+     * ([w] × [h], RGBA8, or RGBA16F for an HDR stream). A new picture becomes the newest of the pair and the steps until the next one
+     * are planned from the interval to the previous picture and the display refresh ([periodNs]). An [UPDATE] replaces the newest
+     * picture (its motion is estimated again), so a detail that changed is never held back until the next picture. After a new output
+     * size or format every frame starts a new pair; the pair keeps the source's format (Tide.java:294-298).
      */
     fun onRealFrame(kind: Int, source: Int, w: Int, h: Int, timestampNs: Long, periodNs: Long): Int {
         LinuxGl.glBindVertexArray(vertexArray)
-        if (w != width || h != height || ring[0] == 0) allocate(w, h)
+        LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, source)
+        val format = LinuxGl.glGetTexLevelParameteri(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_TEXTURE_INTERNAL_FORMAT)
+        if (w != width || h != height || format != internalFormat || ring[0] == 0) allocate(w, h, format)
         if (kind == REPEAT && frames > 0) return REPEAT
         if (kind == UPDATE && frames > 0) {
             LinuxGl.glCopyImageSubData(source, LinuxGl.GL_TEXTURE_2D, ring[newest], LinuxGl.GL_TEXTURE_2D, w, h)
@@ -510,13 +515,14 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         LinuxGl.glViewport(0, 0, w, h)
     }
 
-    private fun allocate(w: Int, h: Int) {
+    private fun allocate(w: Int, h: Int, format: Int) {
         deleteFrames()
-        ring[0] = texture(LinuxGl.GL_RGBA8, w, h)
-        ring[1] = texture(LinuxGl.GL_RGBA8, w, h)
-        output = texture(LinuxGl.GL_RGBA8, w, h)
+        ring[0] = texture(format, w, h)
+        ring[1] = texture(format, w, h)
+        output = texture(format, w, h)
         width = w
         height = h
+        internalFormat = format
         reset()
     }
 

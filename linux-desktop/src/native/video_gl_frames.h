@@ -53,4 +53,16 @@ void waitSlot(uint64_t generation, int slot);
  * the ring has been replaced since (skip the frame), -1 when the import does not work here (turn the GPU path off).
  */
 int importSlot(uint64_t generation, int slot);
+
+/**
+ * Whether the GL context current on this thread can take Vulkan images of the GPU [deviceUuid] as they are (GL_EXT_memory_object_fd
+ * on the same GPU): null when it can, else why not.
+ */
+const char* sharesWith(const uint8_t (&deviceUuid)[16]);
+
+/**
+ * A GL texture (of the current context) over a Vulkan image's dedicated memory [fd] (OPAQUE_FD, [size] bytes, the image at [offset]) of
+ * [width] × [height] in [internalFormat]: the memory itself, no copy. GL keeps a duplicate of [fd]; 0 when GL refuses it.
+ */
+unsigned importShared(int fd, uint64_t size, uint64_t offset, int width, int height, unsigned internalFormat);
 }

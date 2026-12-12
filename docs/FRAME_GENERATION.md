@@ -169,10 +169,13 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    18.0 (SDR, slow pan), 26.4 (SDR, fast turn), 21.0 (HDR, slow pan), 28.8 (HDR, fast turn); the repeat's refresh, the repeat
    and the picture's step together, 7.2 (SDR) and 8.8 (HDR). The refresh lasts 8.33 ms.
 4. DELOS for Linux has the same order (`LinuxTide.classify` before `LinuxPearl` in `LinuxDelosOutput`; the display-size copy is
-   one bilinear pass, the same resample as the window's presentation; its stage is SDR only, so no HDR state is compared).
-   Measured on the Steam Deck (`LinuxTideGpuTimeTest` chain, `DELOS_TIDE_BENCH=1`, same synthetic stream, display = stream size
-   with supersampling 4/3, median wall ms with the GPU drained), after the change: a new picture 9.4 (1280×800) and 14.8
-   (1920×1080); its repeat 0.6 and 0.8; slow pan and fast turn within 0.1 of each other.
+   one bilinear pass, the same resample as the window's presentation; the picture's precision and HDR state are compared as
+   Android's `renderedHdr`). Since 2026-12-12 it runs in HDR streams too (DELOS-linux#30): the HDR stream window's RGBA16F copy
+   of the frame in PQ code values goes through the same stage, the pair keeps that format, and the window draws the result with the
+   frame's colour and HDR metadata (`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS Tide). Measured on the Steam
+   Deck OLED (`LinuxTideGpuTimeTest` chain, `DELOS_TIDE_BENCH=1`, same synthetic stream, display = stream size with supersampling
+   4/3, median wall ms with the GPU drained): a new picture 7.9 (1280×800) and 14.2 (1920×1080) in SDR, 8.7 and 15.6 in HDR; its
+   repeat 0.5–0.7; slow pan and fast turn within 0.5 of each other.
 
 ### Frame budget note (2026-12-12)
 

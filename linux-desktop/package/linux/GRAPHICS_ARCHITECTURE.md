@@ -41,7 +41,7 @@ draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context
 (the kind Skiko's windows use) twice, GPU frames on and off, and prints decode
 time, available-to-drawn latency, frame time (scene plus GPU) and process CPU.
 
-## DELOS output: DELOS Pearl and Sharpen only (SDR)
+## DELOS output: DELOS Pearl and Sharpen only
 
 The upscaler of Android's DelosOutput stage, ported 1:1 (docs/PEARL.md is its specification; owner, 2026-12-12).
 
@@ -53,22 +53,51 @@ The upscaler of Android's DelosOutput stage, ported 1:1 (docs/PEARL.md is its sp
 | The stage: controls, sizes, status, GPU time | `binding/video/LinuxDelosOutput.kt` (MediaCodecDecoderRenderer's live controls, `DelosOutputDimensions`, `effectiveSharpness`, timer queries for the statistics' Upscaling row) |
 | In the window's draw | `nativeapi/DelosOutputPass.kt`: the passes run in the DELOS window's GL (Skiko's context, `context.resetGLAll()` after), before Skia flushes the frame; Skia then draws the result into the picture's place with a bilinear resample (Android's `supersample_present.frag`). The result is copied into a texture of the window's own image (one GPU copy) so Skia never owns the stage's textures. 4:2:0 planes are turned into colour by Skia into a texture of the pass first |
 | GL calls | `nativeapi/LinuxGl.kt` + `src/native/delos_gl.cpp` (entry points through `glXGetProcAddressARB`; a missing one turns the stage off) |
+| In the HDR stream window | `nativeapi/HdrDelosOutput.kt` + `src/native/hdr_stage_gl.cpp` (the presenter's `DelosHdrStage`) + `StageLink` in `hdr_presenter.cpp`: the same stage, below |
 
 The input is the picture as decoded: a VA-API or PyroWave GPU slot (its top row first) or the CPU planes. PyroWave streams run Pearl
 here too (Android's PyroWave keeps SGSR 1 because its Vulkan renderer has no Pearl; on Linux its frames reach the same GL path).
 The screenshot and Ambient mode read the picture as decoded. A stage error draws the picture directly and reports the upscaler
 unavailable until it is switched again (Android's direct-output fallback).
 
-**HDR streams:** not yet. The HDR stream window presents through libplacebo/Vulkan; Pearl would have to run as Vulkan passes before
-libplacebo's mapping. The menu reports the upscaler unavailable there (DELOS-STREAM/DELOS-linux#29).
+**HDR streams (DELOS-linux#29).** The HDR stream window (below) runs the same stage, the same passes and constants, on the PQ code
+values, as Android does (docs/PEARL.md "HDR"): ten-bit pictures in RGBA16F (`LinuxPearl(tenBit)`, the stage's own picture and the
+display-size copy for Tide too), the net told the picture is HDR. The presenter's thread first copies each decoded frame at its own
+size into an RGBA16F texture in the frame's own colour (libplacebo draws it with the same colour space on both sides, so the BT.2020
+PQ code values stay PQ code values: only the planes become RGB, Android's stream copy). It lends that texture, a Vulkan image whose
+memory is a dedicated allocation exported as OPAQUE_FD, to a GL context of the bridge's own on the same thread (a pbuffer on its own X
+connection, the kind Skiko and the GL tests use; `GL_EXT_memory_object_fd`, the way PyroWave's Vulkan images reach the DELOS window):
+held for the external queue family in the general layout once the GPU's work on it is done (`pl_vulkan_hold_ex`, a timeline
+semaphore the presenter waits for), and taken back once GL has finished (`glFinish`). The stage's result is copied the same way into
+a second RGBA16F image, which the window draws in the frame's place with the frame's colour space and HDR metadata and a bilinear
+resample (Android's `supersample_present.frag`), so the swapchain's HDR10 colour and metadata are the plain path's. The presentation
+size is the frame's size where the scale mode puts it, as the DELOS window's destination rectangle. A GL that runs on another GPU
+(`GL_EXT_memory_object` device UUIDs), lacks the memory objects or cannot import the images makes the stage unavailable for the
+stream (the menu says so, the frames are drawn directly); the effects (the menu's blur, the exit's zoom, the arrival, Ambient mode,
+the Compact pill) work on the stage's picture, the screenshot on the frame as decoded. Not done: the warm-up (`Warmer`) does not
+compile the stage's draw, so the first picture through it may wait for its shader once (libplacebo's cache keeps it from then on).
 
 ### Checks and cost
 
 `LinuxPearlGlTest` runs the app's passes in an offscreen GL of the window's kind against `PearlFilter` (synthetic 256×144 picture,
 three bit rates, Sharpness 0 and 100, both orientations): mean difference 0.24–0.26 code values, at most 9–13 at single edge pixels
-(the app's 8-bit and half-float storage), and Sharpen only within one code value of `SharpenOnly`.
+(the app's 8-bit and half-float storage), and Sharpen only within one code value of `SharpenOnly`. With the HDR window's input
+(RGBA16F, ten-bit PQ code values 0.1–0.8, the net's HDR flag): mean 0.48–0.57 ten-bit codes, single pixels up to 85 ten-bit codes
+(0.083; SDR 0.055; 0.09–0.15 % of the values over 16 codes), every value inside 0–1; through `LinuxDelosOutput` a 203-nit and a 1000-nit patch stay within 1.1 and 1.3
+ten-bit codes and a ramp keeps its ten-bit steps (362 levels across 384 pixels from 256 in the stream; 8 bits would leave about 100).
 
-GPU time on the Steam Deck LCD (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6 compatibility), `LinuxPearlGpuTimeTest`
+`HdrDelosOutputTest` runs the whole HDR chain without a window (the presenter's stream copy, the bridge's GL, Pearl, the result back
+in Vulkan, drawn into a BT.2020 PQ target) against the plain path on a P010 BT.2020 PQ frame with a host's HDR10 metadata: on the
+Steam Deck OLED the 203-nit and 1000-nit patches are within 1.5 and 1.3 ten-bit codes of the plain path's (which shows them at PQ
+0.5810 and 0.7523) and the ramp has 368 ten-bit levels (plain 348). `HdrStageWindowTest` (`-PhdrSmokeWindow`) runs the stream window
+itself with the stream's pacing and the stage: a 30 fps 960×540 P010 PQ picture with Pearl and Tide 2× in gamescope's HDR session on
+the Steam Deck OLED (2026-12-12; the container needs gamescope's WSI layer from the host, `VK_ADD_IMPLICIT_LAYER_PATH`): stream and
+swapchain PQ, the stream's 1000-nit mastering metadata, Pearl at 1280×720 (GPU 1.7 ms), game 30.2 fps shown 60.4 fps, all 91
+presented pictures PQ, render time (map to submit, the stage's copy and waits included) 7.8–9.7 ms a picture. A test program Steam
+did not start is not gamescope's focused app, so the panel kept showing Steam (a gamescope screenshot shows that): the picture on the
+panel itself was not seen.
+
+GPU time on the Steam Deck OLED (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6 compatibility), `LinuxPearlGpuTimeTest`
 (`DELOS_PEARL_BENCH=1`, median of 200 frames, 2026-12-12):
 
 | Stream → output | GPU | Wall time, GPU drained |
@@ -84,7 +113,20 @@ The stage's own per-pass split at 720p → 800p: deblock 0.49, net 0.55, mix and
 stream on the Deck costs most because Pearl works at the stream's size; at 60 fps (16.7 ms) every case fits, at 90 Hz the 1080p ones
 take about a third of the frame.
 
-## DELOS Tide (SDR)
+HDR (the HDR window's RGBA16F PQ pictures, the same bench, 2026-12-12; this run's SDR numbers were 2.48 ms for 720p → 800p and
+3.80 ms for 1080p → 800p):
+
+| Stream → output, HDR | GPU | Wall time, GPU drained |
+|---|---|---|
+| 1280×720 → 1422×800 | 2.53 ms | 2.93 ms |
+| 1920×1080 → 1422×800 | 4.84 ms | 5.31 ms |
+| 1280×720 → 1920×1080 | 3.01 ms | 3.46 ms |
+| 1920×1080 → 1920×1080 | 5.37 ms | 5.83 ms |
+
+The half floats cost most in the stream-size passes (deblock, mix, smooth: 1080p → 800p 2.16 ms against 1.47 in SDR). The HDR window
+adds the stream copy and two waits for the GPU on its own thread per new picture (not measured on their own).
+
+## DELOS Tide
 
 Frame generation after the DELOS output, Android's `Tide.java` ported 1:1 (docs/FRAME_GENERATION.md is its specification; owner,
 2026-12-12). No desktop GL offers the Adreno driver's motion estimation (`GL_QCOM_motion_estimation`), so Linux always uses the
@@ -96,10 +138,11 @@ own motion that Android runs on every GPU without it: DELOS for Apple's pyramida
 | The own motion (Android's `TideMotion.java`) | `binding/video/LinuxTideMotion.kt`; its GLSL (`TideShaders.MOTION_*`), constants and CPU reference (`TideFlow`) are shared |
 | The schedule | `LinuxDelosOutput.frame`: a new picture shows its first interpolated frame, each later draw the step whose refresh it lands in, counted from the refresh the picture showed on; `nextDrawNanos` plans the next draw just after the refresh before the step's own |
 | In the window's draw | `DelosOutputPass` gives each draw its refresh (the window's present estimate, `LinuxPresentTimes.estimate`, while it swaps without vsync) and the display's period; `WindowFramePacer` redraws at the planned time and lets a draw with a due step start without waiting for a decoded frame (`PacedDraws.beforeDraw`) |
+| In the HDR stream window (DELOS-linux#30) | The same stage on the window's RGBA16F PQ pictures (`HdrDelosOutput`, the DELOS output above): the pair keeps its source's format (Android's `Tide.java` reads it from the source texture), so the frames are made from the PQ code values in half floats with the same constants as on Android. `HdrFramePacer` gives the presenter the planned step times (`DELOS_HDR_PACE_DRAWN`) and answers a draw without a new picture but with a due step (`DELOS_HDR_PACE_BEGIN` −2), which then draws the last picture through the stage again; each draw's refresh is the MAILBOX refresh after it (`HdrFramePacer.presentAfter`) |
 | Controls and statistics | `NativeStream`: the stream menu's Frame generation (`isFrameGenAvailable`, `setFrameGenMultiplier`) and the game / shown frame rates (`takeFrameGenRates`); `DesktopDecoders.frameGeneration` shows the Settings row where the DELOS output runs |
 
-Differences from Android, each a technical limit or not ported: the HDR stream window does not run it (as Pearl,
-DELOS-STREAM/DELOS-linux#29); no driver extrapolation and no orientation pass (the own flow's vectors have a known orientation);
+Differences from Android, each a technical limit or not ported: no driver extrapolation and no orientation pass (the own flow's
+vectors have a known orientation);
 the log-only vector statistics are not ported; the repeat test reads the full pictures (Android's `classify` before the upscaler and
 Tide at the display size after a supersampling Pearl are not ported: Tide runs on Pearl's output at its internal size).
 
@@ -109,21 +152,27 @@ Tide at the display size after a supersampling Pearl are not ported: Tide runs o
 moved by 2.5/−1.25, 13/6 and −20/9 px (Steam Deck: inner cells 0.007–0.058 luma px apart on average, 0–7 of 264 over 0.25 px),
 and a 30 fps pan on a 120 Hz plan through `LinuxDelosOutput.render`: each picture's refresh shows the frame halfway to the
 picture before, 0.28 of 255 off the true one (holding the picture: 12.9–13.1), and the next draw is planned just after the
-following refresh for the picture itself.
+following refresh for the picture itself. The same pan as an HDR window's RGBA16F picture of ten-bit PQ code values: the halfway
+frame is 0.46–0.48 ten-bit codes off the true one (holding: 31.2–31.6), stays RGBA16F and inside 0–1, and the picture itself comes
+back exactly.
 
-GPU time on the Steam Deck LCD (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6), `LinuxTideGpuTimeTest` (`DELOS_TIDE_BENCH=1`, a 30 fps
+GPU time on the Steam Deck OLED (Van Gogh, radeonsi, Mesa 26.2, OpenGL 4.6), `LinuxTideGpuTimeTest` (`DELOS_TIDE_BENCH=1`, a 30 fps
 synthetic pan with 4× on a 120 Hz plan, median of 60 pairs, 2026-12-12):
 
 | Picture (luma) | Own motion alone | First frame of a pair | Each further step |
 |---|---|---|---|
 | 1280×800 (640×400), slow pan / fast turn | 0.26 / 0.30 ms | 3.36 / 3.49 ms | 1.59 / 1.63 ms |
 | 1920×1080 (960×536), slow pan / fast turn | 0.38 / 0.43 ms | 6.37 / 6.57 ms | 3.16 / 3.24 ms |
+| HDR 1280×800 (640×400), slow pan / fast turn | 0.26 / 0.30 ms | 3.85 / 3.96 ms | 1.71 / 1.82 ms |
+| HDR 1920×1080 (960×536), slow pan / fast turn | 0.38 / 0.43 ms | 7.24 / 7.57 ms | 3.34 / 3.53 ms |
 
 The first frame of a pair includes the repeat test, both lumas, the motion, median, best of nine, still mask, dense field and the
 frame. With Pearl in front (3.2 ms for 720p → 800p, 4.8 ms for 1080p → 800p) a game frame fits 60 Hz easily; at 90 Hz a 1080p
 picture's first frame and Pearl take about 11 ms of the 11.1 ms refresh. The fast camera search did not start on the synthetic fast
-turn (48 luma px per frame, beyond the flow's ±24 px reach: the flow's vectors stay under the search's trigger). Not verified: a live
-stream with Tide on the Deck or a desktop.
+turn (48 luma px per frame, beyond the flow's ±24 px reach: the flow's vectors stay under the search's trigger). The whole draw chain
+(Pearl supersampling, Tide 2×, a 30 fps game in a 60 fps stream on 120 Hz, wall time with the GPU drained) takes for a new picture
+7.9 ms at 800p and 14.2 ms at 1080p in SDR, 8.7 and 15.6 ms in HDR (the draw between two decoded frames 0.1 ms): at 1080p a new
+picture needs more than one 120 Hz refresh in both. Not verified: a live stream with Tide on the Deck or a desktop.
 
 ## HDR streams: the HDR stream window (DELOS-linux#7)
 
@@ -214,11 +263,25 @@ full screen over the DELOS window, drawn by the HDR presenter
   libplacebo). Rumble and controller forwarding call SDL's game controller
   functions from the stream's threads; SDL2 guards those with its joystick lock.
 - **Detection.** HDR is offered only where the window's Vulkan surface lists
-  `VK_COLOR_SPACE_HDR10_ST2084_EXT`, the GPU imports dma-bufs and VA-API decodes
-  HEVC Main10 or AV1 10-bit. The settings show the HDR switch from the same
-  probe (a hidden window at start); each HDR stream probes again before it
-  starts. `DELOS_HDR=off` never offers HDR, `DELOS_HDR=force` takes a working
-  presenter's surface as HDR10 (for tests where a hidden window lists less).
+  `VK_COLOR_SPACE_HDR10_ST2084_EXT`, a display shows HDR, the GPU imports
+  dma-bufs and VA-API decodes HEVC Main10 or AV1 10-bit. The settings show the
+  HDR switch from the same probe (a hidden window at start); each HDR stream
+  probes again before it starts. `DELOS_HDR=off` never offers HDR,
+  `DELOS_HDR=force` takes a working presenter's surface as HDR10 (for tests
+  where a hidden window lists less). The display (owner, 2026-12-12: no HDR
+  where the display has none, as Android's `Display.getHdrCapabilities` and
+  Apple's potential EDR decide; `DelosHdrSession::displayHdr`, the probe's
+  `hdrDisplay=` part): gamescope's WSI layer lists HDR10 only while gamescope's
+  output is HDR (`GAMESCOPE_HDR_OUTPUT_FEEDBACK`), so there the surface
+  decides. KDE and GNOME list HDR10 for any output they can map PQ onto, an SDR
+  monitor's too, so a desktop asks the compositor for each output's own colour
+  (`wp_color_manager_v1.get_output`): an output in an HDR mode (PQ or HLG) or
+  with room above its SDR white (its brightest over its SDR white above 1.05)
+  offers HDR. Without colour management a connected display whose EDID lists
+  PQ (the CTA-861 HDR static metadata block) does. The Steam Deck OLED's panel,
+  known by its EDID as gamescope knows it (vendor VLV, product 0x3003 or
+  0x3004), always offers it (below). Not seen: a desktop with an SDR or an HDR
+  monitor (the Deck stayed in Game Mode).
 - **EDR on the Steam Deck's desktop.** The Steam Deck OLED's panel EDID lists
   only the SDR transfer function (its HDR static metadata block: traditional
   gamma, 603.7 nits), so KWin offers no HDR mode for it, only EDR (extended

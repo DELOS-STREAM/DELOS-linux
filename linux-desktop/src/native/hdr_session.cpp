@@ -10,6 +10,7 @@
 #include <SDL_syswm.h>
 #include <wayland-client.h>
 
+#include <dirent.h>
 #include <dlfcn.h>
 #include <unistd.h>
 
@@ -20,9 +21,14 @@
 #include <atomic>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <string>
+#include <vector>
 
 namespace {
+/** An output counts as HDR above this headroom (its brightest over its SDR white): EDR with room above SDR white, not a rounding. */
+constexpr float kHdrHeadroom = 1.05f;
+
 void logLine(const char* format, ...) {
     std::va_list args;
     va_start(args, format);
@@ -254,7 +260,190 @@ bool steamDeckOled() {
     std::getline(file, name);
     return name.rfind("Galileo", 0) == 0;
 }
+
+/** A connected display's EDID (/sys/class/drm/<card>-<connector>/edid), with whether it is a built-in panel (eDP, LVDS, DSI). */
+struct Edid {
+    std::string connector;
+    std::vector<uint8_t> bytes;
+    bool builtIn = false;
+};
+
+std::vector<Edid> connectedEdids() {
+    std::vector<Edid> edids;
+    DIR* drm = opendir("/sys/class/drm");
+    if (drm == nullptr) return edids;
+    while (dirent* entry = readdir(drm)) {
+        const std::string name = entry->d_name;
+        if (name.rfind("card", 0) != 0 || name.find('-') == std::string::npos) continue;
+        const std::string path = "/sys/class/drm/" + name;
+        std::ifstream status(path + "/status");
+        std::string state;
+        std::getline(status, state);
+        if (state != "connected") continue;
+        std::ifstream file(path + "/edid", std::ios::binary);
+        Edid edid;
+        edid.connector = name.substr(name.find('-') + 1);
+        edid.bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        edid.builtIn = edid.connector.rfind("eDP", 0) == 0 || edid.connector.rfind("LVDS", 0) == 0 || edid.connector.rfind("DSI", 0) == 0;
+        if (edid.bytes.size() >= 128) edids.push_back(std::move(edid));
+    }
+    closedir(drm);
+    return edids;
+}
+
+/**
+ * The Steam Deck OLED's panel by its EDID: vendor VLV, product 0x3003 (Samsung) or 0x3004 (BOE), as gamescope's own display profile
+ * matches it (scripts/00-gamescope/displays/valve.steamdeck.oled.lua).
+ */
+bool steamDeckOledPanel(const Edid& edid) {
+    const uint16_t vendor = static_cast<uint16_t>(edid.bytes[8] << 8 | edid.bytes[9]);
+    const uint16_t product = static_cast<uint16_t>(edid.bytes[10] | edid.bytes[11] << 8);
+    // "VLV": three 5-bit letters, A = 1
+    constexpr uint16_t kValve = ('V' - '@') << 10 | ('L' - '@') << 5 | ('V' - '@');
+    return edid.builtIn && vendor == kValve && (product == 0x3003 || product == 0x3004);
+}
+
+/** Whether the EDID's CTA-861 extension has an HDR static metadata block that lists SMPTE ST 2084 (PQ) among its transfer functions. */
+bool edidListsPq(const Edid& edid) {
+    const size_t blocks = std::min<size_t>(edid.bytes[126] + 1u, edid.bytes.size() / 128);
+    for (size_t block = 1; block < blocks; ++block) {
+        const uint8_t* cta = edid.bytes.data() + block * 128;
+        if (cta[0] != 0x02) continue;
+        const size_t end = std::min<size_t>(cta[2], 127);
+        for (size_t at = 4; at < end;) {
+            const int tag = cta[at] >> 5;
+            const size_t length = cta[at] & 0x1f;
+            // Extended tag 6: HDR static metadata; its first byte lists the transfer functions, bit 2 ST 2084
+            if (tag == 7 && length >= 2 && at + 2 < end && cta[at + 1] == 6 && (cta[at + 2] & 0x04) != 0) return true;
+            at += length + 1;
+        }
+    }
+    return false;
+}
+
+/** One output's image description (wp_color_management_output_v1), read on the probe's queue. */
+struct OutputColour {
+    wl_output* output = nullptr;
+    wp_color_management_output_v1* management = nullptr;
+    wp_image_description_v1* description = nullptr;
+    uint32_t tf = 0;
+    float reference = 0.0f;
+    float targetMax = 0.0f;
+    bool read = false;
+};
+
+struct OutputProbe {
+    uint32_t colourName = 0;
+    uint32_t colourVersion = 0;
+    std::vector<std::pair<uint32_t, uint32_t>> outputs;
+};
+
+void probeGlobal(void* data, wl_registry*, uint32_t name, const char* interface, uint32_t version) {
+    auto& probe = *static_cast<OutputProbe*>(data);
+    if (std::strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
+        probe.colourName = name;
+        probe.colourVersion = version;
+    } else if (std::strcmp(interface, wl_output_interface.name) == 0) {
+        probe.outputs.emplace_back(name, version);
+    }
+}
+const wl_registry_listener kProbeRegistry = {probeGlobal, globalRemove};
+
+void outputInfoDone(void* data, wp_image_description_info_v1* info) {
+    static_cast<OutputColour*>(data)->read = true;
+    wp_image_description_info_v1_destroy(info);
+}
+void outputTf(void* data, wp_image_description_info_v1*, uint32_t tf) { static_cast<OutputColour*>(data)->tf = tf; }
+void outputLuminances(void* data, wp_image_description_info_v1*, uint32_t, uint32_t, uint32_t reference) {
+    static_cast<OutputColour*>(data)->reference = static_cast<float>(reference);
+}
+void outputTarget(void* data, wp_image_description_info_v1*, uint32_t, uint32_t max) {
+    static_cast<OutputColour*>(data)->targetMax = static_cast<float>(max);
+}
+const wp_image_description_info_v1_listener kOutputInfo = {outputInfoDone, infoIcc, infoPrimaries, infoPrimariesNamed, infoTfPower,
+    outputTf, outputLuminances, infoPrimaries, outputTarget, infoMaxCll, infoMaxFall};
+
+void outputDescriptionFailed(void*, wp_image_description_v1*, uint32_t, const char*) {}
+void outputDescriptionReady(void* data, wp_image_description_v1* description, uint32_t) {
+    wp_image_description_info_v1_add_listener(wp_image_description_v1_get_information(description), &kOutputInfo, data);
+}
+void outputDescriptionReady2(void* data, wp_image_description_v1* description, uint32_t, uint32_t) {
+    outputDescriptionReady(data, description, 0);
+}
+const wp_image_description_v1_listener kOutputDescription = {outputDescriptionFailed, outputDescriptionReady, outputDescriptionReady2};
+
+/**
+ * The Wayland compositor's own colour for each output (wp_color_manager_v1.get_output): true in [hdr] when one of them is in an
+ * HDR mode (PQ or HLG) or shows brighter than its SDR white (headroom: EDR). False when the compositor has no colour management.
+ */
+bool outputsShowHdr(wl_display* display, bool& hdr, std::string& report) {
+    wl_event_queue* queue = wl_display_create_queue(display);
+    auto* wrapper = static_cast<wl_display*>(wl_proxy_create_wrapper(display));
+    wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(wrapper), queue);
+    OutputProbe probe;
+    wl_registry* registry = wl_display_get_registry(wrapper);
+    wl_registry_add_listener(registry, &kProbeRegistry, &probe);
+    wl_display_roundtrip_queue(display, queue);
+    bool known = false;
+    if (probe.colourName != 0 && !probe.outputs.empty()) {
+        known = true;
+        auto* manager = static_cast<wp_color_manager_v1*>(wl_registry_bind(registry, probe.colourName, &wp_color_manager_v1_interface,
+            std::min<uint32_t>(probe.colourVersion, 2)));
+        std::vector<OutputColour> outputs(probe.outputs.size());
+        for (size_t i = 0; i < outputs.size(); ++i) {
+            outputs[i].output = static_cast<wl_output*>(wl_registry_bind(registry, probe.outputs[i].first, &wl_output_interface, 1));
+            outputs[i].management = wp_color_manager_v1_get_output(manager, outputs[i].output);
+            outputs[i].description = wp_color_management_output_v1_get_image_description(outputs[i].management);
+            wp_image_description_v1_add_listener(outputs[i].description, &kOutputDescription, &outputs[i]);
+        }
+        // The descriptions' ready, then their information
+        wl_display_roundtrip_queue(display, queue);
+        wl_display_roundtrip_queue(display, queue);
+        for (OutputColour& output : outputs) {
+            const bool pq = output.tf == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ || output.tf == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_HLG;
+            const float headroom = output.reference > 0.0f ? output.targetMax / output.reference : 0.0f;
+            if (output.read && (pq || headroom > kHdrHeadroom)) hdr = true;
+            char line[128];
+            std::snprintf(line, sizeof(line), "%s%s/%.0f/%.0f", report.empty() ? "" : ",", output.read ? transferName(output.tf) : "unread",
+                output.reference, output.targetMax);
+            report += line;
+            wp_image_description_v1_destroy(output.description);
+            wp_color_management_output_v1_destroy(output.management);
+            wl_proxy_destroy(reinterpret_cast<wl_proxy*>(output.output));
+        }
+        wp_color_manager_v1_destroy(manager);
+    }
+    wl_registry_destroy(registry);
+    wl_proxy_wrapper_destroy(wrapper);
+    wl_event_queue_destroy(queue);
+    return known;
+}
 } // namespace
+
+DisplayHdr displayHdr(SDL_Window* window, bool gamescope) {
+    // gamescope: its WSI layer lists HDR10 only while its output is HDR (GAMESCOPE_HDR_OUTPUT_FEEDBACK), the surface already decides
+    if (gamescope) return {true, "gamescope's HDR output"};
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    const std::vector<Edid> edids = connectedEdids();
+    // The Steam Deck OLED's panel keeps HDR on its desktop, where KDE offers it only EDR (the owner's choice, SteamOS#2353)
+    for (const Edid& edid : edids) {
+        if (steamDeckOledPanel(edid)) return {true, "the Steam Deck OLED panel (" + edid.connector + ")"};
+    }
+    std::string outputs;
+    bool hdr = false;
+    if (window != nullptr && SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_WAYLAND && info.info.wl.display != nullptr &&
+        outputsShowHdr(info.info.wl.display, hdr, outputs))
+        return {hdr, "the compositor's outputs (transfer/SDR white/brightest nits): " + outputs};
+    // No colour management to ask: a display whose EDID lists PQ
+    std::string connectors;
+    for (const Edid& edid : edids) {
+        const bool pq = edidListsPq(edid);
+        hdr = hdr || pq;
+        connectors += (connectors.empty() ? "" : ",") + edid.connector + (pq ? ":pq" : ":sdr");
+    }
+    return {hdr, "the displays' EDID: " + (connectors.empty() ? std::string("none") : connectors)};
+}
 
 float gamescopeSdrWhiteNits() {
     // SDL's GetGamescopeSDRWhiteLevel (SDL_x11modes.c, SDL 3.4): an external display gets PQ with SDR content at Steam's "SDR content

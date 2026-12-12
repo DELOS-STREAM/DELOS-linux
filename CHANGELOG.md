@@ -11,8 +11,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
-- **DELOS Pearl and Sharpen only on Linux:** The upscaler now works in Linux SDR streams too, the same as on Android: Pearl, Sharpen only, Sharpness and supersampling, in Settings and in the stream menu. HDR streams don't use it yet.
-- **DELOS Tide on Linux:** Frame generation now works in Linux SDR streams too, the same as on Android: it adds frames between two real pictures of the game, so a 30 fps game moves more smoothly on a 60 or 90 Hz screen. Turn it on in Settings or the stream menu. HDR streams do not have it yet.
+- **DELOS Pearl and Sharpen only on Linux:** The upscaler now works in Linux streams too, SDR and HDR, the same as on Android: Pearl, Sharpen only, Sharpness and supersampling, in Settings and in the stream menu. In HDR the picture keeps its full HDR brightness and colour.
+- **DELOS Tide on Linux:** Frame generation now works in Linux streams too, SDR and HDR, the same as on Android: it adds frames between two real pictures of the game, so a 30 fps game moves more smoothly on a 60 or 90 Hz screen. Turn it on in Settings or the stream menu.
+- **HDR only on HDR screens on Linux:** Delos offers HDR on Linux only when your screen can show it (Steam Deck Game Mode with HDR on, an HDR monitor, or the Steam Deck OLED's own screen on the desktop), so an SDR monitor no longer gets an HDR stream it cannot show.
 - **Linux frame pacing**: Choose how Delos presents frames in SDR streams from a PC or PlayStation. Lowest latency is still the default; Balanced, Balanced with FPS limit, Smoothest video and Fast V-Sync are available too.
 - **Surround sound on Auto on Linux:** Auto asks the PC for 7.1 or 5.1 when your system's sound output has that many channels (a receiver, a USB sound card or a virtual surround output), stereo otherwise. The statistics show the sound you get, such as "5.1".
 - **Phase lock on Linux**: SDR streams from a PC can use Phase lock to give late frames a short chance to make the next refresh. Turn on frame timing in Vibepollo first.

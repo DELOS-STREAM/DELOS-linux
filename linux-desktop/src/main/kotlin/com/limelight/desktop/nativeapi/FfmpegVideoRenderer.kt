@@ -93,7 +93,7 @@ class FfmpegVideoRenderer(
     private var gpuImagesContext: DirectContext? = null
 
     /**
-     * The DELOS output of this stream's SDR pictures (DELOS Pearl, Sharpen only; Android's DelosOutput stage), null without it
+     * The DELOS output of this stream's pictures (DELOS Pearl, Sharpen only, DELOS Tide; Android's DelosOutput stage), null without it
      * ([useDelosOutput]): the stream menu's live upscaler controls and the statistics read it.
      */
     @Volatile internal var delosOutput: com.limelight.binding.video.LinuxDelosOutput? = null

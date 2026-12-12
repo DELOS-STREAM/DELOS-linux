@@ -98,9 +98,15 @@ typedef bool (*DelosHdrInterfaceRenderer)(void* user, const DelosHdrOverlayTarge
 #define DELOS_HDR_FRAME_SLOTS 4
 /** What the presenter's thread tells the stream's pacing ([DelosHdrPacing]). */
 enum DelosHdrPace {
-    /** A draw begins: returns the picture to show as its presentation number << 8 | its slot, -1 for none yet. */
+    /**
+     * A draw begins: returns the picture to show as its presentation number << 8 | its slot, -1 for none yet, -2 for none but a
+     * generated step of DELOS Tide is due (the last picture is drawn again through the DELOS output).
+     */
     DELOS_HDR_PACE_BEGIN = 0,
-    /** The draw that began showed its picture: returns when to draw again for a queued picture (CLOCK_MONOTONIC ns), 0 for none. */
+    /**
+     * The draw that began showed its picture: returns when to draw again for a queued picture or a generated step (CLOCK_MONOTONIC
+     * ns), 0 for none.
+     */
     DELOS_HDR_PACE_DRAWN = 1,
     /** The draw that began showed no new picture: returns as DELOS_HDR_PACE_DRAWN does. */
     DELOS_HDR_PACE_UNDRAWN = 2,
@@ -113,6 +119,59 @@ enum DelosHdrPace {
  * draws again; it may wait a little for a frame (as the DELOS window's pacing does). [user] is its own.
  */
 typedef int64_t (*DelosHdrPacing)(void* user, int pace);
+
+/**
+ * A texture of the presenter's device lent to the DELOS output's GL (GL_EXT_memory_object_fd): RGBA16F, its memory a dedicated
+ * allocation exported as OPAQUE_FD, its top row first. The presenter keeps [fd]; the GL side imports a duplicate once per [serial]
+ * (a new texture). While the call runs the texture is the GL side's: the GPU's work on it before is done, and the GL side's work on
+ * it must be done before the call returns.
+ */
+struct DelosHdrStageTexture {
+    int fd;
+    uint64_t size;
+    uint64_t offset;
+    uint64_t serial;
+    int width;
+    int height;
+};
+
+/** What the presenter asks of the DELOS output ([DelosHdrStage]). */
+enum DelosHdrStageOp {
+    /**
+     * The picture [texture] (the decoded frame at its own size, in the stream's own coding: BT.2020 PQ code values for HDR video)
+     * through the stage for a presentation of [presentationWidth] × [presentationHeight]: DELOS Pearl or Sharpen only, then DELOS
+     * Tide. Answers the result's size and version, or false when the stage does not run (the picture is drawn directly).
+     */
+    DELOS_HDR_STAGE_RENDER = 0,
+    /** Copies the last RENDER's result into [texture] (the answer's size). */
+    DELOS_HDR_STAGE_DELIVER = 1,
+    /** The device goes: the GL side frees everything it made (its context included). [texture] is unused. */
+    DELOS_HDR_STAGE_RELEASE = 2,
+};
+
+/** One call of the DELOS output. */
+struct DelosHdrStageCall {
+    int op;
+    struct DelosHdrStageTexture texture;
+    /** The presenter's GPU (VkPhysicalDeviceIDProperties): the GL side must run on the same one. */
+    uint8_t deviceUuid[16];
+    /** RENDER: HDR video (PQ or HLG code values), the presentation's size, the decoded frame's number and its time (ns). */
+    int hdr;
+    int presentationWidth;
+    int presentationHeight;
+    int64_t picture;
+    int64_t timestampNs;
+    /** RENDER's answer: the result's size and a number that changes whenever its content may have. */
+    int outputWidth;
+    int outputHeight;
+    uint64_t outputVersion;
+};
+
+/**
+ * The DELOS output (DELOS for Linux: LinuxDelosOutput with its GL passes, in a GL context of its own on the presenter's thread),
+ * called by the presenter's thread only. False: the call did not work (RENDER: the picture is drawn directly). [user] is its own.
+ */
+typedef bool (*DelosHdrStage)(void* user, struct DelosHdrStageCall* call);
 
 /**
  * Ambient mode in the bars of a fitted picture (DELOS-STREAM/DELOS-android#174; Android's AmbientRenderer, the DELOS window's
@@ -308,9 +367,22 @@ struct DelosHdrApi {
      * DELOS window under it, already showing what follows the stream, simply remains.
      */
     void (*hold)(void);
+    /**
+     * The DELOS output (null: none, the pictures are drawn directly), set before [start] and unset after [stop]; the presenter's
+     * thread calls it with DELOS_HDR_STAGE_RELEASE as the device goes.
+     */
+    void (*setStage)(DelosHdrStage stage, void* user);
+    /**
+     * A check without a window (tests): [frame] goes through the presenter's plain path and through [stage] (the same calls as in a
+     * stream, on this thread) into BT.2020 PQ targets of the presentation's size [width] × [height], read back as RGBA16 into
+     * [plain] and [staged] (width × height × 4 each). 1 when both ran, 0 when this machine has no Vulkan device, -1 when a part
+     * failed; [report] says what happened.
+     */
+    int (*stageCheck)(const AVFrame* frame, const DelosHdrMetadata* metadata, DelosHdrStage stage, void* user, int width, int height,
+                      uint16_t* plain, uint16_t* staged, char* report, int capacity);
 };
 
-#define DELOS_HDR_API_VERSION 9
+#define DELOS_HDR_API_VERSION 10
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

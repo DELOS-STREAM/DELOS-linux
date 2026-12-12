@@ -132,6 +132,38 @@ object NativeHdrPresentation {
     /** The stream's pacing, which the presenter's own thread asks what to draw ([HdrFramePacer]); null for none. Set before frames come. */
     fun setFramePacer(pacer: HdrFramePacer?) = nativeSetFramePacer(pacer)
 
+    /**
+     * The DELOS output for the window's pictures ([HdrDelosOutput]: DELOS Pearl, Sharpen only, DELOS Tide), which the presenter's own
+     * thread runs in a GL context of the bridge's own; null for none (the frames are drawn directly). Set before frames come, unset
+     * after [close].
+     */
+    internal fun setStage(stage: HdrDelosOutput?) = nativeSetStage(stage)
+
+    /** What [stageCheck] read back: the plain path's and the stage's pictures, RGBA16 BT.2020 PQ code values, [report] the presenter's. */
+    internal class StageCheck(val result: Int, val report: String, val plain: ShortArray, val staged: ShortArray)
+
+    /**
+     * Tests: a P010 BT.2020 PQ picture of [width] × [height] (the top half [levels] 0 on the left and 1 on the right, the bottom half a
+     * ramp from [levels] 2 to 3 across, PQ code values) through the presenter's plain path and through [stage], the stream's very calls,
+     * into [targetWidth] × [targetHeight]. Null without the presenter library.
+     */
+    internal fun stageCheck(stage: HdrDelosOutput, width: Int, height: Int, levels: FloatArray, targetWidth: Int, targetHeight: Int): StageCheck? {
+        if (!load()) return null
+        val plain = ShortArray(targetWidth * targetHeight * 4)
+        val staged = ShortArray(targetWidth * targetHeight * 4)
+        val line = nativeStageCheck(stage, width, height, levels, targetWidth, targetHeight, plain, staged) ?: return null
+        return StageCheck(line.substringBefore('|').toIntOrNull() ?: -1, line.substringAfter('|'), plain, staged)
+    }
+
+    /**
+     * The HDR window's tests: [stageCheck]'s picture, its ramp moved right by [shift] pixels, with a host's HDR10 metadata into the
+     * presenter's [slot] (as the stream bridge hands a decoded frame over); [framePublished] once the pacing has it.
+     */
+    internal fun submitTestFrame(slot: Int, width: Int, height: Int, levels: FloatArray, shift: Int): Boolean =
+        nativeSubmitTestFrame(slot, width, height, levels, shift)
+
+    internal fun framePublished() = nativeFramePublished()
+
     /** The stream ended: the window keeps its picture and draws nothing new; hiding it then makes it clear first. Any thread. */
     fun hold() = nativeHold()
 
@@ -269,6 +301,11 @@ object NativeHdrPresentation {
     private external fun nativeVulkanDevice(): LongArray?
     private external fun nativeSetInterfaceRenderer(renderer: HdrInterfaceRenderer?)
     private external fun nativeSetFramePacer(pacer: HdrFramePacer?)
+    private external fun nativeSetStage(stage: HdrDelosOutput?)
+    private external fun nativeStageCheck(stage: HdrDelosOutput, width: Int, height: Int, levels: FloatArray, targetWidth: Int,
+                                          targetHeight: Int, plain: ShortArray, staged: ShortArray): String?
+    private external fun nativeSubmitTestFrame(slot: Int, width: Int, height: Int, levels: FloatArray, shift: Int): Boolean
+    private external fun nativeFramePublished()
     private external fun nativeHold()
     private external fun nativeInterfaceChanged()
     private external fun nativeOverlayClear()

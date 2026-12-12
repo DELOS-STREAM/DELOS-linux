@@ -20,4 +20,7 @@ void framePublished();
  * (an HDR stream's game shows only in its HDR window, DELOS-linux#7). The stream's watchdog ends the stream when only these come.
  */
 void refuse(const char* reason);
+
+/** The presenter's table once libdelos-hdr.so is attached (NativeHdrPresentation.attach), else null. */
+const DelosHdrApi* api();
 }

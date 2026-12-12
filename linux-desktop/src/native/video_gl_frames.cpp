@@ -235,11 +235,11 @@ bool hasMemoryObjectFd() {
 }
 
 /**
- * A GL texture over exported memory [fd] of [size] bytes holding an RGBA8 picture at [offset] (the memory itself: no copy), 0 when GL
- * refuses it. [dedicated] memory brings its image's layout with it (a Vulkan image's dedicated allocation); otherwise it is read as
+ * A GL texture over exported memory [fd] of [size] bytes holding a picture of [internalFormat] at [offset] (the memory itself: no
+ * copy), 0 when GL refuses it. [dedicated] memory brings its image's layout with it (a Vulkan image's dedicated allocation); otherwise it is read as
  * linear rows (the VA-API surfaces). GL owns a duplicate of [fd] once the import succeeds.
  */
-GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicated, int width, int height) {
+GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicated, int width, int height, GLenum internalFormat) {
     while (glGetError() != GL_NO_ERROR) {}
     GLint previous = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
@@ -258,7 +258,7 @@ GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicate
         // The dedicated-allocation hint does not select texture layout; linear VA-API exports need explicit linear storage.
         if (!dedicated)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_TILING_EXT, GL_LINEAR_TILING_EXT);
-        g_gl.texStorageMem2D(GL_TEXTURE_2D, 1, GL_RGBA8, width, height, memory, offset);
+        g_gl.texStorageMem2D(GL_TEXTURE_2D, 1, internalFormat, width, height, memory, offset);
         failed = glGetError() != GL_NO_ERROR;
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous));
     }
@@ -274,7 +274,7 @@ GLuint importMemoryTexture(int fd, uint64_t size, uint64_t offset, bool dedicate
 GLuint importTexture(const AVDRMFrameDescriptor& exported, int width, int height) {
     // A linear surface is imported as plain rows; a tiled one takes its layout from the memory's own metadata
     return importMemoryTexture(exported.objects[0].fd, exported.objects[0].size, exported.layers[0].planes[0].offset,
-        exported.objects[0].format_modifier != DRM_FORMAT_MOD_LINEAR, width, height);
+        exported.objects[0].format_modifier != DRM_FORMAT_MOD_LINEAR, width, height, GL_RGBA8);
 }
 
 /**
@@ -361,7 +361,7 @@ int importPyroWave(uint64_t generation, int slot) {
         if (!DelosPyroWave::slotMemory(generation, -1, probe)) return 0;
         const bool same = sameDevice(probe.deviceUuid);
         DelosPyroWave::waitSlot(generation, -1);
-        const bool passed = same && readsTheProbe(importMemoryTexture(probe.fd, probe.size, 0, true, probe.width, probe.height),
+        const bool passed = same && readsTheProbe(importMemoryTexture(probe.fd, probe.size, 0, true, probe.width, probe.height, GL_RGBA8),
             probe.width, probe.height);
         close(probe.fd);
         if (!passed) {
@@ -376,7 +376,7 @@ int importPyroWave(uint64_t generation, int slot) {
     }
     DelosPyroWave::SlotMemory memory;
     if (!DelosPyroWave::slotMemory(generation, slot, memory)) return 0;
-    const GLuint texture = importMemoryTexture(memory.fd, memory.size, 0, true, memory.width, memory.height);
+    const GLuint texture = importMemoryTexture(memory.fd, memory.size, 0, true, memory.width, memory.height, GL_RGBA8);
     close(memory.fd);
     return texture == 0 ? -1 : static_cast<int>(texture);
 }
@@ -458,6 +458,18 @@ int importSlot(uint64_t generation, int slot) {
     }
     const GLuint texture = importTexture(g_ring.exports[slot], g_ring.width, g_ring.height);
     return texture == 0 ? -1 : static_cast<int>(texture);
+}
+
+const char* sharesWith(const uint8_t (&deviceUuid)[16]) {
+    if (glXGetCurrentContext() == nullptr) return "no GL context";
+    if (!loadGl()) return "the GL has no memory objects";
+    if (!hasMemoryObjectFd()) return "the GL has no GL_EXT_memory_object_fd";
+    if (!sameDevice(deviceUuid)) return "the GL runs on another GPU";
+    return nullptr;
+}
+
+unsigned importShared(int fd, uint64_t size, uint64_t offset, int width, int height, unsigned internalFormat) {
+    return importMemoryTexture(fd, size, offset, true, width, height, static_cast<GLenum>(internalFormat));
 }
 } // namespace DelosGlFrames
 

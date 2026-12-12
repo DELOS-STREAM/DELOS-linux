@@ -62,6 +62,8 @@ void refuse(const char* reason) {
             static_cast<unsigned long long>(count));
     }
 }
+
+const DelosHdrApi* api() { return attached(); }
 } // namespace DelosHdr
 
 /** The HDR stream's frames that did not reach its window since it started (DelosHdr::refuse). */

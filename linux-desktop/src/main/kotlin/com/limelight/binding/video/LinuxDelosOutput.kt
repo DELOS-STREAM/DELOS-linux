@@ -9,12 +9,14 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.settings.FrameBudgetStore
 
 /**
- * The DELOS output in the DELOS window (SDR): Android's DelosOutput stage for the desktop. Each decoded picture, already a GL
- * texture of the window's context (a VA-API or PyroWave GPU slot, or the 4:2:0 planes turned into colour), goes through DELOS Pearl
- * at the upscaler's internal size or Sharpen only at the stream's size, and the window draws the result into the picture's place
- * with a bilinear resample (Android's `supersample_present.frag`, the downscale with supersampling). The live controls are
- * MediaCodecDecoderRenderer's (setUpscalingEnabled, setUpscalingMode, setUpscalingSharpness, setSupersamplingLevel,
- * getUpscalingStatus), the sizes [DelosOutputDimensions]'s. HDR streams go to the HDR window, which does not run it.
+ * The DELOS output: Android's DelosOutput stage for the desktop, in the DELOS window (SDR) and in an HDR stream's window (the HDR
+ * presenter's GL stage, HdrDelosOutput). Each decoded picture, already a GL texture of the drawing context (a VA-API or PyroWave GPU
+ * slot, the 4:2:0 planes turned into colour, or the HDR window's RGBA16F copy of the frame in PQ code values), goes through DELOS
+ * Pearl at the upscaler's internal size or Sharpen only at the stream's size, and the window draws the result into the picture's
+ * place with a bilinear resample (Android's `supersample_present.frag`, the downscale with supersampling). Ten-bit pictures keep
+ * ten-bit precision through the stage (Android's RGBA16F for ten-bit video): the same passes on the PQ code values, DELOS Pearl's net
+ * told the picture is HDR. The live controls are MediaCodecDecoderRenderer's (setUpscalingEnabled, setUpscalingMode,
+ * setUpscalingSharpness, setSupersamplingLevel, getUpscalingStatus), the sizes [DelosOutputDimensions]'s.
  *
  * DELOS Tide (frame generation, docs/FRAME_GENERATION.md) works on the stage's picture as on Android (DelosOutput.java:788-865): its
  * repeat test ([LinuxTide.classify]) reads the decoded frame first, so an exact repeat does not run Pearl again while the cached
@@ -23,7 +25,8 @@ import com.limelight.shell.settings.FrameBudgetStore
  * between two game pictures with generated frames, which the window shows unscaled. The window draws once per refresh while steps
  * are due ([nextDrawNanos]); each draw shows the step whose refresh it lands in, counted from the refresh the picture showed on.
  *
- * Controls: any thread. [render]: the drawing thread with the window's GL context current; the caller resets Skia's GL state after.
+ * Controls: any thread. [render]: the drawing thread with its GL context current (the DELOS window's, or the HDR presenter's own); the
+ * caller resets Skia's GL state after.
  */
 internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, private val log: (String) -> Unit) {
     // DELOS Pearl's bit-rate input, measured from the decode units (MediaCodecDecoderRenderer.java:1361, 3154)
@@ -158,14 +161,15 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private fun outputSharpness(): Int = effectiveSharpness(upscalerRequested, mode, sharpnessSetting)
 
     /**
-     * The stage's result: [texture] (GL_TEXTURE_2D of the window's context, RGBA8, its top row first) of [width] × [height];
-     * [version] changes whenever its content may have (the window copies it then).
+     * The stage's result: [texture] (GL_TEXTURE_2D of the drawing context, RGBA8, or RGBA16F for ten-bit pictures, its top row first)
+     * of [width] × [height]; [version] changes whenever its content may have (the window copies it then).
      */
     data class Output(val texture: Int, val width: Int, val height: Int, val version: Long)
 
     // GL state, drawing thread only
     private var context = 0L
     private var pearl: LinuxPearl? = null
+    private var pearlTenBit = false
     private var sharpenProgram = 0
     private var sharpenViewport = -1
     private var sharpenStrength = -1
@@ -175,6 +179,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var outputFramebuffer = 0
     private var outputTextureWidth = 0
     private var outputTextureHeight = 0
+    private var outputTenBit = false
     private var loggedSizes: List<Int>? = null
     private var maxTextureSize = 0
     private var plan: DelosOutputDimensions.Plan? = null
@@ -185,7 +190,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var version = 0L
     // The upscaled picture and what it was made of: a redraw of the same picture at the same size reuses it, and so does an exact
     // repeat (LinuxTide.classify) while what the picture was drawn with holds ([lastSettings]: sizes, mode, Sharpness, supersampling
-    // level, orientation and Tide's display-size copy; the stage's output is SDR, so there is no HDR state to compare)
+    // level, orientation, Tide's display-size copy, and the picture's precision and HDR state: Android's renderedHdr)
     private var lastKey: List<Any>? = null
     private var lastSettings: List<Any>? = null
     private var lastOutput: Output? = null
@@ -197,6 +202,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var generationProgram = 0
     private var generationWidth = 0
     private var generationHeight = 0
+    private var generationTenBit = false
     private val queries = IntArray(QUERIES)
     private val queryPending = BooleanArray(QUERIES)
     private var nextQuery = 0
@@ -222,13 +228,25 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      * The picture [source] ([width] × [height]) through the stage for a presentation of [presentationWidth] × [presentationHeight]
      * pixels; [topRowLast]: its top row is the texture's last row. [picture] identifies the picture (a redraw of the same one reuses
      * the result), [timestampNs] is its presentation time (the game's cadence), [presentNanos] the refresh this draw will show on and
-     * [refreshNanos] the display's refresh period. [glContext]: the current GL context's handle (a new one rebuilds everything). Null
-     * when the stage is off or failed (draw the picture directly).
+     * [refreshNanos] the display's refresh period. [glContext]: the current GL context's handle (a new one rebuilds everything).
+     * [tenBit]: [source] holds ten-bit video (RGBA16F), and so do the stage's pictures; [hdr]: in PQ or HLG code values (DELOS Pearl's
+     * net is told so). Null when the stage is off or failed (draw the picture directly).
      */
     fun render(source: Int, width: Int, height: Int, topRowLast: Boolean, presentationWidth: Int, presentationHeight: Int,
-               picture: Long, glContext: Long, timestampNs: Long = 0L, presentNanos: Long = 0L, refreshNanos: Long = 0L): Output? =
+               picture: Long, glContext: Long, timestampNs: Long = 0L, presentNanos: Long = 0L, refreshNanos: Long = 0L,
+               tenBit: Boolean = false, hdr: Boolean = false): Output? =
         stage(source, width, height, topRowLast, presentationWidth, presentationHeight, picture, glContext, timestampNs, presentNanos,
-            refreshNanos).also { measure(picture, it != null) }
+            refreshNanos, tenBit, hdr).also { measure(picture, it != null) }
+
+    /**
+     * The HDR window's GL cannot take its pictures (HdrDelosOutput): the upscaler and frame generation are unavailable for this stream,
+     * as on Android when the DELOS output cannot be made. Any thread.
+     */
+    fun unavailable(reason: String) {
+        failure = reason
+        frameGenFailure = reason
+        log("DELOS output unavailable: $reason")
+    }
 
     /**
      * The frame budget of this draw (Android DelosOutput.onQueueWindow and MediaCodecDecoderRenderer.onBudgetWindow): while the stage
@@ -259,7 +277,8 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     }
 
     private fun stage(source: Int, width: Int, height: Int, topRowLast: Boolean, presentationWidth: Int, presentationHeight: Int,
-                      picture: Long, glContext: Long, timestampNs: Long, presentNanos: Long, refreshNanos: Long): Output? {
+                      picture: Long, glContext: Long, timestampNs: Long, presentNanos: Long, refreshNanos: Long, tenBit: Boolean,
+                      hdr: Boolean): Output? {
         place(width, height, presentationWidth, presentationHeight)
         if (!active || width <= 0 || height <= 0 || presentationWidth <= 0 || presentationHeight <= 0) {
             if (tide != null && !frameGenRunning) closeTide()
@@ -286,7 +305,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         }
         val generating = frameGenRunning
         val base = if (upscalerActive) upscaled(source, width, height, topRowLast, presentationWidth, presentationHeight, picture,
-            generating, kind) else null
+            generating, kind, tenBit, hdr) else null
         if (!upscalerActive) scaleDescription = null
         if (!generating) return base
         if (base == null) {
@@ -331,11 +350,11 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      * on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached picture while its settings hold.
      */
     private fun upscaled(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, picture: Long, generating: Boolean,
-                         kind: Int): Output? {
+                         kind: Int, tenBit: Boolean, hdr: Boolean): Output? {
         val quality = mode
         val sharpness = outputSharpness()
         val level = supersamplingLevel
-        val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating)
+        val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating, tenBit, hdr)
         val key = listOf<Any>(picture, source) + settings
         drewPicture = false
         if (key == lastKey) return lastOutput
@@ -345,11 +364,11 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         }
         return try {
             readTimes()
-            var output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level)
+            var output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level, tenBit, hdr)
             if (generating && supersampling && quality != UpscalerMode.SHARPEN_ONLY) {
                 // Frame generation runs at the display's size (DelosOutput.downscaleForGeneration): at 1440p for a 1080p display
                 // Tide's passes cost 1.8 times as much
-                output = Output(downscaleForGeneration(output.texture, w, h), w, h, output.version)
+                output = Output(downscaleForGeneration(output.texture, w, h, tenBit), w, h, output.version)
             }
             lastKey = key
             lastSettings = settings
@@ -468,13 +487,13 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      * display's [w] × [h], the same picture the window's presentation makes of it (DelosOutputPass), made once per picture instead of
      * per shown frame. Tide works on it and the window then shows it and the frames made from it unscaled.
      */
-    private fun downscaleForGeneration(source: Int, w: Int, h: Int): Int {
+    private fun downscaleForGeneration(source: Int, w: Int, h: Int, tenBit: Boolean): Int {
         if (generationProgram == 0) generationProgram = LinuxGlPrograms.program(TideShaders.FULLSCREEN, GENERATION_DOWNSCALE)
-        if (generationTexture == 0 || generationWidth != w || generationHeight != h) {
+        if (generationTexture == 0 || generationWidth != w || generationHeight != h || generationTenBit != tenBit) {
             if (generationTexture != 0) LinuxGl.glDeleteTexture(generationTexture)
             generationTexture = LinuxGl.glGenTexture()
             LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, generationTexture)
-            LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, LinuxGl.GL_RGBA8, w, h)
+            LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, if (tenBit) LinuxGl.GL_RGBA16F else LinuxGl.GL_RGBA8, w, h)
             for ((name, value) in listOf(LinuxGl.GL_TEXTURE_MIN_FILTER to LinuxGl.GL_LINEAR, LinuxGl.GL_TEXTURE_MAG_FILTER to LinuxGl.GL_LINEAR,
                     LinuxGl.GL_TEXTURE_WRAP_S to LinuxGl.GL_CLAMP_TO_EDGE, LinuxGl.GL_TEXTURE_WRAP_T to LinuxGl.GL_CLAMP_TO_EDGE)) {
                 LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, name, value)
@@ -486,6 +505,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             check(LinuxGl.glCheckFramebufferStatus(LinuxGl.GL_FRAMEBUFFER) == LinuxGl.GL_FRAMEBUFFER_COMPLETE) { "Frame generation framebuffer" }
             generationWidth = w
             generationHeight = h
+            generationTenBit = tenBit
         }
         LinuxGl.glBindVertexArray(vertexArray)
         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, generationFramebuffer)
@@ -511,7 +531,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     }
 
     private fun draw(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, quality: UpscalerMode, sharpness: Int,
-                     level: Int): Output {
+                     level: Int, tenBit: Boolean, hdr: Boolean): Output {
         if (vertexArray == 0) {
             vertexArray = LinuxGl.glGenVertexArray()
             maxTextureSize = LinuxGl.glGetInteger(LinuxGl.GL_MAX_TEXTURE_SIZE)
@@ -541,7 +561,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             internalHeight = dimensions.internalHeight
             supersampling = dimensions.isSupersampling
         }
-        ensureOutput(internalWidth, internalHeight)
+        ensureOutput(internalWidth, internalHeight, tenBit)
         prepareState()
         val query = queries[nextQuery].let { if (it != 0) it else LinuxGl.glGenQuery().also { id -> queries[nextQuery] = id } }
         LinuxGl.glBeginQuery(LinuxGl.GL_TIME_ELAPSED, query)
@@ -561,10 +581,15 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                 LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLE_STRIP, 0, 4)
             } else {
                 // DELOS Pearl reconstructs at the internal size; the window's draw only resamples to the display (DelosOutput.java:792-803)
-                val stage = pearl ?: LinuxPearl(false).also { pearl = it }
+                // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit): a new Pearl for it
+                val stage = pearl?.takeIf { pearlTenBit == tenBit } ?: run {
+                    pearl?.release()
+                    pearlTenBit = tenBit
+                    LinuxPearl(tenBit).also { pearl = it }
+                }
                 stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
                     // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)
-                    PearlNet.strength(height, h), false,
+                    PearlNet.strength(height, h), hdr,
                     pearlQuality?.qn() ?: PearlQuality.normalised(0.125f))
             }
         } finally {
@@ -598,9 +623,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         repeat(8) { if (LinuxGl.glGetError() == LinuxGl.GL_NO_ERROR) return }
     }
 
-    /** The stage's own picture at the internal size (RGBA8, the window's SDR) and its framebuffer. */
-    private fun ensureOutput(width: Int, height: Int) {
-        if (outputTexture != 0 && outputTextureWidth == width && outputTextureHeight == height) return
+    /** The stage's own picture at the internal size (RGBA8 for SDR, RGBA16F for ten-bit video: DelosOutput.java:599) and its framebuffer. */
+    private fun ensureOutput(width: Int, height: Int, tenBit: Boolean) {
+        if (outputTexture != 0 && outputTextureWidth == width && outputTextureHeight == height && outputTenBit == tenBit) return
         if (outputTexture == 0) outputTexture = LinuxGl.glGenTexture()
         if (outputFramebuffer == 0) outputFramebuffer = LinuxGl.glGenFramebuffer()
         LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, outputTexture)
@@ -609,13 +634,15 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, LinuxGl.GL_TEXTURE_WRAP_S, LinuxGl.GL_CLAMP_TO_EDGE)
         LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, LinuxGl.GL_TEXTURE_WRAP_T, LinuxGl.GL_CLAMP_TO_EDGE)
         LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, LinuxGl.GL_TEXTURE_MAX_LEVEL, 0)
-        LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, width, height, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
+        if (tenBit) LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA16F, width, height, LinuxGl.GL_RGBA, LinuxGl.GL_HALF_FLOAT)
+        else LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, width, height, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, outputFramebuffer)
         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, outputTexture, 0)
         LinuxGl.glDrawBuffers(intArrayOf(LinuxGl.GL_COLOR_ATTACHMENT0))
         check(LinuxGl.glCheckFramebufferStatus(LinuxGl.GL_FRAMEBUFFER) == LinuxGl.GL_FRAMEBUFFER_COMPLETE) { "DELOS output framebuffer" }
         outputTextureWidth = width
         outputTextureHeight = height
+        outputTenBit = tenBit
         lastKey = null
         lastOutput = null
     }

@@ -133,6 +133,53 @@ class LinuxTideGlTest {
         }
     }
 
+    @Test fun anHdrPanKeepsItsPqCodeValuesInTheHalfwayFrame() {
+        gl()
+        val w = 480
+        val h = 272
+        val pan = 9.0
+        val period = 8_333_333L
+        val prefs = PreferenceConfiguration().apply {
+            upscalerEnabled = false
+            frameGenMultiplier = 2
+        }
+        val stage = LinuxDelosOutput(prefs) {}
+        // The HDR window's stream copy: RGBA16F, ten-bit PQ code values
+        val pictures = IntArray(6) { picture(w, h, it * pan, pq = true) }
+        val truths = IntArray(6) { if (it == 0) 0 else picture(w, h, (it - 0.5) * pan, pq = true) }
+        val context = NativeVideoFrames.currentGlContext()
+        try {
+            var present = 1_000_000_000L
+            for (k in pictures.indices) {
+                val output = assertNotNull(stage.render(pictures[k], w, h, false, w, h, k + 1L, context, k * 33_333_333L, present, period,
+                    tenBit = true, hdr = true))
+                assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
+                if (k >= 2) {
+                    LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, output.texture)
+                    // Tide's frames keep the picture's half floats (Tide.java's source format), never 8 bits
+                    assertEquals(LinuxGl.GL_RGBA16F, LinuxGl.glGetTexLevelParameteri(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_TEXTURE_INTERNAL_FORMAT))
+                    val got = readFloats(output.texture, w, h)
+                    val want = readFloats(truths[k], w, h)
+                    val held = readFloats(pictures[k], w, h)
+                    val error = meanCodes(got, want, w, h)
+                    val holding = meanCodes(held, want, w, h)
+                    println("DELOS Tide HDR 30 fps pan on 120 Hz, picture $k: halfway frame ${"%.2f".format(error)} of 1023 PQ codes off " +
+                        "(holding ${"%.2f".format(holding)})")
+                    assertTrue(error < holding * 0.5, "picture $k: halfway frame $error, holding $holding")
+                    assertTrue(got.all { it in -0.001f..1.001f }, "picture $k: a PQ code value left 0..1")
+                    // The picture itself two refreshes later, exactly as it came
+                    val step = assertNotNull(stage.render(pictures[k], w, h, false, w, h, k + 1L, context, k * 33_333_333L,
+                        present + 2 * period, period, tenBit = true, hdr = true))
+                    assertEquals(held.toList(), readFloats(step.texture, w, h).toList())
+                }
+                present += 4 * period
+            }
+        } finally {
+            stage.release()
+            for (t in pictures + truths) if (t != 0) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
     @Test fun theRepeatTestOnTheDecodedFrameFindsAnExactRepeatAndANewPicture() {
         gl()
         val w = 480
@@ -195,6 +242,28 @@ class LinuxTideGlTest {
         }
     }
 
+    /** Mean |a − b| over the inner pixels' colour, in ten-bit code values. */
+    private fun meanCodes(a: FloatArray, b: FloatArray, w: Int, h: Int): Double {
+        var sum = 0.0
+        var n = 0L
+        for (y in 32 until h - 32) for (x in 32 until w - 32) for (c in 0 until 3) {
+            val i = (y * w + x) * 4 + c
+            sum += abs(a[i] - b[i]) * 1023.0
+            n++
+        }
+        return sum / n
+    }
+
+    private fun readFloats(texture: Int, w: Int, h: Int): FloatArray {
+        val framebuffer = LinuxGl.glGenFramebuffer()
+        LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, framebuffer)
+        LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, texture, 0)
+        val out = FloatArray(w * h * 4)
+        LinuxGl.glReadPixelsFloat(0, 0, w, h, LinuxGl.GL_RGBA, out)
+        LinuxGl.glDeleteFramebuffer(framebuffer)
+        return out
+    }
+
     private fun meanError(a: ByteArray, b: ByteArray, w: Int, h: Int): Double {
         // Inner pixels: the picture's edges have no content to bring in
         var sum = 0L
@@ -239,15 +308,18 @@ class LinuxTideGlTest {
             return texture
         }
 
-        /** An RGBA8 picture of the scene moved right by [dx] picture px (the luma scene at twice its size, tinted). */
-        internal fun picture(w: Int, h: Int, dx: Double): Int {
+        /**
+         * An RGBA8 picture of the scene moved right by [dx] picture px (the luma scene at twice its size, tinted); with [pq] an RGBA16F
+         * picture of ten-bit PQ code values (an HDR stream's copy: 0.15-0.75, SDR white to 1000 nits).
+         */
+        internal fun picture(w: Int, h: Int, dx: Double, pq: Boolean = false): Int {
+            val steps = if (pq) 1023f else 255f
             val data = FloatArray(w * h * 4)
             for (y in 0 until h) for (x in 0 until w) {
                 val v = scene((x - dx) / 2.0, y / 2.0)
+                val rgb = floatArrayOf(v, (v * 200f + 30f) / 255f, 1f - v)
                 val i = (y * w + x) * 4
-                data[i] = Math.round(v * 255f) / 255f
-                data[i + 1] = Math.round(v * 200f + 30f) / 255f
-                data[i + 2] = Math.round((1f - v) * 255f) / 255f
+                for (c in 0 until 3) data[i + c] = Math.round((if (pq) 0.15f + 0.6f * rgb[c] else rgb[c]) * steps) / steps
                 data[i + 3] = 1f
             }
             val texture = LinuxGl.glGenTexture()
@@ -256,7 +328,8 @@ class LinuxTideGlTest {
                     LinuxGl.GL_TEXTURE_WRAP_S to LinuxGl.GL_CLAMP_TO_EDGE, LinuxGl.GL_TEXTURE_WRAP_T to LinuxGl.GL_CLAMP_TO_EDGE)) {
                 LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, name, value)
             }
-            LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, w, h, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
+            if (pq) LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, LinuxGl.GL_RGBA16F, w, h)
+            else LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, w, h, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
             LinuxGl.glTexSubImage2DFloat(LinuxGl.GL_TEXTURE_2D, 0, 0, 0, w, h, LinuxGl.GL_RGBA, data)
             return texture
         }

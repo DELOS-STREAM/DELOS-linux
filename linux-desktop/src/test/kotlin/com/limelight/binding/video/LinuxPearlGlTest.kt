@@ -116,12 +116,91 @@ class LinuxPearlGlTest {
         }
     }
 
+    @Test fun pearlOnTenBitPqFollowsTheCpuReference() {
+        gl()
+        val net = PearlNet.parse(LinuxGlPrograms.asset(PearlNet.WEIGHTS))
+        // The HDR window's stream copy: RGBA16F with ten-bit PQ code values, Pearl's pictures in half floats (Pearl.java's tenBit)
+        val pearl = LinuxPearl(true)
+        try {
+            for ((size, sharpness) in listOf(intArrayOf(256, 144, 384, 216) to 0f, intArrayOf(256, 144, 512, 288) to 1f)) {
+                val (w, h, ow, oh) = size
+                val stream = synthetic(w, h, pq = true)
+                for (bpp in floatArrayOf(0.01f, 0.16f)) {
+                    val qn = PearlQuality.normalised(bpp)
+                    val expected = PearlFilter.run(stream, ow, oh, sharpness, PearlNet.strength(h, oh), net, true, qn)
+                    val got = runPearl(pearl, stream, ow, oh, sharpness, qn, false, tenBit = true)
+                    val (mean, max) = difference(expected, got)
+                    // Values more than 16 ten-bit codes (4 of 255) off: single pixels, as the SDR case's largest differences are
+                    val outliers = (0 until 3).sumOf { c -> expected.planes[c].indices.count { abs(expected.planes[c][it] - got.planes[c][it]) * 1023 > 16f } }
+                    val share = outliers.toFloat() / (3 * expected.planes[0].size)
+                    val case = "${w}x$h -> ${ow}x$oh S${(sharpness * 100).toInt()} $bpp bpp PQ"
+                    println("DELOS Pearl GL vs CPU $case: mean ${"%.3f".format(mean * 1023)} max ${"%.2f".format(max * 1023)} ten-bit codes, " +
+                        "${"%.3f".format(share * 100)} % over 16")
+                    // Half floats instead of 8 bits: on average under one ten-bit code (half the SDR case's 8-bit rounding, 0.48-0.57
+                    // measured on the Steam Deck); single pixels up to 85 ten-bit codes off there (0.083; SDR 0.055), 0.09-0.15 % over 16
+                    assertTrue(mean * 1023 < 1f, "$case: mean difference ${mean * 1023} ten-bit codes")
+                    assertTrue(share < 0.005f, "$case: ${share * 100} % of the values more than 16 ten-bit codes off")
+                    assertTrue(max * 1023 < 128f, "$case: largest difference ${max * 1023} ten-bit codes")
+                    assertTrue(got.planes.all { plane -> plane.all { it in -0.001f..1.001f } }, "$case: a PQ code value left 0..1")
+                }
+            }
+        } finally {
+            pearl.release()
+        }
+    }
+
+    @Test fun theHdrStageKeepsPqLevelsAndTenBitSteps() {
+        gl()
+        val prefs = PreferenceConfiguration().apply { upscalerEnabled = true; upscalerMode = UpscalerMode.PEARL; upscalerSharpness = 100 }
+        val stage = LinuxDelosOutput(prefs) {}
+        stage.startStream(256, 144, 60, MoonBridge.VIDEO_FORMAT_H265_MAIN10)
+        // SDR white at 203 nits and 1000 nits (BT.2408), and below them a ramp over 409 ten-bit codes
+        val grey = Math.round(PQ_203_NITS * 1023) / 1023f
+        val bright = Math.round(PQ_1000_NITS * 1023) / 1023f
+        val picture = PearlFilter.Picture(256, 144)
+        for (y in 0 until 144) for (x in 0 until 256) for (c in 0 until 3) {
+            picture.set(c, x, y, if (y < 72) (if (x < 128) grey else bright) else Math.round((0.3f + 0.4f * x / 255f) * 1023) / 1023f)
+        }
+        val source = upload(picture, false, tenBit = true)
+        try {
+            val output = assertNotNull(stage.render(source, 256, 144, false, 384, 216, 1L, NativeVideoFrames.currentGlContext(),
+                tenBit = true, hdr = true))
+            assertEquals(384 to 216, output.width to output.height)
+            LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, output.texture)
+            assertEquals(LinuxGl.GL_RGBA16F, LinuxGl.glGetTexLevelParameteri(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_TEXTURE_INTERNAL_FORMAT))
+            val got = read(output.texture, 384, 216)
+            // The flat patches keep their level (inner pixels: no edge within Pearl's reach)
+            var greyOff = 0f
+            var brightOff = 0f
+            for (y in 16 until 92) for (x in 16 until 176) for (c in 0 until 3) {
+                greyOff = maxOf(greyOff, abs(got.at(c, x, y) - grey))
+                brightOff = maxOf(brightOff, abs(got.at(c, x + 192, y) - bright))
+            }
+            // The ramp keeps ten-bit steps: as many distinct ten-bit levels across it as the stream has (8 bits would leave 102)
+            val row = 162
+            val levels = (0 until 384).map { Math.round(got.at(1, it, row) * 1023) }.toSet().size
+            val streamLevels = (0 until 256).map { Math.round(picture.at(1, it, 108) * 1023) }.toSet().size
+            println("DELOS Pearl HDR stage: 203 nits ${"%.2f".format(greyOff * 1023)}, 1000 nits ${"%.2f".format(brightOff * 1023)} " +
+                "ten-bit codes off at most; ramp $levels ten-bit levels (stream $streamLevels)")
+            assertTrue(greyOff * 1023 <= 1.5f, "203 nits moved by ${greyOff * 1023} ten-bit codes")
+            assertTrue(brightOff * 1023 <= 1.5f, "1000 nits moved by ${brightOff * 1023} ten-bit codes")
+            assertTrue(levels >= streamLevels * 9 / 10, "the ramp has $levels ten-bit levels, the stream $streamLevels")
+            assertTrue(got.planes.all { plane -> plane.all { it in -0.001f..1.001f } }, "a PQ code value left 0..1")
+        } finally {
+            stage.release()
+            LinuxGl.glDeleteTexture(source)
+        }
+    }
+
     // ---- helpers ----
 
-    /** Pearl into an RGBA32F target of [ow] × [oh], read back top row first; [upsideDown] stores the stream's top row last. */
+    /**
+     * Pearl into an RGBA32F target of [ow] × [oh], read back top row first; [upsideDown] stores the stream's top row last. [tenBit]:
+     * the stream is an RGBA16F picture of PQ code values (HDR video).
+     */
     private fun runPearl(pearl: LinuxPearl, stream: PearlFilter.Picture, ow: Int, oh: Int, sharpness: Float, qn: Float,
-                         upsideDown: Boolean): PearlFilter.Picture {
-        val source = upload(stream, upsideDown)
+                         upsideDown: Boolean, tenBit: Boolean = false): PearlFilter.Picture {
+        val source = upload(stream, upsideDown, tenBit)
         val target = LinuxGl.glGenTexture()
         LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, target)
         LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA32F, ow, oh, LinuxGl.GL_RGBA, LinuxGl.GL_FLOAT)
@@ -130,7 +209,7 @@ class LinuxPearlGlTest {
         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, target, 0)
         try {
             pearl.render(source, stream.width, stream.height, upsideDown, framebuffer, ow, oh, sharpness,
-                PearlNet.strength(stream.height, oh), false, qn)
+                PearlNet.strength(stream.height, oh), tenBit, qn)
             assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
             val out = read(target, ow, oh)
             return if (upsideDown) flipped(out) else out
@@ -141,8 +220,8 @@ class LinuxPearlGlTest {
         }
     }
 
-    /** An RGBA8 texture of [picture] (as a GPU slot is), its first row the picture's top unless [upsideDown]. */
-    private fun upload(picture: PearlFilter.Picture, upsideDown: Boolean): Int {
+    /** An RGBA8 texture of [picture] (as a GPU slot is), RGBA16F when [tenBit], its first row the picture's top unless [upsideDown]. */
+    private fun upload(picture: PearlFilter.Picture, upsideDown: Boolean, tenBit: Boolean = false): Int {
         val w = picture.width
         val h = picture.height
         val data = FloatArray(w * h * 4)
@@ -157,7 +236,8 @@ class LinuxPearlGlTest {
                 LinuxGl.GL_TEXTURE_WRAP_S to LinuxGl.GL_CLAMP_TO_EDGE, LinuxGl.GL_TEXTURE_WRAP_T to LinuxGl.GL_CLAMP_TO_EDGE)) {
             LinuxGl.glTexParameteri(LinuxGl.GL_TEXTURE_2D, name, value)
         }
-        LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, w, h, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
+        if (tenBit) LinuxGl.glTexStorage2D(LinuxGl.GL_TEXTURE_2D, 1, LinuxGl.GL_RGBA16F, w, h)
+        else LinuxGl.glTexImage2D(LinuxGl.GL_TEXTURE_2D, 0, LinuxGl.GL_RGBA8, w, h, LinuxGl.GL_RGBA, LinuxGl.GL_UNSIGNED_BYTE)
         LinuxGl.glTexSubImage2DFloat(LinuxGl.GL_TEXTURE_2D, 0, 0, 0, w, h, LinuxGl.GL_RGBA, data)
         return texture
     }
@@ -195,20 +275,26 @@ class LinuxPearlGlTest {
     }
 
     private companion object {
+        /** PQ code values of 203 nits (BT.2408 SDR white) and 1000 nits. */
+        const val PQ_203_NITS = 0.5806f
+        const val PQ_1000_NITS = 0.7518f
+
         /**
          * check_glsl.py's synthetic picture: a soft pattern with an 8 px chequer of 0.08 (the decoder's block grid), a dark box with a
-         * hard border and a little noise, in 8-bit steps.
+         * hard border and a little noise, in 8-bit steps; with [pq] the same pattern as ten-bit PQ code values (0.1 to 0.8).
          */
-        fun synthetic(w: Int, h: Int, seed: Long = 116): PearlFilter.Picture {
+        fun synthetic(w: Int, h: Int, seed: Long = 116, pq: Boolean = false): PearlFilter.Picture {
             val random = java.util.Random(seed)
             val picture = PearlFilter.Picture(w, h)
+            val steps = if (pq) 1023.0 else 255.0
             for (y in 0 until h) for (x in 0 until w) {
                 var base = 0.45 + 0.2 * sin(x / 7.0) * cos(y / 11.0) + 0.08 * ((x / 8 + y / 8) % 2)
                 if (x > w / 2.0 && y < h / 3.0) base = 0.05
                 val rgb = doubleArrayOf(base, base * 0.9 + 0.05, base * 0.8)
                 for (c in 0 until 3) {
-                    val value = (rgb[c] + random.nextGaussian() * 2 / 255).coerceIn(0.0, 1.0)
-                    picture.set(c, x, y, (Math.round(value * 255) / 255.0).toFloat())
+                    var value = (rgb[c] + random.nextGaussian() * 2 / 255).coerceIn(0.0, 1.0)
+                    if (pq) value = 0.1 + 0.7 * value
+                    picture.set(c, x, y, (Math.round(value * steps) / steps).toFloat())
                 }
             }
             return picture

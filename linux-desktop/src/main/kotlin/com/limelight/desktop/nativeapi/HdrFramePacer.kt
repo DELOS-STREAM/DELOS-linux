@@ -6,7 +6,9 @@ package com.limelight.desktop.nativeapi
  * the HDR presenter's frames, so an HDR stream paces with the same Frame pacing modes and Phase lock as an SDR stream in the DELOS
  * window. The stream bridge hands each decoded frame to the presenter in a slot this pacer chose ([chooseSlot]) and then queues it
  * here ([published]), on the decoder's thread; the presenter's own thread asks at each draw which slot to show, tells when the draw
- * is over and learns when to draw again ([pace], hdr_presenter_api.h's DelosHdrPacing). [close] after the presenter stopped.
+ * is over and learns when to draw again ([pace], hdr_presenter_api.h's DelosHdrPacing). DELOS Tide adds its draws as in the DELOS
+ * window (WindowFramePacer): one for each generated step at the time the DELOS output ([stage]) plans it, without waiting for a
+ * decoded frame first. [close] after the presenter stopped.
  */
 class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: Int, fps: Int) {
     internal class Picture(val slot: Int, val id: Long)
@@ -21,6 +23,9 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
     // The presenter's thread alone: the picture of the draw in progress
     private var drawing: Picture? = null
     @Volatile private var vblanks = false
+
+    /** The stream's DELOS output in this window (HdrDelosOutput), whose generated steps this pacing draws; null while none runs. */
+    @Volatile internal var stage: com.limelight.binding.video.LinuxDelosOutput? = null
 
     init {
         pacing.configure(mode, refreshHz, fps, SLOTS)
@@ -53,13 +58,17 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
                 vblanks = true
                 draws.readVBlanks(refreshHz)
             }
-            draws.beforeDraw()
-            draws.picture().also { drawing = it }?.let { (it.id shl 8) or it.slot.toLong() } ?: -1L
+            val stepDue = stage?.stepDue(System.nanoTime()) == true
+            draws.beforeDraw(stepDue)
+            draws.picture().also { drawing = it }?.let { (it.id shl 8) or it.slot.toLong() } ?: if (stepDue) STEP_DUE else -1L
         }
         PACE_DRAWN, PACE_UNDRAWN -> {
             if (op == PACE_DRAWN) drawing?.let { pacing.drawn(it) }
             drawing = null
-            draws.drawn() ?: 0L
+            // DELOS Tide: the window draws once more for each generated step, just after the refresh before the step's own
+            val queued = draws.drawn()
+            val step = stage?.nextDrawNanos()?.takeIf { it > 0L }
+            if (queued != null && step != null) minOf(queued, step) else queued ?: step ?: 0L
         }
         PACE_REVEALED -> {
             pacing.clear(forgetNewest = true)
@@ -81,5 +90,7 @@ class HdrFramePacer internal constructor(mode: WindowPacingMode, val refreshHz: 
         private const val PACE_DRAWN = 1
         private const val PACE_UNDRAWN = 2
         private const val PACE_REVEALED = 3
+        /** DELOS_HDR_PACE_BEGIN's answer for no new picture but a generated step that is due. */
+        private const val STEP_DUE = -2L
     }
 }

@@ -3,6 +3,8 @@
 
 #include <SDL.h>
 
+#include <string>
+
 /** The HDR stream window's place in the session: what each desktop needs so that the player never notices a second window. */
 namespace DelosHdrSession {
 /** The Steam Deck OLED panel's maximum brightness gamescope maps PQ to (SDL_x11modes.c). */
@@ -37,4 +39,17 @@ PreferredColour preferredColour();
  * window's; 0 when it is not known. Owner thread.
  */
 float gamescopeSdrWhiteNits();
+
+/**
+ * Whether a display here shows HDR (DELOS-linux: HDR is offered only on an HDR display, as Android's Display.getHdrCapabilities and
+ * Apple's potential EDR decide). gamescope: its own HDR output decides (its WSI layer lists HDR10 only then). A desktop: the Steam
+ * Deck OLED's panel (by its EDID) always; else the compositor's colour for each output (wp_color_management: an HDR mode, or room
+ * above SDR white); without colour management, a connected display whose EDID lists PQ. [window]: the probe's SDL window. [report]
+ * says what decided. Owner thread.
+ */
+struct DisplayHdr {
+    bool capable;
+    std::string report;
+};
+DisplayHdr displayHdr(SDL_Window* window, bool gamescope);
 }

@@ -23,16 +23,19 @@ class LinuxTideGpuTimeTest {
         assumeTrue("no X display for an offscreen GL", NativeVideoFrames.makeOffscreenGlCurrent())
         try {
             println("DELOS Tide GPU time on ${LinuxGl.glGetString(LinuxGl.GL_RENDERER)}, OpenGL ${LinuxGl.glGetString(LinuxGl.GL_VERSION)}")
-            // The Steam Deck's panel and a 1080p stream; a slow pan, and a fast turn beyond the flow's reach (the fast camera search)
-            for ((w, h) in listOf(1280 to 800, 1920 to 1080)) for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) measure(w, h, pan, label)
-            for ((w, h) in listOf(1280 to 800, 1920 to 1080)) for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) chain(w, h, pan, label)
+            // The Steam Deck's panel and a 1080p stream; a slow pan, and a fast turn beyond the flow's reach (the fast camera search);
+            // SDR (RGBA8) and HDR (the HDR window's RGBA16F PQ pictures)
+            for (pq in listOf(false, true)) for ((w, h) in listOf(1280 to 800, 1920 to 1080))
+                for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) measure(w, h, pan, label, pq)
+            for (pq in listOf(false, true)) for ((w, h) in listOf(1280 to 800, 1920 to 1080))
+                for ((pan, label) in listOf(12.0 to "slow pan", 96.0 to "fast turn")) chain(w, h, pan, label, pq)
         } finally {
             NativeVideoFrames.releaseOffscreenGl()
         }
     }
 
-    private fun measure(w: Int, h: Int, pan: Double, label: String) {
-        val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan) }
+    private fun measure(w: Int, h: Int, pan: Double, label: String, pq: Boolean) {
+        val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan, pq) }
         val tide = LinuxTide(4)
         val query = LinuxGl.glGenQuery()
         val motionGpu = ArrayList<Double>()
@@ -92,7 +95,7 @@ class LinuxTideGpuTimeTest {
                     }
                 }
             }
-            println("DELOS Tide ${w}x$h, $label (luma ${lw}x$lh): own motion GPU ${ms(motionGpu)}; first frame of a pair GPU ${ms(pairGpu)} " +
+            println("DELOS Tide ${w}x$h${if (pq) " HDR" else ""}, $label (luma ${lw}x$lh): own motion GPU ${ms(motionGpu)}; first frame of a pair GPU ${ms(pairGpu)} " +
                 "(wall ${ms(pairWall)}); further step GPU ${ms(stepGpu)} (wall ${ms(stepWall)}); ${tide.summary()}")
         } finally {
             LinuxGl.glDeleteQuery(query)
@@ -114,7 +117,7 @@ class LinuxTideGpuTimeTest {
      * as the window calls it. Wall time with the GPU drained per event: a new picture (repeat test, Pearl, the display-size copy and
      * Tide's anchor), its repeat (the repeat test only) and the draw for the refresh between them; the budget is one refresh.
      */
-    private fun chain(w: Int, h: Int, pan: Double, label: String) {
+    private fun chain(w: Int, h: Int, pan: Double, label: String, pq: Boolean) {
         val prefs = PreferenceConfiguration().apply {
             upscalerEnabled = true
             upscalerMode = UpscalerMode.PEARL
@@ -122,8 +125,8 @@ class LinuxTideGpuTimeTest {
             frameGenMultiplier = 2
         }
         val stage = LinuxDelosOutput(prefs) {}
-        stage.startStream(w, h, 60, MoonBridge.VIDEO_FORMAT_H265)
-        val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan) }
+        stage.startStream(w, h, 60, if (pq) MoonBridge.VIDEO_FORMAT_H265_MAIN10 else MoonBridge.VIDEO_FORMAT_H265)
+        val pictures = IntArray(4) { LinuxTideGlTest.picture(w, h, it * pan, pq) }
         val context = NativeVideoFrames.currentGlContext()
         val fresh = ArrayList<Double>()
         val repeat = ArrayList<Double>()
@@ -135,7 +138,7 @@ class LinuxTideGpuTimeTest {
                 LinuxGl.glFinish()
                 var started = System.nanoTime()
                 checkNotNull(stage.render(pictures[(i / 2) % pictures.size], w, h, false, w, h, number, context, i * STREAM_NS, present,
-                    PERIOD_NS))
+                    PERIOD_NS, tenBit = pq, hdr = pq))
                 LinuxGl.glFinish()
                 if (i >= 2 * WARM_UP) (if (i % 2 == 0) fresh else repeat) += (System.nanoTime() - started) / 1e6
                 // The step planned for the refresh between two decoded frames
@@ -143,14 +146,14 @@ class LinuxTideGpuTimeTest {
                 if (next != 0L && next < present + 2 * PERIOD_NS) {
                     started = System.nanoTime()
                     checkNotNull(stage.render(pictures[(i / 2) % pictures.size], w, h, false, w, h, number, context, i * STREAM_NS,
-                        present + PERIOD_NS, PERIOD_NS))
+                        present + PERIOD_NS, PERIOD_NS, tenBit = pq, hdr = pq))
                     LinuxGl.glFinish()
                     if (i >= 2 * WARM_UP) step += (System.nanoTime() - started) / 1e6
                 }
                 present += 2 * PERIOD_NS
             }
             check(stage.frameGenRunning) { "frame generation stopped" }
-            println("DELOS chain ${w}x$h, $label (Pearl supersampling, Tide 2x, 30-in-60 on 120 Hz): new picture ${ms(fresh)}; " +
+            println("DELOS chain ${w}x$h${if (pq) " HDR" else ""}, $label (Pearl supersampling, Tide 2x, 30-in-60 on 120 Hz): new picture ${ms(fresh)}; " +
                 "repeat ${ms(repeat)}; draw between decoded frames ${ms(step)}; budget %.2f ms".format(PERIOD_NS / 1e6))
         } finally {
             stage.release()

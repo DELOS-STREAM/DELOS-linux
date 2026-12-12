@@ -274,6 +274,11 @@ internal class HdrStreamWindow(
         stream.renderer.hdrPacer = next
         // The statistics' present trace runs at the display's refresh (the DELOS window's pacer sets it for an SDR stream)
         stream.renderer.presents.refreshHz = next.refreshHz.toFloat()
+        // The stream's DELOS output (DELOS Pearl, Sharpen only, DELOS Tide) runs on this window's pictures, with their HDR
+        // (DELOS-linux#29, #30); its generated steps are drawn through this pacing
+        val output = stream.renderer.delosOutput
+        next.stage = output
+        NativeHdrPresentation.setStage(output?.let { com.limelight.desktop.nativeapi.HdrDelosOutput(it, next) })
     }
 
     /**
@@ -290,6 +295,8 @@ internal class HdrStreamWindow(
         NativeHdrPresentation.setInterfaceRenderer(null)
         stream.renderer.hdrPacer = null
         NativeHdrPresentation.setFramePacer(null)
+        NativeHdrPresentation.setStage(null)
+        pacer?.stage = null
         pacer?.close()
         pacer = null
         pump?.join(PUMP_STOP_MS)

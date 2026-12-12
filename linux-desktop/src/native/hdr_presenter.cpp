@@ -692,10 +692,11 @@ public:
     /**
      * Draws [image] (null: none yet, black) into [output] with the scale mode, [effect], Ambient mode's fill in the bars ([ambient];
      * a new copy of the picture when [copyNow], Glow's read back into [read]), the Compact capsule's blurred backdrop ([makePill])
-     * and the interface ([interface], premultiplied, null: none) over all of it. [image]'s crop is changed to the part shown.
+     * and the interface ([interface], premultiplied, null: none) over all of it. [image]'s crop is changed to the part shown. [staged]:
+     * [image] is the DELOS output's result, which is resampled bilinearly into its place (Android's `supersample_present.frag`).
      */
     bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode, const DelosHdrAmbient& ambient,
-                 bool copyNow, AmbientRead& read, pl_tex interface) {
+                 bool copyNow, AmbientRead& read, pl_tex interface, bool staged = false) {
         pl_overlay_part part{};
         pl_overlay_part ambientParts[2]{};
         pl_overlay_part pillPart{};
@@ -742,7 +743,7 @@ public:
         if (arriving(effect)) return composeArrival(*image, target, area, effect, width, height);
         if (isIdentity(effect)) {
             target.crop = area;
-            return pl_render_image(renderer, image, &target, &videoParams);
+            return pl_render_image(renderer, image, &target, staged ? &stagedParams : &videoParams);
         }
         return composeWithEffect(*image, target, area, effect, width, height);
     }
@@ -783,6 +784,16 @@ public:
         return ok;
     }
 
+    /**
+     * [image] at its own size into [into] in its own colour (the DELOS output's stream copy): the same colour space on both sides,
+     * so libplacebo only turns the planes into RGB (BT.2020 PQ code values stay PQ code values: no tone or gamut mapping).
+     */
+    bool copyPlain(const pl_frame& image, pl_tex into) {
+        pl_frame source = image;
+        pl_frame target = textureFrame(into, image.color);
+        return pl_render_image(renderer, &source, &target, &pl_render_fast_params);
+    }
+
 private:
     pl_gpu gpu;
     pl_renderer renderer;
@@ -790,6 +801,14 @@ private:
     pl_tex mid = nullptr;
     pl_tex blurred = nullptr;
     pl_tex posed = nullptr;
+    // The DELOS output's result: bilinear both ways, in its own coding, as the DELOS window and Android draw it
+    pl_render_params stagedParams = [] {
+        pl_render_params params = pl_render_fast_params;
+        params.upscaler = &pl_filter_bilinear;
+        params.downscaler = &pl_filter_bilinear;
+        params.disable_linear_scaling = true;
+        return params;
+    }();
     // The Compact capsule's backdrop: the window's video small, the blur's other direction, and the rounded layer
     pl_tex pillMid = nullptr;
     pl_tex pillSpare = nullptr;
@@ -1519,6 +1538,203 @@ int displayFor(const int32_t bounds[4]) {
     return std::max(holding, 0);
 }
 
+/**
+ * The DELOS output in an HDR stream (DELOS-STREAM/DELOS-linux#29, #30): DELOS Pearl or Sharpen only and DELOS Tide, the DELOS
+ * window's own GL passes (LinuxDelosOutput), run by the caller's [DelosHdrStage] in a GL context of its own on this thread. The
+ * decoded frame is first copied at its own size into an RGBA16F texture in its own coding (BT.2020 PQ code values stay PQ code
+ * values: Android's stream copy, DelosOutput.java's RGBA16F for ten-bit video); the stage works on those code values and its result,
+ * another RGBA16F texture, is drawn in the frame's place with the frame's colour and HDR metadata, so the window's HDR10 output and
+ * its metadata are those of the plain path. Both textures are lent to GL as dedicated OPAQUE_FD memory (GL_EXT_memory_object_fd,
+ * the PyroWave images' way into the DELOS window): held in the general layout for the external queue family, the GPU's work on them
+ * waited for, and taken back after the GL side finished. Presenter thread only, with the GPU lock held.
+ */
+class StageLink {
+public:
+    StageLink(pl_vulkan vulkan, PFN_vkWaitSemaphores waitSemaphores) : vulkan(vulkan), gpu(vulkan->gpu), waitSemaphores(waitSemaphores) {
+        auto properties2 = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
+            vulkan->get_proc_addr(vulkan->instance, "vkGetPhysicalDeviceProperties2"));
+        if (properties2 != nullptr) {
+            VkPhysicalDeviceIDProperties ids{};
+            ids.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
+            VkPhysicalDeviceProperties2 properties{};
+            properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+            properties.pNext = &ids;
+            properties2(vulkan->phys_device, &properties);
+            std::memcpy(deviceUuid, ids.deviceUUID, sizeof(deviceUuid));
+        }
+        pl_vulkan_sem_params params{};
+        params.type = VK_SEMAPHORE_TYPE_TIMELINE;
+        held = {pl_vulkan_sem_create(gpu, &params), 0};
+        format = pl_find_named_fmt(gpu, "rgba16f");
+    }
+
+    StageLink(const StageLink&) = delete;
+    StageLink& operator=(const StageLink&) = delete;
+
+    /** Frees the textures; the stage frees its GL side first (DELOS_HDR_STAGE_RELEASE) when one ran. */
+    ~StageLink() {
+        if (called != nullptr) {
+            DelosHdrStageCall call{};
+            call.op = DELOS_HDR_STAGE_RELEASE;
+            called(calledUser, &call);
+        }
+        pl_gpu_finish(gpu);
+        pl_tex_destroy(gpu, &copy);
+        pl_tex_destroy(gpu, &result);
+        if (held.sem != VK_NULL_HANDLE) pl_vulkan_sem_destroy(gpu, &held.sem);
+    }
+
+    /**
+     * The size the whole picture of [crop] has where [scaleMode] puts it in a [width] × [height] target (FILL's picture reaches past
+     * the target, STRETCH's is the target): the DELOS output's presentation size (the DELOS window's destination rectangle).
+     */
+    static void presentation(const pl_rect2df& crop, int scaleMode, int width, int height, int& outWidth, int& outHeight) {
+        pl_rect2df source = crop;
+        pl_rect2df area = {0, 0, static_cast<float>(width), static_cast<float>(height)};
+        place(source, area, scaleMode);
+        const float shownWidth = std::max(source.x1 - source.x0, 1.0f);
+        const float shownHeight = std::max(source.y1 - source.y0, 1.0f);
+        outWidth = static_cast<int>(std::lround((crop.x1 - crop.x0) * (area.x1 - area.x0) / shownWidth));
+        outHeight = static_cast<int>(std::lround((crop.y1 - crop.y0) * (area.y1 - area.y0) / shownHeight));
+    }
+
+    /**
+     * [image] (decoded frame [picture], time [timestampNs]) through [stage] for a presentation of [presentationWidth] ×
+     * [presentationHeight]; [result] is then the stage's picture in [image]'s colour. False: the stage does not run (or failed: the
+     * reason went to the log once), draw [image] directly.
+     */
+    bool run(DelosHdrStage stage, void* user, Compositor& compositor, const pl_frame& image, int64_t picture, int64_t timestampNs,
+             int presentationWidth, int presentationHeight, pl_frame& out) {
+        if (stage == nullptr) return false;
+        if (!usable()) return false;
+        const int width = static_cast<int>(std::lround(image.crop.x1 - image.crop.x0));
+        const int height = static_cast<int>(std::lround(image.crop.y1 - image.crop.y0));
+        if (width <= 0 || height <= 0 || presentationWidth <= 0 || presentationHeight <= 0) return false;
+        called = stage;
+        calledUser = user;
+        const bool newCopy = texture(copy, width, height, copySerial);
+        if (copy == nullptr) return failed("the stream copy's texture could not be made");
+        if (newCopy || picture != copiedPicture) {
+            if (!compositor.copyPlain(image, copy)) return failed("the stream copy could not be drawn");
+            copiedPicture = picture;
+        }
+        DelosHdrStageCall call{};
+        call.op = DELOS_HDR_STAGE_RENDER;
+        call.texture = describe(copy, copySerial);
+        std::memcpy(call.deviceUuid, deviceUuid, sizeof(deviceUuid));
+        call.hdr = image.color.transfer == PL_COLOR_TRC_PQ || image.color.transfer == PL_COLOR_TRC_HLG ? 1 : 0;
+        call.presentationWidth = presentationWidth;
+        call.presentationHeight = presentationHeight;
+        call.picture = picture;
+        call.timestampNs = timestampNs;
+        bool rendered = false;
+        if (!lend(copy, [&] { rendered = stage(user, &call); })) return failed("the stream copy could not be lent to GL");
+        if (!rendered) return false;
+        if (call.outputWidth <= 0 || call.outputHeight <= 0) return failed("the stage answered no size");
+        const bool newResult = texture(result, call.outputWidth, call.outputHeight, resultSerial);
+        if (result == nullptr) return failed("the result's texture could not be made");
+        if (newResult || call.outputVersion != deliveredVersion) {
+            DelosHdrStageCall deliver = call;
+            deliver.op = DELOS_HDR_STAGE_DELIVER;
+            deliver.texture = describe(result, resultSerial);
+            bool delivered = false;
+            if (!lend(result, [&] { delivered = stage(user, &deliver); })) return failed("the result could not be lent to GL");
+            if (!delivered) return failed("the stage's result could not be copied");
+            deliveredVersion = call.outputVersion;
+        }
+        out = textureFrame(result, image.color);
+        return true;
+    }
+
+private:
+    pl_vulkan vulkan;
+    pl_gpu gpu;
+    PFN_vkWaitSemaphores waitSemaphores;
+    pl_fmt format = nullptr;
+    uint8_t deviceUuid[16]{};
+    pl_vulkan_sem held{};
+    pl_tex copy = nullptr;
+    pl_tex result = nullptr;
+    uint64_t copySerial = 0;
+    uint64_t resultSerial = 0;
+    int64_t copiedPicture = -1;
+    uint64_t deliveredVersion = 0;
+    bool refusalLogged = false;
+    // The stage last called, told when the device goes
+    DelosHdrStage called = nullptr;
+    void* calledUser = nullptr;
+
+    /** Whether this device can lend RGBA16F textures to GL at all (logged once when it cannot). */
+    bool usable() {
+        if (held.sem != VK_NULL_HANDLE && waitSemaphores != nullptr && format != nullptr &&
+            (format->caps & PL_FMT_CAP_RENDERABLE) != 0 && (gpu->export_caps.tex & PL_HANDLE_FD) != 0)
+            return true;
+        if (!refusalLogged) logLine("DELOS output unavailable in the stream window: the device cannot share RGBA16F textures with GL");
+        refusalLogged = true;
+        return false;
+    }
+
+    bool failed(const char* reason) {
+        logLine("DELOS output: %s; the picture is drawn directly", reason);
+        return false;
+    }
+
+    /** [tex] at [width] × [height], exportable; true when it was made anew (its [serial] then changed). */
+    bool texture(pl_tex& tex, int width, int height, uint64_t& serial) {
+        if (tex != nullptr && tex->params.w == width && tex->params.h == height) return false;
+        pl_tex_destroy(gpu, &tex);
+        pl_tex_params params{};
+        params.w = width;
+        params.h = height;
+        params.format = format;
+        params.renderable = true;
+        params.sampleable = true;
+        params.export_handle = PL_HANDLE_FD;
+        params.debug_tag = "DELOS output";
+        tex = pl_tex_create(gpu, &params);
+        static uint64_t serials = 0;
+        serial = ++serials;
+        return true;
+    }
+
+    static DelosHdrStageTexture describe(pl_tex tex, uint64_t serial) {
+        DelosHdrStageTexture texture{};
+        texture.fd = tex->shared_mem.handle.fd;
+        texture.size = tex->shared_mem.size;
+        texture.offset = tex->shared_mem.offset;
+        texture.serial = serial;
+        texture.width = tex->params.w;
+        texture.height = tex->params.h;
+        return texture;
+    }
+
+    /** Lends [tex] to GL for [use]: held for the external queue family once the GPU's work on it is done, then taken back. */
+    template <typename Use>
+    bool lend(pl_tex tex, Use use) {
+        pl_vulkan_hold_params hold{};
+        hold.tex = tex;
+        hold.layout = VK_IMAGE_LAYOUT_GENERAL;
+        hold.qf = VK_QUEUE_FAMILY_EXTERNAL;
+        hold.semaphore = {held.sem, held.value + 1};
+        if (!pl_vulkan_hold_ex(gpu, &hold)) return false;
+        ++held.value;
+        pl_gpu_flush(gpu);
+        VkSemaphoreWaitInfo wait{};
+        wait.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
+        wait.semaphoreCount = 1;
+        wait.pSemaphores = &held.sem;
+        wait.pValues = &held.value;
+        const bool ready = waitSemaphores(vulkan->device, &wait, 1'000'000'000ULL) == VK_SUCCESS;
+        if (ready) use();
+        pl_vulkan_release_params release{};
+        release.tex = tex;
+        release.layout = VK_IMAGE_LAYOUT_GENERAL;
+        release.qf = VK_QUEUE_FAMILY_EXTERNAL;
+        pl_vulkan_release_ex(gpu, &release);
+        return ready;
+    }
+};
+
 /** Two interface pictures take turns: the one the window shows and the one drawn next. */
 constexpr int kInterfaceSlots = 2;
 
@@ -1611,6 +1827,12 @@ public:
     void framePublished() {
         { std::lock_guard<std::mutex> lock(mutex); published = true; }
         changed.notify_all();
+    }
+
+    void setStage(DelosHdrStage next, void* user) {
+        std::lock_guard<std::mutex> lock(stageMutex);
+        stage = next;
+        stageUser = user;
     }
 
     void setPacing(DelosHdrPacing next, void* user) {
@@ -1799,6 +2021,10 @@ private:
     std::mutex pacingMutex;
     DelosHdrPacing pacing = nullptr;
     void* pacingUser = nullptr;
+    // The DELOS output (stageMutex: set by the caller, called by the presenter's thread)
+    std::mutex stageMutex;
+    DelosHdrStage stage = nullptr;
+    void* stageUser = nullptr;
     DelosHdrEffect effect = kIdentityEffect;
     DelosHdrAmbient ambient{};
     bool ambientDirty = false;
@@ -2121,6 +2347,8 @@ private:
      */
     void present(pl_swapchain swapchain, Compositor& compositor, pl_vulkan device) {
         pl_gpu gpu = device->gpu;
+        // The DELOS output (DELOS Pearl, Sharpen only, DELOS Tide) where the stream runs it; freed after the warm-up's thread ended
+        StageLink link(device, waitSemaphores);
         Warmer warmer(window.surface.log, gpu, gpuMutex, [this] { invalidate(); });
         TargetShape shape;
         bool emptyWarmAsked = false;
@@ -2268,6 +2496,8 @@ private:
             uint64_t arrivedAt = 0;
             const int64_t picked = pace(DELOS_HDR_PACE_BEGIN);
             begun = true;
+            // A generated step of DELOS Tide is due: the last picture goes through the DELOS output again (it shows the step)
+            const bool stepDue = picked == -2 && current != nullptr;
             if (picked >= 0 && (picked >> 8) != currentId) {
                 const int64_t id = picked >> 8;
                 const int slot = static_cast<int>(picked & 0xff);
@@ -2304,7 +2534,7 @@ private:
                 currentAt = nowNanos();
                 held = false;
             }
-            if (!showsNew && !again) continue;
+            if (!showsNew && !again && !stepDue) continue;
             const int drawableWidth = window.drawableWidth.load(std::memory_order_relaxed);
             const int drawableHeight = window.drawableHeight.load(std::memory_order_relaxed);
             int width = drawableWidth;
@@ -2324,6 +2554,19 @@ private:
             if (mapped) {
                 hintColour(swapchain, image.color, lastColour, current);
                 if (image.color.transfer == PL_COLOR_TRC_PQ) refreshInterfaceWhite(image.color.hdr.max_luma);
+            }
+            // The DELOS output's picture in the frame's place, with the frame's colour (the swapchain's colour and metadata stay the
+            // frame's); the frame itself where the stage does not run
+            pl_frame staged{};
+            bool stagedNow = false;
+            if (mapped) {
+                int presentationWidth = 0;
+                int presentationHeight = 0;
+                StageLink::presentation(image.crop, scaleMode, width, height, presentationWidth, presentationHeight);
+                const int64_t timestampNs = current->pts != AV_NOPTS_VALUE ? current->pts * 1000 : static_cast<int64_t>(currentAt);
+                std::lock_guard<std::mutex> lock(stageMutex);
+                stagedNow = link.run(stage, stageUser, compositor, image, currentId, timestampNs, presentationWidth, presentationHeight,
+                    staged);
             }
             const uint64_t acquireStarted = nowNanos();
             pl_swapchain_frame swapchainFrame{};
@@ -2346,8 +2589,8 @@ private:
             const bool copyNow = mapped && showsNew && ambientNow.enabled > 0.5f &&
                 Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
             read.copied = false;
-            if (!compositor.compose(mapped ? &image : nullptr, output, now, scaleMode, ambientNow, copyNow, read,
-                    shown >= 0 ? slots[shown].tex : nullptr))
+            if (!compositor.compose(mapped ? (stagedNow ? &staged : &image) : nullptr, output, now, scaleMode, ambientNow, copyNow, read,
+                    shown >= 0 ? slots[shown].tex : nullptr, stagedNow))
                 logLine("drawing the window failed");
             if (copyNow) lastAmbientCopy = Clock::now();
             if (read.copied) {
@@ -2560,9 +2803,14 @@ int probe(char* report, int capacity) {
                 line = "driver=" + driver + " vulkan=" + error;
             } else {
                 const bool dmabuf = device.importsDmaBuf();
-                result = device.hdr10 && dmabuf ? DELOS_HDR_PROBE_HDR10 : DELOS_HDR_PROBE_SDR;
+                // The surface's HDR10 alone is not the display's: KDE and GNOME list it for every output they can map PQ onto, an SDR
+                // monitor's too; HDR is offered only where a display shows it (DelosHdrSession::displayHdr)
+                const DelosHdrSession::DisplayHdr display = device.hdr10 ? DelosHdrSession::displayHdr(window, inGamescope())
+                    : DelosHdrSession::DisplayHdr{false, "no HDR10 surface"};
+                result = device.hdr10 && dmabuf && display.capable ? DELOS_HDR_PROBE_HDR10 : DELOS_HDR_PROBE_SDR;
                 line = "driver=" + driver + " device=" + device.name + " hdr10=" + (device.hdr10 ? "yes" : "no") +
-                    " dmabuf=" + (dmabuf ? "yes" : "no") + " colourSpaces=" + device.colourSpaces;
+                    " dmabuf=" + (dmabuf ? "yes" : "no") + " hdrDisplay=" + (display.capable ? "yes" : "no") + " (" + display.report +
+                    ") colourSpaces=" + device.colourSpaces;
             }
             device.close();
             surface.close();
@@ -2686,6 +2934,9 @@ void pumpEvents() {
     SDL_FlushEvents(SDL_FINGERDOWN, SDL_MULTIGESTURE);
 }
 
+int stageCheck(const AVFrame* frame, const DelosHdrMetadata* metadata, DelosHdrStage stage, void* user, int width, int height,
+               uint16_t* plainOut, uint16_t* stagedOut, char* report, int capacity);
+
 const DelosHdrApi api = {
     DELOS_HDR_API_VERSION,
     probe,
@@ -2714,6 +2965,8 @@ const DelosHdrApi api = {
     [](DelosHdrPacing pacing, void* user) { presenter.setPacing(pacing, user); },
     [] { presenter.framePublished(); },
     [] { presenter.hold(); },
+    [](DelosHdrStage stage, void* user) { presenter.setStage(stage, user); },
+    stageCheck,
 };
 
 std::string deviceName(pl_vk_inst instance, VkPhysicalDevice device) {
@@ -2869,6 +3122,102 @@ BlurCheck checkMenuBlur(pl_gpu gpu, Compositor& compositor, pl_frame& image, con
     check.expectedAtSigma = grey + (bright - grey) * share;
     return check;
 }
+
+/** A Vulkan device without a window (the checks): libplacebo's instance and device, or [error] saying why there is none. */
+struct OffscreenVulkan {
+    void* loader = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+    pl_log log = createLog();
+    pl_vk_inst instance = nullptr;
+    pl_vulkan vulkan = nullptr;
+    std::string error;
+
+    OffscreenVulkan() {
+        auto getProcAddr = loader != nullptr ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader, "vkGetInstanceProcAddr")) : nullptr;
+        if (getProcAddr == nullptr) {
+            error = "no Vulkan loader";
+            return;
+        }
+        pl_vk_inst_params instanceParams = pl_vk_inst_default_params;
+        instanceParams.get_proc_addr = getProcAddr;
+        instance = pl_vk_inst_create(log, &instanceParams);
+        if (instance != nullptr) {
+            pl_vulkan_params params = pl_vulkan_default_params;
+            params.instance = instance->instance;
+            params.get_proc_addr = instance->get_proc_addr;
+            vulkan = pl_vulkan_create(log, &params);
+        }
+        if (vulkan == nullptr) error = "no Vulkan device";
+    }
+
+    OffscreenVulkan(const OffscreenVulkan&) = delete;
+    OffscreenVulkan& operator=(const OffscreenVulkan&) = delete;
+
+    ~OffscreenVulkan() {
+        if (vulkan != nullptr) pl_vulkan_destroy(&vulkan);
+        if (instance != nullptr) pl_vk_inst_destroy(&instance);
+        pl_log_destroy(&log);
+        if (loader != nullptr) dlclose(loader);
+    }
+};
+
+int stageCheck(const AVFrame* frame, const DelosHdrMetadata* metadata, DelosHdrStage stage, void* user, int width, int height,
+               uint16_t* plainOut, uint16_t* stagedOut, char* report, int capacity) {
+    std::string line;
+    int result = 0;
+    OffscreenVulkan device;
+    if (device.vulkan == nullptr) {
+        line = device.error;
+    } else {
+        pl_gpu gpu = device.vulkan->gpu;
+        auto getDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(
+            device.vulkan->get_proc_addr(device.vulkan->instance, "vkGetDeviceProcAddr"));
+        auto waitSemaphores = getDeviceProcAddr != nullptr ?
+            reinterpret_cast<PFN_vkWaitSemaphores>(getDeviceProcAddr(device.vulkan->device, "vkWaitSemaphores")) : nullptr;
+        auto compositor = std::make_unique<Compositor>(device.log, gpu);
+        AVFrame* copy = av_frame_clone(frame);
+        if (copy != nullptr && metadata != nullptr) attachMetadata(copy, *metadata);
+        pl_frame image{};
+        result = -1;
+        if (!compositor->ready() || copy == nullptr || !mapFrame(gpu, copy, compositor->frameTextures, image)) {
+            line = "map failed";
+        } else {
+            const pl_rect2df full = image.crop;
+            const DelosHdrAmbient off{};
+            AmbientRead read;
+            std::vector<uint16_t> plain, staged;
+            bool stagedRan = false;
+            const bool plainDrawn = renderAndRead(gpu, width, height, pl_color_space_hdr10, plain, [&](const pl_frame& output) {
+                image.crop = full;
+                return compositor->compose(&image, output, kIdentityEffect, 0, off, false, read, nullptr);
+            });
+            {
+                // The stream's calls: the stage's GL side is freed with the link (DELOS_HDR_STAGE_RELEASE)
+                StageLink link(device.vulkan, waitSemaphores);
+                int presentationWidth = 0;
+                int presentationHeight = 0;
+                StageLink::presentation(full, 0, width, height, presentationWidth, presentationHeight);
+                pl_frame result{};
+                image.crop = full;
+                stagedRan = link.run(stage, user, *compositor, image, 1, 0, presentationWidth, presentationHeight, result) &&
+                    renderAndRead(gpu, width, height, pl_color_space_hdr10, staged, [&](const pl_frame& output) {
+                        pl_frame shown = result;
+                        return compositor->compose(&shown, output, kIdentityEffect, 0, off, false, read, nullptr, true);
+                    });
+            }
+            if (plainDrawn) std::copy(plain.begin(), plain.end(), plainOut);
+            if (stagedRan) std::copy(staged.begin(), staged.end(), stagedOut);
+            line = std::string("device=") + deviceName(device.instance, device.vulkan->phys_device) + " stream=" +
+                transferName(image.color.transfer) + " plain=" + (plainDrawn ? "drawn" : "failed") + " staged=" +
+                (stagedRan ? "drawn" : "failed");
+            if (plainDrawn && stagedRan) result = 1;
+            pl_unmap_avframe(gpu, &image);
+        }
+        compositor.reset();
+        if (copy != nullptr) av_frame_free(&copy);
+    }
+    if (report != nullptr && capacity > 0) std::snprintf(report, static_cast<size_t>(capacity), "%s", line.c_str());
+    return result;
+}
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void) { return &api; }
@@ -2881,26 +3230,12 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
                                                                                 char* report, int capacity) {
     std::string line;
     int result = 0;
-    void* loader = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
-    auto getProcAddr = loader != nullptr ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader, "vkGetInstanceProcAddr")) : nullptr;
-    pl_log log = createLog();
-    pl_vk_inst instance = nullptr;
-    pl_vulkan vulkan = nullptr;
+    OffscreenVulkan device;
+    pl_log log = device.log;
+    pl_vk_inst instance = device.instance;
+    pl_vulkan vulkan = device.vulkan;
     AVFrame* copy = nullptr;
-    if (getProcAddr == nullptr) {
-        line = "no Vulkan loader";
-    } else {
-        pl_vk_inst_params instanceParams = pl_vk_inst_default_params;
-        instanceParams.get_proc_addr = getProcAddr;
-        instance = pl_vk_inst_create(log, &instanceParams);
-        if (instance != nullptr) {
-            pl_vulkan_params params = pl_vulkan_default_params;
-            params.instance = instance->instance;
-            params.get_proc_addr = instance->get_proc_addr;
-            vulkan = pl_vulkan_create(log, &params);
-        }
-        if (vulkan == nullptr) line = "no Vulkan device";
-    }
+    if (vulkan == nullptr) line = device.error;
     if (vulkan != nullptr) {
         pl_gpu gpu = vulkan->gpu;
         auto* compositor = new Compositor(log, gpu);
@@ -3095,10 +3430,6 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
         delete compositor;
     }
     if (copy != nullptr) av_frame_free(&copy);
-    if (vulkan != nullptr) pl_vulkan_destroy(&vulkan);
-    if (instance != nullptr) pl_vk_inst_destroy(&instance);
-    pl_log_destroy(&log);
-    if (loader != nullptr) dlclose(loader);
     if (report != nullptr && capacity > 0) std::snprintf(report, static_cast<size_t>(capacity), "%s", line.c_str());
     return result;
 }

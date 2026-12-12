@@ -290,6 +290,12 @@ as well as SDR. In the clarity study's PQ frames (the Returnal capture's PQ code
 the fixed Pearl sharpened relatively more than in SDR, not less: the PQ shadows of that content have about 1.5 times
 the code-value contrast of their SDR tone mapping (mid-tones 1.0, highlights 0.6), so no separate HDR constants.
 
+DELOS for Linux runs Pearl in HDR streams the same way since 2026-12-12 (DELOS-linux#29): the HDR stream window copies each frame
+into an RGBA16F texture of its PQ code values, the GL passes run on it with Pearl's ten-bit storage and the HDR flag, and the window
+draws the result with the frame's colour and HDR metadata (`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS output). On
+the Steam Deck OLED the whole chain keeps 203-nit and 1000-nit patches within 1.5 ten-bit codes of the plain HDR path and a ramp's
+ten-bit steps; GPU time 2.5 ms for 720p → 800p and 4.8 ms for 1080p → 800p (SDR 2.5 and 3.8 in the same run).
+
 ## Evidence (2026-12-12): the retrained net `gq1`
 
 Local research on the Mac and the DGX Spark (`build/sr-bench/out/pearl-retrain.md`, `build/pearl-retrain/`, not in
