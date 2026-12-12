@@ -98,9 +98,13 @@ full screen over the DELOS window, drawn by the HDR presenter
   At the end it comes back fully transparent (`_NET_WM_WINDOW_OPACITY` 0, no
   window gamescope shows or focuses), because a shown-again window still has
   the picture it was hidden with (the launch tunnel flashed for about 140 ms,
-  DELOS-linux#12); after its second new picture starts (at most 500 ms) it
-  turns opaque and the HDR window leaves. The stream counts as focused while
-  either window has focus (150 ms settle), and clipboard sync follows that.
+  DELOS-linux#12); when its fourth new picture starts (at most 500 ms), the
+  earlier ones showing the exit's flat cover and arriving portal, it turns
+  opaque and the HDR window leaves: the portal goes on from the HDR window's
+  last, flat picture as on Android. The shell keeps that cover while the
+  portal arrives, even as the window resumes again with each focus change.
+  The stream counts as focused while either window has focus (150 ms
+  settle), and clipboard sync follows that.
 - **Window and surface.** SDL creates the window: a native Wayland window on a
   Wayland desktop (KDE, GNOME and the rest, through the Vulkan driver's
   colour-management support), an X11 window in gamescope (Steam Deck Game Mode,

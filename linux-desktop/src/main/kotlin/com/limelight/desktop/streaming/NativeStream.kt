@@ -1140,10 +1140,11 @@ internal class NativeStream(
         private const val HDR_EXIT_HANDOVER_MS = 100
 
         /**
-         * In gamescope, the DELOS window's pictures drawn after it came back before it turns opaque ([showDelosWindow]): the second
-         * starts once the first has gone to the window.
+         * In gamescope, the DELOS window's pictures drawn after it came back before it turns opaque ([showDelosWindow]). The first
+         * one still composes the dashboard (the shell resumes as it is composed), the next ones the exit's cover and portal
+         * (Shell's resume), so it turns opaque as the fourth starts, the third already on the window.
          */
-        private const val EXIT_FRESH_FRAMES = 2
+        private const val EXIT_FRESH_FRAMES = 4
 
         /** The longest the HDR window's last picture waits for them (about 150 ms on the Steam Deck). */
         private const val EXIT_DRAW_WAIT_MS = 500
