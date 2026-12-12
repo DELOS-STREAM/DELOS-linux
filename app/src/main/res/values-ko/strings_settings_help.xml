@@ -22,6 +22,7 @@
     <string name="help_checkbox_enable_view_top_center">영상이 화면을 채우지 않을 때 위쪽 가운데에 배치해요. 끄면 세로 방향 가운데에 배치해요. 배치만 바뀌고 스트림 해상도는 바뀌지 않아요.</string>
     <string name="help_seekbar_resolution_scale_factor">PC 가상 디스플레이가 더 많은 픽셀로 렌더링한 뒤 스트림 크기로 줄이게 해요. 150%%에서는 1920 × 1080 스트림에 2880 × 1620 디스플레이를 사용해요. 세밀한 디테일이 좋아질 수 있지만 PC GPU 부담이 커져요.</string>
     <string name="help_list_video_scale_mode">화면과 모양이 다를 때 여백, 자르기, 늘이기를 골라요.</string>
+    <string name="help_list_display_cutout">이 화면의 카메라 구멍이나 노치를 스트림에서 어떻게 처리할지 정해요. 컷아웃이 있는 화면에서만 보여요.</string>
     <string name="help_list_vrr">호환되는 가변 주사율 디스플레이가 고정 주사율 대신 스트림 프레임 레이트를 따르게 해요. Android 16과 디스플레이 지원이 필요하며, 이 설정으로 일반 화면에 지원을 추가할 수는 없어요.</string>
     <string name="help_edit_diy_w_h">영상 해상도에 사용자 지정 크기를 추가해요. 1920x1080처럼 너비x높이를 입력한 뒤 해상도 목록에서 그 크기를 선택하세요. 호스트와 이 기기가 지원해야 해요.</string>
     <string name="help_edit_diy_bitrate">영상 비트레이트를 Mbps 단위로 직접 입력해요. 소수점이나 슬라이더 범위를 넘는 값도 입력할 수 있어요. 영상 비트레이트도 함께 바뀌어요. 큰 값은 네트워크가 그 데이터 속도를 유지할 수 있을 때만 도움이 돼요.</string>
@@ -144,6 +145,8 @@
     <string name="help_list_video_scale_mode_fit">스트림 전체를 왜곡 없이 이 화면에 맞춰요. 가장자리를 모두 보려면 선택하세요. 화면비가 다르면 검은 여백이 생겨요.</string>
     <string name="help_list_video_scale_mode_fill">스트림을 왜곡하지 않고 이 화면을 채워요. 검은 여백을 없애려면 선택하세요. 화면비가 다르면 화면 일부가 잘려요.</string>
     <string name="help_list_video_scale_mode_stretch">스트림 전체를 잘라내지 않고 늘려서 이 화면을 채워요. 화면비가 다를 때 생기는 왜곡을 감수할 수 있을 때만 선택하세요.</string>
+    <string name="help_list_display_cutout_whole">영상이 화면 전체를 쓰고 카메라 컷아웃이 일부를 가려요. 기본 해상도는 화면 전체예요.</string>
+    <string name="help_list_display_cutout_beside">영상이 카메라 컷아웃 옆에 머물고, 그 옆의 띠는 검은색으로 남아요. 기본 해상도에서 그 띠를 빼므로 호스트는 보이는 부분만 렌더링해요.</string>
     <string name="help_list_vrr_auto">화면이 지원한다고 알릴 때만 가변 주사율을 사용해 스트림 FPS를 따라가요. Android 16과 호환 디스플레이가 필요하며, 휴대용 기기에서는 드물어요. 자동 감지를 원하면 이 설정을 유지하세요.</string>
     <string name="help_list_vrr_on">디스플레이가 항상 스트림 FPS를 따르도록 요청해요. Android 16과 가변 주사율 디스플레이가 필요하며, 하드웨어 지원을 추가할 수는 없어요. 자동 감지가 호환 화면을 인식하지 못할 때 사용해 보세요.</string>
     <string name="help_list_vrr_off">디스플레이가 스트림 FPS를 따르도록 요청하지 않고 고정 주사율을 유지해요. 지원되지 않는 화면이거나 가변 주사율이 불안정할 때 선택하세요.</string>

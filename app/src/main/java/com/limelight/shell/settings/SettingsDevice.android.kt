@@ -22,8 +22,8 @@ data class DisplayModeFacts(val width: Int, val height: Int, val refreshRate: Fl
  */
 data class DeviceFacts(
     val modes: List<DisplayModeFacts>,
-    /** The current mode's size inside the display cutout's safe insets; null without a cutout. */
-    val cutoutSafe: Pair<Int, Int>?,
+    /** The screen's landscape size without its display cutout ([CameraCutout.freeSize]); null without a cutout. */
+    val cutoutFree: Pair<Int, Int>?,
     val refreshRate: Float,
     val television: Boolean,
     val shield: Boolean,
@@ -74,10 +74,12 @@ val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 fun deviceFacts(activity: Activity): DeviceFacts {
     val pm = activity.packageManager
     val display = activity.windowManager.defaultDisplay
-    val cutout = display.cutout
-    val cutoutSafe = cutout?.let {
-        val mode = display.mode
-        (mode.physicalWidth - it.safeInsetLeft - it.safeInsetRight) to (mode.physicalHeight - it.safeInsetTop - it.safeInsetBottom)
+    // The cutout's insets are those of the screen as it is turned now, so they come off its real size in the same orientation
+    // (the modes' sizes keep the panel's natural orientation: a phone's 1080 x 2340 in landscape too)
+    val cutoutFree = display.cutout?.let {
+        val real = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") display.getRealMetrics(real)
+        CameraCutout.freeSize(real.widthPixels, real.heightPixels, it.safeInsetLeft, it.safeInsetTop, it.safeInsetRight, it.safeInsetBottom)
     }
     MediaCodecHelper.initialize(activity, GlPreferences.readPreferences(activity).glRenderer)
     val avc = MediaCodecHelper.findProbableSafeDecoder("video/avc", -1)
@@ -91,7 +93,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
     val sdk = Build.VERSION.SDK_INT
     return DeviceFacts(
         modes = display.supportedModes.map { DisplayModeFacts(it.physicalWidth, it.physicalHeight, it.refreshRate) },
-        cutoutSafe = cutoutSafe,
+        cutoutFree = cutoutFree,
         refreshRate = display.refreshRate,
         television = pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION),
         shield = pm.hasSystemFeature("com.nvidia.feature.shield"),

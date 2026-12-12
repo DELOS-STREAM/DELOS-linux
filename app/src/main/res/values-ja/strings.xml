@@ -82,6 +82,10 @@
     <string name="video_scale_mode_fit">フィット</string>
     <string name="video_scale_mode_fill">フィル</string>
     <string name="video_scale_mode_stretch">ストレッチ</string>
+    <string name="title_display_cutout">カメラの切り欠き</string>
+    <string name="summary_display_cutout">画面全体に表示するか、カメラの切り欠きを避けて表示するか</string>
+    <string name="display_cutout_whole">画面全体</string>
+    <string name="display_cutout_beside">切り欠きを避ける</string>
     <string name="title_vrr">可変リフレッシュレート</string>
     <string name="summary_vrr">対応ディスプレイがストリームのFPSに追従します</string>
     <string name="vrr_auto">自動</string>

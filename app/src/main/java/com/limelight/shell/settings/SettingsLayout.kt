@@ -41,6 +41,7 @@ internal object SettingsLayout {
         )),
         Section(SettingsTab.DISPLAY, R.string.settings_section_picture, listOf(
             "list_video_scale_mode",
+            CameraCutout.KEY,
             "seekbar_resolution_scale_factor",
             "checkbox_auto_orientation",
             "checkbox_auto_invert_video_resolution",

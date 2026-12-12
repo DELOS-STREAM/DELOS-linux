@@ -47,8 +47,6 @@
     <string name="settings_aspect_native">デバイスネイティブ（%1$s）</string>
     <string name="settings_aspect_native_plain">デバイスネイティブ</string>
     <string name="settings_resolution_native_portrait">ネイティブ縦向き（%1$s）</string>
-    <string name="settings_resolution_native_fullscreen">ネイティブ全画面（%1$s）</string>
-    <string name="settings_resolution_native_fullscreen_portrait">ネイティブ全画面縦向き（%1$s）</string>
     <string name="settings_resolution_custom">カスタム（%1$s）</string>
     <string name="settings_fps_native">ネイティブ（%1$d FPS）</string>
     <string name="settings_fps_custom">カスタム（%1$s FPS）</string>

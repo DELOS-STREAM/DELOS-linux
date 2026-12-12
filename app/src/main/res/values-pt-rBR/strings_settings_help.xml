@@ -22,6 +22,7 @@
     <string name="help_checkbox_enable_view_top_center">Posiciona o vídeo no topo, centralizado, quando ele não preenche a tela. Desative para centralizar a imagem verticalmente. Muda a posição, não a resolução do stream.</string>
     <string name="help_seekbar_resolution_scale_factor">Faz a tela virtual do PC renderizar mais pixels antes de a imagem ser reduzida ao tamanho do stream. Em 150%%, um stream 1920 × 1080 usa uma tela 2880 × 1620. Isso pode melhorar detalhes finos, mas aumenta o trabalho da GPU do PC.</string>
     <string name="help_list_video_scale_mode">Barras, corte ou esticar se o formato difere da tela.</string>
+    <string name="help_list_display_cutout">O que o stream faz com o furo ou notch da câmera desta tela. Aparece só em telas que têm um.</string>
     <string name="help_list_vrr">Permite que uma tela compatível com taxa de atualização adaptável acompanhe a taxa de quadros do stream em vez de ficar em uma taxa fixa. Requer Android 16 e suporte da tela; a configuração não adiciona suporte a uma tela comum.</string>
     <string name="help_edit_diy_w_h">Adiciona um tamanho personalizado à Resolução de vídeo. Digite largura x altura, como 1920x1080, e escolha esse tamanho na lista de resoluções. O PC e este dispositivo precisam suportá-lo.</string>
     <string name="help_edit_diy_bitrate">Define o bitrate de vídeo diretamente em Mbps, incluindo decimais ou valores além do controle deslizante. Também atualiza o Bitrate de vídeo. Um número maior só ajuda se a rede sustentar essa taxa de dados.</string>
@@ -143,6 +144,8 @@
     <string name="help_list_video_scale_mode_fit">Ajusta o stream inteiro nesta tela sem distorção. Escolha para manter todas as bordas; proporções diferentes deixam barras pretas.</string>
     <string name="help_list_video_scale_mode_fill">Preenche esta tela sem distorcer o stream. Escolha para evitar barras pretas; proporções diferentes cortam a imagem.</string>
     <string name="help_list_video_scale_mode_stretch">Estica o stream inteiro para preencher esta tela sem cortes. Escolha apenas se aceitar distorção quando as proporções forem diferentes.</string>
+    <string name="help_list_display_cutout_whole">A imagem usa a tela inteira e o recorte da câmera cobre uma pequena parte dela. A resolução nativa é a tela inteira.</string>
+    <string name="help_list_display_cutout_beside">A imagem fica ao lado do recorte da câmera; a faixa junto a ele fica preta. A resolução nativa deixa essa faixa de fora, assim o host renderiza só o que você vê.</string>
     <string name="help_list_vrr_auto">Usa a taxa de atualização adaptável apenas quando a tela informa compatibilidade, acompanhando o FPS do stream. Exige Android 16 e uma tela compatível, algo incomum em portáteis. Deixe selecionado para detecção automática.</string>
     <string name="help_list_vrr_on">Sempre pede à tela que acompanhe o FPS do stream. Exige Android 16 e uma tela adaptável; isso não adiciona compatibilidade de hardware. Experimente se a detecção automática não reconhecer uma tela compatível.</string>
     <string name="help_list_vrr_off">Mantém uma taxa de atualização fixa em vez de pedir à tela que acompanhe o FPS do stream. Escolha para telas não compatíveis ou se a taxa adaptável estiver instável.</string>

@@ -18,6 +18,8 @@ internal object SearchAliases {
         "checkbox_gamepad_motion_fallback" to "emulate gamepad motion sensor support motion sensors",
         "checkbox_force_device_motion" to "always use device's motion sensors motion sensors always use built-in device gyroscope",
         "seekbar_gyro_smoothing" to "gyroscope stabilisation stabilization motion sensors",
+        // Camera cutout: the words a punch hole, notch or Dynamic Island goes by (DELOS for Apple SettingsSearch.swift)
+        com.limelight.shell.settings.CameraCutout.KEY to "notch punch hole dynamic island display cutout safe area",
         "list_vrr" to "vrr arr adaptive refresh rate freesync g-sync variable",
         // Titled by its product name (DELOS Tide): what it is stays searchable
         "list_frame_generation" to "frame generation fg interpolation extrapolation",

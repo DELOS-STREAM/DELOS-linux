@@ -75,6 +75,10 @@
     <string name="video_scale_mode_fit">Ajuster</string>
     <string name="video_scale_mode_fill">Remplir</string>
     <string name="video_scale_mode_stretch">Étirer</string>
+    <string name="title_display_cutout">Encoche de la caméra</string>
+    <string name="summary_display_cutout">Image sur tout l’écran ou à côté de l’encoche de la caméra</string>
+    <string name="display_cutout_whole">Tout l’écran</string>
+    <string name="display_cutout_beside">À côté de l’encoche</string>
     <string name="title_vrr">Fréquence de rafraîchissement variable</string>
     <string name="summary_vrr">Un écran adaptatif suit les FPS du stream</string>
     <string name="vrr_auto">Auto</string>

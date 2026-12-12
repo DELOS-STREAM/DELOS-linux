@@ -438,21 +438,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             windowController.applyPreferredOrientation();
         }
 
-
-        if (
-                prefConfig.videoScaleMode == PreferenceConfiguration.ScaleMode.STRETCH ||
-                        shouldIgnoreInsetsForResolution(displayWidth, displayHeight)
-        ) {
-            // Allow the activity to layout under notches if the fill-screen option
-            // was turned on by the user or it's a full-screen native resolution
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                getWindow().getAttributes().layoutInDisplayCutoutMode =
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-            }
-            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                getWindow().getAttributes().layoutInDisplayCutoutMode =
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            }
+        // The window always lays out under a display cutout, so the picture is placed alike on every Android version (from
+        // Android 15 an app that targets it is drawn edge to edge anyway). Camera cutout (#166) "Beside the cutout" then keeps
+        // the stream out of the cutout's band below, which stays black
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        }
+        else {
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
         // Whether the local cursor is shown
@@ -473,6 +468,20 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if(prefConfig.alignDisplayTopCenter){
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
             params.gravity = Gravity.CENTER_HORIZONTAL|Gravity.TOP;
+        }
+        // Camera cutout "Beside the cutout" (#166): the stream's room is the screen without the cutout's safe insets, on
+        // whichever side the cutout is as the device turns; a second screen has no cutout of this one
+        if (prefConfig.cutoutBeside && !onExternalDisplay) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(streamContainer, (view, insets) -> {
+                androidx.core.graphics.Insets cutout = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+                if (params.leftMargin != cutout.left || params.topMargin != cutout.top ||
+                        params.rightMargin != cutout.right || params.bottomMargin != cutout.bottom) {
+                    params.setMargins(cutout.left, cutout.top, cutout.right, cutout.bottom);
+                    view.setLayoutParams(params);
+                }
+                return insets;
+            });
         }
         // Listen for touch events on the background touch view to enable trackpad mode
         // to work on areas outside of the StreamView itself. We use a separate View
@@ -1327,11 +1336,6 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // With Android native pointer capture, capture is lost when focus is lost,
         // so it must be requested again when focus is regained.
         inputCaptureProvider.onWindowFocusChanged(hasFocus);
-    }
-
-    private boolean shouldIgnoreInsetsForResolution(int width, int height) {
-        return StreamDisplayPlanner.shouldIgnoreInsets(width, height,
-                StreamDisplayPlanner.Mode.of(getActiveDisplay(DelosStreamActivity.this, prefConfig).getSupportedModes()));
     }
 
     public boolean isOnExternalDisplay() {

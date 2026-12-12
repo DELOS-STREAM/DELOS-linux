@@ -54,6 +54,16 @@ class ProblemDetectorTest {
         assertEquals(ProblemKind.ANR, anr.problem!!.kind)
     }
 
+    @Test fun anAnrCarriesTheMainThreadStackIntoTheReportAndTheIssue() {
+        val stack = "\"main\" prio=5 tid=1 Blocked\n  at com.limelight.Foo.wait(Foo.kt:7)\n  - waiting to lock <0x1> (a java.lang.Object) held by thread 9"
+        val exits = listOf(ExitRecord(now - minute, 100, ExitKind.ANR, "user request after error", stack))
+        val problem = ProblemDetector.atStart(signals(exits = exits), ProblemLedger()).problem!!
+        assertEquals("Not responding (ANR): user request after error", problem.summary)
+        assertEquals("user request after error\n\n$stack", problem.detail)
+        val logs = ProblemIssue.logsText(problem)
+        assertTrue(logs, logs.contains("\"main\" prio=5 tid=1 Blocked\n  at com.limelight.Foo.wait(Foo.kt:7)"))
+    }
+
     @Test fun anExitReasonIsOfferedOnceToo() {
         val exits = listOf(exit(ExitKind.ANR))
         val first = ProblemDetector.atStart(signals(exits = exits), ProblemLedger())

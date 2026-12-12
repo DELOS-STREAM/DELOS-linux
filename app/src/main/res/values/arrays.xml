@@ -97,6 +97,16 @@
         <item>stretch</item>
     </string-array>
 
+    <!-- Camera cutout (CameraCutout): the picture over the whole screen or beside the cutout -->
+    <string-array name="display_cutout_names">
+        <item>@string/display_cutout_whole</item>
+        <item>@string/display_cutout_beside</item>
+    </string-array>
+    <string-array name="display_cutout_values" translatable="false">
+        <item>whole</item>
+        <item>beside</item>
+    </string-array>
+
     <!-- Ambient mode's style (AmbientSettings.Style) -->
     <string-array name="ambient_style_names">
         <item>@string/ambient_style_blur</item>

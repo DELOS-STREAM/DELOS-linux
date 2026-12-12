@@ -79,6 +79,15 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             AspectRatios.closest(current, caps.resolutionValues(state.value + (spec.key to value)))
                 ?.takeIf { it != current }?.let { editor.putString("list_resolution", it) }
         }
+        // Camera cutout changes the screen's own sizes: a resolution of the old list (the native one, a step of the native shape)
+        // becomes the new list's of nearest height, so Native stays native; any other resolution stays
+        if (spec.key == CameraCutout.KEY) capabilities?.let { caps ->
+            val current = prefs.getString("list_resolution", "1280x720")!!
+            if (current in caps.resolutionValues(state.value) || caps.natives(state.value).any { it.value == current }) {
+                AspectRatios.closest(current, caps.resolutionValues(state.value + (spec.key to value)))
+                    ?.takeIf { it != current }?.let { editor.putString("list_resolution", it) }
+            }
+        }
         val before = prefs.getString("video_format", "auto")!!
         val format = if (spec.key == "video_format") value as String else before
         fun resolution() = if (spec.key == "list_resolution") value as String else prefs.getString("list_resolution", "1280x720")!!

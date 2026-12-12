@@ -16,7 +16,8 @@ enum class ProblemKind(val issueSentence: String) {
 /** Why an earlier process of the app ended, as `ActivityManager.getHistoricalProcessExitReasons` tells it (API 30+). */
 enum class ExitKind { CRASH, NATIVE_CRASH, ANR, INITIALIZATION_FAILURE, OTHER }
 
-data class ExitRecord(val timestamp: Long, val pid: Int, val kind: ExitKind, val description: String)
+/** One exit record; [stack] is the main thread's stack of an ANR not offered yet ([AnrTrace]), blank otherwise. */
+data class ExitRecord(val timestamp: Long, val pid: Int, val kind: ExitKind, val description: String, val stack: String = "")
 
 /**
  * The marker the previous process left (the only signal on API 29): [inForeground] is true from the first started
@@ -117,7 +118,8 @@ object ProblemDetector {
                 ExitKind.CRASH, ExitKind.INITIALIZATION_FAILURE -> if (signals.crash?.pid == exit.pid) null else ProblemKind.JAVA_CRASH
                 ExitKind.OTHER -> null
             } ?: continue
-            candidates += Problem("exit-${exit.timestamp}", kind, exit.timestamp, exit.description, exit.description, viaExitRecord = true)
+            val detail = listOf(exit.description, exit.stack).filter { it.isNotBlank() }.joinToString("\n\n")
+            candidates += Problem("exit-${exit.timestamp}", kind, exit.timestamp, exit.description, detail, viaExitRecord = true)
         }
 
         val session = signals.previousSession

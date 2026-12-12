@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">%1$s 시작 실패 (오류 %2$d)</string>
     <string name="stream_result_denied">PC가 Delos 의 앱 시작을 허용하지 않았어요.</string>
     <string name="stream_result_denied_details">권한 거부됨 (앱 실행)</string>
+    <string name="stream_result_unauthorized">PC가 더 이상 이 기기를 받아들이지 않아요.</string>
+    <string name="stream_result_unauthorized_details">PC가 이 기기의 페어링을 거부했어요 (Unauthorized). 호스트의 웹 UI에서 이 기기가 아직 페어링된 클라이언트 목록에 있고 사용 설정되어 있는지 확인하거나, 이 기기를 PC와 다시 페어링하세요.</string>
     <string name="stream_result_timeout">PC가 제때 응답하지 않았어요.</string>
     <string name="stream_result_timeout_details">연결 시간 초과</string>
     <string name="stream_result_blocked">이 네트워크가 Delos 를 차단하는 것 같아요.</string>

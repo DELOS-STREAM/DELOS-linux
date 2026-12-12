@@ -42,6 +42,17 @@ every ratio, so loading never changes it; the unset default (1280 × 720) and a 
 closest size the ratio offers (`AspectRatios.closest`; 1280 × 800 on a 16:10 screen). A saved size the ratio does not offer
 shows by its exact size with "(unavailable)". Global and per-app settings; not PlayStation (fixed 16:9 sizes).
 
+**Camera cutout** (`list_display_cutout`, `CameraCutout.kt`, #166, a Discord request): **Whole screen** (`whole`, default)
+or **Beside the cutout** (`beside`). Display → Picture, under Picture fit, in the global, per-app and PlayStation settings;
+shown only on a screen that reports a display cutout (punch hole, notch). The stream window always lays out under the
+cutout (Android 15 draws an app that targets it edge to edge anyway), so Whole screen places the picture on the whole
+panel and the cutout hides a little of it. Beside the cutout gives the stream the screen minus the cutout's safe insets
+(margins on the stream container, on whichever side the cutout is as the device turns); the band stays black. It also
+changes the screen's own sizes: Native in Video resolution and the Device native aspect ratio become the panel without
+the band in landscape, each side rounded down to a multiple of 8 for the encoders (2340 × 1080 with a 96 px punch hole
+streams 2240 × 1080; `CameraCutout.freeSize`). Switching it moves a resolution of the native list to the new list's
+of nearest height and keeps any other. A PlayStation stream keeps its fixed 16:9 sizes and only places the picture.
+
 | Tab | Sections, in order |
 |---|---|
 | Stream | Video quality; Timing and decoding; Network |

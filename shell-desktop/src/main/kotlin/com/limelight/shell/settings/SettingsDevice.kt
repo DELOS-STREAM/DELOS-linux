@@ -13,8 +13,8 @@ data class DisplayModeFacts(val width: Int, val height: Int, val refreshRate: Fl
 /** What [SettingsCapabilities.read] learns about the device (Android: settings/SettingsDevice.android.kt). */
 data class DeviceFacts(
     val modes: List<DisplayModeFacts>,
-    /** The current mode's size inside the display cutout's safe insets; null without a cutout. */
-    val cutoutSafe: Pair<Int, Int>?,
+    /** The screen's landscape size without its display cutout ([CameraCutout.freeSize]); null without a cutout (none on a desktop). */
+    val cutoutFree: Pair<Int, Int>?,
     val refreshRate: Float,
     val television: Boolean,
     val shield: Boolean,
@@ -148,7 +148,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
     val sizes = panelSizes(File("/sys/class/drm")).ifEmpty { listOfNotNull(screen?.let(::backingSize)) }
     return DeviceFacts(
         modes = sizes.map { (width, height) -> DisplayModeFacts(width, height, refreshRate) }.distinct(),
-        cutoutSafe = null,
+        cutoutFree = null,
         refreshRate = refreshRate,
         television = com.limelight.shell.ui.isTvDevice(activity),
         shield = false,

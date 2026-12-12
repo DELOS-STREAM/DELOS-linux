@@ -115,7 +115,10 @@ All of it is built on a worker thread from the PC list as it is at that moment.
 - `session.marker`: `foreground|background pid startedAt updatedAt`, written when the first activity starts and when the last one stops. A process
   that ended while the state was `foreground` ended abnormally. This is the only signal on **API 29**; from API 30 it is ignored.
 - `ActivityManager.getHistoricalProcessExitReasons` (API 30+): `REASON_CRASH_NATIVE` (native crash), `REASON_ANR`, `REASON_CRASH` and
-  `REASON_INITIALIZATION_FAILURE` of this app's main process, with the system's description (for example `signal 11 (SIGSEGV)`).
+  `REASON_INITIALIZATION_FAILURE` of this app's main process, with the system's description (for example `signal 11 (SIGSEGV)`). For an ANR
+  not offered yet the system's thread dump (`getTraceInputStream`) is read too (`AnrTrace`, `AnrTraceTest`): the main thread's Java frames and lock
+  lines and, when it waits for a lock, the same of the thread holding it (the `|` state lines and `native:` frames are left out; at most 60 lines a
+  thread, the dump read up to 50,000 lines). The description of an ANR alone (`user request after error`) does not say where the app hung.
 
 **Detection** (`ProblemDetector`, pure, `ProblemDetectorTest`), at the first start of the shell after the problem:
 
@@ -123,7 +126,7 @@ All of it is built on a worker thread from the PC list as it is at that moment.
 |---|---|
 | nothing new | no offer |
 | Java crash marker | `JAVA_CRASH` with the summary `IllegalStateException: message (at com.limelight.Foo.bar)` and the stack trace |
-| native crash or ANR exit reason newer than the last offer | `NATIVE_CRASH` / `ANR` with the system's description |
+| native crash or ANR exit reason newer than the last offer | `NATIVE_CRASH` / `ANR` with the system's description (an ANR also with the main thread's stack) |
 | a `REASON_CRASH` exit of the same process as the crash file | the same crash (the file wins), never a second offer |
 | a `REASON_CRASH` without a crash file | `JAVA_CRASH` with the system's description |
 | API 29, previous process left `foreground` and no crash file | `UNCLEAN_EXIT` |

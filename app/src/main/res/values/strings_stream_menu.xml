@@ -176,6 +176,8 @@
     <string name="stream_result_failed_stage">Failed to start %1$s (error %2$d)</string>
     <string name="stream_result_denied">The PC didn\'t allow Delos to start the app.</string>
     <string name="stream_result_denied_details">Permission Denied (Launch Apps)</string>
+    <string name="stream_result_unauthorized">The PC no longer accepts this device.</string>
+    <string name="stream_result_unauthorized_details">The PC refused this device\'s pairing (Unauthorized). Check in the host’s web UI that this device is still among its paired clients and is enabled, or pair this device with the PC again.</string>
     <string name="stream_result_timeout">The PC didn\'t answer in time.</string>
     <string name="stream_result_timeout_details">Connection Timeout</string>
     <string name="stream_result_blocked">This network seems to block Delos.</string>

@@ -378,6 +378,7 @@ com/limelight/shell/screens/WelcomeIntro.kt
 com/limelight/shell/settings/BackGameBarSettings.kt
 com/limelight/shell/settings/GameSettingsStore.kt
 com/limelight/shell/settings/MenuAutoSave.kt
+com/limelight/shell/settings/CameraCutout.kt
 com/limelight/shell/settings/ProfileLayouts.kt
 com/limelight/shell/settings/SettingsCapabilities.kt
 com/limelight/shell/settings/SettingsCatalog.kt

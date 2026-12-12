@@ -118,6 +118,11 @@ fun describeStreamFailure(res: ShellText, stage: String?, errorCode: Int, ports:
         title = res.getString(R.string.stream_result_start_title)
         details = res.getString(R.string.stream_result_failed_stage, stage, errorCode)
         when {
+            // The host's HTTPS server refused this device's client certificate: it was unpaired or disabled on the host
+            errorCode == 401 -> {
+                sentence = res.getString(R.string.stream_result_unauthorized)
+                details += "\n\n" + res.getString(R.string.stream_result_unauthorized_details)
+            }
             errorCode == 403 -> {
                 sentence = res.getString(R.string.stream_result_denied)
                 details += "\n\n" + res.getString(R.string.stream_result_denied_details)

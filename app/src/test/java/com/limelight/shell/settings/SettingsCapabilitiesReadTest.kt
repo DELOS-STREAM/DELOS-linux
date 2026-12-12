@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Vibrator
 import com.limelight.binding.video.MediaCodecHelper
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +51,33 @@ class SettingsCapabilitiesReadTest {
         assertTrue("seekbar_vibrate_fallback_strength" in caps.hidden)
         assertTrue(caps.maxFps > 0f)
         assertFalse("checkbox_vibrate_fallback" in read(vibrator = true).hidden)
+    }
+
+    /** The real screen of [read]'s activity: [width] x [height] as it is turned now, a cutout with these safe insets. */
+    private fun readWithCutout(width: Int, height: Int, left: Int, top: Int, right: Int, bottom: Int): SettingsCapabilities {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        @Suppress("DEPRECATION") val display = shadowOf(activity.windowManager.defaultDisplay)
+        display.setRealWidth(width)
+        display.setRealHeight(height)
+        display.setDisplayCutout(android.view.DisplayCutout(android.graphics.Insets.of(left, top, right, bottom), null, null, null, null))
+        return SettingsCapabilities.read(activity)
+    }
+
+    @Test fun aScreenWithoutACutoutHidesTheCameraCutoutRow() {
+        val caps = read()
+        assertTrue(CameraCutout.KEY in caps.hidden)
+        assertEquals(0, caps.cutoutWidth)
+    }
+
+    @Test fun aCutoutShowsTheRowWithThePanelWithoutItsBandInEitherOrientation() {
+        // A 2340 x 1080 phone whose punch hole is 96 px deep: at the left or the right in the two landscapes, at the top upright
+        listOf(
+            readWithCutout(2340, 1080, 96, 0, 0, 0),
+            readWithCutout(2340, 1080, 0, 0, 96, 0),
+            readWithCutout(1080, 2340, 0, 96, 0, 0),
+        ).forEach { caps ->
+            assertFalse(CameraCutout.KEY in caps.hidden)
+            assertEquals(2240 to 1080, caps.cutoutWidth to caps.cutoutHeight)
+        }
     }
 }

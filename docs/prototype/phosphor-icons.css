@@ -165,6 +165,7 @@
 .ms[data-icon="custom_refresh"] { --phosphor-glyph: "\ea9a"; }
 .ms[data-icon="display_top"] { --phosphor-glyph: "\e512"; }
 .ms[data-icon="scale"] { --phosphor-glyph: "\e0a2"; }
+.ms[data-icon="display_cutout"] { --phosphor-glyph: "\e1e2"; }
 .ms[data-icon="scale_mode"] { --phosphor-glyph: "\ed6e"; }
 .ms[data-icon="display_mode"] { --phosphor-glyph: "\ebb6"; }
 .ms[data-icon="external_display"] { --phosphor-glyph: "\e58a"; }

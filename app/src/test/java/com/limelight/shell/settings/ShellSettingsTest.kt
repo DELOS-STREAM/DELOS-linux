@@ -638,6 +638,25 @@ class ShellSettingsTest {
         assertTrue("pyrowave" in caps.copy(pyroWave = true).choices(context.resources, spec("video_format"), values).map { it.value })
     }
 
+    @Test fun cameraCutoutMovesANativeResolutionAndKeepsOthers() {
+        val prefs = context.getSharedPreferences("cutout-settings", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("list_resolution", "2340x1080").commit()
+        val stream = StreamSettingsStore(catalog) { prefs }
+        // A 2340 x 1080 phone with a 96 px punch hole (Camera cutout, #166)
+        stream.capabilities = SettingsCapabilities(listOf(NativeResolution(2340, 1080)), 3840, 60f, false, false, true, false, emptySet(),
+            nativeWidth = 2340, nativeHeight = 1080, cutoutWidth = 2240, cutoutHeight = 1080)
+        val cutout = spec(CameraCutout.KEY)
+        stream.write(cutout, CameraCutout.BESIDE)
+        assertEquals("2240x1080", prefs.getString("list_resolution", null))
+        stream.write(cutout, CameraCutout.WHOLE)
+        assertEquals("2340x1080", prefs.getString("list_resolution", null))
+        // A size the player chose from a preset ratio or typed stays
+        prefs.edit().putString("list_resolution", "1920x1080").commit()
+        stream.write(cutout, CameraCutout.BESIDE)
+        assertEquals("1920x1080", prefs.getString("list_resolution", null))
+        stream.close()
+    }
+
     private fun spec(key: String) = catalog.all.first { it.key == key }
 
     private fun search(query: String) = searchSettings(context.resources, catalog.all.map {

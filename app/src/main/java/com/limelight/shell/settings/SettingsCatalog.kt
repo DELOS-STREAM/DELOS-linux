@@ -110,6 +110,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_auto_invert_video_resolution", "checkbox_trackpad_swap_axis" -> Symbols.AXIS_SWAP
     "checkbox_enable_view_top_center" -> Symbols.DISPLAY_TOP
     "seekbar_resolution_scale_factor" -> Symbols.SCALE
+    CameraCutout.KEY -> Symbols.DISPLAY_CUTOUT
     "list_video_scale_mode" -> Symbols.SCALE_MODE
     "list_vrr" -> Symbols.CUSTOM_REFRESH
     "checkbox_enforce_display_mode" -> Symbols.DISPLAY_MODE

@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">Error al iniciar %1$s (error %2$d)</string>
     <string name="stream_result_denied">El PC no ha permitido que Delos inicie la aplicación.</string>
     <string name="stream_result_denied_details">Permiso denegado (iniciar aplicaciones)</string>
+    <string name="stream_result_unauthorized">El PC ya no acepta este dispositivo.</string>
+    <string name="stream_result_unauthorized_details">El PC ha rechazado el emparejamiento de este dispositivo (Unauthorized). Comprueba en la interfaz web del host que este dispositivo sigue entre sus clientes emparejados y está activado, o vuelve a emparejar este dispositivo con el PC.</string>
     <string name="stream_result_timeout">El PC no ha respondido a tiempo.</string>
     <string name="stream_result_timeout_details">Tiempo de conexión agotado</string>
     <string name="stream_result_blocked">Parece que esta red bloquea Delos.</string>

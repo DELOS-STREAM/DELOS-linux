@@ -13,15 +13,11 @@ import kotlin.math.roundToInt
  * A resolution of this display offered next to the catalog's fixed ones. Only the numbers are kept: the label is built
  * when the choices are listed, so it follows the language.
  */
-data class NativeResolution(val width: Int, val height: Int, val fullscreen: Boolean = false, val portrait: Boolean = false) {
+data class NativeResolution(val width: Int, val height: Int, val portrait: Boolean = false) {
     val value: String get() = "${width}x$height"
 
-    fun label(res: ShellText): String = res.getString(when {
-        fullscreen && portrait -> R.string.settings_resolution_native_fullscreen_portrait
-        fullscreen -> R.string.settings_resolution_native_fullscreen
-        portrait -> R.string.settings_resolution_native_portrait
-        else -> R.string.settings_resolution_native
-    }, AspectRatios.name(value))
+    fun label(res: ShellText): String = res.getString(
+        if (portrait) R.string.settings_resolution_native_portrait else R.string.settings_resolution_native, AspectRatios.name(value))
 }
 
 /** Device rules ported from StreamSettings, separate from rendering and persistence. */
@@ -41,7 +37,21 @@ data class SettingsCapabilities(
     // The screen's largest mode in landscape: the shape of the Device native aspect ratio
     val nativeWidth: Int = 0,
     val nativeHeight: Int = 0,
+    // The current mode in landscape without the display cutout (CameraCutout.freeSize); 0 without a cutout
+    val cutoutWidth: Int = 0,
+    val cutoutHeight: Int = 0,
 ) {
+    /** Whether [values] keep the picture beside a cutout this screen has (Camera cutout, [CameraCutout.BESIDE]). */
+    private fun besideCutout(values: Map<String, *>): Boolean = cutoutWidth > 0 && cutoutHeight > 0 && CameraCutout.beside(values)
+
+    /** The screen's own sizes for [values]: its modes, or only the panel without the cutout's band when the picture keeps beside it. */
+    fun natives(values: Map<String, *>): List<NativeResolution> =
+        if (besideCutout(values)) mutableListOf<NativeResolution>().also { addResolution(it, cutoutWidth, cutoutHeight) } else resolutions
+
+    /** The shape of the Device native aspect ratio for [values]: the largest mode, or the panel without the cutout's band. */
+    fun nativeSize(values: Map<String, *>): Pair<Int, Int> =
+        if (besideCutout(values)) cutoutWidth to cutoutHeight else nativeWidth to nativeHeight
+
     /**
      * The resolutions the Video resolution row offers for the chosen aspect ratio ([AspectRatios]; [AspectRatios.ALL] for every
      * ratio), within what the decoder handles: up to a quarter more pixels than the 16:9 class it supports (16:10 at the same width).
@@ -49,16 +59,18 @@ data class SettingsCapabilities(
     fun resolutionValues(values: Map<String, *>): List<String> {
         val aspect = values[AspectRatios.KEY] as? String ?: AspectRatios.NATIVE
         val limit = maxResolution.toLong() * (maxResolution * 9 / 16) * 5 / 4
-        return AspectRatios.resolutions(aspect, nativeWidth, nativeHeight).filter { AspectRatios.pixels(it) <= limit }
+        val (width, height) = nativeSize(values)
+        return AspectRatios.resolutions(aspect, width, height).filter { AspectRatios.pixels(it) <= limit }
     }
 
     fun choices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
         "list_resolution" -> {
             val aspect = values[AspectRatios.KEY] as? String ?: AspectRatios.NATIVE
             val custom = (values["edit_diy_w_h"] as? String)?.takeIf { it.matches(Regex("[1-9][0-9]*x[1-9][0-9]*")) }
+            val (width, height) = nativeSize(values)
             // The screen's own sizes keep their Native label; in a preset ratio only those of that shape stay
-            val native = resolutions.filter { aspect == AspectRatios.NATIVE || aspect == AspectRatios.ALL ||
-                it.value in AspectRatios.resolutions(aspect, nativeWidth, nativeHeight) }
+            val native = natives(values).filter { aspect == AspectRatios.NATIVE || aspect == AspectRatios.ALL ||
+                it.value in AspectRatios.resolutions(aspect, width, height) }
             // Every size by its exact numbers; the screen's own sizes keep their Native label
             val listed = resolutionValues(values).map { value ->
                 native.firstOrNull { it.value == value }?.let { SettingChoice(it.label(res), it.value) } ?: SettingChoice(AspectRatios.name(value), value)
@@ -67,7 +79,7 @@ data class SettingsCapabilities(
                 listOfNotNull(custom?.let { SettingChoice(res.getString(R.string.settings_resolution_custom, AspectRatios.name(it)), it) })).distinctBy { it.value }
         }
         AspectRatios.KEY -> spec.choices.map {
-            if (it.value == AspectRatios.NATIVE) it.copy(label = res.getString(R.string.settings_aspect_native, AspectRatios.label(nativeWidth, nativeHeight))) else it
+            if (it.value == AspectRatios.NATIVE) it.copy(label = res.getString(R.string.settings_aspect_native, nativeSize(values).let { (w, h) -> AspectRatios.label(w, h) })) else it
         }
         "list_fps" -> {
             val filtered = spec.choices.filter { values["checkbox_unlock_fps"] == true || (it.value.toFloatOrNull() ?: 0f) <= max(60f, maxFps + 2f) }
@@ -97,17 +109,12 @@ data class SettingsCapabilities(
             val device = deviceFacts(activity)
             val modes = device.modes
             val native = mutableListOf<NativeResolution>()
-            val cutout = device.cutoutSafe
-            if (cutout != null) {
-                val (width, height) = cutout
-                addResolution(native, max(width, height), min(width, height), fullscreen = false)
-            }
             var maxWidth = 1280
             modes.forEach { mode ->
                 val w = max(mode.width, mode.height)
                 val h = min(mode.width, mode.height)
                 if (!device.television || w > 3840 || h > 2160) {
-                    addResolution(native, w, h, fullscreen = cutout != null)
+                    addResolution(native, w, h)
                 }
                 maxWidth = max(maxWidth, when { w >= 3840 || h >= 2160 -> 3840; w >= 2560 || h >= 1440 -> 2560; w >= 1920 || h >= 1080 -> 1920; else -> 1280 })
             }
@@ -125,6 +132,8 @@ data class SettingsCapabilities(
                 hidden += UPSCALER_KEYS
             }
             if (tv) hidden += "list_frame_generation"
+            // Camera cutout only on a screen that has one (#166)
+            if (device.cutoutFree == null) hidden += CameraCutout.KEY
             if (device.shield) hidden += "checkbox_absolute_mouse_mode"
             hidden += motionHiddenKeys(gamepadSensorSdk, device.deviceSensors)
             if (!device.usbHost) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device",
@@ -147,7 +156,8 @@ data class SettingsCapabilities(
                 modes.maxOfOrNull { it.refreshRate } ?: device.refreshRate,
                 hdr10 && main10, device.brokenHdr, device.hevc, device.av1, hidden,
                 pyroWave, delosOutput,
-                largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0)
+                largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0,
+                device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0)
         }
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */
@@ -174,9 +184,9 @@ data class SettingsCapabilities(
             if (sdk < 31 && !hasDeviceSensors) add("seekbar_gyro_smoothing")
         }
 
-        private fun addResolution(into: MutableList<NativeResolution>, width: Int, height: Int, fullscreen: Boolean) {
-            if (PreferenceConfiguration.isSquarishScreen(width, height)) into += NativeResolution(height, width, fullscreen, portrait = true)
-            into += NativeResolution(width, height, fullscreen)
+        private fun addResolution(into: MutableList<NativeResolution>, width: Int, height: Int) {
+            if (PreferenceConfiguration.isSquarishScreen(width, height)) into += NativeResolution(height, width, portrait = true)
+            into += NativeResolution(width, height)
         }
     }
 }

@@ -73,6 +73,10 @@
     <string name="video_scale_mode_fit">Ajustar</string>
     <string name="video_scale_mode_fill">Rellenar</string>
     <string name="video_scale_mode_stretch">Estirar</string>
+    <string name="title_display_cutout">Recorte de la cámara</string>
+    <string name="summary_display_cutout">Imagen en toda la pantalla o junto al recorte de la cámara</string>
+    <string name="display_cutout_whole">Toda la pantalla</string>
+    <string name="display_cutout_beside">Junto al recorte</string>
     <string name="title_vrr">Frecuencia de actualización variable</string>
     <string name="summary_vrr">Una pantalla adaptable sigue los FPS del stream</string>
     <string name="vrr_auto">Auto</string>

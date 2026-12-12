@@ -93,6 +93,10 @@
     <string name="video_scale_mode_fit">Einpassen</string>
     <string name="video_scale_mode_fill">Füllen</string>
     <string name="video_scale_mode_stretch">Strecken</string>
+    <string name="title_display_cutout">Kameraaussparung</string>
+    <string name="summary_display_cutout">Bild über den ganzen Bildschirm oder neben der Kameraaussparung</string>
+    <string name="display_cutout_whole">Ganzer Bildschirm</string>
+    <string name="display_cutout_beside">Neben der Aussparung</string>
     <string name="title_vrr">Variable Bildwiederholrate</string>
     <string name="summary_vrr">Ein adaptives Display folgt den FPS des Streams</string>
     <string name="vrr_auto">Auto</string>

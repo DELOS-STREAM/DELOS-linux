@@ -285,6 +285,9 @@ public class PreferenceConfiguration {
     // Show the stream at the top center of the screen
     public boolean alignDisplayTopCenter;
 
+    // Camera cutout (#166): keep the picture beside the display cutout instead of under it (CameraCutout.BESIDE)
+    public boolean cutoutBeside;
+
     // Touchscreen sensitivity
     public int touchSensitivityX;
     public int touchSensitivityY;
@@ -947,6 +950,9 @@ public class PreferenceConfiguration {
         config.enableFullExDisplay=prefs.getBoolean("checkbox_enable_fullexdisplay",false);
 
         config.alignDisplayTopCenter =prefs.getBoolean("checkbox_enable_view_top_center",false);
+
+        config.cutoutBeside = com.limelight.shell.settings.CameraCutout.BESIDE.equals(
+                prefs.getString(com.limelight.shell.settings.CameraCutout.KEY, com.limelight.shell.settings.CameraCutout.WHOLE));
 
         config.touchSensitivityX =prefs.getInt(SEEKBAR_TOUCH_SENSITIVITY,100);
 

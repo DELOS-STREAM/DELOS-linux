@@ -23,6 +23,7 @@
     <string name="help_checkbox_enable_view_top_center">Umístí video nahoru doprostřed, když nevyplní obrazovku. Vypni to, pokud chceš obraz vycentrovat svisle. Mění se umístění, ne rozlišení streamu.</string>
     <string name="help_seekbar_resolution_scale_factor">Virtuální displej PC vykreslí víc pixelů, než se obraz zmenší na velikost streamu. Při 150%% použije stream 1920 × 1080 displej 2880 × 1620. Může to zlepšit jemné detaily, ale zvýší zátěž GPU v PC.</string>
     <string name="help_list_video_scale_mode">Pruhy, ořez nebo roztažení, když se tvar streamu liší od obrazovky.</string>
+    <string name="help_list_display_cutout">Co stream udělá s otvorem nebo výřezem pro kameru na této obrazovce. Zobrazí se jen na obrazovce, která ho má.</string>
     <string name="help_list_vrr">Umožní kompatibilnímu displeji s adaptivní frekvencí sledovat snímkovou frekvenci streamu místo jedné pevné obnovovací frekvence. Vyžaduje Android 16 a podporu displeje; nastavení nepřidá podporu běžné obrazovce.</string>
     <string name="help_edit_diy_w_h">Přidá vlastní velikost do „Rozlišení videa“. Zadej šířku x výšku, například 1920x1080, a pak tuto velikost vyber v seznamu rozlišení. PC i toto zařízení ji musí podporovat.</string>
     <string name="help_edit_diy_bitrate">Zadá bitrate videa přímo v Mb/s, včetně desetinných čísel nebo hodnot mimo rozsah posuvníku. Aktualizuje i „Bitrate videa“. Vyšší číslo pomůže, jen pokud síť takový datový tok udrží.</string>
@@ -146,6 +147,8 @@
     <string name="help_list_video_scale_mode_fit">Vejde celý stream na tuto obrazovku bez zkreslení. Vyber, chceš-li zachovat všechny okraje; při rozdílném poměru stran zůstanou černé pruhy.</string>
     <string name="help_list_video_scale_mode_fill">Vyplní tuto obrazovku bez zkreslení streamu. Vyber, chceš-li se vyhnout černým pruhům; při rozdílném poměru stran se obraz ořízne.</string>
     <string name="help_list_video_scale_mode_stretch">Roztáhne celý stream na tuto obrazovku bez ořezu. Vyber, jen pokud ti nevadí zkreslení při rozdílném poměru stran.</string>
+    <string name="help_list_display_cutout_whole">Obraz využije celou obrazovku a výřez kamery z něj malou část zakryje. Nativní rozlišení je celá obrazovka.</string>
+    <string name="help_list_display_cutout_beside">Obraz zůstane vedle výřezu kamery; pruh podél něj zůstane černý. Nativní rozlišení tento pruh vynechá, takže hostitel vykreslí jen to, co vidíš.</string>
     <string name="help_list_vrr_auto">Používá adaptivní obnovovací frekvenci podle FPS streamu, jen když obrazovka hlásí podporu. Vyžaduje Android 16 a kompatibilní displej, u handheldů vzácný. Nech vybrané pro automatickou detekci.</string>
     <string name="help_list_vrr_on">Vždy žádá displej, aby se řídil FPS streamu. Vyžaduje Android 16 a adaptivní displej; hardwarovou podporu to nepřidá. Zkus, pokud automatická detekce kompatibilní obrazovku nepozná.</string>
     <string name="help_list_vrr_off">Ponechá pevnou obnovovací frekvenci displeje místo přizpůsobení FPS streamu. Vyber pro nepodporované obrazovky nebo když je adaptivní frekvence nestabilní.</string>

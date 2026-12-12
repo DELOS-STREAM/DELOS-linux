@@ -169,6 +169,7 @@ custom_resolution = ruler
 custom_refresh = wave-sine
 display_top = align-top
 scale = arrows-out
+display_cutout = device-mobile-camera
 scale_mode = resize
 display_mode = scan
 external_display = monitor-arrow-up

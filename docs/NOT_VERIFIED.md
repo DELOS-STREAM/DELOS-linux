@@ -37,3 +37,5 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The Ethernet icon in the status bar | The test devices are on Wi-Fi | Unit tests |
 | DELOS Tide on graphics chips other than Snapdragon's Adreno (MediaTek, Exynos, Google Tensor) | No such handheld or phone; the TCL TV hides Tide | The own motion on the Android emulator, on the Mac's OpenGL against DELOS for Apple's Metal, and on the Steam Deck (DELOS for Linux) |
 | Ambient mode (Blur and Glow) during a stream | Not yet run on a device | Unit tests of the Glow math, the edge sampling and the settings |
+| Camera cutout: the stream picture beside a camera hole or notch | No test device has a cutout | The setting and the stream size on an emulator with a punch-hole overlay; unit tests |
+| Surround sound on Auto choosing 7.1 or 5.1 (multichannel HDMI or USB sound, spatial audio) | No spatial-audio device; multichannel output not yet run on the TV | Unit tests of the choice |

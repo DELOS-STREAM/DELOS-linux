@@ -75,6 +75,10 @@
     <string name="video_scale_mode_fit">适应</string>
     <string name="video_scale_mode_fill">填充</string>
     <string name="video_scale_mode_stretch">拉伸</string>
+    <string name="title_display_cutout">摄像头挖孔</string>
+    <string name="summary_display_cutout">画面铺满整个屏幕，或避开摄像头挖孔</string>
+    <string name="display_cutout_whole">整个屏幕</string>
+    <string name="display_cutout_beside">避开挖孔</string>
     <string name="title_vrr">可变刷新率</string>
     <string name="summary_vrr">自适应显示屏跟随串流帧率</string>
     <string name="vrr_auto">自动</string>

@@ -137,6 +137,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | View at top center | `align-top` | `DISPLAY_TOP` |  |
 | Resolution scale | `arrows-out` | `SCALE` | the interface scale has `text-aa` |
 | Video scale mode | `resize` | `SCALE_MODE` |  |
+| Camera cutout | `device-mobile-camera` | `DISPLAY_CUTOUT` |  |
 | Variable refresh rate | `wave-sine` | `CUSTOM_REFRESH` | repeat: Hz, same glyph as Stream > Custom refresh rate; other tab |
 | Enforce display mode | `scan` | `DISPLAY_MODE` |  |
 | HDR | `sparkle` | `HDR_ON` | sparkle everywhere HDR is meant (setting, native HDR badge, filter) |

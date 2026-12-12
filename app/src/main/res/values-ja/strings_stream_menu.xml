@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">%1$sを開始できませんでした（エラー%2$d）</string>
     <string name="stream_result_denied">PCが Delos によるアプリの起動を許可しませんでした。</string>
     <string name="stream_result_denied_details">権限がありません（アプリの起動）</string>
+    <string name="stream_result_unauthorized">PCがこの端末を受け付けなくなりました。</string>
+    <string name="stream_result_unauthorized_details">PCがこの端末のペアリングを拒否しました（Unauthorized）。ホストのWeb UIで、この端末がペアリング済みクライアントに残っていて有効になっているか確認するか、この端末をPCともう一度ペアリングしてください。</string>
     <string name="stream_result_timeout">PCが時間内に応答しませんでした。</string>
     <string name="stream_result_timeout_details">接続がタイムアウトしました</string>
     <string name="stream_result_blocked">このネットワークは Delos をブロックしているようです。</string>

@@ -55,9 +55,6 @@
     <string name="settings_aspect_native">Gerät nativ (%1$s)</string>
     <string name="settings_aspect_native_plain">Gerät nativ</string>
     <string name="settings_resolution_native_portrait">Nativ, Hochformat (%1$s)</string>
-    <!-- The display has a cutout: the size without it -->
-    <string name="settings_resolution_native_fullscreen">Nativ, Vollbild (%1$s)</string>
-    <string name="settings_resolution_native_fullscreen_portrait">Nativ, Vollbild-Hochformat (%1$s)</string>
     <!-- The resolution the user typed; %1$s: width and height such as 1920x1080 -->
     <string name="settings_resolution_custom">Eigene (%1$s)</string>
     <!-- The display's own refresh rate; %1$d: frames per second -->

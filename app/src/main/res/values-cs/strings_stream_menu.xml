@@ -158,6 +158,8 @@
     <string name="stream_result_failed_stage">Nepodařilo se spustit %1$s (chyba %2$d)</string>
     <string name="stream_result_denied">PC nedovolilo aplikaci Delos spustit aplikaci.</string>
     <string name="stream_result_denied_details">Oprávnění odepřeno (spouštění aplikací)</string>
+    <string name="stream_result_unauthorized">PC už toto zařízení nepřijímá.</string>
+    <string name="stream_result_unauthorized_details">PC odmítlo spárování tohoto zařízení (Unauthorized). Zkontroluj ve webovém rozhraní hostitele, že je toto zařízení pořád mezi spárovanými klienty a je povolené, nebo zařízení s PC spáruj znovu.</string>
     <string name="stream_result_timeout">PC neodpovědělo včas.</string>
     <string name="stream_result_timeout_details">Vypršel časový limit připojení</string>
     <string name="stream_result_blocked">Tato síť pravděpodobně blokuje aplikaci Delos.</string>

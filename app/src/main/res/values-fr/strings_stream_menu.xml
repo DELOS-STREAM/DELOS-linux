@@ -136,6 +136,8 @@
     <string name="stream_result_failed_stage">Échec du démarrage de %1$s (erreur %2$d)</string>
     <string name="stream_result_denied">Le PC n’a pas autorisé Delos à lancer l’appli.</string>
     <string name="stream_result_denied_details">Permission refusée (lancer des applis)</string>
+    <string name="stream_result_unauthorized">Le PC n’accepte plus cet appareil.</string>
+    <string name="stream_result_unauthorized_details">Le PC a refusé l’association de cet appareil (Unauthorized). Vérifie dans l’interface web de l’hôte que cet appareil figure toujours parmi ses clients associés et qu’il est activé, ou associe à nouveau cet appareil au PC.</string>
     <string name="stream_result_timeout">Le PC n’a pas répondu à temps.</string>
     <string name="stream_result_timeout_details">Délai de connexion dépassé</string>
     <string name="stream_result_blocked">Ce réseau semble bloquer Delos.</string>

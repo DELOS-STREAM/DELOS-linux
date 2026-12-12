@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">启动 %1$s 失败（错误 %2$d）</string>
     <string name="stream_result_denied">电脑不允许 Delos 启动该应用。</string>
     <string name="stream_result_denied_details">权限被拒绝（启动应用）</string>
+    <string name="stream_result_unauthorized">电脑不再接受此设备。</string>
+    <string name="stream_result_unauthorized_details">电脑拒绝了此设备的配对（Unauthorized）。请在主机的网页界面中确认此设备仍在已配对客户端列表中且已启用，或将此设备与电脑重新配对。</string>
     <string name="stream_result_timeout">电脑未能及时响应。</string>
     <string name="stream_result_timeout_details">连接超时</string>
     <string name="stream_result_blocked">此网络似乎屏蔽了 Delos。</string>

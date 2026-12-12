@@ -64,6 +64,10 @@
     <string name="video_scale_mode_fit">맞춤</string>
     <string name="video_scale_mode_fill">채우기</string>
     <string name="video_scale_mode_stretch">늘이기</string>
+    <string name="title_display_cutout">카메라 컷아웃</string>
+    <string name="summary_display_cutout">화면 전체에 표시하거나 카메라 컷아웃 옆에 표시해요</string>
+    <string name="display_cutout_whole">화면 전체</string>
+    <string name="display_cutout_beside">컷아웃 옆</string>
     <string name="title_vrr">가변 주사율</string>
     <string name="summary_vrr">적응형 디스플레이가 스트림 FPS를 따릅니다</string>
     <string name="vrr_auto">자동</string>

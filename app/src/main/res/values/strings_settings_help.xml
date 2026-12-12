@@ -30,6 +30,7 @@
     <string name="help_checkbox_enable_view_top_center">Places the video at the top center when it does not fill the screen. Turn it off to center the picture vertically instead. This changes placement, not the stream resolution.</string>
     <string name="help_seekbar_resolution_scale_factor">Makes the PC virtual display render more pixels before the picture is reduced to the stream size. At 150%%, a 1920 × 1080 stream uses a 2880 × 1620 display. This can improve fine detail but increases PC GPU work.</string>
     <string name="help_list_video_scale_mode">Bars, crop or stretch when the stream\'s shape differs from the screen.</string>
+    <string name="help_list_display_cutout">What the stream does with this screen\'s camera hole or notch. Only shown on a screen that has one.</string>
     <string name="help_list_vrr">Lets a compatible adaptive-refresh display follow the stream frame rate rather than stay at one refresh rate. Requires Android 16 and display support; the setting cannot add support to an ordinary screen.</string>
     <string name="help_edit_diy_w_h">Adds a custom size to Video resolution. Enter width x height, such as 1920x1080, then choose that size in the resolution list. The host and this device must support it.</string>
     <string name="help_edit_diy_bitrate">Enters the video bitrate directly in Mbps, including decimals or values beyond the slider range. It updates Video bitrate too. A larger number helps only if the network can sustain that data rate.</string>
@@ -152,6 +153,8 @@
     <string name="help_list_video_scale_mode_fit">Fits the whole stream on this screen without distortion. Choose it to keep every edge; differing aspect ratios leave black bars.</string>
     <string name="help_list_video_scale_mode_fill">Fills this screen without distorting the stream. Choose it to avoid black bars; differing aspect ratios crop the picture.</string>
     <string name="help_list_video_scale_mode_stretch">Stretches the whole stream to fill this screen without cropping. Choose it only if you accept distortion when aspect ratios differ.</string>
+    <string name="help_list_display_cutout_whole">The picture uses the whole screen and the camera cutout hides a small part of it. Native resolution is the whole screen.</string>
+    <string name="help_list_display_cutout_beside">The picture keeps beside the camera cutout; the strip along it stays black. Native resolution leaves that strip out, so the host renders only what you see.</string>
     <string name="help_list_vrr_auto">Uses adaptive refresh only when the screen reports support, following the stream FPS. Requires Android 16 and a compatible display, uncommon on handhelds. Leave this selected for automatic detection.</string>
     <string name="help_list_vrr_on">Always asks the display to follow the stream FPS. Requires Android 16 and an adaptive display; this cannot add hardware support. Try it if automatic detection misses a compatible screen.</string>
     <string name="help_list_vrr_off">Keeps a fixed display refresh instead of asking it to follow stream FPS. Choose it for unsupported screens or if adaptive refresh is unstable.</string>

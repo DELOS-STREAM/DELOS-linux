@@ -158,6 +158,7 @@ object Symbols {
     const val CUSTOM_REFRESH = "\uEA9A"
     const val DISPLAY_TOP = "\uE512"
     const val SCALE = "\uE0A2"
+    const val DISPLAY_CUTOUT = "\uE1E2"
     const val SCALE_MODE = "\uED6E"
     const val DISPLAY_MODE = "\uEBB6"
     const val EXTERNAL_DISPLAY = "\uE58A"

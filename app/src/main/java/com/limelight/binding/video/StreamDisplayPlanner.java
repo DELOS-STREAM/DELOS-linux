@@ -439,27 +439,6 @@ public final class StreamDisplayPlanner {
     }
 
     /**
-     * True when the window may lay out under display cutouts: a native-resolution stream whose size (either
-     * orientation) is exactly one of the display's modes.
-     */
-    public static boolean shouldIgnoreInsets(int width, int height, List<Mode> displayModes) {
-        // Never ignore insets for non-native resolutions
-        if (!PreferenceConfiguration.isNativeResolution(width, height)) {
-            return false;
-        }
-
-        for (Mode candidate : displayModes) {
-            // Ignore insets if this is an exact match for the display resolution
-            if ((width == candidate.width && height == candidate.height) ||
-                    (height == candidate.width && width == candidate.height)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * The highest refresh rate the system is expected to grant an app's request for, from what an app can see
      * of the limits Android puts above app requests. Battery saver and thermal throttling hold the display at its
      * low rate, so no rise above the current rate is expected; the user's peak refresh rate setting caps it at

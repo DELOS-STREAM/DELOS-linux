@@ -22,6 +22,7 @@
     <string name="help_checkbox_enable_view_top_center">映像が画面いっぱいに表示されないとき、上部中央に配置します。オフにすると映像を上下中央に配置します。変わるのは配置で、ストリームの解像度は変わりません。</string>
     <string name="help_seekbar_resolution_scale_factor">映像をストリームのサイズに縮小する前に、PCの仮想ディスプレイでより多くのピクセルを描画します。150%%では、1920 × 1080のストリームに2880 × 1620のディスプレイを使います。細部が向上することがありますが、PCのGPU負荷が増えます。</string>
     <string name="help_list_video_scale_mode">画面と形が違うときに帯、切り取り、引き伸ばしを選びます。</string>
+    <string name="help_list_display_cutout">この画面のカメラ穴やノッチをストリームでどう扱うかです。切り欠きのある画面でのみ表示されます。</string>
     <string name="help_list_vrr">対応する可変リフレッシュレートのディスプレイで、一定のリフレッシュレートではなくストリームのフレームレートに追従させます。Android 16とディスプレイの対応が必要です。この設定で通常の画面を対応させることはできません。</string>
     <string name="help_edit_diy_w_h">映像の解像度にカスタムサイズを追加します。1920x1080のように幅x高さを入力し、解像度リストでそのサイズを選んでください。ホストとこのデバイスが対応している必要があります。</string>
     <string name="help_edit_diy_bitrate">映像ビットレートをMbps単位で直接入力します。小数やスライダーの範囲を超える値も入力できます。映像ビットレートも更新されます。値を大きくしても、ネットワークがそのデータレートを維持できなければ効果はありません。</string>
@@ -144,6 +145,8 @@
     <string name="help_list_video_scale_mode_fit">ストリーム全体を歪ませずにこの画面に収めます。端まですべて表示したいときに選んでください。アスペクト比が異なると黒帯が出ます。</string>
     <string name="help_list_video_scale_mode_fill">ストリームを歪ませずにこの画面を埋めます。黒帯を避けたいときに選んでください。アスペクト比が異なると映像が切り取られます。</string>
     <string name="help_list_video_scale_mode_stretch">ストリーム全体を切り取らずに引き伸ばしてこの画面を埋めます。アスペクト比が異なる場合の歪みを許容できるときにのみ選んでください。</string>
+    <string name="help_list_display_cutout_whole">映像は画面全体を使い、カメラの切り欠きが一部を隠します。ネイティブ解像度は画面全体です。</string>
+    <string name="help_list_display_cutout_beside">映像はカメラの切り欠きを避けて表示され、その横の帯は黒のままです。ネイティブ解像度はその帯を除くので、ホストは見える部分だけを描画します。</string>
     <string name="help_list_vrr_auto">画面が対応を報告した場合にのみ可変リフレッシュを使い、ストリームのFPSに追従します。Android 16と対応ディスプレイが必要で、携帯機ではあまり一般的ではありません。自動検出にするにはこれを選択したままにしてください。</string>
     <string name="help_list_vrr_on">常にディスプレイにストリームのFPSへの追従を求めます。Android 16と可変リフレッシュ対応ディスプレイが必要で、ハードウェアの対応を追加するものではありません。自動検出で対応画面が認識されない場合にお試しください。</string>
     <string name="help_list_vrr_off">ストリームのFPSへの追従を求めず、ディスプレイのリフレッシュレートを固定します。非対応の画面や、可変リフレッシュが不安定な場合に選んでください。</string>

@@ -19,6 +19,7 @@ com/limelight/shell/data/AnimatedWebpTest.kt
 com/limelight/shell/link/WireBudgetTest.kt
 com/limelight/shell/screens/OverviewViewerDecisionsTest.kt
 com/limelight/shell/screens/TrailerQualityTest.kt
+com/limelight/shell/settings/CameraCutoutTest.kt
 com/limelight/shell/settings/AspectRatiosTest.kt
 com/limelight/shell/ui/FocusedListPolicyTest.kt
 com/limelight/shell/ui/HyperspaceConfigTest.kt

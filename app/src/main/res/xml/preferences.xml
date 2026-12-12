@@ -117,6 +117,14 @@
             android:summary="@string/summary_video_scale_mode"
             android:title="@string/title_video_scale_mode"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="whole"
+            android:entries="@array/display_cutout_names"
+            android:entryValues="@array/display_cutout_values"
+            android:key="list_display_cutout"
+            android:summary="@string/summary_display_cutout"
+            android:title="@string/title_display_cutout"
+            app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="100"
             android:dialogMessage=""

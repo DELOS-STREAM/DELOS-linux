@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">Не вдалося запустити %1$s (помилка %2$d)</string>
     <string name="stream_result_denied">ПК не дозволив Delos запустити застосунок.</string>
     <string name="stream_result_denied_details">Доступ заборонено (запуск застосунків)</string>
+    <string name="stream_result_unauthorized">ПК більше не приймає цей пристрій.</string>
+    <string name="stream_result_unauthorized_details">ПК відхилив спарювання цього пристрою (Unauthorized). Перевір у вебінтерфейсі хоста, що цей пристрій досі є серед спарених клієнтів і ввімкнений, або спаруй цей пристрій із ПК знову.</string>
     <string name="stream_result_timeout">ПК не відповів вчасно.</string>
     <string name="stream_result_timeout_details">Час очікування з’єднання вичерпано</string>
     <string name="stream_result_blocked">Схоже, ця мережа блокує Delos.</string>

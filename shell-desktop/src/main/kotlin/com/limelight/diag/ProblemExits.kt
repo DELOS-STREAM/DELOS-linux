@@ -9,7 +9,8 @@ import com.limelight.shell.platform.Context
 internal fun systemSdk(): Int = 0
 
 /** Linux keeps no history of how the app's earlier processes ended: the crash file and the session marker are the signals. */
-internal fun exitRecords(@Suppress("UNUSED_PARAMETER") context: Context): List<ExitRecord> = emptyList()
+@Suppress("UNUSED_PARAMETER")
+internal fun exitRecords(context: Context, newerThanMs: Long): List<ExitRecord> = emptyList()
 
 /**
  * DELOS for Linux has one window for the whole run: the app is in front from [CrashReporter.install] until the process ends

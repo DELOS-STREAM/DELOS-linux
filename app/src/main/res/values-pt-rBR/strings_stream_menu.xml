@@ -147,6 +147,8 @@
     <string name="stream_result_failed_stage">Falha ao iniciar %1$s (erro %2$d)</string>
     <string name="stream_result_denied">O PC não permitiu que o app Delos iniciasse o aplicativo.</string>
     <string name="stream_result_denied_details">Permissão negada (Launch Apps)</string>
+    <string name="stream_result_unauthorized">O PC não aceita mais este dispositivo.</string>
+    <string name="stream_result_unauthorized_details">O PC recusou o pareamento deste dispositivo (Unauthorized). Verifique na interface web do host se este dispositivo ainda está entre os clientes pareados e ativado, ou pareie este dispositivo com o PC novamente.</string>
     <string name="stream_result_timeout">O PC não respondeu a tempo.</string>
     <string name="stream_result_timeout_details">Tempo de conexão esgotado</string>
     <string name="stream_result_blocked">Esta rede parece bloquear o app Delos.</string>

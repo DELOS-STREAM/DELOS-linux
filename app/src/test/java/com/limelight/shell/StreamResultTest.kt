@@ -45,6 +45,15 @@ class StreamFailureTextTest {
     }
 
     @Test
+    fun aLaunchTheHostRefusesForThePairingSaysToCheckThePairing() {
+        // Vibepollo/Apollo/Sunshine answer 401 when the device's certificate matches no enabled pairing (#184)
+        val text = start(401, stage = "Desktop")
+        assertEquals("The PC no longer accepts this device.", text.sentence)
+        assertTrue(text.details, text.details.startsWith("Failed to start Desktop (error 401)\n\nThe PC refused this device's pairing"))
+        assertTrue(text.details, "paired clients" in text.details && "pair this device with the PC again" in text.details)
+    }
+
+    @Test
     fun aVideoStageThatCannotStartBlamesTheDecoder() {
         val text = start(-1, stage = "video stream", decoder = true)
         assertEquals("This device couldn't start the video decoder.", text.sentence)

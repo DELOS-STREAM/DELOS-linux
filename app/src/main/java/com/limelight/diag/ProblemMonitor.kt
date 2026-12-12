@@ -17,11 +17,12 @@ object ProblemMonitor {
         if (checked) return null
         checked = true
         val app = context.applicationContext
+        val ledger = readLedger(app)
         val signals = StartSignals(
             nowMs = System.currentTimeMillis(), sdk = systemSdk(), currentPid = Process.myPid(),
-            crash = CrashReporter.readCrash(), exits = exitRecords(app), previousSession = CrashReporter.previousSession,
+            crash = CrashReporter.readCrash(), exits = exitRecords(app, ledger.exitMs), previousSession = CrashReporter.previousSession,
         )
-        val detection = ProblemDetector.atStart(signals, readLedger(app))
+        val detection = ProblemDetector.atStart(signals, ledger)
         writeLedger(app, detection.ledger)
         detection.problem?.let { DiagLog.i("Problem", "Offering a report: ${it.kind} ${it.summary}") }
         return detection.problem

@@ -29,6 +29,7 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
     PICTURE(R.string.ps_settings_tab_picture, Symbols.MONITOR, listOf(
         PsSettingsSection(R.string.settings_section_picture, listOf(
             "list_video_scale_mode",
+            com.limelight.shell.settings.CameraCutout.KEY,
         )),
         PsSettingsSection(R.string.settings_section_enhancement, listOf(
             "checkbox_sgsr",

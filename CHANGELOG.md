@@ -58,6 +58,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **DELOS for Linux on the Steam Deck:** After an update over an older version, streams start and the Deck's controls work again. When a library DELOS needs is missing, DELOS says so instead of freezing.
 - **Linux streaming settings:** Full colour range and the PC resolution scale now reach the PC, View at top center places the picture, and turning off controller battery reports stops them.
 - **Settings on Linux:** Switches that only work on Android phones and tablets, such as screen orientation and the Joy-Con fix, no longer show.
+- **PC that no longer accepts this device:** When the PC refuses to start a game because it no longer knows this device's pairing, DELOS now says so and tells you to check the device in the host's web UI or pair again. ([#184](https://github.com/DELOS-STREAM/DELOS-android/issues/184))
 - **Game info only opens on purpose:** Scrolling with a trackpad or mouse wheel over a game's cover no longer opens its game info; click the Game info label instead.
 - **Full-screen viewer with a trackpad or mouse:** A trackpad swipe or a tilt of the mouse wheel now moves exactly one screenshot or video and stops at the first and last.
 - **PlayStation sign-in:** Sony's sign-in page now fades in and out like the rest of DELOS instead of sliding in from the side.

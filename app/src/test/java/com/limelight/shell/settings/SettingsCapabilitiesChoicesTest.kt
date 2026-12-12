@@ -26,7 +26,7 @@ class SettingsCapabilitiesChoicesTest {
     private fun spec(key: String) = catalog.all.first { it.key == key }
 
     private fun caps(maxResolution: Int = 1920, maxFps: Float = 60f, hevc: Boolean = true, av1: Boolean = false, pyro: Boolean = false) =
-        SettingsCapabilities(listOf(NativeResolution(1920, 1080, fullscreen = true), NativeResolution(1080, 1080, portrait = true)),
+        SettingsCapabilities(listOf(NativeResolution(1920, 1080), NativeResolution(1080, 1080, portrait = true)),
             maxResolution, maxFps, hdr = false, brokenHdr = false, hevc = hevc, av1 = av1, hidden = emptySet(), pyroWave = pyro)
 
     private fun values(caps: SettingsCapabilities, key: String, vararg v: Pair<String, Any?>) = caps.choices(res, spec(key), mapOf(*v)).map { it.value }
@@ -173,6 +173,34 @@ class SettingsCapabilitiesChoicesTest {
         assertEquals(setOf("checkbox_force_device_motion", "checkbox_gamepad_motion_fallback"), SettingsCapabilities.motionHiddenKeys(33, false))
     }
 
+    /** A 2340 x 1080 phone whose punch hole takes 96 px off a short edge in landscape (Camera cutout, #166). */
+    private val punchHole = CameraCutout.freeSize(2340, 1080, 96, 0, 0, 0)!!.let { (w, h) ->
+        SettingsCapabilities(listOf(NativeResolution(2340, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2340, nativeHeight = 1080, cutoutWidth = w, cutoutHeight = h)
+    }
+
+    @Test fun besideTheCutoutTheNativeResolutionIsThePanelWithoutItsBand() {
+        val whole = punchHole.choices(res, spec("list_resolution"), emptyMap<String, Any>())
+        assertEquals("Native (2340 × 1080)", whole.first { it.value == "2340x1080" }.label)
+        assertFalse(whole.any { it.value == "2240x1080" })
+        val besideValues = mapOf(CameraCutout.KEY to CameraCutout.BESIDE)
+        val beside = punchHole.choices(res, spec("list_resolution"), besideValues)
+        assertEquals("Native (2240 × 1080)", beside.first { it.value == "2240x1080" }.label)
+        assertFalse(beside.any { it.value == "2340x1080" })
+        // The native shape's steps follow it: HD of the cutout-free shape
+        assertTrue("1494x720" in beside.map { it.value } && "1560x720" in whole.map { it.value })
+        // Device native names the shape the picture keeps
+        assertEquals(res.getString(com.limelight.R.string.settings_aspect_native, AspectRatios.label(2240, 1080)),
+            punchHole.choices(res, spec(AspectRatios.KEY), besideValues).first().label)
+        // A preset ratio offers the same sizes either way
+        assertEquals(values(punchHole, "list_resolution", AspectRatios.KEY to "16:9"),
+            values(punchHole, "list_resolution", AspectRatios.KEY to "16:9", CameraCutout.KEY to CameraCutout.BESIDE))
+    }
+
+    @Test fun besideTheCutoutChangesNothingOnAScreenWithoutOne() {
+        assertEquals(values(caps(), "list_resolution"), values(caps(), "list_resolution", CameraCutout.KEY to CameraCutout.BESIDE))
+    }
+
     @Test fun openInFullScreenShowsOnlyWithAWindowToLeave() {
         // Android (no window) and Steam's forced full screen hide it; a desktop window shows it
         assertEquals(setOf("checkbox_window_fullscreen"), SettingsCapabilities.windowHiddenKeys(windowFullscreen = false))
@@ -180,9 +208,8 @@ class SettingsCapabilitiesChoicesTest {
     }
 
     @Test fun nativeResolutionLabelsNameTheirKind() {
-        val labels = listOf(NativeResolution(1, 1), NativeResolution(1, 1, fullscreen = true), NativeResolution(1, 1, portrait = true),
-            NativeResolution(1, 1, fullscreen = true, portrait = true)).map { it.label(res) }
-        assertEquals(4, labels.distinct().size)
+        val labels = listOf(NativeResolution(1, 1), NativeResolution(1, 1, portrait = true)).map { it.label(res) }
+        assertEquals(2, labels.distinct().size)
     }
 
     @Test fun typedValuesShowTheirUnits() {

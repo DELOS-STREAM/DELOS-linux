@@ -452,18 +452,6 @@ public class StreamDisplayPlannerTest {
         assertTrue(plan(input(HZ60, 60).externalDisplay(true)).applyAspectRatio);
     }
 
-    // --- Insets
-
-    @Test
-    public void insetsAreIgnoredOnlyForNativeStreamsMatchingADisplayMode() {
-        List<Mode> phone = Arrays.asList(new Mode(1, 1080, 2400, 60f), new Mode(2, 1080, 2400, 120f));
-        assertTrue(StreamDisplayPlanner.shouldIgnoreInsets(2400, 1080, phone));
-        assertTrue(StreamDisplayPlanner.shouldIgnoreInsets(1080, 2400, phone));
-        assertFalse(StreamDisplayPlanner.shouldIgnoreInsets(2340, 1080, phone));
-        // A preset is never treated as native, even when it is the panel's size
-        assertFalse(StreamDisplayPlanner.shouldIgnoreInsets(1920, 1080, PANEL));
-    }
-
     // --- Surface frame rate
 
     @Test

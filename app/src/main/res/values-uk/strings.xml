@@ -73,6 +73,10 @@
     <string name="video_scale_mode_fit">Вписати</string>
     <string name="video_scale_mode_fill">Заповнити</string>
     <string name="video_scale_mode_stretch">Розтягнути</string>
+    <string name="title_display_cutout">Виріз камери</string>
+    <string name="summary_display_cutout">Картинка на весь екран або поруч із вирізом камери</string>
+    <string name="display_cutout_whole">Весь екран</string>
+    <string name="display_cutout_beside">Поруч із вирізом</string>
     <string name="title_vrr">Змінна частота оновлення</string>
     <string name="summary_vrr">Адаптивний дисплей стежить за FPS стріму</string>
     <string name="vrr_auto">Авто</string>

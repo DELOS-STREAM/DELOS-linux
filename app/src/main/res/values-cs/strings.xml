@@ -82,6 +82,10 @@
     <string name="video_scale_mode_fit">Přizpůsobit</string>
     <string name="video_scale_mode_fill">Vyplnit</string>
     <string name="video_scale_mode_stretch">Roztáhnout</string>
+    <string name="title_display_cutout">Výřez kamery</string>
+    <string name="summary_display_cutout">Obraz přes celou obrazovku, nebo vedle výřezu kamery</string>
+    <string name="display_cutout_whole">Celá obrazovka</string>
+    <string name="display_cutout_beside">Vedle výřezu</string>
     <string name="title_vrr">Proměnná obnovovací frekvence</string>
     <string name="summary_vrr">Adaptivní displej sleduje FPS streamu</string>
     <string name="vrr_auto">Auto</string>

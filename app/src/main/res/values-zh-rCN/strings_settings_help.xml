@@ -24,6 +24,7 @@
     <string name="help_checkbox_enable_view_top_center">视频未铺满屏幕时，将其放在顶部居中。关闭后画面改为垂直居中。此项只改变位置，不改变串流分辨率。</string>
     <string name="help_seekbar_resolution_scale_factor">让电脑虚拟显示器先渲染更多像素，再将画面缩小到串流尺寸。设为150%%时，1920 × 1080的串流会使用2880 × 1620的显示器。这可提升细节，但会增加电脑GPU负担。</string>
     <string name="help_list_video_scale_mode">画面形状与屏幕不同时：黑边、裁切或拉伸。</string>
+    <string name="help_list_display_cutout">串流如何处理此屏幕的摄像头开孔或刘海。仅在有挖孔的屏幕上显示。</string>
     <string name="help_list_vrr">让兼容的自适应刷新率显示屏跟随串流帧率，而不是固定在一个刷新率。需要Android 16和显示屏支持；此设置无法让普通屏幕获得支持。</string>
     <string name="help_edit_diy_w_h">为视频分辨率添加自定义尺寸。输入“宽x高”，例如1920x1080，然后在分辨率列表中选择该尺寸。电脑和本设备都必须支持。</string>
     <string name="help_edit_diy_bitrate">直接以Mbps输入视频码率，可包含小数或超出滑块范围的数值。视频码率也会同步更新。只有网络能维持该数据速率时，更大的数值才有帮助。</string>
@@ -145,6 +146,8 @@
     <string name="help_list_video_scale_mode_fit">将整个串流画面完整显示在屏幕上且不变形。选择它可保留所有边缘；宽高比不同时会出现黑边。</string>
     <string name="help_list_video_scale_mode_fill">填满屏幕且不使串流画面变形。选择它可避免黑边；宽高比不同时画面会被裁切。</string>
     <string name="help_list_video_scale_mode_stretch">拉伸整个串流画面以填满屏幕，不裁切。仅在能接受宽高比不同时的变形时选择。</string>
+    <string name="help_list_display_cutout_whole">画面使用整个屏幕，摄像头挖孔会遮住一小部分。原生分辨率为整个屏幕。</string>
+    <string name="help_list_display_cutout_beside">画面避开摄像头挖孔显示，旁边的条带保持黑色。原生分辨率不含该条带，因此主机只渲染你看到的部分。</string>
     <string name="help_list_vrr_auto">仅在屏幕报告支持时使用自适应刷新，跟随串流帧率。需要 Android 16 和兼容的显示屏，掌机上较少见。保持此选项以自动检测。</string>
     <string name="help_list_vrr_on">始终要求屏幕跟随串流帧率。需要 Android 16 和支持自适应刷新的显示屏；无法凭空增加硬件支持。若自动检测未识别出兼容的屏幕，可以试试。</string>
     <string name="help_list_vrr_off">保持固定的屏幕刷新率，不要求其跟随串流帧率。适用于不支持的屏幕，或自适应刷新不稳定时。</string>
