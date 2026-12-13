@@ -79,7 +79,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
             DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
             if (inGamescope) {
-                if (shell.streams.active?.hdrStreamWindow == null) EventQueue.invokeLater { window.toFront(); window.requestFocus() }
+                // Sony's sign-in window (LinuxPsSignIn) has the focus while it shows: taking it back made the two windows hand it
+                // to each other every few milliseconds (DELOS-linux#37)
+                if (shell.streams.active?.hdrStreamWindow == null && !LinuxPsSignIn.showing) {
+                    EventQueue.invokeLater { if (!LinuxPsSignIn.showing) { window.toFront(); window.requestFocus() } }
+                }
                 return
             }
             shell.streams.active?.handleFocusChange(false)
@@ -149,6 +153,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 window.addWindowListener(windowOpened)
                 shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
                 watchWindow()
+                // The sign-in window's touches are taken as touches too (onTouch hands them to its page)
+                LinuxPsSignIn.touchWindow = { xid -> touches?.signInWindow = xid }
             }
         }
         if (inGamescope) {
@@ -165,6 +171,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // SDL is shut down on the pad thread (finally in pollPads) before the process exits: a pad thread still inside SDL
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
+        if (touches != null) LinuxPsSignIn.touchWindow = null
         touches?.close()
         gamescopeFocus?.close()
         shadowQueue?.remove()
@@ -290,6 +297,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * to X's pointer emulation.
      */
     private fun onTouch(touch: XTouch) {
+        // Sony's sign-in window (LinuxPsSignIn) has the fingers while it shows; the shell behind it gets none
+        if (LinuxPsSignIn.touch(touch)) return
         val compose = composeTouch ?: return
         val position = compose.position(touch.rootX, touch.rootY) ?: return
         val id = TOUCH_POINTER_BASE + (touch.id.toLong() and 0xFFFF_FFFFL)

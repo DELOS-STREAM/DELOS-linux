@@ -60,10 +60,11 @@ private const val RIPPLE_GAP = .35f
  * instead, or it is only dimmed where that is not available: [dim]), rings ripple out from an orb with the PC's icon, its name and state below. When [burst]
  * it flashes open and the orb flies at the viewer. It holds the focus and takes every touch while shown, so nothing underneath
  * reacts; only B (cancel) passes through. A [Portal.cancellable] portal shows a Cancel pill that runs [onCancel], the same as B, while a
- * finger, a mouse or a keyboard is the input ([InputKindVisibility]; a controller has B).
+ * finger, a mouse or a keyboard is the input ([InputKindVisibility]; a controller has B). [veil] false leaves out the radial darkening
+ * over what is behind (DELOS for Linux's PSN sign-in loader stands on the PlayStation background itself, sharp, owner 2026-12-13).
  */
 @Composable
-fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMotion: Boolean, dim: Boolean = false, onCancel: (() -> Unit)? = null) {
+fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMotion: Boolean, dim: Boolean = false, veil: Boolean = true, onCancel: (() -> Unit)? = null) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val last = remember { arrayOfNulls<Portal>(1) }
@@ -101,7 +102,7 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                 .then(if (dim) Modifier.background(colors.bg.copy(alpha = .45f)) else Modifier)
                 .drawBehind {
                     // radial-gradient(bg 25 % at the center → bg 70 % at 75 %)
-                    drawRect(
+                    if (veil) drawRect(
                         Brush.radialGradient(
                             0f to colors.bg.copy(alpha = .25f), .75f to colors.bg.copy(alpha = .7f),
                             center = center, radius = size.maxDimension / 2f,
