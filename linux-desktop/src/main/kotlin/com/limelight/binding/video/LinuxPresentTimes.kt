@@ -5,7 +5,7 @@ import java.util.function.LongUnaryOperator
 
 /**
  * The DELOS window's present times for the statistics overlay (#162): Android's real present times where the device reports them
- * (DisplayTimestampTracker on the SGSR output's EGL timestamps), otherwise the compositor's estimate (AbFrames with PresentTimeline).
+ * (DisplayTimestampTracker on the DelosOutput EGL timestamps), otherwise the compositor's estimate (AbFrames with PresentTimeline).
  * A Linux window gets no present feedback per frame, so the present of each drawn video frame is the compositor's estimate: the first
  * display refresh after the window's swap returned ([estimate], which the window's pacer gives from the kernel's DRM vblanks or its
  * refresh timer, WindowFramePacer). The estimates go through Android's DisplayTimestampTracker, so the trace, the 1% low and

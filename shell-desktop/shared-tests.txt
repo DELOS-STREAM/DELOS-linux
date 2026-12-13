@@ -65,3 +65,4 @@ com/limelight/ps/PsSenkushaTest.kt
 com/limelight/ps/PsStreamPartsTest.kt
 com/limelight/ps/remote/PsInternetRegistrationTest.kt
 com/limelight/shell/ui/WheelPagingTest.kt
+com/limelight/shell/ui/RoundGlowTest.kt

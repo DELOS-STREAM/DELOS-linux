@@ -696,7 +696,17 @@ Returnal, 1080p at 10 Mbps → 2880×1620:
 | C2 | 38.15 | 0.1500 | 0.96 | 1.29 | 4.51 | −0.058 | 3.90 |
 | C5 | 38.02 | 0.1430 | 1.12 | 1.35 | 6.58 | −0.011 | 5.28 |
 
-## Device checks (debug build, headless)
+## History: the FSRCNNX Pearl (2026-12-06 to 2026-12-11)
+
+Pearl first ran igv's pretrained FSRCNNX_x2_8-0-4-1 network on the luma. Offline on 30 held-out game screenshots
+(stream-degraded with libx265 CRF 23) it had the best luma PSNR of the candidates then (720p → 1080p: FSRCNNX 35.80 dB,
+XLSR 35.42, Lanczos 3 35.22, SGSR 2 34.84, SGSR 1 34.63, bilinear 34.22), at 4.3–11.9 ms per frame on the Odin. The
+MetalFX study then showed it passing on compression artefacts that the deblocking and the noise gate remove, at a
+fraction of the cost.
+
+## Verification
+
+### Device checks (debug build, headless)
 
 - GPU time: `adb shell am instrument -w io.github.meitoncz.delos.debug/com.limelight.binding.video.PearlGpuInstrumentation`
   reports median and p95 wall time per frame (`glFinish` after each) for 540p → 1080p, 720p → 1080p, 720p → 1440p and
@@ -714,17 +724,9 @@ Returnal, 1080p at 10 Mbps → 2880×1620:
   (its `q8` steps are the RGBA8 intermediates and output). The pictures are uploaded top row first, so the grid starts
   at the texture's first row there. The dump runs without the steps (no stream quantiser).
 
-## History: the FSRCNNX Pearl (2026-12-06 to 2026-12-11)
+### Not verified
 
-Pearl first ran igv's pretrained FSRCNNX_x2_8-0-4-1 network on the luma. Offline on 30 held-out game screenshots
-(stream-degraded with libx265 CRF 23) it had the best luma PSNR of the candidates then (720p → 1080p: FSRCNNX 35.80 dB,
-XLSR 35.42, Lanczos 3 35.22, SGSR 2 34.84, SGSR 1 34.63, bilinear 34.22), at 4.3–11.9 ms per frame on the Odin. The
-MetalFX study then showed it passing on compression artefacts that the deblocking and the noise gate remove, at a
-fraction of the cost.
-
-## Not verified
-
-- The steps around the net (2026-12-12) on a device: their GPU time (Adreno estimate in the evidence below), the
+- The steps around the net (2026-12-12) on a device: their GPU time (Adreno estimate in the evidence above), the
   look of the carry in long pans and fast turns, the still blend on slow gradients, the reuse on a real host's
   repeated frames (the drawn picture's record is found by its render timestamp: the diagnostic line's "drawn" counts
   show how often), and HDR (the thresholds are code values, measured on SDR and tone-mapped clips only). The carry's

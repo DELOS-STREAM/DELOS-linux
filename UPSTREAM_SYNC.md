@@ -1,5 +1,13 @@
 # Android upstream synchronization
 
+## 2026-12-13 — merge of Android main be1885137 (tablet library layout, pill glow)
+
+Merged Android `main` through `be1885137`: the tablet library layout (`58915ad9f`, `2787b63f0`, `6a9bc3ad2`; Android #96/#98),
+the focused-pill glow fix (`1c907b45b`), the Send keys HDR label (`be1885137`), OpenSSL without SVE code (`ce7965338`) and
+Ambient mode's Remove letterboxing (`3e10ddd88`). The letterbox trim itself is not drawn on Linux yet: the shared row shows,
+the Linux AmbientPass/HDR window port is DELOS-linux#36. The only conflict was CHANGELOG.md (the Linux lines kept, the
+tablet layout line added; Android-only lines left out). `app/` and `shell-desktop/` equal Android `main`.
+
 ## 2026-12-13 — merge of Android main 57dbd8a7c (Sensa HD haptics on the Kishi XL)
 
 Merged Android `main` through `57dbd8a7c`: Sensa HD haptics on a Kishi V3 Pro XL (`94eba03f7`, shared SensaAnalyser and

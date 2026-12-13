@@ -11,11 +11,11 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
-- **Remove letterboxing:** With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture, such as in film-style cutscenes, and fill that space with the ambient background instead. Not in HDR streams yet.
-- **Kishi V3 Pro XL feels DualSense haptics on Linux:** On the Razer Kishi V3 Pro XL, a PS5 game's DualSense haptics now play as detailed vibration in both grips, with a deep rumble underneath, instead of plain rumble. Games on a PC through Vibepollo that use DualSense haptics play the same way. The Rumble feel choice is hidden for PlayStation streams while the XL is plugged in, because it does not apply.
-- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux:** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
-- **Interface haptics on Linux:** With a controller that can vibrate connected, moving through the menus, selecting and errors give it a short tap, as on Android. A wired Razer Kishi V3 Pro / Pro XL taps too. Turn it off with Haptics in the side menu or Settings → Controls; the switch shows only while such a controller is connected.
-- **DualSense haptics on Linux:** A DualSense plugged in by cable plays a PC game's haptic effects on its own haptic motors when the PC sends them (Vibepollo), and the Haptic rumble feel turns ordinary rumble into haptic vibration, as on Android.
+- **Remove letterboxing:** With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture, such as in film-style cutscenes, and fill that space with the ambient background instead. Not in HDR streams yet (not verified on Linux hardware yet).
+- **Kishi V3 Pro XL feels DualSense haptics on Linux (not verified on Linux hardware yet):** On the Razer Kishi V3 Pro XL, a PS5 game's DualSense haptics now play as detailed vibration in both grips, with a deep rumble underneath, instead of plain rumble. Games on a PC through Vibepollo that use DualSense haptics play the same way. The Rumble feel choice is hidden for PlayStation streams while the XL is plugged in, because it does not apply.
+- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux (not verified on Linux hardware yet):** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
+- **Interface haptics on Linux (not verified on Linux hardware yet):** With a controller that can vibrate connected, moving through the menus, selecting and errors give it a short tap, as on Android. A wired Razer Kishi V3 Pro / Pro XL taps too. Turn it off with Haptics in the side menu or Settings → Controls; the switch shows only while such a controller is connected.
+- **DualSense haptics on Linux (not verified on Linux hardware yet):** A DualSense plugged in by cable plays a PC game's haptic effects on its own haptic motors when the PC sends them (Vibepollo), and the Haptic rumble feel turns ordinary rumble into haptic vibration, as on Android.
 - **DELOS installer for Linux:** Download one file and double-click it: it offers the package that fits your system, installs it and can add DELOS to Steam with its artwork for Game Mode. Run it again to update or remove DELOS.
 - **One Linux package for SteamOS and most systems:** The standard package brings its own video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **DELOS Pearl and DELOS Tide on Linux:** The upscaler, Sharpen only and frame generation now work in Linux streams too, in SDR and HDR, from Settings or the stream menu.
@@ -41,10 +41,11 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Changed
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly and precisely, a firm press clicks as in Steam, and the left trackpad scrolls like a touch screen. In Game Mode the trackpads also work in DELOS itself.
+- **Tablet library layout:** On taller screens such as 4:3 tablets, the row of games now stays at the bottom of the screen and the game background grows to fill more of it, like on DELOS for Apple. ([#96](https://github.com/DELOS-STREAM/DELOS-android/issues/96), [#98](https://github.com/DELOS-STREAM/DELOS-android/issues/98))
 - **Sharper default resolution on big screens:** Until you pick a resolution, tablets, TVs and computer monitors now stream at 1080p in their own shape. Phones and handhelds keep a lighter 720p size.
 - **DELOS Pearl cleans compression ringing and flicker better:** Pearl now calms the ringing next to edges, keeps still parts of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame shows the last picture again instead of being worked on twice.
 - **Pearl's cleaner picture on Linux:** Linux streams get the same calmer edges, steadier still parts and kept detail with DELOS Tide, in SDR and HDR.
-- **DELOS Pearl's new network, Nacre:** Pearl is now guided by Nacre, a new version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
+- **DELOS Pearl's new network, Nacre 2:** Pearl is now guided by Nacre 2, the second version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
 - **Nacre on Linux:** DELOS Pearl on Linux is guided by Nacre 2 too, in SDR and HDR streams.
 - **Even DELOS Tide frames on a slowing graphics chip:** When your device slows its graphics chip down during play, DELOS Tide shows its frames a moment later but evenly, instead of stuttering.
 - **Lighter statistics:** The moving row of the Compact statistics now moves an even 30 times a second and rests in between instead of waking at every screen refresh, so watching the statistics takes less from your device while you play.
@@ -67,6 +68,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing:** Phase lock is no longer offered for PlayStation streams, because a console cannot support it; if you had it chosen, the stream uses Lowest latency.
 
 ### Fixed
+- **HDR shortcut named right:** The stream menu's Send keys list now shows the HDR toggle as Win + Alt + B (HDR), which is what it sends, instead of ALT + B. ([#188](https://github.com/DELOS-STREAM/DELOS-android/issues/188))
+- **Glow of focused buttons:** A focused pill-shaped button, such as Create profile or a dialog's buttons, now glows along its whole shape instead of showing a round blob in its middle.
 - **Show hidden apps only where it helps:** The side menu no longer offers Show hidden apps on the start screen, where no games are shown. It appears once a PC's games are open and one of them is hidden.
 - **Pressing a focused row:** The highlight around a focused settings row or list item now squeezes together with the row when you press it, instead of staying behind.
 - **Tutorial on tall phones:** The "How do you play?" cards no longer cover Select and Skip the tutorial on phones with a long, narrow screen. The cards shrink a little when space is short, and the page keeps a clear gap above the buttons on every screen.
