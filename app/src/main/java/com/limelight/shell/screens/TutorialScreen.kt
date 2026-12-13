@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -54,10 +55,13 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.limelight.R
@@ -384,6 +388,10 @@ private fun TapToContinue(onNext: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().focusRequester(focus).focusable().pointerInput(Unit) { detectTapGestures { onNext() } }) { content() }
 }
 
+/**
+ * "How do you play?": the kicker, heading and note over the two choice cards. On a compact stage the cards stack; otherwise the
+ * block is centred in the content area and fits it by [TutorialInputFit] (the cards and their icons scale, text and gaps stay).
+ */
 @Composable
 private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
     val stage = LocalStage.current
@@ -394,23 +402,69 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
     InitialFocus(if (touch) finger else pad)
     val padConnected = ControllerGlyphs.kind == InputKind.CONTROLLER
     val controllerIcon = ControllerGlyphs.remote?.deviceIcon ?: Symbols.SPORTS_ESPORTS
-    Column(Modifier.fillMaxSize().padding(top = 100.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        TutorialKicker(stringResource(R.string.tutorial_input_kicker), Modifier.graphicsLayer { stagger(entrance(), 0f) })
-        BasicText(stringResource(R.string.tutorial_input), Modifier.padding(top = 18.px).graphicsLayer { stagger(entrance(), 80f, 40f) },
+    val controllerTitle = stringResource(R.string.tutorial_controller)
+    val controllerNote = stringResource(R.string.tutorial_controller_note)
+    val touchTitle = stringResource(R.string.tutorial_touch)
+    val touchNote = stringResource(R.string.tutorial_touch_note)
+    val kicker: @Composable () -> Unit = { TutorialKicker(stringResource(R.string.tutorial_input_kicker), Modifier.graphicsLayer { stagger(entrance(), 0f) }) }
+    val heading: @Composable () -> Unit = {
+        BasicText(stringResource(R.string.tutorial_input), Modifier.graphicsLayer { stagger(entrance(), 80f, 40f) },
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 82).tpx))
-        BasicText(stringResource(R.string.tutorial_input_note), Modifier.padding(top = 18.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 160f) },
+    }
+    val note: @Composable () -> Unit = {
+        BasicText(stringResource(R.string.tutorial_input_note), Modifier.widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 160f) },
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-        val cards: @Composable () -> Unit = {
-            Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
-                TutorialChoiceCard(stringResource(R.string.tutorial_controller), stringResource(R.string.tutorial_controller_note), controllerIcon,
-                    if (padConnected) stringResource(R.string.tutorial_controller_connected) else null, Modifier, pad) { onPick(false) }
-            }
-            Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {
-                TutorialChoiceCard(stringResource(R.string.tutorial_touch), stringResource(R.string.tutorial_touch_note), Symbols.TOUCH_APP, null, Modifier, finger) { onPick(true) }
+    }
+    val cards: @Composable (Float) -> Unit = { scale ->
+        Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
+            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, if (padConnected) stringResource(R.string.tutorial_controller_connected) else null,
+                Modifier, pad, scale) { onPick(false) }
+        }
+        Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {
+            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale) { onPick(true) }
+        }
+    }
+    if (stage.compact) {
+        Column(Modifier.fillMaxSize().padding(top = 100.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            kicker()
+            Box(Modifier.padding(top = 18.px)) { heading() }
+            Box(Modifier.padding(top = 18.px)) { note() }
+            Column(Modifier.padding(top = 50.px), verticalArrangement = Arrangement.spacedBy(48.px)) { cards(1f) }
+        }
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    val titleStyle = choiceTitleStyle()
+    val noteStyle = choiceNoteStyle()
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val unit = stage.dpPerPx * density
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val parts = listOf(subcompose("kicker", kicker), subcompose("heading", heading), subcompose("note", note)).map { it.first().measure(loose) }
+        val (kick, head, line) = parts
+        // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
+        fun cardText(width: Float): Float {
+            val limit = Constraints(maxWidth = (width * unit).toInt().coerceAtLeast(1))
+            return listOf(controllerTitle to controllerNote, touchTitle to touchNote).maxOf { (t, n) ->
+                (measurer.measure(t, titleStyle, constraints = limit).size.height + measurer.measure(n, noteStyle, constraints = limit).size.height) / unit + 12f
             }
         }
-        if (stage.compact) Column(Modifier.padding(top = 50.px), verticalArrangement = Arrangement.spacedBy(48.px)) { cards() }
-        else Row(Modifier.padding(top = 70.px), horizontalArrangement = Arrangement.spacedBy(64.px)) { cards() }
+        // The content area: no status bar here, the hint bar (TutorialHints: 24 + 92 + the cutout) below, Compact.MARGIN clear of both
+        val top = stage.safe.top + Compact.MARGIN
+        val bottom = 24f + 92f + stage.safe.bottom + Compact.MARGIN
+        val fit = TutorialInputFit.fit(top, constraints.maxHeight / unit - top - bottom, parts.sumOf { it.height } / unit, ::cardText)
+        val row = subcompose("cards") {
+            Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card) }
+        }.first().measure(loose)
+        val offsets = listOf(0f, kick.height / unit + TutorialInputFit.GAP_TITLE, (kick.height + head.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE,
+            (kick.height + head.height + line.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE + TutorialInputFit.GAP_CARDS)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            (parts + row).forEachIndexed { i, p ->
+                val y = ((fit.top + offsets[i] * fit.block) * unit).toInt()
+                if (fit.block < 1f) p.placeWithLayer((constraints.maxWidth - p.width) / 2, y) {
+                    scaleX = fit.block; scaleY = fit.block; transformOrigin = TransformOrigin(.5f, 0f)
+                } else p.place((constraints.maxWidth - p.width) / 2, y)
+            }
+        }
     }
 }
 

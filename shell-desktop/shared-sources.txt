@@ -248,6 +248,7 @@ com/limelight/binding/video/StreamQpParser.java
 com/limelight/binding/video/PearlFilter.java
 com/limelight/binding/video/PearlSteps.java
 com/limelight/binding/video/TideDecisions.java
+com/limelight/binding/video/TideAnchorPacer.java
 com/limelight/binding/video/TideShaders.java
 com/limelight/binding/video/TideCameraFit.java
 com/limelight/binding/video/TideFlow.java
@@ -373,6 +374,7 @@ com/limelight/shell/screens/SettingsSearchAliases.kt
 com/limelight/shell/screens/SettingsSearchText.kt
 com/limelight/shell/screens/SideMenuHeader.kt
 com/limelight/shell/screens/StartWorldSwipe.kt
+com/limelight/shell/screens/TutorialInputFit.kt
 com/limelight/shell/screens/TutorialParts.kt
 com/limelight/shell/screens/TutorialScreen.kt
 com/limelight/shell/screens/WelcomeIntro.kt

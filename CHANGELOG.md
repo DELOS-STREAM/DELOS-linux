@@ -41,7 +41,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Pearl's cleaner picture on Linux:** Linux streams get the same calmer edges, steadier still parts and kept detail with DELOS Tide, in SDR and HDR.
 - **DELOS Pearl's new network, Nacre:** Pearl is now guided by Nacre, a new version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
 - **Nacre on Linux:** DELOS Pearl on Linux is guided by Nacre 2 too, in SDR and HDR streams.
-- **Lighter statistics:** The moving row of the Compact statistics now moves 30 times a second instead of at every screen refresh, so watching the statistics takes less from your device while you play.
+- **Even DELOS Tide frames on a slowing graphics chip:** When your device slows its graphics chip down during play, DELOS Tide shows its frames a moment later but evenly, instead of stuttering.
+- **Lighter statistics:** The moving row of the Compact statistics now moves an even 30 times a second and rests in between instead of waking at every screen refresh, so watching the statistics takes less from your device while you play.
 - **PlayStation bitrate unlock:** Unlock bitrate now goes up to 100 Mbit/s instead of 200, because a PS5 never sends more.
 - **PlayStation resolution stays yours:** A PlayStation stream always keeps the resolution you picked instead of dropping to 720p after repeated connection drops.
 - **No more "too heavy" message during a stream:** If your device drops frames with DELOS Pearl, supersampling or DELOS Tide, the help of those settings tells you afterwards what to lower.
@@ -61,6 +62,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing:** Phase lock is no longer offered for PlayStation streams, because a console cannot support it; if you had it chosen, the stream uses Lowest latency.
 
 ### Fixed
+- **Tutorial on tall phones:** The "How do you play?" cards no longer cover Select and Skip the tutorial on phones with a long, narrow screen. The cards shrink a little when space is short, and the page keeps a clear gap above the buttons on every screen.
 - **PlayStation bitrate on metered networks on Linux:** On a network your system marks as metered, a console stream now keeps to the bitrate for metered networks.
 - **Cancelling a game start on Linux:** B while a game starts now stops the start at once, and the controller works in DELOS again right away.
 - **HDR exit on the Steam Deck:** The glowing rings when you leave an HDR stream are smooth again, and no old picture flashes up as the stream closes.

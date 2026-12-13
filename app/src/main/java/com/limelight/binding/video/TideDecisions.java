@@ -88,4 +88,17 @@ final class TideDecisions {
     static int offset(int nextStep, int refreshes, int steps) {
         return Math.round(nextStep * refreshes / (float) steps);
     }
+
+    /**
+     * The most refreshes an anchor may wait ([TideAnchorPacer]): the picture's own step then falls on the refresh the next picture
+     * is due at (a 30 fps game at 2× on 120 Hz: 2; at 4×: 1).
+     */
+    static int maximumAnchorDelay(int refreshes, int steps) {
+        return Math.max(0, refreshes - offset(steps - 1, refreshes, steps));
+    }
+
+    /** The wait a picture's anchor gets for [delay] asked: none without interpolation, at most [maximumAnchorDelay]. */
+    static int anchorDelay(int delay, boolean interpolates, int refreshes, int steps) {
+        return interpolates ? Math.min(Math.max(delay, 0), maximumAnchorDelay(refreshes, steps)) : 0;
+    }
 }

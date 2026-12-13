@@ -258,7 +258,8 @@ internal class StatsTicker {
     private var offset = 0f
     private var lastNs = 0L
     private var holdUntilNs = 0L
-    var dragging = false
+    /** A finger is on the row; observable, so the row's clock runs while it moves the row by hand with reduced motion. */
+    var dragging by mutableStateOf(false)
     /** The widest each reading has been, by key, in stage pixels. */
     private val widest = HashMap<Int, Float>()
     /** Where each running reading ended in its copy of the row at the last layout, by key, in stage pixels. */

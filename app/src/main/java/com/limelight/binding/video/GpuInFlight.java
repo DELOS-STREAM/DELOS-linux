@@ -32,10 +32,17 @@ final class GpuInFlight {
     /** Receives each finished frame's GPU execution time in nanoseconds. */
     interface WorkSink {
         void onGpuWork(long workNs);
+
+        /**
+         * A frame added with a nonzero [tag] finished: its GPU work could start at [startNs] (its submission, or the end of the
+         * previous frame if later) and ended at [doneNs], the fence's signal time. Not called when the signal time is unknown.
+         */
+        default void onTaggedDone(long tag, long value, long startNs, long doneNs) {}
     }
 
     private final long[] handles = new long[RING];
     private final long[] submitNs = new long[RING];
+    private final long[] tags = new long[RING], values = new long[RING];
     private int head, count;
     private long previousDoneNs;
     private long busySinceNs;
@@ -47,6 +54,11 @@ final class GpuInFlight {
 
     /** Remembers a submitted frame; when the ring is full (it cannot be, with the bound) the oldest is released. */
     void add(long handle, long submittedNs, Fences fences) {
+        add(handle, submittedNs, fences, 0L, 0L);
+    }
+
+    /** As [add], with a [tag] and a [value] handed back to [WorkSink#onTaggedDone] once the frame finished. */
+    void add(long handle, long submittedNs, Fences fences, long tag, long value) {
         if (count == RING) {
             fences.release(handles[head]);
             head = (head + 1) % RING;
@@ -55,6 +67,8 @@ final class GpuInFlight {
         int tail = (head + count) % RING;
         handles[tail] = handle;
         submitNs[tail] = submittedNs;
+        tags[tail] = tag;
+        values[tail] = value;
         count++;
     }
 
@@ -87,6 +101,7 @@ final class GpuInFlight {
             long done = signalled > 0 ? signalled : nowNs;
             long start = Math.max(previousDoneNs, submitNs[head]);
             if (done >= start) sink.onGpuWork(done - start);
+            if (tags[head] != 0 && signalled > 0) sink.onTaggedDone(tags[head], values[head], start, done);
             previousDoneNs = Math.max(previousDoneNs, done);
             fences.release(handles[head]);
             head = (head + 1) % RING;

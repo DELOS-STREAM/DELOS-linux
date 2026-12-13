@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -332,29 +333,43 @@ internal fun TutorialChapterCard(key: Any, number: Int, label: String, title: St
     }
 }
 
-/** A big choice card of "How do you play?": a large icon, the title and one line; the usual focus ring, glow and lift. */
+/** The choice card's title and its line, also measured by the input page's fit ([TutorialInputFit]). */
+@Composable @ReadOnlyComposable
+internal fun choiceTitleStyle() = TextStyle(color = LocalDelosColors.current.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 48.tpx)
+
+@Composable @ReadOnlyComposable
+internal fun choiceNoteStyle() = TextStyle(color = LocalDelosColors.current.text2, fontFamily = Figtree, fontSize = 27.tpx, lineHeight = 1.35.em)
+
+/**
+ * A big choice card of "How do you play?": a large icon, the title and one line; the usual focus ring, glow and lift.
+ * [scale] shrinks the card, its corner, padding and icon to fit a short stage ([TutorialInputFit]); its text keeps its size.
+ */
 @Composable
-internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge: String?, modifier: Modifier, requester: FocusRequester, onClick: () -> Unit) {
+internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge: String?, modifier: Modifier, requester: FocusRequester, scale: Float = 1f, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(40.px)
-    Box(modifier.width((if (stage.compact) 760 else 560).px).height((if (stage.compact) 300 else 440).px)
+    val corner = TutorialInputFit.CARD_CORNER * scale
+    val padding = TutorialInputFit.CARD_PADDING * scale
+    val shape = RoundedCornerShape(corner.px)
+    Box(modifier.width(if (stage.compact) 760.px else (TutorialInputFit.CARD_WIDTH * scale).px)
+        .height(if (stage.compact) 300.px else (TutorialInputFit.CARD_HEIGHT * scale).px)
         .focusRequester(requester)
-        .focusEffects(onClick, corner = 40f, focusScale = 1.05f, onLookChange = { focused = it })
+        .focusEffects(onClick, corner = corner, focusScale = TutorialInputFit.LOOK.scale, onLookChange = { focused = it })
         .clip(shape).glass(colors.surface).border(1.px, colors.line, shape)) {
         Canvas(Modifier.fillMaxSize()) {
             if (focused) drawRect(Brush.radialGradient(listOf(colors.accent.copy(alpha = .16f), Color.Transparent), center = Offset(size.width * .25f, size.height * .3f), radius = size.maxDimension * .7f))
         }
-        Symbol(icon, (if (stage.compact) 110 else 150).tpx, if (focused) colors.accent else colors.text2, modifier = Modifier.padding(48.px), filled = focused)
-        if (badge != null) Row(Modifier.align(Alignment.TopEnd).padding(44.px).clip(RoundedCornerShape(30.px)).background(TutorialGreen.copy(alpha = .14f))
+        Symbol(icon, if (stage.compact) 110.tpx else (TutorialInputFit.CARD_ICON * scale).tpx, if (focused) colors.accent else colors.text2,
+            modifier = Modifier.padding(padding.px), filled = focused)
+        if (badge != null) Row(Modifier.align(Alignment.TopEnd).padding((44f * scale).px).clip(RoundedCornerShape(30.px)).background(TutorialGreen.copy(alpha = .14f))
             .padding(horizontal = 16.px, vertical = 8.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.px).clip(RoundedCornerShape(5.px)).background(TutorialGreen))
             BasicText(badge, style = TextStyle(color = TutorialGreen, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx))
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(48.px), verticalArrangement = Arrangement.spacedBy(12.px)) {
-            BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 48.tpx))
-            BasicText(note, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 27.tpx, lineHeight = 1.35.em))
+        Column(Modifier.align(Alignment.BottomStart).padding(padding.px), verticalArrangement = Arrangement.spacedBy(12.px)) {
+            BasicText(title, style = choiceTitleStyle())
+            BasicText(note, style = choiceNoteStyle())
         }
     }
 }

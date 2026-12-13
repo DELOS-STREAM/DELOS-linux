@@ -317,6 +317,17 @@ private const val STATS_ROW_FADE = 64f
 private const val STATS_ROW_FRAME_NS = 1_000_000_000L / 30
 
 /**
+ * How long the row's clock sleeps after a move before it waits for frames again: a refresh short of [STATS_ROW_FRAME_NS] at
+ * 120 Hz, so the next move lands on the first frame due (one wake a move at 60, 90 and 120 Hz) instead of the clock waking at
+ * every refresh only to skip it (2026-12-13, StatsBenchActivity on a 120 Hz emulator: the main thread's 110-135 ms a second
+ * for the running row fell to 60-80, with the row moving an even 30 times a second instead of 26).
+ */
+private const val STATS_ROW_SLEEP_MS = 25L
+
+/** A frame this much earlier than [STATS_ROW_FRAME_NS] after the last move still moves the row: frame times jitter a little. */
+private const val STATS_ROW_SLACK_NS = 2_000_000L
+
+/**
  * The F capsule at its fixed stage size: a 64 px pill, labels 16 px, readings 22 px and the four pinned readings 24 px, each
  * reading 8 px after its label and 32 px (pins 20 px) before the next. Every other reading the stream can have runs in one endless row to the left, faded at both ends
  * (owner, 2026-12-10, instead of the five-second pages); a swipe moves it either way, and it runs on [STATS_ROW_HOLD_NS] after.
@@ -364,10 +375,17 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
     var unitWidth by remember { mutableIntStateOf(0) }
     var windowWidth by remember { mutableIntStateOf(0) }
     val runs = unitWidth > windowWidth && windowWidth > 0
-    // One clock for every view that draws the notch: only the layer redraws, at most every STATS_ROW_FRAME_NS, nothing recomposes
+    // One clock for every view that draws the notch: only the layer redraws, at most every STATS_ROW_FRAME_NS, nothing recomposes.
+    // It sleeps between two moves (STATS_ROW_SLEEP_MS) and stops while the row stands still (reduced motion, no finger on it)
     var frame by remember { mutableLongStateOf(0L) }
-    if (runs) LaunchedEffect(Unit) {
-        while (true) withFrameNanos { if (it - frame >= STATS_ROW_FRAME_NS) frame = it }
+    if (runs && (!reduceMotion || ticker.dragging)) LaunchedEffect(Unit) {
+        while (true) {
+            val now = withFrameNanos { it }
+            if (now - frame >= STATS_ROW_FRAME_NS - STATS_ROW_SLACK_NS) {
+                frame = now
+                delay(STATS_ROW_SLEEP_MS)
+            }
+        }
     }
     val rise = with(density) { Motion.RISE.px.toPx() }
     Row(modifier.fillMaxWidth().heightIn(min = StreamMenuLayout.STATS_COMPACT_HEIGHT.px).padding(horizontal = 28.px)

@@ -18,5 +18,8 @@
         <!-- PlayStation Remote Play bench (issue #25), debug builds only -->
         <activity android:name="com.limelight.ps.PsDebugActivity" android:exported="true"
             android:label="PS Remote Play (debug)" android:screenOrientation="sensorLandscape" />
+        <!-- The statistics overlay over a redrawn SurfaceView, for measuring its cost per frame (StatsBenchActivity) -->
+        <activity android:name="com.limelight.shell.StatsBenchActivity" android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:screenOrientation="sensorLandscape" />
     </application>
 </manifest>

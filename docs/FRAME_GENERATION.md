@@ -55,6 +55,18 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    With interpolation, a picture whose first frame misses its slot on the game's grid (the frame is made after the picture
    arrives, which with network jitter at 60 fps on 120 Hz often crosses a refresh) is held one refresh more, moving the grid
    a refresh later so the following pictures arrive in time; the `Frame generation` log counts these holds.
+   **The waiting anchor** (`TideAnchorPacer`, ported 1:1 from DELOS for Apple, 2026-12-13): the anchor needs all of a new
+   picture's GPU work (Pearl, Tide's luma, the pair's motion, the frame) before the pair's next step, one refresh after the
+   picture's display. A GPU that slows its clock down (the iPad Pro M5 at its floor: Pearl 3.5 → 13.5 ms) otherwise shows
+   every anchor a refresh late while the picture's own step is on time, 1-3-1-3 refreshes. The pacer measures each picture's
+   work (its draw to the end of its anchor's GPU fence, less the GPU's wait for a waiting anchor's refresh), and from the
+   90th percentile of the last 16 asks the fewest refreshes (0 to 2) that leave 1 ms after it; a shorter wait needs 2 ms more.
+   When the anchor waits, the draw only prepares the pair (nothing is shown), the anchor becomes the pair's step 0 and every
+   step moves as far (`Tide.delayAnchor`), capped so the picture's own step lands at the latest on the next picture's refresh
+   (`TideDecisions.maximumAnchorDelay`). A new picture arriving while a waiting pair still has steps first sends them out for
+   their own times, the pair's own picture always, so no picture is skipped. A GPU that keeps up never waits and nothing
+   changes; HDR without phase lock (no planned display time) keeps its timing. `prep=` in the `Frame generation:` log
+   counts pictures prepared without their anchor.
 7. `MediaCodecDecoderRenderer` requests a surface frame rate of the stream's target rate times the selected multiplier.
    This is a request, not a guarantee of a display mode or a measured output rate. The generation plan uses the display
    period and observed game-picture interval, so a repeated 30 fps game in a 60 fps stream does not become a 60 fps source.

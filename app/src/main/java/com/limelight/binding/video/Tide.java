@@ -126,6 +126,10 @@ final class Tide implements AutoCloseable {
     private boolean stepWasPicture;
     // The output holds the newest pair's first interpolated frame, not yet shown (prepareAnchor)
     private boolean anchorReady;
+    // Refreshes the newest picture's anchor waits after the picture's refresh ([delayAnchor]); whether the step just generated was
+    // that waiting anchor
+    private int anchorDelay;
+    private boolean stepWasAnchor;
     private final ByteBuffer shiftPixel = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder());
 
     private Tide(int multiplier, int offered, boolean copyImage) {
@@ -282,6 +286,7 @@ final class Tide implements AutoCloseable {
             return UPDATE;
         }
         motionReady = anchorReady = false;
+        anchorDelay = 0;
         int slot = newest < 0 ? 0 : 1 - newest;
         copy(source, ring[slot], w, h);
         long interval = frames > 0 ? timestampNs - newestTimestampNs : 0;
@@ -306,24 +311,58 @@ final class Tide implements AutoCloseable {
         return NEW_PICTURE;
     }
 
+    /**
+     * The newest picture's anchor waits [delay] refreshes ([TideAnchorPacer]), at most until the picture's own step falls on the
+     * refresh the next picture is due at ([TideDecisions#maximumAnchorDelay]); without interpolation there is no anchor to wait.
+     * The picture's refresh then only prepares the pair ([prepareAnchor], nothing shown) and the anchor becomes the pair's step 0,
+     * shown [delay] refreshes after the picture's refresh; every step moves as far, so the frames stay evenly spaced. Returns the
+     * wait given. Call right after a [NEW_PICTURE] from [onRealFrame].
+     */
+    int delayAnchor(int delay) {
+        anchorDelay = TideDecisions.anchorDelay(delay, interpolates(), refreshes, steps);
+        if (anchorDelay > 0) nextStep = 0;
+        return anchorDelay;
+    }
+
+    /** Refreshes the newest picture's anchor waits ([delayAnchor]); 0 when it is shown on the picture's own refresh. */
+    int anchorDelay() { return anchorDelay; }
+
     /** Whether a generated frame belongs before the next picture. */
     boolean hasStep() { return frames >= 2 && nextStep < steps; }
+
+    /** Whether the next step is the newest picture itself (interpolation's last step). */
+    boolean nextStepIsPicture() { return interpolates() && nextStep == steps - 1; }
 
     /** Whether there is a pair to extrapolate from (a repeat of its newest picture adds nothing to show then). */
     boolean paired() { return frames >= 2; }
 
     /**
      * The refresh after the newest picture that the next step is shown on: the steps spread evenly over the refreshes of one game
-     * frame interval (1 .. refreshes − 1).
+     * frame interval (1 .. refreshes − 1), all moved by a waiting anchor's delay (its step 0 shows on refresh [anchorDelay]).
      */
-    int nextOffset() { return TideDecisions.offset(nextStep, refreshes, steps); }
+    int nextOffset() { return TideDecisions.offset(nextStep, refreshes, steps) + anchorDelay; }
 
     /** The next step is not shown (a decoded frame or a busy GPU came first, or its refresh has passed). */
-    void skipStep() { nextStep++; }
+    void skipStep() {
+        if (nextStep == 0) anchorReady = false;
+        nextStep++;
+    }
 
     /** Generates the next step into the output texture and returns it; a driver error is returned as an exception. */
     int generate() {
-        stepWasPicture = false;
+        stepWasPicture = stepWasAnchor = false;
+        if (interpolates() && nextStep == 0) {
+            // The waiting anchor: drawn when its picture was prepared, unless a refinement replaced the picture since
+            nextStep = 1;
+            stepWasAnchor = true;
+            if (!anchorReady) {
+                ensureMotion();
+                drawInterp(TideDecisions.offset(1, refreshes, steps) / (float) refreshes);
+                stepsInterpolated++;
+            }
+            anchorReady = false;
+            return output;
+        }
         anchorReady = false;
         if (interpolates()) {
             // Each step shows the content of the next step's time, the last one the newest picture itself
@@ -354,6 +393,9 @@ final class Tide implements AutoCloseable {
 
     /** Whether the step [generate] returned last was the newest picture itself (interpolation's last step). */
     boolean stepWasPicture() { return stepWasPicture; }
+
+    /** Whether the step just generated was a waiting anchor ([delayAnchor]); its GPU work closes the picture's measured work. */
+    boolean stepWasAnchor() { return stepWasAnchor; }
 
     // ---- The DELOS Tide bench (debug instrumentation TideDumpInstrumentation, #171): today's outputs of the newest pair ----
 
@@ -469,6 +511,7 @@ final class Tide implements AutoCloseable {
         newest = -1;
         intervalNs = lastIntervalNs = 0;
         steps = refreshes = nextStep = 1;
+        anchorDelay = 0;
         motionReady = anchorReady = false;
         if (camera != null) camera.forget();
         fieldPicture = pearlPicture = -1;

@@ -84,6 +84,15 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     // the interpolated frame on its refresh; its arrival and draw start wait here meanwhile (0: none)
     private boolean deferTiming;
     private long deferredArrivalNs, deferredDrawStartNs;
+    // DELOS Tide's waiting anchor (TideAnchorPacer): how long a new picture's anchor waits; the draw start of the picture whose
+    // anchor is being presented (0: none); the planned display of a waiting picture (the steps count from it); the fences that end
+    // a prepared picture's work and its waiting anchor's (-1: none), with that picture and the anchor's submission; pictures
+    // prepared without their anchor (prep= in the frame generation log)
+    private final TideAnchorPacer anchorPacer = new TideAnchorPacer();
+    private static final long TAG_ANCHOR_DRAWN = 1L;
+    private long anchorTakenNs, waitingTargetNs;
+    private int preparedFence = -1, shownFence = -1;
+    private long preparedFencePicture, shownFencePicture, shownFenceStartNs, preparedPictures;
     private long statsDrawStartNs;
     // Phase lock: present each drawn frame at its buffer timestamp (the target refresh); GL thread only while drawing
     private volatile boolean presentAtFrameTimestamp;
@@ -99,9 +108,16 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         @Override public void release(long handle) { /* the native output closes its own descriptors */ }
     };
     private volatile float gpuWorkMs;
-    private final GpuInFlight.WorkSink gpuWorkSink = ns -> {
-        gpuWorkMs = DelosOutputPacing.smooth(gpuWorkMs,ns / 1_000_000f);
-        frameQueue.recordGpuWork(ns);
+    private final GpuInFlight.WorkSink gpuWorkSink = new GpuInFlight.WorkSink() {
+        @Override public void onGpuWork(long ns) {
+            gpuWorkMs = DelosOutputPacing.smooth(gpuWorkMs,ns / 1_000_000f);
+            frameQueue.recordGpuWork(ns);
+        }
+
+        // A picture's present that drew its anchor itself: its work ran from its draw to this fence (TideAnchorPacer)
+        @Override public void onTaggedDone(long tag, long takenNs, long startNs, long doneNs) {
+            if (tag == TAG_ANCHOR_DRAWN) anchorPacer.anchorDrawn(takenNs,doneNs);
+        }
     };
     // The newest frame is held back while the GPU is busy; retried every millisecond until it can be drawn
     private boolean heldFrame, retryPosted;
@@ -884,7 +900,11 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 try {
                     if (kind != Tide.REPEAT) {
                         updateDisplayPeriod();
+                        // A waiting anchor's pair shows its steps before a new picture replaces it: no picture is skipped
+                        final long flushedNs = kind == Tide.NEW_PICTURE && generator.anchorDelay() > 0 && generator.hasStep()
+                                ? flushWaitingPair(generator) : 0L;
                         kind = generator.onRealFrame(kind,cachedSource,cachedSampledWidth,cachedSampledHeight,texture.getTimestamp(),displayPeriodNs);
+                        if (kind == Tide.NEW_PICTURE) planAnchor(generator,texture.getTimestamp(),flushedNs);
                     }
                     // Interpolation: the frame shown on this picture's refresh is made now, before its slot is chosen; the
                     // picture's own arrival waits for its step, whose display time is the picture's
@@ -894,7 +914,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                         deferredDrawStartNs = drawStartNs;
                     }
                     if (++frameGenLogFrames % 600 == 0) LimeLog.info("Frame generation: " + generator.generated() + " generated ("
-                            + frameGenLate + " late, " + frameGenBusy + " GPU busy), " + heldPictures + " pictures held for the grid (" + lateHolds + " late ones to move it), "
+                            + frameGenLate + " late, " + frameGenBusy + " GPU busy, prep=" + preparedPictures + "), " + heldPictures + " pictures held for the grid (" + lateHolds + " late ones to move it), "
                             + generator.repeats() + " repeated frames of "
                             + frameGenLogFrames + "; changed cells " + generator.recentChangedCells() + "; " + generator.generatedChanged()
                             + shownGaps());
@@ -909,6 +929,18 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 if (generator.hasStep()) scheduleFrameGen();
                 // No step takes this refresh: a repeat with changed details is shown (the plan stays the picture's)
                 else if (kind == Tide.UPDATE) presentCachedNormal();
+            } else if (generator != null && kind == Tide.NEW_PICTURE && generator.anchorDelay() > 0) {
+                // DELOS Tide's anchor waits (TideAnchorPacer): this draw only prepared the pair and shows nothing; the anchor is the
+                // pair's step 0, every step counted from the picture's planned display as usual
+                heldPictureSlotNs = 0L;
+                lastPresentTargetNs = waitingTargetNs;
+                pictureScheduled = true;
+                refreshesSinceReal = 0;
+                realFromDraw = true;
+                preparedPictures++;
+                anchorPacer.preparing(generator.pictures(),drawStartNs);
+                watchPrepared(generator.pictures());
+                scheduleFrameGen();
             } else {
                 // HDR: a picture that would show a refresh before its slot on the game's grid waits for it (pictureSlotNs)
                 final long slot = generator != null && kind == Tide.NEW_PICTURE ? pictureSlotNs(generator) : 0L;
@@ -920,7 +952,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     heldPictureSlotNs = 0L;
                     presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : 0L;
                     // Generation that failed on the interpolated frame has stopped: the picture itself was shown
-                    if (!presentPicture(generator)) generator = null;
+                    if (!presentPicture(generator,drawStartNs)) generator = null;
                     presentTimestampNs = 0L;
                     refreshesSinceReal = 0;
                     realSeq = lastHdrSequence;
@@ -1049,7 +1081,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             // The held picture goes out on the callback that shows it on its slot (or on any once generation stopped)
             if (generator != null && frameTimeNanos + generatedLatencyNs < heldPictureSlotNs - period / 2) { scheduleFrameGen(); return; }
             heldPictureSlotNs = 0L;
-            try { presentPicture(generator); }
+            try { presentPicture(generator,0L); }
             catch (RuntimeException e) { LimeLog.warning("Frame generation: held picture not shown: " + e); return; }
             realSeq = lastHdrSequence;
             realFromDraw = false;
@@ -1092,45 +1124,137 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             if (generator.hasStep()) scheduleFrameGen();
             return;
         }
-        try {
-            final int image;
-            SharpenMeter meter = sharpenMeter;
-            if (meter != null) meter.beginGeneration();
-            try {
-                image = generator.generate();
-            } finally {
-                if (meter != null) meter.endGeneration();
-            }
-            if (acquireOutput()) {
-                drawProgram(cachedProgram,image,cachedWidth,cachedHeight,cachedSampledWidth,cachedSampledHeight,true,cachedReconstruction);
-                require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"Frame generation draw");
-                // Interpolation's last step is the picture itself: its display time is the picture's (#191)
-                final boolean timed = generator.stepWasPicture() && deferredArrivalNs > 0L && latencyStages != null;
-                if (tenBit) {
-                    // Phase lock: at its planned time; otherwise as soon as it can, which on this callback is the step's refresh
-                    int sequence = nativePresentHdr(hdrOutput,hdrActive,scheduled ? target : 0L);
-                    if (sequence > 0) {
-                        trackShown(sequence,frameTimeNanos);
-                        generator.countPresented();
-                        frameGenShown++;
-                        if (timed) displayTimestamps.add(sequence, deferredArrivalNs, deferredDrawStartNs);
-                    }
-                    hdrFrameAcquired = false;
-                } else {
-                    long frameId = timed && sdrTimestamps ? nativeFrameNextId() : -1;
-                    EGLExt.eglPresentationTimeANDROID(display,window,target);
-                    require(EGL14.eglSwapBuffers(display,window),"Frame generation swap");
-                    generator.countPresented();
-                    frameGenShown++;
-                    if (frameId >= 0) displayTimestamps.add(frameId, deferredArrivalNs, deferredDrawStartNs);
-                }
-                if (timed) deferredArrivalNs = 0L;
-            }
-        } catch (RuntimeException e) {
+        try { showStep(generator,target,scheduled,frameTimeNanos); }
+        catch (RuntimeException e) {
             stopFrameGeneration(generator,e);
             return;
         }
         if (generator.hasStep()) scheduleFrameGen();
+    }
+
+    /**
+     * Generates the next step and presents it for [target] ([scheduled]: with that display time, else as soon as possible;
+     * [vsyncNs] the callback it is presented from). A driver error is thrown: generation then stops.
+     */
+    private void showStep(Tide generator, long target, boolean scheduled, long vsyncNs) {
+        final int image;
+        SharpenMeter meter = sharpenMeter;
+        if (meter != null) meter.beginGeneration();
+        try {
+            image = generator.generate();
+        } finally {
+            if (meter != null) meter.endGeneration();
+        }
+        if (!acquireOutput()) return;
+        drawProgram(cachedProgram,image,cachedWidth,cachedHeight,cachedSampledWidth,cachedSampledHeight,true,cachedReconstruction);
+        require(GLES31.glGetError()==GLES31.GL_NO_ERROR,"Frame generation draw");
+        // A waiting anchor's GPU work ends its picture's measured work (TideAnchorPacer)
+        if (generator.stepWasAnchor()) watchAnchorShown(generator.pictures());
+        // Interpolation's last step is the picture itself: its display time is the picture's (#191)
+        final boolean timed = generator.stepWasPicture() && deferredArrivalNs > 0L && latencyStages != null;
+        if (tenBit) {
+            // Phase lock: at its planned time; otherwise as soon as it can, which on this callback is the step's refresh
+            int sequence = nativePresentHdr(hdrOutput,hdrActive,scheduled ? target : 0L);
+            if (sequence > 0) {
+                trackShown(sequence,vsyncNs);
+                generator.countPresented();
+                frameGenShown++;
+                if (timed) displayTimestamps.add(sequence, deferredArrivalNs, deferredDrawStartNs);
+            }
+            hdrFrameAcquired = false;
+        } else {
+            long frameId = timed && sdrTimestamps ? nativeFrameNextId() : -1;
+            EGLExt.eglPresentationTimeANDROID(display,window,target);
+            require(EGL14.eglSwapBuffers(display,window),"Frame generation swap");
+            generator.countPresented();
+            frameGenShown++;
+            if (frameId >= 0) displayTimestamps.add(frameId, deferredArrivalNs, deferredDrawStartNs);
+        }
+        if (timed) deferredArrivalNs = 0L;
+    }
+
+    /**
+     * A new picture arrived while a waiting anchor's pair ([Tide#anchorDelay]) still has steps: they go out now, each for its own
+     * display time, a step whose time has passed or that finds the GPU busy is dropped as usual, but the pair's own picture always
+     * goes out, so no picture is skipped. Returns that picture's display time (0: none). A driver error is thrown.
+     */
+    private long flushWaitingPair(Tide generator) {
+        final long period = displayPeriodNs;
+        long pictureTargetNs = 0L;
+        while (generator.hasStep()) {
+            final boolean picture = generator.nextStepIsPicture();
+            final long target = lastPresentTargetNs + generator.nextOffset() * period;
+            final long now = System.nanoTime();
+            if (!picture && target < now) { generator.skipStep(); frameGenLate++; continue; }
+            if (!picture && gpuBusy(now)) { generator.skipStep(); frameGenBusy++; continue; }
+            showStep(generator,target,true,now);
+            if (picture) pictureTargetNs = target;
+        }
+        return pictureTargetNs;
+    }
+
+    /**
+     * DELOS Tide: how many refreshes a new picture's anchor waits ([TideAnchorPacer]), where the picture has a planned display time
+     * (SDR, or HDR with phase lock); HDR without one keeps today's timing. The anchor must be drawn before the pair's next step, one
+     * refresh after the picture's display; after [flushedNs], the display of a waiting pair's own picture, it comes later still.
+     */
+    private void planAnchor(Tide generator, long frameTimestampNs, long flushedNs) {
+        final long period = displayPeriodNs;
+        if (period <= 0 || tenBit && !presentAtFrameTimestamp) return;
+        final long now = System.nanoTime();
+        final long target = presentAtFrameTimestamp ? DelosOutputPacing.presentationTimeNs(frameTimestampNs,now) : now;
+        int asked = anchorPacer.delay(target + period - now,period);
+        if (flushedNs > 0 && target + asked * period <= flushedNs) asked = Math.max(asked,1);
+        final int delay = generator.delayAnchor(asked);
+        waitingTargetNs = delay > 0 ? Math.max(target,flushedNs + period - delay * period) : 0L;
+    }
+
+    /** The prepared picture's GPU work ends with the commands so far: watched by a fence (TideAnchorPacer). */
+    private void watchPrepared(long picture) {
+        closeAnchorFence(preparedFence);
+        preparedFence = nativeGpuFenceCreate();
+        preparedFencePicture = picture;
+        if (preparedFence == -1) {
+            GLES31.glFinish();
+            anchorPacer.prepared(picture,System.nanoTime());
+        }
+    }
+
+    /** The waiting anchor's GPU work ends with the commands so far: watched by a fence (TideAnchorPacer). */
+    private void watchAnchorShown(long picture) {
+        closeAnchorFence(shownFence);
+        final long start = System.nanoTime();
+        shownFence = nativeGpuFenceCreate();
+        shownFencePicture = picture;
+        shownFenceStartNs = start;
+        if (shownFence == -1) {
+            GLES31.glFinish();
+            anchorPacer.anchorDrawn(picture,start,System.nanoTime());
+        }
+    }
+
+    /** Reads the waiting anchor's fences that signalled (a signal time the kernel does not give is the moment of the poll). */
+    private void pollAnchorFences(long nowNs) {
+        if (preparedFence >= 0) {
+            final long done = nativeGpuFenceStatus(preparedFence);
+            if (done >= 0) {
+                anchorPacer.prepared(preparedFencePicture,done > 0 ? done : nowNs);
+                closeAnchorFence(preparedFence);
+                preparedFence = -1;
+            }
+        }
+        if (shownFence >= 0) {
+            final long done = nativeGpuFenceStatus(shownFence);
+            if (done >= 0) {
+                anchorPacer.anchorDrawn(shownFencePicture,shownFenceStartNs,done > 0 ? done : nowNs);
+                closeAnchorFence(shownFence);
+                shownFence = -1;
+            }
+        }
+    }
+
+    private static void closeAnchorFence(int fence) {
+        if (fence >= 0) nativeGpuFenceClose(fence);
     }
 
     /**
@@ -1288,7 +1412,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
      * A new picture on its refresh: itself, or with interpolation the first frame between it and the picture before (the picture
      * comes as the last step). False when generation failed and stopped (the picture itself was shown then).
      */
-    private boolean presentPicture(Tide generator) {
+    private boolean presentPicture(Tide generator, long takenNs) {
         if (generator == null || !generator.interpolates()) { presentCachedNormal(); return true; }
         final int picture = cachedSource;
         try {
@@ -1299,8 +1423,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             return false;
         }
         deferTiming = true;
+        // The anchor's present ends the picture's measured work (TideAnchorPacer), from its draw at [takenNs] (0: not measured)
+        anchorTakenNs = takenNs;
         try { if (presentCachedNormal()) generator.countAnchorPresented(); }
-        finally { cachedSource = picture; deferTiming = false; }
+        finally { cachedSource = picture; deferTiming = false; anchorTakenNs = 0L; }
         return true;
     }
 
@@ -1350,7 +1476,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             if (sequence > 0) {
                 lastHdrSequence = sequence;
                 if (!arrivalOnly) {
-                    gpuInFlight.add(sequence,submitNs,hdrFences);
+                    gpuInFlight.add(sequence,submitNs,hdrFences,anchorTakenNs > 0 ? TAG_ANCHOR_DRAWN : 0L,anchorTakenNs);
                     if (frameGen != null) trackShown(sequence,0L);
                 }
                 if (stages != null) timeShown(sequence);
@@ -1364,8 +1490,11 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             if (!arrivalOnly) {
                 final long submitNs = System.nanoTime();
                 int fence = nativeGpuFenceCreate();
-                if (fence >= 0) gpuInFlight.add(fence,submitNs,sdrFences);
-                else if (fence == -1) GLES31.glFinish();
+                if (fence >= 0) gpuInFlight.add(fence,submitNs,sdrFences,anchorTakenNs > 0 ? TAG_ANCHOR_DRAWN : 0L,anchorTakenNs);
+                else if (fence == -1) {
+                    GLES31.glFinish();
+                    if (anchorTakenNs > 0) anchorPacer.anchorDrawn(anchorTakenNs,System.nanoTime());
+                }
             }
             // Interpolation: the picture's present is timed when the picture itself is shown
             long frameId = stages != null && sdrTimestamps && !deferTiming ? nativeFrameNextId() : -1;
@@ -1512,6 +1641,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
      * collects the finished frames' GPU times.
      */
     private boolean gpuBusy(long nowNs) {
+        pollAnchorFences(nowNs);
         return gpuInFlight.shouldSkip(tenBit ? hdrFences : sdrFences,nowNs,gpuWorkSink);
     }
 
@@ -1645,6 +1775,9 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private void release() {
         // Every fence descriptor is closed exactly once: the ones still in flight are released here
         gpuInFlight.clear(tenBit ? hdrFences : sdrFences);
+        closeAnchorFence(preparedFence);
+        closeAnchorFence(shownFence);
+        preparedFence = shownFence = -1;
         handler.removeCallbacks(retryTask);
         heldFrame = false;
         stopArrivalTicks();

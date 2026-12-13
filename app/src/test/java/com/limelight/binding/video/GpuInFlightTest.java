@@ -1,5 +1,6 @@
 package com.limelight.binding.video;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -163,5 +164,31 @@ public class GpuInFlightTest {
         assertEquals(Long.valueOf(1), fences.released.get(0));
         gpu.clear(fences);
         assertEquals(9, fences.released.size());
+    }
+
+    /** A tagged frame reports when its work could start and its fence's time; untagged frames and unknown times report nothing. */
+    @Test
+    public void aTaggedFrameReportsItsStartAndSignalTime() {
+        GpuInFlight gpu = new GpuInFlight();
+        FakeFences fences = new FakeFences();
+        List<long[]> tagged = new ArrayList<>();
+        GpuInFlight.WorkSink sink = new GpuInFlight.WorkSink() {
+            @Override public void onGpuWork(long workNs) {}
+            @Override public void onTaggedDone(long tag, long value, long startNs, long doneNs) {
+                tagged.add(new long[] {tag, value, startNs, doneNs});
+            }
+        };
+        gpu.add(1, 0, fences);
+        gpu.add(2, 2 * MS, fences, 1, 7 * MS);
+        fences.signal(1, 5 * MS);
+        fences.signal(2, 9 * MS);
+        gpu.shouldSkip(fences, 10 * MS, sink);
+        assertEquals(1, tagged.size());
+        // It waited behind the first frame: its work starts when that one ended
+        assertArrayEquals(new long[] {1, 7 * MS, 5 * MS, 9 * MS}, tagged.get(0));
+        gpu.add(3, 11 * MS, fences, 1, 0);
+        fences.signal(3, 0);
+        gpu.shouldSkip(fences, 12 * MS, sink);
+        assertEquals(1, tagged.size());
     }
 }
