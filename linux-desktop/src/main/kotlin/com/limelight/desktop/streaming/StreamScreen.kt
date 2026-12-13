@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,8 +48,24 @@ import com.limelight.shell.platform.LocalBackDispatcher
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.LocalShellText
+import com.limelight.DelosStreamActivity
+import com.limelight.R
+import com.limelight.ps.PsConnection
+import com.limelight.shell.StreamLoader
+import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.ps.playStationColors
+import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.ui.GameArt
+import com.limelight.shell.ui.LaunchCard
 import com.limelight.shell.ui.LaunchHandoff
+import com.limelight.shell.ui.LaunchScene
+import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.Stage
+import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.consumeAllTouches
+import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.rememberLaunchClock
+import com.limelight.shell.ui.systemAccentHue
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Rect
 import java.awt.event.MouseEvent
@@ -60,15 +77,53 @@ import kotlin.math.roundToInt
  * composition locals and drawn on the GPU ([HdrOverlayScene]), the stream's launch included. Until that window shows its content
  * (the window manager opens it clear), the shell's own launch stays in front here ([NativeStream.holdsShell]): the stream's loader
  * goes on from it in the HDR window, and this window never shows the game; then it shows black under the HDR window. A launch
- * without the shell's (a shortcut's) shows black here meanwhile.
+ * without the shell's (a PlayStation's, a shortcut's) shows the loader's scene here meanwhile ([LaunchStandIn]), so the tunnel
+ * follows the tab at once, as on Android, and the HDR window's loader goes on from it.
  */
 @Composable
 internal fun StreamScreen(stream: NativeStream) {
     stream.hdrStreamWindow?.let { HdrInterface(stream, it) }
     when {
-        stream.holdsShell -> if (LaunchHandoff.startedAt == 0L) Box(Modifier.fillMaxSize().background(Color.Black).consumeAllTouches())
+        stream.holdsShell -> if (!stream.shellLaunch) LaunchStandIn(stream)
         stream.entrance.inDelosWindow -> StreamLayer(stream, hdr = false)
         else -> Box(Modifier.fillMaxSize().background(Color.Black))
+    }
+}
+
+/**
+ * The stream loader's scene (StreamLoader.show's card, colours and text scale) at the launch's clock, for the DELOS window while an
+ * HDR stream window opens for a launch without the shell's own: the loader itself runs in the HDR window from its opening and goes
+ * on from this picture there, as it goes on from the shell's launch (the clock and the tunnel's travel in [LaunchHandoff]). It owns
+ * nothing of the loader: its stages, cancel and arrival stay with the loader. A return into a kept console session is black, as
+ * the quiet loader is.
+ */
+@Composable
+private fun LaunchStandIn(stream: NativeStream) {
+    val intent = stream.intent
+    if (intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black).consumeAllTouches())
+        return
+    }
+    val res = stream.resources
+    val playStation = intent.hasExtra(PsConnection.EXTRA_CONSOLE)
+    val pcName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: stream.getString(R.string.stream_result_default_pc)
+    val title = if (playStation) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
+    val appearance = remember { AppearanceStore { ProfileStore.currentSettings(stream) }.appearance.value }
+    val card = remember(stream) {
+        val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
+        LaunchCard(0, title, StreamLoader.greeting(res, pcName),
+            GameArt("${intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)}/${intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, 0)}",
+                hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS),
+            if (playStation) null else LaunchHandoff.background, if (playStation) null else LaunchHandoff.logo,
+            StreamLoader.parameters(res, stream.prefConfig, 0, stream.prefConfig.width, stream.prefConfig.height), playStation = playStation)
+    }
+    val colors = if (playStation) playStationColors() else delosColors(appearance, systemAccentHue(stream))
+    val clock = if (appearance.reducedMotion) null else rememberLaunchClock(LaunchHandoff.startedAt)
+    CompositionLocalProvider(LocalDelosColors provides colors) {
+        Stage(textScale = appearance.uiScale / 100f) {
+            LaunchScene(card, LaunchHandoff.line, progress = { LaunchHandoff.progress }, opening = { 0f }, clock = clock,
+                modifier = Modifier.consumeAllTouches(), onCancel = { stream.cancelLoader() })
+        }
     }
 }
 

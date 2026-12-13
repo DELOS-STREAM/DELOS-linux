@@ -73,6 +73,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Fewer stream notices:** DELOS no longer shows the note that the gamepad type may change because of motion sensor emulation.
 
 ### Fixed
+- **PlayStation start without a black screen on Linux:** Starting a PS5 stream with HDR now goes straight from the PlayStation tab into the hyperspace tunnel, as on Android, instead of showing a black screen first.
+- **Total latency in PlayStation streams on Linux:** The statistics now show the Total latency of a PS5 stream instead of a dash.
 - **PSN sign-in in the Steam Deck's Game Mode (not verified on the Deck yet):** Signing in to PSN to pair a PlayStation no longer ends on a black page. Sony's page now opens inside DELOS, and you can fill it in with the controller or the touch screen. Passkeys don't work there: choose Can't sign in with passkey to sign in with an e-mail or a QR code, or use your password. ([#37](https://github.com/DELOS-STREAM/DELOS-linux/issues/37))
 - **HDR shortcut named right:** The stream menu's Send keys list now shows the HDR toggle as Win + Alt + B (HDR), which is what it sends, instead of ALT + B. ([#188](https://github.com/DELOS-STREAM/DELOS-android/issues/188))
 - **Glow of focused buttons:** A focused pill-shaped button, such as Create profile or a dialog's buttons, now glows along its whole shape instead of showing a round blob in its middle.

@@ -352,6 +352,57 @@ class NativeStreamLinuxTest {
     }
 
     /**
+     * A launch without the shell's launch screen (a PlayStation's, a shortcut's) starts the launch scene's clock itself, so the DELOS
+     * window's stand-in and the HDR window's loader share it instead of showing black, and its end leaves no clock for the next
+     * launch to take for the shell's; a launch from the shell keeps the shell's clock.
+     */
+    @Test fun aLaunchWithoutTheShellsStartsItsOwnLaunchClock() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-launch-clock").toFile()
+        val pc = java.net.ServerSocket(0, 8, java.net.InetAddress.getLoopbackAddress())
+        try {
+            val app = Context(root, root, ShellText("en"))
+            app.activityStarter = {}
+            val certificate = com.limelight.desktop.protocol.LinuxClientIdentity(root.toPath().resolve("pc")).clientCertificate
+            val intent = Intent().setClassName(app, DelosStreamActivity::class.java.name)
+                .putExtra(DelosStreamActivity.EXTRA_HOST, "127.0.0.1")
+                .putExtra(DelosStreamActivity.EXTRA_PORT, pc.localPort)
+                .putExtra(DelosStreamActivity.EXTRA_HTTPS_PORT, pc.localPort)
+                .putExtra(DelosStreamActivity.EXTRA_PC_UUID, "0E4A6D1C-2A3B-4C5D-8E9F-A0B1C2D3E4F5")
+                .putExtra(DelosStreamActivity.EXTRA_SERVER_CERT, certificate.encoded)
+                .putExtra(DelosStreamActivity.EXTRA_APP_ID, 7)
+                .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "Desktop")
+            for (fromShell in listOf(false, true)) {
+                com.limelight.shell.ui.LaunchHandoff.reset()
+                val shellClock = if (fromShell) System.nanoTime().also { com.limelight.shell.ui.LaunchHandoff.startedAt = it } else 0L
+                val asked = java.util.concurrent.CountDownLatch(1)
+                val answer = java.util.concurrent.CountDownLatch(1)
+                // The start waits at the network's metered check until the stream is ended
+                val stream = NativeStream(app, intent, meteredNetwork = {
+                    asked.countDown()
+                    answer.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    LinuxMeteredNetwork.State.NO
+                }) {}
+                EventQueue.invokeAndWait { stream.start() }
+                assertTrue(asked.await(5, java.util.concurrent.TimeUnit.SECONDS), "the start reaches the network's check")
+                assertEquals(fromShell, stream.shellLaunch)
+                val clock = com.limelight.shell.ui.LaunchHandoff.startedAt
+                if (fromShell) assertEquals(shellClock, clock, "the shell's clock goes on") else assertTrue(clock != 0L, "the launch's own clock runs")
+                EventQueue.invokeAndWait { stream.finish() }
+                answer.countDown()
+                StreamStops.awaitIdle { true }
+                repeat(3) { EventQueue.invokeAndWait {} }
+                if (fromShell) assertEquals(shellClock, com.limelight.shell.ui.LaunchHandoff.startedAt, "the shell's clock is the shell's to reset")
+                else assertEquals(0L, com.limelight.shell.ui.LaunchHandoff.startedAt, "the next launch inherits no clock")
+            }
+        } finally {
+            com.limelight.shell.ui.LaunchHandoff.reset()
+            pc.close()
+            root.deleteRecursively()
+        }
+    }
+
+    /**
      * The decode-to-draw measurement of the in-window presentation: a 1280x800 clip at 90 fps (the Steam Deck OLED's screen) goes
      * through the stream's own video path (the native callbacks, FFmpeg, the renderer) at its frame rate, while a scene draws
      * [StreamFrames] as the DELOS window does while a stream shows ([com.limelight.desktop.nativeapi.WindowFramePacer]): when a

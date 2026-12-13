@@ -127,6 +127,16 @@ internal class NativeStream(
      */
     val holdsShell: Boolean get() = entrance.holdsShell
 
+    /**
+     * The stream was launched from the shell's own launch screen (its tunnel stays in front while [holdsShell]); false for a launch
+     * without one (a PlayStation's, a shortcut's), whose stand-in scene the DELOS window shows meanwhile ([StreamScreen]). Set by [start].
+     */
+    var shellLaunch = false
+        private set
+
+    // The scene's clock this stream started itself (a launch without the shell's), 0 otherwise: the next launch must not inherit it
+    private var launchClock = 0L
+
     /** The panel's backlight for the stream menu's brightness ([LinuxBacklight]); null until the stream starts and without one. */
     @Volatile private var backlight: LinuxBacklight? = null
     override val screenBrightness: com.limelight.shell.StreamBrightness? get() = backlight
@@ -208,6 +218,10 @@ internal class NativeStream(
         DelosToastOverlay.attach(this)
         VolumeHud.attach(this)
         connectionWarning.attach(this)
+        // A launch without the shell's own starts the scene's clock here, as the shell's launch does: the loader (in the HDR window or
+        // this one) and the DELOS window's stand-in while the HDR window opens then share it, and the loader's end resets it
+        shellLaunch = com.limelight.shell.ui.LaunchHandoff.startedAt != 0L
+        if (!shellLaunch) com.limelight.shell.ui.LaunchHandoff.startedAt = System.nanoTime().also { launchClock = it }
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
@@ -784,6 +798,8 @@ internal class NativeStream(
             menu?.release()
             menu = null
             loader = null
+            // A loader that was never drawn did not reset the handoff: a later PlayStation launch would take it for the shell's
+            if (launchClock != 0L && com.limelight.shell.ui.LaunchHandoff.startedAt == launchClock) com.limelight.shell.ui.LaunchHandoff.reset()
             stats = null
             DelosToastOverlay.detach(session)
             VolumeHud.detach(session)
