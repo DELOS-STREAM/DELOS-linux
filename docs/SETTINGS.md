@@ -39,7 +39,9 @@ resolution list (presets of that ratio, or the screen's shape at 360p–2160p pl
 limit of a quarter more pixels than its 16:9 class) and, when changed, keeps the resolution if it fits else takes the one
 of nearest height. The stream still sends `list_resolution`. Device rules (`normalize`) check a saved resolution against
 every ratio, so loading never changes it; the unset default (1280 × 720) and a size the decoder cannot handle take the
-closest size the ratio offers (`AspectRatios.closest`; 1280 × 800 on a 16:10 screen). A saved size the ratio does not offer
+closest size the ratio offers (`AspectRatios.closest`; 1280 × 800 on a 16:10 screen). A new profile leaves the resolution
+unset, and the shell gives it that closest size as it starts (`StreamSettingsStore.pickDefaultResolution`), so the first
+stream uses the screen's own shape without Settings being opened; a chosen resolution stays. A saved size the ratio does not offer
 shows by its exact size with "(unavailable)". Global and per-app settings; not PlayStation (fixed 16:9 sizes).
 
 **Camera cutout** (`list_display_cutout`, `CameraCutout.kt`, #166, a Discord request): **Whole screen** (`whole`, default)

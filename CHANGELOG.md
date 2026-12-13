@@ -67,6 +67,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Linux streaming settings:** Full colour range and the PC resolution scale now reach the PC, View at top center places the picture, and turning off controller battery reports stops them.
 - **Settings on Linux:** Switches that only work on Android phones and tablets, such as screen orientation and the Joy-Con fix, no longer show.
 - **Debug info on Linux:** The first row now shows your Linux system and its release instead of Android, and Share diagnostic log says that it saves the log to your Downloads folder.
+- **First stream on a new device:** A new install on a screen that is not 16:9, such as the Steam Deck's, now streams in the screen's own shape right away, instead of 16:9 at 1280 × 720.
+- **PSN sign-in after pairing another account:** Pairing a PlayStation with a different PSN account now signs the old account out of PSN, so turning on internet play later never uses the old account.
 - **Texts for every system:** Help texts that DELOS also shows on Linux no longer talk about Android: the mouse pointer setting is now called Local mouse pointer, and the language, clock, background and version texts speak of the system.
 - **Settings lists at their ends:** Scrolling to the first or last row of any settings list now goes all the way, so the row and its glow are never half under the faded edge.
 - **PC that no longer accepts this device:** When the PC refuses to start a game because it no longer knows this device's pairing, DELOS now says so and tells you to check the device in the host's web UI or pair again. ([#184](https://github.com/DELOS-STREAM/DELOS-android/issues/184))

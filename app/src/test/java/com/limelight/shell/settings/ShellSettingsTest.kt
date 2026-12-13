@@ -288,6 +288,23 @@ class ShellSettingsTest {
         profiles.streamProfiles.close()
     }
 
+    @Test fun aNewProfileStreamsAtTheScreensOwnSizeBeforeSettingsWasEverOpened() {
+        val profiles = ProfileStore(context)
+        profiles.create("Player", 0)
+        val phone = SettingsCapabilities(listOf(NativeResolution(2400, 1080)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2400, nativeHeight = 1080)
+        val stream = StreamSettingsStore(catalog, profiles::settings)
+        // What the shell does as it starts: the 20:9 phone's size of 720p, as Settings would pick it, not 16:9 1280 x 720
+        stream.pickDefaultResolution(context.resources, phone)
+        PreferenceConfiguration.readPreferences(context).let { assertEquals(1600 to 720, it.width to it.height) }
+        // A resolution the player chose stays on the next start, also one the screen's shape does not offer
+        stream.write(spec("list_resolution"), "1280x720")
+        stream.pickDefaultResolution(context.resources, phone)
+        PreferenceConfiguration.readPreferences(context).let { assertEquals(1280 to 720, it.width to it.height) }
+        stream.close()
+        profiles.streamProfiles.close()
+    }
+
     @Test fun automaticBitrateUsesRequestedSdrChromaButHdrAlwaysUses420() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         prefs.edit().putString("video_format", "pyrowave").putString("list_resolution", "1920x1080")

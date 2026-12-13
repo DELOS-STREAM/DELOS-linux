@@ -146,24 +146,40 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
      * choices that are compared; the stored values do not depend on the language.
      */
     fun normalize(res: ShellText, caps: SettingsCapabilities) {
-        listOf("list_resolution", "list_fps", "video_format").forEach { key ->
+        normalizeResolution(res, caps)
+        listOf("list_fps", "video_format").forEach { key ->
             val spec = catalog.all.first { it.key == key }
-            // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
-            val choices = caps.choices(res, spec, if (key == "list_resolution") state.value + (AspectRatios.KEY to AspectRatios.ALL) else state.value)
-            if (choices.isEmpty()) return@forEach
-            val current = value(spec)
-            if (key == "list_resolution") {
-                // The unset default (1280 x 720) and a size the device cannot decode take the closest size the ratio offers:
-                // 1280 x 800 on a 16:10 screen
-                if (state.value[key] != null && choices.any { it.value == current }) return@forEach
-                val offered = caps.choices(res, spec, state.value).map { it.value }
-                val fallback = AspectRatios.closest(current as String, offered) ?: choices.first().value
-                if (fallback != current) write(spec, fallback)
-            } else if (choices.none { it.value == current }) {
+            val choices = caps.choices(res, spec, state.value)
+            if (choices.isNotEmpty() && choices.none { it.value == value(spec) }) {
                 write(spec, (choices.firstOrNull { it.value == if (key == "list_fps") "60" else "auto" } ?: choices.first()).value)
             }
         }
         if (caps.brokenHdr) catalog.all.firstOrNull { it.key == "checkbox_enable_hdr" }?.let { write(it, false) }
+    }
+
+    /**
+     * Gives a profile that never chose a resolution the one Settings picks for this screen ([normalize]: 1600 x 720 on a 20:9 phone,
+     * 1280 x 800 on a 16:10 screen), so its first stream does not wait for Settings to be opened. The shell runs it for the current
+     * profile; a chosen resolution stays.
+     */
+    fun pickDefaultResolution(res: ShellText, caps: SettingsCapabilities) {
+        if (state.value["list_resolution"] == null) normalizeResolution(res, caps)
+    }
+
+    private fun normalizeResolution(res: ShellText, caps: SettingsCapabilities) {
+        val spec = catalog.all.first { it.key == "list_resolution" }
+        // Device rules only: a saved resolution of another aspect ratio is never dropped here, only when the ratio changes
+        val choices = caps.choices(res, spec, state.value + (AspectRatios.KEY to AspectRatios.ALL))
+        if (choices.isEmpty()) return
+        val current = value(spec) as String
+        val unset = state.value[spec.key] == null
+        if (!unset && choices.any { it.value == current }) return
+        // The unset default (1280 x 720) and a size the device cannot decode take the closest size the ratio offers:
+        // 1280 x 800 on a 16:10 screen
+        val offered = caps.choices(res, spec, state.value).map { it.value }
+        val fallback = AspectRatios.closest(current, offered) ?: choices.first().value
+        // The unset default is written even when it stays 1280 x 720: the profile then has its own and the shell stops checking
+        if (fallback != current || unset) write(spec, fallback)
     }
 
     fun close() { observed?.unregisterOnSharedPreferenceChangeListener(listener) }

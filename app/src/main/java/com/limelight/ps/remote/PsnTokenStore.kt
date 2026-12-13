@@ -25,7 +25,8 @@ interface PsnSessionRecord {
  * What internet play keeps (opt-in): the PSN tokens, sealed at rest (platformSeal: the Android Keystore, DELOS for Linux a key file; a key that
  * cannot be used counts as signed out, never plain text), whether internet play is switched on, which PSN console (duid) each paired console
  * is, and a PSN session not yet left. The sign-in stays while internet play is off (owner, 2026-12-12: sign in once), until the player signs
- * out, PSN refuses it, the last PlayStation is removed or the app is uninstalled. All in the app's private preferences, excluded from backup.
+ * out, PSN refuses it, a console is paired with another PSN account, the last PlayStation is removed or the app is uninstalled. All in the
+ * app's private preferences, excluded from backup.
  */
 class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     private val app = context.applicationContext
@@ -171,20 +172,28 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
 
     /**
      * The account id (Base64) of Sony's sign-in [code]; with a [duid] (internet play asked for) the PSN tokens are kept too, and
-     * the second value says whether they were. Pairing never fails for internet play. Blocking network calls; PsSignInActivity and
+     * the second value says whether they were. A sign-in with another PSN account whose tokens are not kept (internet play not asked
+     * for, or PSN gave none to keep) signs the old account out ([signOut]): internet play must never come back on with the sign-in of
+     * an account this device no longer pairs with. Pairing never fails for internet play. Blocking network calls; PsSignInActivity and
      * DELOS for Linux's clipboard sign-in.
      */
     fun signIn(code: String, duid: String?, accountId: (String) -> ByteArray = PsOAuth::accountId,
                exchange: (String, String) -> Pair<PsnTokens?, ByteArray> = { c, d -> PsnAuth.exchange(c, d) }): Pair<String, Boolean> {
-        if (duid == null) return PsAccountId.toBase64(accountId(code)) to false
-        val (fresh, account) = exchange(code, duid)
+        val (fresh, account) = if (duid == null) null to accountId(code) else exchange(code, duid)
         if (fresh != null) {
             tokens = fresh
             // The sign-in of internet play turns it on (also pairing's, which asks for it only while it is on)
             if (tokens != null) setEnabled(true)
+        } else if (keptAccount()?.contentEquals(account) == false) {
+            PsLog.i(TAG, "a console was paired with another PSN account: the kept sign-in of the old one goes")
+            signOut()
         }
         return PsAccountId.toBase64(account) to (fresh != null && tokens != null)
     }
+
+    /** The 8-byte account id of the kept sign-in's PSN user; null without one (or a record from before it was kept). */
+    private fun keptAccount(): ByteArray? =
+        prefs.getString(ACCOUNT, null)?.let { runCatching { PsAccountId.fromUserId(it) }.getOrNull() }
 
     private fun consoleKeys() = prefs.all.keys.filter { it.startsWith(CONSOLE) }
 

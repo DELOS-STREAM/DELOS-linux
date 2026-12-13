@@ -246,6 +246,15 @@ fun Shell(
     val devices = remember { ShellDeviceActions(activityContext, shell, tracker, repo, setup, startupStore, feedback, scope, linkTester, linkTests) { reducedMotion } }
     val storedProfiles by profileStore.profiles.collectAsStateWithLifecycle()
     val profiles = previewProfiles ?: storedProfiles
+    // A profile that never chose a resolution streams at the size Settings picks for this screen, without Settings being opened
+    // first (StreamSettingsStore.pickDefaultResolution); the screen is read only while the resolution is unset
+    val profileId = profiles.current?.id
+    LaunchedEffect(activity, profileId) {
+        if (previewProfiles != null || activity == null || profileId == null || profileStore.settings().contains("list_resolution")) return@LaunchedEffect
+        val caps = withContext(Dispatchers.Default) { com.limelight.shell.settings.SettingsCapabilities.read(activity) }
+        val stream = com.limelight.shell.settings.StreamSettingsStore(profileStore.catalog, profileStore::settings)
+        try { stream.pickDefaultResolution(res, caps) } finally { stream.close() }
+    }
     val startup by startupStore.startup.collectAsStateWithLifecycle()
     val pcs by repo.pcs.collectAsStateWithLifecycle()
     val tutorialStore = remember(appContext) { TutorialStore(appContext) }

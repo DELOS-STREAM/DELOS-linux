@@ -70,6 +70,31 @@ class PsnTokenStoreTest {
         assertTrue(store.onFlow.value)
     }
 
+    @Test fun pairingWithAnotherAccountSignsTheOldOneOutAndTheSameAccountKeepsIt() {
+        store.tokens = tokens("access-1", now + 3_600_000L, account = "111")
+        store.setConsoleDuid("aabbccddeeff", "duid-console")
+        store.turnOff()
+        // Pairing again with the kept sign-in's account (internet play off) keeps it for turning internet play on
+        store.signIn("code", null, accountId = { PsAccountId.fromUserId("111") })
+        assertTrue(store.signedInFlow.value)
+        assertEquals("duid-console", store.consoleDuid("aabbccddeeff"))
+        // Another account: the old account's sign-in and console matches go, so internet play cannot come back on with them
+        store.signIn("code", null, accountId = { PsAccountId.fromUserId("222") })
+        assertFalse(store.signedInFlow.value)
+        assertNull(store.tokens)
+        assertNull(store.consoleDuid("aabbccddeeff"))
+        assertFalse(store.turnOn { fail("refreshed the old account's sign-in"); it })
+    }
+
+    @Test fun anotherAccountWhoseTokensCannotBeKeptAlsoSignsTheOldOneOut() {
+        store.tokens = tokens("access-1", now + 3_600_000L, account = "111")
+        // Internet play asked for, but PSN gave no refresh token for the new account: the console still pairs with it
+        assertEquals(PsAccountId.toBase64(PsAccountId.fromUserId("222")) to false,
+            store.signIn("code", "duid-2", exchange = { _, _ -> null to PsAccountId.fromUserId("222") }))
+        assertFalse(store.signedInFlow.value)
+        assertFalse(store.onFlow.value)
+    }
+
     @Test fun turningInternetPlayOffKeepsTheSignInAndTurningItOnAgainNeedsNoSignIn() {
         val t = tokens("access-1", now + 3_600_000L)
         store.tokens = t
