@@ -992,14 +992,16 @@ fun Shell(
                 ) { first ->
                     val hiddenCount = (library as? Library.Ready)?.hiddenCount ?: 0
                     val hiddenRow = showsHiddenRow(shell.screen, library, showHidden)
-                    val rowKeys = remember(hiddenRow, tv) {
+                    val hapticsRow = com.limelight.shell.ui.uiHapticsAvailable()
+                    val rowKeys = remember(hiddenRow, hapticsRow, tv) {
                         // A TV has no look rows here: its look is fixed but for the palette (docs/gui/PERFORMANCE.md)
-                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds", "haptics") +
+                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds") +
+                            (if (hapticsRow) listOf("haptics") else emptyList()) +
                             if (hiddenRow) listOf("show-hidden") else emptyList()
                     }
                     val navigation = rememberFocusedListNavigation(rowKeys, allowUpExit = false)
                     SideMenuScroll(navigation) {
-                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first), tv)
+                        SideMenuRows(appearance, update, navigation, Modifier.focusRequester(first), tv, hapticsRow)
                         if (hiddenRow) {
                             SettingRow(
                                 Symbols.VISIBILITY, res.getString(R.string.shell_side_show_hidden), RowValue.Toggle(showHidden) { repo.setShowHidden(it) },
@@ -1099,6 +1101,8 @@ private fun SideMenuRows(
     navigation: FocusedListNavigation<String>,
     firstModifier: Modifier,
     tv: Boolean,
+    /** Whether something can play the interface haptics ([com.limelight.shell.ui.uiHapticsAvailable]). */
+    haptics: Boolean,
 ) {
     val res = textResources()
     val themeDark = stringResource(R.string.shell_side_theme_dark)
@@ -1115,7 +1119,7 @@ private fun SideMenuRows(
     }
     SettingRow(Symbols.MUSIC_NOTE, stringResource(R.string.shell_side_sounds), RowValue.Toggle(appearance.sounds) { on -> update { it.copy(sounds = on) } },
         (if (tv) firstModifier else Modifier).focusedListRow(navigation, "sounds"), compact = true)
-    SettingRow(Symbols.HAPTICS, stringResource(R.string.shell_side_haptics), RowValue.Toggle(appearance.haptics) { on -> update { it.copy(haptics = on) } }, Modifier.focusedListRow(navigation, "haptics"), compact = true)
+    if (haptics) SettingRow(Symbols.HAPTICS, stringResource(R.string.shell_side_haptics), RowValue.Toggle(appearance.haptics) { on -> update { it.copy(haptics = on) } }, Modifier.focusedListRow(navigation, "haptics"), compact = true)
 }
 
 /** The game actions of the shell: start with the launch animation, quit with toasts, no dialogs. */

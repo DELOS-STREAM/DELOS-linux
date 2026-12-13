@@ -1,5 +1,8 @@
 package com.limelight.shell.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -7,15 +10,37 @@ import javax.sound.sampled.Clip
 import javax.sound.sampled.LineEvent
 
 /**
- * Whether the platform plays UI haptics: DELOS for Linux has none (a desktop pad rumbles through the stream engine only), so the
- * "Haptics" row is not shown rather than shown doing nothing (DELOS-STREAM/DELOS-linux#8).
+ * The game controllers a desktop app can pulse for the interface haptics (DELOS for Linux: SDL's rumble and a wired Razer Kishi's
+ * haptics interface). The app installs them in [DesktopCuePads]; the bare desktop shell has none.
  */
-internal const val UI_HAPTICS = false
+interface CuePads {
+    /** Whether a connected controller can vibrate; the Haptics rows show only then. */
+    val vibrating: StateFlow<Boolean>
+
+    /** Plays a one-time waveform, [timings] (ms) of [amplitudes] (0-255), on every connected controller that can vibrate. */
+    fun pulse(timings: LongArray, amplitudes: IntArray)
+}
+
+/** Where the desktop app puts its [CuePads], once at its start. */
+object DesktopCuePads {
+    @Volatile var pads: CuePads? = null
+}
+
+/**
+ * Whether the "Haptics" rows show (Android: always): a desktop has no motor of its own, so only while a connected controller can
+ * vibrate ([CuePads.vibrating]); a row that does nothing is not shown (DELOS-STREAM/DELOS-linux#33).
+ */
+@Composable
+internal fun uiHapticsAvailable(): Boolean {
+    val pads = DesktopCuePads.pads ?: return false
+    return pads.vibrating.collectAsState().value
+}
 
 /**
  * DELOS for Linux's [Feedback] (Android: Feedback.android.kt): the same UI sounds (res/raw/ui_<cue>.wav and its takes,
  * bundled as /delos/raw/), a random take that is never the one just played, the same repeat guard, and the intro's sound
- * track as the intro's clock. No haptics yet (desktop pads rumble through the stream engine only).
+ * track as the intro's clock. The haptics go through the same [CueHaptics] to the app's [CuePads]; a desktop has no motor of
+ * its own, so without a controller that can vibrate a cue buzzes nothing.
  *
  * The takes are decoded once to 16-bit PCM (the files are 24-bit WAVs, which Java Sound's mixers on macOS and on Linux's
  * PulseAudio/PipeWire do not open). A clip is opened per play and closed when it ends: the mixers have few lines, and
@@ -23,7 +48,14 @@ internal const val UI_HAPTICS = false
  */
 class Feedback {
     var soundsEnabled = true
-    var hapticsEnabled = true
+    var hapticsEnabled: Boolean
+        get() = haptics.enabled
+        set(value) { haptics.enabled = value }
+
+    private val haptics = CueHaptics(device = {}, controllers = {
+        val pads = DesktopCuePads.pads?.takeIf { it.vibrating.value }
+        if (pads == null) emptyList() else listOf(Rumbler { buzz -> pads.pulse(buzz.timings, buzz.amplitudes) })
+    })
 
     private class Pcm(val format: AudioFormat, val bytes: ByteArray)
 
@@ -69,8 +101,7 @@ class Feedback {
         val now = System.nanoTime() / 1_000_000
         if (now - lastPlayed[cue.ordinal] < REPEAT_GUARD_MS) return
         lastPlayed[cue.ordinal] = now
-        if (!soundsEnabled) return
-        runCatching {
+        if (soundsEnabled) runCatching {
             player.execute {
                 val pcm = takes[cue] ?: return@execute
                 val take = if (pcm.size < 2) 0 else (lastTake[cue.ordinal] + 1 + kotlin.random.Random.nextInt(pcm.size - 1)) % pcm.size
@@ -78,6 +109,7 @@ class Feedback {
                 open(pcm[take], closeAtEnd = true)?.start()
             }
         }
+        haptics.play(cue)
     }
 
     /** Android keeps its output open between cues; the desktop mixer needs nothing. */
