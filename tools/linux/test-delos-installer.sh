@@ -75,6 +75,28 @@ expect "uninstall follows XDG_DATA_HOME" "xdg/delos/shared_prefs/ps_consoles.jso
 HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
 expect "nothing to sign out is no error" 0 "$?"
 
+# --- Flatpak update: a release's bundle replaces the installed one of the same branch ---------------------------------
+# Releases keep the Flatpak branch (preview-39 for 1.6.3 and 1.7.0): Flatpak refuses a bundle of an installed ref unless it
+# reinstalls, as this stand-in does
+stand_in="$fixtures/bin"
+mkdir -p "$stand_in" "$fixtures/from" "$fixtures/work"
+cat > "$stand_in/flatpak" <<'FLATPAK'
+#!/usr/bin/env bash
+case $1 in
+    install) [[ " $* " == *" --reinstall "* ]] || { printf 'error: io.github.delos_stream.DelosPreview already installed\n' >&2; exit 1; }
+        printf 'installed %s\n' "${@: -1}" >>"$FLATPAK_CALLS" ;;
+    info) printf '/var/lib/flatpak/app/io.github.delos_stream.DelosPreview/current/active\n' ;;
+esac
+FLATPAK
+chmod +x "$stand_in/flatpak"
+bundle=delos-linux-1.7.0-preview-39-x86_64.flatpak
+printf 'bundle' > "$fixtures/from/$bundle"
+(cd "$fixtures/from" && sha256sum "$bundle" > "$bundle.sha256")
+FLATPAK_CALLS="$fixtures/flatpak-calls" PATH="$stand_in:$PATH" HOME="$home" \
+    installer_shell "from='$fixtures/from'; work='$fixtures/work'; log_file='$fixtures/installer.log'; install_flatpak" >/dev/null
+expect "an update installs the release's Flatpak over the installed one" "installed $fixtures/work/$bundle" \
+    "$(cat "$fixtures/flatpak-calls" 2>/dev/null)"
+
 # --- Steam shortcuts.vdf -----------------------------------------------------------------------------------------------
 if command -v python3 >/dev/null 2>&1; then
     helper="$fixtures/steam_helper.py"

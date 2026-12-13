@@ -370,7 +370,8 @@ install_flatpak() {
     local bundle location
     bundle=$(obtain 'delos-linux-*-x86_64.flatpak')
     progress 50 "Installing the Flatpak (the Freedesktop runtime may be downloaded too)"
-    run flatpak install --user -y --bundle "$bundle" || fail "Flatpak could not install DELOS."
+    # --reinstall: releases keep the Flatpak branch, and Flatpak refuses a bundle of an installed ref; the data stays
+    run flatpak install --user -y --reinstall --bundle "$bundle" || fail "Flatpak could not install DELOS."
     location=$(flatpak info --user --show-location "$FLATPAK_ID")
     launcher=
     steam_exe='"/usr/bin/flatpak"'
