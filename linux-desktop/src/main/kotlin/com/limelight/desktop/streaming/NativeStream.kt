@@ -693,8 +693,8 @@ internal class NativeStream(
         val played = kishi.waveform(SdlController.padIds(controllerNumber), pcm, bytes, sampleRate, prefConfig.controllerRumbleIntensity)
         if (played && !sensaRouteLogged) {
             sensaRouteLogged = true
-            DiagLog.i("Rumble", "DualSense haptics ( Hz) for controller  play as Kishi Sensa HD frames, " + // l10n-ignore
-                "controller intensity  %") // l10n-ignore
+            DiagLog.i("Rumble", "DualSense haptics ($sampleRate Hz) for controller $controllerNumber play as Kishi Sensa HD frames, " + // l10n-ignore
+                "controller intensity ${prefConfig.controllerRumbleIntensity} %") // l10n-ignore
         }
         return played
     }
