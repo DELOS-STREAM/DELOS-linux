@@ -55,7 +55,8 @@ unplugged pad (also its own 15-minute sleep) is looked for again at most every t
 A Kishi V3 Pro XL also plays DualSense haptics as Sensa HD frames ([RUMBLE.md](RUMBLE.md#razer-kishi-haptics), `SensaAnalyser.java`,
 shared with Android): a PS5's haptics units (`NativeStream`'s console listener, `consoleHaptics`) go to
 `RazerHapticsHidraw.waveform` (through `NativeStream.sensaWaveform`) before they are reduced to rumble. A PC's Vibepollo
-waveform (0x5601) for the XL is not wired yet: it joins the native `controllerHaptics` path of the DualSense voice coils. With an XL's node present, the Rumble feel row is left out of the PlayStation settings and the console
+waveform (0x5601) for a controller that is no wired DualSense goes there too (`NativeStream.onControllerHaptics`), and an
+XL arrives with `LI_CCAP_HAPTICS_PCM` on a PC stream so the PC sends it. With an XL's node present, the Rumble feel row is left out of the PlayStation settings and the console
 stream menu (`PsDesktopStreams.sensaPad`).
 
 ## Touchpads and the Steam Deck's trackpads

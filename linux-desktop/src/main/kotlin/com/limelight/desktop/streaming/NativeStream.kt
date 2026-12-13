@@ -668,7 +668,10 @@ internal class NativeStream(
     )
 
     override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) {
-        voiceCoils.native(controllerNumber, pcm, frames)
+        // Not a wired DualSense: a Kishi V3 Pro XL plays it as Sensa HD frames (Android: handleControllerHaptics, handleSensaHaptics)
+        if (!voiceCoils.native(controllerNumber, pcm, frames) && frames > 0) {
+            sensaWaveform(controllerNumber, pcm, frames * 4, VIBEPOLLO_HAPTICS_RATE)
+        }
     }
 
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {

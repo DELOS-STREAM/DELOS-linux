@@ -427,6 +427,9 @@ void allowRealSteamDeck() {
 // A DualSense or DualSense Edge (DualSenseController's ids)
 bool isDualSense(Uint16 vendor, Uint16 product) { return vendor == 0x054c && (product == 0x0ce6 || product == 0x0df2); }
 
+// A Razer Kishi V3 Pro XL (RazerHaptics.hasSensa: 1532:0729, 1532:0728 behind an Apple host)
+bool isKishiXl(Uint16 vendor, Uint16 product) { return vendor == 0x1532 && (product == 0x0729 || product == 0x0728); }
+
 // "0003:054C:0CE6.0007", a HID device's sysfs name: its bus (3 USB, 5 Bluetooth)
 bool hidDeviceBus(const std::string& name, unsigned& bus) {
     unsigned vendor = 0, product = 0, id = 0;
@@ -1141,6 +1144,10 @@ void announce(Pad& pad) {
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
     // Vibepollo waveform haptics: only a DualSense whose voice coils DELOS can reach, on a PC stream (ControllerHandler's arrival)
     if (pad.voiceCoils && voiceCoilsAllowed && padSink == nullptr) capabilities |= LI_CCAP_HAPTICS_PCM;
+    // and a Razer Kishi V3 Pro XL, which plays them as Sensa HD frames through its haptics interface (RazerHaptics.hasSensa)
+    if (padSink == nullptr && isKishiXl(SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller))) {
+        capabilities |= LI_CCAP_HAPTICS_PCM;
+    }
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
 #endif
