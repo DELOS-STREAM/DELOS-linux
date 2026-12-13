@@ -200,7 +200,6 @@
     <string name="summary_special_key_help">Anleitung zum Einrichten eigener Sondertasten</string>
 
     <!-- Toasts -->
-    <string name="toast_controller_type_changed">Der Gamepad-Typ kann sich wegen der Bewegungssensor-Emulation ändern</string>
 
     <!-- Permission justification -->
 

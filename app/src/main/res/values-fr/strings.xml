@@ -181,7 +181,6 @@
     <string name="title_special_key_help">Guide des touches personnalisées</string>
     <string name="summary_special_key_help">Instructions pour configurer des touches spéciales personnalisées</string>
 
-    <string name="toast_controller_type_changed">Le type de manette peut changer à cause de l’émulation des capteurs de mouvement</string>
 
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>

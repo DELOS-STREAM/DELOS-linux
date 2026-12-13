@@ -189,7 +189,6 @@
     <string name="summary_special_key_help">カスタム特殊キーの設定方法の説明</string>
 
     <!-- Toasts -->
-    <string name="toast_controller_type_changed">モーションセンサーのエミュレートにより、コントローラーの種類が変わる場合があります</string>
 
     <!-- Array strings -->
     <string name="resolution_360p">360p</string>

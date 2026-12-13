@@ -162,7 +162,6 @@
     <string name="summary_enable_perf_overlay">스트리밍 중 실시간 스트림 성능 정보를 표시해요</string>
     <string name="title_special_key_help">사용자 지정 키 안내</string>
     <string name="summary_special_key_help">사용자 지정 특수 키를 설정하는 방법을 안내해요</string>
-    <string name="toast_controller_type_changed">모션 센서 에뮬레이션 때문에 게임패드 유형이 바뀔 수 있어요</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>

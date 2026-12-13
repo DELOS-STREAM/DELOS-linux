@@ -204,7 +204,6 @@
     <string name="summary_special_key_help">Instructions about how to setup custom special keys</string>
 
     <!-- Toasts -->
-    <string name="toast_controller_type_changed">Gamepad type may be changed due to motion sensor emulation</string>
 
     <!-- Permission justification -->
 

@@ -68,6 +68,9 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Xbox and other gamepads stay Xbox pads:** A gamepad that is not a PlayStation controller no longer sends its gyroscope by default, so the PC keeps its Xbox button prompts, sound and rumble. Turn on Settings → Controls → Gyroscope on other gamepads to use its gyroscope.
 - **PlayStation frame pacing:** Phase lock is no longer offered for PlayStation streams, because a console cannot support it; if you had it chosen, the stream uses Lowest latency.
 
+### Removed
+- **Fewer stream notices:** DELOS no longer shows the note that the gamepad type may change because of motion sensor emulation.
+
 ### Fixed
 - **HDR shortcut named right:** The stream menu's Send keys list now shows the HDR toggle as Win + Alt + B (HDR), which is what it sends, instead of ALT + B. ([#188](https://github.com/DELOS-STREAM/DELOS-android/issues/188))
 - **Glow of focused buttons:** A focused pill-shaped button, such as Create profile or a dialog's buttons, now glows along its whole shape instead of showing a round blob in its middle.
