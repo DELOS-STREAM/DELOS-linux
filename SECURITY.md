@@ -53,6 +53,10 @@ The paired PC or registered console sends video and audio and receives the user'
   certificate pairing. Sign-in obtains the PSN account ID; registration stores the console credentials used for
   later sessions. Sony's sign-in page runs in a JavaScript-enabled WebView; the app exchanges the authorization
   code for an account ID rather than collecting the password (`PsOAuth`, `PsSignInActivity`, `PsConsoleStore`).
+  DELOS for Linux shows the page in a JavaFX WebView in a window of its own (`PsDesktopSignIn`, `LinuxPsSignIn`): its
+  cookies stay in memory for that one sign-in and its web storage in a temporary folder deleted when the window closes.
+  Only when that window cannot open (no GTK 3 or ALSA library on the system) does the page open in the system browser, with the
+  redirect address taken from the clipboard.
 - Internet play (Android and DELOS for Linux) is opt-in (PlayStation settings → Network → Play over the internet). Turning it on
   signs in once and keeps PSN access and refresh tokens (`PsnTokenStore`), used only for internet play of a PS5 that is not on
   the local network (`ps/remote/`). The tokens include the `psn:clientapp` scope, so they are account credentials: they
@@ -62,7 +66,7 @@ The paired PC or registered console sends video and audio and receives the user'
   DELOS for Linux has no Keystore of that kind: the record is sealed the same way under a random 256-bit key in
   `psn_tokens.key` in DELOS's data directory, created readable by the user only (0600; `PsnFileSeal`). That keeps the
   tokens out of the preferences, backups and logs as plain text, not from other processes of the same user. Its sign-in
-  opens Sony's page in the browser and takes the redirect address from the clipboard (as for pairing).
+  is the same as pairing's (above).
   Turning internet play off keeps the sealed tokens (so turning it on again needs no new sign-in); they are not used while it
   is off. **Sign out of PSN** (under the switch, after a confirmation), a refused refresh, pairing a console with another
   PSN account, removing the last paired
@@ -131,9 +135,9 @@ Outbound connections:
 | PlayStation console, TCP and UDP 9295 | PIN registration, session initialization and TCP control; UDP SRC2/SRC3 registration messages | Registration and session protocol data, account identity and control data |
 | PlayStation console, UDP 9296 | Takion stream | Session handshake, feedback and, when enabled, Opus microphone audio for console voice chat (Android: with the microphone permission; DELOS for Linux: the default recording device through Java Sound) |
 | PlayStation console, UDP 9297 | Senkusha network test before streaming | Unencrypted negotiation and echo probes |
-| `auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize` (HTTPS) | PSN sign-in: Android in a JavaScript-enabled WebView; DELOS for Linux in the system browser (no web view of its own) | OAuth client ID, scopes and redirect URL; Sony receives the sign-in |
+| `auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize` (HTTPS) | PSN sign-in: Android in a JavaScript-enabled WebView; DELOS for Linux in a JavaScript-enabled JavaFX WebView in its own window, the system browser only when that window cannot open | OAuth client ID, scopes and redirect URL; Sony receives the sign-in |
 | `auth.api.sonyentertainmentnetwork.com/2.0/oauth/token` and `/token/<access_token>` (HTTPS) | Authorization-code exchange and account-ID lookup | Authorization code or access token and Basic client credentials |
-| `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | Android: the WebView intercepts the authorization code instead of loading this URL. DELOS for Linux: the browser loads it and the user copies its address; DELOS reads the clipboard every 0.5 s only while the sign-in step waits, takes only text that is new since the step began, starts with this exact URL and carries a code, exchanges the code at once and keeps only the account ID. No local listener: Sony's client accepts only this redirect URL, so a loopback callback cannot receive it |
+| `https://remoteplay.dl.playstation.net/remoteplay/redirect` | OAuth redirect target | Android: the WebView intercepts the authorization code instead of loading this URL. DELOS for Linux: its sign-in window takes the code as soon as its page's address becomes this URL with a code, stops the page and closes. Only when that window cannot open: the browser loads it and the user copies its address; DELOS reads the clipboard every 0.5 s only while the sign-in step waits, takes only text that is new since the step began, starts with this exact URL and carries a code. Either way the code is exchanged at once and only the account ID is kept. No local listener: Sony's client accepts only this redirect URL, so a loopback callback cannot receive it |
 | `web.np.playstation.com/api/cloudAssistedNavigation` and `/api/sessionManager` (HTTPS) | Internet play (Android and DELOS for Linux) of a PS5 not found on the local network | PSN access token, the console list request, a Remote Play session, the start command and session messages carrying this device's network addresses (local, public) and ports |
 | `mobile-pushcl.np.communication.playstation.net` (HTTPS), then the push server it names (`wss://<host>/np/pushNotification`) | Internet play (Android and DELOS for Linux), for the length of the connection setup and the stream | PSN access token; Sony pushes the session's notifications |
 | `stun.l.google.com`, `stun1.l.google.com` to `stun4.l.google.com` (UDP 19302), `stun.cloudflare.com` (UDP 3478) | Internet play (Android and DELOS for Linux), at every connection, all at once with one server per address: up to four for the control path, up to three for the stream path | STUN Binding requests; the servers see the public IP address and port |

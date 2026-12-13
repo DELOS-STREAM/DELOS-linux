@@ -352,10 +352,10 @@ private fun InternetSignInStep(screen: Screen.PairPs) {
 
 /**
  * The sign-in screen of every PSN sign-in: the title, the note (or the failure) and the button that opens Sony's page in its own
- * full-screen activity, back there returns here (a desktop: the browser, the redirect address taken from the clipboard; psSignInNote
- * says so). [step]: pairing's progress line; [saved]: the account kept from an earlier sign-in, offered first (it gives way, and comes
- * back, when it stops or starts being offered); [internet]: the sign-in keeps the PSN tokens for internet play; [option]: under the
- * buttons (pairing's "Also play over the internet").
+ * full-screen activity, back there returns here (a desktop: the host's own sign-in window, else the browser and the redirect address
+ * taken from the clipboard; psSignInNote says which). [step]: pairing's progress line; [saved]: the account kept from an earlier
+ * sign-in, offered first (it gives way, and comes back, when it stops or starts being offered); [internet]: the sign-in keeps the PSN
+ * tokens for internet play; [option]: under the buttons (pairing's "Also play over the internet").
  */
 @Composable
 private fun SignInPrompt(
