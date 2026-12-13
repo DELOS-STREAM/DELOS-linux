@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">ぼかしはぼかした映像で帯を埋めます。グローは映像の明るい端から帯を照らします。</string>
     <string name="stream_help_ambient_opacity">アンビエント背景の見え方の強さです。すぐに反映され、保存されます。</string>
     <string name="stream_help_ambient_blur">アンビエント背景のやわらかさです。グローでは光のやわらかさです。</string>
+    <string name="title_ambient_remove_letterbox">レターボックスを除去</string>
+    <string name="help_checkbox_ambient_remove_letterbox">映画風のカットシーンなど、ゲームが画面の中に描く黒い帯を切り取り、その部分をアンビエント背景で埋めます。画面自体のサイズはそのままです。</string>
+    <string name="stream_help_ambient_remove_letterbox">ゲーム画面の中の黒い帯を切り取り、アンビエント背景で埋めます。すぐに反映され、保存されます。</string>
 </resources>

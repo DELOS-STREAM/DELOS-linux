@@ -574,7 +574,10 @@ No handheld stage is that narrow. The 480-wide stress stage is.
 
 #### 16:9 and the wide and tall shapes
 
-1. The position of the covers' row does not depend on the block.
+1. The position of the covers' row does not depend on the block. The row keeps its distance from the stage's bottom edge
+   on every stage height (`HomeStandard.rowTop`): drawn for 1080 px, it moves down by the extra height of a taller stage
+   (a 4:3 tablet's 1920 x 1440) and up on a lower one, and the title box is centered in the room above. Its covers keep
+   their 450 px.
 2. The info row is 44 x scale high.
 3. The info row ends 44 px above the focused cover's ring (`HomeStandard.INFO_RING_GAP`). At least 24 is required.
 4. The title box of 200 (the logo 180 high with 10 px of air) is centered between the status bar and the row.

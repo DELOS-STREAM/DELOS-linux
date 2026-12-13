@@ -84,7 +84,7 @@ hero, so the still → animated fade does not jump:
 
 | Case | Rule |
 |---|---|
-| Wide hero (SteamGridDB 1920×620 / 3840×1240 / 1600×650, wide covers) | Scaled to fill the width of the 2100×1260 hero area and aligned to the top (1920×620 → 2100×678 px). It is not cropped to 5:3: that crop loses about half of the image. |
+| Wide hero (SteamGridDB 1920×620 / 3840×1240 / 1600×650, wide covers) | Scaled to fill the width of the 2100×1260 hero area and aligned to the top (1920×620 → 2100×678 px). On a taller stage the band fills at least a share of the area that grows from half at 16:9 to two thirds at 4:3 and beyond (`HeroGeometry.minBandShare`), scaled by height with the sides cropped equally. It is not cropped to 5:3: that crop loses about half of the image. |
 | Image whose width-fit height reaches the area's height (aspect 5:3 or less: box art or a cover used as the background) | Fills the area and is cropped. |
 | Placeholder art | Not affected by hero scaling. |
 

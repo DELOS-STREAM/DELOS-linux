@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Desfoque preenche as barras com a imagem desfocada. Brilho as ilumina pelas bordas claras.</string>
     <string name="stream_help_ambient_opacity">Quanto o fundo ambiente aparece. Aplica e salva na hora.</string>
     <string name="stream_help_ambient_blur">Quão suave é o fundo ambiente; com Brilho, a suavidade da luz.</string>
+    <string name="title_ambient_remove_letterbox">Remover barras pretas</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Corta as barras pretas que o jogo desenha dentro da própria imagem, como em cenas de estilo cinema, e preenche esse espaço com o fundo ambiente. A imagem mantém o tamanho.</string>
+    <string name="stream_help_ambient_remove_letterbox">Corta as barras pretas dentro da imagem do jogo e as preenche com o fundo ambiente. Aplica e salva na hora.</string>
 </resources>

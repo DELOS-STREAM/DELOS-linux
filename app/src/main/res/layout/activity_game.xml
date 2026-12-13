@@ -5,14 +5,6 @@
     android:layout_height="match_parent"
     tools:context=".DelosStreamActivity" >
 
-    <!-- Ambient mode (#174): the fill of the bars around a fitted picture, behind the stream (AmbientLayer) -->
-    <TextureView
-        android:id="@+id/ambientView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:visibility="gone" />
-
     <View
         android:id="@+id/backgroundTouchView"
         android:layout_width="match_parent"
@@ -30,6 +22,15 @@
         android:focusedByDefault="true">
     <requestFocus />
     </com.limelight.ui.StreamContainer>
+
+    <!-- Ambient mode (#174): the fill of the bars around a fitted picture, over the stream and clear where the picture shows,
+         so it can also cover the bars a game draws inside its picture (#289; AmbientLayer) -->
+    <TextureView
+        android:id="@+id/ambientView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 
 <!--    <com.limelight.ui.ApertureViewGroup-->
 <!--        android:layout_width="match_parent"-->

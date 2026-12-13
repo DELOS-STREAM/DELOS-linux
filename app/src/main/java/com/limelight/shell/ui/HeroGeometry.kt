@@ -84,7 +84,23 @@ internal object HeroGeometry {
         if (srcWidth <= 0 || srcHeight <= 0) return Layout(false, 0f, 0f, area.width, area.height, 0f)
         val fitHeight = area.width * srcHeight / srcWidth
         if (fitHeight >= area.height) return cover(area, srcWidth, srcHeight)
-        return Layout(true, 0f, 0f, area.width, fitHeight, min(FADE, fitHeight))
+        // On a taller stage the width-fitted band would fill only a third of the screen: it is scaled up to a share of the
+        // area that grows with the stage's height, its sides cropped equally (owner, on an iPad; DELOS for Apple does the
+        // same). On 16:9 a SteamGridDB hero already fills more than half, so nothing changes there.
+        val bandHeight = max(fitHeight, area.height * minBandShare(area))
+        val bandWidth = bandHeight * srcWidth / srcHeight
+        return Layout(true, (area.width - bandWidth) / 2f, 0f, bandWidth, bandHeight, min(FADE, bandHeight))
+    }
+
+    /**
+     * The least share of the area's height a width-fitted band fills: half on 16:9, growing evenly with the stage's height
+     * to two thirds at 4:3 and beyond.
+     */
+    fun minBandShare(area: HeroArea): Float {
+        val wide = 1260f / 2100f
+        val tall = 1680f / 2100f
+        val t = ((area.height / area.width - wide) / (tall - wide)).coerceIn(0f, 1f)
+        return .5f + t * (2f / 3f - .5f)
     }
 
     /** The image scaled to fill the whole [area] and centered (ContentScale.Crop), whatever its shape. */

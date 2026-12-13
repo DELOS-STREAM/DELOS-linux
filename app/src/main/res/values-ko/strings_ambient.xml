@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">블러는 흐린 화면으로 띠를 채워요. 글로우는 화면의 밝은 가장자리에서 띠를 밝혀요.</string>
     <string name="stream_help_ambient_opacity">앰비언트 배경이 얼마나 강하게 보이는지 정해요. 바로 적용되고 저장돼요.</string>
     <string name="stream_help_ambient_blur">앰비언트 배경의 부드러움이에요. 글로우에서는 빛의 부드러움이에요.</string>
+    <string name="title_ambient_remove_letterbox">레터박스 제거</string>
+    <string name="help_checkbox_ambient_remove_letterbox">영화 같은 컷신처럼 게임이 화면 안에 그리는 검은 띠를 잘라 내고, 그 자리를 앰비언트 배경으로 채워요. 화면 자체의 크기는 그대로예요.</string>
+    <string name="stream_help_ambient_remove_letterbox">게임 화면 안의 검은 띠를 잘라 내고 앰비언트 배경으로 채워요. 바로 적용되고 저장돼요.</string>
 </resources>

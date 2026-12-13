@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Розмиття заповнює смуги розмитим зображенням. Сяйво освітлює їх від яскравих країв.</string>
     <string name="stream_help_ambient_opacity">Наскільки помітне фонове підсвічування. Діє одразу й зберігається.</string>
     <string name="stream_help_ambient_blur">Наскільки м’яке фонове підсвічування; для Сяйва — наскільки м’яке світло.</string>
+    <string name="title_ambient_remove_letterbox">Прибрати чорні смуги</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Обрізає чорні смуги, які гра малює всередині власного зображення, як-от у кінематографічних катсценах, і заповнює це місце фоновим підсвічуванням. Саме зображення зберігає розмір.</string>
+    <string name="stream_help_ambient_remove_letterbox">Обрізає чорні смуги всередині зображення гри й заповнює їх фоновим підсвічуванням. Діє одразу й зберігається.</string>
 </resources>

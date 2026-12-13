@@ -369,15 +369,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val home = remember(stage.stageWidth, stage.stageHeight, stage.shape, stage.safe, uiScale) {
         if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, uiScale, stage.safe.top, stage.safe.bottom) else null
     }
-    // A wide stage lower than 1080 (2205 x 1015 for a 2608 x 1200 phone) has less room under the standard row than a 450 px cover: the
-    // row squeezed the covers' height and left their width, so they turned square (Reddit, 2026-11-24). They shrink whole instead
-    val covers = remember(home, stage.stageHeight, uiScale) {
-        if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale))
-        else {
-            val fit = (stage.stageHeight - HomeStandard.rowTop(uiScale) - HomeStandard.ROW_PAD - STANDARD_ROW_BOTTOM) / HomeCompact.COVER_HEIGHT
-            if (fit >= 1f) StandardCovers else CoverGeometry(fit.coerceAtLeast(HomeCompact.HARD_FLOOR), 150f)
-        }
-    }
+    val covers = remember(home) { if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale)) else StandardCovers }
     // The focused game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     val resumes = rememberResumes()
     // The info block (title, pills, streaming time) follows the focus one frame later: a move's first frame then recomposes only the
@@ -389,7 +381,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         infoGame = focused
     }
     val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
-    val standard = remember(uiScale, stage.safe.top) { HomeStandard.layout(uiScale, stage.safe.top) }
+    val standard = remember(uiScale, stage.safe.top, stage.stageHeight) { HomeStandard.layout(uiScale, stage.safe.top, stage.stageHeight) }
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
@@ -575,7 +567,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     // A mouse's plain wheel scrolls the row too (a trackpad's sideways swipe already does)
                     .wheelScrollsRow(rowState)
                     // The scroll area reaches down to the stage's bottom edge: the focused cover's glow (about 110 px under a 450 px cover) is never cut
-                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale)).px)
+                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale, stage.stageHeight)).px)
                     .graphicsLayer {
                         alpha = rowAlpha.value
                         translationX = rowBounce.value

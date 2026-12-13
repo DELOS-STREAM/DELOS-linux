@@ -82,6 +82,7 @@ class PsSettingsLogicTest {
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
+            "checkbox_ambient_remove_letterbox",
         ), keys.toSet())
         PsSettingsTab.entries.forEach { tab ->
             assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") }, tab.classic)

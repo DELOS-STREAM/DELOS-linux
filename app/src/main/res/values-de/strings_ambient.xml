@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Unschärfe füllt die Balken mit dem weichen Bild. Leuchten erhellt sie von hellen Bildrändern aus.</string>
     <string name="stream_help_ambient_opacity">Wie stark der Ambient-Hintergrund zu sehen ist. Gilt sofort und wird gespeichert.</string>
     <string name="stream_help_ambient_blur">Wie weich der Ambient-Hintergrund ist; bei Leuchten, wie weich sein Licht ist.</string>
+    <string name="title_ambient_remove_letterbox">Letterbox entfernen</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Schneidet schwarze Balken ab, die das Spiel in sein eigenes Bild zeichnet, etwa in filmartigen Zwischensequenzen, und füllt den Platz stattdessen mit dem Ambient-Hintergrund. Das Bild selbst behält seine Größe.</string>
+    <string name="stream_help_ambient_remove_letterbox">Schneidet schwarze Balken im Spielbild ab und füllt sie mit dem Ambient-Hintergrund. Gilt sofort und wird gespeichert.</string>
 </resources>

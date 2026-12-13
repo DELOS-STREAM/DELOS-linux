@@ -45,6 +45,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
                    latency_threads.c \
                    minisdl.c \
                    ps_opus.c \
+                   openssl_armcap.c \
 
 
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/moonlight-common-c/enet/include \

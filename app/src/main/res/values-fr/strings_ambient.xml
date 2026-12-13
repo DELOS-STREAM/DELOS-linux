@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Flou remplit les bandes de l’image floutée. Lueur les éclaire depuis les bords vifs de l’image.</string>
     <string name="stream_help_ambient_opacity">Intensité du fond d’ambiance ; immédiate et gardée.</string>
     <string name="stream_help_ambient_blur">Douceur du fond d’ambiance ; avec Lueur, douceur de sa lumière.</string>
+    <string name="title_ambient_remove_letterbox">Retirer les bandes noires</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Retire les bandes noires que le jeu dessine dans sa propre image, comme dans les cinématiques façon film, et remplit cet espace avec le fond d’ambiance. L’image garde sa taille.</string>
+    <string name="stream_help_ambient_remove_letterbox">Retire les bandes noires dans l’image du jeu et les remplit du fond d’ambiance ; immédiat et gardé.</string>
 </resources>

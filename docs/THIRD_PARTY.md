@@ -99,6 +99,12 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 - `openssl/include/openssl/configuration.h` is one generated header (the x86_64 variant) used for all
   ABIs, as upstream ships it. Delos calls only the EVP and RAND functions listed above, which do not
   depend on the affected `BN_ULONG` width.
+- OpenSSL's arm64 CPU feature setup runs as a constructor of `libmoonlight-core.so` and trusts the kernel's
+  `HWCAP2_SVE2` alone: it then executes the SVE instruction `cntb`. A kernel that reports SVE2 without SVE
+  (the Android emulator on Apple-silicon Macs) gets SIGILL while the library loads.
+  `moonlight-core/openssl_armcap.c` runs first and, only for that inconsistent report, hands OpenSSL its
+  `OPENSSL_armcap` override with the same capability mask minus SVE and SVE2
+  ([#290](https://github.com/DELOS-STREAM/DELOS-android/issues/290)).
 
 ## 2. Native source code
 

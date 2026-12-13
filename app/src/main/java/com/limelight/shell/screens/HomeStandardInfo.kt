@@ -29,19 +29,28 @@ internal object HomeStandard {
     /** The air between the info row and the focused cover's ring (never under [HomeCompact.GAP_CHIPS]). */
     const val INFO_RING_GAP = 44f
 
-    fun rowTop(scale: Float): Float = ROW_TOP - (scale - 1f) * ROW_SHIFT
+    /** The stage height the row's top and bottom numbers are drawn for. */
+    const val DESIGN_HEIGHT = 1080f
+
+    /**
+     * The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is
+     * always at the bottom with the same margin): on a taller stage (a 4:3 tablet is 1920 x 1440) it moves down by the extra
+     * height, the room above it grows, and the title is centred in that room. At 1080 nothing changes.
+     */
+    fun rowTop(scale: Float, stageHeight: Float = DESIGN_HEIGHT): Float =
+        ROW_TOP + (stageHeight - DESIGN_HEIGHT) - (scale - 1f) * ROW_SHIFT
 
     /** Where the focused cover's ring begins (its growth and the 10 px ring included). */
-    fun ringTop(scale: Float): Float = rowTop(scale) + ROW_PAD - HomeCompact.ringReach(HomeCompact.COVER_HEIGHT)
+    fun ringTop(scale: Float, stageHeight: Float = DESIGN_HEIGHT): Float = rowTop(scale, stageHeight) + ROW_PAD - HomeCompact.ringReach(HomeCompact.COVER_HEIGHT)
 
     /** Where the info row begins. */
-    fun infoTop(scale: Float): Float = ringTop(scale) - INFO_RING_GAP - HomeCompact.blockHeight(scale)
+    fun infoTop(scale: Float, stageHeight: Float = DESIGN_HEIGHT): Float = ringTop(scale, stageHeight) - INFO_RING_GAP - HomeCompact.blockHeight(scale)
 
     /** The layout at [scale]; [safeTop] is the display cutout. */
-    fun layout(scale: Float, safeTop: Float = 0f): StandardInfo {
+    fun layout(scale: Float, safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT): StandardInfo {
         val statusBottom = safeTop + Compact.STATUS_BAR * scale
         val height = HomeCompact.blockHeight(scale)
-        val room = infoTop(scale) - statusBottom
+        val room = infoTop(scale, stageHeight) - statusBottom
         // The box keeps its size unless the room is smaller than it and the two least gaps
         val box = minOf(TITLE_BOX, room - 2f * HomeCompact.GAP_STATUS).coerceAtLeast(0f)
         val gap = (room - box) / 2f

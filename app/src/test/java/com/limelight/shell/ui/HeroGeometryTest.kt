@@ -67,8 +67,28 @@ class HeroGeometryTest {
         // The area allows nothing shorter than the fade for any real image, but the mask must stay inside the band
         val flat = HeroGeometry.layout(area, 21000, 1000)
         assertTrue(flat.extended)
-        assertEquals(100f, flat.height, delta)
-        assertEquals(100f, flat.fade, delta)
+        // A very flat image is still scaled up to half of the (16:9) area, its sides cropped; the fade stays 160
+        assertEquals(630f, flat.height, delta)
+        assertEquals(160f, flat.fade, delta)
+        assertTrue(flat.left < 0f)
+    }
+
+    @Test fun aTallerStageScalesTheBandUpToTwoThirdsOfTheArea() {
+        // 4:3: a 1920 x 1440 stage, an area of 2100 x 1680; the width-fitted band would be 678 px (40 %), now 1120 (two thirds)
+        val tall = HeroArea.of(1920f, 1440f)
+        val layout = HeroGeometry.layout(tall, 1920, 620)
+        assertTrue(layout.extended)
+        assertEquals(1120f, layout.height, delta)
+        // Scaled by the height, so wider than the area and centred: the sides are cropped equally
+        assertTrue(layout.width > tall.width)
+        assertEquals(-(layout.width - tall.width) / 2f, layout.left, delta)
+        // The share grows evenly between 16:9 (half) and 4:3 (two thirds)
+        assertEquals(.5f, HeroGeometry.minBandShare(area), 1e-6f)
+        assertEquals(2f / 3f, HeroGeometry.minBandShare(tall), 1e-6f)
+        assertEquals(.5f + .5f * (2f / 3f - .5f), HeroGeometry.minBandShare(HeroArea.of(1920f, 1260f)), 1e-6f)
+        // On 16:9 a 1920 x 620 hero is unchanged: 678 of 1260 is already above half
+        assertEquals(678.125f, HeroGeometry.layout(area, 1920, 620).height, delta)
+        assertEquals(0f, HeroGeometry.layout(area, 1920, 620).left, delta)
     }
 
     @Test fun unknownSizesFillTheArea() {

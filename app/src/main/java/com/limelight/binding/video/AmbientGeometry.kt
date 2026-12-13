@@ -10,36 +10,48 @@ data class AmbientRect(val x: Float, val y: Float, val width: Float, val height:
 
 /**
  * The bars around a fitted picture on its screen, pixels (DELOS for Apple `AmbientBars`, MetalAmbient.swift); [of] is null
- * when the picture covers the screen.
+ * when the picture covers the screen. A trimmed picture (#289, [LetterboxDetector]) may leave bars on both axes: [first] and
+ * [second] are the pair Glow lights, [otherFirst] and [otherSecond] the other axis's.
  */
 data class AmbientBars(
-    /** The bars are above and below the picture (else left and right). */
+    /** The bars Glow lights are above and below the picture (else left and right). */
     val topAndBottom: Boolean,
     /** The top or left bar's thickness, and the bottom or right one's (one may be 0 with a top-aligned picture). */
     val first: Float,
     val second: Float,
+    /** The other axis's bars: left and right with [topAndBottom], else top and bottom. */
+    val otherFirst: Float = 0f,
+    val otherSecond: Float = 0f,
 ) {
-    /** The bars' rectangles on a [width] × [height] screen (only those at least a pixel thick). */
+    /**
+     * The rectangles around the picture on a [width] × [height] screen, only those at least a pixel thick: the top and bottom
+     * bars across the whole screen, the left and right ones beside the picture.
+     */
     fun rectangles(width: Float, height: Float): List<AmbientRect> = buildList {
-        if (topAndBottom) {
-            if (first >= 1) add(AmbientRect(0f, 0f, width, first))
-            if (second >= 1) add(AmbientRect(0f, height - second, width, second))
-        } else {
-            if (first >= 1) add(AmbientRect(0f, 0f, first, height))
-            if (second >= 1) add(AmbientRect(width - second, 0f, second, height))
-        }
+        val top = if (topAndBottom) first else otherFirst
+        val bottom = if (topAndBottom) second else otherSecond
+        val left = if (topAndBottom) otherFirst else first
+        val right = if (topAndBottom) otherSecond else second
+        val middle = height - top - bottom
+        if (top >= 1) add(AmbientRect(0f, 0f, width, top))
+        if (bottom >= 1) add(AmbientRect(0f, height - bottom, width, bottom))
+        if (left >= 1 && middle >= 1) add(AmbientRect(0f, top, left, middle))
+        if (right >= 1 && middle >= 1) add(AmbientRect(width - right, top, right, middle))
     }
 
     companion object {
-        /** The bars around [picture] on a [width] × [height] screen; null when there are none. */
+        /** The bars around [picture] on a [width] × [height] screen; null when there are none. Glow lights the larger pair. */
         @JvmStatic fun of(picture: AmbientRect, width: Float, height: Float): AmbientBars? {
-            val top = picture.y
-            val bottom = height - picture.y - picture.height
-            val left = picture.x
-            val right = width - picture.x - picture.width
+            val top = max(0f, picture.y)
+            val bottom = max(0f, height - picture.y - picture.height)
+            val left = max(0f, picture.x)
+            val right = max(0f, width - picture.x - picture.width)
+            val vertical = top + bottom >= 1
+            val horizontal = left + right >= 1
             return when {
-                top + bottom >= 1 -> AmbientBars(true, max(0f, top), max(0f, bottom))
-                left + right >= 1 -> AmbientBars(false, max(0f, left), max(0f, right))
+                vertical && (!horizontal || (top + bottom) * width >= (left + right) * height) ->
+                    AmbientBars(true, top, bottom, left, right)
+                horizontal -> AmbientBars(false, left, right, top, bottom)
                 else -> null
             }
         }
@@ -48,6 +60,31 @@ data class AmbientBars(
 
 /** The pure parts of Ambient mode's drawing ([AmbientRenderer]): what is copied, where, and the Glow's edge samples. */
 object AmbientGeometry {
+    /** The whole picture as a part of itself. */
+    @JvmField val WHOLE = AmbientRect(0f, 0f, 1f, 1f)
+
+    /**
+     * [picture] (on the screen, pixels) without [inset] of it cut off each side, rounded inward to whole pixels, and the part of
+     * the picture it shows (0–1). No cut is [picture] itself and [WHOLE] (DELOS for Apple `MetalAmbient.trimmed`).
+     */
+    @JvmStatic fun trimmed(picture: AmbientRect, inset: LetterboxInset): Pair<AmbientRect, AmbientRect> {
+        if (inset == LetterboxInset.NONE || picture.width <= 0 || picture.height <= 0) return picture to WHOLE
+        // Inward, past a rounding error of the parts (+ 0 makes a -0 at the screen's edge 0)
+        fun up(value: Double) = ceil(value - 1e-6).toFloat() + 0f
+        fun down(value: Double) = floor(value + 1e-6).toFloat()
+        val left = up(picture.x + inset.horizontal * picture.width)
+        val right = down(picture.x + (1 - inset.horizontal) * picture.width)
+        val top = up(picture.y + inset.vertical * picture.height)
+        val bottom = down(picture.y + (1 - inset.vertical) * picture.height)
+        if (right <= left || bottom <= top) return picture to WHOLE
+        return AmbientRect(left, top, right - left, bottom - top) to AmbientRect((left - picture.x) / picture.width,
+            (top - picture.y) / picture.height, (right - left) / picture.width, (bottom - top) / picture.height)
+    }
+
+    /** [part] (0–1) of the picture's part [shown], in the whole picture's coordinates (DELOS for Apple `MetalAmbient.within`). */
+    @JvmStatic fun within(shown: AmbientRect, part: AmbientRect): AmbientRect = AmbientRect(shown.x + part.x * shown.width,
+        shown.y + part.y * shown.height, part.width * shown.width, part.height * shown.height)
+
     /** Blur's copy is this many times smaller than the screen, Glow's light field this many (MetalAmbient.swift). */
     const val BLUR_DIVISOR = 12
     const val GLOW_DIVISOR = 4
@@ -118,11 +155,13 @@ object AmbientGeometry {
 
     /**
      * Glow, step 1 (the band pass `ambientBandFragment` of DELOS for Apple): the average colour of each slice of the two edge
-     * bands of a picture in [pixels] (`0xAARRGGBB`, rows from the top, [width] × [height]). 4 × 3 samples per slice, as the
-     * prototype's bins of 4 × 3 pixels, each filtered linearly between the pixels and clamped at the picture's edges. Edge 0 is the
-     * top or left, edge 1 the bottom or right; `r, g, b` per slice, 0–1.
+     * bands of a picture in [pixels] (`0xAARRGGBB`, rows from the top, [width] × [height]), or of its part [shown] (0–1) when
+     * a letterbox is cut off. 4 × 3 samples per slice, as the prototype's bins of 4 × 3 pixels, each filtered linearly between
+     * the pixels and clamped at the picture's edges. Edge 0 is the top or left, edge 1 the bottom or right; `r, g, b` per slice,
+     * 0–1.
      */
-    @JvmStatic fun bandProfiles(pixels: IntArray, width: Int, height: Int, slices: Int, topAndBottom: Boolean): List<FloatArray> =
+    @JvmStatic @JvmOverloads fun bandProfiles(pixels: IntArray, width: Int, height: Int, slices: Int, topAndBottom: Boolean,
+                                              shown: AmbientRect = WHOLE): List<FloatArray> =
         List(2) { edge ->
             val profile = FloatArray(slices * 3)
             val sample = FloatArray(3)
@@ -134,8 +173,9 @@ object AmbientGeometry {
                     val along = (slice + (a + 0.5f) / 4) / slices
                     var depth = (d + 0.5f) / 3 * AmbientGlow.BAND
                     if (edge == 1) depth = 1 - depth
-                    if (topAndBottom) bilinear(pixels, width, height, along, depth, sample)
-                    else bilinear(pixels, width, height, depth, along, sample)
+                    val u = if (topAndBottom) along else depth
+                    val v = if (topAndBottom) depth else along
+                    bilinear(pixels, width, height, shown.x + u * shown.width, shown.y + v * shown.height, sample)
                     r += sample[0]
                     g += sample[1]
                     b += sample[2]

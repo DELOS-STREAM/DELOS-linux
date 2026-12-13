@@ -182,6 +182,7 @@ fun settingIcon(key: String): String? = when (key) {
     "list_ambient_style" -> Symbols.MAGIC_WAND
     "seekbar_ambient_opacity" -> Symbols.OPACITY
     "seekbar_ambient_blur" -> Symbols.BLUR_ON
+    "checkbox_ambient_remove_letterbox" -> Symbols.ASPECT_RATIO
     "checkbox_enable_pip" -> Symbols.PICTURE_IN_PICTURE
     "checkbox_window_fullscreen" -> Symbols.FULLSCREEN
     "checkbox_show_onscreen_controls" -> Symbols.JOYSTICK

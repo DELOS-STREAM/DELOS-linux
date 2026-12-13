@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Rozostření vyplní pruhy rozmazaným obrazem. Záře je rozsvítí od jasných okrajů obrazu.</string>
     <string name="stream_help_ambient_opacity">Jak výrazně je ambientní pozadí vidět. Platí hned a uloží se.</string>
     <string name="stream_help_ambient_blur">Jak jemné je ambientní pozadí; u stylu Záře, jak měkké je jeho světlo.</string>
+    <string name="title_ambient_remove_letterbox">Ořezat pruhy v obraze</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Ořízne černé pruhy, které hra kreslí přímo do obrazu (třeba ve filmových cutscénách), a jejich místo vyplní ambientním pozadím. Samotný obraz si zachová velikost.</string>
+    <string name="stream_help_ambient_remove_letterbox">Ořízne černé pruhy uvnitř obrazu hry a vyplní je ambientním pozadím. Platí hned a uloží se.</string>
 </resources>

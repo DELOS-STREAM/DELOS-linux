@@ -44,6 +44,17 @@ class AmbientLayerTest {
         assertEquals(View.GONE, fill.visibility)
     }
 
+    @Test fun removeLetterboxingShowsTheFillOverAPictureThatFillsTheScreen() {
+        // A 16:9 picture filling a 16:9 screen: the game's own bars inside it may still be filled (#289)
+        layer.setSettings(AmbientSettings(enabled = true, removeLetterbox = true))
+        place(1920, 1080, 0, 0, 1920, 1080)
+        assertEquals(View.VISIBLE, fill.visibility)
+        // Clear where the picture shows: the stream is seen through it
+        assertEquals(false, fill.isOpaque)
+        layer.setSettings(AmbientSettings(enabled = false, removeLetterbox = true))
+        assertEquals(View.GONE, fill.visibility)
+    }
+
     @Test fun aZoomedPictureThatCoversTheScreenLeavesNoBars() {
         place(2048, 1536, 0, 192, 2048, 1152)
         picture.scaleX = 1.5f

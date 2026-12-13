@@ -688,6 +688,14 @@
             app:iconSpaceReserved="false"
             seekbar:min="20"
             seekbar:step="5" />
+        <!-- Remove letterboxing (#289): the bars a game draws inside its picture cut off, the fill in their place -->
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:dependency="checkbox_ambient_mode"
+            android:key="checkbox_ambient_remove_letterbox"
+            android:summary="@string/help_checkbox_ambient_remove_letterbox"
+            android:title="@string/title_ambient_remove_letterbox"
+            app:iconSpaceReserved="false" />
 			
         <CheckBoxPreference
             android:defaultValue="false"

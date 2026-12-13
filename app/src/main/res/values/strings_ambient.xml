@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Blur fills the bars with the blurred picture. Glow lights them from the picture\'s bright edges.</string>
     <string name="stream_help_ambient_opacity">How strongly the ambient background shows. Applies at once and is saved.</string>
     <string name="stream_help_ambient_blur">How soft the ambient background is; with Glow, how soft its light is.</string>
+    <string name="title_ambient_remove_letterbox">Remove letterboxing</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Cuts off black bars that the game draws inside its own picture, such as in film-style cutscenes, and fills that space with the ambient background instead. The picture itself keeps its size.</string>
+    <string name="stream_help_ambient_remove_letterbox">Cuts off black bars inside the game\'s picture and fills them with the ambient background. Applies at once and is saved.</string>
 </resources>

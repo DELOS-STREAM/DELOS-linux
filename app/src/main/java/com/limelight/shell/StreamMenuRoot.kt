@@ -736,6 +736,11 @@ private fun PageRows(
                                         host.setAmbient(host.ambient.copy(blur = it))
                                         changesTick()
                                     }, entry(row), enabled = host.ambient.enabled)
+                                MoreRow.AMBIENT_REMOVE_LETTERBOX -> KeyedRow(Symbols.ASPECT_RATIO, R.string.title_ambient_remove_letterbox, row,
+                                    RowValue.Toggle(host.ambient.removeLetterbox) {
+                                        host.setAmbient(host.ambient.copy(removeLetterbox = it))
+                                        changesTick()
+                                    }, entry(row), enabled = host.ambient.enabled)
                                 MenuKey.ZOOM -> KeyedRow(Symbols.ZOOM_IN, R.string.stream_menu_row_zoom, row, RowValue.Toggle(host.zoomOn) { toggle { host.toggleZoom() } }, entry(row))
                                 MenuKey.SCREEN_BRIGHTNESS -> KeyedRow(Symbols.BRIGHTNESS_MEDIUM, R.string.stream_menu_row_screen_brightness, row,
                                     RowValue.Slider(host.brightnessPercent, 5, 100, 5, " %") { toggle { host.setBrightness(it) } }, entry(row))

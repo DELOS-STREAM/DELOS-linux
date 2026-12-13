@@ -18,6 +18,7 @@ import android.view.Surface
 import com.limelight.LimeLog
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -26,8 +27,8 @@ import kotlin.math.roundToInt
  * `build/ambient-proto`): the bars around the fitted stream are filled with a soft background made from the same picture.
  *
  * The decoder (MediaCodec, or the upscaler and PyroWave renderers) presents straight to the stream's SurfaceView, which has no GL
- * stage of its own to draw from. So the fill lives in its own TextureView behind the stream container (its window punches the
- * SurfaceView's hole through it, so nothing is drawn over the picture) and samples the picture with `PixelCopy` from the stream's
+ * stage of its own to draw from. So the fill lives in its own transparent TextureView over the stream container (clear where
+ * the picture shows, so the SurfaceView's picture is seen through it) and samples the picture with `PixelCopy` from the stream's
  * surface into a small bitmap, at most [SAMPLE_INTERVAL_MS] apart and one copy at a time, on this renderer's own thread:
  * - Blur: the whole picture copied at the size where its part that covers the screen and the prototype's margin
  *   ([AmbientGeometry.blurCrop]) is 1/12 of the screen; a two-pass Gaussian (standard deviation = the blur value), drawn with
@@ -36,6 +37,11 @@ import kotlin.math.roundToInt
  *   ([AmbientGeometry.bandProfiles]) are smoothed by [AmbientGlow], and a light field drawn at 1/4 of the screen's size from those
  *   values is blurred (0.35 × the blur value) and drawn with the opacity.
  * A copy that equals the last one is no new frame: nothing moves (a paused game, as Glow's time moves with new frames only).
+ *
+ * Remove letterboxing (#289; DELOS for Apple `MetalAmbient`): every [LetterboxDetector.SAMPLE_INTERVAL_MS] two thin copies of the
+ * picture, [LetterboxDetector.SAMPLES_ACROSS] pixels across its full height and across its full width, give each row's and each
+ * column's brightest luma; [LetterboxDetector] finds the bars the game draws inside its picture and [LetterboxTrim] eases the
+ * cut. The fill is drawn around the picture's part that stays, over the cut part: the picture's own size and place do not change.
  *
  * Every GL and copy call runs on the renderer's thread; the setters may be called from any thread.
  */
@@ -80,6 +86,20 @@ class AmbientRenderer {
     private var time = 0f
     private val sliceData = FloatArray(AmbientGeometry.sliceDataLength(AmbientGlow.SLICES_ALONG_WIDTH))
 
+    // Remove letterboxing: the thin copies and their profiles, the detector, the cut as shown
+    private var reducedMotion = false
+    private var detector = LetterboxDetector()
+    private val trim = LetterboxTrim()
+    private var rowsBitmap: Bitmap? = null
+    private var columnsBitmap: Bitmap? = null
+    private var profilePixels = IntArray(0)
+    private var rows = FloatArray(0)
+    private var columns = FloatArray(0)
+    private var lastProfiles = 0
+    private var lastSample = 0L
+    /** The window shows nothing (no bars to fill): it is not drawn again until there are. */
+    private var blank = false
+
     fun setSettings(next: AmbientSettings) {
         handler.post {
             if (next == settings) return@post
@@ -89,8 +109,18 @@ class AmbientRenderer {
                 copiedStyle = null
                 glow = null
             }
+            if (!next.removeLetterbox) {
+                // The picture grows back to its full size
+                detector = LetterboxDetector()
+                trim.move(LetterboxInset.NONE, SystemClock.uptimeMillis(), reducedMotion)
+            }
             update()
         }
+    }
+
+    /** Reduced motion (Settings → Appearance): the letterbox trim jumps instead of easing. */
+    fun setReducedMotion(reduced: Boolean) {
+        handler.post { reducedMotion = reduced }
     }
 
     /** The stream's surface the picture is copied from; null while it has none. */
@@ -131,15 +161,27 @@ class AmbientRenderer {
         handler.post {
             releaseWindow()
             releaseContext()
-            bitmap?.recycle()
+            for (made in listOf(bitmap, rowsBitmap, columnsBitmap)) made?.recycle()
             bitmap = null
+            rowsBitmap = null
+            columnsBitmap = null
             thread.quitSafely()
         }
     }
 
-    private val bars: AmbientBars? get() = picture?.let { AmbientBars.of(it, width.toFloat(), height.toFloat()) }
+    /**
+     * The picture's part that stays after the letterbox trim as shown at [now]: where it is on the screen and which part of the
+     * picture it shows; null while there is no picture.
+     */
+    private fun content(now: Long): Pair<AmbientRect, AmbientRect>? =
+        picture?.let { AmbientGeometry.trimmed(it, trim.shown(now)) }
 
-    private val active: Boolean get() = settings.enabled && output != null && width > 0 && height > 0 && bars != null && !failed
+    /** The bars around [content] on the screen. */
+    private fun bars(content: AmbientRect?): AmbientBars? = content?.let { AmbientBars.of(it, width.toFloat(), height.toFloat()) }
+
+    /** There is something to fill now, or to look for: bars around the picture, or Remove letterboxing on. */
+    private val active: Boolean get() = settings.enabled && output != null && width > 0 && height > 0 && picture != null &&
+        !failed && (settings.removeLetterbox || bars(content(SystemClock.uptimeMillis())?.first) != null)
 
     /** After a change: a window to draw into, the copies running and the bars drawn again with what is there. */
     private fun update() {
@@ -147,6 +189,19 @@ class AmbientRenderer {
         if (!ensureWindow()) return
         draw()
         if (!copying && !handler.hasCallbacks(tick)) schedule(0)
+        if (trim.moving(SystemClock.uptimeMillis())) animateNext()
+    }
+
+    /** While the trim eases, the fill is drawn again every [ANIMATION_FRAME_MS] without waiting for a copy, to its last step. */
+    private val animate: Runnable = Runnable {
+        if (!settings.enabled || window == null || failed) return@Runnable
+        draw()
+        if (trim.moving(SystemClock.uptimeMillis())) animateNext()
+    }
+
+    private fun animateNext() {
+        handler.removeCallbacks(animate)
+        handler.postDelayed(animate, ANIMATION_FRAME_MS)
     }
 
     /** The next copy after [delay] ms; only one is ever pending, and a stopped fill copies nothing. */
@@ -157,19 +212,38 @@ class AmbientRenderer {
 
     private val tick: Runnable = Runnable { if (active && !copying) copy() }
 
-    /** One copy of the picture at the size the style needs; the next is due [SAMPLE_INTERVAL_MS] after it. */
+    /**
+     * One copy of the picture at the size the style needs, or a letterbox sample when one is due; the next is due
+     * [SAMPLE_INTERVAL_MS] after it.
+     */
     private fun copy() {
         val surface = source
         val picture = picture
-        val bars = bars
-        if (surface == null || !surface.isValid || picture == null || bars == null) {
+        val now = SystemClock.uptimeMillis()
+        if (surface == null || !surface.isValid || picture == null) {
             schedule(SAMPLE_INTERVAL_MS)
             return
         }
+        if (settings.removeLetterbox && now - lastSample >= LetterboxDetector.SAMPLE_INTERVAL_MS) {
+            sampleLetterbox(surface, picture, now)
+            return
+        }
+        // The copy is sized for the cut the trim is going to, so it is not made again on every step of an easing
+        val (content, shown) = AmbientGeometry.trimmed(picture, trim.target)
+        val bars = bars(content)
+        if (bars == null) {
+            // Nothing to fill: only the letterbox samples go on
+            schedule(if (settings.removeLetterbox) max(1L, lastSample + LetterboxDetector.SAMPLE_INTERVAL_MS - now) else SAMPLE_INTERVAL_MS)
+            return
+        }
         val size = when (settings.style) {
-            AmbientSettings.Style.BLUR -> AmbientGeometry.blurCopySize(blurCrop(picture), width.toFloat(), height.toFloat())
+            AmbientSettings.Style.BLUR -> AmbientGeometry.blurCopySize(AmbientGeometry.within(shown, blurCrop(content)),
+                width.toFloat(), height.toFloat())
             AmbientSettings.Style.GLOW -> AmbientGeometry.glowCopySize(AmbientGlow.slices(bars.topAndBottom), bars.topAndBottom,
-                picture.width, picture.height)
+                content.width, content.height).let {
+                // The whole picture is copied: its kept part has four pixels per slice
+                intArrayOf(max(1, (it[0] / shown.width).roundToInt()), max(1, (it[1] / shown.height).roundToInt()))
+            }
         }
         val target = bitmap?.takeIf { it.width == size[0] && it.height == size[1] }
             ?: Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888).also {
@@ -194,6 +268,67 @@ class AmbientRenderer {
         }
     }
 
+    /**
+     * A letterbox sample: the picture into a bitmap [LetterboxDetector.SAMPLES_ACROSS] pixels wide and as tall as it is on the
+     * screen (its rows), then one as wide and as many pixels tall (its columns); the profiles go to [onProfiles].
+     */
+    private fun sampleLetterbox(surface: Surface, picture: AmbientRect, now: Long) {
+        val across = LetterboxDetector.SAMPLES_ACROSS
+        val tall = picture.height.roundToInt().coerceIn(1, MAXIMUM_PROFILE)
+        val wide = picture.width.roundToInt().coerceIn(1, MAXIMUM_PROFILE)
+        val forRows = rowsBitmap?.takeIf { it.width == across && it.height == tall }
+            ?: Bitmap.createBitmap(across, tall, Bitmap.Config.ARGB_8888).also { rowsBitmap?.recycle(); rowsBitmap = it }
+        val forColumns = columnsBitmap?.takeIf { it.width == wide && it.height == across }
+            ?: Bitmap.createBitmap(wide, across, Bitmap.Config.ARGB_8888).also { columnsBitmap?.recycle(); columnsBitmap = it }
+        lastSample = now
+        copying = true
+        val done = { copied: Boolean ->
+            copying = false
+            if (copied && forRows === rowsBitmap && forColumns === columnsBitmap) onProfiles(forRows, forColumns)
+            schedule(1)
+        }
+        try {
+            PixelCopy.request(surface, forRows, { first ->
+                if (first != PixelCopy.SUCCESS || !surface.isValid) {
+                    done(false)
+                    return@request
+                }
+                try {
+                    PixelCopy.request(surface, forColumns, { second -> done(second == PixelCopy.SUCCESS) }, handler)
+                } catch (e: IllegalArgumentException) {
+                    done(false)
+                }
+            }, handler)
+        } catch (e: IllegalArgumentException) {
+            // The surface went away between the check and the copy
+            copying = false
+            schedule(SAMPLE_INTERVAL_MS)
+        }
+    }
+
+    /** A letterbox sample arrived: a new frame's profiles go to the detector, and a new cut starts the trim's easing. */
+    private fun onProfiles(forRows: Bitmap, forColumns: Bitmap) {
+        if (!active || !settings.removeLetterbox) return
+        val size = max(forRows.width * forRows.height, forColumns.width * forColumns.height)
+        if (profilePixels.size < size) profilePixels = IntArray(size)
+        if (rows.size != forRows.height) rows = FloatArray(forRows.height)
+        if (columns.size != forColumns.width) columns = FloatArray(forColumns.width)
+        forRows.getPixels(profilePixels, 0, forRows.width, 0, 0, forRows.width, forRows.height)
+        LetterboxDetector.profile(profilePixels, forRows.width, forRows.height, true, rows)
+        forColumns.getPixels(profilePixels, 0, forColumns.width, 0, 0, forColumns.width, forColumns.height)
+        LetterboxDetector.profile(profilePixels, forColumns.width, forColumns.height, false, columns)
+        // The same profiles again are no new frame (a paused game): DELOS for Apple samples new frames only
+        val hash = rows.contentHashCode() * 31 + columns.contentHashCode()
+        if (hash == lastProfiles) return
+        lastProfiles = hash
+        if (!detector.sample(rows, columns)) return
+        val now = SystemClock.uptimeMillis()
+        trim.move(detector.inset, now, reducedMotion)
+        if (!ensureWindow()) return
+        draw()
+        if (trim.moving(now)) animateNext()
+    }
+
     /** A copy arrived: a new frame moves the fill on. */
     private fun onCopy(target: Bitmap, style: AmbientSettings.Style) {
         if (!active || style != settings.style) return
@@ -214,12 +349,13 @@ class AmbientRenderer {
         draw()
     }
 
-    /** Glow, steps 1–5 for a new frame: the bands' colours into [AmbientGlow]; its own time moves with the frames. */
+    /** Glow, steps 1–5 for a new frame: the kept part's bands' colours into [AmbientGlow]; its own time moves with the frames. */
     private fun stepGlow(w: Int, h: Int) {
-        val bars = bars ?: return
+        val now = SystemClock.uptimeMillis()
+        val (content, shown) = content(now) ?: return
+        val bars = bars(content) ?: return
         val slices = AmbientGlow.slices(bars.topAndBottom)
         var glow = glow
-        val now = SystemClock.uptimeMillis()
         if (glow == null || glow.slices != slices) {
             glow = AmbientGlow(slices)
             this.glow = glow
@@ -228,7 +364,7 @@ class AmbientRenderer {
         }
         if (lastFrame != 0L) time += min(AmbientGlow.MAXIMUM_STEP, (now - lastFrame) / 1000f)
         lastFrame = now
-        glow.step(AmbientGeometry.bandProfiles(pixels, w, h, slices, bars.topAndBottom),
+        glow.step(AmbientGeometry.bandProfiles(pixels, w, h, slices, bars.topAndBottom, shown),
             if (lastStep == 0L) 0f else (now - lastStep) / 1000f)
         lastStep = now
     }
@@ -236,11 +372,24 @@ class AmbientRenderer {
     private fun blurCrop(picture: AmbientRect): AmbientRect = AmbientGeometry.blurCrop(picture.width, picture.height,
         width.toFloat(), height.toFloat(), AmbientGlow.margin(settings.blur, AmbientGeometry.scale(width.toFloat(), height.toFloat())))
 
-    /** The bars drawn from the newest copy (black until there is one), and shown. */
+    /** The bars drawn from the newest copy (black until there is one) around the kept part of the picture, and shown. */
     private fun draw() {
         val p = programs ?: return
-        val picture = picture ?: return
-        val bars = bars ?: return
+        val (picture, shown) = content(SystemClock.uptimeMillis()) ?: return
+        val bars = bars(picture)
+        if (bars == null) {
+            // Nothing to fill: the window is cleared once and left so
+            if (!blank) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, width, height)
+                GLES30.glClearColor(0f, 0f, 0f, 0f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                if (!EGL14.eglSwapBuffers(display, window)) LimeLog.warning("Ambient: swap failed " + EGL14.eglGetError())
+                blank = true
+            }
+            return
+        }
+        blank = false
         val w = width.toFloat()
         val h = height.toFloat()
         val scale = AmbientGeometry.scale(w, h)
@@ -250,7 +399,7 @@ class AmbientRenderer {
         val saturation: Float
         when (settings.style) {
             AmbientSettings.Style.BLUR -> {
-                crop = blurCrop(picture)
+                crop = AmbientGeometry.within(shown, blurCrop(picture))
                 saturation = AmbientSettings.BLUR_SATURATION
                 layer = if (copiedStyle == AmbientSettings.Style.BLUR) {
                     blurred.ensure(copyWidth, copyHeight)
@@ -274,10 +423,18 @@ class AmbientRenderer {
                 } else null
             }
         }
+        // Clear where the picture shows: the stream's surface is seen through the window there
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, width, height)
-        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        val rects = bars.rectangles(w, h).mapNotNull { rect ->
+            val x = rect.x.roundToInt()
+            val y = rect.y.roundToInt()
+            val rw = (rect.x + rect.width).roundToInt() - x
+            val rh = (rect.y + rect.height).roundToInt() - y
+            if (rw <= 0 || rh <= 0) null else intArrayOf(x, y, rw, rh)
+        }
         if (layer != null) {
             GLES30.glUseProgram(p.composite)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -286,18 +443,22 @@ class AmbientRenderer {
             GLES30.glUniform1f(p.compositeOpacity, settings.opacity / 100f)
             GLES30.glUniform1f(p.compositeSaturation, saturation)
             GLES30.glUniform1f(p.compositeFlip, 1f)
-            for (rect in bars.rectangles(w, h)) {
-                val x = rect.x.roundToInt()
-                val y = rect.y.roundToInt()
-                val rw = (rect.x + rect.width).roundToInt() - x
-                val rh = (rect.y + rect.height).roundToInt() - y
-                if (rw <= 0 || rh <= 0) continue
+            for ((x, y, rw, rh) in rects) {
                 // GL counts rows from the bottom; the layer's coordinates run from the screen's top
                 GLES30.glViewport(x, height - y - rh, rw, rh)
                 GLES30.glUniform4f(p.compositeCrop, crop.x + x / w * crop.width, crop.y + y / h * crop.height,
                     rw / w * crop.width, rh / h * crop.height)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
             }
+        } else {
+            // No copy yet: the bars stay black
+            GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            for ((x, y, rw, rh) in rects) {
+                GLES30.glScissor(x, height - y - rh, rw, rh)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            }
+            GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         }
         if (!EGL14.eglSwapBuffers(display, window)) LimeLog.warning("Ambient: swap failed " + EGL14.eglGetError())
     }
@@ -371,7 +532,7 @@ class AmbientRenderer {
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         check(EGL14.eglChooseConfig(display, intArrayOf(
-            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
             EGL14.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT, EGL14.EGL_NONE),
             0, configs, 0, 1, count, 0) && count[0] > 0) { "EGL config" }
         config = configs[0]
@@ -382,6 +543,7 @@ class AmbientRenderer {
     }
 
     private fun releaseWindow() {
+        blank = false
         val surface = window ?: return
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, context)
         EGL14.eglDestroySurface(display, surface)
@@ -525,6 +687,12 @@ class AmbientRenderer {
          * every frame inside its own renderer.
          */
         const val SAMPLE_INTERVAL_MS = 33L
+
+        /** While the letterbox trim eases, the fill is drawn again this often (a 60 Hz display's frame). */
+        const val ANIMATION_FRAME_MS = 16L
+
+        /** The letterbox sample's copies are at most this long (pixels of the picture on the screen). */
+        private const val MAXIMUM_PROFILE = 3840
 
         /** How long the UI thread waits for the fill to let its TextureView's surface go. */
         private const val RELEASE_WAIT_MS = 500L
