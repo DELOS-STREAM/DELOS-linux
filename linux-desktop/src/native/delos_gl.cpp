@@ -60,6 +60,7 @@ struct Functions {
     PFNGLQUERYCOUNTERPROC queryCounter;
     PFNGLGETQUERYOBJECTIVPROC getQueryObjectiv;
     PFNGLGETQUERYOBJECTUI64VPROC getQueryObjectui64v;
+    PFNGLGETINTEGER64VPROC getInteger64v;
     PFNGLGETSTRINGIPROC getStringi;
     PFNGLBINDSAMPLERPROC bindSampler;
 };
@@ -114,6 +115,7 @@ const Functions& gl() {
         load(g.queryCounter, "glQueryCounter");
         load(g.getQueryObjectiv, "glGetQueryObjectiv");
         load(g.getQueryObjectui64v, "glGetQueryObjectui64v");
+        load(g.getInteger64v, "glGetInteger64v");
         load(g.getStringi, "glGetStringi");
         load(g.bindSampler, "glBindSampler");
     });
@@ -473,6 +475,14 @@ GL_JNI(void, glEndQuery)(JNIEnv* env, jobject, jint target) {
 GL_JNI(void, glQueryCounter)(JNIEnv* env, jobject, jint query) {
     NEED(queryCounter, "glQueryCounter");
     gl().queryCounter(static_cast<GLuint>(query), GL_TIMESTAMP);
+}
+
+// The GPU's clock now (GL_TIMESTAMP, ns), the clock glQueryCounter's results are in
+GL_JNI(jlong, glTimestamp)(JNIEnv* env, jobject) {
+    NEED_OR(getInteger64v, "glGetInteger64v", 0);
+    GLint64 value = 0;
+    gl().getInteger64v(GL_TIMESTAMP, &value);
+    return static_cast<jlong>(value);
 }
 
 GL_JNI(jboolean, glQueryResultAvailable)(JNIEnv* env, jobject, jint query) {

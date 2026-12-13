@@ -91,6 +91,10 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     private var denseTau = -1f
     private var stepWasPicture = false
     private var anchorReady = false
+    // Tide.java: refreshes the newest picture's anchor waits after the picture's refresh ([delayAnchor]); whether the step just
+    // generated was that waiting anchor
+    private var anchorDelay = 0
+    private var stepWasAnchor = false
 
     fun setMultiplier(multiplier: Int) { this.multiplier = multiplier }
 
@@ -180,6 +184,7 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         }
         motionReady = false
         anchorReady = false
+        anchorDelay = 0
         val slot = if (newest < 0) 0 else 1 - newest
         LinuxGl.glCopyImageSubData(source, LinuxGl.GL_TEXTURE_2D, ring[slot], LinuxGl.GL_TEXTURE_2D, w, h)
         val interval = if (frames > 0) timestampNs - newestTimestampNs else 0L
@@ -205,19 +210,53 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         return NEW_PICTURE
     }
 
+    /**
+     * Tide.delayAnchor: the newest picture's anchor waits [delay] refreshes ([TideAnchorPacer]), at most until the picture's own step
+     * falls on the refresh the next picture is due at; without interpolation there is no anchor to wait. The picture's refresh then
+     * only prepares the pair ([prepareAnchor], nothing new shown), the anchor becomes the pair's step 0 and every step moves as far.
+     */
+    fun delayAnchor(delay: Int): Int {
+        anchorDelay = TideDecisions.anchorDelay(delay, interpolates(), refreshes, steps)
+        if (anchorDelay > 0) nextStep = 0
+        return anchorDelay
+    }
+
+    fun anchorDelay(): Int = anchorDelay
+
     /** Whether a generated frame belongs before the next picture. */
     fun hasStep(): Boolean = frames >= 2 && nextStep < steps
 
+    /** Whether the next step is the newest picture itself (interpolation's last step). */
+    fun nextStepIsPicture(): Boolean = interpolates() && nextStep == steps - 1
+
+    /** Whether the next step is a waiting anchor ([delayAnchor]). */
+    fun nextStepIsAnchor(): Boolean = anchorDelay > 0 && nextStep == 0
+
     fun paired(): Boolean = frames >= 2
 
-    /** The refresh after the newest picture the next step is shown on (1 .. refreshes − 1). */
-    fun nextOffset(): Int = TideDecisions.offset(nextStep, refreshes, steps)
+    /** The refresh after the newest picture the next step is shown on (1 .. refreshes − 1), moved by a waiting anchor's delay. */
+    fun nextOffset(): Int = TideDecisions.offset(nextStep, refreshes, steps) + anchorDelay
 
-    fun skipStep() { nextStep++ }
+    fun skipStep() {
+        if (nextStep == 0) anchorReady = false
+        nextStep++
+    }
 
-    /** Tide.java:414-436 without the driver's extrapolation: the next step, the newest picture itself as the last one. */
+    /** Tide.java generate() without the driver's extrapolation: the next step, the newest picture itself as the last one. */
     fun generate(): Int {
         stepWasPicture = false
+        stepWasAnchor = false
+        if (interpolates() && nextStep == 0) {
+            // The waiting anchor: drawn when its picture was prepared, unless a refinement replaced the picture since
+            nextStep = 1
+            stepWasAnchor = true
+            if (!anchorReady) {
+                ensureMotion()
+                drawInterp(TideDecisions.offset(1, refreshes, steps) / refreshes.toFloat())
+            }
+            anchorReady = false
+            return output
+        }
         anchorReady = false
         val next = ++nextStep
         if (next >= steps) {
@@ -233,6 +272,8 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
 
     fun stepWasPicture(): Boolean = stepWasPicture
 
+    fun stepWasAnchor(): Boolean = stepWasAnchor
+
     /** Forgets the pair (Tide.java:555-563). */
     fun reset() {
         frames = 0
@@ -242,6 +283,7 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
         steps = 1
         refreshes = 1
         nextStep = 1
+        anchorDelay = 0
         motionReady = false
         anchorReady = false
         camera?.forget()

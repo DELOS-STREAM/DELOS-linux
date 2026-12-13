@@ -125,6 +125,8 @@ object LinuxGl {
     external fun glBeginQuery(target: Int, query: Int)
     external fun glEndQuery(target: Int)
     external fun glQueryCounter(query: Int)
+    /** The GPU's clock now (GL_TIMESTAMP, ns): [glQueryCounter]'s results are in it; 0 where it cannot be read. */
+    external fun glTimestamp(): Long
     external fun glQueryResultAvailable(query: Int): Boolean
     external fun glQueryResult(query: Int): Long
 }

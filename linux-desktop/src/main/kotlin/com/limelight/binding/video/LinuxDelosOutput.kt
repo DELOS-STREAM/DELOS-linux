@@ -230,6 +230,17 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var rateGenerated = 0L
     private var late = 0L
     private var tideFrames = 0L
+    // DELOS Tide's waiting anchor (TideAnchorPacer, Android DelosOutput): how long a new picture's anchor waits; the GPU timestamps
+    // that end a picture's work (and start a waiting anchor's), read back in order; System.nanoTime less the GPU's clock; when this
+    // draw started; a new picture held for the refresh of a waiting pair's own picture (its number and repeat test result); pictures
+    // prepared without their anchor (prep= in the log)
+    private val anchorPacer = TideAnchorPacer()
+    private val anchorTimes = ArrayDeque<AnchorTime>()
+    private var gpuClockOffset = Long.MIN_VALUE
+    private var renderStartNanos = 0L
+    private var heldPicture = -1L
+    private var heldKind = LinuxTide.NEW_PICTURE
+    private var prepared = 0L
     // The frame budget (FrameBudget): this stream's tally per combination and the current window (drawing thread)
     private val frameBudget = FrameBudget.Tally()
     private val budgetMeter = LinuxFrameBudgetMeter()
@@ -244,9 +255,11 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      */
     fun render(source: Int, width: Int, height: Int, topRowLast: Boolean, presentationWidth: Int, presentationHeight: Int,
                picture: Long, glContext: Long, timestampNs: Long = 0L, presentNanos: Long = 0L, refreshNanos: Long = 0L,
-               tenBit: Boolean = false, hdr: Boolean = false): Output? =
-        stage(source, width, height, topRowLast, presentationWidth, presentationHeight, picture, glContext, timestampNs, presentNanos,
+               tenBit: Boolean = false, hdr: Boolean = false): Output? {
+        renderStartNanos = System.nanoTime()
+        return stage(source, width, height, topRowLast, presentationWidth, presentationHeight, picture, glContext, timestampNs, presentNanos,
             refreshNanos, tenBit, hdr).also { measure(picture, it != null) }
+    }
 
     /**
      * The HDR window's GL cannot take its pictures (HdrDelosOutput): the upscaler and frame generation are unavailable for this stream,
@@ -308,7 +321,8 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         var kind = LinuxTide.NEW_PICTURE
         if (fresh) {
             try {
-                kind = generator().classify(source)
+                // A held picture was tested already: a second test would find it repeats itself
+                kind = if (picture == heldPicture) heldKind else generator().classify(source)
             } catch (e: RuntimeException) {
                 stopTide(e)
             }
@@ -435,19 +449,53 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
      * DELOS Tide for this draw (DelosOutput.java:816-865 and onFrameGenTick, 976-1066): a new picture ([fresh], of [kind]) becomes the
      * newest of the pair and shows its anchor (the first frame between the pair) or itself; a draw without one shows the step its
      * refresh is planned for, the steps whose refresh has passed are skipped (late), and between steps the last image stays.
+     *
+     * The anchor may wait ([TideAnchorPacer], DELOS for Apple's MetalPipeline.select): the draw that takes a picture then only prepares
+     * the pair and shows the image before, and a later refresh shows the anchor as the pair's step 0. The draw just before the pair's
+     * own picture keeps a new picture back for a refresh, and the draw of that step shows it and then takes the new picture, so every
+     * picture is still shown.
      */
     private fun frame(generator: LinuxTide, classified: Int, fresh: Boolean, base: Output, picture: Long, timestampNs: Long,
                       presentNanos: Long, refreshNanos: Long): Output {
         periodNanos = refreshNanos
+        readAnchorTimes()
+        val offset = if (periodNanos > 0L) Math.round((presentNanos - pictureRefreshNanos).toDouble() / periodNanos).toInt() else 0
         if (fresh) {
+            val newPicture = classified == LinuxTide.NEW_PICTURE
+            if (newPicture && periodNanos > 0L && generator.anchorDelay() > 0 && generator.nextStepIsPicture()
+                && offset == generator.nextOffset() - 1) {
+                heldPicture = picture
+                heldKind = classified
+                // The window draws again on the next refresh, the pair's own picture's
+                nextStepNanos = presentNanos + STEP_LEAD_NANOS
+                return shown ?: base
+            }
+            heldPicture = -1L
             lastPicture = picture
+            // A waiting anchor's pair shows its own picture on this refresh before the new picture replaces it
+            val step = if (newPicture && generator.anchorDelay() > 0) pictureStep(generator, offset, base) else null
             val kind = if (classified == LinuxTide.REPEAT) classified
                 else generator.onRealFrame(classified, base.texture, base.width, base.height, timestampNs, refreshNanos)
-            if (++tideFrames % 600 == 0L) log("Frame generation: $late late; ${generator.summary()}")
+            if (++tideFrames % 600 == 0L) log("Frame generation: $late late, prep=$prepared; ${generator.summary()}")
             if (kind == LinuxTide.NEW_PICTURE) {
                 pictureRefreshNanos = presentNanos
-                val image = if (generator.interpolates()) generator.generateAnchor().also { generator.countAnchorPresented() }
-                    else generator.newestPicture()
+                sampleGpuClock()
+                // The draw's refresh is an estimate only when the window swaps without vsync (or the HDR presenter's MAILBOX);
+                // without one the draw's own time stands in and no wait is planned
+                val lead = (presentNanos - renderStartNanos).takeIf { it > 0L } ?: -1L
+                val delay = generator.delayAnchor(anchorPacer.delay(lead, refreshNanos))
+                if (delay > 0) {
+                    prepared++
+                    generator.prepareAnchor()
+                    anchorPacer.preparing(generator.pictures, renderStartNanos)
+                    timeAnchor(AnchorTime.PREPARED, generator.pictures, 0L, 0)
+                    schedule(generator)
+                    return step ?: shown ?: base
+                }
+                val image = if (generator.interpolates()) generator.generateAnchor().also {
+                    generator.countAnchorPresented()
+                    timeAnchor(AnchorTime.DRAWN, generator.pictures, renderStartNanos, 0)
+                } else generator.newestPicture()
                 return show(image, base).also { schedule(generator) }
             }
             // A repeat: the refresh is the next step's when one is planned; a refinement is shown when none takes it
@@ -458,14 +506,16 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             }
         }
         if (generator.hasStep() && periodNanos > 0L) {
-            val offset = Math.round((presentNanos - pictureRefreshNanos).toDouble() / periodNanos).toInt()
             while (generator.hasStep() && generator.nextOffset() < offset) {
                 generator.skipStep()
                 late++
                 budgetMeter.tideStep(late = true)
             }
             if (generator.hasStep() && generator.nextOffset() == offset) {
+                val anchor = generator.nextStepIsAnchor()
+                val start = if (anchor) timestamp() else 0
                 val image = generator.generate()
+                if (anchor) timeAnchor(AnchorTime.SHOWN, generator.pictures, 0L, start)
                 generator.countPresented()
                 budgetMeter.tideStep(late = false)
                 show(image, base)
@@ -473,6 +523,86 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         }
         schedule(generator)
         return shown ?: base
+    }
+
+    /**
+     * A waiting anchor's pair when a new picture comes ([frame]): its steps whose refresh has passed are skipped and, when its own
+     * picture is due on this refresh ([offset]), that picture is shown (the new picture's anchor waits or replaces it on the same
+     * refresh, as on Apple). An interpolated step is not shown here: the new picture's anchor is drawn into the same texture.
+     */
+    private fun pictureStep(generator: LinuxTide, offset: Int, base: Output): Output? {
+        if (periodNanos <= 0L) return null
+        while (generator.hasStep() && generator.nextOffset() < offset) {
+            generator.skipStep()
+            late++
+            budgetMeter.tideStep(late = true)
+        }
+        if (!generator.hasStep() || generator.nextOffset() != offset || !generator.nextStepIsPicture()) return null
+        val image = generator.generate()
+        generator.countPresented()
+        budgetMeter.tideStep(late = false)
+        return show(image, base)
+    }
+
+    /** A GPU timestamp after the commands so far (0 where the GPU's clock cannot be read). */
+    private fun timestamp(): Int {
+        if (gpuClockOffset == Long.MIN_VALUE) return 0
+        val query = LinuxGl.glGenQuery()
+        LinuxGl.glQueryCounter(query)
+        return query
+    }
+
+    /** The picture's work ([kind]) ends with the commands so far; [start] the waiting anchor's own start ([timestamp]). */
+    private fun timeAnchor(kind: Int, picture: Long, taken: Long, start: Int) {
+        val end = timestamp()
+        if (end == 0) {
+            if (start != 0) LinuxGl.glDeleteQuery(start)
+            return
+        }
+        anchorTimes.addLast(AnchorTime(kind, picture, taken, start, end))
+    }
+
+    /** System.nanoTime against the GPU's clock (GL_TIMESTAMP), read once per picture so its drift does not count. */
+    private fun sampleGpuClock() {
+        val gpu = LinuxGl.glTimestamp()
+        gpuClockOffset = if (gpu > 0L) System.nanoTime() - gpu else Long.MIN_VALUE
+    }
+
+    /** The timestamps the GPU has reached, oldest first, into [anchorPacer]. */
+    private fun readAnchorTimes() {
+        while (anchorTimes.isNotEmpty()) {
+            val time = anchorTimes.first()
+            if (!LinuxGl.glQueryResultAvailable(time.end)) return
+            anchorTimes.removeFirst()
+            val offset = gpuClockOffset
+            if (offset != Long.MIN_VALUE) {
+                val end = LinuxGl.glQueryResult(time.end) + offset
+                when (time.kind) {
+                    AnchorTime.DRAWN -> anchorPacer.anchorDrawn(time.taken, end)
+                    AnchorTime.PREPARED -> anchorPacer.prepared(time.picture, end)
+                    AnchorTime.SHOWN -> anchorPacer.anchorDrawn(time.picture, LinuxGl.glQueryResult(time.start) + offset, end)
+                }
+            }
+            if (time.start != 0) LinuxGl.glDeleteQuery(time.start)
+            LinuxGl.glDeleteQuery(time.end)
+        }
+    }
+
+    private fun deleteAnchorTimes() {
+        for (time in anchorTimes) {
+            if (time.start != 0) LinuxGl.glDeleteQuery(time.start)
+            LinuxGl.glDeleteQuery(time.end)
+        }
+        anchorTimes.clear()
+    }
+
+    /** A GPU timestamp that ends a picture's work for [TideAnchorPacer]: [kind] says which report it is. */
+    private class AnchorTime(val kind: Int, val picture: Long, val taken: Long, val start: Int, val end: Int) {
+        companion object {
+            const val DRAWN = 0
+            const val PREPARED = 1
+            const val SHOWN = 2
+        }
     }
 
     private fun show(texture: Int, base: Output): Output = Output(texture, base.width, base.height, ++version).also { shown = it }
@@ -523,6 +653,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         tide = null
         shown = null
         lastPicture = -1L
+        heldPicture = -1L
         nextStepNanos = 0L
         releaseGenerationTarget()
     }
@@ -748,6 +879,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         runCatching {
             if (vertexArray != 0) LinuxGl.glDeleteVertexArray(vertexArray)
             for (query in queries) if (query != 0) LinuxGl.glDeleteQuery(query)
+            deleteAnchorTimes()
         }
         forget()
     }
@@ -771,6 +903,8 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         tide = null
         shown = null
         lastPicture = -1L
+        heldPicture = -1L
+        anchorTimes.clear()
         nextStepNanos = 0L
         generationTexture = 0
         generationFramebuffer = 0
