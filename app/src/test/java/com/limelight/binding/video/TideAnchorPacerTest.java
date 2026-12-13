@@ -32,12 +32,16 @@ public class TideAnchorPacerTest {
     @Test public void theAnchorWaitsAtMostUntilTheNextPicturesRefresh() {
         assertEquals(2, TideDecisions.anchorDelay(5, true, 4, 2));
         assertArrayEquals(new int[] {2, 4}, offsets(4, 2, 5));
-        // 4×: one refresh
-        assertEquals(1, TideDecisions.anchorDelay(2, true, 4, 4));
-        assertArrayEquals(new int[] {1, 2, 3, 4}, offsets(4, 4, 2));
-        // 60 fps at 2× on 120 Hz: the picture already takes the next picture's refresh minus one
-        assertEquals(1, TideDecisions.maximumAnchorDelay(2, 2));
         assertEquals(0, TideDecisions.anchorDelay(-1, true, 4, 2));
+    }
+
+    /** A plan with a step at every refresh never waits: 30 fps at 4× and 60 fps at 2× on 120 Hz keep their offsets. */
+    @Test public void aPlanWithAStepAtEveryRefreshNeverWaits() {
+        assertEquals(0, TideDecisions.maximumAnchorDelay(4, 4));
+        assertEquals(0, TideDecisions.anchorDelay(2, true, 4, 4));
+        assertArrayEquals(new int[] {0, 1, 2, 3}, offsets(4, 4, 2));
+        assertEquals(0, TideDecisions.maximumAnchorDelay(2, 2));
+        assertArrayEquals(new int[] {0, 1}, offsets(2, 2, 1));
     }
 
     /**

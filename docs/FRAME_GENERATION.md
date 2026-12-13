@@ -63,10 +63,13 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    90th percentile of the last 16 asks the fewest refreshes (0 to 2) that leave 1 ms after it; a shorter wait needs 2 ms more.
    When the anchor waits, the draw only prepares the pair (nothing is shown), the anchor becomes the pair's step 0 and every
    step moves as far (`Tide.delayAnchor`), capped so the picture's own step lands at the latest on the next picture's refresh
-   (`TideDecisions.maximumAnchorDelay`). A new picture arriving while a waiting pair still has steps first sends them out for
-   their own times, the pair's own picture always, so no picture is skipped. A GPU that keeps up never waits and nothing
-   changes; HDR without phase lock (no planned display time) keeps its timing. `prep=` in the `Frame generation:` log
-   counts pictures prepared without their anchor.
+   (`TideDecisions.maximumAnchorDelay`). A plan that shows a step at every refresh (60 fps at 2× or 30 fps at 4× on 120 Hz)
+   never waits: the next picture's refresh would have to draw the last step too, so a picture a refresh early cut that step
+   and one a refresh late left a refresh with nothing new. On the iPad at 60 fps that state also ran every GPU pass at about
+   half speed and never ended (shown 57-82 of 120 against 98-115 without it, 2026-12-13). A new picture arriving while a
+   waiting pair still has steps first sends them out for their own times, the pair's own picture always, so no picture is
+   skipped. A GPU that keeps up never waits and nothing changes; HDR without phase lock (no planned display time) keeps its
+   timing. `prep=` in the `Frame generation:` log counts pictures prepared without their anchor.
 7. `MediaCodecDecoderRenderer` requests a surface frame rate of the stream's target rate times the selected multiplier.
    This is a request, not a guarantee of a display mode or a measured output rate. The generation plan uses the display
    period and observed game-picture interval, so a repeated 30 fps game in a 60 fps stream does not become a 60 fps source.

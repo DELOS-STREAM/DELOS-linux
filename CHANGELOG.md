@@ -48,7 +48,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Pearl's cleaner picture on Linux:** Linux streams get the same calmer edges, steadier still parts and kept detail with DELOS Tide, in SDR and HDR.
 - **DELOS Pearl's new network, Nacre 2:** Pearl is now guided by Nacre 2, the second version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
 - **Nacre on Linux:** DELOS Pearl on Linux is guided by Nacre 2 too, in SDR and HDR streams.
-- **Even DELOS Tide frames on a slowing graphics chip:** When your device slows its graphics chip down during play, DELOS Tide shows its frames a moment later but evenly, instead of stuttering.
+- **Even DELOS Tide frames on a slowing graphics chip:** When your device slows its graphics chip down during play, DELOS Tide shows its frames a moment later but evenly, instead of stuttering. A 60 fps game on a 120 Hz screen keeps its frames on time and never falls into that slower mode.
 - **Lighter statistics:** The moving row of the Compact statistics now moves an even 30 times a second and rests in between instead of waking at every screen refresh, so watching the statistics takes less from your device while you play.
 - **PlayStation bitrate unlock:** Unlock bitrate now goes up to 100 Mbit/s instead of 200, because a PS5 never sends more.
 - **PlayStation resolution stays yours:** A PlayStation stream always keeps the resolution you picked instead of dropping to 720p after repeated connection drops.

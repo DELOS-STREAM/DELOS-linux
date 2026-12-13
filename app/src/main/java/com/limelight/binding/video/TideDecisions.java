@@ -91,9 +91,12 @@ final class TideDecisions {
 
     /**
      * The most refreshes an anchor may wait ([TideAnchorPacer]): the picture's own step then falls on the refresh the next picture
-     * is due at (a 30 fps game at 2× on 120 Hz: 2; at 4×: 1).
+     * is due at (a 30 fps game at 2× on 120 Hz: 2). None when every refresh shows a step (60 fps at 2× or 30 fps at 4× on
+     * 120 Hz): the next picture's refresh would have to draw the last step too, so a picture a refresh early cut that step and
+     * one a refresh late left a refresh with nothing new (DELOS for Apple's iPad at 60 fps, 2026-12-13: shown 57-82 of 120).
      */
     static int maximumAnchorDelay(int refreshes, int steps) {
+        if (refreshes <= steps) return 0;
         return Math.max(0, refreshes - offset(steps - 1, refreshes, steps));
     }
 
