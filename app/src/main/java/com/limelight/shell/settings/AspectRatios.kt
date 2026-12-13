@@ -51,8 +51,42 @@ internal object AspectRatios {
         val wide = width * 9 >= height * 16
         val classes = if (wide) CLASS_HEIGHTS.map { h -> "${even(h * width.toDouble() / height)}x$h" }
             else CLASS_WIDTHS.map { w -> "${w}x${even(w * height.toDouble() / width)}" }
-        return (classes + "${width}x$height").distinct().sortedBy { pixels(it) }
+        // A tall screen above 1080 lines also offers its shape at 1080 lines: the default of a large screen ([defaultResolution])
+        val tall1080 = if (!wide && height > LARGE_LINES) listOf(large(width, height)) else emptyList()
+        return (classes + tall1080 + "${width}x$height").distinct().sortedBy { pixels(it) }
     }
+
+    /** The lines of a large screen's default and the classic default every other screen starts from. */
+    private const val LARGE_LINES = 1080
+    private const val SMALL_DEFAULT = "1280x720"
+
+    /** A large screen's default: its shape at 1080 lines (1440 x 1080 on 4:3), or the screen itself when it has no more lines. */
+    private fun large(width: Int, height: Int): String =
+        if (height <= LARGE_LINES) "${width}x$height" else "${even(LARGE_LINES * width.toDouble() / height)}x$LARGE_LINES"
+
+    /**
+     * The resolution of a profile that never chose one (owner, 2026-12-13; the same rule on Android, Apple and Linux): on a
+     * [large] screen (tablet, TV, desktop or laptop monitor) its shape at 1080 lines, else the size of [offered] closest to
+     * 1280 x 720 (the HD class in the screen's shape: 1600 x 720 on 20:9, 1280 x 800 on 16:10). [width] x [height] is the screen
+     * in landscape; [offered] the Video resolution list for its own shape.
+     */
+    fun defaultResolution(width: Int, height: Int, large: Boolean, offered: List<String>): String? {
+        val target = if (large && width > 0 && height > 0) large(width, height) else SMALL_DEFAULT
+        return closest(target, offered)
+    }
+
+    /**
+     * Whether a screen gets the large default (owner, 2026-12-13): a TV, else by its smallest width when the system tells it
+     * (600 dp and more: a tablet), else by its diagonal (9 inches and more), else large (a desktop whose monitor does not say).
+     */
+    fun largeScreen(television: Boolean, smallestWidthDp: Int, diagonalInches: Double?): Boolean = when {
+        television -> true
+        smallestWidthDp > 0 -> smallestWidthDp >= LARGE_MIN_DP
+        else -> (diagonalInches ?: return true) >= LARGE_MIN_INCHES
+    }
+
+    private const val LARGE_MIN_DP = 600
+    private const val LARGE_MIN_INCHES = 9.0
 
     /** The ratio of a screen for the native choice's label: a preset's name when it is within 3 % (a 3440 x 1440 "21:9" monitor is 2.39:1), else "N:9" ("20:9", "19.5:9"). */
     fun label(width: Int, height: Int): String {

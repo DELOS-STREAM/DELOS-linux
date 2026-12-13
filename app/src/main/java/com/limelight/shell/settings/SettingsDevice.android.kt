@@ -26,6 +26,8 @@ data class DeviceFacts(
     val cutoutFree: Pair<Int, Int>?,
     val refreshRate: Float,
     val television: Boolean,
+    /** A tablet, TV or desktop screen ([AspectRatios.largeScreen]): what the default resolution follows. */
+    val largeScreen: Boolean,
     val shield: Boolean,
     val deviceSensors: Boolean,
     val usbHost: Boolean,
@@ -96,6 +98,9 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         cutoutFree = cutoutFree,
         refreshRate = display.refreshRate,
         television = pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION),
+        largeScreen = AspectRatios.largeScreen(com.limelight.shell.ui.isTvDevice(activity),
+            activity.resources.configuration.smallestScreenWidthDp.takeIf { it != android.content.res.Configuration.SMALLEST_SCREEN_WIDTH_DP_UNDEFINED } ?: 0,
+            diagonalInches(display)),
         shield = pm.hasSystemFeature("com.nvidia.feature.shield"),
         deviceSensors = pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) || pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE),
         usbHost = pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST),
@@ -115,4 +120,13 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         windowFullscreen = false,
         ambientFill = sdk >= com.limelight.binding.video.AmbientSettings.MIN_SDK,
     )
+}
+
+/** The screen's diagonal in inches from its real size and density; null when the system reports no density. */
+@Suppress("DEPRECATION")
+private fun diagonalInches(display: Display): Double? {
+    val real = android.util.DisplayMetrics()
+    display.getRealMetrics(real)
+    if (real.xdpi <= 0f || real.ydpi <= 0f) return null
+    return Math.hypot(real.widthPixels / real.xdpi.toDouble(), real.heightPixels / real.ydpi.toDouble())
 }

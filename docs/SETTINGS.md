@@ -38,10 +38,16 @@ mode, labelled with its ratio, e.g. "Device native (16:9)"), 16:9, 16:10, 21:9, 
 resolution list (presets of that ratio, or the screen's shape at 360p–2160p plus the screen itself; within the decoder's
 limit of a quarter more pixels than its 16:9 class) and, when changed, keeps the resolution if it fits else takes the one
 of nearest height. The stream still sends `list_resolution`. Device rules (`normalize`) check a saved resolution against
-every ratio, so loading never changes it; the unset default (1280 × 720) and a size the decoder cannot handle take the
-closest size the ratio offers (`AspectRatios.closest`; 1280 × 800 on a 16:10 screen). A new profile leaves the resolution
-unset, and the shell gives it that closest size as it starts (`StreamSettingsStore.pickDefaultResolution`), so the first
-stream uses the screen's own shape without Settings being opened; a chosen resolution stays. A saved size the ratio does not offer
+every ratio, so loading never changes it; the unset default and a size the decoder cannot handle take a size the ratio offers (a
+saved size the closest, `AspectRatios.closest`). A new profile leaves the resolution
+unset, and the shell gives it the default below as it starts (`StreamSettingsStore.pickDefaultResolution`), so the first
+stream uses the screen's own shape without Settings being opened; a chosen resolution stays. That default is one rule on every
+platform (owner, 2026-12-13; `AspectRatios.defaultResolution`, DELOS for Apple `StreamResolution.forDisplay`, Linux through this
+code): a phone or handheld gets the HD class in its shape (1280 × 720 on 16:9, 1600 × 720 on 20:9, 1280 × 800 on the Steam Deck);
+a large screen gets its shape at 1080 lines, or its own size when it has fewer (1920 × 1080 on a TV or 16:9 monitor of any size,
+1440 × 1080 on a 4:3 tablet, 1728 × 1080 on 16:10, 2580 × 1080 on a 3440 × 1440 monitor). Large (`AspectRatios.largeScreen`) is a
+TV, else a smallest width of 600 dp or more, else a diagonal of 9 inches or more (Linux: the largest connected screen's EDID size),
+else large; Apple: iPad, Apple TV and Mac. A tall screen's Device native list offers its 1080-line size too. A saved size the ratio does not offer
 shows by its exact size with "(unavailable)". Global and per-app settings; not PlayStation (fixed 16:9 sizes).
 
 **Camera cutout** (`list_display_cutout`, `CameraCutout.kt`, #166, a Discord request): **Whole screen** (`whole`, default)

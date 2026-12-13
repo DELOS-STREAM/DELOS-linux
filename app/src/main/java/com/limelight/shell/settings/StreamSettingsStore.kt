@@ -158,9 +158,9 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
     }
 
     /**
-     * Gives a profile that never chose a resolution the one Settings picks for this screen ([normalize]: 1600 x 720 on a 20:9 phone,
-     * 1280 x 800 on a 16:10 screen), so its first stream does not wait for Settings to be opened. The shell runs it for the current
-     * profile; a chosen resolution stays.
+     * Gives a profile that never chose a resolution this screen's default ([AspectRatios.defaultResolution]: 1600 x 720 on a 20:9
+     * phone, 1280 x 800 on a 16:10 handheld, 1920 x 1080 on a TV, 1440 x 1080 on a 4:3 tablet), so its first stream does not wait
+     * for Settings to be opened. The shell runs it for the current profile; a chosen resolution stays.
      */
     fun pickDefaultResolution(res: ShellText, caps: SettingsCapabilities) {
         if (state.value["list_resolution"] == null) normalizeResolution(res, caps)
@@ -174,10 +174,10 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         val current = value(spec) as String
         val unset = state.value[spec.key] == null
         if (!unset && choices.any { it.value == current }) return
-        // The unset default (1280 x 720) and a size the device cannot decode take the closest size the ratio offers:
-        // 1280 x 800 on a 16:10 screen
         val offered = caps.choices(res, spec, state.value).map { it.value }
-        val fallback = AspectRatios.closest(current, offered) ?: choices.first().value
+        // The unset default takes this screen's default; a size the device cannot decode the closest size the ratio offers
+        val fallback = (if (unset) caps.nativeSize(state.value).let { (w, h) -> AspectRatios.defaultResolution(w, h, caps.largeScreen, offered) }
+            else AspectRatios.closest(current, offered)) ?: choices.first().value
         // The unset default is written even when it stays 1280 x 720: the profile then has its own and the shell stops checking
         if (fallback != current || unset) write(spec, fallback)
     }

@@ -19,7 +19,7 @@ class AspectRatiosTest {
         assertEquals(listOf("1280x720", "1920x1080", "2560x1440", "3840x2160"), AspectRatios.resolutions("native", 1920, 1080))
         // A 20:9 phone keeps the steps' heights; a 16:10 tablet keeps their widths
         assertEquals(listOf("1600x720", "2400x1080", "3200x1440", "4800x2160"), AspectRatios.resolutions("native", 2400, 1080))
-        assertEquals(listOf("1280x800", "1920x1200", "2560x1600", "3840x2400"), AspectRatios.resolutions("native", 2560, 1600))
+        assertEquals(listOf("1280x800", "1728x1080", "1920x1200", "2560x1600", "3840x2400"), AspectRatios.resolutions("native", 2560, 1600))
         assertTrue("2340x1080" in AspectRatios.resolutions("native", 2340, 1080))
     }
 

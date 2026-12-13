@@ -40,6 +40,8 @@ data class SettingsCapabilities(
     // The current mode in landscape without the display cutout (CameraCutout.freeSize); 0 without a cutout
     val cutoutWidth: Int = 0,
     val cutoutHeight: Int = 0,
+    // A tablet, TV or desktop screen: its default resolution is its shape at 1080 lines (AspectRatios.defaultResolution)
+    val largeScreen: Boolean = false,
 ) {
     /** Whether [values] keep the picture beside a cutout this screen has (Camera cutout, [CameraCutout.BESIDE]). */
     private fun besideCutout(values: Map<String, *>): Boolean = cutoutWidth > 0 && cutoutHeight > 0 && CameraCutout.beside(values)
@@ -157,7 +159,7 @@ data class SettingsCapabilities(
                 hdr10 && main10, device.brokenHdr, device.hevc, device.av1, hidden,
                 pyroWave, delosOutput,
                 largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0,
-                device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0)
+                device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0, device.largeScreen)
         }
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */

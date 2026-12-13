@@ -305,6 +305,53 @@ class ShellSettingsTest {
         profiles.streamProfiles.close()
     }
 
+    /**
+     * The default of a profile that never chose a resolution is one rule on every platform (owner, 2026-12-13; DELOS for Apple
+     * `StreamResolution.forDisplay`, Linux through this code): the HD class in the screen's shape on a phone or handheld, the
+     * shape at 1080 lines on a tablet, TV or computer monitor.
+     */
+    @Test fun theDefaultResolutionFollowsTheScreensShapeAndClassOnEveryDevice() {
+        val profiles = ProfileStore(context)
+        profiles.create("Player", 0)
+        data class Screen(val width: Int, val height: Int, val large: Boolean, val expected: Pair<Int, Int>)
+        listOf(
+            Screen(1920, 1080, false, 1280 to 720), // AYN Odin 2
+            Screen(2400, 1080, false, 1600 to 720), // 20:9 phone
+            Screen(2868, 1320, false, 1564 to 720), // iPhone 17 Pro Max
+            Screen(1280, 800, false, 1280 to 800), // Steam Deck
+            Screen(2752, 2064, true, 1440 to 1080), // iPad Pro 13"
+            Screen(2560, 1600, true, 1728 to 1080), // 16:10 tablet
+            Screen(3840, 2160, true, 1920 to 1080), // 4K TV, Apple TV 4K
+            Screen(1920, 1080, true, 1920 to 1080), // 1080p TV or monitor
+            Screen(2560, 1440, true, 1920 to 1080), // 1440p monitor
+            Screen(5120, 2880, true, 1920 to 1080), // 5K monitor
+            Screen(3440, 1440, true, 2580 to 1080), // 21:9 monitor
+            Screen(1280, 800, true, 1280 to 800), // a large screen with fewer lines keeps its own size
+        ).forEach { screen ->
+            profiles.settings().edit().remove("list_resolution").commit()
+            val caps = SettingsCapabilities(listOf(NativeResolution(screen.width, screen.height)), 3840, 60f, hdr = false, brokenHdr = false,
+                hevc = true, av1 = false, hidden = emptySet(), nativeWidth = screen.width, nativeHeight = screen.height, largeScreen = screen.large)
+            val stream = StreamSettingsStore(catalog, profiles::settings)
+            stream.pickDefaultResolution(context.resources, caps)
+            PreferenceConfiguration.readPreferences(context).let { assertEquals(screen.toString(), screen.expected, it.width to it.height) }
+            // The default is one of the list's own sizes, so loading the profile again keeps it
+            stream.normalize(context.resources, caps)
+            PreferenceConfiguration.readPreferences(context).let { assertEquals(screen.toString(), screen.expected, it.width to it.height) }
+            stream.close()
+        }
+        profiles.streamProfiles.close()
+    }
+
+    @Test fun aLargeScreenIsATvATabletOrAComputerMonitor() {
+        assertTrue(AspectRatios.largeScreen(television = true, smallestWidthDp = 360, diagonalInches = 55.0))
+        assertTrue(AspectRatios.largeScreen(television = false, smallestWidthDp = 600, diagonalInches = null))
+        assertFalse(AspectRatios.largeScreen(television = false, smallestWidthDp = 411, diagonalInches = 13.0))
+        // Without a smallest width (a computer): its diagonal, and large when the monitor does not say
+        assertFalse(AspectRatios.largeScreen(television = false, smallestWidthDp = 0, diagonalInches = 7.4))
+        assertTrue(AspectRatios.largeScreen(television = false, smallestWidthDp = 0, diagonalInches = 27.0))
+        assertTrue(AspectRatios.largeScreen(television = false, smallestWidthDp = 0, diagonalInches = null))
+    }
+
     @Test fun automaticBitrateUsesRequestedSdrChromaButHdrAlwaysUses420() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         prefs.edit().putString("video_format", "pyrowave").putString("list_resolution", "1920x1080")

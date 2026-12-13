@@ -17,6 +17,8 @@ data class DeviceFacts(
     val cutoutFree: Pair<Int, Int>?,
     val refreshRate: Float,
     val television: Boolean,
+    /** A tablet, TV or desktop screen ([AspectRatios.largeScreen]): what the default resolution follows. */
+    val largeScreen: Boolean,
     val shield: Boolean,
     val deviceSensors: Boolean,
     val usbHost: Boolean,
@@ -151,6 +153,8 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         cutoutFree = null,
         refreshRate = refreshRate,
         television = com.limelight.shell.ui.isTvDevice(activity),
+        // A computer has no smallest width: its main panel's diagonal (EDID) tells a handheld such as the Steam Deck from a monitor
+        largeScreen = AspectRatios.largeScreen(com.limelight.shell.ui.isTvDevice(activity), 0, panelDiagonalInches(File("/sys/class/drm"))),
         shield = false,
         deviceSensors = false,
         usbHost = false,
@@ -185,6 +189,19 @@ internal fun panelSizes(drm: File): List<Pair<Int, Int>> =
         val preferred = runCatching { File(output, "modes").useLines { it.firstOrNull() } }.getOrNull() ?: return@mapNotNull null
         MODE.matchEntire(preferred.trim())?.destructured?.let { (width, height) -> width.toInt() to height.toInt() }
     }
+
+/**
+ * The diagonal in inches of the largest connected screen under [drm] whose EDID gives its size (bytes 21 and 22: width and
+ * height in centimetres), as the largest mode is the screen's shape; null where none does (macOS, a projector).
+ */
+internal fun panelDiagonalInches(drm: File): Double? =
+    drm.listFiles { file -> CONNECTOR.matches(file.name) }.orEmpty().mapNotNull { output ->
+        val connected = runCatching { File(output, "status").readText().trim() == "connected" }.getOrDefault(false)
+        val edid = if (connected) runCatching { File(output, "edid").readBytes() }.getOrNull() else null
+        val width = edid?.getOrNull(21)?.toInt()?.and(0xff) ?: 0
+        val height = edid?.getOrNull(22)?.toInt()?.and(0xff) ?: 0
+        if (width > 0 && height > 0) Math.hypot(width.toDouble(), height.toDouble()) / 2.54 else null
+    }.maxOrNull()
 
 /** The screen's size in its own pixels: the desktop's size times its scale (a Retina Mac's 4K, not its points). */
 private fun backingSize(screen: GraphicsDevice): Pair<Int, Int> {

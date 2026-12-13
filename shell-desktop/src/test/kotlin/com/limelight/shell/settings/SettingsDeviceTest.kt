@@ -35,6 +35,19 @@ class SettingsDeviceTest {
     }
 
     @Test
+    fun `the panel's EDID size tells a handheld from a monitor`() {
+        val root = drm(Triple("card1-eDP-1", "connected", "800x1280\n"), Triple("card1-DP-1", "connected", "2560x1440\n"))
+        // EDID bytes 21 and 22: the Steam Deck's 10 x 16 cm panel (7.4 inches), a 27-inch monitor's 60 x 34 cm
+        File(root, "card1-eDP-1/edid").writeBytes(ByteArray(128).also { it[21] = 10; it[22] = 16 })
+        File(root, "card1-DP-1/edid").writeBytes(ByteArray(128).also { it[21] = 60; it[22] = 34 })
+        // The largest screen counts: a Steam Deck docked to a monitor streams for the monitor
+        assertEquals(27.1, panelDiagonalInches(root)!!, 0.1)
+        File(root, "card1-DP-1/status").writeText("disconnected\n")
+        assertEquals(7.4, panelDiagonalInches(root)!!, 0.1)
+        assertEquals(null, panelDiagonalInches(File("/nonexistent-drm")))
+    }
+
+    @Test
     fun `no kernel directory gives nothing`() {
         assertEquals(emptyList(), panelSizes(File("/nonexistent-drm")))
     }
