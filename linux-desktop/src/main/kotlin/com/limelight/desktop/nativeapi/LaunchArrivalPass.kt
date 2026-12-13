@@ -21,11 +21,11 @@ import kotlin.math.sqrt
 
 /**
  * The end of the launch tunnel on DELOS for Linux: Android's arrival pass over the decoder's output (`LaunchArrival` for the pose,
- * `assets/sgsr/arrival.frag` and `ArrivalGlPass`; Apple's `arrivalFragment`) as a Skia runtime effect over the video in the DELOS
+ * `assets/delos/arrival.frag` and `ArrivalGlPass`; Apple's `arrivalFragment`) as a Skia runtime effect over the video in the DELOS
  * window. The shell's loader drives it exactly as on Android ([setProgress] from `StreamLoader`, from
  * [LaunchArrival.ACTIVATE_AT] to 1); while it runs, the picture is drawn into a surface of its own size, blurred there, and drawn
  * posed (zoom, squash, skew, wave, RGB split) into its place. It is ready once a frame went through it and complete once a frame
- * was drawn plainly at the end (Android's `SgsrRenderer.arrivalFramePresented`).
+ * was drawn plainly at the end (Android's `DelosOutput.arrivalFramePresented`).
  *
  * The one difference: Android and Apple blur by sampling the picture's mip level log2(1 + blur) (a box of 1 + blur source
  * pixels); SkSL cannot choose a mip level, so the picture is blurred with a Gaussian of the same variance as that box
