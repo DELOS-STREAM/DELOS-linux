@@ -524,6 +524,8 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                     }
                     // The text fields' keyboard, over the shell at the bottom of the window (ImeAvoidance moves the field above it)
                     if (stream == null) FullKeyboardOverlay(app, textKeyboard.state) { textKeyboard.heightPx = it }
+                    // Sony's sign-in page on its way (LinuxPsSignIn): the PlayStation background and DELOS's spinner over the shell
+                    if (stream == null) LinuxPsSignIn.LoadingScreen(appearance, feedback)
                     // Reduced motion reaches the stream window too (the letterbox trim of Ambient mode, the stream menu)
                     if (stream != null) CompositionLocalProvider(
                         com.limelight.shell.ui.LocalReducedMotion provides appearance.appearance.collectAsState().value.reducedMotion,

@@ -119,6 +119,15 @@ internal class X11TouchScreen private constructor(
         }
     /** An X window of DELOS's window (AWT's), 0 before it shows. */
     @Volatile private var window = 0L
+    /**
+     * The PSN sign-in window's X window (LinuxPsSignIn), 0 when none shows: its touches are DELOS's too while it shows. X made pointer
+     * events of them that never pressed anything in JavaFX's page under gamescope; taken as touches, DELOS presses the page itself.
+     */
+    @Volatile var signInWindow = 0L
+        set(value) {
+            field = value
+            rescan = true
+        }
     @Volatile private var rescan = false
     private val libc = Native.load("c", LibC::class.java)
     private val touchMask = eventMask(XI_ALL_MASTER_DEVICES, XI_TOUCH_BEGIN, XI_TOUCH_UPDATE, XI_TOUCH_END)
@@ -152,7 +161,7 @@ internal class X11TouchScreen private constructor(
                 if (window != 0L && (rescan || now - lastScan >= RESCAN_MS)) {
                     rescan = false
                     lastScan = now
-                    claim(window)
+                    claim(window, signInWindow)
                 }
                 if (x.XPending(display) == 0) {
                     poll.setInt(0, fd)
@@ -195,13 +204,15 @@ internal class X11TouchScreen private constructor(
     }
 
     /**
-     * Selects the touch events on DELOS's top-level X window and every window in it (AWT's content and the drawing surface; X gives a
-     * touch to the deepest window under the finger that selected touch or pointer events), or none when not [owning].
+     * Selects the touch events on DELOS's top-level X window ([xid]) and every window in it (AWT's content and the drawing surface; X
+     * gives a touch to the deepest window under the finger that selected touch or pointer events), and on the sign-in window's
+     * ([signIn], 0 for none) the same way, or none when not [owning].
      */
-    private fun claim(xid: Long) {
+    private fun claim(xid: Long, signIn: Long) {
         val top = topLevel(xid) ?: return
         val windows = LinkedHashSet<Long>()
         collect(top, windows, 0)
+        if (signIn != 0L) topLevel(signIn)?.let { collect(it, windows, 0) }
         val own = owning
         val first = owned.isEmpty() && own
         if (own) {

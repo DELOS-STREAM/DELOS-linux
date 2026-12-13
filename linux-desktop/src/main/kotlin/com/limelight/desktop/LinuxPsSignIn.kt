@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
 import com.limelight.desktop.input.TrackpadCursor
 import com.limelight.desktop.input.TrackpadPointer
 import com.limelight.desktop.nativeapi.NativeHdrPresentation
@@ -10,6 +15,7 @@ import com.limelight.ps.PsOAuth
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SteamClient
+import com.limelight.shell.platform.stringResource
 import com.limelight.shell.ps.PsDesktopSignIn
 import javafx.animation.PauseTransition
 import javafx.application.Platform
@@ -45,11 +51,13 @@ import javafx.scene.input.KeyEvent as FxKeyEvent
  * the window closes, as Android clears the WebView's cookies for every sign-in. Sony's page has no passkey here (the web view has no
  * WebAuthn): its "Can't sign in with passkey" offers the e-mail and QR code ways, and a password works as always.
  *
- * In gamescope (Game Mode) the window is full screen and the DELOS window turns fully transparent meanwhile ([X11Opacity]), so
- * gamescope shows and focuses the sign-in only. A pad works the page ([padAction]): the D-pad moves between its fields and buttons,
- * A presses, B goes back in the page and then closes it, Y opens Steam's on-screen keyboard under Steam; the Steam Deck's trackpads
- * move DELOS's pointer over the page ([trackpad]). Without GTK 3 (or any display JavaFX can use) or ALSA's library ([toolkit]) the
- * window cannot open: the shell then signs in through the browser and the clipboard.
+ * Until Sony's page is ready the window stays fully transparent and the DELOS window shows [LoadingScreen] (the PlayStation tab's
+ * animated background with DELOS's spinner), so neither a blank X window nor Sony's own grey loader ever shows. In gamescope (Game
+ * Mode) the window is full screen and, once it shows the page, the DELOS window turns fully transparent ([X11Opacity]), so gamescope
+ * shows and focuses the sign-in only. A pad works the page ([padAction]): the D-pad moves between its fields and buttons, A presses,
+ * B goes back in the page and then closes it, Y opens Steam's on-screen keyboard under Steam; the Steam Deck's trackpads move DELOS's
+ * pointer over the page ([trackpad]) and a finger taps and scrolls it ([touch]). Without GTK 3 (or any display JavaFX can use) or
+ * ALSA's library ([toolkit]) the window cannot open: the shell then signs in through the browser and the clipboard.
  */
 internal object LinuxPsSignIn {
     /** What a pad's key does on Sony's page. */
@@ -77,17 +85,56 @@ internal object LinuxPsSignIn {
     val showing: Boolean get() = page != null
 
     /**
-     * Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now; [context] gives the
-     * loading screen its title. UI thread.
+     * Sony's page is on its way: from the sign-in's start until the page has loaded and its window shows it, DELOS's window keeps
+     * showing and draws [LoadingScreen] over the shell. Window thread.
      */
-    fun install(window: java.awt.Window, context: com.limelight.shell.platform.Context, fullscreen: () -> Boolean) {
+    var loading by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    /** Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now. UI thread. */
+    fun install(window: java.awt.Window, fullscreen: () -> Boolean) {
         PsDesktopSignIn.open = { url, result ->
-            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), url,
-                context.getString(com.limelight.R.string.ps_sign_in_title), result)
+            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), url, result)
+            loading = true
             // JavaFX starts once, off the window's thread (its first start takes a moment)
             Thread({
-                toolkit.onSuccess { Platform.runLater { show(request) } }.onFailure { result(Result.failure(it)) }
+                toolkit.onSuccess { Platform.runLater { show(request) } }.onFailure { loaded(); result(Result.failure(it)) }
             }, "DELOS PSN sign-in").apply { isDaemon = true }.start()
+        }
+    }
+
+    /** The loading screen goes (the page shows, or there is none to wait for). Any thread. */
+    private fun loaded() = java.awt.EventQueue.invokeLater { loading = false }
+
+    /** Ends a sign-in whose page is still loading (the loading screen's Cancel). Window thread. */
+    private fun cancel() = Platform.runLater { page?.finish(null) }
+
+    /**
+     * The loading screen while Sony's page loads ([loading]), over the whole DELOS window: the PlayStation tab's animated background
+     * (the shell's Backdrop in the PlayStation colours, the player's appearance), sharp as on the tab, under DELOS's connecting loader
+     * (the shell's PortalOverlay without its blur and darkening: the PlayStation mark in the orb, "Sign in to PlayStation Network" and
+     * "Opening Sony's sign-in page…", Cancel while a finger, a mouse or a keyboard is the input). It fades in and out as the shell's
+     * overlays do and takes every pointer event; the pads and fingers go to the sign-in meanwhile (B cancels it).
+     */
+    @androidx.compose.runtime.Composable
+    fun LoadingScreen(store: com.limelight.shell.settings.AppearanceStore, feedback: com.limelight.shell.ui.Feedback) {
+        val fade = androidx.compose.animation.core.tween<Float>(com.limelight.shell.ui.Motion.FADE)
+        androidx.compose.animation.AnimatedVisibility(loading, enter = androidx.compose.animation.fadeIn(fade), exit = androidx.compose.animation.fadeOut(fade)) {
+            val colors = com.limelight.shell.ps.playStationColors()
+            com.limelight.shell.ShellTheme(store, feedback) { look ->
+                androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
+                    val portal = com.limelight.shell.Portal(LOADING_PORTAL, com.limelight.shell.ui.Symbols.PLAYSTATION_MARK,
+                        stringResource(com.limelight.R.string.ps_sign_in_button), stringResource(com.limelight.R.string.ps_sign_in_opening), cancellable = true)
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.fillMaxSize().background(colors.bg).pointerInput(Unit) {
+                            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                        },
+                    ) {
+                        com.limelight.shell.ui.Backdrop(look, colors, hero = null)
+                        com.limelight.shell.ui.PortalOverlay(portal, burst = false, haze = null, reducedMotion = look.reducedMotion, veil = false, onCancel = ::cancel)
+                    }
+                }
+            }
         }
     }
 
@@ -116,9 +163,24 @@ internal object LinuxPsSignIn {
         return true
     }
 
+    /**
+     * Tells the touch watch (X11TouchScreen.signInWindow) which X window the sign-in's is, 0 when it went; set by LinuxInput where
+     * DELOS takes touches as touches. JavaFX's thread.
+     */
+    @Volatile var touchWindow: ((Long) -> Unit)? = null
+
+    /**
+     * A finger on the screen while the sign-in shows ([touch], X's root pixels): it presses Sony's page there as a mouse does, never
+     * the shell behind it. True when the window took it. Any thread.
+     */
+    fun touch(touch: com.limelight.desktop.input.XTouch): Boolean {
+        if (page == null) return false
+        Platform.runLater { page?.finger(touch) }
+        return true
+    }
+
     private class Request(
-        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val url: String, val title: String,
-        val result: (Result<String?>) -> Unit,
+        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val url: String, val result: (Result<String?>) -> Unit,
     )
 
     /**
@@ -153,6 +215,7 @@ internal object LinuxPsSignIn {
             .onSuccess { page = it }
             .onFailure {
                 CookieHandler.setDefault(null)
+                loaded()
                 DiagLog.w(TAG, "The PSN sign-in window did not open: ${it.javaClass.simpleName}: ${it.message}") // l10n-ignore
                 request.result(Result.failure(it))
             }
@@ -161,13 +224,15 @@ internal object LinuxPsSignIn {
     /** One sign-in's window. Created, used and finished on JavaFX's thread. */
     private class Page(private val request: Request) {
         private val storage: File = freshStorage()
-        private val view = WebView().apply { isVisible = false }
+        private val view = WebView()
         private val engine = view.engine
         val stage = Stage()
         private var veiled = false
-        // DELOS's look until Sony's page has drawn (PlayStation colours, the heading and Controls.kt's Spinner), never a white page
+        /** Whether the window shows the page; until then it is fully transparent and DELOS's window shows [LoadingScreen]. */
+        private var revealed = false
+        /** The window's X window, null when Glass gave none. */
+        private var xid: Long? = null
         private val colors = com.limelight.shell.ps.playStationColors()
-        private val loading = loadingScreen(request.title, colors, request.bounds.width / STAGE_WIDTH)
         // DELOS's trackpad pointer (TrackpadCursor's arrow) over the page; it hides after the same pause
         private val arrow = Polygon(0.0, 0.0, 0.0, 17.0, 4.5, 13.0, 7.5, 19.5, 10.5, 18.2, 7.6, 11.8, 13.0, 11.8).apply {
             fill = Color.WHITE
@@ -185,11 +250,12 @@ internal object LinuxPsSignIn {
             engine.userDataDirectory = storage
             // A link that asks for a new window opens in this one (Android's WebView without multiple windows)
             engine.setCreatePopupHandler { engine }
-            // Caught as the page moves there; finished once the address change is through. The page shows once it has loaded
+            // Caught as the page moves there; finished once the address change is through. The page shows once it is ready
             engine.loadWorker.stateProperty().addListener { _, _, state ->
-                if (state == javafx.concurrent.Worker.State.SUCCEEDED && !view.isVisible && page === this) {
-                    view.isVisible = true
-                    loading.isVisible = false
+                when (state) {
+                    javafx.concurrent.Worker.State.SUCCEEDED -> whenReady(System.nanoTime())
+                    javafx.concurrent.Worker.State.FAILED -> reveal()
+                    else -> Unit
                 }
             }
             engine.locationProperty().addListener { _, _, location ->
@@ -208,7 +274,7 @@ internal object LinuxPsSignIn {
             val pointerLayer = Pane(arrow).apply { isMouseTransparent = true }
             val background = fx(colors.bg)
             view.pageFill = background
-            stage.scene = Scene(StackPane(loading, view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), background)
+            stage.scene = Scene(StackPane(view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), background)
             stage.x = request.bounds.x.toDouble()
             stage.y = request.bounds.y.toDouble()
             if (request.fullscreen) {
@@ -218,10 +284,68 @@ internal object LinuxPsSignIn {
             }
             stage.setOnCloseRequest { finish(null) }
             engine.load(request.url)
+            // Fully transparent until Sony's page is ready (reveal): the X window is blank (white) until JavaFX has drawn into it,
+            // and Sony's page draws its own grey loader first. DELOS's window shows LoadingScreen meanwhile. GTK sets the opacity only
+            // under a compositing manager, which gamescope's Xwayland lacks: the X window gets the property itself as well, and
+            // gamescope neither shows nor focuses a window that is fully transparent (X11Opacity)
+            stage.opacity = 0.0
             stage.show()
+            xid = nativeWindow()
+            xid?.let { X11Opacity.set(it, transparent = true); touchWindow?.invoke(it) }
+            DiagLog.i(TAG, "PSN sign-in window opened, the page loads") // l10n-ignore
+        }
+
+        /**
+         * The page has loaded (since [since], System.nanoTime): it shows once it has something to press (Sony's own loader has made
+         * way for its form or QR code), at the latest [READY_WAIT_MS] after it loaded.
+         */
+        private fun whenReady(since: Long) {
+            if (revealed || page !== this) return
+            val ready = runCatching { engine.executeScript(PAGE_READY) == true }.getOrDefault(false)
+            if (ready || System.nanoTime() - since >= READY_WAIT_MS * 1_000_000) {
+                reveal()
+                return
+            }
+            PauseTransition(Duration.millis(READY_POLL_MS.toDouble())).apply { setOnFinished { whenReady(since) } }.play()
+        }
+
+        /** Sony's page shows: the window turns opaque, the DELOS window fully transparent behind it, and the loading screen goes. */
+        private fun reveal() {
+            if (revealed || page !== this) return
+            revealed = true
+            stage.opacity = 1.0
+            xid?.let { X11Opacity.set(it, transparent = false) }
+            stage.toFront()
             // gamescope shows the newest window of the app; the DELOS window, fully transparent, never competes with it
             veiled = NativeHdrPresentation.gamescope && X11Opacity.set(request.owner, transparent = true)
-            DiagLog.i(TAG, "PSN sign-in window shown") // l10n-ignore
+            loaded()
+            DiagLog.i(TAG, "PSN sign-in window shows the page") // l10n-ignore
+        }
+
+        /** The sign-in window's X window (Glass's native window of the one stage on screen), null when Glass has none. */
+        private fun nativeWindow(): Long? = runCatching {
+            com.sun.glass.ui.Window.getWindows().lastOrNull { it.isVisible }?.nativeWindow?.takeIf { it != 0L }
+        }.getOrNull()
+
+        private val pageFinger = PageFinger()
+
+        /** A finger on the screen (X's root pixels) on the page ([PageFinger]): a tap presses there, a moving finger scrolls. */
+        fun finger(touch: com.limelight.desktop.input.XTouch) {
+            if (page !== this) return
+            val at = view.screenToLocal(touch.rootX / stage.outputScaleX, touch.rootY / stage.outputScaleY) ?: return
+            arrow.isVisible = false
+            when (val gesture = pageFinger.touch(touch.kind, touch.id, at.x, at.y)) {
+                is PageFinger.Gesture.Scroll -> view.fireEvent(ScrollEvent(ScrollEvent.SCROLL, at.x, at.y, stage.x + at.x, stage.y + at.y,
+                    false, false, false, false, false, false, gesture.dx, gesture.dy, gesture.dx, gesture.dy,
+                    ScrollEvent.HorizontalTextScrollUnits.NONE, 0.0, ScrollEvent.VerticalTextScrollUnits.NONE, 0.0, 0, null))
+                is PageFinger.Gesture.Tap -> {
+                    mouse(MouseEvent.MOUSE_MOVED, gesture.x, gesture.y, MouseButton.NONE, 0, primary = false, secondary = false)
+                    mouse(MouseEvent.MOUSE_PRESSED, gesture.x, gesture.y, MouseButton.PRIMARY, 1, primary = true, secondary = false)
+                    mouse(MouseEvent.MOUSE_RELEASED, gesture.x, gesture.y, MouseButton.PRIMARY, 1, primary = false, secondary = false)
+                    mouse(MouseEvent.MOUSE_CLICKED, gesture.x, gesture.y, MouseButton.PRIMARY, 1, primary = false, secondary = false)
+                }
+                null -> Unit
+            }
         }
 
         fun act(action: PadAction) {
@@ -285,11 +409,11 @@ internal object LinuxPsSignIn {
                 }
                 when (event.kind) {
                     TrackpadPointer.Kind.MOVE ->
-                        mouse(if (event.primary || event.secondary) MouseEvent.MOUSE_DRAGGED else MouseEvent.MOUSE_MOVED, x, y, button, 0, event)
-                    TrackpadPointer.Kind.PRESS -> mouse(MouseEvent.MOUSE_PRESSED, x, y, button, 1, event)
+                        mouse(if (event.primary || event.secondary) MouseEvent.MOUSE_DRAGGED else MouseEvent.MOUSE_MOVED, x, y, button, 0, event.primary, event.secondary)
+                    TrackpadPointer.Kind.PRESS -> mouse(MouseEvent.MOUSE_PRESSED, x, y, button, 1, event.primary, event.secondary)
                     TrackpadPointer.Kind.RELEASE -> {
-                        mouse(MouseEvent.MOUSE_RELEASED, x, y, button, 1, event)
-                        mouse(MouseEvent.MOUSE_CLICKED, x, y, button, 1, event)
+                        mouse(MouseEvent.MOUSE_RELEASED, x, y, button, 1, event.primary, event.secondary)
+                        mouse(MouseEvent.MOUSE_CLICKED, x, y, button, 1, event.primary, event.secondary)
                     }
                     // A notch of the trackpad's wheel scrolls as a mouse wheel's notch; JavaFX's up is positive
                     TrackpadPointer.Kind.SCROLL -> view.fireEvent(ScrollEvent(ScrollEvent.SCROLL, x, y, stage.x + x, stage.y + y,
@@ -301,15 +425,18 @@ internal object LinuxPsSignIn {
             }
         }
 
-        private fun mouse(type: EventType<MouseEvent>, x: Double, y: Double, button: MouseButton, clicks: Int, event: TrackpadPointer.SceneEvent) {
+        /** A mouse event on the page at [x], [y] (page px); [primary] and [secondary] say which buttons are held. */
+        private fun mouse(type: EventType<MouseEvent>, x: Double, y: Double, button: MouseButton, clicks: Int, primary: Boolean, secondary: Boolean) {
             view.fireEvent(MouseEvent(type, x, y, stage.x + x, stage.y + y, button, clicks, false, false, false, false,
-                event.primary, false, event.secondary, false, false, true, null))
+                primary, false, secondary, false, false, true, null))
         }
 
         /** Ends the sign-in with Sony's [code], null when the player closed it: the window, its cookies and storage go. */
         fun finish(code: String?) {
             if (page !== this) return
             page = null
+            loaded()
+            touchWindow?.invoke(0L)
             // The page stops; its cookies and storage go with the window
             engine.load("about:blank")
             CookieHandler.setDefault(null)
@@ -328,46 +455,6 @@ internal object LinuxPsSignIn {
     private fun fx(color: androidx.compose.ui.graphics.Color): Color =
         Color.color(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble(), color.alpha.toDouble())
 
-    /**
-     * The sign-in screen's look while Sony's page loads: [title] as the shell's Heading (Unbounded, 64 stage px, text colour) over
-     * Controls.kt's Spinner (an accent ring at a quarter alpha, a 100° arc of it turning once in 900 ms, stroke 12 % of its size),
-     * on the page background. [scale]: stage pixels to window pixels.
-     */
-    private fun loadingScreen(title: String, colors: com.limelight.shell.ui.DelosColors, scale: Double): javafx.scene.layout.VBox {
-        val heading = javafx.scene.text.Text(title).apply {
-            fill = fx(colors.text)
-            val unbounded = LinuxPsSignIn::class.java.getResourceAsStream("/fonts/unbounded.ttf")?.use { javafx.scene.text.Font.loadFont(it, 64 * scale) }
-            font = unbounded ?: javafx.scene.text.Font.font(64 * scale)
-        }
-        val size = SPINNER_PX * scale
-        val stroke = size * .12
-        val radius = (size - stroke) / 2
-        val accent = fx(colors.accent)
-        val track = javafx.scene.shape.Arc(0.0, 0.0, radius, radius, 0.0, 360.0).apply {
-            this.stroke = accent.deriveColor(0.0, 1.0, 1.0, .25)
-            strokeWidth = stroke
-            fill = null
-            type = javafx.scene.shape.ArcType.OPEN
-        }
-        val arc = javafx.scene.shape.Arc(0.0, 0.0, radius, radius, 0.0, 100.0).apply {
-            this.stroke = accent
-            strokeWidth = stroke
-            strokeLineCap = javafx.scene.shape.StrokeLineCap.ROUND
-            fill = null
-            type = javafx.scene.shape.ArcType.OPEN
-        }
-        // Compose's angles turn clockwise, JavaFX's counterclockwise: the arc's start goes down by a turn
-        javafx.animation.Timeline(
-            javafx.animation.KeyFrame(Duration.ZERO, javafx.animation.KeyValue(arc.startAngleProperty(), 0.0)),
-            javafx.animation.KeyFrame(Duration.millis(900.0), javafx.animation.KeyValue(arc.startAngleProperty(), -360.0, javafx.animation.Interpolator.LINEAR)),
-        ).apply {
-            cycleCount = javafx.animation.Animation.INDEFINITE
-            play()
-        }
-        val spinner = javafx.scene.Group(track, arc)
-        return javafx.scene.layout.VBox(44 * scale, heading, spinner).apply { alignment = javafx.geometry.Pos.CENTER }
-    }
-
     /** A new, empty folder for the page's web storage; folders an earlier sign-in left (DELOS was killed meanwhile) go first. */
     private fun freshStorage(): File {
         val cache = LinuxDataDirs.cache()
@@ -378,8 +465,17 @@ internal object LinuxPsSignIn {
     private const val TAG = "PlayStation"
     private const val STORAGE_PREFIX = "ps-sign-in-"
 
-    /** The shell's stage width (the 1920-pixel layout its sizes are given in). */
-    private const val STAGE_WIDTH = 1920.0
+    /** The loading screen's portal id (the shell's portals count up from 0). */
+    private const val LOADING_PORTAL = -37
+
+    /** Asks the page whether it has something to press yet (a visible field or button), Sony's own loader gone. */
+    private const val PAGE_READY = "(function(){if(document.readyState!='complete'||!document.body)return false;" +
+        "var e=document.body.querySelectorAll('input:not([type=hidden]),button');" +
+        "for(var i=0;i<e.length;i++){var r=e[i].getBoundingClientRect();if(r.width>0&&r.height>0)return true}return false})()"
+
+    /** How often a loaded page is asked whether it is ready, and how long after it loaded it shows at the latest. */
+    private const val READY_POLL_MS = 150L
+    private const val READY_WAIT_MS = 10_000L
 
     /** Asks the page whether its focused element takes text. */
     private const val TEXT_FIELD_FOCUSED = "(function(){var e=document.activeElement;if(!e)return false;" +
@@ -389,12 +485,56 @@ internal object LinuxPsSignIn {
     /** The keyboard is asked for at most once in this time (a tap and a pad press on the same field). */
     private const val KEYBOARD_REPEAT_MS = 1_000L
 
-    /** The loading spinner's size in stage pixels. */
-    private const val SPINNER_PX = 72.0
-
     /** How far a notch of the trackpad's wheel scrolls the page, in pixels (a desktop mouse wheel's notch in JavaFX). */
     private const val WHEEL_NOTCH_PX = 40.0
 
     /** How long the first sign-in waits for JavaFX to start before it takes the browser instead. */
     private const val TOOLKIT_WAIT_S = 15L
+}
+
+/**
+ * One finger on the sign-in page, as Android's WebView takes it: a finger that lifts within [TOUCH_SLOP_PX] of where it went down
+ * taps there; one that moves further scrolls the page with it, by each move, and taps nothing. Only the first finger down counts until
+ * it lifts. Positions are page pixels; [touch]'s kind is XTouch's.
+ */
+internal class PageFinger {
+    sealed interface Gesture {
+        data class Tap(val x: Double, val y: Double) : Gesture
+        /** The page follows the finger: JavaFX's scroll deltas, positive when the content moves right or down. */
+        data class Scroll(val dx: Double, val dy: Double) : Gesture
+    }
+
+    private var id = NONE
+    private var startX = 0.0
+    private var startY = 0.0
+    private var lastX = 0.0
+    private var lastY = 0.0
+    private var scrolls = false
+
+    fun touch(kind: Int, id: Int, x: Double, y: Double): Gesture? {
+        if (this.id == NONE && kind == com.limelight.desktop.input.XTouch.BEGIN) this.id = id
+        if (id != this.id) return null
+        return when (kind) {
+            com.limelight.desktop.input.XTouch.BEGIN -> {
+                startX = x; startY = y; lastX = x; lastY = y
+                scrolls = false
+                null
+            }
+            com.limelight.desktop.input.XTouch.UPDATE -> {
+                if (!scrolls && kotlin.math.hypot(x - startX, y - startY) > TOUCH_SLOP_PX) scrolls = true
+                if (!scrolls) return null
+                Gesture.Scroll(x - lastX, y - lastY).also { lastX = x; lastY = y }
+            }
+            else -> {
+                this.id = NONE
+                if (scrolls) null else Gesture.Tap(x, y)
+            }
+        }
+    }
+
+    private companion object {
+        const val NONE = Int.MIN_VALUE
+        /** Android's touch slop (ViewConfiguration, 8 dp) at the Steam Deck's density, page px. */
+        const val TOUCH_SLOP_PX = 8.0
+    }
 }
