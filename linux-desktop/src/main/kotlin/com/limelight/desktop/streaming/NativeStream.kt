@@ -435,6 +435,9 @@ internal class NativeStream(
             onRumble(controllerNumber.toInt(), lowFreqMotor.toInt() and 0xFFFF, highFreqMotor.toInt() and 0xFFFF)
         override fun rumbleTriggers(controllerNumber: Short, leftTrigger: Short, rightTrigger: Short) =
             onRumbleTriggers(controllerNumber.toInt(), leftTrigger.toInt() and 0xFFFF, rightTrigger.toInt() and 0xFFFF)
+        // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames; true keeps their levels from the motors
+        override fun consoleHaptics(controllerNumber: Short, pcm: ByteArray): Boolean =
+            sensaWaveform(controllerNumber.toInt(), pcm, pcm.size, PS_HAPTICS_RATE)
         override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
             DiagLog.i("Stream", "Console HDR mode " + if (enabled) "on" else "off") // l10n-ignore
         }
@@ -658,6 +661,23 @@ internal class NativeStream(
         if (!prefConfig.enableRumble) return
         rumble.triggers(controllerNumber, left, right)
     }
+
+    /**
+     * DualSense haptics PCM for pad [controllerNumber] as a Kishi V3 Pro XL's Sensa HD frames at the controller rumble strength
+     * (Android: ControllerHandler.handleSensaHaptics); false when rumble is off or the pad is not an open XL.
+     */
+    internal fun sensaWaveform(controllerNumber: Int, pcm: ByteArray, bytes: Int, sampleRate: Int): Boolean {
+        if (!prefConfig.enableRumble) return false
+        val played = kishi.waveform(SdlController.padIds(controllerNumber), pcm, bytes, sampleRate, prefConfig.controllerRumbleIntensity)
+        if (played && !sensaRouteLogged) {
+            sensaRouteLogged = true
+            DiagLog.i("Rumble", "DualSense haptics ( Hz) for controller  play as Kishi Sensa HD frames, " + // l10n-ignore
+                "controller intensity  %") // l10n-ignore
+        }
+        return played
+    }
+
+    @Volatile private var sensaRouteLogged = false
 
     // The host asks for a pad's motion (DelosStreamActivity.setMotionEventState → ControllerHandler.handleSetMotionEventState)
     override fun onSetMotionEventState(controllerNumber: Int, motionType: Int, reportRateHz: Int) {
@@ -1301,6 +1321,10 @@ internal class NativeStream(
 
         /** How long a rumble lasts unless the PC changes it (Moonlight Qt's SDL rumble duration). */
         const val RUMBLE_MS = 30_000
+
+        /** A console's DualSense haptics units (PsStream) and Vibepollo's (ControllerHaptics.h), in Hz. */
+        private const val PS_HAPTICS_RATE = 6_000
+        internal const val VIBEPOLLO_HAPTICS_RATE = 48_000
 
         /** Times the rumble feel's kick, slew and pulse steps ([PadRumble]). */
         private val RUMBLE_TIMER = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task ->
