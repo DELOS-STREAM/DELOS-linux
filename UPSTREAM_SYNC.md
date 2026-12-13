@@ -1,5 +1,13 @@
 # Android upstream synchronization
 
+## 2026-12-13 — merge of Android main 18bc44239 (Neural model, one net)
+
+Merged Android `main` through `18bc44239`: DELOS Pearl's net comparison switch became the Neural model setting with one
+model, Nacre 1.2 (DELOS-android #274), with its own glyph, and the PSN sign-in window (`b7cd08074`). Linux follows it:
+`LinuxPearlNetSwitch` is gone, `LinuxDelosOutput.setPearlNet` runs the chosen model live, and the net's strength uniform is
+gone from `LinuxPearl` as from Android's Pearl. Conflicts: CHANGELOG.md and README.md (the Linux lines kept, Nacre 1.2
+and the Neural model line added). `app/` and `shell-desktop/` equal Android `main`.
+
 ## 2026-12-13 — merge of Android main be1885137 (tablet library layout, pill glow)
 
 Merged Android `main` through `be1885137`: the tablet library layout (`58915ad9f`, `2787b63f0`, `6a9bc3ad2`; Android #96/#98),

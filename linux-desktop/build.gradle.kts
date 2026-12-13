@@ -25,8 +25,8 @@ val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
 val previewVersion = "39"
 version = "$appVersion-linux-preview-$previewVersion"
 // A debug build (Android's debug build type): -PdelosDebug. BuildConfig.DEBUG is true and BUILD_TYPE "debug" as in Android's debug
-// build (the debug log level, verbose host logging, Debug info's test crash, the stream menu's Pearl net row), and it carries
-// Android's debug assets (gq1, DELOS Pearl's old net); the release workflow and the release packages never pass it.
+// build (the debug log level, verbose host logging, Debug info's test crash), and it carries
+// Android's debug assets; the release workflow and the release packages never pass it.
 val delosDebug = providers.gradleProperty("delosDebug").map { it != "false" }.orElse(false)
 
 kotlin { jvmToolchain(17) }

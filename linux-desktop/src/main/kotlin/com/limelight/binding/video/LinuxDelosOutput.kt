@@ -3,6 +3,7 @@ package com.limelight.binding.video
 
 import com.limelight.LimeLog
 import com.limelight.desktop.nativeapi.LinuxGl
+import com.limelight.preferences.PearlNet
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import com.limelight.shell.platform.Context
@@ -65,6 +66,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     @Volatile var mode: UpscalerMode = prefs.upscalerMode
         private set
     @Volatile private var sharpnessSetting: Int = prefs.upscalerSharpness
+    @Volatile private var neuralModel: PearlNet = prefs.pearlNet
     @Volatile var supersamplingLevel: Int = if (prefs.supersamplingLevel >= 2) 2 else 1
         private set
     // Why the upscaler stopped (the picture is drawn directly until it is switched again), null while it works
@@ -116,6 +118,12 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     fun setUpscalingSharpness(value: Int) {
         sharpnessSetting = value.coerceIn(0, 100)
         prefs.upscalerSharpness = sharpnessSetting
+    }
+
+    // The Neural model setting, live (MediaCodecDecoderRenderer.setPearlNet): Pearl starts again with the model at its next picture
+    fun setPearlNet(net: PearlNet) {
+        neuralModel = net
+        prefs.pearlNet = net
     }
 
     fun setSupersamplingLevel(level: Int) {
@@ -174,8 +182,8 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var context = 0L
     private var pearl: LinuxPearl? = null
     private var pearlTenBit = false
-    // The net the current Pearl runs (LinuxPearlNetSwitch)
-    private var pearlNet = LinuxPearlNetSwitch.NACRE
+    // The neural model the current Pearl runs
+    private var pearlNet = PearlNet.DEFAULT
     // Pearl's steps' inputs of the picture drawn now, and the repeat test before it shows a near-empty frame's previous picture again
     // without frame generation (DelosOutput.java's pearlFrame and pearlRepeat, PearlSteps.PEARL_REUSE_NEAR_EMPTY)
     private val pearlFrame = LinuxPearl.Frame()
@@ -380,9 +388,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         val quality = mode
         val sharpness = outputSharpness()
         val level = supersamplingLevel
-        // The net is part of what the picture was drawn with: the debug comparison switch shows at once, a repeat included
+        // The neural model is part of what the picture was drawn with: a change shows at once, a repeat included
         val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating, tenBit, hdr,
-            LinuxPearlNetSwitch.net())
+            neuralModel)
         val key = listOf<Any>(picture, source) + settings
         drewPicture = false
         if (key == lastKey) return lastOutput
@@ -753,9 +761,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                 LinuxGl.glDrawArrays(LinuxGl.GL_TRIANGLE_STRIP, 0, 4)
             } else {
                 // DELOS Pearl reconstructs at the internal size; the window's draw only resamples to the display (DelosOutput.java:792-803)
-                // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit), and the debug comparison
-                // switch changes the net live (LinuxPearlNetSwitch): a new Pearl for either
-                val net = LinuxPearlNetSwitch.net()
+                // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit), and the Neural model
+                // setting changes the net live: a new Pearl for either
+                val net = neuralModel
                 val stage = pearl?.takeIf { pearlTenBit == tenBit && pearlNet == net } ?: run {
                     pearl?.release()
                     pearl = null
@@ -763,9 +771,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                     pearlNet = net
                     LinuxPearl(tenBit, LinuxPearl.load(net)).also { pearl = it }
                 }
-                stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
-                    // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)
-                    stage.strength(height, h), hdr,
+                stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f, hdr,
                     pearlQuality?.qn() ?: PearlQuality.normalised(0.125f), pearlFrame)
             }
         } finally {

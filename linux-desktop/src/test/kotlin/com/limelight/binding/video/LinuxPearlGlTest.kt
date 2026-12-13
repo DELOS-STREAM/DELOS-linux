@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 /**
  * DELOS Pearl and Sharpen only on the desktop's GL (the kind of context the DELOS window draws with, offscreen) against their CPU
  * references, PearlFilter and SharpenOnly, which Android's tests hold to the PyTorch Pearl, and against the PyTorch Pearl's own golden
- * pictures of Nacre and gq1 (NacreNetTest's): `tools/pearl/check_glsl.py`'s check,
+ * pictures of Nacre (NacreNetTest's): `tools/pearl/check_glsl.py`'s check,
  * on Linux with the app's own passes and storage (RGBA8 stream pictures, RGB10_A2 deblock mix, half-float net textures).
  * Needs Linux with an X display; elsewhere the tests are skipped.
  */
@@ -39,7 +39,7 @@ class LinuxPearlGlTest {
 
     @Test fun pearlOnTheDesktopGlFollowsTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
+        val net = LinuxPearl.load(com.limelight.preferences.PearlNet.DEFAULT)
         val pearl = LinuxPearl(false)
         try {
             for ((size, sharpness) in listOf(intArrayOf(256, 144, 384, 216) to 0f, intArrayOf(256, 144, 512, 288) to 1f)) {
@@ -47,7 +47,7 @@ class LinuxPearlGlTest {
                 val stream = synthetic(w, h)
                 for (bpp in floatArrayOf(0.01f, 0.16f, 0.3f)) {
                     val qn = PearlQuality.normalised(bpp)
-                    val expected = PearlFilter.run(stream, ow, oh, sharpness, net.strength(h, oh), net, false, qn)
+                    val expected = PearlFilter.run(stream, ow, oh, sharpness, net, false, qn)
                     for (upsideDown in listOf(false, true)) {
                         val got = runPearl(pearl, stream, ow, oh, sharpness, qn, upsideDown)
                         val (mean, max) = difference(expected, got)
@@ -122,7 +122,7 @@ class LinuxPearlGlTest {
 
     @Test fun pearlOnTenBitPqFollowsTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
+        val net = LinuxPearl.load(com.limelight.preferences.PearlNet.DEFAULT)
         // The HDR window's stream copy: RGBA16F with ten-bit PQ code values, Pearl's pictures in half floats (Pearl.java's tenBit)
         val pearl = LinuxPearl(true)
         try {
@@ -131,7 +131,7 @@ class LinuxPearlGlTest {
                 val stream = synthetic(w, h, pq = true)
                 for (bpp in floatArrayOf(0.01f, 0.16f)) {
                     val qn = PearlQuality.normalised(bpp)
-                    val expected = PearlFilter.run(stream, ow, oh, sharpness, net.strength(h, oh), net, true, qn)
+                    val expected = PearlFilter.run(stream, ow, oh, sharpness, net, true, qn)
                     val got = runPearl(pearl, stream, ow, oh, sharpness, qn, false, tenBit = true)
                     val (mean, max) = difference(expected, got)
                     // Values more than 16 ten-bit codes (4 of 255) off: single pixels, as the SDR case's largest differences are
@@ -204,13 +204,12 @@ class LinuxPearlGlTest {
      */
     @Test fun pearlsStepsOnTheDesktopGlFollowTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
+        val net = LinuxPearl.load(com.limelight.preferences.PearlNet.DEFAULT)
         val w = 256
         val h = 144
         val ow = 384
         val oh = 216
         val qn = PearlQuality.normalised(0.16f)
-        val strength = net.strength(h, oh)
         for ((hdr, sharpness) in listOf(false to 0f, true to 1f)) {
             val a = synthetic(w, h, pq = hdr)
             val b = PearlFilter.Picture(w, h)
@@ -243,11 +242,11 @@ class LinuxPearlGlTest {
                                 motionScaleY = 1f
                             }
                         }
-                        val expected = PearlSteps.frame(stream, ow, oh, sharpness, strength, net, hdr, qn, 20f, qstep, history,
+                        val expected = PearlSteps.frame(stream, ow, oh, sharpness, net, hdr, qn, 20f, qstep, history,
                             if (k == 0) null else if (k == 1) vx else none, if (k == 0) null else none, k, PearlSteps.Tuning())
                         val got = runPearl(pearl, stream, ow, oh, sharpness, qn, upsideDown, tenBit = hdr, frame = frame)
                         val (mean, max) = difference(expected, got)
-                        val (stepsMean, _) = difference(expected, PearlFilter.run(stream, ow, oh, sharpness, strength, net, hdr, qn))
+                        val (stepsMean, _) = difference(expected, PearlFilter.run(stream, ow, oh, sharpness, net, hdr, qn))
                         val codes = if (hdr) 1023 else 255
                         val case = "${if (hdr) "HDR S100" else "SDR"} picture $k${if (upsideDown) " upside down" else ""}"
                         println("DELOS Pearl steps GL vs CPU $case: mean ${"%.3f".format(mean * codes)} max ${"%.2f".format(max * codes)} " +
@@ -284,14 +283,12 @@ class LinuxPearlGlTest {
 
     /**
      * NacreNetTest's golden pictures on the desktop's GL: the PyTorch Pearl (export_weights.py through pearlnet.py) with Nacre at each
-     * case's bit rate, scale and output height (the output-height input folded into layer 1's bias from Pearl's own output height), and
-     * gq1, the debug comparison switch's old net, against its own; the net at full strength as the PyTorch Pearl runs it.
+     * case's bit rate, scale and output height (the output-height input folded into layer 1's bias from Pearl's own output height),.
+     *
      */
     @Test fun pearlOnTheDesktopGlFollowsThePyTorchGoldenPictures() {
         gl()
-        val nets = listOf(LinuxPearl.load(LinuxPearlNetSwitch.NACRE) to "nacre_golden.json",
-            NacreNet.parse(java.io.File("../app/src/debug/assets/" + NacreNet.FAITHFUL_WEIGHTS).readText()) to "nacre_faithful_golden.json",
-            NacreNet.parse(java.io.File("../app/src/debug/assets/" + NacreNet.OLD_WEIGHTS).readText()) to "pearl_gq1_golden.json")
+        val nets = listOf(LinuxPearl.load(com.limelight.preferences.PearlNet.DEFAULT) to "nacre_golden.json")
         for ((net, file) in nets) {
             val golden = com.google.gson.Gson().fromJson(java.io.File("../app/src/test/resources/$file").readText(), Golden::class.java)
             assertEquals(net.name, golden.net)
@@ -354,7 +351,7 @@ class LinuxPearlGlTest {
         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, target, 0)
         try {
             pearl.render(source, stream.width, stream.height, upsideDown, framebuffer, ow, oh, sharpness,
-                pearl.strength(stream.height, oh), tenBit, qn, frame)
+                tenBit, qn, frame)
             assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
             val out = read(target, ow, oh)
             return if (upsideDown) flipped(out) else out
