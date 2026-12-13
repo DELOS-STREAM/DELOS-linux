@@ -440,6 +440,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override val gameName: String = (if (game.conn is com.limelight.ps.PsConnection) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
         override val playStation get() = game.conn is com.limelight.ps.PsConnection
+        override val sensaPad get() = com.limelight.binding.input.razer.RazerHapticsOutput.sensaConnected(game)
         override val touchscreen = game.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
         override val screenBrightnessAvailable = !com.limelight.shell.ui.isTvDevice(game)
         override fun pressCreateButton() {

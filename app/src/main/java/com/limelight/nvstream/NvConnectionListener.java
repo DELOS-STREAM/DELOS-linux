@@ -33,4 +33,13 @@ public interface NvConnectionListener {
      * after returning.
      */
     default void controllerHaptics(short controllerNumber, byte[] pcm, int frames) {}
+
+    /**
+     * One unit of a console's DualSense haptics (signed 16-bit little-endian stereo PCM at 6 kHz) for [controllerNumber]. True
+     * when a pad played it as its waveform (a Kishi V3 Pro XL's Sensa HD frames), so the levels it reduces to are not played
+     * as rumble. Called on the stream's receive thread; must not block.
+     */
+    default boolean consoleHaptics(short controllerNumber, byte[] pcm) {
+        return false;
+    }
 }

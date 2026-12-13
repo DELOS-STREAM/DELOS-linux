@@ -4,8 +4,9 @@ package com.limelight.binding.input.razer;
  * When frames go to a Kishi's haptics interface ({@link RazerHaptics}). The device rules, from rumblebridge and the tests
  * on the XL, live here so every platform keeps them:
  * <ol>
- *     <li>Only stream frames ({@link RazerHaptics#report}) are ever written; anything else (a query, a setting, another
- *     report) leaves the pad silent until it is unplugged.</li>
+ *     <li>Only stream frames ({@link RazerHaptics#report(RazerPair[][], RazerPair[][])}: one band per channel, or two for
+ *     DualSense haptics' detail and deep body) are ever written; anything else (a query, a setting, another report) leaves
+ *     the pad silent until it is unplugged.</li>
  *     <li>While the rumble is audible, one 30 ms frame every 30 ms; when it stops, one silent frame at once. A frame plays
  *     for 30 ms only, so a sender that stalls or dies stops the motors by itself.</li>
  *     <li>Nothing while idle: idle keep-alive frames kept the pad awake through its 15-minute sleep and it then answered
@@ -18,7 +19,11 @@ package com.limelight.binding.input.razer;
  *     {@link RazerHaptics#DEAD_AFTER_UNANSWERED} frames is reported once for replugging ({@link Transport#dead}), again
  *     only after it has answered in between.</li>
  * </ol>
- * The platform supplies the writes and a repeating 30 ms tick ({@link Transport}); the stream is pure logic, the same in
+ * Two sources fill the frames: two-level rumble ({@link #setLevels}) and a DualSense haptics waveform ({@link #playWaveform},
+ * turned into keyframes by a {@link SensaAnalyser}). While the waveform's frame vibrates it plays instead of the levels;
+ * "audible" is either one. The analyser runs on the tick, under the stream's lock.
+ *
+ * <p>The platform supplies the writes and a repeating 30 ms tick ({@link Transport}); the stream is pure logic, the same in
  * DELOS for Android, Linux (this file) and Apple ({@code RazerHapticsStream.swift}).
  */
 public final class RazerHapticsStream {
@@ -50,6 +55,8 @@ public final class RazerHapticsStream {
     private boolean closed;
     /** Frames written since the pad's last echo. */
     private int unanswered;
+    /** The waveform's analyser, made with the first unit. */
+    private SensaAnalyser sensa;
 
     public RazerHapticsStream(Transport transport) {
         this.transport = transport;
@@ -57,7 +64,8 @@ public final class RazerHapticsStream {
 
     /**
      * The rumble to play from now on, each channel 0-255 (left = heavy motor, right = light motor). Starts the 30 ms frames
-     * when it becomes audible and sends the silent frame when it stops; a change while streaming goes out with the next tick.
+     * when it becomes audible and sends the silent frame when it stops (once a waveform playing too has ended); a change
+     * while streaming goes out with the next tick.
      */
     public synchronized void setLevels(int left, int right) {
         if (closed) return;
@@ -65,18 +73,33 @@ public final class RazerHapticsStream {
         this.right = Math.max(0, Math.min(255, right));
         boolean audible = RazerHaptics.audible(this.left, this.right);
         if (audible && !streaming) {
-            streaming = true;
-            sendFrame();
-            transport.startTicks();
-        } else if (!audible && streaming) {
+            start();
+        } else if (!audible && streaming && (sensa == null || sensa.isIdle())) {
             stopStreaming();
         }
     }
 
-    /** One tick of the 30 ms clock: the next frame with the levels in effect. */
+    /**
+     * One unit of DualSense haptics PCM (signed 16-bit little-endian stereo at [sampleRate]: a PS5's 6 kHz or a PC's 48 kHz)
+     * to play as its waveform, at the user's controller rumble [strength] (0-100 %). Starts the frames on the first unit
+     * above the silence floor; the frames stop by themselves, with the silent frame, once the waveform's frame is silent.
+     */
+    public synchronized void playWaveform(byte[] pcm, int sampleRate, int strength) {
+        if (closed) return;
+        if (sensa == null) sensa = new SensaAnalyser();
+        sensa.setStrength(Math.max(0, Math.min(100, strength)));
+        // Units that came while the pad was still are stale: the frames start at the unit that made them start
+        if (!streaming) sensa.discardQueued();
+        if (sensa.feed(pcm, sampleRate) && !streaming) start();
+    }
+
+    /**
+     * One tick of the 30 ms clock: the next frame with the waveform or the levels in effect, or the silent frame and the end
+     * of the ticks when neither vibrates any more.
+     */
     public synchronized void tick() {
         if (!streaming) return;
-        sendFrame();
+        if (!sendFrame()) stopStreaming();
     }
 
     /** The pad answered a frame (input report 1 echoing it). */
@@ -97,8 +120,24 @@ public final class RazerHapticsStream {
         return streaming;
     }
 
-    private void sendFrame() {
+    private void start() {
+        streaming = true;
+        if (sendFrame()) transport.startTicks();
+        else streaming = false;
+    }
+
+    /** Writes the next frame: the waveform's while it vibrates, else the levels'. False, writing nothing, when neither does. */
+    private boolean sendFrame() {
+        if (sensa != null) {
+            SensaFrame frame = sensa.nextFrame();
+            if (frame.audible()) {
+                write(frame.twoBandReport());
+                return true;
+            }
+        }
+        if (!RazerHaptics.audible(left, right)) return false;
         write(RazerHaptics.report(left, right));
+        return true;
     }
 
     private void stopStreaming() {

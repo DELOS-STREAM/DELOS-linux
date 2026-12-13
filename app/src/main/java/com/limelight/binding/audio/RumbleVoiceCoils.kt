@@ -7,8 +7,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/**
+ * Where [RumbleVoiceCoils] writes: a wired DualSense's USB audio, [DualSenseHaptics] on Android, its PulseAudio-protocol sink on
+ * DELOS for Linux. Never blocks.
+ */
+fun interface VoiceCoilOutput {
+    /** Four-channel 48 kHz rumble synthesis, already interleaved with silent speaker channels. */
+    fun playSynthesized(pcm: ShortArray)
+}
+
 /** Consumes already shaped and intensity-scaled RumblePlayback motor strengths. */
-class RumbleVoiceCoils(private val output: DualSenseHaptics) {
+class RumbleVoiceCoils(private val output: VoiceCoilOutput) {
     private val lock = Object()
     private val waveform = RumbleVoiceCoilWaveform()
     private val buffer = ShortArray(FRAMES * 4)

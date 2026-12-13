@@ -56,6 +56,8 @@ class RazerHapticsOutput private constructor(context: Context) {
 
     /** Whether a Kishi's haptics are open and answering. */
     @Volatile private var ready = false
+    /** Whether the open Kishi is a V3 Pro XL, whose Sensa HD actuators play DualSense haptics as their waveform. */
+    @Volatile private var sensa = false
 
     /**
      * One user's hold on the Kishi output. [rumble] and [pulse] play on the pad; [close] gives the hold back (its rumble
@@ -91,6 +93,21 @@ class RazerHapticsOutput private constructor(context: Context) {
             if (!ready) return false
             moving = true
             output.pulse(timings, amplitudes)
+            return true
+        }
+
+        /** Whether DualSense haptics play here as their waveform ([waveform]): an open Kishi V3 Pro XL. */
+        val playsWaveform: Boolean get() = ready && output.sensa
+
+        /**
+         * Plays the first [bytes] of [pcm], one unit of DualSense haptics (signed 16-bit little-endian stereo at [sampleRate]: a
+         * console's 6 kHz, a PC's 48 kHz), as Sensa HD frames at the controller rumble [strength] (0-100 %). [pcm] may be
+         * reused once this returns. False when no Kishi V3 Pro XL is open, so the caller plays the levels instead.
+         */
+        fun waveform(pcm: ByteArray, bytes: Int, sampleRate: Int, strength: Int): Boolean {
+            if (!playsWaveform) return false
+            moving = true
+            output.waveform(pcm.copyOf(bytes), sampleRate, strength)
             return true
         }
 
@@ -172,6 +189,10 @@ class RazerHapticsOutput private constructor(context: Context) {
         handler.post { opened?.stream?.setLevels(left, right) }
     }
 
+    private fun waveform(pcm: ByteArray, sampleRate: Int, strength: Int) {
+        handler.post { opened?.stream?.playWaveform(pcm, sampleRate, strength) }
+    }
+
     private fun pulse(timings: LongArray, amplitudes: IntArray) {
         handler.removeCallbacksAndMessages(PULSE)
         val start = SystemClock.uptimeMillis()
@@ -220,6 +241,7 @@ class RazerHapticsOutput private constructor(context: Context) {
         val opened = Opened(device, connection, intf, out, input)
         this.opened = opened
         opened.startReader()
+        sensa = RazerHaptics.hasSensa(device.vendorId, device.productId)
         ready = true
         LimeLog.info("Razer haptics: ${device.productName} (${pid(device)}) interface ${intf.id} open, echo "
                 + if (input != null) "watched" else "not available")
@@ -250,6 +272,7 @@ class RazerHapticsOutput private constructor(context: Context) {
         val current = opened ?: return
         opened = null
         ready = false
+        sensa = false
         current.close(deviceStillThere)
         LimeLog.info("Razer haptics: ${current.device.deviceName} released ($reason)")
         changed()
@@ -349,6 +372,13 @@ class RazerHapticsOutput private constructor(context: Context) {
         fun acquire(context: Context, onChange: () -> Unit = {}): Hold {
             val output = shared ?: synchronized(lock) { shared ?: RazerHapticsOutput(context).also { shared = it } }
             return output.hold(context, onChange)
+        }
+
+        /** Whether a Kishi V3 Pro XL is plugged in (no permission needed): its Sensa HD frames play a console's DualSense haptics. */
+        @JvmStatic
+        fun sensaConnected(context: Context): Boolean {
+            val manager = context.applicationContext.getSystemService(Context.USB_SERVICE) as UsbManager? ?: return false
+            return manager.deviceList.values.any { RazerHaptics.hasSensa(it.vendorId, it.productId) }
         }
 
         /** Device paths whose permission was asked during this plug-in: one prompt per plug-in. */

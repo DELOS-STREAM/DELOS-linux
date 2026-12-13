@@ -179,7 +179,8 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
             add(MenuKey.ONSCREEN_CONTROLS)
             add(MoreRow.OSC_OPACITY)
         }
-        add(MoreRow.RUMBLE)
+        // On a console stream a Kishi V3 Pro XL plays the DualSense haptics as Sensa HD frames, which the presets do not shape
+        if (!(host.playStation && host.sensaPad)) add(MoreRow.RUMBLE)
         add(MoreRow.RUMBLE_INTENSITY)
         if (host.zoomAvailable) add(MenuKey.ZOOM)
         if (host.playStation) {
