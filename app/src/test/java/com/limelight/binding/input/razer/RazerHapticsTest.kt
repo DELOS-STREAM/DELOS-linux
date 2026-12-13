@@ -79,4 +79,36 @@ class RazerHapticsTest {
         assertFalse(RazerHaptics.isEcho(on, 64))
         assertFalse(RazerHaptics.isEcho(echo, 4))
     }
+
+    @Test
+    fun everyClickIsOneFrameTheSameOnBothGrips() {
+        // A tick: the first two keyframes at full strength, ~131 Hz, both grips alike
+        val full = RazerPair(63, 35)
+        assertArrayEquals(RazerHaptics.report(arrayOf(full, full), arrayOf(full, full)), RazerHaptics.clickReport(RazerClickKind.TICK, true))
+        // A firm click: a fading third keyframe and a ~59 Hz body as a second band
+        val body = RazerPair(63, 10)
+        val firm = arrayOf(arrayOf(full, full, RazerPair(31, 35)), arrayOf(body, body))
+        assertArrayEquals(RazerHaptics.report(firm, firm), RazerHaptics.clickReport(RazerClickKind.FIRM, true))
+        // A soft click: weaker and deeper, three fading keyframes at ~59 Hz
+        val soft = arrayOf(RazerPair(44, 10), RazerPair(44, 10), RazerPair(22, 10))
+        assertArrayEquals(RazerHaptics.report(soft, soft), RazerHaptics.clickReport(RazerClickKind.SOFT, true))
+    }
+
+    @Test
+    fun aSwipeSweepsItsPitchUpGently() {
+        val keys = RazerHaptics.SWIPE_KEYFRAMES
+        assertEquals(RazerHaptics.PAIRS_PER_CHANNEL, keys.size)
+        assertTrue(keys.toList().zipWithNext().all { (a, b) -> a.frequency < b.frequency })
+        assertTrue(keys.all { it.amplitude in 1 until RazerHaptics.MAX_FRAME_AMPLITUDE })
+        assertArrayEquals(RazerHaptics.report(keys, keys), RazerHaptics.clickReport(RazerClickKind.SWIPE, true))
+    }
+
+    @Test
+    fun aKishiWithoutSensaGetsOneFrameOfRumbleOnBothGrips() {
+        // The V3 Pro's actuators are not measured: one frame of the proven shape, the heavy frequency on both grips
+        assertArrayEquals(RazerHaptics.report(255, 0), RazerHaptics.clickReport(RazerClickKind.TICK, false))
+        assertArrayEquals(RazerHaptics.report(255, 0), RazerHaptics.clickReport(RazerClickKind.FIRM, false))
+        assertArrayEquals(RazerHaptics.report(176, 0), RazerHaptics.clickReport(RazerClickKind.SOFT, false))
+        assertArrayEquals(RazerHaptics.report(128, 0), RazerHaptics.clickReport(RazerClickKind.SWIPE, false))
+    }
 }

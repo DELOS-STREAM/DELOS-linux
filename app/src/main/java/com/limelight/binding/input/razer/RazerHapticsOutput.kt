@@ -60,12 +60,12 @@ class RazerHapticsOutput private constructor(context: Context) {
     @Volatile private var sensa = false
 
     /**
-     * One user's hold on the Kishi output. [rumble] and [pulse] play on the pad; [close] gives the hold back (its rumble
+     * One user's hold on the Kishi output. [rumble] and [click] play on the pad; [close] gives the hold back (its rumble
      * stops; the output closes with the last hold). Closed, it plays nothing.
      */
     class Hold internal constructor(private val output: RazerHapticsOutput, internal val context: Context, internal val onChange: () -> Unit) : AutoCloseable {
         @Volatile private var closed = false
-        /** Whether this hold's last rumble or pulse was not silence, so its close stops it. */
+        /** Whether this hold's last rumble or waveform was not silence, so its close stops it. */
         @Volatile internal var moving = false
 
         /** Whether a Kishi's haptics are open and answering. */
@@ -86,13 +86,12 @@ class RazerHapticsOutput private constructor(context: Context) {
         }
 
         /**
-         * Plays a one-time waveform on both channels: [timings] (ms) of [amplitudes] (0-255), then silence. A new pulse
-         * replaces one still playing. False when no Kishi is open.
+         * Plays an interface cue's [clicks] (their frames each at its time, [RazerClick]), with the silent frame after each. A
+         * new cue replaces the clicks of one still playing; the rumble levels stay as they are. False when no Kishi is open.
          */
-        fun pulse(timings: LongArray, amplitudes: IntArray): Boolean {
+        fun click(clicks: List<RazerClick>): Boolean {
             if (!ready) return false
-            moving = true
-            output.pulse(timings, amplitudes)
+            output.click(clicks)
             return true
         }
 
@@ -180,12 +179,11 @@ class RazerHapticsOutput private constructor(context: Context) {
         if (!watching) return
         watching = false
         runCatching { app.unregisterReceiver(receiver) }
-        handler.removeCallbacksAndMessages(PULSE)
+        handler.removeCallbacksAndMessages(CLICK)
         handler.post { release("closed", true) }
     }
 
     private fun levels(left: Int, right: Int) {
-        handler.removeCallbacksAndMessages(PULSE)
         handler.post { opened?.stream?.setLevels(left, right) }
     }
 
@@ -193,16 +191,12 @@ class RazerHapticsOutput private constructor(context: Context) {
         handler.post { opened?.stream?.playWaveform(pcm, sampleRate, strength) }
     }
 
-    private fun pulse(timings: LongArray, amplitudes: IntArray) {
-        handler.removeCallbacksAndMessages(PULSE)
+    private fun click(clicks: List<RazerClick>) {
+        handler.removeCallbacksAndMessages(CLICK)
         val start = SystemClock.uptimeMillis()
-        var at = 0L
-        for (i in timings.indices) {
-            val level = amplitudes.getOrElse(i) { 0 }
-            handler.postAtTime({ opened?.stream?.setLevels(level, level) }, PULSE, start + at)
-            at += timings[i]
+        for (click in clicks) {
+            handler.postAtTime({ opened?.stream?.playOnce(click.report) }, CLICK, start + click.milliseconds)
         }
-        handler.postAtTime({ opened?.stream?.setLevels(0, 0) }, PULSE, start + at)
     }
 
     // Output thread: tells every hold that a Kishi became ready or went away
@@ -356,8 +350,8 @@ class RazerHapticsOutput private constructor(context: Context) {
         private const val REQUEST_CODE = 0x1532
         private const val WRITE_TIMEOUT_MS = 100
         private const val READ_TIMEOUT_MS = 100
-        /** The token of a pulse's queued level changes. */
-        private val PULSE = Any()
+        /** The token of a cue's queued clicks. */
+        private val CLICK = Any()
 
         private val lock = Any()
         @Volatile private var shared: RazerHapticsOutput? = null

@@ -6,13 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The desktop's interface haptics: a cue pulses the app's controllers ([DesktopCuePads]) only while one can vibrate. */
+/** The desktop's interface haptics: a cue plays its feel on the app's controllers ([DesktopCuePads]) only while one can vibrate. */
 class DesktopCueHapticsTest {
     private class Pads(vibrating: Boolean) : CuePads {
         override val vibrating = MutableStateFlow(vibrating)
-        val pulses = mutableListOf<Pair<List<Long>, List<Int>>>()
-        override fun pulse(timings: LongArray, amplitudes: IntArray) {
-            pulses += timings.toList() to amplitudes.toList()
+        val pulses = mutableListOf<CueHaptic>()
+        override fun play(haptic: CueHaptic) {
+            pulses += haptic
         }
     }
 
@@ -24,11 +24,11 @@ class DesktopCueHapticsTest {
     }
 
     @Test
-    fun aCuePulsesTheControllersWithTheCuesBuzz() {
+    fun aCuePlaysItsFeelOnTheControllers() {
         val pads = Pads(vibrating = true).also { DesktopCuePads.pads = it }
         feedback().play(Cue.SELECT)
-        val buzz = CueHaptics.buzzFor(Cue.SELECT)!!
-        assertEquals(listOf(buzz.timings.toList() to buzz.amplitudes.toList()), pads.pulses)
+        feedback().play(Cue.TAB)
+        assertEquals(listOf(CueHaptic.CLICK, CueHaptic.SWIPE), pads.pulses)
     }
 
     @Test

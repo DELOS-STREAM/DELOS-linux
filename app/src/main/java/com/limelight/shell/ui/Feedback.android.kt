@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import android.annotation.SuppressLint
 import com.limelight.shell.platform.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -374,20 +375,46 @@ class Feedback(private val context: Context) {
         routeScope.cancel()
     }
 
-    private fun hapticFor(cue: Cue): Int = when (cue) {
-        Cue.MOVE, Cue.BACK, Cue.STEP, Cue.TAB, Cue.MENU_OPEN, Cue.MENU_CLOSE -> HapticFeedbackConstants.CLOCK_TICK
-        Cue.SELECT, Cue.OPEN, Cue.TOGGLE, Cue.COMPLETE, Cue.SCREENSHOT, Cue.STREAM_START ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
-        Cue.ERROR ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-        else -> HapticFeedbackConstants.VIRTUAL_KEY
+    /** [haptic] as the system's touch feedback, where the device cannot compose primitives ([primitivesFor]). */
+    private fun feedbackFor(haptic: CueHaptic): Int {
+        val r = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        return when (haptic) {
+            CueHaptic.TICK -> HapticFeedbackConstants.CLOCK_TICK
+            CueHaptic.CLICK -> if (r) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+            CueHaptic.SOFT -> if (r) HapticFeedbackConstants.GESTURE_END else HapticFeedbackConstants.KEYBOARD_RELEASE
+            CueHaptic.DOUBLE -> if (r) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+            CueHaptic.SWIPE -> if (r) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.CLOCK_TICK
+        }
+    }
+
+    /**
+     * [haptic] on a proper haptic actuator: the system's composed primitives when the vibrator plays every one the feel
+     * needs ([primitivesFor]), else its touch feedback.
+     */
+    // The primitives are Composition.PRIMITIVE_* constants carried in CuePrimitive, which lint cannot follow
+    @SuppressLint("WrongConstant")
+    private fun actuator(haptic: CueHaptic) {
+        val v = vibrator
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && v != null) {
+            val primitives = primitivesFor(haptic)
+            if (v.arePrimitivesSupported(*primitives.map { it.primitive }.toIntArray()).all { it }) {
+                val composition = VibrationEffect.startComposition()
+                primitives.forEach { composition.addPrimitive(it.primitive, it.scale, it.delayMs) }
+                vibrate(v, composition.compose())
+                return
+            }
+        }
+        view?.performHapticFeedback(feedbackFor(haptic))
     }
 
     /** The rumble motor fallback ([CueHaptics.buzzFor]) on the device's vibrator. */
-    private fun pulse(cue: Cue) {
+    private fun pulse(haptic: CueHaptic) {
         val v = vibrator ?: return
-        val effect = CueHaptics.buzzFor(cue)?.effect(v.hasAmplitudeControl()) ?: return
-        // Touch usage: follows the system's touch feedback intensity, like the regular haptics
+        vibrate(v, CueHaptics.buzzFor(haptic).effect(v.hasAmplitudeControl()))
+    }
+
+    /** Touch usage: follows the system's touch feedback intensity, like the regular haptics. */
+    private fun vibrate(v: Vibrator, effect: VibrationEffect) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
         } else {
@@ -397,7 +424,7 @@ class Feedback(private val context: Context) {
     }
 
     private val haptics = CueHaptics(
-        device = { cue -> if (rumbleMotorOnly) pulse(cue) else view?.performHapticFeedback(hapticFor(cue)) },
+        device = { haptic -> if (rumbleMotorOnly) pulse(haptic) else actuator(haptic) },
         controllers = ::controllerRumblers,
     )
 
@@ -424,18 +451,18 @@ class Feedback(private val context: Context) {
 
     /**
      * A DualSense on USB is no input device with a vibrator (DELOS's driver or the kernel's HID driver owns it), but its USB
-     * audio interface carries the voice coils (channels 3-4, [DualSenseHaptics]): a cue plays there as a short 150 Hz burst,
-     * the crisp click its actuators are made for. The output is opened on the first cue and closed when audio devices change.
+     * audio interface carries the voice coils (channels 3-4, [DualSenseHaptics]): a cue plays there as its tones
+     * ([voiceCoilTones]), the crisp taps its actuators are made for. The output is opened on the first cue and closed when audio devices change.
      */
     private var padHaptics: DualSenseHaptics? = null
     private var padHapticsTried = false
 
     private fun dualSenseVoiceCoils(): Rumbler? {
         if (DualSenseHaptics.device(appContext) == null) return null
-        return Rumbler { buzz ->
+        return Rumbler { haptic ->
             synchronized(this) {
                 if (!padHapticsTried) { padHapticsTried = true; padHaptics = DualSenseHaptics.open(appContext) }
-                padHaptics?.playSynthesized(voiceCoilBurst(buzz))
+                padHaptics?.playSynthesized(voiceCoilBurst(haptic))
             }
         }
     }
@@ -448,8 +475,8 @@ class Feedback(private val context: Context) {
 
     /**
      * A wired Razer Kishi V3 Pro (XL) lists no vibrator: its motors sit behind its own haptics interface
-     * ([RazerHapticsOutput]), which the cues hold while [watchKishi] is on and the haptics are on, so a cue pulses it like
-     * any controller's motors. Held only then: the interface stays free for other apps while DELOS is in the background.
+     * ([RazerHapticsOutput]), which the cues hold while [watchKishi] is on and the haptics are on, so each pulse of a cue
+     * plays there as its Kishi clicks ([CueHaptics.kishiClicks]). Held only then: the interface stays free for other apps while DELOS is in the background.
      */
     private var kishi: RazerHapticsOutput.Hold? = null
     private var kishiWanted = false
@@ -471,7 +498,7 @@ class Feedback(private val context: Context) {
 
     private fun kishiPulses(): Rumbler? {
         val hold = kishi?.takeIf { it.ready } ?: return null
-        return Rumbler { buzz -> hold.pulse(buzz.timings, buzz.amplitudes) }
+        return Rumbler { haptic -> hold.click(CueHaptics.kishiClicks(haptic, hold.playsWaveform)) }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -483,7 +510,7 @@ class Feedback(private val context: Context) {
         val ids = manager.vibratorIds
         if (ids.isEmpty()) return@mapNotNull null
         val amplitudeControl = ids.all { manager.getVibrator(it).hasAmplitudeControl() }
-        Rumbler { buzz -> runCatching { manager.vibrate(CombinedVibration.createParallel(buzz.effect(amplitudeControl))) } }
+        Rumbler { haptic -> runCatching { manager.vibrate(CombinedVibration.createParallel(CueHaptics.buzzFor(haptic).effect(amplitudeControl))) } }
     }
 
     /** The buzz as a one-time waveform; without amplitude control "on" is the vibrator's default strength. */
@@ -505,4 +532,20 @@ class Feedback(private val context: Context) {
         /** Takes per cue the generator writes (ui_<cue>.wav … ui_<cue>_v4.wav); fewer files are fine. */
         const val MAX_TAKES = 4
     }
+}
+
+/** One primitive of a composed feel: [delayMs] after the one before. */
+internal class CuePrimitive(val primitive: Int, val scale: Float, val delayMs: Int = 0)
+
+/**
+ * A feel as the system's composed primitives (Android 11+, a proper haptic actuator): a tick, a click, a soft low tick,
+ * two clicks [CueHaptics.DOUBLE_GAP_MS] apart (a click lasts about 20 ms), a gentle quick rise.
+ */
+internal fun primitivesFor(haptic: CueHaptic): List<CuePrimitive> = when (haptic) {
+    CueHaptic.TICK -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 1f))
+    CueHaptic.CLICK -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f))
+    CueHaptic.SOFT -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 1f))
+    CueHaptic.DOUBLE -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f),
+        CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f, CueHaptics.DOUBLE_GAP_MS - 20))
+    CueHaptic.SWIPE -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f))
 }

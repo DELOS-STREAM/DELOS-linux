@@ -17,8 +17,8 @@ interface CuePads {
     /** Whether a connected controller can vibrate; the Haptics rows show only then. */
     val vibrating: StateFlow<Boolean>
 
-    /** Plays a one-time waveform, [timings] (ms) of [amplitudes] (0-255), on every connected controller that can vibrate. */
-    fun pulse(timings: LongArray, amplitudes: IntArray)
+    /** Plays a cue's feel ([CueHaptic]) on every connected controller that can vibrate, each in its own way. */
+    fun play(haptic: CueHaptic)
 }
 
 /** Where the desktop app puts its [CuePads], once at its start. */
@@ -54,7 +54,7 @@ class Feedback {
 
     private val haptics = CueHaptics(device = {}, controllers = {
         val pads = DesktopCuePads.pads?.takeIf { it.vibrating.value }
-        if (pads == null) emptyList() else listOf(Rumbler { buzz -> pads.pulse(buzz.timings, buzz.amplitudes) })
+        if (pads == null) emptyList() else listOf(Rumbler { haptic -> pads.play(haptic) })
     })
 
     private class Pcm(val format: AudioFormat, val bytes: ByteArray)

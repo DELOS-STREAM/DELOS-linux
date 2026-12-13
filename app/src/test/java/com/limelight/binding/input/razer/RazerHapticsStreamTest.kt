@@ -157,4 +157,52 @@ class RazerHapticsStreamTest {
         stream.close()
         assertTrue(transport.sent.isEmpty())
     }
+
+    private val click = RazerHaptics.clickReport(RazerClickKind.FIRM, true)
+
+    private fun assertSent(vararg reports: ByteArray) {
+        assertEquals(reports.size, transport.sent.size)
+        reports.forEachIndexed { i, report -> assertArrayEquals(report, transport.sent[i]) }
+    }
+
+    @Test
+    fun aClickWhileIdleIsOneFrameAndTheSilentFrame() {
+        stream.playOnce(click)
+        assertSent(click)
+        assertTrue(transport.ticking)
+        tickAndEcho()
+        assertSent(click, RazerHaptics.silentReport())
+        assertFalse(transport.ticking)
+        tickAndEcho()
+        assertEquals(2, transport.sent.size)
+    }
+
+    @Test
+    fun aClickDuringRumbleTakesOneFrameAndTheRumbleGoesOn() {
+        stream.setLevels(128, 128)
+        stream.playOnce(click)
+        tickAndEcho()
+        tickAndEcho()
+        val rumble = RazerHaptics.report(128, 128)
+        assertSent(rumble, click, rumble)
+        assertTrue(transport.ticking)
+    }
+
+    @Test
+    fun aRumbleStoppingBeforeAWaitingClickStillPlaysIt() {
+        stream.setLevels(128, 128)
+        stream.playOnce(click)
+        stream.setLevels(0, 0)
+        tickAndEcho()
+        tickAndEcho()
+        assertSent(RazerHaptics.report(128, 128), click, RazerHaptics.silentReport())
+        assertFalse(transport.ticking)
+    }
+
+    @Test
+    fun aClosedStreamPlaysNoClick() {
+        stream.close()
+        stream.playOnce(click)
+        assertTrue(transport.sent.isEmpty())
+    }
 }
