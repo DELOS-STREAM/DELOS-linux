@@ -11,9 +11,15 @@ class RazerHapticsStreamTest {
         val sent = mutableListOf<ByteArray>()
         var ticking = false
         var deadCalls = 0
-        override fun send(report: ByteArray): Boolean { sent += report; return true }
+        /** False while the writes fail (a frame refused while the last one is still pending). */
+        var accepting = true
+        var silentCalls = 0
+        val answered = mutableListOf<Int>()
+        override fun send(report: ByteArray): Boolean { sent += report; return accepting }
         override fun startTicks() { ticking = true }
         override fun stopTicks() { ticking = false }
+        override fun silent() { silentCalls++ }
+        override fun answering(unanswered: Int) { answered += unanswered }
         override fun dead() { deadCalls++ }
     }
 
@@ -74,17 +80,55 @@ class RazerHapticsStreamTest {
     }
 
     @Test
-    fun tenUnansweredFramesStopTheStreamForGood() {
+    fun aPadThatStopsAnsweringIsReportedOnceAndKeepsGettingFrames() {
         stream.setLevels(200, 200)
-        repeat(20) { if (transport.ticking) stream.tick() }
-        assertEquals(RazerHaptics.DEAD_AFTER_UNANSWERED, transport.sent.size)
-        assertFalse(transport.ticking)
+        repeat(20) { stream.tick() }
+        assertEquals(21, transport.sent.size)
+        assertArrayEquals(RazerHaptics.report(200, 200), transport.sent.last())
+        assertTrue(transport.ticking)
+        assertEquals(1, transport.silentCalls)
+        assertEquals(0, transport.deadCalls)
+    }
+
+    /**
+     * A Kishi V3 Pro XL stopped answering everything after a few changes of its own vibration strength and woke when a stick
+     * moved (iPad, 2026-12-13); the stream had given up after ten frames, so the pad stayed still until it was replugged.
+     */
+    @Test
+    fun aPadThatPausesRumblesAgainWithItsNextEcho() {
+        stream.setLevels(200, 200)
+        repeat(5) { tickAndEcho() }
+        // A second of rumble without an answer, the writes failing
+        transport.accepting = false
+        repeat(33) { stream.tick() }
+        transport.accepting = true
+        stream.setLevels(90, 40)
+        tickAndEcho()
+        assertEquals(listOf(34), transport.answered)
+        assertArrayEquals(RazerHaptics.report(90, 40), transport.sent.last())
+        repeat(50) { tickAndEcho() }
+        assertTrue(transport.ticking)
+        assertEquals(1, transport.silentCalls)
+        assertEquals(0, transport.deadCalls)
+        // The next pause is reported again
+        repeat(RazerHaptics.SILENT_AFTER_UNANSWERED + 1) { stream.tick() }
+        assertEquals(2, transport.silentCalls)
+    }
+
+    @Test
+    fun aPadSilentThroughTenSecondsOfRumbleIsReportedForRepluggingOncePerSilence() {
+        stream.setLevels(200, 200)
+        repeat(RazerHaptics.DEAD_AFTER_UNANSWERED + 100) { stream.tick() }
         assertEquals(1, transport.deadCalls)
-        assertTrue(stream.isDead)
-        // Dead until the pad is replugged (a new stream): nothing more is written, not even on a new rumble
+        assertTrue(transport.ticking)
+        // A rumble that stops and starts again in the same silence is not reported again
+        stream.setLevels(0, 0)
+        stream.setLevels(200, 200)
+        assertEquals(1, transport.deadCalls)
+        // Once the pad has answered, a new long silence is
         stream.echo()
-        stream.setLevels(255, 255)
-        assertEquals(RazerHaptics.DEAD_AFTER_UNANSWERED, transport.sent.size)
+        repeat(RazerHaptics.DEAD_AFTER_UNANSWERED + 1) { stream.tick() }
+        assertEquals(2, transport.deadCalls)
     }
 
     @Test

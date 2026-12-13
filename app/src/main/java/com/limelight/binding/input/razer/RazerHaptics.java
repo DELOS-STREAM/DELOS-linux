@@ -50,8 +50,10 @@ public final class RazerHaptics {
     public static final int LIGHT_FREQUENCY = 35;
     /** Highest 6-bit amplitude of a band. */
     public static final int MAX_FRAME_AMPLITUDE = 63;
-    /** Frames in a row without an echo after which the haptics count as dead (silent until the pad is replugged). */
-    public static final int DEAD_AFTER_UNANSWERED = 10;
+    /** Frames in a row without an echo after which the pad counts as not answering (300 ms of rumble); the frames go on. */
+    public static final int SILENT_AFTER_UNANSWERED = 10;
+    /** Frames in a row without an echo after which the user is told to replug the pad (10 s of rumble). */
+    public static final int DEAD_AFTER_UNANSWERED = 10_000 / FRAME_MS;
 
     /** Whether [vendorId]:[productId] is a Kishi whose haptics DELOS drives. */
     public static boolean isKishi(int vendorId, int productId) {

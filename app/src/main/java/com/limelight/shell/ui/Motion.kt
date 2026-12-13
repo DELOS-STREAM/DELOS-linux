@@ -396,4 +396,10 @@ internal object RowGlideMotion {
     fun grownNear(near: Float, far: Float, scale: Float): Float = near - (far - near) * (scale - 1f) / 2f
 
     fun grownFar(near: Float, far: Float, scale: Float): Float = far + (far - near) * (scale - 1f) / 2f
+
+    /**
+     * The scale the plate is drawn at around its row: [focusScale], squeezed with the row's press ([press]: its [PressPulse.amount])
+     * to [Motion.PRESS_SCALE], so the plate, its ring and the row press as one, on the same curve.
+     */
+    fun pressedScale(focusScale: Float, press: Float): Float = Motion.lerp(focusScale, Motion.PRESS_SCALE, press)
 }

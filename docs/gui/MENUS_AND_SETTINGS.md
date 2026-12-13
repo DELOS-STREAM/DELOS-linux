@@ -35,6 +35,7 @@ Ordinary lists share one moving plate, not independently fading focus layers. Th
 | Property | Value | Constant |
 |---|---|---|
 | Travel time of the plate | `520 ms` | `Motion.ROW_FOCUS` |
+| Plate while its row is pressed | Squeezes with the row to `0.96` on the row's press curve: plate, ring and row press as one | `RowGlideMotion.pressedScale` |
 
 The shared plate applies to these lists:
 

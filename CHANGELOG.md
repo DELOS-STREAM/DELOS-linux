@@ -11,7 +11,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
-- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux:** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs.
+- **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux:** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
 - **DELOS installer for Linux:** Download one file and double-click it: it offers the package that fits your system, installs it and can add DELOS to Steam with its artwork for Game Mode. Run it again to update or remove DELOS.
 - **One Linux package for SteamOS and most systems:** The standard package brings its own video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **DELOS Pearl and DELOS Tide on Linux:** The upscaler, Sharpen only and frame generation now work in Linux streams too, in SDR and HDR, from Settings or the stream menu.
@@ -63,6 +63,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing:** Phase lock is no longer offered for PlayStation streams, because a console cannot support it; if you had it chosen, the stream uses Lowest latency.
 
 ### Fixed
+- **Pressing a focused row:** The highlight around a focused settings row or list item now squeezes together with the row when you press it, instead of staying behind.
 - **Tutorial on tall phones:** The "How do you play?" cards no longer cover Select and Skip the tutorial on phones with a long, narrow screen. The cards shrink a little when space is short, and the page keeps a clear gap above the buttons on every screen.
 - **PlayStation bitrate on metered networks on Linux:** On a network your system marks as metered, a console stream now keeps to the bitrate for metered networks.
 - **Cancelling a game start on Linux:** B while a game starts now stops the start at once, and the controller works in DELOS again right away.

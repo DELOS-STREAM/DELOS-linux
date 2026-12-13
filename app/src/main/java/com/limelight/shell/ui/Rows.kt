@@ -192,6 +192,8 @@ fun SettingRow(
     val calm = glide != null && !reduced
     var focused by remember { mutableStateOf(false) }
     val requester = remember { FocusRequester() }
+    // One press for the row and its list's plate: they squeeze as one
+    val press = rememberPressPulse()
     val picker = LocalRowPicker.current
     val choice = rememberChoiceMotion()
     val adjust: ((Int) -> Unit)? = when (value) {
@@ -263,7 +265,7 @@ fun SettingRow(
                 }
                 true
             }
-            .rowGlideTarget(focused)
+            .rowGlideTarget(focused, press)
             .focusEffects(
                 onClick = { if (enabled) activate() else feedback.play(Cue.ERROR) },
                 corner = ROW_CORNER,
@@ -282,6 +284,7 @@ fun SettingRow(
                 onFocusChange = { if (it) onFocused?.invoke() },
                 onLookChange = { focused = it },
                 focusRequester = requester,
+                pressPulse = press,
                 onTouchTap = touchTap,
                 onOptions = options,
             )

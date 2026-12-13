@@ -269,7 +269,9 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
 - **Device rules** (`RazerHapticsStream.java`): only these frames are ever written (anything else silences the pad until
   it is replugged); one frame every 30 ms while the rumble is audible, one silent frame when it stops, nothing while idle
   (idle frames kept the pad awake through its 15-minute sleep and it then stopped vibrating). The pad echoes every frame
-  on input report 1; ten frames in a row without an echo stop the stream and show "unplug and replug" once.
+  on input report 1. Ten frames in a row without an echo are logged as a silence and the frames go on: the pad pauses by
+  itself (after a few changes of its own vibration strength it stops answering everything until a stick moves), and its
+  next echo ends the silence. A pad still silent after 10 s of rumble shows "unplug and replug" once per silence.
 - **Android** (`RazerHapticsOutput.kt`): a stream (unless Device rumble is on) and the rumble laboratory watch for a Kishi.
   Android's USB permission is asked once per plug-in, after a toast that says why; a refusal is not asked again until the
   pad is replugged. Only the haptics interface is claimed; the gamepad keeps working through Android. The interface is
@@ -284,7 +286,8 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
 - **Laboratory**: patterns and presets play on a connected Kishi too (through the same playback), the Kishi's controller
   row plays one second, and Continuous controller vibration includes it.
 - **DELOS for Apple**: the macOS app opens the same interface through IOKit (`IOHIDManager`, non-exclusive) with the same
-  encoder and rules, ported 1:1. iPadOS cannot open it without a DriverKit driver (DELOS-apple issue).
+  encoder and rules, ported 1:1. On an iPad (M-series) DELOS ships its own DriverKit driver that claims the interface; the
+  user turns it on once in Settings → DELOS → Drivers. The iPhone cannot run drivers.
 - **DELOS for Linux**: the stream writes the same frames to the interface's `hidraw` node (`RazerHaptics.java` and
   `RazerHapticsStream.java` are shared sources); the package's udev rule gives the logged-in user access.
 

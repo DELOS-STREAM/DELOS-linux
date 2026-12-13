@@ -56,6 +56,9 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     private var holder: Any? = null
     private var holderCoordinates: LayoutCoordinates? = null
 
+    /** The focused row's press: the plate squeezes with it ([RowGlideMotion.pressedScale]). Kept while the plate fades from the row. */
+    private var press: PressPulse? = null
+
     /** Reduced motion: the ring jumps from row to row. Kept up to date by the host. */
     internal var reduced = false
 
@@ -97,8 +100,8 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         update()
     }
 
-    /** The row [key], now at [coordinates], has the focus: the ring glides to it from where it is, or appears on it. */
-    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?) {
+    /** The row [key], now at [coordinates], has the focus: the ring glides to it from where it is, or appears on it, and presses with [press]. */
+    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?, press: PressPulse?) {
         // Where the ring is drawn right now, before anything changes
         val glide = placed && RowGlideMotion.glides(alpha.value, reduced) && entranceAlpha == 1f &&
             (visibility?.alphaSince(entranceBoundary) ?: 1f) == 1f
@@ -109,6 +112,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         val b = RowGlideMotion.edge(bounds[3], carry[3], eased)
         holder = key
         holderCoordinates = coordinates
+        this.press = press
         entrance = visibility
         fadeJob?.cancel()
         glideJob?.cancel()
@@ -161,6 +165,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         if (holder != key) return
         holder = null
         holderCoordinates = null
+        press = null
         entrance = null
         placed = false
         tick++
@@ -191,17 +196,19 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     }
 
     /**
-     * Draws the plate at the same moving bounds, [focusScale] times the focused row's size: under the rows the glow and the
-     * [fill] (null when a frosted-glass plate carries it, see [RowGlideHost]), over that the [decoration] and the ring ([over]).
+     * Draws the plate at the same moving bounds, [focusScale] times the focused row's size (squeezed with the row's press): under
+     * the rows the glow and the [fill] (null when a frosted-glass plate carries it, see [RowGlideHost]), over that the [decoration]
+     * and the ring ([over]).
      */
     internal fun draw(
         drawScope: DrawScope, ring: FocusRing?, corner: Float, focusScale: Float,
         colors: DelosColors, stage: StageMetrics, fill: Color?, glow: FocusGlow?,
         decoration: (DrawScope.(Float) -> Unit)?, over: Boolean,
     ) {
-        // Reading the tick is what redraws the ring when the row's bounds or the carry change
+        // Reading the tick is what redraws the ring when the row's bounds or the carry change; reading the press, while it squeezes
         if (tick == Int.MIN_VALUE) return
         if (!placed) return
+        val scale = RowGlideMotion.pressedScale(focusScale, press?.amount ?: 0f)
         val a = alpha.value * entranceAlpha
         if (a <= 0f) return
         val eased = Motion.Glide.transform(progress)
@@ -212,12 +219,12 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         if (r - l <= 0f || b - t <= 0f) return
         with(drawScope) {
             inset(
-                RowGlideMotion.grownNear(l, r, focusScale), RowGlideMotion.grownNear(t, b, focusScale),
-                size.width - RowGlideMotion.grownFar(l, r, focusScale), size.height - RowGlideMotion.grownFar(t, b, focusScale),
+                RowGlideMotion.grownNear(l, r, scale), RowGlideMotion.grownNear(t, b, scale),
+                size.width - RowGlideMotion.grownFar(l, r, scale), size.height - RowGlideMotion.grownFar(t, b, scale),
             ) {
                 val radius = min(stagePx(corner, stage), this.size.minDimension / 2f)
                 if (!over) {
-                    if (glow != null) drawGlow(glow, radius, a, colors, stage, focusScale)
+                    if (glow != null) drawGlow(glow, radius, a, colors, stage, scale)
                     if (fill != null) drawRoundRect(fill.copy(alpha = fill.alpha * a), cornerRadius = CornerRadius(radius))
                     return@inset
                 }
@@ -239,6 +246,7 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     internal fun plate(focusScale: Float): Pair<androidx.compose.ui.geometry.Rect, Float>? {
         if (tick == Int.MIN_VALUE) return null
         if (!placed) return null
+        val scale = RowGlideMotion.pressedScale(focusScale, press?.amount ?: 0f)
         val a = alpha.value * entranceAlpha
         if (a <= 0f) return null
         val eased = Motion.Glide.transform(progress)
@@ -248,8 +256,8 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         val b = RowGlideMotion.edge(bounds[3], carry[3], eased)
         if (r - l <= 0f || b - t <= 0f) return null
         val rect = androidx.compose.ui.geometry.Rect(
-            RowGlideMotion.grownNear(l, r, focusScale), RowGlideMotion.grownNear(t, b, focusScale),
-            RowGlideMotion.grownFar(l, r, focusScale), RowGlideMotion.grownFar(t, b, focusScale),
+            RowGlideMotion.grownNear(l, r, scale), RowGlideMotion.grownNear(t, b, scale),
+            RowGlideMotion.grownFar(l, r, scale), RowGlideMotion.grownFar(t, b, scale),
         )
         return rect to a
     }
@@ -339,17 +347,18 @@ fun RowGlideHost(
 }
 
 /**
- * Marks a row of a [RowGlideHost]: while it is [focused] the plate glides to it and follows it as it scrolls. Put it before the
- * row's `focusEffects` (so its bounds are those of the layout, not of the focus scale). Does nothing outside a host.
+ * Marks a row of a [RowGlideHost]: while it is [focused] the plate glides to it, follows it as it scrolls and squeezes with its
+ * [press] (the row's [PressPulse], null for a row that has none). Put it before the row's `focusEffects` (so its bounds are those
+ * of the layout, not of the focus scale or the press). Does nothing outside a host.
  */
 @Composable
-fun Modifier.rowGlideTarget(focused: Boolean): Modifier {
+fun Modifier.rowGlideTarget(focused: Boolean, press: PressPulse?): Modifier {
     val ring = LocalRowGlide.current ?: return this
     val key = remember { Any() }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val entrance = remember { arrayOfNulls<EntranceVisibility>(1) }
-    LaunchedEffect(focused) {
-        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0]) } else ring.blur(key)
+    LaunchedEffect(focused, press) {
+        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0], press) } else ring.blur(key)
     }
     DisposableEffect(ring) { onDispose { ring.release(key) } }
     return modifierLocalConsumer {

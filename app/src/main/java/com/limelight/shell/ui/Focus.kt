@@ -144,7 +144,10 @@ fun Modifier.focusEffects(
     focusMillis: Int = Motion.FOCUS,
     /** False for a focus target that does nothing when activated (a text panel that scrolls): no press. */
     press: Boolean = true,
-    /** The element's press when its caller draws a focus lift of its own (the stream menu's tile): it drops that lift while pressed. */
+    /**
+     * The element's press when its caller draws a focus lift of its own (the stream menu's tile) or hands it to its list's plate
+     * ([rowGlideTarget]): it drops that lift while pressed.
+     */
     pressPulse: PressPulse? = null,
     /** Share the surrounding list's moving plate instead of drawing a separate ring and glow. */
     glide: Boolean = false,
@@ -249,7 +252,7 @@ fun Modifier.focusEffects(
     // a focus change would otherwise rebuild both affected elements on every frame of the animation
     this
         .modifierLocalConsumer { entrance = ModifierLocalEntrance.current }
-        .then(if (plate != null) Modifier.rowGlideTarget(look) else Modifier)
+        .then(if (plate != null) Modifier.rowGlideTarget(look, if (press) pulse else null) else Modifier)
         // The focused element is drawn above its neighbours, so its ring and scale are never covered
         .zIndex(if (look) 1f else 0f)
         .then(if (press) Modifier.pressLook(pulse, origin) else Modifier)

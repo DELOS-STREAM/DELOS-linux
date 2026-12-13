@@ -239,11 +239,17 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
             handler.removeCallbacks(tick)
         }
 
+        override fun silent() {
+            LimeLog.warning("Razer haptics: ${device.deviceName} stopped answering frames; the frames go on")
+        }
+
+        override fun answering(unanswered: Int) {
+            LimeLog.info("Razer haptics: ${device.deviceName} answers again after $unanswered frames")
+        }
+
         override fun dead() {
-            ready = false
-            LimeLog.warning("Razer haptics: ${device.deviceName} stopped answering frames; it needs to be replugged")
+            LimeLog.warning("Razer haptics: ${device.deviceName} silent through ${RazerHaptics.DEAD_AFTER_UNANSWERED} frames; it may need to be replugged")
             DelosToast.show(context, R.string.razer_haptics_dead_toast, DelosToast.LONG, ToastKind.WARNING)
-            onChange()
         }
 
         fun close(deviceStillThere: Boolean) {

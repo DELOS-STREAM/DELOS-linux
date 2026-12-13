@@ -47,4 +47,17 @@ class RowGlideMotionTest {
         assertEquals(98f, RowGlideMotion.grownNear(100f, 300f, 1.02f), .001f)
         assertEquals(302f, RowGlideMotion.grownFar(100f, 300f, 1.02f), .001f)
     }
+
+    @Test
+    fun plateSqueezesWithItsRow() {
+        val focus = 1.02f
+        assertEquals("at rest the plate has the row's focus scale", focus, RowGlideMotion.pressedScale(focus, 0f), 0f)
+        assertEquals("fully pressed it stands where the row does", Motion.PRESS_SCALE, RowGlideMotion.pressedScale(focus, 1f), 0f)
+        // On the way the row drops its lift and squeezes on one curve (animateFocusScale, pressLook): the plate's edges stay on
+        // the row's (within half a pixel of a 1000 px row), so no gap opens between the plate and what is on it
+        for (progress in listOf(.1f, .25f, .5f, .75f, .9f, 1.1f)) {
+            val row = Motion.lerp(focus, 1f, progress) * Motion.lerp(1f, Motion.PRESS_SCALE, progress)
+            assertEquals(row * 1000f, RowGlideMotion.pressedScale(focus, progress) * 1000f, .5f)
+        }
+    }
 }

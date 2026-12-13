@@ -140,8 +140,16 @@ internal class RazerHapticsHidraw(
             ticks = null
         }
 
+        override fun silent() {
+            DiagLog.w(TAG, "Razer haptics: ${node.path} stopped answering frames; the frames go on") // l10n-ignore
+        }
+
+        override fun answering(unanswered: Int) {
+            DiagLog.i(TAG, "Razer haptics: ${node.path} answers again after $unanswered frames") // l10n-ignore
+        }
+
         override fun dead() {
-            DiagLog.w(TAG, "Razer haptics: ${node.path} stopped answering frames; it needs to be replugged") // l10n-ignore
+            DiagLog.w(TAG, "Razer haptics: ${node.path} silent through ${RazerHaptics.DEAD_AFTER_UNANSWERED} frames; it may need to be replugged") // l10n-ignore
             onDead()
         }
 

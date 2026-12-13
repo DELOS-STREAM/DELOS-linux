@@ -10,9 +10,13 @@ package com.limelight.binding.input.razer;
  *     for 30 ms only, so a sender that stalls or dies stops the motors by itself.</li>
  *     <li>Nothing while idle: idle keep-alive frames kept the pad awake through its 15-minute sleep and it then answered
  *     frames without vibrating.</li>
- *     <li>The pad echoes every frame. {@link RazerHaptics#DEAD_AFTER_UNANSWERED} frames in a row without an echo mean the
- *     haptics are dead: the stream stops for good and says so once ({@link Transport#dead}); a replugged pad gets a new
- *     stream.</li>
+ *     <li>The pad echoes every frame. {@link RazerHaptics#SILENT_AFTER_UNANSWERED} frames in a row without an echo mean it
+ *     stopped answering ({@link Transport#silent}). The frames go on, because the pad comes back by itself: a Kishi V3 Pro
+ *     XL stopped answering everything, buttons and sticks too, after a few changes of its own vibration strength (Razer
+ *     button with L1/R1) and woke when a stick moved (iPad, 2026-12-13). Its next echo says so
+ *     ({@link Transport#answering}) and the frames vibrate again. A pad still silent after
+ *     {@link RazerHaptics#DEAD_AFTER_UNANSWERED} frames is reported once for replugging ({@link Transport#dead}), again
+ *     only after it has answered in between.</li>
  * </ol>
  * The platform supplies the writes and a repeating 30 ms tick ({@link Transport}); the stream is pure logic, the same in
  * DELOS for Android, Linux (this file) and Apple ({@code RazerHapticsStream.swift}).
@@ -29,7 +33,13 @@ public final class RazerHapticsStream {
         /** Stops the ticks; a tick already on its way is ignored by the stream. */
         void stopTicks();
 
-        /** The haptics stopped answering: tell the user once to replug the controller. */
+        /** The pad stopped answering ({@link RazerHaptics#SILENT_AFTER_UNANSWERED} frames in a row without an echo); the frames go on. */
+        void silent();
+
+        /** The pad answers again after {@link #silent}: its echo came [unanswered] frames after the one before. */
+        void answering(int unanswered);
+
+        /** The pad stayed silent through {@link RazerHaptics#DEAD_AFTER_UNANSWERED} frames: tell the user once to replug it. */
         void dead();
     }
 
@@ -37,8 +47,8 @@ public final class RazerHapticsStream {
     private int left;
     private int right;
     private boolean streaming;
-    private boolean dead;
     private boolean closed;
+    /** Frames written since the pad's last echo. */
     private int unanswered;
 
     public RazerHapticsStream(Transport transport) {
@@ -50,14 +60,14 @@ public final class RazerHapticsStream {
      * when it becomes audible and sends the silent frame when it stops; a change while streaming goes out with the next tick.
      */
     public synchronized void setLevels(int left, int right) {
-        if (closed || dead) return;
+        if (closed) return;
         this.left = Math.max(0, Math.min(255, left));
         this.right = Math.max(0, Math.min(255, right));
         boolean audible = RazerHaptics.audible(this.left, this.right);
         if (audible && !streaming) {
             streaming = true;
             sendFrame();
-            if (streaming) transport.startTicks();
+            transport.startTicks();
         } else if (!audible && streaming) {
             stopStreaming();
         }
@@ -71,6 +81,7 @@ public final class RazerHapticsStream {
 
     /** The pad answered a frame (input report 1 echoing it). */
     public synchronized void echo() {
+        if (unanswered > RazerHaptics.SILENT_AFTER_UNANSWERED) transport.answering(unanswered);
         unanswered = 0;
     }
 
@@ -86,27 +97,24 @@ public final class RazerHapticsStream {
         return streaming;
     }
 
-    /** Whether the haptics stopped answering (until the pad is replugged). */
-    public synchronized boolean isDead() {
-        return dead;
-    }
-
     private void sendFrame() {
-        if (unanswered >= RazerHaptics.DEAD_AFTER_UNANSWERED) {
-            streaming = false;
-            dead = true;
-            transport.stopTicks();
-            transport.dead();
-            return;
-        }
-        unanswered++;
-        transport.send(RazerHaptics.report(left, right));
+        write(RazerHaptics.report(left, right));
     }
 
     private void stopStreaming() {
         streaming = false;
         transport.stopTicks();
+        write(RazerHaptics.silentReport());
+    }
+
+    /**
+     * Writes one frame. The frames counted before it have had their time to be echoed (the pad answers in about 1 ms, the
+     * next frame comes 30 ms later), so a silence is reported before the frame that completes it.
+     */
+    private void write(byte[] report) {
+        if (unanswered == RazerHaptics.SILENT_AFTER_UNANSWERED) transport.silent();
+        if (unanswered == RazerHaptics.DEAD_AFTER_UNANSWERED) transport.dead();
         unanswered++;
-        transport.send(RazerHaptics.silentReport());
+        transport.send(report);
     }
 }
