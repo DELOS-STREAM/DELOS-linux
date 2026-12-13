@@ -881,11 +881,11 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
             while (active) {
                 val next = try { queue.poll(100, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { return }
-                // No keyframe yet: ask again, at first every 250 ms, then every second. A decoder reset (the upscaler or frame
-                // generation switched) waited about 1065 ms every time on the Odin (2026-11-23): the console answered only the
-                // repeated request, so a quick repeat shortens the blink
-                val retryMs = if (requests <= 3) 250L else 1000L
-                if (waitForKeyframe && SystemClock.uptimeMillis() - askedAtMs >= retryMs) {
+                // No keyframe yet: ask again every second, as chiaki-ng does (VIDEO_IDR_RETRY_INTERVAL_MS), in case the request
+                // or the keyframe was lost. The console answers about 1065 ms after the first request however often it is
+                // repeated: with one repeat a second on the Odin (2026-11-23) as with three at 250 ms on an iPad (2026-12-13,
+                // #276), so quicker repeats only add traffic
+                if (waitForKeyframe && SystemClock.uptimeMillis() - askedAtMs >= 1000L) {
                     askedAtMs = SystemClock.uptimeMillis()
                     requests++
                     stream?.requestKeyframe()

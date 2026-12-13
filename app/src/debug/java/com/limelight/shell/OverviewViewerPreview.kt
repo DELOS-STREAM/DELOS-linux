@@ -17,6 +17,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import com.limelight.shell.data.IgdbImageCache
+import com.limelight.shell.data.LocalIgdbImages
 import com.limelight.shell.screens.OverviewModel
 import com.limelight.shell.screens.OverviewViewer
 import com.limelight.shell.screens.ViewerRequest
@@ -31,7 +34,10 @@ internal fun OverviewViewerPreview(intent: Intent, shell: ShellState) {
     var visible by remember { mutableStateOf(true) }
     val input = remember { com.limelight.shell.screens.OverviewViewerInput() }
     val haze = rememberHazeState()
-    CompositionLocalProvider(LocalShell provides shell) {
+    // The viewer's screenshots come through the IGDB image cache, which only the shell's host provides otherwise
+    val context = LocalContext.current
+    val images = remember(context) { IgdbImageCache(context) }
+    CompositionLocalProvider(LocalShell provides shell, LocalIgdbImages provides images) {
         Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
             val direction = when (event.key) {
                 Key.ButtonL1, Key.LeftBracket -> -1

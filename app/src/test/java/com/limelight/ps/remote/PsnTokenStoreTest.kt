@@ -24,6 +24,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 /**
  * Internet play's sign-in: opt-in, sealed at rest, used while fresh, refreshed near its end, kept while internet play is off and reused
@@ -258,5 +263,66 @@ class PsnTokenStoreTest {
         assertEquals("1234567890", tokens.account)
         assertEquals("duid-1", tokens.duid)
         assertEquals(8, account.size)
+    }
+
+    /** Starts [validTokens] on its own thread with a refresh that waits for [release]; returns once PSN is "asked" (the refresh began). */
+    private fun refreshInFlight(release: CountDownLatch, answer: PsnTokens, result: AtomicReference<Any?>): Thread {
+        val asked = CountDownLatch(1)
+        val worker = thread {
+            result.set(runCatching { store.validTokens { asked.countDown(); release.await(5, TimeUnit.SECONDS); answer } }.fold({ it }, { it }))
+        }
+        assertTrue("the refresh began", asked.await(2, TimeUnit.SECONDS))
+        return worker
+    }
+
+    /** Runs [action] on its own thread; whether it finished within [ms] (a held lock would keep it waiting). */
+    private fun finishesWithin(ms: Long, action: () -> Unit): Boolean {
+        val done = CountDownLatch(1)
+        thread { action(); done.countDown() }
+        return done.await(ms, TimeUnit.MILLISECONDS)
+    }
+
+    @Test fun signingOutDuringARefreshNeitherWaitsForPsnNorIsUndoneByItsAnswer() {
+        store.tokens = tokens("access-old", now + 1_000L)
+        val release = CountDownLatch(1)
+        val result = AtomicReference<Any?>()
+        val worker = refreshInFlight(release, tokens("access-new", now + 3_600_000L), result)
+        try {
+            // Sign out of PSN (the settings row, on the main thread) and the screens' reads do not wait for PSN's answer
+            assertTrue("sign-out waited for the refresh", finishesWithin(1_000) { store.signOut() })
+            assertTrue("a read waited for the refresh", finishesWithin(1_000) { store.tokens })
+        } finally {
+            release.countDown()
+            worker.join(5_000)
+        }
+        assertNull("the late answer does not sign in again", result.get())
+        assertNull(store.tokens)
+        assertFalse(store.signedInFlow.value)
+    }
+
+    @Test fun aSignInDuringARefreshStandsOverItsAnswer() {
+        store.tokens = tokens("access-old", now + 1_000L)
+        val release = CountDownLatch(1)
+        val result = AtomicReference<Any?>()
+        val worker = refreshInFlight(release, tokens("access-refreshed", now + 3_600_000L), result)
+        val signedIn = tokens("access-signed-in", now + 3_600_000L, account = "222")
+        try {
+            assertTrue("the sign-in waited for the refresh", finishesWithin(1_000) { store.tokens = signedIn })
+        } finally {
+            release.countDown()
+            worker.join(5_000)
+        }
+        assertEquals(signedIn, result.get())
+        assertEquals(signedIn, store.tokens)
+    }
+
+    @Test fun refreshesRunOneAtATime() {
+        store.tokens = tokens("access-old", now + 1_000L)
+        val calls = AtomicInteger()
+        val refreshed = tokens("access-new", now + 3_600_000L)
+        val workers = List(4) { thread { store.validTokens { calls.incrementAndGet(); Thread.sleep(100); refreshed } } }
+        workers.forEach { it.join(5_000) }
+        assertEquals("one PSN refresh for every caller", 1, calls.get())
+        assertEquals(refreshed, store.tokens)
     }
 }

@@ -52,44 +52,69 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         on.value = isOn()
     }
 
+    // Guards the sealed record and [generation]; held only for preference work, never across a network call or a notification
+    private val lock = Any()
+    // One token refresh at a time ([validTokens]); never taken while [lock] is held
+    private val refreshing = Any()
+    // Counts every change of the sealed record (a sign-in, a refresh, a refusal, a sign-out), so a refresh that took long can tell
+    // whether the record it started from still stands
+    private var generation = 0L
+
+    /** Runs [block] under [lock], then tells the flows: an observer never runs while the lock is held. */
+    private inline fun <T> change(block: () -> T): T = try { synchronized(lock, block) } finally { publish() }
+
     /** The kept tokens; null without a sign-in, or when the sealed record cannot be read (then it is forgotten). */
     var tokens: PsnTokens?
-        @Synchronized get() {
-            val sealed = prefs.getString(SEALED, null) ?: return null
-            return runCatching { decode(String(sealer().open(Base64.getDecoder().decode(sealed)), Charsets.UTF_8)) }
-                .onFailure { PsLog.w(TAG, "the kept PSN sign-in cannot be read: signed out (${it.javaClass.simpleName})") }
-                .getOrNull() ?: run { forget(); null }
-        }
-        @Synchronized set(value) {
-            if (value == null) { forget(); return }
-            val sealed = runCatching { Base64.getEncoder().encodeToString(sealer().seal(encode(value).toByteArray(Charsets.UTF_8))) }
-                .onFailure { PsLog.w(TAG, "the PSN sign-in cannot be sealed: not kept (${it.javaClass.simpleName})") }
-                .getOrNull() ?: run { forget(); return }
-            val edit = prefs.edit().putString(SEALED, sealed).putString(ACCOUNT, value.account)
-            // Another PSN account has other consoles: the matches of the old one go (they would never work again)
-            if (prefs.getString(ACCOUNT, null)?.let { it != value.account } == true) consoleKeys().forEach { edit.remove(it) }
-            edit.apply()
-            publish()
-        }
+        get() = change { read() }
+        set(value) = change { write(value) }
+
+    /** Under [lock]: the kept record, forgotten when it cannot be read. */
+    private fun read(): PsnTokens? {
+        val sealed = prefs.getString(SEALED, null) ?: return null
+        return runCatching { decode(String(sealer().open(Base64.getDecoder().decode(sealed)), Charsets.UTF_8)) }
+            .onFailure { PsLog.w(TAG, "the kept PSN sign-in cannot be read: signed out (${it.javaClass.simpleName})") }
+            .getOrNull() ?: run { forget(); null }
+    }
+
+    /** Under [lock]: keeps [value] sealed, or forgets the record for null. */
+    private fun write(value: PsnTokens?) {
+        if (value == null) { forget(); return }
+        val sealed = runCatching { Base64.getEncoder().encodeToString(sealer().seal(encode(value).toByteArray(Charsets.UTF_8))) }
+            .onFailure { PsLog.w(TAG, "the PSN sign-in cannot be sealed: not kept (${it.javaClass.simpleName})") }
+            .getOrNull() ?: run { forget(); return }
+        val edit = prefs.edit().putString(SEALED, sealed).putString(ACCOUNT, value.account)
+        // Another PSN account has other consoles: the matches of the old one go (they would never work again)
+        if (prefs.getString(ACCOUNT, null)?.let { it != value.account } == true) consoleKeys().forEach { edit.remove(it) }
+        edit.apply()
+        generation++
+    }
 
     private fun sealer(): PsnSeal = seal ?: platformSeal(app)
 
-    /** Forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account. */
+    /** Under [lock]: forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account. */
     private fun forget() {
         prefs.edit().remove(SEALED).apply()
-        publish()
+        generation++
     }
 
     /**
      * A fresh access token, refreshed first through [refresh] when it is near its end (9.2 step 5); null without a sign-in. A
-     * refusal by PSN forgets the tokens; any other failure (no network) keeps them for the next try.
+     * refusal by PSN forgets the tokens; any other failure (no network) keeps them for the next try. The refresh (up to PSN's
+     * time-out) runs outside the store's lock, one at a time: the screens can read the store and sign out meanwhile, and a
+     * sign-in or sign-out during it stands over its answer.
      */
-    @Synchronized
     fun validTokens(refresh: (PsnTokens) -> PsnTokens = PsnAuth::refresh): PsnTokens? {
-        val t = tokens ?: return null
-        if (t.fresh()) return t
-        return try { refresh(t).also { tokens = it } }
-        catch (e: PsnSignInNeeded) { tokens = null; throw e }
+        synchronized(refreshing) {
+            val (t, seen) = change { read() to generation }
+            if (t == null || t.fresh()) return t
+            val fresh = try {
+                refresh(t)
+            } catch (e: PsnSignInNeeded) {
+                if (change { (generation == seen).also { if (it) forget() } }) throw e
+                return tokens
+            }
+            return change { if (generation == seen) fresh.also { write(it) } else read() }
+        }
     }
 
     /** The PSN duid of the paired console [consoleId], once matched. */
@@ -127,17 +152,16 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     /** Turns internet play off: the sign-in, the console matches and a session id not left yet stay for turning it on again. */
     fun turnOff() = setEnabled(false)
 
-    @Synchronized
-    private fun setEnabled(enabled: Boolean) {
+    private fun setEnabled(enabled: Boolean) = change {
         prefs.edit().putBoolean(ENABLED, enabled).apply()
-        publish()
     }
 
     /** Signs this device out of PSN (and so turns internet play off): the tokens, the account, every console match and a session id not left yet. */
-    @Synchronized
     fun signOut() {
-        prefs.edit().clear().apply()
-        publish()
+        change {
+            prefs.edit().clear().apply()
+            generation++
+        }
     }
 
     /** The console [consoleId] was removed: its match goes, and the sign-in too when no PlayStation is left ([anyLeft]). */

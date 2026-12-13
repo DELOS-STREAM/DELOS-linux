@@ -208,9 +208,16 @@ internal fun Modifier.focusTrap(active: Boolean): Modifier {
  */
 private const val SIDE_MENU_WIDTH = 680f
 
+/**
+ * The side menu's width on this stage, stage pixels: [SIDE_MENU_WIDTH] plus the room a display cutout on the left edge takes (a phone's
+ * punch hole in landscape), so its rows stand beside the cutout with their full width.
+ */
+@Composable
+private fun sideMenuWidth(): Float = SIDE_MENU_WIDTH + LocalStage.current.safe.left
+
 /** The side menu's width in pixels of the window (what a touch drag of the menu measures its travel against). */
 @Composable
-fun sideMenuWidthPx(): Float = with(LocalDensity.current) { SIDE_MENU_WIDTH.px.toPx() }
+fun sideMenuWidthPx(): Float = with(LocalDensity.current) { sideMenuWidth().px.toPx() }
 
 /**
  * The side menu (left menu button), sliding in from the left: profile header and quick settings.
@@ -238,7 +245,7 @@ fun SideMenuLayer(
         // A compact stage's hints start left of the panel's right edge: the panel ends above the hint bar there, so nothing lies under the hints
         val stage = LocalStage.current
         val bottom = if (stage.compact) (Compact.HINT_BAR * stage.textScale + stage.safe.bottom).px else 0.px
-        val width = SIDE_MENU_WIDTH.px
+        val width = sideMenuWidth().px
         // The panel reaches this far past the left edge, so a panel pulled beyond fully open shows more of itself, never a gap
         val overhang = (SIDE_MENU_WIDTH * SideMenuSwipe.RUBBER).px
         Box(
@@ -256,7 +263,7 @@ fun SideMenuLayer(
                     .fillMaxSize()
                     .focusTrap(visible)
                     .backdropBlur(haze, 28f, colors.surface3)
-                    .padding(start = overhang + 40.px, end = 40.px, top = 48.px, bottom = (if (stage.compact) 24 else 48).px),
+                    .padding(start = overhang + (40f + stage.safe.left).px, end = 40.px, top = 48.px, bottom = (if (stage.compact) 24 else 48).px),
                 verticalArrangement = Arrangement.spacedBy(10.px),
             ) {
                 EntranceScope {
