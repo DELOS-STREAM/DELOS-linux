@@ -125,6 +125,16 @@ internal class HdrStreamWindow(
     /** Frames presented (the stream's video drawn on the screen). */
     val presented: Long get() = stat(NativeHdrPresentation.STAT_PRESENTED)
 
+    /**
+     * The mean milliseconds the window took to render a presented frame, the base cost of every shown frame of an HDR stream
+     * (GpuFit); null before [BASE_FRAMES] frames.
+     */
+    val meanRenderMs: Float?
+        get() {
+            val presented = presented
+            return if (presented < BASE_FRAMES) null else stat(NativeHdrPresentation.STAT_RENDER_NANOS) / presented / 1e6f
+        }
+
     /** The window has shown its content (it presented a picture after its reveal). Any thread. */
     val revealed: Boolean get() = stat(NativeHdrPresentation.STAT_REVEALED) > 0
 
@@ -360,6 +370,9 @@ internal class HdrStreamWindow(
     }
 
     private companion object {
+        /** The presented frames [meanRenderMs] needs: about ten seconds at 30 fps. */
+        const val BASE_FRAMES = 300L
+
         const val BATCH = 64
         const val WAIT_MS = 100
         const val PUMP_STOP_MS = 500L

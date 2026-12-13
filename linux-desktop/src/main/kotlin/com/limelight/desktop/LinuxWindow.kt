@@ -183,6 +183,8 @@ fun runLinuxShell(args: Array<String>) {
     }
     // Terminated without the window's close (Steam's Exit game in Game Mode, SIGTERM, a logout): a running stream still ends cleanly
     Runtime.getRuntime().addShutdownHook(Thread({ LinuxStreams.endForExit() }, "DELOS exit"))
+    // Settings greys out DELOS Pearl and DELOS Tide that this GPU cannot fit (GpuFit): its benchmark of their real passes
+    com.limelight.binding.video.LinuxGpuBenchmark.install()
     application {
         val shell = remember {
             LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale).also { created ->
