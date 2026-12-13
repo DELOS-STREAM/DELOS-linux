@@ -889,8 +889,11 @@ internal fun streamMenuHelp(
 /** The Bitrate page's recommendation row (PyroWave): its focus key and help key; its label is the changing recommendation line. */
 internal const val RECOMMENDED_ROW = "Recommended bitrate"
 
-/** The DELOS Pearl page's net comparison row, debug builds only ([StreamMenuHost.pearlNetOld]); it has no help text. */
+/** The DELOS Pearl page's net comparison row, debug builds only ([StreamMenuHost.pearlNet]); it has no help text. */
 internal const val PEARL_NET_ROW = "Pearl net"
+
+/** The nets the comparison row offers, in PearlNetSwitch's order (debug builds only, so not translated). */
+internal val PEARL_NETS = listOf("Nacre 2", "Nacre 2 faithful", "gq1 (old)") // l10n-ignore: debug build only
 
 /** A PlayStation stream's help for the dock tiles that do something else on a console (StreamMenuHost.playStation). */
 internal val PS_HELP = mapOf(

@@ -142,7 +142,7 @@ public final class TideTimingInstrumentation extends Instrumentation {
             for (int n; (n = in.read(buffer)) >= 0; ) presentSource.write(buffer, 0, n);
         }
         int present = DelosOutput.program(CHAIN_VERTEX, presentSource.toString("UTF-8"));
-        Pearl pearl = new Pearl(getTargetContext(), tenBit, PearlNetSwitch.oldNet());
+        Pearl pearl = new Pearl(getTargetContext(), tenBit, PearlNetSwitch.net());
         // Pearl's steps as in a stream at QP 28 (Qstep 16) with frame generation: the carry along Tide's motion
         Pearl.Frame steps = new Pearl.Frame();
         Tide generator = Tide.create(2);

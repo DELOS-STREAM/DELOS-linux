@@ -533,8 +533,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun setUpscalingMode(mode: Int) { upscaler.setUpscalingMode(mode); upscalerChanged() }
         override fun setUpscalingSharpness(percent: Int) { upscaler.setUpscalingSharpness(percent); upscalerChanged() }
         override fun setSupersamplingLevel(level: Int) { upscaler.setSupersamplingLevel(level); upscalerChanged() }
-        override val pearlNetOld get() = if (com.limelight.BuildConfig.DEBUG) com.limelight.binding.video.PearlNetSwitch.oldNet() else null
-        override fun setPearlNetOld(old: Boolean) = com.limelight.binding.video.PearlNetSwitch.setOldNet(old)
+        override val pearlNet get() = if (com.limelight.BuildConfig.DEBUG) com.limelight.binding.video.PearlNetSwitch.net() else null
+        override fun setPearlNet(net: Int) = com.limelight.binding.video.PearlNetSwitch.setNet(net)
         private fun upscalerChanged() = this@StreamMenu.menuSettingChanged(MenuSavedSetting.UPSCALER)
 
         // Frame generation: live, and kept like the upscaler (in the PlayStation settings on a console)

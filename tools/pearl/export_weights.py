@@ -2,7 +2,7 @@
 """Turns a trained Pearl net checkpoint into Nacre, DELOS Pearl's weights file, and the golden data the tests check against
 (#116).
 
-  build/sr-bench/.venv/bin/python tools/pearl/export_weights.py [checkpoint.pt]
+  build/sr-bench/.venv/bin/python tools/pearl/export_weights.py [--faithful] [checkpoint.pt]
 
 Writes, relative to the repository:
   app/src/main/assets/delos/nacre.json          the weights the app loads (NacreNet.java builds the shaders' constants
@@ -12,6 +12,8 @@ Writes, relative to the repository:
                                                 height:
                                                 NacreNetTest compares the CPU reference with it, tools/pearl/check_glsl.py
                                                 the shaders
+With --faithful, Nacre 2's faithful variant for the debug comparison switch instead (default checkpoint u4t):
+  app/src/debug/assets/delos/nacre_faithful.json and app/src/test/resources/nacre_faithful_golden.json
 
 The checkpoint is what the training saves: {"args": {"name", "C", "depth", "residual", "cfg", ...}, "state": ...}.
 A net trained with the bit-rate, scale and output-height inputs (cfg "q", "scale" and "out", build/pearl-r3/train3.py;
@@ -37,7 +39,10 @@ import pearlnet as pn  # noqa: E402
 
 WEIGHTS = REPO / "app/src/main/assets/delos/nacre.json"
 GOLDEN = REPO / "app/src/test/resources/nacre_golden.json"
-DEFAULT = REPO / "build/pearl-r3/runs/j3/last.pt"
+DEFAULT = REPO / "build/pearl-r4/runs/n2b/last.pt"
+FAITHFUL_WEIGHTS = REPO / "app/src/debug/assets/delos/nacre_faithful.json"
+FAITHFUL_GOLDEN = REPO / "app/src/test/resources/nacre_faithful_golden.json"
+FAITHFUL_DEFAULT = REPO / "build/pearl-r4/runs/u4t/last.pt"
 FORMAT = 3
 INPUTS = ["block luma 0 - mean (x16)", "block luma 1 - mean (x16)", "block luma 2 - mean (x16)",
           "block luma 3 - mean (x16)", "block mean", "range5 max (x16)", "|luma - mip2| mean (x16)", "grid column",
@@ -159,7 +164,11 @@ def load(path):
 
 
 def main():
-    net, name = load(pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT)
+    args = sys.argv[1:]
+    faithful = "--faithful" in args
+    args = [a for a in args if a != "--faithful"]
+    weights_file, golden_file = (FAITHFUL_WEIGHTS, FAITHFUL_GOLDEN) if faithful else (WEIGHTS, GOLDEN)
+    net, name = load(pathlib.Path(args[0]) if args else FAITHFUL_DEFAULT if faithful else DEFAULT)
     for kind, level, lo, hi in flat_report(net):
         print(f"trained, flat {kind} {level:.2f}: {lo:+.3f} .. {hi:+.3f} code values")
     drop = fold_residual_offset(net)
@@ -177,16 +186,16 @@ def main():
                "residualOffsetRemoved": [float(f"{d:.9g}") for d in drop],
                "l1": layer(net.l1), "dw2": layer(net.dw2), "pw2": layer(net.pw2), "dw3": layer(net.dw3),
                "head": layer(net.head)}
-    WEIGHTS.write_text(json.dumps(weights, separators=(",", ":")) + "\n")
+    weights_file.write_text(json.dumps(weights, separators=(",", ":")) + "\n")
     golden = {"net": name,
               "cases": [case(net, "sdr 20 Mbps-like", picture(116), False, 0.0, 1.5, 0.16),
                         case(net, "sdr near clean", picture(118), False, 0.0, 1.4333, 1.2),
                         case(net, "hdr sharpness 100", picture(117), True, 1.0, 2.0, 0.08)]}
-    GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-    GOLDEN.write_text(json.dumps(golden, separators=(",", ":")) + "\n")
+    golden_file.parent.mkdir(parents=True, exist_ok=True)
+    golden_file.write_text(json.dumps(golden, separators=(",", ":")) + "\n")
     n = sum(p.numel() for p in net.parameters())
-    print(f"{name}: {n} weights -> {WEIGHTS.relative_to(REPO)} ({WEIGHTS.stat().st_size} B), "
-          f"golden -> {GOLDEN.relative_to(REPO)} ({GOLDEN.stat().st_size} B)")
+    print(f"{name}: {n} weights -> {weights_file.relative_to(REPO)} ({weights_file.stat().st_size} B), "
+          f"golden -> {golden_file.relative_to(REPO)} ({golden_file.stat().st_size} B)")
 
 
 if __name__ == "__main__":

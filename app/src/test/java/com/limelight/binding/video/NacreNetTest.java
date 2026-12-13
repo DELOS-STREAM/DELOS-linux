@@ -21,10 +21,10 @@ import java.util.regex.Pattern;
 import org.junit.Test;
 
 /**
- * Nacre, DELOS Pearl's net (NacreNet), and the whole CPU reference against the PyTorch Pearl the net was trained
+ * Nacre 2, DELOS Pearl's net (NacreNet), and the whole CPU reference against the PyTorch Pearl the net was trained
  * through: the golden pictures {@code tools/pearl/export_weights.py} ran through {@code tools/pearl/pearlnet.py} with the
- * shipped weights, each at its bit rate, scale and output height. gq1, the previous net the debug builds keep for the
- * comparison switch, against its own golden pictures.
+ * shipped weights, each at its bit rate, scale and output height. Nacre 2's faithful variant and gq1, the nets the debug
+ * builds keep for the comparison switch, against their own golden pictures.
  */
 public class NacreNetTest {
     /** The CPU reference keeps to the PyTorch Pearl within this (a twentieth of a code value). */
@@ -38,6 +38,11 @@ public class NacreNetTest {
 
     /** gq1, in the debug source set only. */
     static NacreNet old() throws IOException { return NacreNet.parse(read("src/debug/assets/" + NacreNet.OLD_WEIGHTS)); }
+
+    /** Nacre 2's faithful variant, in the debug source set only. */
+    static NacreNet faithful() throws IOException {
+        return NacreNet.parse(read("src/debug/assets/" + NacreNet.FAITHFUL_WEIGHTS));
+    }
 
     private static final class Golden {
         String net;
@@ -86,6 +91,14 @@ public class NacreNetTest {
         NacreNet gq1 = old();
         assertFalse(gq1.hasOut());
         checkGolden(gq1, golden("pearl_gq1_golden.json"));
+    }
+
+    @Test
+    public void theFaithfulVariantRunsAsItWasTrained() throws IOException {
+        NacreNet net = faithful();
+        assertTrue(net.hasOut());
+        assertEquals(1f, net.strength(720, 1080), 0f);
+        checkGolden(net, golden("nacre_faithful_golden.json"));
     }
 
     private static void checkGolden(NacreNet net, Golden golden) {

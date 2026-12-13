@@ -20,14 +20,20 @@ import com.google.gson.Gson;
  * then the 1x1 heads. The constant inputs fold into layer 1's bias once per frame ({@link #l1Bias}), so the per-pixel work
  * is that of the ten features. Every 3x3 repeats the edge pixel outside the picture, as a texture read clamped to its edge.
  *
- * <p>Debug builds also carry the previous net, gq1 ({@link #OLD_WEIGHTS}, format 2: no output-height input), for the
- * stream menu's comparison switch ({@link PearlNetSwitch}); only gq1 keeps the small-output strength rule ({@link #strength}).
+ * <p>Debug builds also carry Nacre 2's faithful variant ({@link #FAITHFUL_WEIGHTS}, format 3) and the previous net, gq1
+ * ({@link #OLD_WEIGHTS}, format 2: no output-height input), for the stream menu's comparison switch ({@link PearlNetSwitch});
+ * only gq1 keeps the small-output strength rule ({@link #strength}).
  */
 final class NacreNet {
     /** The weights asset. */
     static final String WEIGHTS = "delos/nacre.json";
     /** The previous net, gq1, in debug builds only (app/src/debug/assets): the comparison switch's old net. */
     static final String OLD_WEIGHTS = "delos/pearl_net_gq1.json";
+    /**
+     * Nacre 2's faithful variant, in debug builds only (app/src/debug/assets): trained to the perceptual optimum against
+     * the original (edges about as sharp as the original), for the comparison switch.
+     */
+    static final String FAITHFUL_WEIGHTS = "delos/nacre_faithful.json";
     /** The weights file's layout version, {@code export_weights.py}'s FORMAT. */
     static final int FORMAT = 3;
     /** gq1's layout: the inputs without the output height. */

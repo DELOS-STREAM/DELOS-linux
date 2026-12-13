@@ -99,8 +99,8 @@ final class Pearl {
 
     private final boolean tenBit;
     private final NacreNet net;
-    /** This Pearl runs gq1, the debug comparison switch's old net. */
-    final boolean oldNet;
+    /** The net this Pearl runs ({@link PearlNetSwitch}: Nacre 2, or in a debug build its faithful variant or gq1). */
+    final int netChoice;
     // Layer 1's bias of this frame (NacreNet.l1Bias)
     private final float[] l1Bias;
     private final String[] names = {DEBLOCK, MEAN, NET_FEATURES, NET_CONTEXT, NET_HEADS, MIX, CDEF_STATS, CDEF_DIR, SMOOTH,
@@ -145,13 +145,13 @@ final class Pearl {
 
     /**
      * {@code tenBit}: the stream copy is ten-bit video (RGBA16F), so the stream-size pictures keep that precision.
-     * {@code oldNet}: run gq1 instead of Nacre (debug builds only, {@link PearlNetSwitch}).
+     * {@code netChoice}: the net to run ({@link PearlNetSwitch#NACRE}; the faithful variant and gq1 in debug builds only).
      */
-    Pearl(Context app, boolean tenBit, boolean oldNet) throws IOException {
+    Pearl(Context app, boolean tenBit, int netChoice) throws IOException {
         this.tenBit = tenBit;
-        this.oldNet = oldNet;
+        this.netChoice = netChoice;
         requireFloatColorBuffers();
-        net = NacreNet.parse(asset(app, oldNet ? NacreNet.OLD_WEIGHTS : NacreNet.WEIGHTS));
+        net = NacreNet.parse(asset(app, PearlNetSwitch.weights(netChoice)));
         l1Bias = new float[net.channels];
         String weights = net.glsl();
         // The deband's and the grain's code only while they are on: unused, it still costs the detail pass registers

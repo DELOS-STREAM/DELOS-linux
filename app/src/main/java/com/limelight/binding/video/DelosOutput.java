@@ -832,9 +832,9 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     ensureSupersampleTarget(internalWidth,internalHeight);
                     try {
                         // The debug comparison switch (PearlNetSwitch) changes the net live: Pearl starts again with it
-                        boolean oldNet = PearlNetSwitch.oldNet();
-                        if (pearl != null && pearl.oldNet != oldNet) { pearl.release(); pearl = null; }
-                        if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit,oldNet);
+                        int netChoice = PearlNetSwitch.net();
+                        if (pearl != null && pearl.netChoice != netChoice) { pearl.release(); pearl = null; }
+                        if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit,netChoice);
                     } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
                     // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
                     // The net's strength follows the display's height h, what the player sees after any supersampling

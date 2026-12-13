@@ -241,11 +241,11 @@ interface StreamSurface {
     fun setUpscalingSharpness(percent: Int) {}
     fun setSupersamplingLevel(level: Int) {}
     /**
-     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch, StreamMenuHost.pearlNetOld): whether Pearl runs the
-     * old net gq1 instead of Nacre; null hides the row (release builds, presenters without the switch).
+     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch, StreamMenuHost.pearlNet): the net Pearl runs,
+     * 0 Nacre 2, 1 its faithful variant, 2 the old net gq1; null hides the row (release builds, presenters without the switch).
      */
-    val pearlNetOld: Boolean? get() = null
-    fun setPearlNetOld(old: Boolean) {}
+    val pearlNet: Int? get() = null
+    fun setPearlNet(net: Int) {}
 
     /** DELOS Tide, live: frames shown per game frame (1 = off, 2 to 4). A presenter without it keeps the defaults: none. */
     val isFrameGenAvailable: Boolean get() = false

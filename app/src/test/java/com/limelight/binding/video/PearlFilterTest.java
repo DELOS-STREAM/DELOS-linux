@@ -299,9 +299,9 @@ public class PearlFilterTest {
         float s100 = largestStepAcross(pearl(soft, 48, 32, 1f));
         assertTrue("Sharpness 0: " + s0 / upscaled, s0 > upscaled * 1.3f);
         assertTrue("Sharpness 100: " + s100 / s0, s100 > s0 * 1.05f);
-        // On the smallest screen Nacre sharpens less on its own, but still sharpens
+        // Nacre 2 picks its sharpening by the same perceptual measure on every screen: the smallest one still gets it
         float small = largestStepAcross(pearl(soft, 48, 32, 0f, USUAL_QN, 1f, DISPLAY_HEIGHTS[0]));
-        assertTrue("small screen: " + small / upscaled, small > upscaled * 1.1f && small < s0);
+        assertTrue("small screen: " + small / upscaled, small > upscaled * 1.1f);
     }
 
     @Test

@@ -64,7 +64,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
             check(EGL14.eglMakeCurrent(display, surface, surface, context), "EGL current");
             report.append("GPU: ").append(GLES31.glGetString(GLES31.GL_RENDERER)).append('\n');
-            Pearl pearl = new Pearl(getTargetContext(), false, PearlNetSwitch.oldNet());
+            Pearl pearl = new Pearl(getTargetContext(), false, PearlNetSwitch.net());
             try {
                 report.append(dump(pearl, new File(getTargetContext().getExternalFilesDir(null), "pearl")));
             } finally {
