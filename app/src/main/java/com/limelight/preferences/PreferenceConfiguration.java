@@ -1010,7 +1010,8 @@ public class PreferenceConfiguration {
                 prefs.getBoolean(com.limelight.binding.video.AmbientSettings.KEY_ENABLED, false),
                 com.limelight.binding.video.AmbientSettings.Style.of(prefs.getString(com.limelight.binding.video.AmbientSettings.KEY_STYLE, null)),
                 prefs.getInt(com.limelight.binding.video.AmbientSettings.KEY_OPACITY, com.limelight.binding.video.AmbientSettings.DEFAULT_OPACITY),
-                prefs.getInt(com.limelight.binding.video.AmbientSettings.KEY_BLUR, com.limelight.binding.video.AmbientSettings.DEFAULT_BLUR));
+                prefs.getInt(com.limelight.binding.video.AmbientSettings.KEY_BLUR, com.limelight.binding.video.AmbientSettings.DEFAULT_BLUR),
+                prefs.getBoolean(com.limelight.binding.video.AmbientSettings.KEY_REMOVE_LETTERBOX, false));
         config.enableRumble = prefs.getBoolean(ENABLE_RUMBLE_PREF_STRING, DEFAULT_ENABLE_RUMBLE);
         config.rumbleTranslatorEnabled = RumblePreferences.isEnabled(prefs);
         config.rumbleProfile = RumblePreferences.readProfile(prefs);

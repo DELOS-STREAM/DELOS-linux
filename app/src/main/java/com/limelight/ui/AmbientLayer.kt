@@ -11,12 +11,15 @@ import com.limelight.binding.video.AmbientRenderer
 import com.limelight.binding.video.AmbientSettings
 
 /**
- * Ambient mode in the stream activity (#174): [view] is a TextureView behind the stream container that covers the screen, and
- * [picture] the stream's SurfaceView. The layer follows where the picture is (its fit, alignment and zoom) before every drawing
- * of the window, shows [view] only while the mode is on and the picture leaves bars, and hands all of it to [AmbientRenderer].
- * UI thread only.
+ * Ambient mode in the stream activity (#174): [view] is a transparent TextureView over the stream container that covers the
+ * screen (the picture is seen through it), and [picture] the stream's SurfaceView. The layer follows where the picture is (its
+ * fit, alignment and zoom) before every drawing of the window, shows [view] only while the mode is on and the picture leaves
+ * bars, or Remove letterboxing may find some inside it (#289), and hands all of it to [AmbientRenderer]. [reducedMotion]: the
+ * letterbox trim jumps instead of easing. UI thread only.
  */
-class AmbientLayer(private val view: TextureView, private val picture: View, settings: AmbientSettings) :
+class AmbientLayer @JvmOverloads constructor(
+    private val view: TextureView, private val picture: View, settings: AmbientSettings, reducedMotion: Boolean = false,
+) :
     TextureView.SurfaceTextureListener, ViewTreeObserver.OnPreDrawListener {
     private val renderer = AmbientRenderer()
     private var settings = settings
@@ -27,9 +30,11 @@ class AmbientLayer(private val view: TextureView, private val picture: View, set
     private val origin = IntArray(2)
 
     init {
+        view.isOpaque = false
         view.surfaceTextureListener = this
         view.viewTreeObserver.addOnPreDrawListener(this)
         renderer.setSettings(settings)
+        renderer.setReducedMotion(reducedMotion)
     }
 
     /** The mode as Settings or the stream menu's More → Visuals set it, drawn from the next copy on. */
@@ -73,7 +78,8 @@ class AmbientLayer(private val view: TextureView, private val picture: View, set
             next = AmbientRect((location[0] - origin[0]).toFloat(), (location[1] - origin[1]).toFloat(),
                 picture.width * scaleX, picture.height * scaleY)
         }
-        val shown = settings.enabled && next != null && AmbientBars.of(next, w.toFloat(), h.toFloat()) != null
+        val shown = settings.enabled && next != null &&
+            (settings.removeLetterbox || AmbientBars.of(next, w.toFloat(), h.toFloat()) != null)
         val visibility = if (shown) View.VISIBLE else View.GONE
         if (view.visibility != visibility) view.visibility = visibility
         if (w != width || h != height || next != rect) {

@@ -28,6 +28,8 @@ internal object SearchAliases {
         "list_ambient_style" to AMBIENT_TERMS,
         "seekbar_ambient_opacity" to AMBIENT_TERMS,
         "seekbar_ambient_blur" to AMBIENT_TERMS,
+        // Remove letterboxing: the words a film-like cutscene's bars go by
+        "checkbox_ambient_remove_letterbox" to "ambilight letterbox pillarbox black bars crop cinematic cutscene widescreen 21:9 4:3",
         // Rows renamed from "game" to "app": the old word stays searchable.
         "ui_match_game_colors" to "game",
         "ui_hero_background" to "game",

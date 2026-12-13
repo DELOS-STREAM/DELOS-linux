@@ -52,7 +52,7 @@ class StreamMenuCategoriesTest {
 
     private val pc = listOf(
         MoreMenuSection(MoreSection.DISPLAY, listOf(MenuKey.ZOOM, MenuKey.SCREEN_BRIGHTNESS)),
-        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR)),
+        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR, MoreRow.AMBIENT_REMOVE_LETTERBOX)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
         MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
             MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
@@ -61,7 +61,7 @@ class StreamMenuCategoriesTest {
     private val console = listOf(
         MoreMenuSection(MoreSection.CONSOLE, listOf(MoreRow.CREATE, MoreRow.MICROPHONE)),
         MoreMenuSection(MoreSection.DISPLAY, listOf(MoreRow.VIDEO_SCALE_MODE, MenuKey.ZOOM)),
-        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR)),
+        MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR, MoreRow.AMBIENT_REMOVE_LETTERBOX)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
             MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
         MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),

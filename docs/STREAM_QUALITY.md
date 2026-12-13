@@ -639,14 +639,15 @@ No measurement run of the link test is recorded; see
 ## Ambient mode (#174)
 
 Fills the bars around a fitted picture with a soft background made from the same picture. Settings: `checkbox_ambient_mode`
-(off), `list_ambient_style` (`blur`, `glow`), `seekbar_ambient_opacity` (5–100 %, 60) and `seekbar_ambient_blur` (20–100 px of
-a 1920-pixel-wide screen, 40), in Settings → Appearance, the PlayStation settings' Appearance tab and the stream menu's
+(off), `list_ambient_style` (`blur`, `glow`), `seekbar_ambient_opacity` (5–100 %, 60), `seekbar_ambient_blur` (20–100 px of
+a 1920-pixel-wide screen, 40) and `checkbox_ambient_remove_letterbox` (off, [below](#remove-letterboxing-289)), in Settings → Appearance, the PlayStation settings' Appearance tab and the stream menu's
 More → Visuals ([Stream menu](gui/STREAM_MENU.md)). Only Fit has bars; Fill, Stretch, a matching aspect ratio or a zoom that
 covers the screen draw nothing.
 
 The picture goes from the decoder straight to the stream's SurfaceView, so the fill does not touch the stream's path:
-`AmbientLayer` shows a TextureView behind the stream container only while the mode is on and the picture leaves bars (the
-SurfaceView's hole is punched through it, so nothing lies over the picture), and `AmbientRenderer` copies the picture with
+`AmbientLayer` shows a transparent TextureView over the stream container only while the mode is on and the picture leaves bars,
+or Remove letterboxing is on (it is clear where the picture shows, so the SurfaceView's picture is seen through it, and later
+overlays such as the statistics and on-screen controls stay above it), and `AmbientRenderer` copies the picture with
 `PixelCopy` from the stream's surface, at most every 33 ms and one copy at a time, on its own thread with GLES 3.0:
 
 | Style | What is drawn |
@@ -659,6 +660,32 @@ cannot draw the fill (`SettingsCapabilities.ambientHiddenKeys` with `DeviceFacts
 fill follows the picture about 30 times a second; an HDR picture's fill uses its 8-bit encoded values; where the picture is
 presented through its own SurfaceControl layer (10-bit output of the upscaler and the arrival, PyroWave's HDR layer) the copy has
 no picture and the bars stay black. Tests: `AmbientGlowTest`, `AmbientGeometryTest`, `AmbientSettingTest`, `AmbientLayerTest`.
+
+### Remove letterboxing (#289)
+
+Cuts off black bars a game draws inside its own picture (a film-like cutscene's letterbox, a 4:3 game's pillarbox) and fills
+their place like the bars around the picture; the picture keeps its size and place. DELOS for Apple is the reference (built for
+the iPad first by the owner's decision of 2026-12-13): the same `LetterboxDetector` rules and numbers, `LetterboxTrim`'s easing.
+Every 100 ms (`LetterboxDetector.SAMPLE_INTERVAL_MS`) `AmbientRenderer` copies the picture twice more with `PixelCopy`: 32 pixels
+wide at its on-screen height, and 32 pixels tall at its on-screen width (at most 3840). The copy's scaling samples sparse
+columns and rows; each row's and column's brightest BT.709 luma is its profile. Profiles equal to the last ones are no new frame.
+
+| Rule | Value |
+|---|---|
+| A bar's rows | every sample at most `BLACK_LUMA` 0.0625 (16/255 above black: compression noise) |
+| Both bars of an axis | within `SYMMETRY` 1 % of each other; both cut by the thinner one |
+| A real edge | a sample of at least `EDGE_LUMA` 0.15 within `EDGE_DEPTH` 2 % past each bar (a dark scene's soft edge is no bar) |
+| Tells nothing | black all through (a fade), bars over `MAXIMUM_BAR` 30 %; bars under `MINIMUM_BAR` 1 % are none |
+| New or thicker cut | the same measure (within `TOLERANCE` 0.4 %) for `SETTLE_SAMPLES` 10 samples in a row (a second); samples that tell nothing neither count nor break the run |
+| Hysteresis | a cut part that stays at most `CONTENT_LUMA` 0.125 stays cut (noise, fades, dark scenes); brighter is picture, and the cut gives way after `RELEASE_SAMPLES` 3 samples |
+
+`LetterboxTrim` eases the cut to each new value over `Motion.RING` (560 ms) on `Motion.Ease` (CSS `ease`) from wherever it
+is, so the bars shrink away as the fill grows in and the picture grows back the same way; with reduced motion (Settings →
+Appearance) it jumps. While it moves, the fill is drawn every 16 ms. `AmbientGeometry.trimmed` rounds the kept part inward to
+whole pixels; a cut on the other axis than the screen's bars leaves bars on all four sides, `AmbientBars.rectangles` fills
+them all and Glow lights the pair with the larger area. Blur and Glow sample the kept part only. With no bars to fill the
+window is cleared once and left. Tests: `LetterboxDetectorTest`, `AmbientLayerTest`. Not verified: a stream of a letterboxed
+cutscene on the Odin, and the cost of the extra copies in the `StreamPerf` lines.
 
 DELOS for Linux draws the same fill inside its stream window's own drawing (`AmbientPass` in `linux-desktop`, reporting
 `DesktopDecoders.ambientFill`): the frame being drawn is copied from either video route (a GPU slot on the window's GL, or the

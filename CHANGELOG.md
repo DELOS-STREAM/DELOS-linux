@@ -40,6 +40,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Changed
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly and precisely, a firm press clicks as in Steam, and the left trackpad scrolls like a touch screen. In Game Mode the trackpads also work in DELOS itself.
+- **Tablet library layout:** On taller screens such as 4:3 tablets, the row of games now stays at the bottom of the screen and the game background grows to fill more of it, like on DELOS for Apple. ([#96](https://github.com/DELOS-STREAM/DELOS-android/issues/96), [#98](https://github.com/DELOS-STREAM/DELOS-android/issues/98))
 - **Sharper default resolution on big screens:** Until you pick a resolution, tablets, TVs and computer monitors now stream at 1080p in their own shape. Phones and handhelds keep a lighter 720p size.
 - **DELOS Pearl cleans compression ringing and flicker better:** Pearl now calms the ringing next to edges, keeps still parts of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame shows the last picture again instead of being worked on twice.
 - **Pearl's cleaner picture on Linux:** Linux streams get the same calmer edges, steadier still parts and kept detail with DELOS Tide, in SDR and HDR.
@@ -66,6 +67,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **PlayStation frame pacing:** Phase lock is no longer offered for PlayStation streams, because a console cannot support it; if you had it chosen, the stream uses Lowest latency.
 
 ### Fixed
+- **HDR shortcut named right:** The stream menu's Send keys list now shows the HDR toggle as Win + Alt + B (HDR), which is what it sends, instead of ALT + B. ([#188](https://github.com/DELOS-STREAM/DELOS-android/issues/188))
+- **Glow of focused buttons:** A focused pill-shaped button, such as Create profile or a dialog's buttons, now glows along its whole shape instead of showing a round blob in its middle.
 - **Show hidden apps only where it helps:** The side menu no longer offers Show hidden apps on the start screen, where no games are shown. It appears once a PC's games are open and one of them is hidden.
 - **Pressing a focused row:** The highlight around a focused settings row or list item now squeezes together with the row when you press it, instead of staying behind.
 - **Tutorial on tall phones:** The "How do you play?" cards no longer cover Select and Skip the tutorial on phones with a long, narrow screen. The cards shrink a little when space is short, and the page keeps a clear gap above the buttons on every screen.

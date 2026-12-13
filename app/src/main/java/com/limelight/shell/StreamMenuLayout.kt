@@ -98,14 +98,16 @@ internal object MoreRow {
     const val OSC_OPACITY = "On-screen controls opacity"
 
     /**
-     * Ambient mode's rows on More → Visuals (#174): its switch, then, greyed while it is off, its style, opacity and blur. They
-     * apply at once and are kept like the upscaler (the profile on a PC, the PlayStation settings on a console).
+     * Ambient mode's rows on More → Visuals (#174): its switch, then, greyed while it is off, its style, opacity, blur and Remove
+     * letterboxing (#289). They apply at once and are kept like the upscaler (the profile on a PC, the PlayStation settings on a
+     * console).
      */
     const val AMBIENT = "Ambient mode"
     const val AMBIENT_STYLE = "Ambient style"
     const val AMBIENT_OPACITY = "Ambient opacity"
     const val AMBIENT_BLUR = "Ambient blur"
-    val AMBIENT_ROWS = listOf(AMBIENT, AMBIENT_STYLE, AMBIENT_OPACITY, AMBIENT_BLUR)
+    const val AMBIENT_REMOVE_LETTERBOX = "Ambient remove letterbox"
+    val AMBIENT_ROWS = listOf(AMBIENT, AMBIENT_STYLE, AMBIENT_OPACITY, AMBIENT_BLUR, AMBIENT_REMOVE_LETTERBOX)
 }
 
 /**

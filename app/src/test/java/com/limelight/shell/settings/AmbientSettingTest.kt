@@ -39,7 +39,8 @@ class AmbientSettingTest {
     private fun spec(key: String) = catalog.all.first { it.key == key }
 
     @Test fun theDefaultsAndRangesAreTheApprovedOnes() {
-        assertEquals(AmbientSettings(false, AmbientSettings.Style.BLUR, 60, 40), PreferenceConfiguration.readPreferences(context).ambient)
+        assertEquals(AmbientSettings(false, AmbientSettings.Style.BLUR, 60, 40, false), PreferenceConfiguration.readPreferences(context).ambient)
+        assertEquals(false, spec("checkbox_ambient_remove_letterbox").default)
         assertEquals(false, spec("checkbox_ambient_mode").default)
         assertEquals("blur", spec("list_ambient_style").default)
         assertEquals(listOf("blur", "glow"), spec("list_ambient_style").choices.map { it.value })
@@ -53,7 +54,7 @@ class AmbientSettingTest {
 
     @Test fun theStoredValuesReachTheStreamAndOddOnesAreReadLeniently() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val chosen = AmbientSettings(true, AmbientSettings.Style.GLOW, 35, 80)
+        val chosen = AmbientSettings(true, AmbientSettings.Style.GLOW, 35, 80, removeLetterbox = true)
         prefs.edit().apply { chosen.values().forEach { (key, value) -> putSetting(key, value) } }.commit()
         assertEquals(chosen, PreferenceConfiguration.readPreferences(context).ambient)
         // Out of range or unknown: the slider's nearest end, the default style
@@ -69,8 +70,8 @@ class AmbientSettingTest {
         assertTrue(keys.all { spec(it).tab == SettingsTab.APPEARANCE })
         assertEquals(setOf("Ambient mode"), keys.map { spec(it).section }.toSet())
         // Right after the last Backgrounds row, in their own order
-        assertEquals((0..4).map { SettingsLayout.order("ui_hero_opacity") + it }, (listOf("ui_hero_opacity") + keys).map { SettingsLayout.order(it) })
-        // Style, opacity and blur wait for the switch
+        assertEquals((0..5).map { SettingsLayout.order("ui_hero_opacity") + it }, (listOf("ui_hero_opacity") + keys).map { SettingsLayout.order(it) })
+        // Style, opacity, blur and Remove letterboxing wait for the switch
         assertTrue(keys.drop(1).all { spec(it).dependency == "checkbox_ambient_mode" })
         // Every row has its help, every style its own text, and the words of TV lighting find them
         val res = context.resources

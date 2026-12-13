@@ -16,6 +16,31 @@ class HomeStandardInfoTest {
     }
 
     @Test
+    fun theRowKeepsItsDistanceFromTheBottomOnATallerStage() {
+        // A 4:3 stage is 1920 x 1440: the row moves down by the extra 360 px, so the covers end as far above the bottom as at 1080
+        assertEquals(430f + 360f, HomeStandard.rowTop(1f, 1440f), 0f)
+        assertEquals(1440f - HomeStandard.rowTop(1f, 1440f), 1080f - HomeStandard.rowTop(1f), 0f)
+        // The title box keeps its size and the info row stays the same distance above the covers
+        val tall = HomeStandard.layout(1f, stageHeight = 1440f)
+        val wide = HomeStandard.layout(1f)
+        assertEquals(200f, tall.titleBox, 0f)
+        assertEquals(HomeStandard.infoTop(1f) + 360f, HomeStandard.infoTop(1f, 1440f), .001f)
+        assertEquals(wide.infoHeight, tall.infoHeight, 0f)
+    }
+
+    @Test
+    fun aLowerWideStageMovesTheRowUpAndKeepsTheTitleClearOfTheBar() {
+        // A 2608 x 1200 phone is a 2205 x 1015 stage: the full-size covers end as far above the bottom as at 1080, and the title
+        // box shrinks before it would touch the status bar or the row
+        for (scale in scales) {
+            assertEquals("scale $scale", 1015f - HomeStandard.rowTop(scale, 1015f), 1080f - HomeStandard.rowTop(scale), .001f)
+            val l = HomeStandard.layout(scale, stageHeight = 1015f)
+            assertTrue("scale $scale gap ${l.titleGap}", l.titleGap >= HomeCompact.GAP_STATUS - .01f)
+            assertTrue("scale $scale box ${l.titleBox}", l.titleBox > 0f)
+        }
+    }
+
+    @Test
     fun theLogoIsCentredWithTheLeastAirAboveAndUnder() {
         for (scale in scales) {
             val l = HomeStandard.layout(scale)

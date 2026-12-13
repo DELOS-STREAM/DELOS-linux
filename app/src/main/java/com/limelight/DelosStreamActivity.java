@@ -460,7 +460,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         streamContainer.setOnKeyListener(this);
         streamContainer.setInputCallbacks(this);
         streamContainer.setCommitTextEnabled(prefConfig.enableCommitText);
-        ambientLayer = new com.limelight.ui.AmbientLayer(findViewById(R.id.ambientView), streamContainer.getSurfaceView(), prefConfig.ambient);
+        // Reduced motion (Settings → Appearance) makes the letterbox trim jump (#289)
+        boolean reducedMotion = new com.limelight.shell.settings.AppearanceStore(() -> ProfileStore.Companion.currentSettings(this))
+                .getAppearance().getValue().getReducedMotion();
+        ambientLayer = new com.limelight.ui.AmbientLayer(findViewById(R.id.ambientView), streamContainer.getSurfaceView(), prefConfig.ambient,
+                reducedMotion);
 
         rootView = streamContainer.getParent();
 

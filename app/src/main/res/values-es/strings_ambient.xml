@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">Desenfoque rellena las barras con la imagen desenfocada. Resplandor las ilumina desde los bordes brillantes.</string>
     <string name="stream_help_ambient_opacity">Cuánto se ve el fondo ambiental. Se aplica al instante y se guarda.</string>
     <string name="stream_help_ambient_blur">Lo suave que es el fondo ambiental; con Resplandor, lo suave que es su luz.</string>
+    <string name="title_ambient_remove_letterbox">Quitar barras negras</string>
+    <string name="help_checkbox_ambient_remove_letterbox">Recorta las barras negras que el juego dibuja dentro de su propia imagen, como en las cinemáticas de estilo película, y rellena ese espacio con el fondo ambiental. La imagen conserva su tamaño.</string>
+    <string name="stream_help_ambient_remove_letterbox">Recorta las barras negras dentro de la imagen del juego y las rellena con el fondo ambiental. Se aplica al instante y se guarda.</string>
 </resources>

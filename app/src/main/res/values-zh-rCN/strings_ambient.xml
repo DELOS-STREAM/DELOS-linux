@@ -19,4 +19,7 @@
     <string name="stream_help_ambient_style">模糊：用模糊的画面填充黑边。光晕：从画面明亮的边缘点亮黑边。</string>
     <string name="stream_help_ambient_opacity">氛围背景显示的强度。立即生效并保存。</string>
     <string name="stream_help_ambient_blur">氛围背景的柔和程度；光晕样式下为光线的柔和程度。</string>
+    <string name="title_ambient_remove_letterbox">去除画面黑边</string>
+    <string name="help_checkbox_ambient_remove_letterbox">裁掉游戏在画面内部绘制的黑边（例如电影式过场动画中的黑边），并用氛围背景填充这部分空间。画面本身的大小保持不变。</string>
+    <string name="stream_help_ambient_remove_letterbox">裁掉游戏画面内部的黑边，并用氛围背景填充。立即生效并保存。</string>
 </resources>

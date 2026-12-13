@@ -196,10 +196,12 @@ fun Modifier.focusEffects(
         if (reduced || entering) snap() else tween(if (look) 140 else 110, easing = EaseOut), label = "focusRing",
     )
     val k = stage.dpPerPx * LocalDensity.current.density
-    val shape = RoundedCornerShape(corner.px)
-    // The glow of a rounded box: CSS box-shadow 0 offsetY blur spread in the glow color (a round element and a row on a plate draw theirs differently)
+    // A round corner (500 or more) is half the element's short side: the shape of a pill or a circle
+    val shape = if (corner >= 500f) RoundedCornerShape(50) else RoundedCornerShape(corner.px)
+    // The glow of a rounded box or a pill: CSS box-shadow 0 offsetY blur spread in the glow color (a circle and a row on a plate draw
+    // theirs differently)
     val shadows = LocalGraphicsContext.current.shadowContext
-    val glowPainter = if (plate != null || glow == null || corner >= 500f || TvLook.on) null else {
+    val glowPainter = if (plate != null || glow == null || TvLook.on) null else {
         val shadow = Shadow(radius = glow.blur.px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
         remember(shadows, shape, shadow) { shadows.createDropShadowPainter(shape, shadow) }
     }
@@ -262,39 +264,23 @@ fun Modifier.focusEffects(
             transformOrigin = origin
         }
         .then(
-            if (plate != null || glow == null || TvLook.on) Modifier
-            // A round element draws its glow itself, centered on it: the blurred shadow of dropShadow is cut off at the element's square
-            else if (corner >= 500f) Modifier.drawBehind {
+            if (glowPainter == null || glow == null) Modifier
+            else Modifier.drawBehind {
                 val a = ringAlpha
-                if (a > 0f) {
-                    val inner = (size.minDimension / 2f + glow.spread * k).coerceAtLeast(1f)
-                    // A press blurs the glow out to Motion.PRESS_GLOW times its reach
-                    val outer = inner + glow.blur * k * Motion.lerp(1f, Motion.PRESS_GLOW, pulse.amount)
-                    val c = colors.glow
-                    drawCircle(
-                        Brush.radialGradient(
-                            *blockSafeStops(
-                                0f to c.copy(alpha = c.alpha * a),
-                                inner / outer to c.copy(alpha = c.alpha * a),
-                                (inner / outer + 1f) / 2f to c.copy(alpha = c.alpha * a * .32f),
-                                1f to Color.Transparent,
-                            ),
-                            center = Offset(size.width / 2f, size.height / 2f), radius = outer,
-                        ),
-                        radius = outer, center = Offset(size.width / 2f, size.height / 2f),
-                    )
-                }
-            }
-            // The blurred shadow is rendered once per shape and size (the shadow context shares it between elements) and only
-            // its opacity follows the focus: a shadow whose own alpha is animated is blurred again, in software, on every frame
-            else if (glowPainter != null) Modifier.drawBehind {
-                val a = ringAlpha
+                if (a <= 0f) return@drawBehind
                 val p = pulse.amount
-                if (a > 0f) {
+                // A circle draws its glow itself, centered on it: the blurred shadow of dropShadow is cut off at the element's square.
+                // A pill keeps the box-shadow, so its glow follows its whole capsule instead of a disc in its middle.
+                if (glowIsDisc(corner, size.width, size.height)) {
+                    // A press blurs the glow out to Motion.PRESS_GLOW times its reach
+                    drawDiscGlow(glow.spread * k, glow.blur * k * Motion.lerp(1f, Motion.PRESS_GLOW, p), colors.glow.copy(alpha = colors.glow.alpha * a))
+                } else {
+                    // The blurred shadow is rendered once per shape and size (the shadow context shares it between elements) and only
+                    // its opacity follows the focus: a shadow whose own alpha is animated is blurred again, in software, on every frame
                     if (p < 1f) with(glowPainter) { draw(size, alpha = a * (1f - p)) }
                     if (p > 0f && pressGlowPainter != null) with(pressGlowPainter) { draw(size, alpha = a * p) }
                 }
-            } else Modifier
+            }
         )
         .drawWithContent {
             drawContent()
@@ -426,6 +412,36 @@ fun DrawScope.drawFocusRing(
     val gap = stagePx(ring.gap, stage)
     drawRing(colors.accent.copy(alpha = alpha), radius, gap + width / 2f, width, stroke)
     if (gap > 0f) drawRing(colors.bg.copy(alpha = alpha), radius, gap / 2f, gap, gapStroke)
+}
+
+/**
+ * Whether a [focusEffects] element of [corner] and [width] × [height] wears the centered disc glow: only a circle (a round corner and
+ * sides within a pixel of each other). A pill, round only at its ends, wears the box-shadow of its capsule; a disc in its middle
+ * would leave its ends dark.
+ */
+internal fun glowIsDisc(corner: Float, width: Float, height: Float): Boolean =
+    corner >= 500f && kotlin.math.abs(width - height) < 1f
+
+/**
+ * The glow of a circle, centered on it: the [color] up to its outline grown by [spread], a third of it halfway out and nothing [blur]
+ * beyond it.
+ */
+private fun DrawScope.drawDiscGlow(spread: Float, blur: Float, color: Color) {
+    val inner = (size.minDimension / 2f + spread).coerceAtLeast(1f)
+    val outer = inner + blur
+    val center = Offset(size.width / 2f, size.height / 2f)
+    drawCircle(
+        Brush.radialGradient(
+            *blockSafeStops(
+                0f to color,
+                inner / outer to color,
+                (inner / outer + 1f) / 2f to color.copy(alpha = color.alpha * .32f),
+                1f to Color.Transparent,
+            ),
+            center = center, radius = outer,
+        ),
+        radius = outer, center = center,
+    )
 }
 
 /**

@@ -415,13 +415,13 @@ Categories reuse the existing action-row chevron, controller navigation and page
 | Stream | Section | Rows, in order |
 |---|---|---|
 | PC | Display | Zoom; Screen brightness |
-| PC | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur (where the stream can draw the fill) |
+| PC | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur; Remove letterboxing (where the stream can draw the fill) |
 | PC | Controller | Rumble feel; Controller rumble intensity; Gyro smoothing (when available) |
 | PC | Input | Mouse mode (when allowed); Touch sensitivity; On-screen controls; On-screen controls opacity; Open Android keyboard; Send keys |
 | PC | PC | Send clipboard; Get clipboard; Commands; Task manager |
 | PlayStation | Console | Create; Microphone (when input is available) |
 | PlayStation | Display | Video scale mode; Zoom |
-| PlayStation | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur |
+| PlayStation | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur; Remove letterboxing |
 | PlayStation | Controller | Rumble feel; Controller rumble intensity; Gyro aiming (when available); Gyro aiming left and right; Gyro aiming up and down (both sensitivities only while aiming is available); Gyro smoothing (when available) |
 | PlayStation | Input | Touch sensitivity; On-screen controls; On-screen controls opacity |
 
@@ -438,8 +438,8 @@ Back returns from a category to More with focus on that category; nested Send ke
 Rumble feel pages return to their originating control within its category. Outside dismissal still closes the
 whole popover and restores the More dock tile. The popover title and focused-row help remain fixed.
 Open Android keyboard still closes the menu and toggles Android's keyboard.
-Visuals (sparkle icon, #174) holds Ambient mode: its switch, then style (Blur / Glow), opacity (5–100 %) and blur (20–100 px),
-greyed while the switch is off. Each change applies to the running stream at once and is kept like the upscaler
+Visuals (sparkle icon, #174) holds Ambient mode: its switch, then style (Blur / Glow), opacity (5–100 %), blur (20–100 px) and
+Remove letterboxing (#289, [Stream quality](../STREAM_QUALITY.md#remove-letterboxing-289)), greyed while the switch is off. Each change applies to the running stream at once and is kept like the upscaler
 (`MenuSavedSetting.AMBIENT`: the profile on a PC, the PlayStation settings on a console). While Visuals is open the stream
 behind the menu shows sharp, as on the Upscaler page (`MenuPage.showsStreamSharp`). DELOS for Linux draws the fill in its own
 stream window; a host whose stream cannot draw it leaves the category out (`StreamMenuHost.ambientAvailable`, on the desktop
