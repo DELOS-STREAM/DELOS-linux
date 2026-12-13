@@ -294,7 +294,11 @@ libraries and fits only systems with the same versions; `check-native-deps.sh` o
 ### Logs
 
 - App log: `~/.local/share/delos/files/diagnostics/diag-0.log` (`HDR window shown …` counter lines every 5 s).
-- Native HDR lines (`[DELOS HDR] …`) go to the unit's journal: `journalctl --user --since -10min | grep "DELOS HDR"`.
+- Native HDR lines (`[DELOS HDR] …`) go to the unit's journal: `journalctl --user --since -10min | grep "DELOS HDR"`. Every 5 s
+  `passes in 5 s: …` splits the HDR window's render time per draw: `composeMs` (libplacebo's composition, Ambient mode's copy
+  included) and the DELOS output's turns, each waiting for the GPU on the presenter's thread: `stageCopyMs` (the stream copy and
+  the wait before GL reads it), `stageGlMs` (DELOS Pearl, Sharpen only or DELOS Tide with their `glFinish`) and `stageDeliverMs`
+  (the result's copy back).
 
 ## 5. A/B method
 

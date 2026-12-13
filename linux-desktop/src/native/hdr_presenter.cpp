@@ -1647,6 +1647,7 @@ public:
         if (width <= 0 || height <= 0 || presentationWidth <= 0 || presentationHeight <= 0) return false;
         called = stage;
         calledUser = user;
+        const uint64_t started = nowNanos();
         const bool newCopy = texture(copy, width, height, copySerial);
         if (copy == nullptr) return failed("the stream copy's texture could not be made");
         if (newCopy || picture != copiedPicture) {
@@ -1663,7 +1664,12 @@ public:
         call.picture = picture;
         call.timestampNs = timestampNs;
         bool rendered = false;
-        if (!lend(copy, [&] { rendered = stage(user, &call); })) return failed("the stream copy could not be lent to GL");
+        uint64_t glStarted = 0;
+        if (!lend(copy, [&] { glStarted = nowNanos(); rendered = stage(user, &call); })) return failed("the stream copy could not be lent to GL");
+        const uint64_t glEnded = nowNanos();
+        ++timing.runs;
+        timing.copyNanos += glStarted - started;
+        timing.glNanos += glEnded - glStarted;
         if (!rendered) return false;
         if (call.outputWidth <= 0 || call.outputHeight <= 0) return failed("the stage answered no size");
         const bool newResult = texture(result, call.outputWidth, call.outputHeight, resultSerial);
@@ -1676,10 +1682,27 @@ public:
             if (!lend(result, [&] { delivered = stage(user, &deliver); })) return failed("the result could not be lent to GL");
             if (!delivered) return failed("the stage's result could not be copied");
             deliveredVersion = call.outputVersion;
+            ++timing.deliveries;
+            timing.deliverNanos += nowNanos() - glEnded;
         }
         out = textureFrame(result, image.color);
         return true;
     }
+
+    /**
+     * Where the stage's turns went since the last report (presenter thread): the stream copy and the wait for the GPU before GL may
+     * read it, the GL passes with their glFinish, and the result's copy back with its waits. Every one of them waits for the GPU on
+     * this thread, so together they add to the frame's render time (renderMs).
+     */
+    struct Timing {
+        uint64_t runs = 0;
+        uint64_t deliveries = 0;
+        uint64_t copyNanos = 0;
+        uint64_t glNanos = 0;
+        uint64_t deliverNanos = 0;
+    };
+
+    Timing timing;
 
 private:
     pl_vulkan vulkan;
@@ -2425,6 +2448,9 @@ private:
         pl_color_transfer lastSwapchainTransfer = PL_COLOR_TRC_UNKNOWN;
         auto reportAt = Clock::now() + std::chrono::seconds(5);
         uint64_t reportedPresented = 0;
+        // The window's draws since the last report: libplacebo's composition of the frame (with Ambient mode's copy) and its count
+        uint64_t composeNanos = 0;
+        uint64_t composes = 0;
         // Ambient mode: the state the loop draws with, and when the picture was last copied
         DelosHdrAmbient ambientNow{};
         AmbientRead read;
@@ -2453,6 +2479,7 @@ private:
             }
             if (Clock::now() >= reportAt) {
                 report(reportedPresented, lastColour, lastSwapchainTransfer);
+                reportPasses(link.timing, composeNanos, composes);
                 reportAt = Clock::now() + std::chrono::seconds(5);
             }
             const bool visible = window.visible.load(std::memory_order_acquire);
@@ -2651,6 +2678,7 @@ private:
                 Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
             read.copied = false;
             read.profile.copied = false;
+            const uint64_t composeStarted = nowNanos();
             if (!compositor.compose(mapped ? (stagedNow ? &staged : &image) : nullptr, output, now, scaleMode, ambientNow, copyNow, read,
                     shown >= 0 ? slots[shown].tex : nullptr, stagedNow))
                 logLine("drawing the window failed");
@@ -2658,6 +2686,8 @@ private:
             keep(read, glowCopy);
             keep(read.profile, profileCopy);
             const uint64_t composed = nowNanos();
+            composeNanos += composed - composeStarted;
+            ++composes;
             const bool submitted = pl_swapchain_submit_frame(swapchain);
             // pl_unmap_avframe clears the frame: its colour is read first
             const bool pq = mapped && image.color.transfer == PL_COLOR_TRC_PQ;
@@ -2751,6 +2781,21 @@ private:
         captureHeight = height;
         captureDone = true;
         captured.notify_all();
+    }
+
+    /**
+     * Where the draws of the last 5 s went, per draw (the log's breakdown of renderMs): the DELOS output's turns ([StageLink::Timing])
+     * and the window's composition; then the tallies start again. Presenter thread.
+     */
+    static void reportPasses(StageLink::Timing& stage, uint64_t& composeNanos, uint64_t& composes) {
+        const auto ms = [](uint64_t nanos, uint64_t count) { return count > 0 ? nanos / static_cast<double>(count) / 1e6 : 0.0; };
+        logLine("passes in 5 s: composed=%llu composeMs=%.2f stageRuns=%llu stageCopyMs=%.2f stageGlMs=%.2f stageDeliveries=%llu "
+            "stageDeliverMs=%.2f", static_cast<unsigned long long>(composes), ms(composeNanos, composes),
+            static_cast<unsigned long long>(stage.runs), ms(stage.copyNanos, stage.runs), ms(stage.glNanos, stage.runs),
+            static_cast<unsigned long long>(stage.deliveries), ms(stage.deliverNanos, stage.deliveries));
+        stage = StageLink::Timing{};
+        composeNanos = 0;
+        composes = 0;
     }
 
     void report(uint64_t& reportedPresented, const pl_color_space& colour, pl_color_transfer swapchainTransfer) {
