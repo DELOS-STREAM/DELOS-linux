@@ -1,15 +1,75 @@
 # DELOS for Linux: maintainer handoff (read this first)
 
-Updated 2026-12-12. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
+Updated 2026-12-13. For Lee ([@waspsoton](https://github.com/waspsoton)) and the agents (Codex) working with him. Read this
 whole file before touching code, then [AGENTS.md](../AGENTS.md). The GitHub issues are the live state. This file explains
 the system, the rules and how to work. Former tracking issue: [#4](https://github.com/DELOS-STREAM/DELOS-linux/issues/4) (closed).
 
-**Status: release candidate on `main`, not released.** Preview 39 (`preview-39`, branch `linux-native`) is merged into
-`main` (`33e98470e`), and everything below landed on `main` after it. The interface, the stream engine, HDR, Game Mode,
-the Steam Deck controls, DELOS Pearl and DELOS Tide (SDR and HDR) and the release packages work; the release workflow
-ran green on `main` `5b6f0ace6` ([run](https://github.com/DELOS-STREAM/DELOS-linux/actions/runs/49022332949)). What
-stands before a release: the known leftovers in "Known leftovers" below and the open issues of section 7. No release,
-version or tag without the owner's word.
+**Status: ready for 1.7.0, now in testing.** `main` (`873891dd3`) is feature-complete for 1.7.0, the first public release
+of DELOS for Linux, at parity with DELOS for Android and Apple wherever a technical limit does not stop it (the exceptions
+are listed in [LINUX_STREAM_SETTINGS_PARITY.md](LINUX_STREAM_SETTINGS_PARITY.md) and [LINUX_UI_PARITY.md](LINUX_UI_PARITY.md)).
+The week of 2026-12-14 is a **test week**; 1.7.0 is planned to go public the weekend after it, together with Android 1.7.0.
+Until then: **no new features and no big changes.** Only fixes for problems found in testing, small and safe, each on its
+own branch with its tests. No release, version or tag without the owner's word.
+
+## What to do now: test 1.7.0
+
+Test the installed `main` on real Linux systems, above all a desktop distribution other than SteamOS (Lee's machines are
+the only non-Deck coverage we have). Report each problem as an issue in this repository. Most useful:
+- **Install:** the DELOS installer and the portable archive on a current Arch/CachyOS and an older glibc system; the Arch
+  package and the Flatpak from the release workflow; `check-native-deps.sh` must print PASS.
+- **Streams on a desktop:** SDR and HDR on an HDR monitor and on an SDR monitor (HDR must not be offered there), every frame
+  pacing mode, PyroWave, surround on Auto.
+- **DELOS Pearl and DELOS Tide:** in SDR and HDR, switched on and off from the stream menu during a stream; Settings must
+  grey them out with a reason on a GPU that cannot keep up (never seen on a really slow GPU yet).
+- **Controllers:** pads with rumble, a wired DualSense (haptics), interface haptics, the Kishi V3 Pro/XL if you have one.
+- **PlayStation:** local and over the internet, the PSN sign-in window on a desktop.
+- Everything under "Not verified" in "Known leftovers" below.
+
+## What changed on 2026-12-12 and 2026-12-13 (all on `main`)
+
+Shared code came with real merges of DELOS-android `main`; the Linux side of each is listed.
+
+**Picture**
+- **GPU fit** (`53c69ea32` Android, `2e268b16c` Linux): a background benchmark in Settings greys out DELOS Pearl and/or Tide
+  with a reason when the GPU cannot keep up at the chosen resolution and frame rate, and Tide when the display has no room for
+  extra frames (60 fps on 90 Hz). A stream start drops greyed options. On Linux the HDR window's own cost per frame is recorded
+  at the stream's end and counted for HDR streams.
+- **Neural model** (`18bc44239`, `0bda648ee`, `04d52d87d`): one net, "Nacre 1.2", in a Neural model row above Sharpness. The
+  debug-only comparison switch (Nacre 2 faithful, gq1) is gone.
+- **DELOS Tide**: plans `floor(ratio + 0.25)` steps, so 60 fps on 90 Hz gets none (`28d3912b9`); never waits when every
+  refresh shows a step (`1da8fec7a`, `a70ccd99c`); runs at the window's size on Linux (`2a99a8860`); keeps its frames when the
+  GPU slows down (`6e4391985`).
+- **HDR window**: the per-pass render time in the log (`7fcac55e2`, `passes in 5 s` lines, section 4 "Logs"); the DELOS output's
+  copy is skipped while Pearl, Sharpen only and Tide are all off (`873891dd3`): on the Deck OLED, 1280×800 HEVC HDR, the render
+  time fell from 5.1–5.3 to 3.2 ms per frame. With Pearl on it is 12.1 ms (copy 2.9, GL 4.25, copy back 0.95), above 90 Hz's
+  11.1 ms; replacing the presenter's four CPU waits with GPU-side synchronisation is the known next step, **after** 1.7.0.
+- **Ambient mode: Remove letterboxing** (`5b397d0c5`, `b6cecd387`): the black bars a game draws inside its own picture are cut
+  off and filled with the ambient background, in the HDR window too.
+
+**Controllers and haptics**
+- **Razer Kishi V3 Pro / Pro XL rumble** (`72828617c`, recovery after a stall `288d6eacd`), with a udev rule the installer offers.
+- **Kishi XL Sensa HD**: PS5 and Vibepollo waveform haptics as detailed vibration plus a deep band (`07915a7a6`, `2a2adb9c1`);
+  the stream menu hides Rumble feel then (`57dbd8a7c`).
+- **Wired DualSense voice-coil haptics** (`49e3106aa`).
+- **Five interface haptic feels** (tick, click, soft, double, swipe) on every controller that can vibrate (`70549d221`,
+  `dcf7c6321`); a Kishi plays them as clicks (`7f9ddc907`).
+- The gamepad type change toast is gone (`85442ee49`).
+
+**PlayStation**
+- **PSN sign-in on the Deck** in an OpenJFX window of DELOS ([#37](https://github.com/DELOS-STREAM/DELOS-linux/issues/37),
+  closed): keeps the focus, loads behind DELOS's own loader with the DELOS mark, a finger presses the page, Steam's keyboard
+  opens (`b19c5f562`, `0849600ca`, `eb99bec53`, `799d5ee11`); a desktop shows it in its own window (`b7cd08074`).
+- The PS launch shows the tunnel instead of a black frame (`2eeedfcd8`); Total latency is shown for PS streams (`b1887ac76`).
+
+**Other**
+- Update checks at most once per 15 minutes (`83bdc088b`, `e43421121`); OpenSSL no longer runs SVE code on CPUs without it
+  (`ce7965338`); the library row stays at the bottom on every stage height (`58915ad9f`); focus glow follows pill shapes
+  (`1c907b45b`); default resolution of 1080 lines on large screens (`4ebffa44b`).
+
+**How the owner's Deck measurements were made** (to repeat them): no build running on the Deck (CPU and GPU share 15 W);
+DELOS started over SSH as a user unit with Steam's gamescope environment and `DISPLAY=:1`, `--fullscreen --ab-stream 40`, the
+PC's Desktop app, HEVC (PyroWave has no HDR). The active settings come from `files/profiles/profiles.json`, which overwrites
+the `ui_profile_*.json` file at start. Put every setting back afterwards.
 
 ## What changed since Preview 39 (2026-12-12)
 
@@ -105,9 +165,10 @@ once its tests pass, then deleted; `linux-native` and `linux/real-shell` are his
   timing robust instead of retrying them.
 - **PSN tokens and libsecret** ([#31](https://github.com/DELOS-STREAM/DELOS-linux/issues/31), open): keep the token key in
   a Secret Service keyring when one runs; the 0600 key file stays the fallback.
-- **Not verified on devices:** a PS5 over the internet, Pearl/Tide in a live stream (SDR and HDR), HDR gating on a
-  desktop SDR or HDR monitor, brightness/zoom/touch sensitivity on the Deck's screen, the export toast in a desktop
-  session (see each commit's "Not verified").
+- **Not verified on devices:** a PS5 over the internet, Pearl/Tide switched on and off during a live stream (Pearl in a
+  live HDR stream on the Deck runs, measured 2026-12-13), HDR gating on a desktop SDR or HDR monitor, the GPU fit's greyed
+  rows on a really slow GPU, brightness/zoom/touch sensitivity on the Deck's screen, the export toast in a desktop session
+  (see each commit's "Not verified").
 
 ## 0. Ten rules that matter most
 
@@ -237,8 +298,8 @@ bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-p
 
 `-PdelosDebug` makes a debug build (Android's debug build type): `BuildConfig.DEBUG` is true and `BUILD_TYPE` is `debug`, so the
 shared debug paths run as in Android's debug build (the debug log level, verbose host logging, Debug info's **Trigger test crash**),
-and it adds Android's debug assets and the stream menu's debug-only rows, today DELOS Pearl's **Pearl net: Nacre 2 / Nacre 2 faithful / gq1 (old)**
-comparison. Use it for test builds that need them; release packages and the release workflow never pass it.
+and it adds Android's debug assets and any debug-only rows of the stream menu (none today: the Pearl net comparison was
+removed). Use it for test builds that need them; release packages and the release workflow never pass it.
 
 ### On the Steam Deck
 
