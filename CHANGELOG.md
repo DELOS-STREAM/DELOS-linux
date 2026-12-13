@@ -19,7 +19,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **DELOS installer for Linux:** Download one file and double-click it: it offers the package that fits your system, installs it and can add DELOS to Steam with its artwork for Game Mode. Run it again to update or remove DELOS.
 - **One Linux package for SteamOS and most systems:** The standard package brings its own video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **DELOS Pearl and DELOS Tide on Linux:** The upscaler, Sharpen only and frame generation now work in Linux streams too, in SDR and HDR, from Settings or the stream menu.
-- **PlayStation internet play on Linux (not verified on a console yet):** Turn on Play over the internet to play your PS5 from anywhere through PSN. You sign in on Sony's page in your browser and copy the address it ends on; DELOS takes it from the clipboard.
+- **PlayStation internet play on Linux (not verified on a console yet):** Turn on Play over the internet to play your PS5 from anywhere through PSN. You sign in on Sony's page inside DELOS.
 - **Removing DELOS on Linux signs it out of PSN:** The installer's remove option keeps your settings and paired consoles but deletes the PSN sign-in, so a reinstall asks you to sign in again for Play over the internet.
 - **PlayStation streams wait in the background on Linux:** Minimise DELOS or stay in Steam's menu, and your PS5 session is kept for five minutes, so the game is back at once when you return.
 - **Linux frame pacing:** Choose how DELOS presents frames in SDR streams; Lowest latency stays the default, with Balanced, Balanced with FPS limit, Smoothest video and Fast V-Sync too. PC streams can also use Phase lock once frame timing is on in Vibepollo.
@@ -72,6 +72,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Fewer stream notices:** DELOS no longer shows the note that the gamepad type may change because of motion sensor emulation.
 
 ### Fixed
+- **PSN sign-in in the Steam Deck's Game Mode (not verified on the Deck yet):** Signing in to PSN to pair a PlayStation no longer ends on a black page. Sony's page now opens inside DELOS, and you can fill it in with the controller or the touch screen. Passkeys don't work there: choose Can't sign in with passkey to sign in with an e-mail or a QR code, or use your password. ([#37](https://github.com/DELOS-STREAM/DELOS-linux/issues/37))
 - **HDR shortcut named right:** The stream menu's Send keys list now shows the HDR toggle as Win + Alt + B (HDR), which is what it sends, instead of ALT + B. ([#188](https://github.com/DELOS-STREAM/DELOS-android/issues/188))
 - **Glow of focused buttons:** A focused pill-shaped button, such as Create profile or a dialog's buttons, now glows along its whole shape instead of showing a round blob in its middle.
 - **Show hidden apps only where it helps:** The side menu no longer offers Show hidden apps on the start screen, where no games are shown. It appears once a PC's games are open and one of them is hidden.

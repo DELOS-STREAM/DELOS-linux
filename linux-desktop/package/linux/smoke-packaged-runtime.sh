@@ -62,6 +62,17 @@ fi
 printf 'PASS: packaged Java executable modes and ProcessBuilder child launch verified\n'
 printf 'PASS: app-image-root and installed-bin diagnostic launchers resolved correctly\n'
 
+# The PSN sign-in window (LinuxPsSignIn, DELOS-STREAM/DELOS-linux#37): OpenJFX's natives beside its JARs and the runtime modules
+# its web view needs
+for library in libjfxwebkit.so libglassgtk3.so libprism_es2.so libjfxmedia.so; do
+    [[ -f "$app_root/lib/app/$library" ]] || { printf 'The PSN sign-in window lacks %s beside the JARs\n' "$library" >&2; exit 1; }
+done
+modules=$("$runtime/bin/java" --list-modules)
+for module in java.net.http jdk.jsobject jdk.xml.dom; do
+    grep -q "^$module@" <<<"$modules" || { printf 'The bundled runtime lacks %s for the PSN sign-in window\n' "$module" >&2; exit 1; }
+done
+printf 'PASS: the PSN sign-in window has its OpenJFX natives and runtime modules\n'
+
 # Mirror the Arch /usr/bin link without installing or touching the host's /usr.
 mkdir -p "$work/links/usr/bin"
 ln -s "$launcher" "$work/links/usr/bin/delos-linux-preview"

@@ -101,9 +101,17 @@ Limits on DELOS for Linux:
   focus back from Steam) opens it again at once; on another network, or with no packet within 2 s, a new session starts. A PC stream
   goes on in the background as before.
 - Internet play (PlayStation settings, Network, Play over the internet) works as on Android (docs/PS_REMOTE_PLAY.md). Its sign-in
-  is pairing's: Sony's page opens in the browser and the redirect address is taken from the clipboard (Sony's code lasts a few
-  minutes). The PSN tokens are sealed with AES-GCM under a key file readable by the user only (`psn_tokens.key`, SECURITY.md).
-- PSN sign-in reads the clipboard; under Steam's Game Mode copying from Steam's browser is untested.
+  is pairing's. The PSN tokens are sealed with AES-GCM under a key file readable by the user only (`psn_tokens.key`, SECURITY.md).
+- PSN sign-in (#37): Sony's page opens in a window of DELOS (`LinuxPsSignIn`, an OpenJFX web view; Android's `PsSignInActivity`),
+  which takes the code as soon as the page reaches Sony's redirect address and closes. In gamescope it is full screen and the DELOS
+  window turns fully transparent meanwhile (`X11Opacity`, as for the HDR stream window). The pads work the page and reach nothing
+  else: the D-pad (and the left stick) moves between its fields and buttons (Tab, Shift+Tab; left and right move in a field), A
+  presses (Enter), B or Escape goes back in the page and then closes it, Y opens Steam's on-screen keyboard under Steam; in Game
+  Mode the Steam Deck's trackpads move DELOS's pointer over the page and click (and the touch screen works). Closing the
+  window cancels. The web view has no WebAuthn, so Sony offers no passkey there; its "Can't sign in with passkey" signs in by e-mail
+  or QR code, and a password works. Without GTK 3, or without ALSA's `libasound.so.2` (JavaFX Media, which WebKit needs to load
+  a page without crashing), the window cannot open; the sign-in then opens the browser and takes the redirect address from the
+  clipboard (Sony's code lasts a few minutes), which Steam's Game Mode browser cannot give.
 
 ## Touch screen
 

@@ -251,6 +251,11 @@ fun runLinuxShell(args: Array<String>) {
                 val input = LinuxInput(window, shell).apply { start() }
                 onDispose { input.close() }
             }
+            // Sony's PSN sign-in in a window of DELOS (PsDesktopSignIn), as Android's in-app sign-in
+            DisposableEffect(window) {
+                LinuxPsSignIn.install(window) { desktopSettings.settings.fullscreen }
+                onDispose { LinuxPsSignIn.uninstall() }
+            }
             // The keyboard is the stream's while the mouse is captured or the window is full screen (setMetaKeyCaptureState)
             val keyboardGrab = remember(window) { X11KeyboardGrab.of(window)?.let(::KeyboardGrab) }
             if (keyboardGrab != null) {

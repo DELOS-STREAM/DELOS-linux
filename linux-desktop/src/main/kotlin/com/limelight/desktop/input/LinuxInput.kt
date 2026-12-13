@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
+import com.limelight.desktop.LinuxPsSignIn
 import com.limelight.desktop.LinuxShell
 import com.limelight.diag.DiagLog
 import com.limelight.shell.VolumeHud
@@ -410,6 +411,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
             .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE || it.kind == TrackpadPointer.Kind.FINGER }
+        // Sony's sign-in window (LinuxPsSignIn) has the pointer while it shows; the shell behind it gets none and draws none
+        if (LinuxPsSignIn.trackpad(events, size.x, size.y)) {
+            TrackpadCursor.hide()
+            return
+        }
         for (event in events) {
             if (event.kind == TrackpadPointer.Kind.FINGER) {
                 TrackpadPointer.tellWheelFinger(event.finger)
@@ -470,10 +476,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         when (output) {
             is PadInput.Output.Added -> InputDevice.add(output.device)
             is PadInput.Output.Removed -> InputDevice.remove(output.id)
-            is PadInput.Output.Motion -> if (focused()) shell.padMotion(output.event)
+            // Sony's sign-in window (LinuxPsSignIn) takes the pads while it shows: the shell behind it gets nothing
+            is PadInput.Output.Motion -> if (focused() && !LinuxPsSignIn.showing) shell.padMotion(output.event)
             // Like Android, keys go to the focused window only (the DELOS window, or an HDR stream's window); a stream's menu and Guide
             // get them first, the pad's state reaches the PC through SDL
-            is PadInput.Output.Key -> if (focused()) {
+            is PadInput.Output.Key -> if (!LinuxPsSignIn.padKey(output.event) && focused()) {
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
             }

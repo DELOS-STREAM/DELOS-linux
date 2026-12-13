@@ -60,8 +60,8 @@ with real merges of DELOS-android `main` (`git merge android/main`), never as co
 - **Per-frame stream QP** (`b08d2b528`, Android `7b6e86674`): the bridge hands every assembled H.264/HEVC/AV1 frame to
   `onVideoUnit`; the shared `StreamQpParser` reads base QP and frame type into `PearlQuality.qp` (logged, not used by the
   passes yet; DELOS-android#116).
-- **PlayStation**: internet play through PSN (`8918d98d2`; sign-in in the browser, the redirect address from the
-  clipboard; tokens sealed under a 0600 key file, see #31); the session kept for five minutes while DELOS is minimised
+- **PlayStation**: internet play through PSN (`8918d98d2`; tokens sealed under a 0600 key file, see #31); the PSN sign-in
+  in a window of DELOS (an OpenJFX web view, #37); the session kept for five minutes while DELOS is minimised
   or under Steam's menus for over 10 s, resumed when it comes back (`5040fdb29`, Android `PsSessionPark`); the metered
   bitrate applied to PS streams too, with Auto on metered networks (`cbea81f69`, `263c0b4e4`); the bitrate unlock capped
   at 100 Mbit/s (`c1bcbf926`).

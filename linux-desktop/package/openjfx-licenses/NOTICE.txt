@@ -1,0 +1,20 @@
+OpenJFX (JavaFX), version 21.0.13.1
+Source: https://github.com/openjdk/jfx21u/tree/21.0.13.1+1
+Artifacts: org.openjfx:javafx-base, javafx-graphics, javafx-controls, javafx-media and javafx-web, version 21.0.13.1,
+classifier linux (Maven Central). The classes are unmodified. Their native libraries are moved unchanged out of the JARs into
+lib/app beside them.
+Use in DELOS Linux: the PSN sign-in window (Sony's sign-in page in a web view).
+
+OpenJFX is licensed under the GNU General Public License, version 2, with the Classpath Exception (LICENSE,
+ADDITIONAL_LICENSE_INFO, ASSEMBLY_EXCEPTION, unchanged from the source tag above). The web view's engine
+(libjfxwebkit.so) is WebKit with ICU, libxml2 and libxslt; their licenses are in webkit.md, icu_web.md, libxml2.md and
+libxslt.md. javafx-graphics carries the code covered by jpeg_fx.md and mesa3d.md; javafx-media's natives carry GStreamer,
+GLib and libffi (gstreamer.md, glib.md, libffi.md). All of these files are copied unchanged from the source tag above, which
+is the corresponding source of every OpenJFX binary DELOS distributes.
+
+SHA256 of the unmodified Maven artifacts:
+e7f4925b7e3fff970e343b4fe866939f443b75f27b701965d7796b1e7f47007b  javafx-base-21.0.13.1-linux.jar
+d206fcc8844e9bf243b1a33af244648b8d998eaad37c0dfefc3ca84289c36b0d  javafx-controls-21.0.13.1-linux.jar
+85fd7bf5668d57ad2f33a45e10e964c5eb345071d40179c9d30f88e5b82848f4  javafx-graphics-21.0.13.1-linux.jar
+9eff8962b99d3dddfaaf37474aa843d5440622b15fbf244ffa33a67a181a91bd  javafx-media-21.0.13.1-linux.jar
+dc650c3f5b4fe43a1138b301ed19c44e18d2f54dea54b91fa48ffa9e0aa85a46  javafx-web-21.0.13.1-linux.jar

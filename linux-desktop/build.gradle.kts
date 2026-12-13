@@ -1,7 +1,11 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.gradle.api.tasks.bundling.Tar
 import org.gradle.api.tasks.bundling.Compression
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     kotlin("jvm") version "2.4.21"
@@ -95,6 +99,10 @@ val syncDelosTestResources = tasks.register<Sync>("syncDelosTestResources") {
 }
 sourceSets.test { resources.srcDir(syncDelosTestResources.map { it.destinationDir }) }
 
+// OpenJFX for the PSN sign-in window (LinuxPsSignIn); javafx.web needs the others on the class path
+val javafxVersion = "21.0.13.1"
+val javafxModules = listOf("base", "graphics", "controls", "media", "web")
+
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
@@ -114,6 +122,9 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
     // Desktop window-manager requests only; reuse the pinned, cached JNA binding.
     implementation("net.java.dev.jna:jna-platform:5.6.0")
+    // Sony's PSN sign-in page in a window of DELOS (LinuxPsSignIn): OpenJFX's web view, its Linux x86-64 builds (the package's
+    // architecture). OpenJFX 21 is the LTS line that runs on the code's JDK 17 and the package's JDK 25; its WebKit keeps being updated
+    javafxModules.forEach { module -> implementation("org.openjfx:javafx-$module:$javafxVersion:linux") { isTransitive = false } }
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
@@ -141,6 +152,7 @@ tasks.processResources {
     }
     from("package/linux/MOONLIGHT_QT_NOTICE.txt") { into("licenses/upstream/moonlight-qt") }
     from("package/linux/JNA_NOTICE.txt") { into("licenses/jna") }
+    from("package/openjfx-licenses") { into("licenses/openjfx") }
     linuxNativeBundle?.let { bundle -> from(bundle.resolve("licenses")) { into("licenses/bundled-native") } }
 }
 
@@ -304,8 +316,9 @@ compose.desktop {
             description = "DELOS native Linux port — development preview"
             vendor = "DELOS team"
             licenseFile.set(project.file("../LICENSE"))
-            // jdk.unsupported: Gson builds the stored profiles without constructors; java.logging: LimeLog
-            modules("java.desktop", "java.xml", "java.logging", "jdk.unsupported")
+            // jdk.unsupported: Gson builds the stored profiles without constructors; java.logging: LimeLog. java.net.http, jdk.jsobject
+            // and jdk.xml.dom: OpenJFX's web view (the PSN sign-in window, LinuxPsSignIn)
+            modules("java.desktop", "java.xml", "java.logging", "jdk.unsupported", "java.net.http", "jdk.jsobject", "jdk.xml.dom")
             linux {
                 iconFile.set(project.file("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"))
             }
@@ -347,6 +360,40 @@ val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
         }
     }
 }
+
+/**
+ * OpenJFX's natives beside its JARs in [appDir], where JavaFX loads them from (NativeLibLoader: the folder of its JAR), instead of a
+ * copy it would unpack into ~/.openjfx/cache at the first sign-in; the JARs keep no second copy. JavaFX Media's are among them: WebKit
+ * asks it what media it plays while a page loads, and crashes when it cannot load (LinuxPsSignIn checks it first). Its FFmpeg plugins
+ * each need one FFmpeg version; the ones this system cannot load are skipped. Part of every distributable (createDistributable).
+ */
+fun unpackJavafxNatives(appDir: File) {
+    val jars = appDir.listFiles { file -> file.name.startsWith("javafx-") && file.name.endsWith(".jar") }.orEmpty()
+    check(jars.any { it.name.startsWith("javafx-web-") }) { "The distributable lacks OpenJFX's web view" }
+    for (jar in jars) {
+        val rewritten = ByteArrayOutputStream()
+        ZipFile(jar).use { zip ->
+            ZipOutputStream(rewritten).use { out ->
+                for (entry in zip.entries().asSequence()) {
+                    if (entry.name.endsWith(".so")) {
+                        appDir.resolve(entry.name.substringAfterLast('/')).outputStream().use { zip.getInputStream(entry).copyTo(it) }
+                        continue
+                    }
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+        jar.writeBytes(rewritten.toByteArray())
+    }
+    check(listOf("libjfxwebkit.so", "libglassgtk3.so", "libjfxmedia.so").all { appDir.resolve(it).isFile }) { "OpenJFX's natives were not unpacked" }
+}
+// Compose registers its packaging tasks after the build script has run; only a Linux build makes the Linux app image
+if (System.getProperty("os.name") == "Linux") tasks.matching { it.name == "createDistributable" }.configureEach {
+    doLast { unpackJavafxNatives(linuxAppImage.get().asFile.resolve("lib/app")) }
+}
+
 val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
     dependsOn(prepareLinuxLauncher)
     mustRunAfter(tasks.test)
