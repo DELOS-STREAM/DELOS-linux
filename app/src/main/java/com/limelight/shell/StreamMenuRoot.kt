@@ -602,8 +602,8 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
             add(MenuKey.ENABLED)
             if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             add(MenuKey.MODE)
-            add(MenuKey.SHARPNESS)
             add(MenuKey.NEURAL_MODEL)
+            add(MenuKey.SHARPNESS)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
@@ -821,10 +821,6 @@ private fun PageRows(
                 host.setUpscalingMode(i)
                 changesTick()
             }), enabled = available)
-            KeyedRow(Symbols.SHARPNESS, R.string.stream_menu_row_sharpness, MenuKey.SHARPNESS, RowValue.Slider(host.upscalerSharpness, 0, 100, 5, " %") {
-                host.setUpscalingSharpness(it)
-                changesTick()
-            }, enabled = available)
             // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows
             val net = PearlNet.fromIndex(host.pearlNet)
             val nets = PearlNet.values().map { it.label() }
@@ -835,6 +831,10 @@ private fun PageRows(
                 host.setPearlNet(i)
                 changesTick()
             }), enabled = available && upscalerMode == UpscalerMode.PEARL.index())
+            KeyedRow(Symbols.SHARPNESS, R.string.stream_menu_row_sharpness, MenuKey.SHARPNESS, RowValue.Slider(host.upscalerSharpness, 0, 100, 5, " %") {
+                host.setUpscalingSharpness(it)
+                changesTick()
+            }, enabled = available)
         }
         MenuPage.FRAME_GEN -> {
             val available = host.frameGenAvailable
