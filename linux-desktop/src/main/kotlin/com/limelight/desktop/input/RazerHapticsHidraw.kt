@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
  *
  * Opened on the first rumble for a Kishi; an unplugged pad (also its own sleep) fails the next write and is looked for again,
  * at most every [RETRY_MS]. [close] ends the stream: the silent frame if the pad is rumbling, then the node is closed. The
- * interface haptics keep an instance of their own for the app's lifetime (LinuxCuePads, [levels]).
+ * interface haptics keep an instance of their own for the app's lifetime (LinuxCuePads, [playOnce]).
  */
 internal class RazerHapticsHidraw(
     private val onDead: () -> Unit,
@@ -58,6 +58,16 @@ internal class RazerHapticsHidraw(
             if (closed) return false
             val output = opened ?: open() ?: return false
             output.stream.setLevels(left, right)
+            return !output.failed || run { release("write failed (unplugged?)"); false }
+        }
+    }
+
+    /** Plays one interface click's frame ([RazerHapticsStream.playOnce]) on a connected Kishi; false when none can be opened. */
+    fun playOnce(report: ByteArray): Boolean {
+        synchronized(lock) {
+            if (closed) return false
+            val output = opened ?: open() ?: return false
+            output.stream.playOnce(report)
             return !output.failed || run { release("write failed (unplugged?)"); false }
         }
     }

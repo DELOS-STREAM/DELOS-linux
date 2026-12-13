@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.input
 
+import com.limelight.binding.input.razer.RazerClickKind
+import com.limelight.binding.input.razer.RazerHaptics
+import com.limelight.shell.ui.CueHaptic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which pads make the Haptics rows show on Linux, and what a cue's pulse plays on them. */
+/** Which pads make the Haptics rows show on Linux, and how a cue's feel plays on them. */
 class LinuxCuePadsTest {
     private val xbox = SdlController.CuePad((0x045E shl 16) or 0x0B12, rumble = true)
     private val silentPad = SdlController.CuePad((0x1234 shl 16) or 0x0001, rumble = false)
@@ -18,11 +21,23 @@ class LinuxCuePadsTest {
         fun runAll() = steps.sortedBy { it.first }.forEach { it.second() }
     }
 
-    private fun cuePads(connected: List<SdlController.CuePad>, writable: Boolean = true, run: Run = Run()) = LinuxCuePads(
+    private val tick = RazerHaptics.clickReport(RazerClickKind.TICK, true)
+    private val firm = RazerHaptics.clickReport(RazerClickKind.FIRM, true)
+    private val soft = RazerHaptics.clickReport(RazerClickKind.SOFT, true)
+
+    private fun cuePads(connected: List<SdlController.CuePad>, writable: Boolean = true, sensa: Boolean = true, run: Run = Run()) = LinuxCuePads(
         pads = { connected },
         rumble = { low, high, ms -> run.played += "sdl $low/$high ${ms}ms" },
         kishiWritable = { writable },
-        kishi = { level -> run.played += "kishi $level" },
+        kishiSensa = { sensa },
+        kishi = { report ->
+            run.played += when {
+                report.contentEquals(tick) -> "kishi tick"
+                report.contentEquals(firm) -> "kishi firm"
+                report.contentEquals(soft) -> "kishi soft"
+                else -> "kishi other"
+            }
+        },
         schedule = { delay, action -> run.steps += delay to { run.played += "@$delay"; action() } },
     ).also { it.refresh() }
 
@@ -39,7 +54,7 @@ class LinuxCuePadsTest {
     @Test
     fun aComingOrGoingPadIsSeenOnTheNextRefresh() {
         val connected = mutableListOf<SdlController.CuePad>()
-        val pads = LinuxCuePads(pads = { connected }, rumble = { _, _, _ -> }, kishiWritable = { true }, kishi = {}, schedule = { _, _ -> })
+        val pads = LinuxCuePads(pads = { connected }, rumble = { _, _, _ -> }, kishiWritable = { true }, kishiSensa = { true }, kishi = {}, schedule = { _, _ -> })
         pads.refresh()
         assertFalse(pads.vibrating.value)
         connected += xbox
@@ -48,32 +63,40 @@ class LinuxCuePadsTest {
     }
 
     @Test
-    fun aPulseRumblesSdlPadsForEachStepAndSilencesTheKishiAfterwards() {
+    fun anErrorRumblesSdlPadsTwiceAndTicksTheKishiTwice() {
         val run = Run()
-        cuePads(listOf(xbox, kishi), run = run).pulse(longArrayOf(0, 60, 80, 60), intArrayOf(0, 255, 0, 255))
+        cuePads(listOf(xbox, kishi), run = run).play(CueHaptic.DOUBLE)
         run.runAll()
         assertEquals(listOf(
-            "@0", "sdl 65535/65535 60ms", "kishi 255",
-            "@60", "kishi 0",
-            "@140", "sdl 65535/65535 60ms", "kishi 255",
-            "@200", "kishi 0",
+            "@0", "sdl 65535/65535 60ms", "@0", "kishi tick",
+            "@140", "sdl 65535/65535 60ms", "@140", "kishi tick",
         ), run.played)
     }
 
     @Test
-    fun aNewerPulseCancelsTheStepsOfOneStillPlaying() {
+    fun goingBackIsASoftClickAndAKishiWithoutSensaGetsOneFrameOfRumble() {
         val run = Run()
-        val pads = cuePads(listOf(kishi), run = run)
-        pads.pulse(longArrayOf(0, 50), intArrayOf(0, 255))
-        pads.pulse(longArrayOf(0, 70), intArrayOf(0, 128))
+        cuePads(listOf(xbox, kishi), run = run).play(CueHaptic.SOFT)
+        cuePads(listOf(kishi), sensa = false, run = run).play(CueHaptic.CLICK)
         run.runAll()
-        assertEquals(listOf("@0", "@0", "kishi 128", "@50", "@70", "kishi 0"), run.played)
+        // A full start falling to a weak tail on both motors alike
+        assertEquals(listOf("@0", "sdl 65535/65535 40ms", "@0", "kishi soft", "@0", "kishi other", "@40", "sdl 24672/24672 40ms"), run.played)
     }
 
     @Test
-    fun withNothingThatVibratesAPulsePlaysNothing() {
+    fun aNewerCueCancelsTheStepsOfOneStillPlaying() {
         val run = Run()
-        cuePads(listOf(silentPad), run = run).pulse(longArrayOf(0, 50), intArrayOf(0, 255))
+        val pads = cuePads(listOf(kishi), run = run)
+        pads.play(CueHaptic.DOUBLE)
+        pads.play(CueHaptic.CLICK)
+        run.runAll()
+        assertEquals(listOf("@0", "@0", "kishi firm", "@140"), run.played)
+    }
+
+    @Test
+    fun withNothingThatVibratesACuePlaysNothing() {
+        val run = Run()
+        cuePads(listOf(silentPad), run = run).play(CueHaptic.CLICK)
         assertTrue(run.steps.isEmpty())
     }
 }
