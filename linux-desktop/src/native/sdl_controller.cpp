@@ -1540,6 +1540,36 @@ Java_com_limelight_desktop_input_SdlController_nativePadIds(JNIEnv* env, jobject
     return result;
 }
 
+// The interface haptics' view of the open pads (LinuxCuePads): per pad its USB ids (vendor << 16 | product) and 1 when SDL can
+// rumble it, else 0.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeCuePads(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    std::vector<jint> records;
+    for (const Pad& pad : pads) {
+        records.push_back(static_cast<jint>((static_cast<Uint32>(SDL_GameControllerGetVendor(pad.controller)) << 16)
+            | SDL_GameControllerGetProduct(pad.controller)));
+        records.push_back(SDL_GameControllerHasRumble(pad.controller) ? 1 : 0);
+    }
+    jintArray result = env->NewIntArray(static_cast<jsize>(records.size()));
+    if (result != nullptr && !records.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(records.size()), records.data());
+    return result;
+}
+
+// One step of an interface cue's pulse (LinuxCuePads): [low] and [high] (SDL's 0-65535) for [milliseconds] on every pad SDL can
+// rumble, whatever its controller number; SDL stops the rumble on its own when the time is up.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeCueRumble(JNIEnv*, jobject, jint low, jint high, jint milliseconds) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    bool rumbled = false;
+    for (const Pad& pad : pads) {
+        if (!SDL_GameControllerHasRumble(pad.controller)) continue;
+        rumbled |= SDL_GameControllerRumble(pad.controller, static_cast<Uint16>(std::clamp(low, 0, 65535)),
+            static_cast<Uint16>(std::clamp(high, 0, 65535)), static_cast<Uint32>(std::max(milliseconds, 0))) == 0;
+    }
+    return rumbled ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeRumbleTriggers(JNIEnv*, jobject, jint number, jint left, jint right, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);

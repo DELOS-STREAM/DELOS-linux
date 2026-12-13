@@ -137,6 +137,19 @@ object SdlController {
     fun rumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean =
         initialized && runCatching { nativeRumbleTriggers(number, left, right, milliseconds) }.getOrDefault(false)
 
+    /** One open pad as the interface haptics see it: its USB ids (vendor shl 16 or product) and whether SDL can rumble it. */
+    data class CuePad(val ids: Int, val rumble: Boolean)
+
+    /** Every open pad, for the interface haptics (LinuxCuePads). */
+    fun cuePads(): List<CuePad> {
+        val records = if (initialized) runCatching { nativeCuePads() }.getOrDefault(IntArray(0)) else IntArray(0)
+        return (0 until records.size / 2).map { CuePad(records[it * 2], records[it * 2 + 1] != 0) }
+    }
+
+    /** One step of an interface cue: [low] and [high] (0-65535) for [milliseconds] on every pad SDL can rumble. */
+    fun cueRumble(low: Int, high: Int, milliseconds: Int): Boolean =
+        initialized && runCatching { nativeCueRumble(low, high, milliseconds) }.getOrDefault(false)
+
     /** The USB ids (vendor shl 16 or product) of the pads the PC's rumble for controller [number] reaches. */
     fun padIds(number: Int): IntArray =
         if (initialized) runCatching { nativePadIds(number) }.getOrDefault(IntArray(0)) else IntArray(0)
@@ -341,6 +354,8 @@ object SdlController {
     private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativePadIds(number: Int): IntArray
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
+    private external fun nativeCuePads(): IntArray
+    private external fun nativeCueRumble(low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
     private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)

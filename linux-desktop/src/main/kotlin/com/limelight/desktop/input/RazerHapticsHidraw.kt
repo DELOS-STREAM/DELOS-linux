@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit
  * the logged-in user access; without it the pad keeps SDL's (silent) rumble and the log says why, once.
  *
  * Opened on the first rumble for a Kishi; an unplugged pad (also its own sleep) fails the next write and is looked for again,
- * at most every [RETRY_MS]. [close] ends the stream: the silent frame if the pad is rumbling, then the node is closed.
+ * at most every [RETRY_MS]. [close] ends the stream: the silent frame if the pad is rumbling, then the node is closed. The
+ * interface haptics keep an instance of their own for the app's lifetime (LinuxCuePads, [levels]).
  */
 internal class RazerHapticsHidraw(
     private val onDead: () -> Unit,
@@ -48,10 +49,15 @@ internal class RazerHapticsHidraw(
      */
     fun rumble(padIds: IntArray, low: Int, high: Int): Boolean {
         if (padIds.none { RazerHaptics.isKishi(it ushr 16, it and 0xFFFF) }) return false
+        return levels(RazerHaptics.amplitude(low.toShort()), RazerHaptics.amplitude(high.toShort()))
+    }
+
+    /** Plays [left] and [right] (0-255) on a connected Kishi from now on; false when none can be opened. */
+    fun levels(left: Int, right: Int): Boolean {
         synchronized(lock) {
             if (closed) return false
             val output = opened ?: open() ?: return false
-            output.stream.setLevels(RazerHaptics.amplitude(low.toShort()), RazerHaptics.amplitude(high.toShort()))
+            output.stream.setLevels(left, right)
             return !output.failed || run { release("write failed (unplugged?)"); false }
         }
     }
@@ -188,6 +194,9 @@ internal class RazerHapticsHidraw(
                 ?: (usbInterface == RazerHaptics.hapticsInterface(product))
             if (haptics) Node(File(dev, entry.name), product) else null
         }
+
+        /** Whether a Kishi's haptics node under [sysfs] can be written by this user (the udev rule is installed). */
+        fun writable(sysfs: File = File("/sys/class/hidraw"), dev: File = File("/dev")): Boolean = nodes(sysfs, dev).any { it.path.canWrite() }
 
         /** The first Usage Page item of a HID report descriptor, or null. */
         fun firstUsagePage(descriptor: ByteArray): Int? {

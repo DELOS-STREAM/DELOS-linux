@@ -38,6 +38,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val pads = PadInput()
     /** The pads' gyroscope and accelerometer to the PC (pad thread). */
     private val motion = PadMotion(SdlController::sendMotion)
+    /** The interface haptics' controllers (the shell's cues), looked at again whenever a pad comes or goes (pad thread). */
+    private val cuePads = LinuxCuePads()
     @Volatile private var running = true
     private var padThread: Thread? = null
     private var touches: X11TouchScreen? = null
@@ -124,6 +126,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val unmappedLogged = HashSet<Long>()
 
     fun start() {
+        com.limelight.shell.ui.DesktopCuePads.pads = cuePads
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
         shell.streams.windowKey = ::hdrWindowKey
         shell.streams.window = window
@@ -157,6 +160,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     override fun close() {
         running = false
+        if (com.limelight.shell.ui.DesktopCuePads.pads === cuePads) com.limelight.shell.ui.DesktopCuePads.pads = null
         // SDL is shut down on the pad thread (finally in pollPads) before the process exits: a pad thread still inside SDL
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
         padThread?.takeIf { it !== Thread.currentThread() }?.join(PAD_STOP_MS)
@@ -362,6 +366,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         SdlThread.claim()
         val controllers = SdlController.initialize()
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
+        if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
         if (controllers && trackpadScene != null) SdlController.setShellPointer(true)
         try {
@@ -372,6 +377,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     val events = SdlController.poll()
                     events.forEach(::logPad)
                     events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                    if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
                     if (events.any(::isTrackpadPointer)) {
                         val pointer = events.filter(::isTrackpadPointer)
                         EventQueue.invokeLater { onTrackpad(pointer) }

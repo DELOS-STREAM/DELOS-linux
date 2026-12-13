@@ -12,6 +12,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Added
 - **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux:** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
+- **Interface haptics on Linux:** With a controller that can vibrate connected, moving through the menus, selecting and errors give it a short tap, as on Android. A wired Razer Kishi V3 Pro / Pro XL taps too. Turn it off with Haptics in the side menu or Settings → Controls; the switch shows only while such a controller is connected.
 - **DELOS installer for Linux:** Download one file and double-click it: it offers the package that fits your system, installs it and can add DELOS to Steam with its artwork for Game Mode. Run it again to update or remove DELOS.
 - **One Linux package for SteamOS and most systems:** The standard package brings its own video and encryption libraries, so it runs on the Steam Deck and other systems without missing libraries.
 - **DELOS Pearl and DELOS Tide on Linux:** The upscaler, Sharpen only and frame generation now work in Linux streams too, in SDR and HDR, from Settings or the stream menu.
