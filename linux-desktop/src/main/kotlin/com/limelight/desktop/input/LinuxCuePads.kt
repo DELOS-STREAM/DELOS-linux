@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  *
  * [refresh] looks at the pads again (at the start and whenever one comes or goes, on SDL's thread). [play] plays a cue's feel, the
  * same on both grips: on SDL pads its motor pulses ([CueHaptics.buzzFor]; each "on" step as SDL rumble of that length, which SDL
- * stops by itself, both motors alike), on a Kishi its clicks ([CueHaptics.kishiClicks], one frame each and the silent frame); a
+ * stops by itself, both motors alike), on a Kishi its clicks ([CueHaptics.kishiClicks], the frames of each back to back and the silent frame); a
  * newer cue cancels the steps of one still playing.
  */
 internal class LinuxCuePads(
@@ -25,7 +25,7 @@ internal class LinuxCuePads(
     private val rumble: (low: Int, high: Int, milliseconds: Int) -> Unit = { low, high, ms -> SdlController.cueRumble(low, high, ms) },
     private val kishiWritable: () -> Boolean = { RazerHapticsHidraw.writable() },
     private val kishiSensa: () -> Boolean = { RazerHapticsHidraw.sensaConnected() },
-    private val kishi: (report: ByteArray) -> Unit = defaultKishi(),
+    private val kishi: (frames: Array<ByteArray>) -> Unit = defaultKishi(),
     private val schedule: (delayMs: Long, action: () -> Unit) -> Unit = ::scheduleOnTimer,
 ) : CuePads {
     override val vibrating = MutableStateFlow(false)
@@ -62,7 +62,7 @@ internal class LinuxCuePads(
         }
         if (razer) {
             for (click in CueHaptics.kishiClicks(haptic, sensa)) schedule(click.milliseconds) {
-                if (generation == current) kishi(click.report)
+                if (generation == current) kishi(click.frames)
             }
         }
     }
@@ -79,9 +79,9 @@ internal class LinuxCuePads(
         fun isKishi(ids: Int) = RazerHaptics.isKishi(ids ushr 16, ids and 0xFFFF)
 
         /** The Kishi output of the interface haptics, opened on the first cue and kept for the app's lifetime. */
-        fun defaultKishi(): (ByteArray) -> Unit {
+        fun defaultKishi(): (Array<ByteArray>) -> Unit {
             val output by lazy { RazerHapticsHidraw(onDead = {}) }
-            return { report -> output.playOnce(report) }
+            return { frames -> output.playOnce(frames) }
         }
     }
 }

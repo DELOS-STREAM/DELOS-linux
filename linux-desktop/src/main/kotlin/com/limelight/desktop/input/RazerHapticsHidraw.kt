@@ -62,12 +62,12 @@ internal class RazerHapticsHidraw(
         }
     }
 
-    /** Plays one interface click's frame ([RazerHapticsStream.playOnce]) on a connected Kishi; false when none can be opened. */
-    fun playOnce(report: ByteArray): Boolean {
+    /** Plays one interface click's frames ([RazerHapticsStream.playOnce]) on a connected Kishi; false when none can be opened. */
+    fun playOnce(frames: Array<ByteArray>): Boolean {
         synchronized(lock) {
             if (closed) return false
             val output = opened ?: open() ?: return false
-            output.stream.playOnce(report)
+            output.stream.playOnce(frames)
             return !output.failed || run { release("write failed (unplugged?)"); false }
         }
     }
