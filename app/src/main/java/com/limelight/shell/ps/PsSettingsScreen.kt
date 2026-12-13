@@ -474,7 +474,8 @@ private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modif
     val title = focused?.label ?: res.getString(tab.label)
     val detail = focused?.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ps_settings_note)
     val body: @Composable ColumnScope.() -> Unit = {
-        focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
+        // The compact dock has no room between its icon and name: the benchmark's result opens its body
+        if (compact) focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
         BasicText(detail, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
@@ -495,6 +496,8 @@ private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modif
         Box(Modifier.size(120.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
             Symbol(icon, 64.tpx, colors.onAccent, filled = true)
         }
+        // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+        focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it, Modifier.padding(top = com.limelight.shell.screens.GPU_FIT_HELP_GAP.px)) }
         BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx),
             modifier = Modifier.padding(top = 8.px))
         AutoScrollingHelp(focused?.key to detail, Modifier.weight(1f), content = body)

@@ -556,7 +556,8 @@ private fun DescriptionPanel(
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
     val body: @Composable ColumnScope.() -> Unit = {
-        focused?.gpuFit?.let { GpuFitHelp(it) }
+        // The compact dock has no room between its icon and name: the benchmark's result opens its body
+        if (compact) focused?.gpuFit?.let { GpuFitHelp(it) }
         BasicText(focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
@@ -599,6 +600,8 @@ private fun DescriptionPanel(
         Box(Modifier.size(120.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
             Symbol(focused?.icon ?: tab.icon, 64.tpx, colors.onAccent, filled = true)
         }
+        // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+        focused?.gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
         BasicText(focused?.label ?: tab.label(res), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
         AutoScrollingHelp(focused?.key to focused?.detail, Modifier.weight(1f), content = body)
         // What the three chips of the focused row mean

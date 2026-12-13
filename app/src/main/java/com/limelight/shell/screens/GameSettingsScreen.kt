@@ -531,7 +531,8 @@ internal fun GameSettingsPanel(
         SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, tabCustom))
     }
     val help: @Composable () -> Unit = {
-        gpuFit?.let { GpuFitHelp(it) }
+        // The compact dock has no room between its icon and name: the benchmark's result opens its body
+        if (compact) gpuFit?.let { GpuFitHelp(it) }
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
     }
@@ -555,6 +556,8 @@ internal fun GameSettingsPanel(
         Box(Modifier.size(120.px).clip(androidx.compose.foundation.shape.CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
             Symbol(focused?.icon ?: Symbols.TUNE, 64.tpx, colors.onAccent, filled = true)
         }
+        // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+        gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
         BasicText(focused?.label ?: stringResource(R.string.settings_game_panel_title), style = TextStyle(color = colors.text, fontFamily = Unbounded,
             fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
         source()

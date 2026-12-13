@@ -148,15 +148,18 @@ internal suspend fun prewarmGpuFit(context: com.limelight.shell.platform.Context
  * colour; the row's own help follows.
  */
 @Composable
-internal fun GpuFitHelp(note: com.limelight.shell.settings.GpuFitNote) {
+internal fun GpuFitHelp(note: com.limelight.shell.settings.GpuFitNote, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val tone = note.state.tone()
-    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.px)) {
+    androidx.compose.foundation.layout.Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.px)) {
         com.limelight.shell.ui.StatusPill(tone, com.limelight.shell.platform.stringResource(
             if (note.state == com.limelight.shell.settings.GpuFitState.TESTING) R.string.settings_gpu_fit_testing else R.string.settings_gpu_fit_tested))
         androidx.compose.foundation.text.BasicText(note.text, style = androidx.compose.ui.text.TextStyle(
             color = tone.color(), fontFamily = com.limelight.shell.ui.Figtree, fontSize = 20.tpx, lineHeight = 1.4.em))
     }
 }
+
+/** The extra room between the help panel's icon disc and the benchmark's result under it (owner, 2026-12-13: not pressed together). */
+internal const val GPU_FIT_HELP_GAP = 14f
 
 /** The row dot's and help pill's state of a benchmark result. */
 internal fun com.limelight.shell.settings.GpuFitState.tone(): com.limelight.shell.ui.StatusTone = when (this) {
