@@ -49,9 +49,10 @@ import com.limelight.R
  * PC, console or game glyph with one accent arc orbiting along its inside, and the title, the status and the stream parameters sit
  * under it. Only the arc moves (reduced motion holds it still), so its cost on a TV's GPU is a small redraw (docs/gui/PERFORMANCE.md).
  * [onCancel]: a Cancel pill while a finger, a mouse or a keyboard is the input; a controller cancels with B (the caller's key handling).
+ * [brand] puts the DELOS mark (LogoMark) in the circle instead of [icon].
  */
 @Composable
-fun TvLoader(icon: String, title: String, status: String?, detail: String?, reducedMotion: Boolean, modifier: Modifier = Modifier, onCancel: (() -> Unit)? = null) {
+fun TvLoader(icon: String, title: String, status: String?, detail: String?, reducedMotion: Boolean, modifier: Modifier = Modifier, brand: Boolean = false, onCancel: (() -> Unit)? = null) {
     val colors = LocalDelosColors.current
     Box(modifier.fillMaxSize().background(tvLoaderBackground(colors))) {
         Column(Modifier.align(Alignment.Center).width(1400.px), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -59,7 +60,7 @@ fun TvLoader(icon: String, title: String, status: String?, detail: String?, redu
                 Modifier.size(220.px).clip(CircleShape).background(colors.bg2).border(2.px, colors.line, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Symbol(icon, 100.tpx, colors.accent, filled = true)
+                if (brand) LogoMark(ORB_MARK) else Symbol(icon, 100.tpx, colors.accent, filled = true)
                 OrbitArc(reducedMotion, Modifier.fillMaxSize())
             }
             Spacer(Modifier.height(48.px))

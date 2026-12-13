@@ -54,6 +54,8 @@ import dev.chrisbanes.haze.HazeState
 /** The pulses of the portal (`#portal .p-ring`): four rings 0.35 s apart, every 2.2 s. */
 private const val RIPPLE_PERIOD = 2.2f
 private const val RIPPLE_GAP = .35f
+/** The DELOS mark's size in the orb, stage px (the icon glyph's 100). */
+internal const val ORB_MARK = 100f
 
 /**
  * The portal into a PC (`#portal`): the screen behind blurs ([haze]; over the stream the system blurs it
@@ -62,9 +64,10 @@ private const val RIPPLE_GAP = .35f
  * reacts; only B (cancel) passes through. A [Portal.cancellable] portal shows a Cancel pill that runs [onCancel], the same as B, while a
  * finger, a mouse or a keyboard is the input ([InputKindVisibility]; a controller has B). [veil] false leaves out the radial darkening
  * over what is behind (DELOS for Linux's PSN sign-in loader stands on the PlayStation background itself, sharp, owner 2026-12-13).
+ * [brand] puts the DELOS mark (LogoMark) in the orb instead of [Portal.icon] (that loader: no PlayStation logo there, owner 2026-12-13).
  */
 @Composable
-fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMotion: Boolean, dim: Boolean = false, veil: Boolean = true, onCancel: (() -> Unit)? = null) {
+fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMotion: Boolean, dim: Boolean = false, veil: Boolean = true, brand: Boolean = false, onCancel: (() -> Unit)? = null) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val last = remember { arrayOfNulls<Portal>(1) }
@@ -89,7 +92,7 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
         // A TV shows its one loader (TvLoader) instead of the orb, the rings and the burst (owner, 2026-11-30; docs/gui/PERFORMANCE.md)
         if (rememberTv()) {
             TvLoader(
-                p.icon, p.label, p.sub, detail = null, reducedMotion = reducedMotion,
+                p.icon, p.label, p.sub, detail = null, reducedMotion = reducedMotion, brand = brand,
                 modifier = Modifier.focusRequester(trap).focusable().onPreviewKeyEvent { it.key != Key.Back && it.key != Key.ButtonB }.consumeAllTouches(),
                 onCancel = if (canCancel) { { cancel?.invoke() } } else null,
             )
@@ -189,7 +192,7 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                         .border(2.px, colors.line, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Symbol(p.icon, 100.tpx, colors.accent, filled = true)
+                    if (brand) LogoMark(ORB_MARK) else Symbol(p.icon, 100.tpx, colors.accent, filled = true)
                 }
                 Spacer(Modifier.height(30.px))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.px)) {
