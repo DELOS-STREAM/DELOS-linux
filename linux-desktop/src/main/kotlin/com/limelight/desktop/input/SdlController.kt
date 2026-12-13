@@ -150,6 +150,22 @@ object SdlController {
     fun cueRumble(low: Int, high: Int, milliseconds: Int): Boolean =
         initialized && runCatching { nativeCueRumble(low, high, milliseconds) }.getOrDefault(false)
 
+    /**
+     * The pad the PC's rumble for controller [number] reaches whose voice coils DELOS can play: a DualSense on USB with its own sound
+     * card (Android: a DualSenseController with DualSenseHaptics.device). Its SDL instance, new after a replug; -1 when there is none.
+     */
+    fun voiceCoilPad(number: Int): Int =
+        if (initialized) runCatching { nativeVoiceCoilPad(number) }.getOrDefault(-1) else -1
+
+    /** Whether the pad with voice coils SDL knows as [instance] ([voiceCoilPad]) is still plugged in. */
+    fun voiceCoilPadPresent(instance: Int): Boolean =
+        initialized && runCatching { nativeVoiceCoilPadPresent(instance) }.getOrDefault(false)
+
+    /** Whether a pad with voice coils is announced to the PC with waveform haptics (LI_CCAP_HAPTICS_PCM): the DualSense USB setting. */
+    fun setVoiceCoils(allowed: Boolean) {
+        if (initialized) runCatching { nativeSetVoiceCoils(allowed) }
+    }
+
     /** The USB ids (vendor shl 16 or product) of the pads the PC's rumble for controller [number] reaches. */
     fun padIds(number: Int): IntArray =
         if (initialized) runCatching { nativePadIds(number) }.getOrDefault(IntArray(0)) else IntArray(0)
@@ -269,6 +285,12 @@ object SdlController {
         return if (libraryLoaded) nativeNumberingSmoke() else null
     }
 
+    /** Whether the pad at device [node] is on USB with a sound card behind it, in the sysfs tree [sysRoot]; null without the bridge. */
+    internal fun usbAudioBehindSmoke(node: String, sysRoot: String): Boolean? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeUsbAudioBehindSmoke(node, sysRoot) else null
+    }
+
     /** The native arrival rule (PadArrival: type, motion, touchpad) run without devices (see sdl_controller.cpp); null without the bridge. */
     internal fun arrivalSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
@@ -353,6 +375,10 @@ object SdlController {
     private external fun nativeControllerName(instance: Int): String
     private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativePadIds(number: Int): IntArray
+    private external fun nativeVoiceCoilPad(number: Int): Int
+    private external fun nativeVoiceCoilPadPresent(instance: Int): Boolean
+    private external fun nativeSetVoiceCoils(allowed: Boolean)
+    private external fun nativeUsbAudioBehindSmoke(node: String, sysRoot: String): Boolean
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeCuePads(): IntArray
     private external fun nativeCueRumble(low: Int, high: Int, milliseconds: Int): Boolean

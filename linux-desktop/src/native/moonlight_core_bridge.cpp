@@ -3,6 +3,7 @@
 #include "linux_moonbridge.h"
 #include "ffmpeg_video_decoder.h"
 #include "linux_audio_renderer.h"
+#include "ControllerHaptics.h"
 #include "egl_dma_buf_renderer.h"
 #include "hdr_presenter_bridge.h"
 #include "pyrowave_video.h"
@@ -69,6 +70,9 @@ jmethodID g_rumble_triggers = nullptr;
 jmethodID g_motion_state = nullptr;
 jmethodID g_controller_led = nullptr;
 jmethodID g_adaptive_triggers = nullptr;
+jmethodID g_controller_haptics = nullptr;
+// The one Java array every waveform haptics packet is copied into (cbControllerHaptics: the control receive thread only)
+jbyteArray g_haptics_pcm = nullptr;
 jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
@@ -451,6 +455,23 @@ void cbSetAdaptiveTriggers(uint16_t controller, uint8_t eventFlags, uint8_t type
     }
     if (leftBytes != nullptr) env->DeleteLocalRef(leftBytes);
     if (rightBytes != nullptr) env->DeleteLocalRef(rightBytes);
+    finishCallback(env);
+}
+// Vibepollo waveform haptics (0x5601, ControllerHaptics.h): a DualSense's actuator PCM, 48 kHz S16LE stereo, [frames] pairs every
+// 5 ms (Android: callbacks.c BridgeClControllerHaptics). The listener plays them before returning: one array serves every packet.
+void cbControllerHaptics(uint16_t controller, uint32_t, const uint8_t* pcm, uint16_t frames) {
+    if (g_listener == nullptr || g_controller_haptics == nullptr || pcm == nullptr || frames == 0 || frames > ML_HAPTICS_MAX_FRAMES) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    if (g_haptics_pcm == nullptr) {
+        jbyteArray local = env->NewByteArray(ML_HAPTICS_MAX_FRAMES * ML_HAPTICS_FRAME_BYTES);
+        if (local == nullptr) { finishCallback(env); return; }
+        g_haptics_pcm = static_cast<jbyteArray>(env->NewGlobalRef(local));
+        env->DeleteLocalRef(local);
+        if (g_haptics_pcm == nullptr) { finishCallback(env); return; }
+    }
+    env->SetByteArrayRegion(g_haptics_pcm, 0, frames * ML_HAPTICS_FRAME_BYTES, reinterpret_cast<const jbyte*>(pcm));
+    env->CallVoidMethod(g_listener, g_controller_haptics, static_cast<jint>(controller), g_haptics_pcm, static_cast<jint>(frames));
     finishCallback(env);
 }
 void cbStageFailed(int stage, int error) {
@@ -1019,6 +1040,8 @@ CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
     .logMessage = cbLogMessage,
     .rumble = cbRumble, .connectionStatusUpdate = cbStatusUpdate, .setHdrMode = cbSetHdrMode, .rumbleTriggers = cbRumbleTriggers,
     .setMotionEventState = cbSetMotionEventState, .setControllerLED = cbSetControllerLED, .setAdaptiveTriggers = cbSetAdaptiveTriggers,
+    // Set, it advertises ML_FF_HAPTICS_PCM: a pad announced with LI_CCAP_HAPTICS_PCM (SdlController) gets the host's waveforms
+    .controllerHaptics = cbControllerHaptics,
 };
 DECODER_RENDERER_CALLBACKS videoCallbacks = {
     .setup = cbVideoSetup, .start = cbVideoStart, .stop = cbVideoStop, .cleanup = cbVideoCleanup,
@@ -1061,6 +1084,8 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_controller_led == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_adaptive_triggers = env->GetMethodID(listenerClass, "onSetAdaptiveTriggers", "(IIII[B[B)V");
     if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_controller_haptics = env->GetMethodID(listenerClass, "onControllerHaptics", "(I[BI)V");
+    if (g_controller_haptics == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJII)V");
     if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_unit = env->GetMethodID(rendererClass, "onVideoUnit", "([BI)V");
@@ -1195,6 +1220,9 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     cbStatusUpdate(1);
     cbRumble(0, 1000, 2000);
     cbRumbleTriggers(0, 3000, 4000);
+    // Two frames of waveform haptics for controller 1: left 0x0102 and right 0x0304, then left -1 and right 0x7fff
+    const uint8_t haptics[]{0x02, 0x01, 0x04, 0x03, 0xff, 0xff, 0xff, 0x7f};
+    cbControllerHaptics(1, 9, haptics, 2);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709, false);
@@ -1986,6 +2014,15 @@ Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmPlay(JNIEnv* env, jo
     env->GetShortArrayRegion(pcm, 0, frames * channels, reinterpret_cast<jshort*>(samples.data()));
     if (env->ExceptionCheck()) { env->ExceptionClear(); return JNI_FALSE; }
     return renderer->submitPcm(samples.data(), frames, blocking == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+}
+
+// Discards what is queued and plays on (Android's AudioTrack pause, flush, play): DualSenseHaptics.clearSynthesized.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativePsMedia_nativePcmFlush(JNIEnv*, jobject, jlong handle) {
+    auto* renderer = reinterpret_cast<LinuxAudioRenderer*>(static_cast<intptr_t>(handle));
+    if (renderer == nullptr) return;
+    renderer->stop();
+    renderer->start();
 }
 
 extern "C" JNIEXPORT void JNICALL

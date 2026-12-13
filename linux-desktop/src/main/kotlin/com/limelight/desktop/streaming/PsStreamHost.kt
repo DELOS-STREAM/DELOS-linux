@@ -2,7 +2,6 @@
 package com.limelight.desktop.streaming
 
 import com.limelight.DelosStreamActivity
-import com.limelight.binding.audio.DualSenseSamples
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.nativeapi.NativeConnectionListener
 import com.limelight.desktop.nativeapi.NativeMoonlightCore
@@ -14,7 +13,6 @@ import com.limelight.nvstream.av.video.VideoDecoderRenderer
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.ps.PsConnection
 import com.limelight.ps.PsDesktopPlatform
-import com.limelight.ps.PsHaptics
 import com.limelight.ps.PsRoutes
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
@@ -138,32 +136,6 @@ internal class PsAudioOutput : AudioRenderer {
     override fun cleanup() {
         output?.close()
         output = null
-    }
-}
-
-/**
- * The voice coils of a DualSense on USB (Android: DualSenseHaptics): its four-channel USB audio as PipeWire or PulseAudio lists it,
- * channels 3 and 4 the actuators. Each console haptics unit is stretched to 48 kHz ([DualSenseSamples]); never blocks.
- */
-internal class LinuxDualSenseHaptics private constructor(private val output: NativePsMedia.PcmOutput) : PsHaptics {
-    private val samples = DualSenseSamples()
-
-    override fun play(pcm: ByteArray) {
-        if (pcm.size < 4) return
-        val out = samples.upsample(pcm)
-        output.play(out, out.size / CHANNELS, blocking = false)
-    }
-
-    override fun close() = output.close()
-
-    companion object {
-        private const val CHANNELS = 4
-
-        /** The haptics of a DualSense plugged in by USB; null when no four-channel DualSense output is there. */
-        fun open(): PsHaptics? = NativePsMedia.openPcm(48_000, CHANNELS, "DualSense")?.let { output ->
-            DiagLog.i("PlayStation", "DualSense haptics on its USB audio") // l10n-ignore
-            LinuxDualSenseHaptics(output)
-        }
     }
 }
 

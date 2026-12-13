@@ -143,6 +143,8 @@ internal class StreamInput(
         forwarding = true
         // Before the first pad is announced: its arrival tells the PC of its gyroscope and accelerometer only as the settings allow
         SdlController.setPadOptions(prefs)
+        // A wired DualSense arrives with waveform haptics (Vibepollo 0x5601) while the DualSense USB setting is on
+        SdlController.setVoiceCoils(prefs.dualSenseUsb)
         if (padSink != null) SdlController.setPadSink(padSink)
         SdlController.setStreamingForwarding(true, sessionId, prefs.multiController)
         touchScreen.applyMouseMode(touchMode ?: StreamTouch.savedMouseMode(

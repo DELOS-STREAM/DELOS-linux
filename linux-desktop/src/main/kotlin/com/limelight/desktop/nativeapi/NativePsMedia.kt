@@ -41,6 +41,12 @@ object NativePsMedia {
         fun play(pcm: ShortArray, frames: Int, blocking: Boolean): Boolean =
             handle != 0L && frames > 0 && nativePcmPlay(handle, pcm, frames, channels, blocking)
 
+        /** Discards the queued frames and plays on (AudioTrack's pause, flush and play). */
+        @Synchronized
+        fun flush() {
+            if (handle != 0L) nativePcmFlush(handle)
+        }
+
         @Synchronized
         override fun close() {
             val open = handle
@@ -57,5 +63,6 @@ object NativePsMedia {
     private external fun nativeVideoStats(): LongArray?
     private external fun nativePcmOpen(sampleRate: Int, channels: Int, sinkMatch: String?): Long
     private external fun nativePcmPlay(handle: Long, pcm: ShortArray, frames: Int, channels: Int, blocking: Boolean): Boolean
+    private external fun nativePcmFlush(handle: Long)
     private external fun nativePcmClose(handle: Long)
 }

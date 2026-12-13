@@ -53,6 +53,37 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x100000, 0x1000, 0x1000 or 0xF0000, 0x0400, 0x0010, 0x0030, 0, 4000, 0, 0x04, 0x21, 1, 10, 0, 1), result)
     }
 
+    @Test fun onlyAPadOnUsbWithItsOwnSoundCardHasVoiceCoils() {
+        val sys = java.nio.file.Files.createTempDirectory("sysfs")
+        fun dir(path: String) = java.nio.file.Files.createDirectories(sys.resolve(path))
+        fun node(kind: String, name: String, target: String) {
+            dir("class/$kind/$name")
+            java.nio.file.Files.createSymbolicLink(sys.resolve("class/$kind/$name/device"), dir(target))
+        }
+        // A wired DualSense: the HID device under interface 3, the USB device's interface 0 has the sound card
+        dir("devices/usb3/3-1").resolve("idVendor").toFile().writeText("054c")
+        dir("devices/usb3/3-1/3-1:1.0/sound/card2")
+        node("hidraw", "hidraw4", "devices/usb3/3-1/3-1:1.3/0003:054C:0CE6.0007")
+        node("input", "event7", "devices/usb3/3-1/3-1:1.3/0003:054C:0CE6.0007/input/input20")
+        // On USB without snd-usb-audio bound
+        dir("devices/usb3/3-2").resolve("idVendor").toFile().writeText("054c")
+        dir("devices/usb3/3-2/3-2:1.0")
+        node("hidraw", "hidraw5", "devices/usb3/3-2/3-2:1.3/0003:054C:0CE6.0008")
+        // Over Bluetooth through a USB adapter (which has an idVendor of its own, and no sound card)
+        dir("devices/usb1/1-5").resolve("idVendor").toFile().writeText("8087")
+        node("hidraw", "hidraw6", "devices/usb1/1-5/1-5:1.0/bluetooth/hci0/hci0:256/0005:054C:0CE6.0009")
+        val root = sys.toString()
+        val wired = SdlController.usbAudioBehindSmoke("/dev/hidraw4", root)
+        assumeTrue("The SDL controller bridge is not built here", wired != null)
+        assertEquals(true, wired)
+        assertEquals(true, SdlController.usbAudioBehindSmoke("/dev/input/event7", root))
+        assertEquals(false, SdlController.usbAudioBehindSmoke("/dev/hidraw5", root))
+        assertEquals(false, SdlController.usbAudioBehindSmoke("/dev/hidraw6", root))
+        assertEquals(false, SdlController.usbAudioBehindSmoke("/dev/hidraw9", root))
+        assertEquals(false, SdlController.usbAudioBehindSmoke("1-1:1.3", root))
+        sys.toFile().deleteRecursively()
+    }
+
     @Test fun theSteamDeckAndSteamsVirtualPadArriveAsXboxPadsForThePc() {
         val result = SdlController.arrivalSmoke()
         assumeTrue("The SDL controller bridge is not built here", result != null)

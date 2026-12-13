@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <SDL.h>
 #include "Limelight.h"
+#include "ControllerHaptics.h"
 extern "C" {
 #include "controller_type.h"
 }
@@ -15,6 +16,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <mutex>
 #include <string>
@@ -256,8 +258,12 @@ struct Pad {
     int batteryState = -1;
     int batteryPercent = -1;
     std::chrono::steady_clock::time_point batteryReadAt{};
+    // A DualSense on USB whose own sound card is there (usbAudioBehind): its voice coils play through that audio (VoiceCoilPads)
+    bool voiceCoils = false;
 };
 std::vector<Pad> pads;
+// The PC may send waveform haptics for a pad with voice coils (SdlController.setVoiceCoils: the DualSense USB setting)
+bool voiceCoilsAllowed = true;
 
 // ControllerHandler's numbering: each pad takes the lowest free number on its first input while multi-controller is on, else
 // every pad is controller 0; the pads attached when the stream started count as present until one of them takes their number.
@@ -418,6 +424,54 @@ void allowRealSteamDeck() {
     SDL_SetHintWithPriority(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES, kept.c_str(), SDL_HINT_OVERRIDE);
 }
 
+// A DualSense or DualSense Edge (DualSenseController's ids)
+bool isDualSense(Uint16 vendor, Uint16 product) { return vendor == 0x054c && (product == 0x0ce6 || product == 0x0df2); }
+
+// "0003:054C:0CE6.0007", a HID device's sysfs name: its bus (3 USB, 5 Bluetooth)
+bool hidDeviceBus(const std::string& name, unsigned& bus) {
+    unsigned vendor = 0, product = 0, id = 0;
+    return name.size() == 19 && std::sscanf(name.c_str(), "%4x:%4x:%4x.%4x", &bus, &vendor, &product, &id) == 4;
+}
+
+/**
+ * Whether the pad at the device node [node] (SDL_JoystickPath: /dev/hidrawN through HIDAPI, /dev/input/eventN through evdev) is on USB
+ * with a sound card on the same USB device: a wired DualSense whose four-channel audio carries its voice coils (Android: a
+ * DualSenseController with DualSenseHaptics.device). [sysRoot] is /sys; the tests give a tree of their own.
+ */
+bool usbAudioBehind(const char* node, const std::string& sysRoot) {
+    namespace fs = std::filesystem;
+    if (node == nullptr) return false;
+    const std::string base = fs::path(node).filename().string();
+    fs::path link;
+    if (base.rfind("hidraw", 0) == 0) link = fs::path(sysRoot) / "class" / "hidraw" / base / "device";
+    else if (base.rfind("event", 0) == 0) link = fs::path(sysRoot) / "class" / "input" / base / "device";
+    else return false;
+    std::error_code error;
+    const fs::path root = fs::canonical(sysRoot, error);
+    if (error) return false;
+    fs::path dir = fs::canonical(link, error);
+    if (error) return false;
+    const auto inside = [&root](const fs::path& path) { return path.native().size() > root.native().size() && path != path.parent_path(); };
+    // The HID device the node belongs to: on USB, or the pad is not wired
+    for (;; dir = dir.parent_path()) {
+        if (!inside(dir)) return false;
+        unsigned bus = 0;
+        if (hidDeviceBus(dir.filename().string(), bus)) {
+            if (bus != 0x03) return false;
+            break;
+        }
+    }
+    // The USB device above it (it has idVendor); one of its interfaces with a sound card is the pad's own audio
+    for (dir = dir.parent_path(); inside(dir); dir = dir.parent_path()) {
+        if (!fs::exists(dir / "idVendor", error)) continue;
+        for (fs::directory_iterator it(dir, error), end; !error && it != end; it.increment(error)) {
+            if (fs::exists(it->path() / "sound", error)) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 void openControllers() {
     bool realDeck = false;
     for (int i = 0; i < SDL_NumJoysticks(); ++i) realDeck = realDeck || isRealSteamDeck(i);
@@ -446,6 +500,8 @@ void openControllers() {
                 pad.steamDeck = SDL_GameControllerGetVendor(controller) == STEAM_DECK_VENDOR
                     && SDL_GameControllerGetProduct(controller) == STEAM_DECK_PRODUCT;
                 pad.hasGuide = SDL_GameControllerHasButton(controller, SDL_CONTROLLER_BUTTON_GUIDE) == SDL_TRUE;
+                pad.voiceCoils = isDualSense(SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller))
+                    && usbAudioBehind(SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)), "/sys");
                 learnTrackpads(pad);
                 pads.push_back(pad);
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
@@ -1083,6 +1139,8 @@ void announce(Pad& pad) {
     if (SDL_GameControllerHasLED(controller)) capabilities |= LI_CCAP_RGB_LED;
 #endif
     if (SDL_GameControllerHasRumble(controller)) capabilities |= LI_CCAP_RUMBLE;
+    // Vibepollo waveform haptics: only a DualSense whose voice coils DELOS can reach, on a PC stream (ControllerHandler's arrival)
+    if (pad.voiceCoils && voiceCoilsAllowed && padSink == nullptr) capabilities |= LI_CCAP_HAPTICS_PCM;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (SDL_GameControllerHasRumbleTriggers(controller)) capabilities |= LI_CCAP_TRIGGER_RUMBLE;
 #endif
@@ -1538,6 +1596,45 @@ Java_com_limelight_desktop_input_SdlController_nativePadIds(JNIEnv* env, jobject
     jintArray result = env->NewIntArray(static_cast<jsize>(ids.size()));
     if (result != nullptr && !ids.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(ids.size()), ids.data());
     return result;
+}
+
+// The pad the PC's controller [number] reaches (nativeRumble's choice) whose voice coils DELOS can play (Pad.voiceCoils): its SDL
+// instance, so an unplugged and replugged DualSense is a new one; -1 when there is none.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeVoiceCoilPad(JNIEnv*, jobject, jint number) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (const Pad& pad : pads) {
+        if (!(pad.assigned ? pad.number == number : (!streamForwarding && &pad == &pads.front()))) continue;
+        if (pad.voiceCoils && SDL_GameControllerGetAttached(pad.controller)) return static_cast<jint>(pad.instance);
+    }
+    return -1;
+}
+
+// Whether the pad with voice coils SDL knows as [instance] is still plugged in
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeVoiceCoilPadPresent(JNIEnv*, jobject, jint instance) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    return std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
+        return pad.voiceCoils && pad.instance == instance && SDL_GameControllerGetAttached(pad.controller);
+    }) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetVoiceCoils(JNIEnv*, jobject, jboolean allowed) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    voiceCoilsAllowed = allowed == JNI_TRUE;
+}
+
+// usbAudioBehind for the device node [node] under the sysfs tree [sysRoot] (the tests' own tree)
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeUsbAudioBehindSmoke(JNIEnv* env, jobject, jstring node, jstring sysRoot) {
+    if (node == nullptr || sysRoot == nullptr) return JNI_FALSE;
+    const char* nodeUtf = env->GetStringUTFChars(node, nullptr);
+    const char* rootUtf = env->GetStringUTFChars(sysRoot, nullptr);
+    const bool behind = nodeUtf != nullptr && rootUtf != nullptr && usbAudioBehind(nodeUtf, rootUtf);
+    if (nodeUtf != nullptr) env->ReleaseStringUTFChars(node, nodeUtf);
+    if (rootUtf != nullptr) env->ReleaseStringUTFChars(sysRoot, rootUtf);
+    return behind ? JNI_TRUE : JNI_FALSE;
 }
 
 // The interface haptics' view of the open pads (LinuxCuePads): per pad its USB ids (vendor << 16 | product) and 1 when SDL can

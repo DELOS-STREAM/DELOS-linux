@@ -23,6 +23,11 @@ interface NativeConnectionListener {
     fun onSetControllerLED(controllerNumber: Int, r: Int, g: Int, b: Int) = Unit
     /** The host sets a DualSense's adaptive triggers: DS_EFFECT_* [eventFlags], each trigger's effect type and payload. */
     fun onSetAdaptiveTriggers(controllerNumber: Int, eventFlags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray) = Unit
+    /**
+     * Vibepollo waveform haptics (0x5601) for controller [controllerNumber]: [frames] left/right pairs of signed 16-bit PCM at 48 kHz
+     * in [pcm], an array the bridge reuses (play it before returning). The control receive thread.
+     */
+    fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) = Unit
 }
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */

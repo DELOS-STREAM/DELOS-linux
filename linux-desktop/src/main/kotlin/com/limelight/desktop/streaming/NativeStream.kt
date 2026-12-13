@@ -638,7 +638,10 @@ internal class NativeStream(
         schedule = { delay, action -> RUMBLE_TIMER.schedule(action, delay, java.util.concurrent.TimeUnit.MILLISECONDS) },
         motors = { number, low, high, left, right ->
             // A Razer Kishi's motors are behind its own haptics interface, not SDL's rumble (Android: ControllerHandler.rumbleTransport)
-            if (!kishi.rumble(SdlController.padIds(number), low, high)) SdlController.rumble(number, low, high, RUMBLE_MS)
+            // and a wired DualSense with the Haptic feel plays it on its voice coils (ControllerHandler.synthesizeRumble)
+            if (!kishi.rumble(SdlController.padIds(number), low, high) && !voiceCoils.rumble(number, low, high)) {
+                SdlController.rumble(number, low, high, RUMBLE_MS)
+            }
             SdlController.rumbleTriggers(number, left, right, RUMBLE_MS)
         },
     )
@@ -648,6 +651,20 @@ internal class NativeStream(
         com.limelight.utils.DelosToast.show(app, R.string.razer_haptics_dead_toast, com.limelight.utils.DelosToast.LONG,
             com.limelight.utils.ToastKind.WARNING)
     })
+
+    /** A wired DualSense's voice coils: the PC's waveform haptics and the Haptic rumble feel (Android: ControllerHandler). */
+    private val voiceCoils = com.limelight.desktop.input.PadVoiceCoils(
+        pcStream = { psConsoleId == null },
+        hapticFeel = { prefConfig.rumbleTranslatorEnabled && prefConfig.rumblePreset == com.limelight.utils.RumblePresets.HAPTIC },
+        usbEnabled = { prefConfig.dualSenseUsb },
+        voiceCoilPad = SdlController::voiceCoilPad,
+        present = SdlController::voiceCoilPadPresent,
+        open = { LinuxDualSenseHaptics.open() },
+        // DualSenseController.selectAudioHaptics: a motor stop hands the actuators back to the audio (SDL's PS5 driver)
+        motorStop = { number -> SdlController.rumble(number, 0, 0, RUMBLE_MS) },
+    )
+
+    override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) = voiceCoils.native(controllerNumber, pcm, frames)
 
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return
@@ -705,6 +722,7 @@ internal class NativeStream(
         }
         input.stop()
         rumble.stop()
+        voiceCoils.stop()
         kishi.close()
         // The panel's own brightness again (Android's window brightness ends with the stream window), and the zoom kept for the next
         // stream when the user keeps it (StreamPointerHandler.saveZoomAndPan)
