@@ -1945,6 +1945,18 @@ Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoStart(JNIEnv* env,
     return 0;
 }
 
+// A PlayStation frame's time (PsConnection's System.nanoTime / 1000: CLOCK_MONOTONIC, as steady_clock reads it) on common-c's clock
+// (LiGetMicroseconds: microseconds since the core's own start), which a PC stream's decode units carry and recordReceived ages them
+// on: kept as it was, every console frame looked younger than the core's clock and its complete time (the statistics' Total latency)
+// was lost. 0 (unavailable) stays 0, and so does a time from before the core's clock started.
+static uint64_t coreMicroseconds(jlong javaMicroseconds) {
+    if (javaMicroseconds <= 0) return 0;
+    const auto nowUs = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    const uint64_t ageUs = nowUs > javaMicroseconds ? static_cast<uint64_t>(nowUs - javaMicroseconds) : 0;
+    const uint64_t coreNowUs = LiGetMicroseconds();
+    return ageUs < coreNowUs ? coreNowUs - ageUs : 0;
+}
+
 // One frame of the console (Annex-B: the parameter sets of a keyframe and the picture), as a decode unit of common-c's would be.
 // DR_OK, or DR_NEED_IDR when the decoder wants a keyframe.
 extern "C" JNIEXPORT jint JNICALL
@@ -1964,8 +1976,9 @@ Java_com_limelight_desktop_nativeapi_NativePsMedia_nativeVideoSubmit(JNIEnv* env
     unit.frameType = frameType;
     unit.fullLength = length;
     unit.bufferList = &entry;
-    unit.receiveTimeUs = static_cast<uint64_t>(receiveTimeUs);
-    unit.enqueueTimeUs = static_cast<uint64_t>(enqueueTimeUs);
+    unit.receiveTimeUs = coreMicroseconds(receiveTimeUs);
+    unit.enqueueTimeUs = coreMicroseconds(enqueueTimeUs);
+    // The frame's identity and the game's cadence through the decoder, the pacing and DELOS Tide: the console's own clock
     unit.presentationTimeUs = static_cast<uint64_t>(enqueueTimeUs);
     // The console's HEVC Main10 stream is HDR10 (BT.2020, PQ); its other streams BT.709
     unit.hdrActive = (g_video_format & VIDEO_FORMAT_MASK_10BIT) != 0;
