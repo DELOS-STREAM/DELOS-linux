@@ -107,5 +107,11 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
     companion object {
         /** The tabs with a row the device shows: a tab whose rows it hides all (Appearance where the stream draws no Ambient fill) is left out. */
         fun visible(hidden: Set<String>): List<PsSettingsTab> = entries.filter { tab -> tab.keys.any { it.startsWith("ps_") || it !in hidden } }
+
+        /**
+         * Whether [key] has a row while a Kishi V3 Pro XL is connected ([sensa]): it plays the DualSense haptics as Sensa HD frames,
+         * which the Rumble feel presets do not shape, so that row is left out; the strength stays.
+         */
+        fun shows(key: String, sensa: Boolean): Boolean = !(sensa && key == "list_rumble_feel")
     }
 }

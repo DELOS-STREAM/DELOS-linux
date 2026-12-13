@@ -1,7 +1,7 @@
 {
   "overall": {
-    "line": 35,
-    "branch": 24
+    "line": 36,
+    "branch": 26
   },
   "packages": {
     "com.limelight": {
@@ -21,8 +21,8 @@
       "branch": 79
     },
     "com.limelight.binding.input": {
-      "line": 42,
-      "branch": 28
+      "line": 44,
+      "branch": 30
     },
     "com.limelight.binding.input.capture": {
       "line": 0,
@@ -35,6 +35,10 @@
     "com.limelight.binding.input.evdev": {
       "line": null,
       "branch": null
+    },
+    "com.limelight.binding.input.razer": {
+      "line": 71,
+      "branch": 55
     },
     "com.limelight.binding.input.touch": {
       "line": 38,
@@ -49,16 +53,16 @@
       "branch": 0
     },
     "com.limelight.binding.video": {
-      "line": 34,
-      "branch": 29
+      "line": 40,
+      "branch": 40
     },
     "com.limelight.computers": {
       "line": 26,
       "branch": 21
     },
     "com.limelight.diag": {
-      "line": 85,
-      "branch": 72
+      "line": 86,
+      "branch": 74
     },
     "com.limelight.discovery": {
       "line": 0,
@@ -102,7 +106,7 @@
     },
     "com.limelight.preferences": {
       "line": 88,
-      "branch": 84
+      "branch": 86
     },
     "com.limelight.profiles": {
       "line": 82,
@@ -113,11 +117,11 @@
       "branch": 53
     },
     "com.limelight.ps.remote": {
-      "line": 74,
-      "branch": 55
+      "line": 75,
+      "branch": 57
     },
     "com.limelight.shell": {
-      "line": 16,
+      "line": 17,
       "branch": 10
     },
     "com.limelight.shell.companion": {
@@ -137,12 +141,12 @@
       "branch": 65
     },
     "com.limelight.shell.platform": {
-      "line": 62,
+      "line": 70,
       "branch": 63
     },
     "com.limelight.shell.ps": {
-      "line": 42,
-      "branch": 19
+      "line": 43,
+      "branch": 20
     },
     "com.limelight.shell.screens": {
       "line": 9,
@@ -158,7 +162,7 @@
     },
     "com.limelight.shell.ui": {
       "line": 19,
-      "branch": 12
+      "branch": 13
     },
     "com.limelight.ui": {
       "line": 39,
@@ -169,8 +173,8 @@
       "branch": 79
     },
     "com.limelight.utils": {
-      "line": 70,
-      "branch": 57
+      "line": 71,
+      "branch": 58
     }
   }
 }

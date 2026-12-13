@@ -285,6 +285,27 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
   strength of the DualSense haptics (`ps/PsStream.kt` turns them into rumble when no wired DualSense plays them) all
   reach it. A Kishi the USB driver claims (Claim all USB devices) is routed the same way. Trigger rumble is ignored: the pad
   has no trigger motors. The controller reports rumble to the PC.
+- **Sensa HD (Kishi V3 Pro XL only)**: DualSense haptics play on the XL's wideband actuators as their waveform instead of
+  two rumble levels (DELOS-android#284; ported 1:1 from DELOS for Apple, where it was built and tuned first). Measured on
+  the XL with a microphone (Mac, 2026-12-13): the four pairs of a band are four keyframes 7.5 ms apart, the frequency index
+  is linear (Hz = 29.49 + 2.912 × index), and amplitude codes 4-40 are useful while 40-63 add only 1-4 dB. The frame's
+  "more bands" bit adds a second band per channel that plays at the same time.
+  - `SensaAnalyser.java` (pure, shared with Linux) turns 6 kHz stereo PCM into frames: per channel and 30 ms, the four
+    keyframes' RMS envelope; the dominant frequency from 32 Goertzel filters (35-400 Hz) on the last 60 ms at 1.5 kHz, with
+    1.5× hysteresis and the channel's strongest high point for texture above 400 Hz; onset kicks at the strongest low
+    point; the controller rumble strength; a 1 % silence gate; the response correction (`SensaResponse.java`: ten anchors
+    per channel from the microphone sweep, half weight, at most ×2); level^0.6 and the amplitude curve. The second band is
+    a deep body: the content below 90 Hz (×1.4), at least half the detail, falling by at most ×0.8 per keyframe, at that
+    content's own pitch (35-95 Hz) or the channel's strongest point within 40-90 Hz. Late units hold the level for at most
+    60 ms, fading. A PC's 48 kHz is low-passed at 2.4 kHz and every 8th sample kept first.
+  - `RazerHapticsStream.playWaveform` plays the analyser's two-band frames instead of the levels while they vibrate, with
+    the same device rules; the levels play whenever the waveform's frame is silent.
+  - Sources: a PS5's haptics units (`PsConnection` gives them to `ControllerHandler.handleSensaHaptics` before they are
+    reduced to rumble; a wired DualSense's voice coils still come first) and Vibepollo's 0x5601 waveform from a PC, which
+    the XL asks for with `LI_CCAP_HAPTICS_PCM` (the host sends it only for a controller it emulates as a DualSense and a
+    game that writes DualSense haptics). Rumble off or Device rumble on turns it off.
+  - With an XL plugged in, the Rumble feel row is left out of the PlayStation settings and the console stream menu: the
+    presets do not shape the waveform. The controller rumble strength stays. PC streams keep the presets.
 - **Laboratory**: patterns and presets play on a connected Kishi too (through the same playback), the Kishi's controller
   row plays one second, and Continuous controller vibration includes it.
 - **DELOS for Apple**: the macOS app opens the same interface through IOKit (`IOHIDManager`, non-exclusive) with the same

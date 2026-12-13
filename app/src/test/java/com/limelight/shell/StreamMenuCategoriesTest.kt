@@ -28,6 +28,7 @@ class StreamMenuCategoriesTest {
         zoom: Boolean = touch,
         brightness: Boolean = true,
         ambient: Boolean = true,
+        sensa: Boolean = false,
     ): StreamMenuHost = Proxy.newProxyInstance(
         StreamMenuHost::class.java.classLoader, arrayOf(StreamMenuHost::class.java),
     ) { _, method, _ ->
@@ -44,6 +45,7 @@ class StreamMenuCategoriesTest {
             "getZoomAvailable" -> zoom
             "getScreenBrightnessAvailable" -> brightness
             "getAmbientAvailable" -> ambient
+            "getSensaPad" -> sensa
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
         }
     } as StreamMenuHost
@@ -75,6 +77,16 @@ class StreamMenuCategoriesTest {
         assertEquals(console, moreMenuSections(host(true)))
         assertEquals(console.map { it.section.key }, pageFocusKeys(host(true), MenuPage.MORE, false))
         console.forEach { assertEquals(it.rows, pageFocusKeys(host(true), it.section.page, false)) }
+    }
+
+    @Test fun aKishiXlLeavesOutRumbleFeelOnlyOnAConsoleStream() {
+        val consoleRows = moreMenuSections(host(true, sensa = true)).first { it.section == MoreSection.CONTROLLER }.rows
+        assertFalse(MoreRow.RUMBLE in consoleRows)
+        assertTrue(MoreRow.RUMBLE_INTENSITY in consoleRows)
+        assertEquals(pc, moreMenuSections(host(false, sensa = true)))
+        assertFalse(com.limelight.shell.ps.PsSettingsTab.shows("list_rumble_feel", sensa = true))
+        assertTrue(com.limelight.shell.ps.PsSettingsTab.shows("controller_rumble_intensity", sensa = true))
+        assertTrue(com.limelight.shell.ps.PsSettingsTab.shows("list_rumble_feel", sensa = false))
     }
 
     @Test fun pcAvailabilityStillHidesMouseAndSmoothingIndependently() {

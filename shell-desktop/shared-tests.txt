@@ -53,6 +53,7 @@ com/limelight/binding/input/touch/TouchContextsTest.kt
 com/limelight/binding/input/PadArrivalTest.kt
 com/limelight/binding/input/razer/RazerHapticsTest.kt
 com/limelight/binding/input/razer/RazerHapticsStreamTest.kt
+com/limelight/binding/input/razer/SensaAnalyserTest.kt
 com/limelight/binding/audio/DualSenseSamplesTest.kt
 com/limelight/binding/audio/RumbleVoiceCoilsTest.kt
 com/limelight/ps/NalSliceTypeTest.kt

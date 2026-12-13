@@ -2103,6 +2103,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     @Override
+    public boolean consoleHaptics(short controllerNumber, byte[] pcm) {
+        return controllerHandler.handleSensaHaptics(controllerNumber, pcm, pcm.length, 6000);
+    }
+
+    @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         surfaceController.onSurfaceChanged(width, height);
         if (ambientLayer != null) ambientLayer.setSource(holder.getSurface());

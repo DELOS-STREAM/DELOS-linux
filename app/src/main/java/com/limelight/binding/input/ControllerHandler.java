@@ -2646,6 +2646,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
         }
         if (!ours) {
+            // A Kishi V3 Pro XL plays it as Sensa HD frames (Vibepollo's 48 kHz, ControllerHaptics.h)
+            if (frames > 0) handleSensaHaptics(controllerNumber, pcm, frames * 4, 48000);
             return;
         }
         synchronized (hapticsLock) {
@@ -2665,6 +2667,40 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 waveformHaptics.playNative(pcm, frames);
             }
         }
+    }
+
+    /**
+     * One unit of DualSense haptics PCM (the first [bytes] of [pcm], signed 16-bit little-endian stereo at [sampleRate]: a
+     * console's 6 kHz, a PC's 48 kHz) for [controllerNumber]: a Kishi V3 Pro XL on that number plays it as Sensa HD frames
+     * (RazerHapticsStream.playWaveform) at the controller rumble strength. True when one did, so the levels the waveform was
+     * reduced to are not played on top of it.
+     */
+    public boolean handleSensaHaptics(short controllerNumber, byte[] pcm, int bytes, int sampleRate) {
+        if (stopped || razerHaptics == null || !prefConfig.enableRumble || !razerHaptics.getPlaysWaveform()) return false;
+        if (!hasSensaPad(controllerNumber)) return false;
+        if (!sensaRouteLogged) {
+            sensaRouteLogged = true;
+            LimeLog.info("DualSense haptics (" + sampleRate + " Hz) for controller " + controllerNumber
+                    + " play as Kishi Sensa HD frames, controller intensity " + prefConfig.controllerRumbleIntensity + " %");
+        }
+        return razerHaptics.waveform(pcm, bytes, sampleRate, prefConfig.controllerRumbleIntensity);
+    }
+
+    private volatile boolean sensaRouteLogged;
+
+    /** Whether a Kishi V3 Pro XL is [controllerNumber]. */
+    private boolean hasSensaPad(short controllerNumber) {
+        for (int i = 0; i < inputDeviceContexts.size(); i++) {
+            InputDeviceContext context = inputDeviceContexts.valueAt(i);
+            if (context.controllerNumber == controllerNumber
+                    && com.limelight.binding.input.razer.RazerHaptics.hasSensa(context.vendorId, context.productId)) return true;
+        }
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            UsbDeviceContext context = usbDeviceContexts.valueAt(i);
+            if (context.controllerNumber == controllerNumber
+                    && com.limelight.binding.input.razer.RazerHaptics.hasSensa(context.vendorId, context.productId)) return true;
+        }
+        return false;
     }
 
     private SensorEventListener createSensorListener(final short controllerNumber, final byte motionType, final boolean needsDeviceOrientationCorrection) {
@@ -3978,6 +4014,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // A Razer Kishi rumbles through its haptics interface (RazerHapticsOutput), which Android does not list as a vibrator
             if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.isKishi(vendorId, productId)) {
                 capabilities |= MoonBridge.LI_CCAP_RUMBLE;
+                // A Kishi V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a
+                // DualSense for it sends the waveform (0x5601) instead of reducing it to rumble
+                if (com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
+                        && !(conn instanceof com.limelight.ps.PsConnection)) {
+                    capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
+                }
             }
 
             // Report analog triggers if we have at least one trigger axis
@@ -4154,6 +4196,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // Vibepollo waveform haptics: only a DualSense whose voice coils DELOS can reach (its four-channel USB audio)
             if (device instanceof DualSenseController && !(conn instanceof com.limelight.ps.PsConnection)
                     && com.limelight.binding.audio.DualSenseHaptics.Companion.device(activityContext) != null) {
+                capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
+            }
+            // A Kishi V3 Pro XL the USB driver claims plays it as Sensa HD frames through its haptics interface
+            if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
+                    && !(conn instanceof com.limelight.ps.PsConnection)) {
                 capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
             }
 

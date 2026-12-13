@@ -32,6 +32,10 @@ internal fun rememberPsSignIn(internet: Boolean = false, result: (PsSignInOutcom
     return { launcher.launch(internet) }
 }
 
+/** Whether a Kishi V3 Pro XL is plugged in: it plays a console's DualSense haptics as Sensa HD frames ([PsSettingsTab.shows]). */
+internal fun sensaPadConnected(context: Context): Boolean =
+    com.limelight.binding.input.razer.RazerHapticsOutput.sensaConnected(context)
+
 internal fun prefetchPsStream(context: Context, consoleId: String) {
     PsConnection.prefetch(context, consoleId)
 }

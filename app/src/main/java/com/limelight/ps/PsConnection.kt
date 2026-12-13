@@ -414,7 +414,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         }
 
         override fun onRumble(left: Int, right: Int) = listener.rumble(activePad.toShort(), (left * 257).toShort(), (right * 257).toShort())
-        override fun onHaptics(pcm: ByteArray): Boolean = dualSenseHaptics()?.also { it.play(pcm) } != null
+        // A DualSense on USB plays the PCM on its voice coils; a Kishi V3 Pro XL as Sensa HD frames (RazerHapticsStream.playWaveform)
+        override fun onHaptics(pcm: ByteArray): Boolean =
+            dualSenseHaptics()?.also { it.play(pcm) } != null || listener.consoleHaptics(activePad.toShort(), pcm)
 
         // Both triggers' effects to a DualSense DELOS drives over USB (#125): 0x04 right, 0x08 left, as a PC host's 0x5503
         override fun onTriggerEffects(leftMode: Int, rightMode: Int, left: ByteArray, right: ByteArray) =

@@ -178,7 +178,8 @@ class PsStream(
         }
         if (n == 0) return
         if (hapticUnits++ == 0L) PsLog.i(TAG, "First DualSense haptics unit: ${pcm.size} bytes")
-        // A DualSense on USB plays the PCM on its voice coils (DualSenseHaptics); otherwise its strength drives the motors
+        // A DualSense on USB plays the PCM on its voice coils (DualSenseHaptics), a Kishi V3 Pro XL as Sensa HD frames; otherwise
+        // its strength drives the motors
         if (listener.onHaptics(pcm)) return
         hapticAtNs = System.nanoTime()
         val l = minOf(255L, left * HAPTIC_GAIN / n / 128).toInt()

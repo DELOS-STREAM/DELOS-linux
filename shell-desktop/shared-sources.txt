@@ -154,6 +154,10 @@ com/limelight/binding/input/MotionSendRate.java
 com/limelight/binding/input/PadArrival.kt
 com/limelight/binding/input/razer/RazerHaptics.java
 com/limelight/binding/input/razer/RazerHapticsStream.java
+com/limelight/binding/input/razer/RazerPair.java
+com/limelight/binding/input/razer/SensaAnalyser.java
+com/limelight/binding/input/razer/SensaFrame.java
+com/limelight/binding/input/razer/SensaResponse.java
 com/limelight/binding/input/driver/AbstractController.java
 com/limelight/binding/input/driver/UsbDriverListener.java
 com/limelight/binding/input/evdev/EvdevListener.java
