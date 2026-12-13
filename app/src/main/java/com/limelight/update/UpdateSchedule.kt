@@ -8,6 +8,16 @@ object UpdateSchedule {
      */
     const val RECHECK_WHILE_OPEN_MS = 15L * 60 * 1000
 
+    /**
+     * How long a check that wants to run at [now] waits, the last background check having started at [last] (0: none since the
+     * interface opened): at once when that is [RECHECK_WHILE_OPEN_MS] or more ago (or the clock went back), else the rest of it.
+     */
+    fun nextCheckIn(now: Long, last: Long): Long {
+        if (last <= 0L) return 0L
+        val since = now - last
+        return if (since !in 0 until RECHECK_WHILE_OPEN_MS) 0L else RECHECK_WHILE_OPEN_MS - since
+    }
+
     /** "Later" hides the offer of one version for this time. */
     const val LATER_MS = 3L * 24 * 60 * 60 * 1000
 

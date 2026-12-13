@@ -26,9 +26,10 @@ verified on a device. Issue: [#84](https://github.com/DELOS-STREAM/DELOS-android
    account, no device identifier. GitHub sees the IP address of the device. Nothing else is sent.
 3. The answer is cached with its `ETag`. A later check sends `If-None-Match`; `304 Not Modified` costs no API quota (GitHub
    allows 60 unauthenticated requests per hour per address).
-4. The check runs every time the shell interface comes to the foreground (app start, return from a stream or another app),
-   every 15 minutes while it stays in the foreground (`UpdateSchedule.RECHECK_WHILE_OPEN_MS`), and when the user presses
-   **Check now** in Settings > About. Never during a stream. The request carries the ETag of the cached answer, so an unchanged
+4. The check runs when the shell interface comes to the foreground (app start, return from a stream or another app) and every
+   15 minutes while it stays in the foreground (`UpdateSchedule.RECHECK_WHILE_OPEN_MS`), but a background check never runs
+   sooner than 15 minutes after the last one (`UpdateSchedule.nextCheckIn`; a desktop window gains the focus often). **Check now**
+   in Settings > About always asks. Never during a stream. The request carries the ETag of the cached answer, so an unchanged
    release is a 304 that does not count against GitHub's rate limit.
 5. A failed check is silent in the background and logged to `DiagLog` (tag `Update`). **Check now** shows the error in its
    row: no connection, rate limit, unusable answer. A failed check is not remembered, so the next start asks again.

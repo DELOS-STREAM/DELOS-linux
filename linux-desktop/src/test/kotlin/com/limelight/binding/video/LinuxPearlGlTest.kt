@@ -307,7 +307,7 @@ class LinuxPearlGlTest {
                         val framebuffer = LinuxGl.glGenFramebuffer()
                         LinuxGl.glBindFramebuffer(LinuxGl.GL_FRAMEBUFFER, framebuffer)
                         LinuxGl.glFramebufferTexture2D(LinuxGl.GL_FRAMEBUFFER, LinuxGl.GL_COLOR_ATTACHMENT0, LinuxGl.GL_TEXTURE_2D, target, 0)
-                        pearl.render(source, c.width, c.height, false, framebuffer, c.outWidth, c.outHeight, c.sharpness, 1f, c.hdr,
+                        pearl.render(source, c.width, c.height, false, framebuffer, c.outWidth, c.outHeight, c.sharpness, c.hdr,
                             NacreNet.qn(c.bpp), LinuxPearl.Frame())
                         assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
                         val got = read(target, c.outWidth, c.outHeight)

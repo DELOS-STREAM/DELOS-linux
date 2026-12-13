@@ -218,7 +218,7 @@ updates, diagnostic tools and provider credits separate. Every declared row occu
 - `list_pearl_net` (Neural model; Display tab under the Mode row, also a per-app override, depends on `checkbox_sgsr`)
   picks DELOS Pearl's neural network. `PearlNet` is the one definition of the stored values, the names (product
   names, never translated) and the weights each loads; today it has one model, **`nacre-1.2`** (Nacre 1.2). A stored
-  value this build does not know reads as the default. The stream menu's upscaler page has the same row after Sharpness
+  value this build does not know reads as the default. The stream menu's upscaler page has the same row before Sharpness
   (live, kept with the other upscaler rows); see [PEARL.md](PEARL.md#nacre).
 
 ## Performance impact chips (issue #40)

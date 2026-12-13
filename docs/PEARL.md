@@ -233,7 +233,7 @@ Nacre 1.2 keeps about two thirds of `gq1`'s edge contrast above the original at 
 halo and the lowest LPIPS of the three. At 540p it stays at `gq1`'s level with more flat-area noise than the first Nacre.
 
 **Neural model setting.** The net Pearl runs is a setting, **Neural model** (`list_pearl_net`, `PearlNet`), in
-Settings under the upscaler and on the stream menu's upscaler page after Sharpness. It lists the models this build
+Settings under the upscaler and on the stream menu's upscaler page before Sharpness. It lists the models this build
 ships; today only Nacre 1.2 (owner, 2026-12-13, after comparing it live with its faithful variant `u4t` and with `gq1`,
 which were then removed). A new model (a beta, say) is one more `PearlNet` constant with its own weights file. A change
 in the stream menu applies live (Pearl starts again with the model at its next picture) and is kept like the other

@@ -24,4 +24,15 @@ class UpdateScheduleTest {
     @Test fun aLaterFarInTheFutureBecauseOfAClockChangeDoesNotHide() {
         assertFalse(UpdateSchedule.hidden(1_000L, "v1.1.0", "v1.1.0", 1_000L + 400 * day))
     }
+
+    @Test fun aReturnSoonAfterACheckWaitsForTheRestOfTheQuarterHour() {
+        val last = 10 * hour
+        assertTrue(UpdateSchedule.nextCheckIn(last + 5, last) == UpdateSchedule.RECHECK_WHILE_OPEN_MS - 5)
+        assertTrue(UpdateSchedule.nextCheckIn(last + UpdateSchedule.RECHECK_WHILE_OPEN_MS, last) == 0L)
+    }
+
+    @Test fun theFirstCheckAndAClockSetBackCheckAtOnce() {
+        assertTrue(UpdateSchedule.nextCheckIn(10 * hour, 0L) == 0L)
+        assertTrue(UpdateSchedule.nextCheckIn(9 * hour, 10 * hour) == 0L)
+    }
 }
