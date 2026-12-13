@@ -197,6 +197,9 @@
     <string name="help_note_sharpen_only">Tato volba nemá žádný vliv v režimu Jen zostření, který obraz nezvětšuje.</string>
     <string name="help_note_frame_budget">Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus vypnout DELOS Tide nebo DELOS Pearl, nebo sniž snímkovou frekvenci.</string>
     <string name="help_note_frame_budget_supersampling">Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus slabší supersampling (1,33×), nebo vypni DELOS Pearl či DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Pearl. Zkus nižší rozlišení nebo menší supersampling, nebo zvol Jen zostření.</string>
+    <string name="help_note_gpu_tide">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Tide. Zkus nižší rozlišení nebo snímkovou frekvenci, nebo vypni DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">Při %1$d fps na obrazovce s %2$d Hz nezbývá místo pro snímky navíc. DELOS Tide potřebuje obrazovku aspoň dvakrát rychlejší než hra, třeba 60 fps na 120 Hz.</string>
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>

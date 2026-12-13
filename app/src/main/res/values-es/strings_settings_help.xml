@@ -192,6 +192,9 @@
     <string name="help_note_sharpen_only">Esta opción no tiene efecto en el modo Solo nitidez, que no escala la imagen.</string>
     <string name="help_note_frame_budget">La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba a desactivar DELOS Tide o DELOS Pearl, o baja la frecuencia de fotogramas.</string>
     <string name="help_note_frame_budget_supersampling">La última vez, este dispositivo perdió fotogramas con estos ajustes. Prueba un supermuestreo menor (1,33×) o desactiva DELOS Pearl o DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">El chip gráfico de este dispositivo no da abasto con DELOS Pearl a %1$s. Prueba una resolución menor o menos supermuestreo, o elige Solo nitidez.</string>
+    <string name="help_note_gpu_tide">El chip gráfico de este dispositivo no da abasto con DELOS Tide a %1$s. Prueba una resolución o frecuencia de fotogramas menor, o desactiva DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">No hay hueco para fotogramas extra a %1$d fps en una pantalla de %2$d Hz. DELOS Tide necesita una pantalla al menos el doble de rápida que el juego, como 60 fps a 120 Hz.</string>
 
     <string name="stream_help_resume">Cierra este menú y continúa el stream.</string>
     <string name="stream_help_keyboard">Abre o cierra el teclado en pantalla de Delos: la cruceta mueve, %1$s escribe, %2$s cierra. No es el teclado del sistema (Más).</string>

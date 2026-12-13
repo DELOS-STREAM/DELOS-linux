@@ -207,8 +207,9 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val art = appArt(screen.pc, screen.app)
     val linkNote = guidance?.help(res, System.currentTimeMillis(), currentTransport(LocalContext.current))?.let { res.getString(R.string.settings_game_link_note, it) }
     val budget = rememberFrameBudget()
+    val gpu = rememberGpuFit(values)
     val detail = focused?.let {
-        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
+        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget, gpu) +
             if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
     }
     val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()
@@ -329,7 +330,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                 val isCustom = spec.key in custom
                                 val hint = bitrateHint.takeIf { spec.key == "seekbar_bitrate_kbps" }
                                 val profileLine = res.getString(R.string.settings_game_profile_line, profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices))
-                                val enabled = caps != null && stream.enabled(spec, caps)
+                                val enabled = caps != null && stream.enabled(spec, caps, gpu)
                                 // A custom row resets from START: a choice's list of values ends with the reset, a slider's menu opens its popup
                                 // or resets, another row's menu resets; X resets it directly
                                 val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }

@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.platformGpuBenchmark
+import com.limelight.shell.platform.platformGpuDisplay
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.diag.DiagLog
@@ -74,6 +76,41 @@ internal fun rememberFrameBudget(): com.limelight.shell.settings.FrameBudgetHist
     val context = LocalContext.current
     return remember(context) { com.limelight.shell.settings.FrameBudgetStore(context) }
 }
+
+/** Serialises the background GPU benchmarks: one at a time, whichever screen asked. */
+private val gpuBenchmarkLock = kotlinx.coroutines.sync.Mutex()
+
+/**
+ * This device's GPU verdict for the settings [values] ([com.limelight.shell.settings.GpuFitStore]): Settings greys out DELOS Pearl and
+ * DELOS Tide when they do not fit. Sizes nothing was measured for yet are benchmarked in the background ([platformGpuBenchmark]) once
+ * the values rest for a moment; until then nothing is greyed out except Tide without room.
+ */
+@Composable
+internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.settings.GpuVerdict? {
+    val context = LocalContext.current
+    val store = remember(context) { com.limelight.shell.settings.GpuFitStore(context) }
+    val display = remember(context) { platformGpuDisplay(context)?.also { store.recordDisplay(it) } } ?: return null
+    val stream = com.limelight.shell.settings.GpuStream.of(values) ?: return null
+    val size = stream.size(display)
+    val key = size.key()
+    var cost by remember(key) { mutableStateOf(store.cost(size)) }
+    androidx.compose.runtime.LaunchedEffect(key) {
+        if (cost != null) return@LaunchedEffect
+        kotlinx.coroutines.delay(GPU_BENCHMARK_SETTLE_MS)
+        cost = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            gpuBenchmarkLock.lock()
+            try {
+                store.cost(size) ?: platformGpuBenchmark(context, size)?.also { store.record(size, it) }
+            } finally {
+                gpuBenchmarkLock.unlock()
+            }
+        }
+    }
+    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.base(stream.hdr))
+}
+
+/** How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen. */
+private const val GPU_BENCHMARK_SETTLE_MS = 600L
 
 /** The choice names and the alias words (English and localized, see [SearchAliases]) a setting can be found by, besides its own texts. */
 internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =

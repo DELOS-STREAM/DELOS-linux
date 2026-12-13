@@ -207,6 +207,9 @@
     <string name="help_note_sharpen_only">This option has no effect in Sharpen only mode, which does not upscale the picture.</string>
     <string name="help_note_frame_budget">Last time, this device dropped frames with these settings. Try turning DELOS Tide or DELOS Pearl off, or a lower frame rate.</string>
     <string name="help_note_frame_budget_supersampling">Last time, this device dropped frames with these settings. Try less supersampling (1.33×), or turn DELOS Pearl or DELOS Tide off.</string>
+    <string name="help_note_gpu_pearl">This device\'s graphics chip can\'t keep up with DELOS Pearl at %1$s. Try a lower resolution or less supersampling, or choose Sharpen only.</string>
+    <string name="help_note_gpu_tide">This device\'s graphics chip can\'t keep up with DELOS Tide at %1$s. Try a lower resolution or frame rate, or turn DELOS Pearl off.</string>
+    <string name="help_note_tide_no_room">No room for extra frames at %1$d fps on a %2$d Hz screen. DELOS Tide needs a screen at least twice as fast as the game, such as 60 fps on 120 Hz.</string>
 
     <!-- Stream menu help: fixed-height captions. -->
     <string name="stream_help_resume">Closes this menu and continues the stream.</string>

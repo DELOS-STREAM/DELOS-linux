@@ -37,7 +37,12 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
 
     fun value(spec: SettingSpec): Any? = state.value[spec.key] ?: spec.default
 
-    fun enabled(spec: SettingSpec, caps: SettingsCapabilities?): Boolean {
+    /**
+     * Whether [spec]'s row can be changed. [gpu]: this device's GPU verdict for these settings ([GpuFitStore]): DELOS Pearl's row (in
+     * its Pearl mode) and its neural model grey out when Pearl does not fit, the Mode row then stays open for Sharpen only, and
+     * DELOS Tide's row greys out when Tide has no room or does not fit (owner, 2026-12-13; [SettingsHelp] says why).
+     */
+    fun enabled(spec: SettingSpec, caps: SettingsCapabilities?, gpu: GpuVerdict? = null): Boolean {
         if (spec.key == "checkbox_enable_hdr" && caps?.brokenHdr == true) return false
         // PyroWave has its own Vulkan decoder; MediaCodec-only options do not apply.
         if (spec.key in setOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance") &&
@@ -55,6 +60,12 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
         if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(gamepadSensorSdk, state.value)) return false
+        if (gpu != null && state.value["video_format"] != "pyrowave") {
+            val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+            if (!gpu.pearlFits && pearlMode && spec.key in setOf("checkbox_sgsr", "list_pearl_net")) return false
+            if (!gpu.pearlFits && spec.key == "list_sgsr_quality") return true
+            if (spec.key == "list_frame_generation" && !gpu.tideFits) return false
+        }
         fun dependencyEnabled(key: String?, seen: Set<String>): Boolean {
             if (key == null) return true
             if (key in seen) return false

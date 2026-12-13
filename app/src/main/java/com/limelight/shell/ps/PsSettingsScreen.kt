@@ -226,6 +226,7 @@ private fun psRows(
     val maxBitrate = PsSettingsLogic.maxBitrate(unlocked)
     val height = (values["list_resolution"] as? String)?.substringAfter('x')?.toIntOrNull() ?: 1080
     val budget = com.limelight.shell.screens.rememberFrameBudget()
+    val gpu = com.limelight.shell.screens.rememberGpuFit(values)
     // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames: the Rumble feel row is left out
     val context = com.limelight.shell.platform.LocalContext.current
     val sensa = remember(context) { sensaPadConnected(context) }
@@ -260,8 +261,8 @@ private fun psRows(
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
-                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget), value,
-                enabled = caps != null && stream.enabled(spec, caps) && !(bitrate && auto), impact = impact(spec.key, values))
+                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget, gpu), value,
+                enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
                 meteredBitrateRow(res, spec, values, prefs), meteredAutoBitrateRow(res, values, prefs)) else listOf(row)
@@ -531,8 +532,9 @@ internal object PsSettingsLogic {
      * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
-                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE): String {
-        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget)
+                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE,
+                gpu: com.limelight.shell.settings.GpuVerdict? = null): String {
+        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget, gpu)
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }
         val own = selected?.let { com.limelight.shell.settings.lookup(res, "ps_help_${spec.key}_${com.limelight.shell.settings.slug(it.value)}") }

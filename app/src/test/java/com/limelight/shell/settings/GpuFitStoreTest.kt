@@ -1,0 +1,130 @@
+package com.limelight.shell.settings
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.limelight.R
+import com.limelight.binding.video.GpuFit
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.UpscalerMode
+import com.limelight.shadows.ShadowGameManager
+import com.limelight.shadows.ShadowMoonBridge
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What a measured GPU greys out in Settings, why, and what a stream then starts with. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "en", shadows = [ShadowMoonBridge::class, ShadowGameManager::class])
+class GpuFitStoreTest {
+    private lateinit var context: Context
+    private lateinit var store: GpuFitStore
+    private val display = GpuDisplay(1920, 1080, 120f)
+    private val pearlTide = mapOf("list_resolution" to "1920x1080", "list_fps" to "120", "checkbox_sgsr" to true,
+        "list_sgsr_quality" to "pearl", "list_sgsr_supersampling_level" to "1", "list_frame_generation" to "2")
+
+    @Before fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences(GpuFitStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        store = GpuFitStore(context)
+        store.recordDisplay(display)
+    }
+
+    private fun measure(values: Map<String, *>, cost: GpuFit.Cost) = store.record(GpuStream.of(values)!!.size(display), cost)
+
+    private fun note(key: String, values: Map<String, *>) = SettingsHelp.gpuNote(context.resources, key, values, store.verdict(values))
+
+    @Test fun `nothing is greyed out before a measurement`() {
+        val verdict = store.verdict(pearlTide)!!
+        assertTrue(verdict.pearlFits)
+        assertNull(note("checkbox_sgsr", pearlTide))
+    }
+
+    @Test fun `a slow GPU greys Pearl out with the stream's resolution`() {
+        measure(pearlTide, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
+        assertFalse(store.verdict(pearlTide)!!.pearlFits)
+        assertEquals(context.getString(R.string.help_note_gpu_pearl, "1080p"), note("checkbox_sgsr", pearlTide))
+        assertNull(note("checkbox_sgsr", pearlTide + ("list_sgsr_quality" to "sharpen")))
+    }
+
+    @Test fun `Tide without room says so whatever the GPU`() {
+        val ninety = pearlTide + ("list_fps" to "60")
+        store.recordDisplay(GpuDisplay(1920, 1080, 90f))
+        assertEquals(context.getString(R.string.help_note_tide_no_room, 60, 90), note("list_frame_generation", ninety))
+    }
+
+    @Test fun `a stream starts without what does not fit`() {
+        measure(pearlTide + ("list_fps" to "60"), GpuFit.Cost(15f, 14f, 2.6f, 1f))
+        val config = PreferenceConfiguration().apply {
+            width = 1920; height = 1080; fps = 60f; upscalerEnabled = true; upscalerMode = UpscalerMode.PEARL
+            supersamplingLevel = 1; frameGenMultiplier = 2
+        }
+        store.applyTo(config)
+        assertFalse(config.upscalerEnabled)
+        assertEquals(1, config.frameGenMultiplier)
+    }
+
+    @Test fun `results are kept per set of sizes`() {
+        measure(pearlTide, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
+        assertTrue(store.verdict(pearlTide + ("list_resolution" to "1280x720"))!!.pearlFits)
+    }
+
+    @Test fun `greyed rows follow the verdict, Sharpen only stays open`() {
+        val prefs = context.getSharedPreferences("gpu_fit_rows", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("list_resolution", "1920x1080").putBoolean("checkbox_sgsr", true)
+            .putString("list_sgsr_quality", "pearl").putString("list_frame_generation", "2").commit()
+        val catalog = SettingsCatalog(context)
+        val stream = StreamSettingsStore(catalog) { prefs }
+        fun enabled(key: String, gpu: GpuVerdict?) = stream.enabled(catalog.all.first { it.key == key }, null, gpu)
+        val slow = GpuVerdict(pearlFits = false, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1080)
+        assertFalse(enabled("checkbox_sgsr", slow))
+        assertFalse(enabled("list_pearl_net", slow))
+        assertTrue(enabled("list_sgsr_quality", slow))
+        assertFalse(enabled("list_frame_generation", slow))
+        assertTrue(enabled("checkbox_sgsr", null))
+        prefs.edit().putString("list_sgsr_quality", "sharpen").commit()
+        assertTrue(enabled("checkbox_sgsr", slow))
+        prefs.edit().putString("video_format", "pyrowave").commit()
+        assertTrue(enabled("list_frame_generation", slow))
+    }
+
+    @Test fun `Tide that does not fit says so, PyroWave and unmeasured rows say nothing`() {
+        val slow = GpuVerdict(pearlFits = true, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440)
+        val res = context.resources
+        assertEquals(context.getString(R.string.help_note_gpu_tide, "1440p"), SettingsHelp.gpuNote(res, "list_frame_generation", pearlTide, slow))
+        assertNull(SettingsHelp.gpuNote(res, "list_frame_generation", pearlTide + ("video_format" to "pyrowave"), slow))
+        assertNull(SettingsHelp.gpuNote(res, "list_frame_generation", pearlTide, null))
+        assertNull(SettingsHelp.gpuNote(res, "list_fps", pearlTide, slow))
+        assertTrue(SettingsHelp.details(res, SettingsCatalog(context).all.first { it.key == "list_frame_generation" }, pearlTide, gpu = slow)
+            .contains(context.getString(R.string.help_note_gpu_tide, "1440p")))
+    }
+
+    @Test fun `a measured HDR base counts, a broken one is ignored`() {
+        val hdr = pearlTide + ("list_fps" to "60") + ("checkbox_enable_hdr" to true)
+        measure(hdr, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
+        assertTrue(store.verdict(hdr)!!.pearlFits)
+        store.recordBase(true, Float.NaN)
+        assertTrue(store.verdict(hdr)!!.pearlFits)
+        store.recordBase(true, 9.5f)
+        assertFalse(store.verdict(hdr)!!.pearlFits)
+        assertTrue(store.verdict(pearlTide + ("list_fps" to "60"))!!.pearlFits)
+    }
+
+    @Test fun `a new app version measures again`() {
+        measure(pearlTide, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
+        context.getSharedPreferences(GpuFitStore.FILE, Context.MODE_PRIVATE).edit().putInt("version", 1).commit()
+        val fresh = GpuFitStore(context)
+        assertNull(fresh.display())
+        assertNull(fresh.verdict(pearlTide))
+    }
+
+    @Test fun `settings without a resolution decide nothing`() {
+        assertNull(store.verdict(mapOf("list_fps" to "60")))
+        assertNull(GpuStream.of(mapOf("list_resolution" to "native")))
+    }
+}

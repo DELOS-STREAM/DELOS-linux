@@ -193,6 +193,9 @@
     <string name="help_note_sharpen_only">シャープ化のみモードでは画像をアップスケールしないため、このオプションは効果がありません。</string>
     <string name="help_note_frame_budget">前回、この端末はこの設定でフレームを落としました。DELOS Tide または DELOS Pearl をオフにするか、フレームレートを下げてください。</string>
     <string name="help_note_frame_budget_supersampling">前回、この端末はこの設定でフレームを落としました。スーパーサンプリングを下げる（1.33×）か、DELOS Pearl または DELOS Tide をオフにしてください。</string>
+    <string name="help_note_gpu_pearl">この端末のグラフィックチップは %1$s では DELOS Pearl に追いつけません。解像度やスーパーサンプリングを下げるか、シャープ化のみを選んでください。</string>
+    <string name="help_note_gpu_tide">この端末のグラフィックチップは %1$s では DELOS Tide に追いつけません。解像度やフレームレートを下げるか、DELOS Pearl をオフにしてください。</string>
+    <string name="help_note_tide_no_room">%1$d fps と %2$d Hz の画面では追加フレームの余地がありません。DELOS Tide にはゲームの2倍以上速い画面が必要です（例：120 Hz で 60 fps）。</string>
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
     <string name="stream_help_keyboard">Delos の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>

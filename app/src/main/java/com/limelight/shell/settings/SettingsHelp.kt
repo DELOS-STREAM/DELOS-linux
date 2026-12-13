@@ -38,10 +38,11 @@ object SettingsHelp {
     /**
      * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
      * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice. The upscaler,
-     * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]).
+     * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]),
+     * and DELOS Pearl's and DELOS Tide's rows the reason [gpu] greys them out ([gpuNote]).
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices,
-                budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
+                budget: FrameBudgetHistory = FrameBudgetHistory.NONE, gpu: GpuVerdict? = null): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value }
             ?: spec.choices.firstOrNull { it.value == value }?.let { it.copy(label = spec.storedLabel(value)) }
@@ -51,10 +52,27 @@ object SettingsHelp {
             head.takeIf { it.isNotBlank() },
             res.getString(R.string.help_note_unavailable).takeIf { selected != null && selected !in choices },
             context(res, spec.key, values).takeIf { it.isNotBlank() },
+            gpuNote(res, spec.key, values, gpu),
             frameBudgetNote(spec.key, values, budget)?.let {
                 res.getString(if (it == FrameBudgetMiss.SUPERSAMPLED) R.string.help_note_frame_budget_supersampling else R.string.help_note_frame_budget)
             },
         ).joinToString("\n")
+    }
+
+    /**
+     * Why DELOS Pearl's or DELOS Tide's row is greyed out for [values] ([StreamSettingsStore.enabled] with the same [gpu]): this
+     * device's GPU cannot keep up at the stream's resolution, or Tide has no refresh to fill at this frame rate; null otherwise.
+     */
+    fun gpuNote(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): String? {
+        if (gpu == null || values["video_format"] == "pyrowave") return null
+        val pearlMode = UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+        return when {
+            key in setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net") && pearlMode && !gpu.pearlFits ->
+                res.getString(R.string.help_note_gpu_pearl, "${gpu.lines}p")
+            key == "list_frame_generation" && !gpu.tideRoom -> res.getString(R.string.help_note_tide_no_room, gpu.fps, gpu.refreshHz)
+            key == "list_frame_generation" && !gpu.tideFits -> res.getString(R.string.help_note_gpu_tide, "${gpu.lines}p")
+            else -> null
+        }
     }
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */

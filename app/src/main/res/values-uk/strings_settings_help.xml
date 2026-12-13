@@ -192,6 +192,9 @@
     <string name="help_note_sharpen_only">Цей параметр не діє в режимі «Лише різкість», який не масштабує зображення.</string>
     <string name="help_note_frame_budget">Минулого разу цей пристрій із цими налаштуваннями пропускав кадри. Спробуй вимкнути DELOS Tide або DELOS Pearl чи знизити частоту кадрів.</string>
     <string name="help_note_frame_budget_supersampling">Минулого разу цей пристрій із цими налаштуваннями пропускав кадри. Спробуй слабший суперсемплінг (1.33×) або вимкни DELOS Pearl чи DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">Графічний чип цього пристрою не встигає за DELOS Pearl при %1$s. Спробуй нижчу роздільність або менший суперсемплінг, або обери «Лише різкість».</string>
+    <string name="help_note_gpu_tide">Графічний чип цього пристрою не встигає за DELOS Tide при %1$s. Спробуй нижчу роздільність чи частоту кадрів або вимкни DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">При %1$d fps на екрані %2$d Гц немає місця для додаткових кадрів. DELOS Tide потрібен екран щонайменше вдвічі швидший за гру, наприклад 60 fps на 120 Гц.</string>
 
     <string name="stream_help_resume">Закриває це меню й продовжує стрім.</string>
     <string name="stream_help_keyboard">Відкриває або закриває екранну клавіатуру Delos: хрестовина рухає, %1$s вводить, %2$s закриває. Не системна клавіатура (Ще).</string>

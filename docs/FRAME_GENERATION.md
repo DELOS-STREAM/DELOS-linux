@@ -224,6 +224,27 @@ Android, DELOS for Linux and DELOS for Apple (`FrameBudget.java`):
 5. The GPU time per frame is not part of the rule: it read above the refresh interval on a device that showed every frame.
    A GPU that really cannot keep up drops frames, and those are counted.
 
+### GPU fit (2026-12-13)
+
+Before a stream, Settings measures whether DELOS Pearl and DELOS Tide fit this device's GPU and greys out what does not
+(owner, 2026-12-13). No device lists: the measured passes decide on every device.
+
+1. When the settings shown (PC, per-app or PlayStation) rest for 600 ms at sizes nothing was measured for, a background
+   benchmark (`GpuBenchmark`, a headless GL ES 3.1 context, a few hundred ms) runs the real passes on moving synthetic
+   pictures: Pearl's picture from the stream to its internal size with every step on, Tide's first frame of a pair and a
+   further step at the display's size, and one presentation pass. Each is the median wall time with the GPU drained.
+2. The costs are stored per set of sizes (stream, Pearl's internal size, display, SDR/HDR) with the display's landscape size
+   and highest refresh rate (`GpuFitStore`, file `delos_gpu_fit`); a new app version clears them.
+3. The rule (`GpuFit`): per game frame (`1000 / fps` ms) the work may take at most 90 %. Pearl: the base (the presentation
+   pass, or a larger per-frame cost that streams measured, as DELOS for Linux's HDR window) plus one Pearl picture. Tide:
+   the base on every refresh a game frame spans, Pearl's picture when Pearl runs, the first frame of the pair and every
+   further step. Tide has no room when a game frame spans fewer than two refreshes (60 fps on 90 Hz).
+4. Pearl that does not fit greys out the upscaler switch and the Neural model row (the Mode row stays open for Sharpen
+   only); Tide without room or that does not fit greys out its row. The help says why (`help_note_gpu_pearl`,
+   `help_note_gpu_tide`, `help_note_tide_no_room`). PyroWave streams are not affected.
+5. A stream starts with what Settings shows: greyed-out Pearl or Tide does not run (`GpuFitStore.applyTo` in
+   `DelosStreamActivity.onCreate`). Until a measurement exists nothing is greyed out except Tide without room.
+
 ## Settings
 
 `res/xml/preferences.xml`, `res/values/arrays.xml` and `PreferenceConfiguration.parseFrameGenMultiplier` define the
@@ -263,6 +284,8 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | `java/com/limelight/binding/video/TideMotionSwitch.kt` | Debug builds' hidden `tide_motion` switch forcing the own motion |
 | `java/com/limelight/binding/video/FrameBudget.java` | The frame budget rule: combination key, per-stream tally and verdicts (shared with DELOS for Linux) |
 | `java/com/limelight/shell/settings/FrameBudgetStore.kt` | The device's stored misses and the Settings note of the Pearl, supersampling and Tide rows |
+| `java/com/limelight/binding/video/GpuFit.java`, `GpuBenchmark.java` | The GPU fit rule (shared with DELOS for Linux) and Android's benchmark of the real passes |
+| `java/com/limelight/shell/settings/GpuFitStore.kt` | The device's measured costs per set of sizes, the Settings verdict and the stream-start rule |
 | `java/com/limelight/binding/video/TideCamera.java`, `TideCameraFit.java` | The fast-camera search's GL passes; its constants and robust CPU fit (shared with DELOS for Linux like `TideDecisions`) |
 | `jni/pyrowave-renderer/sgsr_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls; the directory name does not imply PyroWave support |
 | `java/com/limelight/binding/video/DelosOutput.java` | GL-thread ownership, generated-step callbacks, SDR/HDR presentation, error handling and rate sampling |

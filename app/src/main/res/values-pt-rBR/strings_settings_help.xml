@@ -191,6 +191,9 @@
     <string name="help_note_sharpen_only">Esta opção não tem efeito no modo Somente nitidez, que não aumenta a escala da imagem.</string>
     <string name="help_note_frame_budget">Da última vez, este dispositivo perdeu quadros com estas configurações. Tente desligar o DELOS Tide ou o DELOS Pearl, ou reduzir a taxa de quadros.</string>
     <string name="help_note_frame_budget_supersampling">Da última vez, este dispositivo perdeu quadros com estas configurações. Tente um supersampling menor (1,33×) ou desligue o DELOS Pearl ou o DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">O chip gráfico deste dispositivo não acompanha o DELOS Pearl em %1$s. Tente uma resolução menor ou menos superamostragem, ou escolha Somente nitidez.</string>
+    <string name="help_note_gpu_tide">O chip gráfico deste dispositivo não acompanha o DELOS Tide em %1$s. Tente uma resolução ou taxa de quadros menor, ou desligue o DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">Não há espaço para quadros extras a %1$d fps numa tela de %2$d Hz. O DELOS Tide precisa de uma tela pelo menos duas vezes mais rápida que o jogo, como 60 fps em 120 Hz.</string>
     <string name="stream_help_resume">Fecha este menu e continua o stream.</string>
     <string name="stream_help_keyboard">Abre/fecha o teclado do app Delos: direcional move, %1$s digita, %2$s fecha. Teclado do sistema fica em Mais.</string>
     <string name="stream_help_overlay">Alterna estatísticas completas, compactas e desligadas. FPS 1%% inferior resume os quadros mais lentos de cerca de dez segundos.</string>

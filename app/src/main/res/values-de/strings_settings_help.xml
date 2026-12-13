@@ -209,6 +209,9 @@
     <string name="help_note_sharpen_only">Diese Option hat im Modus „Nur schärfen“ keine Wirkung, da das Bild dort nicht hochskaliert wird.</string>
     <string name="help_note_frame_budget">Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Schalte DELOS Tide oder DELOS Pearl aus oder wähle eine niedrigere Bildrate.</string>
     <string name="help_note_frame_budget_supersampling">Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Versuche weniger Supersampling (1.33×) oder schalte DELOS Pearl oder DELOS Tide aus.</string>
+    <string name="help_note_gpu_pearl">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s nicht. Wähle eine niedrigere Auflösung oder weniger Supersampling, oder „Nur schärfen“.</string>
+    <string name="help_note_gpu_tide">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s nicht. Wähle eine niedrigere Auflösung oder Bildrate, oder schalte DELOS Pearl aus.</string>
+    <string name="help_note_tide_no_room">Bei %1$d fps auf einem %2$d-Hz-Bildschirm ist kein Platz für zusätzliche Bilder. DELOS Tide braucht einen Bildschirm, der mindestens doppelt so schnell ist wie das Spiel, etwa 60 fps auf 120 Hz.</string>
 
     <!-- Stream menu help: stream_help_<slug of the item key>. The keys are the English item names the menu uses as identifiers. -->
     <string name="stream_help_resume">Schließt das Menü und setzt den Stream fort.</string>

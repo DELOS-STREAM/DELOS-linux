@@ -190,6 +190,9 @@
     <string name="help_note_sharpen_only">Cette option n\'a aucun effet en mode Netteté seule, qui n\'agrandit pas l\'image.</string>
     <string name="help_note_frame_budget">La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie de désactiver DELOS Tide ou DELOS Pearl, ou de baisser la fréquence d\'images.</string>
     <string name="help_note_frame_budget_supersampling">La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie un supersampling plus faible (1,33×) ou désactive DELOS Pearl ou DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">La puce graphique de cet appareil ne suit pas DELOS Pearl en %1$s. Essaie une résolution plus basse ou moins de suréchantillonnage, ou choisis Netteté seule.</string>
+    <string name="help_note_gpu_tide">La puce graphique de cet appareil ne suit pas DELOS Tide en %1$s. Essaie une résolution ou une fréquence d\'images plus basse, ou désactive DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">Pas de place pour des images en plus à %1$d fps sur un écran %2$d Hz. DELOS Tide a besoin d\'un écran au moins deux fois plus rapide que le jeu, comme 60 fps sur 120 Hz.</string>
     <string name="stream_help_resume">Ferme ce menu et reprend le stream.</string>
     <string name="stream_help_keyboard">Clavier Delos : croix pour déplacer, %1$s saisir, %2$s fermer. Clavier système dans Plus.</string>
     <string name="stream_help_overlay">Alterne stats complètes, compactes, arrêt. FPS 1 %% bas : images les plus lentes sur environ 10 s.</string>

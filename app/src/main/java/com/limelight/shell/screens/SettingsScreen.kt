@@ -212,6 +212,7 @@ fun SettingsScreen(
     // A row's search terms depend on its setting and the language only; the list is rebuilt on every focus move
     val searchTerms = remember(res) { HashMap<String, String>() }
     val budget = rememberFrameBudget()
+    val gpu = rememberGpuFit(values)
     val classic = profiles.catalog.visible.filter { spec ->
         spec.key !in (capabilities?.hidden ?: emptySet()) &&
             com.limelight.shell.settings.TouchOnlySettings.shown(spec,
@@ -238,8 +239,8 @@ fun SettingsScreen(
         val description = if (spec.key == "checkbox_enable_hdr" && capabilities?.brokenHdr == true)
             res.getString(R.string.settings_screen_hdr_firmware) else spec.description
         SettingsItem(spec.key, spec.tab, spec.section, spec.icon, spec.label,
-            description, row, stream.enabled(spec, capabilities),
-            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget),
+            description, row, stream.enabled(spec, capabilities, gpu),
+            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget, gpu),
             searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values))
     }
     val withLink = withLinkRows(classic, guidance, pc, values, profiles.catalog.all.firstOrNull { it.key == "seekbar_bitrate_kbps" }) { spec, kbps -> stream.write(spec, kbps) }
