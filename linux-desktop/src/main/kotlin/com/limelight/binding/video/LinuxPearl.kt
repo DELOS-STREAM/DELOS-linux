@@ -14,7 +14,7 @@ import com.limelight.desktop.nativeapi.LinuxGl
  * and carry (two of each, in turn), and forgets them when the stream's size, its orientation, the HDR state, the Sharpness or the
  * net's strength changes. Runs in the GL context current on the calling thread; every texture and program belongs to it.
  */
-internal class LinuxPearl(private val tenBit: Boolean, private val net: NacreNet = load(false)) {
+internal class LinuxPearl(private val tenBit: Boolean, private val net: NacreNet = load(LinuxPearlNetSwitch.NACRE)) {
     /** One picture's inputs of Pearl's steps (Pearl.Frame), filled by the caller before each [render]. */
     class Frame {
         /** The stream's mean quantiser step ([StreamQp.meanQstep]; 0: unknown, the quantiser's steps off). */
@@ -45,8 +45,6 @@ internal class LinuxPearl(private val tenBit: Boolean, private val net: NacreNet
         }
     }
 
-    /** This Pearl runs gq1, the debug comparison switch's old net (Pearl.oldNet). */
-    val oldNet: Boolean get() = !net.hasOut()
     // Layer 1's bias of this frame (NacreNet.l1Bias)
     private val l1Bias = FloatArray(net.channels)
     private val names = arrayOf(DEBLOCK, MEAN, NET_FEATURES, NET_CONTEXT, NET_HEADS, MIX, CDEF_STATS, CDEF_DIR, SMOOTH, CHANGE, DETAIL,
@@ -533,8 +531,15 @@ internal class LinuxPearl(private val tenBit: Boolean, private val net: NacreNet
     }
 
     companion object {
-        /** The net Pearl runs: Nacre, or gq1 ([oldNet]; its weights are in debug builds only, `-PdelosDebug`). */
-        fun load(oldNet: Boolean): NacreNet = NacreNet.parse(LinuxGlPrograms.asset(if (oldNet) NacreNet.OLD_WEIGHTS else NacreNet.WEIGHTS))
+        /**
+         * The net Pearl runs ([LinuxPearlNetSwitch]): Nacre 2, or its faithful variant or gq1 (their weights are in debug builds
+         * only, `-PdelosDebug`).
+         */
+        fun load(net: Int): NacreNet = NacreNet.parse(LinuxGlPrograms.asset(when (net) {
+            LinuxPearlNetSwitch.FAITHFUL -> NacreNet.FAITHFUL_WEIGHTS
+            LinuxPearlNetSwitch.OLD -> NacreNet.OLD_WEIGHTS
+            else -> NacreNet.WEIGHTS
+        }))
 
         const val DEBLOCK = "delos/pearl_deblock.frag"
         const val MEAN = "delos/pearl_mean.frag"

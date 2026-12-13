@@ -174,6 +174,8 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var context = 0L
     private var pearl: LinuxPearl? = null
     private var pearlTenBit = false
+    // The net the current Pearl runs (LinuxPearlNetSwitch)
+    private var pearlNet = LinuxPearlNetSwitch.NACRE
     // Pearl's steps' inputs of the picture drawn now, and the repeat test before it shows a near-empty frame's previous picture again
     // without frame generation (DelosOutput.java's pearlFrame and pearlRepeat, PearlSteps.PEARL_REUSE_NEAR_EMPTY)
     private val pearlFrame = LinuxPearl.Frame()
@@ -366,7 +368,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         val level = supersamplingLevel
         // The net is part of what the picture was drawn with: the debug comparison switch shows at once, a repeat included
         val settings = listOf<Any>(width, height, w, h, quality, sharpness, level, topRowLast, generating, tenBit, hdr,
-            LinuxPearlNetSwitch.oldNet())
+            LinuxPearlNetSwitch.net())
         val key = listOf<Any>(picture, source) + settings
         drewPicture = false
         if (key == lastKey) return lastOutput
@@ -622,12 +624,13 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
                 // DELOS Pearl reconstructs at the internal size; the window's draw only resamples to the display (DelosOutput.java:792-803)
                 // A ten-bit picture keeps its precision in Pearl's stream-size pictures (Pearl.java's tenBit), and the debug comparison
                 // switch changes the net live (LinuxPearlNetSwitch): a new Pearl for either
-                val oldNet = LinuxPearlNetSwitch.oldNet()
-                val stage = pearl?.takeIf { pearlTenBit == tenBit && it.oldNet == oldNet } ?: run {
+                val net = LinuxPearlNetSwitch.net()
+                val stage = pearl?.takeIf { pearlTenBit == tenBit && pearlNet == net } ?: run {
                     pearl?.release()
                     pearl = null
                     pearlTenBit = tenBit
-                    LinuxPearl(tenBit, LinuxPearl.load(oldNet)).also { pearl = it }
+                    pearlNet = net
+                    LinuxPearl(tenBit, LinuxPearl.load(net)).also { pearl = it }
                 }
                 stage.render(source, width, height, topRowLast, outputFramebuffer, internalWidth, internalHeight, sharpness / 100f,
                     // The net's strength follows the display's height h, what the player sees after any supersampling (DelosOutput.java:799)

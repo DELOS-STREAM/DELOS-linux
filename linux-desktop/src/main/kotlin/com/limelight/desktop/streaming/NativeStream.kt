@@ -898,9 +898,9 @@ internal class NativeStream(
         override fun setUpscalingSharpness(percent: Int) { output?.setUpscalingSharpness(percent) }
         override fun setSupersamplingLevel(level: Int) { output?.setSupersamplingLevel(level) }
         // DELOS Pearl's net comparison (Android's PearlNetSwitch): a debug build's row only (LinuxPearlNetSwitch), live in SDR and HDR
-        override val pearlNetOld: Boolean?
-            get() = if (com.limelight.BuildConfig.DEBUG) com.limelight.binding.video.LinuxPearlNetSwitch.oldNet() else null
-        override fun setPearlNetOld(old: Boolean) = com.limelight.binding.video.LinuxPearlNetSwitch.setOldNet(old)
+        override val pearlNet: Int?
+            get() = if (com.limelight.BuildConfig.DEBUG) com.limelight.binding.video.LinuxPearlNetSwitch.net() else null
+        override fun setPearlNet(net: Int) = com.limelight.binding.video.LinuxPearlNetSwitch.setNet(net)
         // DELOS Tide (MediaCodecDecoderRenderer's isFrameGenAvailable, setFrameGenMultiplier): after the DELOS output, SDR and HDR
         override val isFrameGenAvailable: Boolean get() = output != null
         override val frameGenMultiplier: Int get() = output?.frameGenMultiplier ?: 1

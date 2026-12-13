@@ -39,7 +39,7 @@ class LinuxPearlGlTest {
 
     @Test fun pearlOnTheDesktopGlFollowsTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(false)
+        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
         val pearl = LinuxPearl(false)
         try {
             for ((size, sharpness) in listOf(intArrayOf(256, 144, 384, 216) to 0f, intArrayOf(256, 144, 512, 288) to 1f)) {
@@ -122,7 +122,7 @@ class LinuxPearlGlTest {
 
     @Test fun pearlOnTenBitPqFollowsTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(false)
+        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
         // The HDR window's stream copy: RGBA16F with ten-bit PQ code values, Pearl's pictures in half floats (Pearl.java's tenBit)
         val pearl = LinuxPearl(true)
         try {
@@ -204,7 +204,7 @@ class LinuxPearlGlTest {
      */
     @Test fun pearlsStepsOnTheDesktopGlFollowTheCpuReference() {
         gl()
-        val net = LinuxPearl.load(false)
+        val net = LinuxPearl.load(LinuxPearlNetSwitch.NACRE)
         val w = 256
         val h = 144
         val ow = 384
@@ -289,7 +289,8 @@ class LinuxPearlGlTest {
      */
     @Test fun pearlOnTheDesktopGlFollowsThePyTorchGoldenPictures() {
         gl()
-        val nets = listOf(LinuxPearl.load(false) to "nacre_golden.json",
+        val nets = listOf(LinuxPearl.load(LinuxPearlNetSwitch.NACRE) to "nacre_golden.json",
+            NacreNet.parse(java.io.File("../app/src/debug/assets/" + NacreNet.FAITHFUL_WEIGHTS).readText()) to "nacre_faithful_golden.json",
             NacreNet.parse(java.io.File("../app/src/debug/assets/" + NacreNet.OLD_WEIGHTS).readText()) to "pearl_gq1_golden.json")
         for ((net, file) in nets) {
             val golden = com.google.gson.Gson().fromJson(java.io.File("../app/src/test/resources/$file").readText(), Golden::class.java)
@@ -302,7 +303,6 @@ class LinuxPearlGlTest {
                 for (tenBit in listOf(false, true)) {
                     val pearl = LinuxPearl(tenBit, net)
                     try {
-                        assertEquals(file == "pearl_gq1_golden.json", pearl.oldNet)
                         val source = upload(stream, false, tenBit)
                         val target = LinuxGl.glGenTexture()
                         LinuxGl.glBindTexture(LinuxGl.GL_TEXTURE_2D, target)
