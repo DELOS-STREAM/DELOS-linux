@@ -90,7 +90,7 @@ internal class PsRedirectWatch(private val initial: String?, val duid: String? =
 object PsDesktopStreams {
     @Volatile var launch: ((String, String, Boolean) -> Unit)? = null
     @Volatile var prefetch: ((String) -> Unit)? = null
-    /** Whether a Kishi V3 Pro XL is connected (DELOS for Linux: its haptics hidraw node), for [sensaPadConnected]. */
+    /** Whether a Kishi V3 Pro XL is connected (DELOS for Linux: its haptics hidraw node), for [sensaPadConnected] and the stream menu. */
     @Volatile var sensaPad: (() -> Boolean)? = null
 }
 
