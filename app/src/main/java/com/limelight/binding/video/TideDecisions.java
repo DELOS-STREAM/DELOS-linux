@@ -70,8 +70,15 @@ final class TideDecisions {
         return interval * 4 > reference * 5 ? 1 : interval * 4 < reference * 3 ? -1 : 0;
     }
 
+    /**
+     * Refreshes a game frame spans: the interval over the refresh period, rounded down unless it is within a quarter of the next
+     * whole count. A 60 fps game on a 90 Hz panel spans 1.5 refreshes: rounded to 2, every pair planned a step the next picture
+     * always cut (Steam Deck, 2026-12-13: 503 late steps in 600 refreshes), so it is 1 and shows no generated frames. 60 fps on
+     * 120 Hz, 30 fps on 90 or 120 Hz and 24 fps on 120 Hz keep their whole counts; 60 fps on 144 Hz (2.4) and 48 fps on 120 Hz
+     * (2.5) are 2.
+     */
     static int refreshes(long interval, long period) {
-        return Math.max(1, Math.round(interval / (float) period));
+        return Math.max(1, (int) Math.floor(interval / (double) period + 0.25));
     }
 
     /**

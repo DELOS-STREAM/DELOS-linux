@@ -169,6 +169,11 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
 2. Damping shortens a pair's steps only when its picture difference fell under half of the previous pair's, from the
    full way at half down to 60 % at no difference (`damping`); before, any pair under 70 % was damped down to 30 %.
 3. The overlay's generated rate counts frames handed to the display (`Tide.countPresented`), not frames drawn.
+4. The refreshes a game frame spans are its interval over the refresh period, rounded down unless within a quarter of the
+   next whole count (`TideDecisions.refreshes`, 2026-12-13). 60 fps on a 90 Hz panel (1.5) is 1, so no frames are generated
+   there: rounded up to 2, every pair planned a step the next picture always cut (Steam Deck: 503 late steps in 600 refreshes).
+   60 fps on 120 Hz, 30 fps on 90 or 120 Hz and 24 fps on 120 Hz keep their whole counts; 60 fps on 144 Hz (2.4) and
+   48 fps on 120 Hz (2.5) are 2.
 
 ### Cost with supersampling and repeated frames (2026-12-12)
 
@@ -176,6 +181,11 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    once per picture (`DelosOutput.downscaleForGeneration`, the presentation pass), and the presentation then shows it and every
    generated frame unscaled. Before, the pair, the motion estimation's luma (half the picture's size) and every generated frame
    were at the supersampled size (1440p on a 1080p display: 1.8 times the pixels).
+   A stream larger than the display is treated the same (2026-12-13): DELOS for Linux resamples the decoded picture, or Sharpen
+   only's, to the window once per picture when Tide runs (`LinuxDelosOutput`; a 1080p stream on the Steam Deck's 1280 × 800 ran
+   Tide on a 960 × 536 luma), and DELOS for Apple measures the motion at half the size the picture is shown at
+   (`MetalTide.shown`). On Android, Pearl already draws at the display's size; with Sharpen only or Tide alone the surface has
+   the stream's size and the compositor scales it, so Tide stays at the stream's size there.
 2. A 30 fps game in a 60 fps stream decodes every picture twice. The repeat arrives on the refresh where the picture itself is
    shown as interpolation's last step; Pearl ran again for it before, and the GPU it held could make that step miss its refresh.
    The repeat test now runs before Pearl (item 4 above), on two small sample pictures of the grid (`CELLS_X`·4 × `CELLS_Y`·4).

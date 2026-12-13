@@ -49,6 +49,25 @@ public class TideDecisionsTest {
         assertEquals(1, TideDecisions.refreshes(1, 100));
     }
 
+    private static final long FPS_60 = 16_666_667, FPS_48 = 20_833_333, FPS_30 = 33_333_333, FPS_24 = 41_666_667;
+    private static final long HZ_90 = 11_111_111, HZ_120 = 8_333_333, HZ_144 = 6_944_444;
+
+    @Test public void sixtyFpsOnNinetyHertzPlansNoGeneratedFrames() {
+        assertEquals(1, TideDecisions.refreshes(FPS_60, HZ_90));
+        assertEquals(1, TideDecisions.steps(TideDecisions.refreshes(FPS_60, HZ_90), 2));
+    }
+
+    @Test public void wholeAndNearWholeRatiosKeepTheirRefreshes() {
+        assertEquals(2, TideDecisions.refreshes(FPS_60, HZ_120));
+        assertEquals(3, TideDecisions.refreshes(FPS_30, HZ_90));
+        assertEquals(4, TideDecisions.refreshes(FPS_30, HZ_120));
+        assertEquals(5, TideDecisions.refreshes(FPS_24, HZ_120));
+        assertEquals(2, TideDecisions.refreshes(FPS_60, HZ_144));
+        assertEquals(2, TideDecisions.refreshes(FPS_48, HZ_120));
+        // Jitter just under a whole count still plans it
+        assertEquals(2, TideDecisions.refreshes(HZ_120 * 2 - 1_500_000, HZ_120));
+    }
+
     private static final long PERIOD_120_HZ = 8_333_333;
 
     /** The refreshes planned per pair, as Tide.onRealFrame plans them, for picture intervals in microseconds. */
