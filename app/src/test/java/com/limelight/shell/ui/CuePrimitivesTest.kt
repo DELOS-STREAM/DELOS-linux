@@ -9,11 +9,13 @@ class CuePrimitivesTest {
     private fun shape(haptic: CueHaptic) = primitivesFor(haptic).map { Triple(it.primitive, it.scale, it.delayMs) }
 
     @Test
-    fun eachFeelHasItsPrimitive() {
-        assertEquals(listOf(Triple(Composition.PRIMITIVE_TICK, 1f, 0)), shape(CueHaptic.TICK))
-        assertEquals(listOf(Triple(Composition.PRIMITIVE_CLICK, 1f, 0)), shape(CueHaptic.CLICK))
-        assertEquals(listOf(Triple(Composition.PRIMITIVE_LOW_TICK, 1f, 0)), shape(CueHaptic.SOFT))
-        assertEquals(listOf(Triple(Composition.PRIMITIVE_QUICK_RISE, 0.5f, 0)), shape(CueHaptic.SWIPE))
+    fun everyFeelIsItsOwnComposition() {
+        assertEquals(CueHaptic.entries.size, CueHaptic.entries.map { shape(it) }.toSet().size)
+    }
+
+    @Test
+    fun aClickIsATapAndADeepBody() {
+        assertEquals(listOf(Composition.PRIMITIVE_CLICK, Composition.PRIMITIVE_LOW_TICK), primitivesFor(CueHaptic.CLICK).map { it.primitive })
     }
 
     @Test

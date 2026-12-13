@@ -81,34 +81,47 @@ class RazerHapticsTest {
     }
 
     @Test
-    fun everyClickIsOneFrameTheSameOnBothGrips() {
-        // A tick: the first two keyframes at full strength, ~131 Hz, both grips alike
-        val full = RazerPair(63, 35)
-        assertArrayEquals(RazerHaptics.report(arrayOf(full, full), arrayOf(full, full)), RazerHaptics.clickReport(RazerClickKind.TICK, true))
-        // A firm click: a fading third keyframe and a ~59 Hz body as a second band
-        val body = RazerPair(63, 10)
-        val firm = arrayOf(arrayOf(full, full, RazerPair(31, 35)), arrayOf(body, body))
-        assertArrayEquals(RazerHaptics.report(firm, firm), RazerHaptics.clickReport(RazerClickKind.FIRM, true))
-        // A soft click: weaker and deeper, three fading keyframes at ~59 Hz
-        val soft = arrayOf(RazerPair(44, 10), RazerPair(44, 10), RazerPair(22, 10))
-        assertArrayEquals(RazerHaptics.report(soft, soft), RazerHaptics.clickReport(RazerClickKind.SOFT, true))
+    fun everyClickFrameIsOneTheDriverAcceptsTheSameOnBothGrips() {
+        val validator = SensaAnalyserTest()
+        for (kind in RazerClickKind.values()) {
+            for (sensa in listOf(true, false)) {
+                val frames = RazerHaptics.clickFrames(kind, sensa)
+                assertTrue("$kind", frames.isNotEmpty())
+                for (frame in frames) {
+                    val channels = validator.decode(frame)
+                    assertTrue("$kind sensa $sensa", channels != null && channels[0] == channels[1])
+                }
+            }
+            // A V3 Pro's click lasts as long as the XL's
+            assertEquals("$kind", RazerHaptics.clickKeyframes(kind).size, RazerHaptics.clickFrames(kind, false).size)
+        }
     }
 
     @Test
-    fun aSwipeSweepsItsPitchUpGently() {
-        val keys = RazerHaptics.SWIPE_KEYFRAMES
-        assertEquals(RazerHaptics.PAIRS_PER_CHANNEL, keys.size)
-        assertTrue(keys.toList().zipWithNext().all { (a, b) -> a.frequency < b.frequency })
-        assertTrue(keys.all { it.amplitude in 1 until RazerHaptics.MAX_FRAME_AMPLITUDE })
-        assertArrayEquals(RazerHaptics.report(keys, keys), RazerHaptics.clickReport(RazerClickKind.SWIPE, true))
-    }
-
-    @Test
-    fun aKishiWithoutSensaGetsOneFrameOfRumbleOnBothGrips() {
-        // The V3 Pro's actuators are not measured: one frame of the proven shape, the heavy frequency on both grips
-        assertArrayEquals(RazerHaptics.report(255, 0), RazerHaptics.clickReport(RazerClickKind.TICK, false))
-        assertArrayEquals(RazerHaptics.report(255, 0), RazerHaptics.clickReport(RazerClickKind.FIRM, false))
-        assertArrayEquals(RazerHaptics.report(176, 0), RazerHaptics.clickReport(RazerClickKind.SOFT, false))
-        assertArrayEquals(RazerHaptics.report(128, 0), RazerHaptics.clickReport(RazerClickKind.SWIPE, false))
+    fun theClicksDifferInLengthPitchAndEnvelope() {
+        fun keys(kind: RazerClickKind) = RazerHaptics.clickKeyframes(kind).flatMap { frame -> frame.flatMap { it.toList() } }
+        fun sounding(kind: RazerClickKind) = keys(kind).filter { it.amplitude > 0 }
+        val full = RazerHaptics.MAX_FRAME_AMPLITUDE
+        // A tick and a buzz take one frame, a click and a swipe two, a soft click three
+        assertEquals(mapOf(RazerClickKind.TICK to 1, RazerClickKind.BUZZ to 1, RazerClickKind.FIRM to 2, RazerClickKind.SWIPE to 2, RazerClickKind.SOFT to 3),
+            RazerClickKind.values().associateWith { RazerHaptics.clickKeyframes(it).size })
+        // A tick: only the first two keyframes, at full strength, higher than any click, buzz or soft click
+        assertTrue(RazerHaptics.clickKeyframes(RazerClickKind.TICK)[0].all { band -> band.size == 2 && band.all { it.amplitude == full } })
+        val tickLowest = sounding(RazerClickKind.TICK).minOf { it.frequency }
+        for (kind in listOf(RazerClickKind.FIRM, RazerClickKind.BUZZ, RazerClickKind.SOFT)) {
+            assertTrue("$kind", sounding(kind).all { it.frequency < tickLowest })
+        }
+        // A buzz is full through the whole frame
+        assertTrue(keys(RazerClickKind.BUZZ).all { it.amplitude == full })
+        // A click's body is lower than its attack and rings on into the second frame
+        val firm = RazerHaptics.clickKeyframes(RazerClickKind.FIRM)
+        assertTrue(firm[0][1][0].frequency < firm[0][0][0].frequency && firm[1][0][0].amplitude == full)
+        // A soft click is the lowest and gentlest, swelling up and back down
+        val soft = keys(RazerClickKind.SOFT).map { it.amplitude }
+        assertTrue(sounding(RazerClickKind.SOFT).all { it.frequency < firm[0][1][0].frequency && it.amplitude < 50 })
+        val peak = soft.indexOf(soft.max())
+        assertTrue(peak > 0 && peak < soft.size - 1 && soft.first() < soft.max() / 2 && soft.last() < soft.max() / 2)
+        // A swipe's pitch rises keyframe by keyframe across both frames
+        assertTrue(keys(RazerClickKind.SWIPE).zipWithNext().all { (a, b) -> a.frequency < b.frequency })
     }
 }

@@ -86,8 +86,9 @@ class RazerHapticsOutput private constructor(context: Context) {
         }
 
         /**
-         * Plays an interface cue's [clicks] (their frames each at its time, [RazerClick]), with the silent frame after each. A
-         * new cue replaces the clicks of one still playing; the rumble levels stay as they are. False when no Kishi is open.
+         * Plays an interface cue's [clicks] (each at its time, [RazerClick]), the frames of each back to back and the silent
+         * frame after each. A new cue replaces the clicks of one still playing; the rumble levels stay as they are. False when
+         * no Kishi is open.
          */
         fun click(clicks: List<RazerClick>): Boolean {
             if (!ready) return false
@@ -195,7 +196,7 @@ class RazerHapticsOutput private constructor(context: Context) {
         handler.removeCallbacksAndMessages(CLICK)
         val start = SystemClock.uptimeMillis()
         for (click in clicks) {
-            handler.postAtTime({ opened?.stream?.playOnce(click.report) }, CLICK, start + click.milliseconds)
+            handler.postAtTime({ opened?.stream?.playOnce(click.frames) }, CLICK, start + click.milliseconds)
         }
     }
 

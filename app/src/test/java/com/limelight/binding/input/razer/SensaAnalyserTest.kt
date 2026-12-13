@@ -327,7 +327,7 @@ class SensaAnalyserTest {
     private fun isStreamFrame(report: ByteArray): Boolean = decode(report) != null
 
     /** The bands of each channel of a frame the driver accepts, null when it refuses it. */
-    private fun decode(report: ByteArray): List<List<List<RazerPair>>>? {
+    internal fun decode(report: ByteArray): List<List<List<RazerPair>>>? {
         if (report.size != 64 || report[0].toInt() != 0x02 || report[2].toInt() != 0 || report[3].toInt() != 1 || report[4].toInt() != 0x0E) return null
         val reader = BitReader(report.copyOfRange(5, 64))
         if (reader.read(7) != 30) return null

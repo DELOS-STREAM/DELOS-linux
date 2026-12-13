@@ -158,7 +158,8 @@ class RazerHapticsStreamTest {
         assertTrue(transport.sent.isEmpty())
     }
 
-    private val click = RazerHaptics.clickReport(RazerClickKind.FIRM, true)
+    /** A click of two frames. */
+    private val click = RazerHaptics.clickFrames(RazerClickKind.FIRM, true)
 
     private fun assertSent(vararg reports: ByteArray) {
         assertEquals(reports.size, transport.sent.size)
@@ -166,25 +167,29 @@ class RazerHapticsStreamTest {
     }
 
     @Test
-    fun aClickWhileIdleIsOneFrameAndTheSilentFrame() {
+    fun aClickWhileIdlePlaysItsFramesBackToBackAndTheSilentFrame() {
+        assertEquals(2, click.size)
         stream.playOnce(click)
-        assertSent(click)
+        assertSent(click[0])
         assertTrue(transport.ticking)
         tickAndEcho()
-        assertSent(click, RazerHaptics.silentReport())
+        assertSent(*click)
+        tickAndEcho()
+        assertSent(*click, RazerHaptics.silentReport())
         assertFalse(transport.ticking)
         tickAndEcho()
-        assertEquals(2, transport.sent.size)
+        assertEquals(3, transport.sent.size)
     }
 
     @Test
-    fun aClickDuringRumbleTakesOneFrameAndTheRumbleGoesOn() {
+    fun aClickDuringRumbleTakesItsFramesAndTheRumbleGoesOn() {
         stream.setLevels(128, 128)
         stream.playOnce(click)
         tickAndEcho()
         tickAndEcho()
+        tickAndEcho()
         val rumble = RazerHaptics.report(128, 128)
-        assertSent(rumble, click, rumble)
+        assertSent(rumble, *click, rumble)
         assertTrue(transport.ticking)
     }
 
@@ -195,8 +200,19 @@ class RazerHapticsStreamTest {
         stream.setLevels(0, 0)
         tickAndEcho()
         tickAndEcho()
-        assertSent(RazerHaptics.report(128, 128), click, RazerHaptics.silentReport())
+        tickAndEcho()
+        assertSent(RazerHaptics.report(128, 128), *click, RazerHaptics.silentReport())
         assertFalse(transport.ticking)
+    }
+
+    @Test
+    fun aNewerClickReplacesTheFramesStillWaiting() {
+        val tick = RazerHaptics.clickFrames(RazerClickKind.TICK, true)
+        stream.playOnce(click)
+        stream.playOnce(tick)
+        tickAndEcho()
+        tickAndEcho()
+        assertSent(click[0], *tick, RazerHaptics.silentReport())
     }
 
     @Test

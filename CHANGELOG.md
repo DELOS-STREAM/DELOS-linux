@@ -41,6 +41,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 
 ### Changed
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly and precisely, a firm press clicks as in Steam, and the left trackpad scrolls like a touch screen. In Game Mode the trackpads also work in DELOS itself.
+- **Interface haptics with their own feel:** The handheld and your controllers now answer each action in its own way, the same in both hands: a short sharp tick when you move, a firm thunk when you select, a gentle low swell when you go back, a double buzz on an error and a rising sweep when you switch tabs. The feels are a bit stronger and clearly different from each other.
 - **Tablet library layout:** On taller screens such as 4:3 tablets, the row of games now stays at the bottom of the screen and the game background grows to fill more of it, like on DELOS for Apple. ([#96](https://github.com/DELOS-STREAM/DELOS-android/issues/96), [#98](https://github.com/DELOS-STREAM/DELOS-android/issues/98))
 - **Sharper default resolution on big screens:** Until you pick a resolution, tablets, TVs and computer monitors now stream at 1080p in their own shape. Phones and handhelds keep a lighter 720p size.
 - **DELOS Pearl cleans compression ringing and flicker better:** Pearl now calms the ringing next to edges, keeps still parts of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame shows the last picture again instead of being worked on twice.

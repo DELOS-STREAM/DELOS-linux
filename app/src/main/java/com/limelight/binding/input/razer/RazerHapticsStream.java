@@ -1,5 +1,8 @@
 package com.limelight.binding.input.razer;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+
 /**
  * When frames go to a Kishi's haptics interface ({@link RazerHaptics}). The device rules, from rumblebridge and the tests
  * on the XL, live here so every platform keeps them:
@@ -20,9 +23,9 @@ package com.limelight.binding.input.razer;
  *     only after it has answered in between.</li>
  * </ol>
  * Three sources fill the frames: two-level rumble ({@link #setLevels}), a DualSense haptics waveform ({@link #playWaveform},
- * turned into keyframes by a {@link SensaAnalyser}) and one-frame interface clicks ({@link #playOnce}). A click takes the
- * next frame; while the waveform's frame vibrates it plays instead of the levels; "audible" is any of them. The analyser
- * runs on the tick, under the stream's lock.
+ * turned into keyframes by a {@link SensaAnalyser}) and interface clicks of one or more frames ({@link #playOnce}). A
+ * click takes the next frames; while the waveform's frame vibrates it plays instead of the levels; "audible" is any of
+ * them. The analyser runs on the tick, under the stream's lock.
  *
  * <p>The platform supplies the writes and a repeating 30 ms tick ({@link Transport}); the stream is pure logic, the same in
  * DELOS for Android, Linux (this file) and Apple ({@code RazerHapticsStream.swift}).
@@ -56,8 +59,8 @@ public final class RazerHapticsStream {
     private boolean closed;
     /** Frames written since the pad's last echo. */
     private int unanswered;
-    /** A one-frame click waiting for the next frame. */
-    private byte[] once;
+    /** The frames of a click still to play, one per frame. */
+    private final ArrayDeque<byte[]> once = new ArrayDeque<>();
     /** The waveform's analyser, made with the first unit. */
     private SensaAnalyser sensa;
 
@@ -77,7 +80,7 @@ public final class RazerHapticsStream {
         boolean audible = RazerHaptics.audible(this.left, this.right);
         if (audible && !streaming) {
             start();
-        } else if (!audible && streaming && once == null && (sensa == null || sensa.isIdle())) {
+        } else if (!audible && streaming && once.isEmpty() && (sensa == null || sensa.isIdle())) {
             stopStreaming();
         }
     }
@@ -97,13 +100,15 @@ public final class RazerHapticsStream {
     }
 
     /**
-     * Plays [report], a one-frame interface click ({@link RazerHaptics#clickReport}), as the next frame: at once while the
-     * pad is idle, else with the next tick in place of the waveform's or the levels' frame. The frames stop after it with the
-     * silent frame when nothing else vibrates. A newer click replaces one still waiting.
+     * Plays [frames], an interface click ({@link RazerHaptics#clickFrames}), as the next frames, back to back: the first at
+     * once while the pad is idle, else with the next tick, each in place of the waveform's or the levels' frame. The frames
+     * stop after the last with the silent frame when nothing else vibrates. A newer click replaces the frames of one still
+     * waiting.
      */
-    public synchronized void playOnce(byte[] report) {
-        if (closed) return;
-        once = report;
+    public synchronized void playOnce(byte[][] frames) {
+        if (closed || frames.length == 0) return;
+        once.clear();
+        once.addAll(Arrays.asList(frames));
         if (!streaming) start();
     }
 
@@ -145,9 +150,8 @@ public final class RazerHapticsStream {
      * nothing, when none does.
      */
     private boolean sendFrame() {
-        if (once != null) {
-            byte[] report = once;
-            once = null;
+        byte[] report = once.poll();
+        if (report != null) {
             write(report);
             return true;
         }

@@ -199,53 +199,101 @@ public final class RazerHaptics {
         return report(0, 0);
     }
 
-    /** Frequency index of an interface click: about 131 Hz, where both grips respond strongly (measured, DELOS-android#284). */
+    /**
+     * Frequency index of a click's attack and of an error's upper tone: about 131 Hz, where both grips respond strongly
+     * (measured, DELOS-android#284).
+     */
     public static final int CLICK_FREQUENCY = 35;
-    /** Frequency index of a firm click's low body and of a soft click: about 59 Hz, the other strong point of both grips. */
+    /** Frequency index of a click's low body: about 59 Hz, the other strong point of both grips. */
     public static final int CLICK_BODY_FREQUENCY = 10;
-    /** Amplitude code of a soft click: softer than a tick's full 63, still well inside the useful 4...40 and above. */
-    public static final int SOFT_CLICK_AMPLITUDE = 44;
-    /** A swipe's four keyframes: a gentle rise and fall of strength while the pitch rises from about 88 to 219 Hz. */
-    public static final RazerPair[] SWIPE_KEYFRAMES = {new RazerPair(28, 20), new RazerPair(40, 35), new RazerPair(40, 50), new RazerPair(28, 65)};
+    /**
+     * Frequency indexes of a tick's two bands: about 187 Hz (strong on the left grip) and 303 Hz (strong on the right),
+     * together a high, sharp tap on both grips.
+     */
+    public static final int TICK_FREQUENCY = 54;
+    public static final int TICK_HIGH_FREQUENCY = 94;
+    /** Frequency index of a soft click: about 47 Hz, the lowest point both grips play strongly. */
+    public static final int SOFT_FREQUENCY = 6;
+    /** Frequency index of an error buzz's lower tone: about 76 Hz, strong on both grips. */
+    public static final int BUZZ_LOW_FREQUENCY = 16;
 
     /**
-     * One interface click of [kind] as a 30 ms frame, the same on both grips (owner, 2026-12-13: the cues felt like coarse
-     * rumble on the Kishi, a click was wanted; a first click of one 7.5 ms keyframe was much too weak). On a Kishi V3 Pro XL
-     * ([sensa]): a tick is the first two keyframes at full strength at {@link #CLICK_FREQUENCY} (a burst of about 15 ms, as
-     * strong as half a frame of rumble); a firm click adds a fading third keyframe and a low body of two keyframes at
-     * {@link #CLICK_BODY_FREQUENCY} (a second band); a soft click is three fading keyframes at {@link #CLICK_BODY_FREQUENCY}
-     * and {@link #SOFT_CLICK_AMPLITUDE}; a swipe sweeps its pitch up through the four keyframes ({@link #SWIPE_KEYFRAMES}).
-     * The V3 Pro's actuators are not measured: it gets one frame of rumble at the heavy frequency on both grips, softer for a
-     * soft click and a swipe. The stream sends the silent frame after it ({@link RazerHapticsStream#playOnce}).
+     * The keyframes of an interface click of [kind] on a Kishi V3 Pro XL, frame by frame (30 ms each, played back to back),
+     * each frame one or two bands of four keyframes 7.5 ms apart, the same on both grips. The feels differ in length,
+     * rhythm, pitch and envelope at once (owner, 2026-12-13: a bit stronger, and clearly different; before, they felt the
+     * same):
+     * <ul>
+     *     <li>a tick: one frame, the first two keyframes at full strength at {@link #TICK_FREQUENCY} and
+     *     {@link #TICK_HIGH_FREQUENCY} (about 15 ms, high and sharp);</li>
+     *     <li>a firm click: two frames, a thunk: a full attack at {@link #CLICK_FREQUENCY} that fades within the first frame
+     *     over a full low body at {@link #CLICK_BODY_FREQUENCY} that rings on into the second frame and fades there (about
+     *     55 ms);</li>
+     *     <li>a soft click: three frames at {@link #SOFT_FREQUENCY}, a gentle swell up to code 48 and back down (about
+     *     85 ms, low);</li>
+     *     <li>a buzz (each half of an error's double): one full frame of two bands, {@link #BUZZ_LOW_FREQUENCY} and
+     *     {@link #CLICK_FREQUENCY}, a rough 30 ms buzz;</li>
+     *     <li>a swipe: two frames whose pitch sweeps up from about 76 to 303 Hz while the strength ramps up to full and
+     *     eases off at the top (about 60 ms).</li>
+     * </ul>
+     * DELOS for Apple has the same {@code clickKeyframes}.
      */
-    public static byte[] clickReport(RazerClickKind kind, boolean sensa) {
-        if (!sensa) {
-            int level;
-            switch (kind) {
-                case SOFT: level = 176; break;
-                case SWIPE: level = 128; break;
-                default: level = 255; break;
-            }
-            return report(level, 0);
-        }
-        RazerPair full = new RazerPair(MAX_FRAME_AMPLITUDE, CLICK_FREQUENCY);
+    public static RazerPair[][][] clickKeyframes(RazerClickKind kind) {
+        int full = MAX_FRAME_AMPLITUDE;
         switch (kind) {
             case TICK:
-                return report(new RazerPair[]{full, full}, new RazerPair[]{full, full});
-            case FIRM: {
-                RazerPair fade = new RazerPair(MAX_FRAME_AMPLITUDE / 2, CLICK_FREQUENCY);
-                RazerPair body = new RazerPair(MAX_FRAME_AMPLITUDE, CLICK_BODY_FREQUENCY);
-                RazerPair[][] bands = {{full, full, fade}, {body, body}};
-                return report(bands, bands);
-            }
-            case SOFT: {
-                RazerPair soft = new RazerPair(SOFT_CLICK_AMPLITUDE, CLICK_BODY_FREQUENCY);
-                RazerPair fade = new RazerPair(SOFT_CLICK_AMPLITUDE / 2, CLICK_BODY_FREQUENCY);
-                return report(new RazerPair[]{soft, soft, fade}, new RazerPair[]{soft, soft, fade});
-            }
+                return new RazerPair[][][]{{keys(TICK_FREQUENCY, full, full), keys(TICK_HIGH_FREQUENCY, full, full)}};
+            case FIRM:
+                return new RazerPair[][][]{
+                        {keys(CLICK_FREQUENCY, full, full, 32, 0), keys(CLICK_BODY_FREQUENCY, 32, full, full, full)},
+                        {keys(CLICK_BODY_FREQUENCY, full, 48, 28, 0)}};
+            case SOFT:
+                return new RazerPair[][][]{{keys(SOFT_FREQUENCY, 8, 16, 24, 32)}, {keys(SOFT_FREQUENCY, 40, 44, 48, 48)},
+                        {keys(SOFT_FREQUENCY, 40, 28, 16, 0)}};
+            case BUZZ:
+                return new RazerPair[][][]{{keys(BUZZ_LOW_FREQUENCY, full, full, full, full), keys(CLICK_FREQUENCY, full, full, full, full)}};
             default:
-                return report(SWIPE_KEYFRAMES, SWIPE_KEYFRAMES);
+                // Each keyframe a step higher: about 76, 99, 117 and 134 Hz, then 158, 187, 245 and 303 Hz
+                RazerPair[] rise = {new RazerPair(28, 16), new RazerPair(40, 24), new RazerPair(52, 30), new RazerPair(full, 36)};
+                RazerPair[] top = {new RazerPair(full, 44), new RazerPair(full, 54), new RazerPair(52, 74), new RazerPair(36, 94)};
+                return new RazerPair[][][]{{rise}, {top}};
         }
+    }
+
+    private static RazerPair[] keys(int frequency, int... amplitudes) {
+        RazerPair[] pairs = new RazerPair[amplitudes.length];
+        for (int i = 0; i < amplitudes.length; i++) pairs[i] = new RazerPair(amplitudes[i], frequency);
+        return pairs;
+    }
+
+    /**
+     * The strength (0-255) of each frame of an interface click of [kind] on a Kishi V3 Pro, whose actuators are not measured:
+     * frames of rumble at the heavy frequency on both grips, as long and shaped as the XL's ({@link #clickKeyframes}).
+     */
+    public static int[] clickLevels(RazerClickKind kind) {
+        switch (kind) {
+            case FIRM: return new int[]{255, 160};
+            case SOFT: return new int[]{96, 160, 112};
+            case SWIPE: return new int[]{128, 255};
+            default: return new int[]{255};
+        }
+    }
+
+    /**
+     * An interface click of [kind] as its 30 ms frames, played back to back, the same on both grips: on a Kishi V3 Pro XL
+     * ([sensa]) its keyframes ({@link #clickKeyframes}), on a V3 Pro its levels ({@link #clickLevels}). The stream sends the
+     * silent frame after the last ({@link RazerHapticsStream#playOnce}).
+     */
+    public static byte[][] clickFrames(RazerClickKind kind, boolean sensa) {
+        if (!sensa) {
+            int[] levels = clickLevels(kind);
+            byte[][] frames = new byte[levels.length][];
+            for (int i = 0; i < levels.length; i++) frames[i] = report(levels[i], 0);
+            return frames;
+        }
+        RazerPair[][][] keyframes = clickKeyframes(kind);
+        byte[][] frames = new byte[keyframes.length][];
+        for (int i = 0; i < keyframes.length; i++) frames[i] = report(keyframes[i], keyframes[i]);
+        return frames;
     }
 
     /** Whether [length] bytes read from the interface are the pad's answer to a frame (input report 1, command 0x0E). */

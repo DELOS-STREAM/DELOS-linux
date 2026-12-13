@@ -288,11 +288,13 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
   next echo ends the silence. A pad still silent after 10 s of rumble shows "unplug and replug" once per silence.
 - **Android** (`RazerHapticsOutput.kt`): one output for the app, held by a stream (unless Device rumble is on), the rumble
   laboratory and the interface haptics (while the shell or the stream menu is in front and Interface haptics is on, each feel
-  of a cue plays as its clicks, `CueHaptics.kishiClicks`: one frame each, then the silent frame, the same on both grips;
-  on a V3 Pro XL a tick two full keyframes at about 131 Hz (about 15 ms), a click the same with a fading third keyframe
-  and a 59 Hz body as a second band, a soft click three fading keyframes at 59 Hz, a double two ticks 140 ms apart, a
-  swipe four keyframes rising from 88 to 219 Hz; on a V3 Pro one frame of rumble at the heavy frequency;
-  `RazerHaptics.clickReport`, `RazerHapticsStream.playOnce`); it watches for
+  of a cue plays as its clicks, `CueHaptics.kishiClicks`: each click one or more frames back to back, then the silent
+  frame, the same on both grips (`RazerHaptics.clickFrames`); on a V3 Pro XL a tick two full keyframes in two bands at
+  about 187 and 303 Hz (about 15 ms), a click two frames (a full 131 Hz attack fading over a full 59 Hz body that rings
+  into the second frame), a soft click three frames at 47 Hz swelling up to code 48 and back, a double two buzzes (one
+  full frame of 76 and 131 Hz) 200 ms apart, a swipe two frames rising from 76 to 303 Hz while the strength ramps up;
+  on a V3 Pro as many frames of rumble at the heavy frequency (`RazerHaptics.clickLevels`);
+  `RazerHapticsStream.playOnce`); it watches for
   a Kishi while anything holds it.
   Android's USB permission is asked once per plug-in, after a toast that says why; a refusal is not asked again until the
   pad is replugged. Only the haptics interface is claimed; the gamepad keeps working through Android. The interface is

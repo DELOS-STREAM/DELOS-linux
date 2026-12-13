@@ -538,14 +538,19 @@ class Feedback(private val context: Context) {
 internal class CuePrimitive(val primitive: Int, val scale: Float, val delayMs: Int = 0)
 
 /**
- * A feel as the system's composed primitives (Android 11+, a proper haptic actuator): a tick, a click, a soft low tick,
- * two clicks [CueHaptics.DOUBLE_GAP_MS] apart (a click lasts about 20 ms), a gentle quick rise.
+ * A feel as the system's composed primitives (Android 11+, a proper haptic actuator), each different from the others: a
+ * tick a single tick; a click a click followed by a low tick (a two-stage thunk); a soft click a gentle quick rise landing
+ * on a low tick; a double two clicks [CueHaptics.DOUBLE_GAP_MS] apart (a click lasts about 20 ms); a swipe a full quick rise
+ * and a quick fall.
  */
 internal fun primitivesFor(haptic: CueHaptic): List<CuePrimitive> = when (haptic) {
     CueHaptic.TICK -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 1f))
-    CueHaptic.CLICK -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f))
-    CueHaptic.SOFT -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 1f))
+    CueHaptic.CLICK -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f),
+        CuePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 1f, 10))
+    CueHaptic.SOFT -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.35f),
+        CuePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.8f))
     CueHaptic.DOUBLE -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f),
         CuePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f, CueHaptics.DOUBLE_GAP_MS - 20))
-    CueHaptic.SWIPE -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.5f))
+    CueHaptic.SWIPE -> listOf(CuePrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 1f),
+        CuePrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.5f))
 }
