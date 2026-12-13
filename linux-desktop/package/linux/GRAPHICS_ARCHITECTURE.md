@@ -463,8 +463,8 @@ The bars around a fitted picture show a soft background made from the picture
 with the shared `AmbientGeometry`, `AmbientGlow` and `AmbientSettings`, the same
 constants and Android's shaders:
 
-- **The DELOS window** (`AmbientPass`): in the video layer's own drawing, before
-  the picture. The frame being drawn is drawn again into a small surface (either
+- **The DELOS window** (`AmbientPass`): in the video layer's own drawing, after
+  the picture (so Remove letterboxing can draw over the game's own bars). The frame being drawn is drawn again into a small surface (either
   route: a GPU slot on the window's GL, or the 4:2:0 planes; without GL in Skia's
   CPU raster), at most every 33 ms and only a new frame, as Android's
   `PixelCopy` runs. Blur blurs that copy (Skia's Gaussian of Android's standard
@@ -487,7 +487,17 @@ constants and Android's shaders:
   exit zooms the picture the bars stay black; the menu's blur does not blur
   them.
 
-The window reports the fill (`DesktopDecoders.ambientFill`), which shows the four
+**Remove letterboxing** (DELOS-android#289; DELOS for Apple's reference, Android's
+port): in the DELOS window, every 100 ms from a new frame only, `AmbientPass` draws
+the picture 32 pixels wide at its height and 32 tall at its width, reads them back
+and hands each row's and column's brightest luma to the shared `LetterboxDetector`;
+`LetterboxTrim` eases the cut over 560 ms (with Reduced motion, which the shell now
+hands to the stream window as `LocalReducedMotion`, it jumps), and `StreamFrames`
+draws on the window's frames while it moves. The fill goes around the kept part.
+The HDR stream window does not cut the game's own bars yet (its presenter draws
+only around the picture).
+
+The window reports the fill (`DesktopDecoders.ambientFill`), which shows the
 rows. Checks: `AmbientPassTest` (Blur, Glow, the copy pace, in Skia's raster),
 `HdrAmbientTest` (what the presenter is told) and `hdrSmoke` (the presenter's
 Blur and Glow in the bars).

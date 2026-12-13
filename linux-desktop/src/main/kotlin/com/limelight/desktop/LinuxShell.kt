@@ -4,6 +4,7 @@ package com.limelight.desktop
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -523,7 +524,10 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
                     }
                     // The text fields' keyboard, over the shell at the bottom of the window (ImeAvoidance moves the field above it)
                     if (stream == null) FullKeyboardOverlay(app, textKeyboard.state) { textKeyboard.heightPx = it }
-                    if (stream != null) com.limelight.desktop.streaming.StreamScreen(stream)
+                    // Reduced motion reaches the stream window too (the letterbox trim of Ambient mode, the stream menu)
+                    if (stream != null) CompositionLocalProvider(
+                        com.limelight.shell.ui.LocalReducedMotion provides appearance.appearance.collectAsState().value.reducedMotion,
+                    ) { com.limelight.desktop.streaming.StreamScreen(stream) }
                     // Above everything the shell shows; a stream draws its own as its top overlay
                     if (stream == null) volumeHud.Content()
                 }

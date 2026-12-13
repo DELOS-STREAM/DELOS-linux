@@ -501,11 +501,12 @@ class FfmpegVideoRenderer(
 
     /**
      * Fills the bars around [destination] (the picture's place on a [width] × [height] [canvas]) with Ambient mode as [settings] ask,
-     * from [frame], on the drawing thread; nothing when it is off or the picture leaves no bars.
+     * from [frame], on the drawing thread, after the picture (Remove letterboxing draws over the game's own bars); nothing when it is
+     * off or there are no bars. [reducedMotion]: the letterbox trim jumps.
      */
     fun drawAmbient(canvas: Canvas, frame: PresentedVideoFrame, settings: com.limelight.binding.video.AmbientSettings, width: Float,
-                    height: Float, destination: Rect) {
-        ambient.draw(canvas, settings, width, height, destination, frame.presentationId, gpuContext()) { target, area ->
+                    height: Float, destination: Rect, reducedMotion: Boolean = false) {
+        ambient.draw(canvas, settings, width, height, destination, frame.presentationId, gpuContext(), reducedMotion) { target, area ->
             drawPicture(target, frame, area)
         }
     }

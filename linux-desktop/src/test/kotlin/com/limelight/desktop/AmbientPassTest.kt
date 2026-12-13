@@ -2,6 +2,7 @@
 package com.limelight.desktop
 
 import com.limelight.binding.video.AmbientSettings
+import com.limelight.binding.video.LetterboxDetector
 import com.limelight.desktop.nativeapi.AmbientPass
 import com.limelight.desktop.nativeapi.NativeVideoFrames
 import org.jetbrains.skia.Bitmap
@@ -148,6 +149,44 @@ class AmbientPassTest {
             assertEquals(4, copies)
         }
         assertNull(errors.firstOrNull())
+    }
+
+    @Test fun removeLetterboxingFillsTheGamesOwnBarsOnceTheyHold() {
+        // A 4:3 screen-filling picture (no bars around it) whose game draws black bars 30 rows deep inside it, red between them
+        val whole = Rect.makeWH(WIDTH.toFloat(), HEIGHT.toFloat())
+        val letterboxed: (Canvas, Rect) -> Unit = { canvas, area ->
+            Paint().use { it.color = Color.BLACK; canvas.drawRect(area, it) }
+            Paint().use {
+                it.color = Color.RED
+                canvas.drawRect(Rect.makeXYWH(area.left, area.top + area.height * 30 / HEIGHT, area.width, area.height * 180 / HEIGHT), it)
+            }
+        }
+        val on = AmbientSettings(enabled = true, opacity = 60, removeLetterbox = true)
+        Surface.makeRasterN32Premul(WIDTH, HEIGHT).use { surface ->
+            fun draw(id: Long) {
+                surface.canvas.clear(Color.BLACK)
+                // The picture first, then the fill (StreamScreen.drawFrame)
+                letterboxed(surface.canvas, whole)
+                pass.draw(surface.canvas, on, WIDTH.toFloat(), HEIGHT.toFloat(), whole, id, context, reducedMotion = true) { canvas, area ->
+                    letterboxed(canvas, area); true
+                }
+            }
+            draw(1)
+            pixels(surface).use { assertEquals("the game's own bar before the cut", Color.BLACK, it.getColor(160, 10)) }
+            // A sample per new frame every 100 ms: the cut is made once the bars held for the settling run
+            for (id in 2L..(LetterboxDetector.SETTLE_SAMPLES + 2L)) {
+                now += LetterboxDetector.SAMPLE_INTERVAL_MS
+                draw(id)
+            }
+            pixels(surface).use { shown ->
+                for (y in listOf(10, 230)) {
+                    val bar = shown.getColor(160, y)
+                    assertTrue("bar at $y: ${Integer.toHexString(bar)}", Color.getR(bar) in 150..156 && Color.getG(bar) < 3)
+                }
+                assertEquals("the picture is untouched", Color.RED, shown.getColor(160, 120))
+            }
+        }
+        assertTrue(errors.toString(), errors.isEmpty())
     }
 
     private companion object {

@@ -220,7 +220,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
  * The decoded frames: each new frame invalidates only this layer's drawing and is drawn as soon as the window can, the newest one
  * winning ([FfmpegVideoRenderer.publish]); [WindowFramePacer] keeps the window from waiting for vsync meanwhile, so that is at once.
  * [mode] is the video scale mode; [ambient] is Ambient mode as the stream has it now (read while drawing, so a change redraws), whose
- * fill the bars of a fitted picture show ([FfmpegVideoRenderer.drawAmbient]).
+ * fill the bars of a fitted picture show ([FfmpegVideoRenderer.drawAmbient]); while its letterbox trim eases, the layer is drawn on
+ * every frame of the window.
  */
 @Composable
 internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfiguration.ScaleMode, ambient: () -> AmbientSettings,
@@ -228,6 +229,14 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
     val frame = renderer.frame.collectAsState()
     val arrival = renderer.arrival.progress.collectAsState()
     val copy = renderer.copyRequested.collectAsState()
+    val reducedMotion = com.limelight.shell.ui.LocalReducedMotion.current
+    // Remove letterboxing (DELOS-android #289): the trim eases on the window's frames, also while the game sends none
+    var trimStep by remember { mutableStateOf(0L) }
+    LaunchedEffect(renderer) {
+        renderer.ambient.trimMoving.collect { moving ->
+            while (moving && renderer.ambient.moving()) androidx.compose.runtime.withFrameMillis { trimStep = it }
+        }
+    }
     val pacer = remember(renderer) {
         WindowFramePacer(renderer) { System.err.println("[DELOS render ts=${java.time.Instant.now()} session=${renderer.sessionId}] $it") }
     }
@@ -248,11 +257,12 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
         arrival.value // and so does each step of the launch arrival
         copy.value // and a screenshot's copy, which a still picture would otherwise never get
         val settings = ambient() // and a change of Ambient mode
+        trimStep // and each step of the letterbox trim
         if (renderer.frame.value == null) return@drawBehind
         // The window draws the stream now: from here its frames are paced for it
         pacer.attach()
         try {
-            pacer.drawableFrame()?.let { drawFrame(renderer, it, mode, settings, alignTop) }
+            pacer.drawableFrame()?.let { drawFrame(renderer, it, mode, settings, alignTop, reducedMotion) }
         } finally {
             pacer.pictureDrawn()
         }
@@ -261,10 +271,11 @@ internal fun StreamFrames(renderer: FfmpegVideoRenderer, mode: PreferenceConfigu
 
 /**
  * Draws [frame] where the picture belongs (the video scale mode): a GPU slot as it is, CPU planes with their colour made on the GPU;
- * the bars around it get Ambient mode's fill as [ambient] asks.
+ * then the bars around it, and with Remove letterboxing the game's own bars inside it, get Ambient mode's fill as [ambient] asks.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
     renderer: FfmpegVideoRenderer, frame: PresentedVideoFrame, mode: PreferenceConfiguration.ScaleMode, ambient: AmbientSettings, alignTop: Boolean,
+    reducedMotion: Boolean,
 ) {
     val drawStart = System.nanoTime()
     val area = VideoPointerMapper.area(size.width, size.height, frame.width, frame.height, mode, alignTop) ?: return
@@ -273,8 +284,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
     try {
         var drawn = false
         drawIntoCanvas {
-            renderer.drawAmbient(it.nativeCanvas, frame, ambient, size.width, size.height, destination)
             drawn = renderer.drawFrame(it.nativeCanvas, frame, destination)
+            renderer.drawAmbient(it.nativeCanvas, frame, ambient, size.width, size.height, destination, reducedMotion)
         }
         if (drawn) renderer.recordComposeDraw(frame, drawStart)
     } finally {

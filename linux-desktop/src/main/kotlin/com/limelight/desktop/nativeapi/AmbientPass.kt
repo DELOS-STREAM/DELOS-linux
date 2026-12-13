@@ -6,6 +6,9 @@ import com.limelight.binding.video.AmbientGeometry
 import com.limelight.binding.video.AmbientGlow
 import com.limelight.binding.video.AmbientRect
 import com.limelight.binding.video.AmbientSettings
+import com.limelight.binding.video.LetterboxDetector
+import com.limelight.binding.video.LetterboxInset
+import com.limelight.binding.video.LetterboxTrim
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Color
@@ -44,6 +47,12 @@ import kotlin.math.roundToInt
  *   shader in SkSL) is blurred (0.35 × the blur value) and drawn with the opacity. A copy that equals the last one is no new frame:
  *   nothing moves.
  *
+ * Remove letterboxing (DELOS-android #289; DELOS for Apple's MetalAmbient, Android's AmbientRenderer): every
+ * [LetterboxDetector.SAMPLE_INTERVAL_MS], from a new frame only, the picture is drawn 32 pixels wide at its height and 32 pixels tall
+ * at its width; each row's and column's brightest luma go to [LetterboxDetector], and [LetterboxTrim] eases the cut. The fill is drawn
+ * around the picture's part that stays, over the cut part, so [draw] runs after the picture; [moving] asks for drawings while the cut
+ * eases.
+ *
  * Android's two-pass blur shader (AmbientRenderer.kt:542) is Skia's Gaussian here: the same standard deviation and clamped edges;
  * Android cuts its kernel at 64 texels, which only an 8K screen's largest blur would reach.
  *
@@ -81,24 +90,50 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
 
     private data class LayerKey(val style: AmbientSettings.Style, val blur: Int, val width: Float, val height: Float, val picture: AmbientRect)
 
+    // Remove letterboxing: the detector, the cut as shown, the thin copies and their profiles
+    private var detector = LetterboxDetector()
+    private val trim = LetterboxTrim()
+    private var lastSample = Long.MIN_VALUE / 2
+    private var sampledFrame = Long.MIN_VALUE
+    private val rowsTarget = Target()
+    private val columnsTarget = Target()
+    private var profileBitmap: Bitmap? = null
+    private var profilePixels = IntArray(0)
+    private var rows = FloatArray(0)
+    private var columns = FloatArray(0)
+
+    /** The letterbox trim is still easing: the window draws again even without a new frame. */
+    fun moving(): Boolean = trim.moving(clock())
+
+    /** Whether the trim eased at the last drawing: true when a movement starts, so the window's frames drive it to its end. */
+    val trimMoving = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /**
      * Fills the bars around [picture] on a [width] × [height] [canvas] (the picture's place on the stream's screen) as [settings] ask;
-     * nothing when Ambient mode is off or the picture leaves no bars (Fill, Stretch, or a picture of the screen's shape). [frame]
-     * identifies the frame being drawn (a new one may be copied); [drawPicture] draws it plainly into a canvas and rectangle.
-     * [context]: the window's GL, null to work in CPU memory. Black until the first copy, as Android's.
+     * nothing when Ambient mode is off or the picture leaves no bars (Fill, Stretch, or a picture of the screen's shape), unless
+     * Remove letterboxing finds the game's own bars inside it. [frame] identifies the frame being drawn (a new one may be copied);
+     * [drawPicture] draws it plainly into a canvas and rectangle. [context]: the window's GL, null to work in CPU memory. Black until
+     * the first copy, as Android's. Drawn after the picture. [reducedMotion]: the letterbox trim jumps instead of easing.
      */
     fun draw(canvas: Canvas, settings: AmbientSettings, width: Float, height: Float, picture: Rect, frame: Long, context: DirectContext?,
-             drawPicture: (Canvas, Rect) -> Boolean) {
+             reducedMotion: Boolean = false, drawPicture: (Canvas, Rect) -> Boolean) {
         if (!settings.enabled || failed || width < 1f || height < 1f) {
             if (!settings.enabled) release()
             return
         }
-        val rect = AmbientRect(picture.left, picture.top, picture.width, picture.height)
-        val bars = AmbientBars.of(rect, width, height) ?: return
+        val whole = AmbientRect(picture.left, picture.top, picture.width, picture.height)
         if (context !== this.context) {
             release()
             this.context = context
         }
+        val inset = try {
+            letterboxInset(settings, whole, frame, reducedMotion, drawPicture)
+        } catch (e: RuntimeException) {
+            fail(e.message ?: e.toString())
+            return
+        }
+        val (rect, shown) = AmbientGeometry.trimmed(whole, inset)
+        val bars = AmbientBars.of(rect, width, height) ?: return
         if (settings.style != style) {
             style = settings.style
             copiedStyle = null
@@ -108,26 +143,79 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         try {
             val now = clock()
             if (copiedStyle != settings.style || frame != copiedFrame && now - lastCopy >= SAMPLE_INTERVAL_MS) {
-                copy(settings, width, height, rect, bars, frame, now, drawPicture)
+                copy(settings, width, height, rect, shown, bars, frame, now, drawPicture)
             }
             if (copiedStyle != settings.style) return
             val key = LayerKey(settings.style, settings.blur, width, height, rect)
             if (layer == null || key != layerKey) makeLayer(settings, width, height, rect, bars)
             layerKey = key
-            composite(canvas, settings, width, height, rect, bars)
+            composite(canvas, settings, width, height, rect, shown, bars)
         } catch (e: RuntimeException) {
             fail(e.message ?: e.toString())
         }
     }
 
-    /** One copy of the picture at the size the style needs (AmbientRenderer.copy and onCopy). */
-    private fun copy(settings: AmbientSettings, width: Float, height: Float, picture: AmbientRect, bars: AmbientBars, frame: Long, now: Long,
-                     drawPicture: (Canvas, Rect) -> Boolean) {
+    /**
+     * The letterbox cut to draw with now (AmbientRenderer.copy, sampleLetterbox and onProfiles): a due sample of a new frame handed to
+     * the detector, the trim moved to its cut. Remove letterboxing off: the trim eases back to the whole picture.
+     */
+    private fun letterboxInset(settings: AmbientSettings, picture: AmbientRect, frame: Long, reducedMotion: Boolean,
+                               drawPicture: (Canvas, Rect) -> Boolean): LetterboxInset {
+        val now = clock()
+        if (!settings.removeLetterbox) {
+            detector = LetterboxDetector()
+            trim.move(LetterboxInset.NONE, now, reducedMotion)
+            trimMoving.value = trim.moving(now)
+            return trim.shown(now)
+        }
+        if (frame != sampledFrame && now - lastSample >= LetterboxDetector.SAMPLE_INTERVAL_MS) {
+            lastSample = now
+            sampledFrame = frame
+            val across = LetterboxDetector.SAMPLES_ACROSS
+            val tall = picture.height.roundToInt().coerceIn(1, MAXIMUM_PROFILE)
+            val wide = picture.width.roundToInt().coerceIn(1, MAXIMUM_PROFILE)
+            if (rows.size != tall) rows = FloatArray(tall)
+            if (columns.size != wide) columns = FloatArray(wide)
+            if (profile(rowsTarget, across, tall, true, rows, drawPicture) && profile(columnsTarget, wide, across, false, columns, drawPicture) &&
+                detector.sample(rows, columns)) {
+                trim.move(detector.inset, now, reducedMotion)
+            }
+        }
+        trimMoving.value = trim.moving(now)
+        return trim.shown(now)
+    }
+
+    /** The picture drawn into a [w] × [h] surface and read back into [into]: each row's ([rows]) or column's brightest luma. */
+    private fun profile(target: Target, w: Int, h: Int, rows: Boolean, into: FloatArray, drawPicture: (Canvas, Rect) -> Boolean): Boolean {
+        val surface = target.surface(w, h, context)
+        surface.canvas.clear(Color.BLACK)
+        if (!drawPicture(surface.canvas, Rect.makeWH(w.toFloat(), h.toFloat()))) return false
+        val info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL)
+        val bitmap = profileBitmap?.takeIf { it.width == w && it.height == h } ?: Bitmap().also {
+            profileBitmap?.close()
+            check(it.allocPixels(info)) { "no ${w}x$h bitmap for the letterbox sample" }
+            profileBitmap = it
+        }
+        if (!surface.readPixels(bitmap, 0, 0)) return false
+        val bytes = bitmap.readPixels(info, w * 4, 0, 0) ?: return false
+        if (profilePixels.size < w * h) profilePixels = IntArray(w * h)
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(profilePixels, 0, w * h)
+        LetterboxDetector.profile(profilePixels, w, h, rows, into)
+        return true
+    }
+
+    /** One copy of the picture at the size the style needs (AmbientRenderer.copy and onCopy); [picture] is its kept part [shown]. */
+    private fun copy(settings: AmbientSettings, width: Float, height: Float, picture: AmbientRect, shown: AmbientRect, bars: AmbientBars,
+                     frame: Long, now: Long, drawPicture: (Canvas, Rect) -> Boolean) {
         val style = settings.style
         val size = when (style) {
-            AmbientSettings.Style.BLUR -> AmbientGeometry.blurCopySize(blurCrop(settings, width, height, picture), width, height)
+            AmbientSettings.Style.BLUR -> AmbientGeometry.blurCopySize(AmbientGeometry.within(shown, blurCrop(settings, width, height, picture)),
+                width, height)
             AmbientSettings.Style.GLOW -> AmbientGeometry.glowCopySize(AmbientGlow.slices(bars.topAndBottom), bars.topAndBottom,
-                picture.width, picture.height)
+                picture.width, picture.height).let {
+                // The whole picture is copied: its kept part has four pixels per slice
+                intArrayOf(maxOf(1, (it[0] / shown.width).roundToInt()), maxOf(1, (it[1] / shown.height).roundToInt()))
+            }
         }
         lastCopy = now
         copiedFrame = frame
@@ -144,7 +232,7 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         val h = size[1]
         when (style) {
             AmbientSettings.Style.BLUR -> copy = surface.makeImageSnapshot()
-            AmbientSettings.Style.GLOW -> if (!readPixels(surface, w, h) || !glowFrames.copied(pixels, w, h, bars.topAndBottom, now)) return
+            AmbientSettings.Style.GLOW -> if (!readPixels(surface, w, h) || !glowFrames.copied(pixels, w, h, bars.topAndBottom, now, shown)) return
         }
         copiedStyle = style
         layerKey = null
@@ -242,12 +330,13 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
     }
 
     /** The layer drawn into each bar (AmbientRenderer.draw, its composite): Blur's colour lift and the opacity, over black. */
-    private fun composite(canvas: Canvas, settings: AmbientSettings, width: Float, height: Float, picture: AmbientRect, bars: AmbientBars) {
+    private fun composite(canvas: Canvas, settings: AmbientSettings, width: Float, height: Float, picture: AmbientRect, shown: AmbientRect,
+                          bars: AmbientBars) {
         val layer = layer ?: return
         val effect = compositeEffect ?: throw IllegalStateException("the composite shader does not compile: $effectError")
         // The part of the layer that lies under the whole screen
         val (crop, saturation) = when (settings.style) {
-            AmbientSettings.Style.BLUR -> blurCrop(settings, width, height, picture) to AmbientSettings.BLUR_SATURATION
+            AmbientSettings.Style.BLUR -> AmbientGeometry.within(shown, blurCrop(settings, width, height, picture)) to AmbientSettings.BLUR_SATURATION
             AmbientSettings.Style.GLOW -> AmbientRect(0f, 0f, 1f, 1f) to 1f
         }
         val sx = width / (crop.width * layer.width)
@@ -286,9 +375,12 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
         closeLayer()
         copy?.close()
         copy = null
-        for (target in listOf(copyTarget, fieldTarget, layerTarget)) target.release()
+        for (target in listOf(copyTarget, fieldTarget, layerTarget, rowsTarget, columnsTarget)) target.release()
         bitmap?.close()
         bitmap = null
+        profileBitmap?.close()
+        profileBitmap = null
+        sampledFrame = Long.MIN_VALUE
         copiedStyle = null
         copiedFrame = Long.MIN_VALUE
         glowFrames.reset()
@@ -329,6 +421,9 @@ class AmbientPass(private val clock: () -> Long = { System.nanoTime() / 1_000_00
          * the fill is blurred or smoothed over a few hundred milliseconds, and Glow's copy is read back from the GPU.
          */
         const val SAMPLE_INTERVAL_MS = 33L
+
+        /** The letterbox sample's copies are at most this long (pixels of the picture on the screen; Android's MAXIMUM_PROFILE). */
+        private const val MAXIMUM_PROFILE = 3840
 
         /** The slices of an edge the glow shader holds: the most an edge has ([AmbientGlow.SLICES_ALONG_WIDTH]). */
         private const val MAXIMUM_SLICES = AmbientGlow.SLICES_ALONG_WIDTH

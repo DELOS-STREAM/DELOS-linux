@@ -3,6 +3,7 @@ package com.limelight.desktop.nativeapi
 
 import com.limelight.binding.video.AmbientGeometry
 import com.limelight.binding.video.AmbientGlow
+import com.limelight.binding.video.AmbientRect
 import kotlin.math.min
 
 /**
@@ -27,10 +28,12 @@ class AmbientGlowFrames {
 
     /**
      * A copy of the picture: [pixels] (`0xAARRGGBB`, rows from the top, [width] × [height] at its start) at [now] milliseconds, for
-     * bars above and below the picture when [topAndBottom]. Returns whether it moved the glow (false: the same picture as the last copy).
+     * bars above and below the picture when [topAndBottom]; its edges are those of its part [shown] (0–1) when Remove letterboxing
+     * cuts the game's own bars off (#289). Returns whether it moved the glow (false: the same picture as the last copy).
      */
     @Synchronized
-    fun copied(pixels: IntArray, width: Int, height: Int, topAndBottom: Boolean, now: Long): Boolean {
+    fun copied(pixels: IntArray, width: Int, height: Int, topAndBottom: Boolean, now: Long,
+               shown: AmbientRect = AmbientGeometry.WHOLE): Boolean {
         var hash = 1
         for (i in 0 until width * height) hash = 31 * hash + pixels[i]
         if (glow != null && hash == lastHash && width == this.width && height == this.height) return false
@@ -47,7 +50,7 @@ class AmbientGlowFrames {
         }
         if (lastFrame != 0L) time += min(AmbientGlow.MAXIMUM_STEP, (now - lastFrame) / 1000f)
         lastFrame = now
-        glow.step(AmbientGeometry.bandProfiles(pixels, width, height, slices, topAndBottom),
+        glow.step(AmbientGeometry.bandProfiles(pixels, width, height, slices, topAndBottom, shown),
             if (lastStep == 0L) 0f else (now - lastStep) / 1000f)
         lastStep = now
         return true
