@@ -361,7 +361,7 @@ class History:
         self.final, self.mean = None, None
 
 
-def frame(net, x0, hdr, H, W, bpp, q, hist, vectors=None, qstep=0., sharpness=0., strength=1., quant=False,
+def frame(net, x0, hdr, H, W, bpp, q, hist, vectors=None, qstep=0., sharpness=0., quant=False,
           cdef_k=CDEF_STRENGTH, still_blend=STILL_BLEND, carry_weight=CARRY_WEIGHT, grain_amp=GRAIN_AMPLITUDE,
           deband_k=DEBAND_K, qp_exp=PEARL_QP_GATE_EXP, picture=0):
     """One Pearl picture with the steps, as Pearl.render draws it: x0 (1,3,h,w) at bpp bits per pixel and mean Qstep q;
@@ -374,8 +374,6 @@ def frame(net, x0, hdr, H, W, bpp, q, hist, vectors=None, qstep=0., sharpness=0.
     P = pn.params_from(net(pn.features(xdb, torch.tensor([bool(hdr)]), torch.tensor([bpp]), torch.tensor([H / x0.shape[2]]),
                                        torch.tensor([float(H)]))),
                        x0.shape[2:])
-    for k in ("s", "c", "rho"):
-        if k in P: P[k] = P[k] * strength
     P["s"] = (P["s"] + .3 * sharpness).clamp(max=1.4)
     P["c"] = P["c"] + .15 * sharpness
     x1 = x0 + P["kdb"] * (xdb - x0)

@@ -23,7 +23,7 @@ import java.util.Locale;
 /**
  * DELOS Pearl's dump tool (#116): runs {@link Pearl} headlessly over pictures pushed to the device and writes what it makes,
  * so the device's output can be compared with the CPU reference ({@link PearlFilter#run}) and the PyTorch Pearl the net
- * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W, bpp)}; the net at full strength, 1; Sharpness as NacreNet.params
+ * was trained through ({@code tools/pearl/pearlnet.py}, {@code run(net, x, hdr, H, W, bpp)}; Sharpness as NacreNet.params
  * adds it), without the steps of {@link PearlSteps} (no stream quantiser).
  *
  * <p>Input: {@code pearl/in/<name>.png} in the app's external files folder (8-bit RGB, the picture's top row first). Output:
@@ -64,7 +64,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
             check(EGL14.eglMakeCurrent(display, surface, surface, context), "EGL current");
             report.append("GPU: ").append(GLES31.glGetString(GLES31.GL_RENDERER)).append('\n');
-            Pearl pearl = new Pearl(getTargetContext(), false, PearlNetSwitch.net());
+            Pearl pearl = new Pearl(getTargetContext(), false, com.limelight.preferences.PearlNet.DEFAULT);
             try {
                 report.append(dump(pearl, new File(getTargetContext().getExternalFilesDir(null), "pearl")));
             } finally {
@@ -122,7 +122,7 @@ public final class PearlDumpInstrumentation extends Instrumentation {
                 String name = picture.getName().substring(0, picture.getName().length() - 4);
                 for (String level : levels) {
                     int percent = Integer.parseInt(level.trim());
-                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f, 1f, false, qn, steps);
+                    pearl.render(source, w, h, false, framebuffer, ow, oh, percent / 100f, false, qn, steps);
                     File png = new File(out, String.format(Locale.ROOT, "%s_s%d.png", name, percent));
                     save(framebuffer, ow, oh, png);
                     report.append("Pearl ").append(picture.getName()).append(' ').append(w).append('x').append(h).append(" -> ")

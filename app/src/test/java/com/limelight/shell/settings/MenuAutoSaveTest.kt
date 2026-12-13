@@ -8,7 +8,7 @@ import org.junit.Test
 class MenuAutoSaveTest {
     private var now = 1000L
     private var live = mapOf<MenuSavedSetting, Map<String, Any>>(
-        MenuSavedSetting.UPSCALER to upscalerSaveValues(true, 0, 50, 1),
+        MenuSavedSetting.UPSCALER to upscalerSaveValues(true, 0, 0, 50, 1),
         MenuSavedSetting.GYRO_SMOOTHING to mapOf("seekbar_gyro_smoothing" to 30),
     )
     private val writes = mutableListOf<Map<String, Any>>()
@@ -26,7 +26,7 @@ class MenuAutoSaveTest {
         now += 499; save.tick()
         assertTrue(writes.isEmpty())
         now += 1; save.tick()
-        assertEquals(listOf(upscalerSaveValues(true, 0, 50, 1)), writes)
+        assertEquals(listOf(upscalerSaveValues(true, 0, 0, 50, 1)), writes)
         assertNull(save.nextDelay())
         now += 5000; save.tick(); save.flush()
         assertEquals(1, writes.size)
@@ -59,7 +59,7 @@ class MenuAutoSaveTest {
         now += 300
         save.changed(MenuSavedSetting.GYRO_SMOOTHING)
         now += 200; save.tick()
-        assertEquals(listOf(upscalerSaveValues(true, 0, 50, 1)), writes)
+        assertEquals(listOf(upscalerSaveValues(true, 0, 0, 50, 1)), writes)
         assertEquals(300L, save.nextDelay())
     }
 }

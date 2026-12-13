@@ -313,9 +313,9 @@ public class PearlStepsTest {
         PearlSteps.History history = new PearlSteps.History();
         float qn = PearlQuality.normalised(0.16f);
         for (int frame = 0; frame < 2; frame++) {
-            PearlFilter.Picture steps = PearlSteps.frame(in, 48, 36, 0f, 1f, NET, false, qn, 0f, 0f, history,
+            PearlFilter.Picture steps = PearlSteps.frame(in, 48, 36, 0f, NET, false, qn, 0f, 0f, history,
                     new int[32 * 24], new int[32 * 24], frame, new PearlSteps.Tuning());
-            assertArrayEquals(PearlFilter.run(in, 48, 36, 0f, 1f, NET, false, qn).planes[1], steps.planes[1], 0f);
+            assertArrayEquals(PearlFilter.run(in, 48, 36, 0f, NET, false, qn).planes[1], steps.planes[1], 0f);
         }
     }
 
@@ -330,7 +330,7 @@ public class PearlStepsTest {
                 PearlFilter.Picture in = grey(32, 16, (x, y) -> level);
                 PearlSteps.History history = new PearlSteps.History();
                 for (int frame = 0; frame < 3; frame++) {
-                    PearlFilter.Picture out = PearlSteps.frame(in, 48, 24, 1f, 1f, NET, hdr, 0f, 20f, 28f, history,
+                    PearlFilter.Picture out = PearlSteps.frame(in, 48, 24, 1f, NET, hdr, 0f, 20f, 28f, history,
                             new int[32 * 16], new int[32 * 16], frame, all);
                     for (float v : out.planes[1]) {
                         if (level == 0f) assertEquals(0f, v, 0f);

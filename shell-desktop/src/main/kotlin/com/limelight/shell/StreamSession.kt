@@ -240,11 +240,7 @@ interface StreamSurface {
     fun setUpscalingMode(mode: Int) {}
     fun setUpscalingSharpness(percent: Int) {}
     fun setSupersamplingLevel(level: Int) {}
-    /**
-     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch, StreamMenuHost.pearlNet): the net Pearl runs,
-     * 0 Nacre 2, 1 its faithful variant, 2 the old net gq1; null hides the row (release builds, presenters without the switch).
-     */
-    val pearlNet: Int? get() = null
+    /** [net]: the position in [com.limelight.preferences.PearlNet], live; the presenter keeps it in the stream's prefConfig.pearlNet. */
     fun setPearlNet(net: Int) {}
 
     /** DELOS Tide, live: frames shown per game frame (1 = off, 2 to 4). A presenter without it keeps the defaults: none. */

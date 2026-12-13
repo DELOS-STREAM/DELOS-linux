@@ -1,6 +1,5 @@
 package com.limelight.binding.video;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -11,6 +10,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.limelight.preferences.PearlNet;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,10 +21,9 @@ import java.util.regex.Pattern;
 import org.junit.Test;
 
 /**
- * Nacre 2, DELOS Pearl's net (NacreNet), and the whole CPU reference against the PyTorch Pearl the net was trained
+ * Nacre 1.2, DELOS Pearl's net (NacreNet), and the whole CPU reference against the PyTorch Pearl the net was trained
  * through: the golden pictures {@code tools/pearl/export_weights.py} ran through {@code tools/pearl/pearlnet.py} with the
- * shipped weights, each at its bit rate, scale and output height. Nacre 2's faithful variant and gq1, the nets the debug
- * builds keep for the comparison switch, against their own golden pictures.
+ * shipped weights, each at its bit rate, scale and output height.
  */
 public class NacreNetTest {
     /** The CPU reference keeps to the PyTorch Pearl within this (a twentieth of a code value). */
@@ -34,15 +33,7 @@ public class NacreNetTest {
         return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
     }
 
-    static NacreNet shipped() throws IOException { return NacreNet.parse(read("src/main/assets/" + NacreNet.WEIGHTS)); }
-
-    /** gq1, in the debug source set only. */
-    static NacreNet old() throws IOException { return NacreNet.parse(read("src/debug/assets/" + NacreNet.OLD_WEIGHTS)); }
-
-    /** Nacre 2's faithful variant, in the debug source set only. */
-    static NacreNet faithful() throws IOException {
-        return NacreNet.parse(read("src/debug/assets/" + NacreNet.FAITHFUL_WEIGHTS));
-    }
+    static NacreNet shipped() throws IOException { return NacreNet.parse(read("src/main/assets/" + PearlNet.DEFAULT.weights())); }
 
     private static final class Golden {
         String net;
@@ -54,7 +45,7 @@ public class NacreNetTest {
         int width, height, outWidth, outHeight;
         boolean hdr;
         float sharpness, bpp;
-        /** Nacre's output-height input the PyTorch Pearl ran at (absent for gq1). */
+        /** Nacre's output-height input the PyTorch Pearl ran at. */
         @com.google.gson.annotations.SerializedName("outHeight_on")
         Float on;
         int[] input;
@@ -86,21 +77,6 @@ public class NacreNetTest {
         checkGolden(shipped(), golden("nacre_golden.json"));
     }
 
-    @Test
-    public void theOldNetStillRunsAsItWasTrained() throws IOException {
-        NacreNet gq1 = old();
-        assertFalse(gq1.hasOut());
-        checkGolden(gq1, golden("pearl_gq1_golden.json"));
-    }
-
-    @Test
-    public void theFaithfulVariantRunsAsItWasTrained() throws IOException {
-        NacreNet net = faithful();
-        assertTrue(net.hasOut());
-        assertEquals(1f, net.strength(720, 1080), 0f);
-        checkGolden(net, golden("nacre_faithful_golden.json"));
-    }
-
     private static void checkGolden(NacreNet net, Golden golden) {
         assertEquals(net.name, golden.net);
         for (Case c : golden.cases) {
@@ -114,11 +90,10 @@ public class NacreNetTest {
             for (int k = 0; k < z.length; k++)
                 for (int i = 0; i < z[k].length; i++) heads = Math.max(heads, Math.abs(z[k][i] - c.heads[k][i]));
             assertTrue(c.name + " heads " + heads, heads < GOLDEN);
-            // The PyTorch Pearl is the net at full strength (NacreNet.strength 1)
-            PearlFilter.Picture detailed = PearlFilter.detailed(stream, c.sharpness, 1f, net, c.hdr, qn, sn, on);
+            PearlFilter.Picture detailed = PearlFilter.detailed(stream, c.sharpness, net, c.hdr, qn, sn, on);
             float detail = difference(detailed, c.detailed);
             assertTrue(c.name + " detailed " + detail, detail < GOLDEN);
-            float output = difference(PearlFilter.run(stream, c.outWidth, c.outHeight, c.sharpness, 1f, net, c.hdr, qn),
+            float output = difference(PearlFilter.run(stream, c.outWidth, c.outHeight, c.sharpness, net, c.hdr, qn),
                     c.output);
             assertTrue(c.name + " output " + output, output < GOLDEN);
         }
@@ -132,10 +107,6 @@ public class NacreNetTest {
         for (int c = 0; c < net.channels; c++)
             assertEquals(net.l1.weight[c][NacreNet.OUT_INPUT] * (NacreNet.on(2160) - NacreNet.on(1080)),
                     at2160[c] - at1080[c], 1e-5f);
-        // gq1 has no such input: its bias ignores the output height
-        NacreNet gq1 = old();
-        assertArrayEquals(gq1.l1Bias(0.2f, 0.5f, -2f, new float[gq1.channels]),
-                gq1.l1Bias(0.2f, 0.5f, 2f, new float[gq1.channels]), 0f);
     }
 
     @Test
@@ -162,7 +133,7 @@ public class NacreNetTest {
 
     /** The largest change of each parameter map between two sets of raw heads (the gate in its exponent, tanh). */
     private static float mapChange(float[][] a, float[][] b, int w, int h) {
-        PearlFilter.Params p = NacreNet.params(a, w, h, 0f, 1f), q = NacreNet.params(b, w, h, 0f, 1f);
+        PearlFilter.Params p = NacreNet.params(a, w, h, 0f), q = NacreNet.params(b, w, h, 0f);
         float d = 0f;
         for (int i = 0; i < w * h; i++) {
             d = Math.max(d, Math.abs(p.deblock[i] - q.deblock[i]));
@@ -203,7 +174,7 @@ public class NacreNetTest {
     @Test
     public void aWeightsFileOfTheWrongShapeIsRefused() throws IOException {
         Gson gson = new Gson();
-        JsonObject good = gson.fromJson(read("src/main/assets/" + NacreNet.WEIGHTS), JsonObject.class);
+        JsonObject good = gson.fromJson(read("src/main/assets/" + PearlNet.DEFAULT.weights()), JsonObject.class);
         JsonObject format = good.deepCopy();
         format.addProperty("format", NacreNet.FORMAT + 1);
         assertThrows(IllegalArgumentException.class, () -> NacreNet.parse(format.toString()));
@@ -229,10 +200,6 @@ public class NacreNetTest {
         JsonObject out = good.deepCopy();
         out.getAsJsonArray("inputs").set(NacreNet.OUT_INPUT, new JsonPrimitive("qp"));
         assertThrows(IllegalArgumentException.class, () -> NacreNet.parse(out.toString()));
-        // Nacre's 13 columns under gq1's format number
-        JsonObject older = good.deepCopy();
-        older.addProperty("format", NacreNet.OLD_FORMAT);
-        assertThrows(IllegalArgumentException.class, () -> NacreNet.parse(older.toString()));
     }
 
     @Test
@@ -264,7 +231,7 @@ public class NacreNetTest {
     public void theSharpnessSettingAddsToTheNetsDetailAndClarity() {
         // Heads at 0 everywhere: detail strength 0.7, gate scale 1, clarity 0.4, residual 0
         float[][] z = new float[NacreNet.PARAMETERS + NacreNet.RESIDUALS][4];
-        PearlFilter.Params s0 = NacreNet.params(z, 4, 4, 0f, 1f), s100 = NacreNet.params(z, 4, 4, 1f, 1f);
+        PearlFilter.Params s0 = NacreNet.params(z, 4, 4, 0f), s100 = NacreNet.params(z, 4, 4, 1f);
         assertEquals(1f, s0.deblock[5], 1e-6f);
         assertEquals(0.5f, s0.smooth[5], 1e-6f);
         assertEquals(0.7f, s0.detail[5], 1e-6f);
@@ -274,70 +241,22 @@ public class NacreNetTest {
         assertEquals(0.7f + NacreNet.SHARPNESS_DETAIL, s100.detail[5], 1e-6f);
         assertEquals(0.4f + NacreNet.SHARPNESS_CLARITY, s100.clarity[5], 1e-6f);
         // Out of range settings count as their end
-        assertEquals(s100.detail[5], NacreNet.params(z, 4, 4, 3f, 1f).detail[5], 0f);
+        assertEquals(s100.detail[5], NacreNet.params(z, 4, 4, 3f).detail[5], 0f);
         // The detail strength stays at its cap however strong the net and the setting
         z[2][0] = z[2][1] = z[2][2] = z[2][3] = 20f;
-        assertEquals(NacreNet.DETAIL_MAX, NacreNet.params(z, 4, 4, 1f, 1f).detail[5], 1e-6f);
+        assertEquals(NacreNet.DETAIL_MAX, NacreNet.params(z, 4, 4, 1f).detail[5], 1e-6f);
         // Without the residual heads there is no residual
-        assertNull(NacreNet.params(new float[NacreNet.PARAMETERS][4], 4, 4, 0f, 1f).residual);
+        assertNull(NacreNet.params(new float[NacreNet.PARAMETERS][4], 4, 4, 0f).residual);
     }
 
     @Test
-    public void nacreAlwaysRunsAtFullStrength() throws IOException {
-        NacreNet net = shipped();
-        for (int[] heights : new int[][]{{720, 1080}, {540, 800}, {900, 1260}, {1080, 1440}, {2160, 2160}})
-            assertEquals(1f, net.strength(heights[0], heights[1]), 0f);
-    }
-
-    @Test
-    public void gq1IsGentlerOnlyForASmallStreamOnASmallOutput() throws IOException {
-        NacreNet gq1 = old();
-        float small = NacreNet.SMALL_OUTPUT_STRENGTH;
-        // 720p (or less) shown at 1080p (or less): the small-output strength
-        assertEquals(small, gq1.strength(720, 1080), 1e-6f);
-        assertEquals(small, gq1.strength(540, 800), 1e-6f);
-        // A 1080p stream, or an output of 1440p or more: exactly full strength
-        assertEquals(1f, gq1.strength(1080, 1080), 0f);
-        assertEquals(1f, gq1.strength(1080, 1440), 0f);
-        assertEquals(1f, gq1.strength(1080, 1548), 0f);
-        assertEquals(1f, gq1.strength(720, 1440), 0f);
-        assertEquals(1f, gq1.strength(2160, 2160), 0f);
-        // Linear in each height between, so a resize never jumps
-        assertEquals(1f - (1f - small) / 2f, gq1.strength(900, 1080), 1e-6f);
-        assertEquals(1f - (1f - small) / 2f, gq1.strength(720, 1260), 1e-6f);
-        assertEquals(1f - (1f - small) / 4f, gq1.strength(900, 1260), 1e-6f);
-    }
-
-    @Test
-    public void theNetsStrengthScalesItsSharpeningOnly() {
-        // Heads 0.3 everywhere: the strength scales the net's detail strength, clarity and residual; the deblocking, the
-        // smoothing and the gate stay the net's, and the Sharpness setting adds its full increments after the scaling
-        float[][] z = new float[NacreNet.PARAMETERS + NacreNet.RESIDUALS][4];
-        for (float[] head : z) java.util.Arrays.fill(head, 0.3f);
-        float k = NacreNet.SMALL_OUTPUT_STRENGTH;
-        for (float sharpness : new float[]{0f, 1f}) {
-            PearlFilter.Params full = NacreNet.params(z, 4, 4, sharpness, 1f), small = NacreNet.params(z, 4, 4, sharpness, k);
-            for (int i = 0; i < 16; i++) {
-                assertEquals(full.deblock[i], small.deblock[i], 0f);
-                assertEquals(full.smooth[i], small.smooth[i], 0f);
-                assertEquals(full.gate[i], small.gate[i], 0f);
-                float addDetail = NacreNet.SHARPNESS_DETAIL * sharpness, addClarity = NacreNet.SHARPNESS_CLARITY * sharpness;
-                assertEquals(k * (full.detail[i] - addDetail) + addDetail, small.detail[i], 1e-6f);
-                assertEquals(k * (full.clarity[i] - addClarity) + addClarity, small.clarity[i], 1e-6f);
-                assertEquals(k * full.residual[i], small.residual[i], 1e-7f);
-            }
-        }
-    }
-
-    @Test
-    public void aFullStrengthStreamIsTheNetsOwnBitForBit() {
-        // 1080p to 1440p (and every other full-strength case) runs the maps exactly as the net makes them
-        float k = NacreNet.smallOutputStrength(1080, 1440);
+    public void theMapsAreTheNetsOwnBitForBit() {
+        // Random heads: every map is exactly the net's head squeezed into its bounds, the Sharpness setting added on top
         java.util.Random random = new java.util.Random(116);
         float[][] z = new float[NacreNet.PARAMETERS + NacreNet.RESIDUALS][4];
         for (float[] head : z) for (int i = 0; i < head.length; i++) head[i] = 4f * random.nextFloat() - 2f;
         for (float sharpness : new float[]{0f, 0.5f, 1f}) {
-            PearlFilter.Params p = NacreNet.params(z, 4, 4, sharpness, k);
+            PearlFilter.Params p = NacreNet.params(z, 4, 4, sharpness);
             for (int y = 0; y < 4; y++)
                 for (int x = 0; x < 4; x++) {
                     int i = y * 4 + x;
@@ -360,7 +279,7 @@ public class NacreNetTest {
             z[NacreNet.PARAMETERS + k][0] = 0.1f * (k + 1);
             z[NacreNet.PARAMETERS + k][1] = -0.1f * (k + 1);
         }
-        PearlFilter.Params p = NacreNet.params(z, 4, 2, 0f, 1f);
+        PearlFilter.Params p = NacreNet.params(z, 4, 2, 0f);
         float[] expected = {0.1f, 0.2f, -0.1f, -0.2f, 0.3f, 0.4f, -0.3f, -0.4f};
         for (int i = 0; i < expected.length; i++)
             assertEquals(NacreNet.RESIDUAL_MAX * (float) Math.tanh(expected[i]), p.residual[i], 1e-7f);

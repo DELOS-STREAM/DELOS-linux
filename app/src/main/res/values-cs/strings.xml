@@ -239,6 +239,8 @@
     <string name="summary_sgsr">DELOS Pearl je náš vlastní upscaler, který řídí Nacre, malá neuronová síť, kterou jsme sami natrénovali. Nacre ho přizpůsobí každé části obrazu i bitrate streamu: vyčistí kompresi a textury nechá ostré. Běží na GPU a vyžaduje OpenGL ES 3.1; HDR používá desetibitový výstup P010, kde je podporován. Zapnout ho můžeš za chodu v nabídce streamu. Zvol rozlišení streamu nižší než rozlišení displeje.</string>
     <string name="title_sgsr_quality">Režim</string>
     <string name="summary_sgsr_quality">DELOS Pearl, náš vlastní upscaler, zvětší každý snímek; Nacre, malá neuronová síť, kterou jsme sami natrénovali, ho přizpůsobí každé části obrazu i bitrate, vyčistí kompresi a textury nechá ostré. Jen zostření zostřuje pouze ve velikosti streamu. HDR a přepínání za chodu fungují v obou režimech.</string>
+    <string name="title_pearl_net">Neuronový model</string>
+    <string name="summary_pearl_net">Neuronová síť, která řídí DELOS Pearl.</string>
     <string name="title_sgsr_sharpness">Ostrost</string>
     <string name="summary_sgsr_sharpness">Zostření navíc k tomu, které už dělá DELOS Pearl, od 0 do 100; 0 nepřidá nic. U režimu Jen zostření se přičte k jeho vlastním 50 %. Lze měnit za chodu.</string>
     <string name="title_sgsr_supersampling_level">Kvalita supersamplingu</string>

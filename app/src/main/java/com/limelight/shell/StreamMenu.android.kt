@@ -400,7 +400,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     /** The live value of [setting] as the stream has it now (read when written, so the last change wins). */
     private fun liveValues(setting: MenuSavedSetting): Map<String, Any> = when (setting) {
-        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.upscalerMode.index(), game.prefConfig.upscalerSharpness, upscaler.supersamplingLevel)
+        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.upscalerMode.index(), game.prefConfig.pearlNet.index(), game.prefConfig.upscalerSharpness, upscaler.supersamplingLevel)
         MenuSavedSetting.GYRO_SMOOTHING -> gyroSmoothingSaveValues(game.prefConfig.gyroSmoothing)
         MenuSavedSetting.FRAME_GEN -> frameGenSaveValues(upscaler.frameGenMultiplier)
         MenuSavedSetting.AMBIENT -> game.ambient.values()
@@ -534,8 +534,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun setUpscalingMode(mode: Int) { upscaler.setUpscalingMode(mode); upscalerChanged() }
         override fun setUpscalingSharpness(percent: Int) { upscaler.setUpscalingSharpness(percent); upscalerChanged() }
         override fun setSupersamplingLevel(level: Int) { upscaler.setSupersamplingLevel(level); upscalerChanged() }
-        override val pearlNet get() = if (com.limelight.BuildConfig.DEBUG) com.limelight.binding.video.PearlNetSwitch.net() else null
-        override fun setPearlNet(net: Int) = com.limelight.binding.video.PearlNetSwitch.setNet(net)
+        override val pearlNet get() = prefs.pearlNet.index()
+        override fun setPearlNet(net: Int) { upscaler.setPearlNet(com.limelight.preferences.PearlNet.fromIndex(net)); upscalerChanged() }
         private fun upscalerChanged() = this@StreamMenu.menuSettingChanged(MenuSavedSetting.UPSCALER)
 
         // Frame generation: live, and kept like the upscaler (in the PlayStation settings on a console)

@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.limelight.binding.video.UpscalerStatus
+import com.limelight.preferences.PearlNet
 import com.limelight.preferences.UpscalerMode
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.settings.OscOpacity
@@ -602,7 +603,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
             if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             add(MenuKey.MODE)
             add(MenuKey.SHARPNESS)
-            if (host.pearlNet != null) add(PEARL_NET_ROW)
+            add(MenuKey.NEURAL_MODEL)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
@@ -824,16 +825,16 @@ private fun PageRows(
                 host.setUpscalingSharpness(it)
                 changesTick()
             }, enabled = available)
-            host.pearlNet?.let { net ->
-                // Debug builds only: Nacre 2 against its faithful variant and the previous net, live (docs/PEARL.md "Nacre")
-                MenuRow(Symbols.DEBUG, PEARL_NET_ROW, RowValue.Choice(PEARL_NETS[net], { step ->
-                    host.setPearlNet((net + step).mod(PEARL_NETS.size))
-                    changesTick()
-                }, options = PEARL_NETS, selected = net, onPick = { i ->
-                    host.setPearlNet(i)
-                    changesTick()
-                }), enabled = available && upscalerMode == UpscalerMode.PEARL.index(), help = PEARL_NET_ROW, key = PEARL_NET_ROW)
-            }
+            // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows
+            val net = PearlNet.fromIndex(host.pearlNet)
+            val nets = PearlNet.values().map { it.label() }
+            KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
+                host.setPearlNet((net.index() + step).mod(nets.size))
+                changesTick()
+            }, options = nets, selected = net.index(), onPick = { i ->
+                host.setPearlNet(i)
+                changesTick()
+            }), enabled = available && upscalerMode == UpscalerMode.PEARL.index())
         }
         MenuPage.FRAME_GEN -> {
             val available = host.frameGenAvailable

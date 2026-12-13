@@ -52,6 +52,8 @@
     <string name="stream_menu_row_enabled">사용</string>
     <string name="stream_menu_row_supersampling_quality">슈퍼샘플링 품질</string>
     <string name="stream_menu_row_mode">모드</string>
+    <string name="stream_menu_row_neural_model">신경망 모델</string>
+    <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">선명도</string>
     <string name="stream_menu_row_touchscreen_mode">터치스크린 모드</string>
     <string name="stream_menu_row_local_cursor">로컬 마우스 커서</string>

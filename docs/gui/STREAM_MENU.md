@@ -51,10 +51,11 @@ The Upscaler page of the stream menu changes a row with one press.
 | **Supersampling quality** | The supersampling quality. | Only while the stream matches the display and the mode scales |
 | **Mode** | **Pearl**, **Sharpen only**. | Always |
 | **Sharpness** | The sharpness slider: more detail on top of DELOS Pearl's own look, or Sharpen only's strength above its 50 %. | Always |
+| **Neural model** | DELOS Pearl's neural network (`PearlNet`): today only **Nacre 1.2**; future models join the list. | Always; disabled in Sharpen only |
 
 - The supersampling quality, mode and sharpness rows show the value just requested, not the one the renderer applied
   on its last frame. A fallback from 2× to 1× corrects the row afterwards.
-- Mode and Sharpness change live.
+- Mode, Sharpness and Neural model change live; a new neural model takes over at Pearl's next picture.
 - Switching Mode to or from Sharpen only rebuilds the output stage the way the Enabled toggle does (the picture may
   flicker once), because Sharpen only draws at the stream's size.
 

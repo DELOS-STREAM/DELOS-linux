@@ -45,7 +45,7 @@ Each describes how a part of Delos behaves now and must match the code. Dated re
 | [SETTINGS.md](SETTINGS.md) | The Settings screen, the settings catalog, impact chips, profiles |
 | [PER_APP_SETTINGS.md](PER_APP_SETTINGS.md) | Settings that one app overrides |
 | [STREAM_QUALITY.md](STREAM_QUALITY.md) | Bitrate, pacing, encryption, link test, PyroWave link guidance, Ambient mode and Remove letterboxing, the DELOS Pearl stage, variable refresh rate, gyro smoothing, latency |
-| [PEARL.md](PEARL.md) | DELOS Pearl: the upscaler, its steps around the net and the Nacre 2 net |
+| [PEARL.md](PEARL.md) | DELOS Pearl: the upscaler, its steps around the net and the Nacre 1.2 net |
 | [SGSR2_VIDEO.md](SGSR2_VIDEO.md) | The SGSR2-DV upscaler, removed on 2026-12-06 (kept as the record; PyroWave streams still use its SGSR 1 pass) |
 | [FRAME_GENERATION.md](FRAME_GENERATION.md) | DELOS Tide: interpolation with the Adreno driver's motion or its own motion, cadence, availability, settings and statistics |
 | [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md) | PlayStation discovery, pairing, streams, controls, settings and protocol implementation |

@@ -200,7 +200,7 @@ class Pearl:
         out.append(("detail", lambda: self.draw(target, "detail deband" if fr.deband > 0 else "detail", full, {
             "source": self.smoothed, "parameters": self.params, "clarity": self.clarity, "residual": self.residual,
             "mean": self.mean, "previous": self.pictures[last], "change": self.change},
-            topRowLast=flipped, sharpness=float(sharpness), netStrength=1.0, qpScale=scale,
+            topRowLast=flipped, sharpness=float(sharpness), qpScale=scale,
             debandThreshold=ps.deband_threshold(fr.mean_qstep, fr.deband), stillBlend=ps.STILL_BLEND if still else 0.,
             stillT=ps.STILL_T * sigma)))
         if carry:

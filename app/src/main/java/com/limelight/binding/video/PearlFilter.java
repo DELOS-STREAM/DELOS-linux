@@ -400,25 +400,24 @@ final class PearlFilter {
     }
 
     /**
-     * The whole of DELOS Pearl: deblock, the net's parameters (at the net's {@code strength}, {@link NacreNet#strength},
-     * with the Sharpness setting, 0..1, on top), smoothing, detail, upscale to the target size. {@code hdr}: the stream is
-     * HDR video (PQ code values). {@code qn}: the net's bit-rate input ({@link NacreNet#qn}); the scale and output-height
+     * The whole of DELOS Pearl: deblock, the net's parameters (with the Sharpness setting, 0..1, on top), smoothing, detail, upscale to
+     * the target size. {@code hdr}: the stream is HDR video (PQ code values). {@code qn}: the net's bit-rate input ({@link NacreNet#qn}); the scale and output-height
      * inputs follow from the sizes.
      */
-    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, float strength, NacreNet net,
+    static Picture run(Picture stream, int outWidth, int outHeight, float sharpness, NacreNet net,
                        boolean hdr, float qn) {
-        return upscale(detailed(stream, sharpness, strength, net, hdr, qn, NacreNet.sn(outHeight, stream.height),
+        return upscale(detailed(stream, sharpness, net, hdr, qn, NacreNet.sn(outHeight, stream.height),
                 NacreNet.on(outHeight)),
                 outWidth, outHeight);
     }
 
     /** Pearl up to the upscale: the detailed picture at the stream's size, the net at inputs {@code qn}, {@code sn}, {@code on}. */
-    static Picture detailed(Picture stream, float sharpness, float strength, NacreNet net, boolean hdr, float qn, float sn,
+    static Picture detailed(Picture stream, float sharpness, NacreNet net, boolean hdr, float qn, float sn,
                             float on) {
         Picture deblocked = deblock(stream);
         float[][] z = net.heads(NacreNet.features(deblocked, hdr), NacreNet.half(stream.width), NacreNet.half(stream.height),
                 qn, sn, on);
-        Params p = NacreNet.params(z, stream.width, stream.height, sharpness, strength);
+        Params p = NacreNet.params(z, stream.width, stream.height, sharpness);
         return detail(smooth(stream, deblocked, p), p);
     }
 }

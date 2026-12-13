@@ -58,7 +58,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🌊 | **PyroWave** | Vibepollo's low-latency codec, decoded on the GPU (SDR). |
 | 🔊 | **Surround** | Stereo, 5.1 and 7.1, or Auto (what your sound output plays), with a stereo downmix; PulseAudio or PipeWire. |
 | 🕹️ | **Steam Deck** | Back buttons: R4 stream menu, L4 Guide, R5 mouse, L5 Task View; trackpads as mouse and scroll wheel; gyro on other pads as an option. |
-| 🔍 | **DELOS Pearl and DELOS Tide** | The upscaler, guided by Nacre 2, a small neural network trained by the DELOS team, Sharpen only, and frame generation (2×, 3× or 4×), in SDR and HDR streams. |
+| 🔍 | **DELOS Pearl and DELOS Tide** | The upscaler, guided by Nacre 1.2, a small neural network trained by the DELOS team, Sharpen only, and frame generation (2×, 3× or 4×), in SDR and HDR streams. |
 | 📳 | **Haptics** | Short taps in the menus on controllers that can vibrate. A wired DualSense plays a PC game's haptics on its own haptic motors (Vibepollo). A wired Razer Kishi V3 Pro or Pro XL rumbles (the installer adds the device rule it needs), and the Pro XL plays PS5 and PC DualSense haptics as detailed vibration. These controller features are new and not yet verified on Linux hardware. |
 | 📊 | **Statistics** | The full panel and the compact pill with all readings, as on Android. |
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |

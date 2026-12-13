@@ -10,6 +10,7 @@ import android.view.Choreographer;
 import com.limelight.diag.DiagLog;
 import android.view.Surface;
 import com.limelight.LimeLog;
+import com.limelight.preferences.PearlNet;
 import com.limelight.preferences.UpscalerMode;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -64,6 +65,8 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private PictureChange pearlRepeat;
     private final int width, height;
     private volatile float sharpness;
+    // The neural model DELOS Pearl runs (the Neural model setting, live)
+    private volatile PearlNet pearlNet = PearlNet.DEFAULT;
     private volatile int mode;
     private volatile int supersamplingLevel;
     private volatile boolean supersampling;
@@ -253,11 +256,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
      * window before {@link #attachOutput}; until then the decoded frames are consumed and not shown.
      */
     public static DelosOutput create(Context app, StreamSurfaceHost surfaceHost, Surface output, int width, int height,
-                                      PearlQuality pearlQuality, int sharpness, int mode, int supersamplingLevel,
-                                      boolean tenBit, boolean hdrActive, boolean attachLater, Runnable failure) {
+                                      PearlQuality pearlQuality, int sharpness, PearlNet pearlNet, int mode,
+                                      int supersamplingLevel, boolean tenBit, boolean hdrActive, boolean attachLater, Runnable failure) {
         if (!isSupported(app)) return null;
         DelosOutput renderer = new DelosOutput(width, height, pearlQuality, sharpness, mode, supersamplingLevel,
                 tenBit, hdrActive, failure, false, attachLater);
+        renderer.pearlNet = pearlNet;
         FutureTask<Void> initialize = new FutureTask<>(() -> {
             renderer.initialize(app, surfaceHost, output);
             return null;
@@ -384,6 +388,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         }
     }
     public void setSharpness(int value) { sharpness = Math.max(0, Math.min(100, value)) / 100f; }
+    public void setPearlNet(PearlNet net) { pearlNet = net; }
     public void setMode(int mode) { this.mode = UpscalerMode.fromIndex(mode).index(); }
     public void setSupersamplingLevel(int level) { supersamplingLevel = level >= 2 ? 2 : 1; }
     public boolean isSupersampling() { return supersampling; }
@@ -847,13 +852,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                     // setting strengthens it); the presentation pass only resamples to the display
                     ensureSupersampleTarget(internalWidth,internalHeight);
                     try {
-                        // The debug comparison switch (PearlNetSwitch) changes the net live: Pearl starts again with it
-                        int netChoice = PearlNetSwitch.net();
-                        if (pearl != null && pearl.netChoice != netChoice) { pearl.release(); pearl = null; }
-                        if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit,netChoice);
+                        // The Neural model setting changes the net live: Pearl starts again with it
+                        PearlNet model = pearlNet;
+                        if (pearl != null && pearl.model != model) { pearl.release(); pearl = null; }
+                        if (pearl == null) pearl = new Pearl(diagnosticContext,tenBit,model);
                     } catch (Exception e) { throw new IllegalStateException("DELOS Pearl",e); }
                     // The copy pass draws the picture upright: with the usual flipped transform its top row is the last row.
-                    // The net's strength follows the display's height h, what the player sees after any supersampling
                     pearlFrame.clear();
                     if (streamQp != null) {
                         pearlFrame.meanQstep = streamQp.meanQstep();
@@ -867,7 +871,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                         if (kind == Tide.NEW_PICTURE) generator.pearlMotion(pearlFrame,width,height);
                     }
                     pearl.render(colorTexture,width,height,transform[5]<0f,supersampleFramebuffer,internalWidth,internalHeight,sharpness,
-                            pearl.strength(height,h),hdrActive,pearlQuality.qn(),pearlFrame);
+                            hdrActive,pearlQuality.qn(),pearlFrame);
                     source = supersampleTexture;
                     sampledWidth = internalWidth;
                     sampledHeight = internalHeight;

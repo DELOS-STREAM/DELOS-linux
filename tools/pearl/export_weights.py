@@ -2,7 +2,7 @@
 """Turns a trained Pearl net checkpoint into Nacre, DELOS Pearl's weights file, and the golden data the tests check against
 (#116).
 
-  build/sr-bench/.venv/bin/python tools/pearl/export_weights.py [--faithful] [checkpoint.pt]
+  build/sr-bench/.venv/bin/python tools/pearl/export_weights.py [checkpoint.pt]
 
 Writes, relative to the repository:
   app/src/main/assets/delos/nacre.json          the weights the app loads (NacreNet.java builds the shaders' constants
@@ -12,8 +12,6 @@ Writes, relative to the repository:
                                                 height:
                                                 NacreNetTest compares the CPU reference with it, tools/pearl/check_glsl.py
                                                 the shaders
-With --faithful, Nacre 2's faithful variant for the debug comparison switch instead (default checkpoint u4t):
-  app/src/debug/assets/delos/nacre_faithful.json and app/src/test/resources/nacre_faithful_golden.json
 
 The checkpoint is what the training saves: {"args": {"name", "C", "depth", "residual", "cfg", ...}, "state": ...}.
 A net trained with the bit-rate, scale and output-height inputs (cfg "q", "scale" and "out", build/pearl-r3/train3.py;
@@ -40,9 +38,6 @@ import pearlnet as pn  # noqa: E402
 WEIGHTS = REPO / "app/src/main/assets/delos/nacre.json"
 GOLDEN = REPO / "app/src/test/resources/nacre_golden.json"
 DEFAULT = REPO / "build/pearl-r4/runs/n2b/last.pt"
-FAITHFUL_WEIGHTS = REPO / "app/src/debug/assets/delos/nacre_faithful.json"
-FAITHFUL_GOLDEN = REPO / "app/src/test/resources/nacre_faithful_golden.json"
-FAITHFUL_DEFAULT = REPO / "build/pearl-r4/runs/u4t/last.pt"
 FORMAT = 3
 INPUTS = ["block luma 0 - mean (x16)", "block luma 1 - mean (x16)", "block luma 2 - mean (x16)",
           "block luma 3 - mean (x16)", "block mean", "range5 max (x16)", "|luma - mip2| mean (x16)", "grid column",
@@ -165,10 +160,8 @@ def load(path):
 
 def main():
     args = sys.argv[1:]
-    faithful = "--faithful" in args
-    args = [a for a in args if a != "--faithful"]
-    weights_file, golden_file = (FAITHFUL_WEIGHTS, FAITHFUL_GOLDEN) if faithful else (WEIGHTS, GOLDEN)
-    net, name = load(pathlib.Path(args[0]) if args else FAITHFUL_DEFAULT if faithful else DEFAULT)
+    weights_file, golden_file = WEIGHTS, GOLDEN
+    net, name = load(pathlib.Path(args[0]) if args else DEFAULT)
     for kind, level, lo, hi in flat_report(net):
         print(f"trained, flat {kind} {level:.2f}: {lo:+.3f} .. {hi:+.3f} code values")
     drop = fold_residual_offset(net)

@@ -71,7 +71,7 @@ The per-app keys are listed under "Settings" below. A key that is not in that li
   (`GameSettingsStore.RUMBLE_FEEL_KEYS`): picking a feel writes them all, and resetting the row removes them all. The
   on-screen controls' opacity and the statistics corner are the global screen's own rows, with the same title and range.
   The gyroscope rows are on Controls → Motion; Gyro smoothing is disabled while neither source is on in this app's
-  effective values. The upscaler (on/off `checkbox_sgsr`, mode `list_sgsr_quality`, sharpness `seekbar_sgsr_sharpness`,
+  effective values. The upscaler (on/off `checkbox_sgsr`, mode `list_sgsr_quality`, neural model `list_pearl_net`, sharpness `seekbar_sgsr_sharpness`,
   supersampling quality `list_sgsr_supersampling_level`, 1 = 1x, 2 = 2x) is on Display → Enhancement.
 - Each row says **From profile** or **Custom for this app**. Unchanged values follow later edits to
   the user profile. Changes are saved immediately and apply when the next stream starts or resumes.
@@ -168,7 +168,7 @@ driver service claims devices where no game is known), the actions and links (`l
 | Stream | Timing | `frame_pacing`, `pref_low_latency_frame_balance`, `checkbox_ultra_low_latency`, `checkbox_async_decode` |
 | Stream | Network | `checkbox_prevent_packet_loss` |
 | Display | Picture | `list_video_scale_mode`, `list_display_cutout`, `seekbar_resolution_scale_factor`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_view_top_center`, `checkbox_full_range` |
-| Display | Enhancement | `checkbox_sgsr`, `list_sgsr_quality`, `seekbar_sgsr_sharpness`, `list_sgsr_supersampling_level`, `list_frame_generation` |
+| Display | Enhancement | `checkbox_sgsr`, `list_sgsr_quality`, `list_pearl_net`, `seekbar_sgsr_sharpness`, `list_sgsr_supersampling_level`, `list_frame_generation` |
 | Display | Refresh | `list_vrr`, `checkbox_reduce_refresh_rate`, `checkbox_enforce_display_mode` |
 | Display | Displays | `checkbox_use_virtual_display`, `checkbox_enable_pip` |
 | Display | Statistics | `checkbox_enable_perf_overlay`, `checkbox_enable_perf_overlay_lite`, `ui_stats_position` |

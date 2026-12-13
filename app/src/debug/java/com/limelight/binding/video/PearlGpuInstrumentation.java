@@ -62,7 +62,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             surface = EGL14.eglCreatePbufferSurface(display, configs[0], new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
             check(EGL14.eglMakeCurrent(display, surface, surface, context), "EGL current");
             report.append("GPU: ").append(GLES31.glGetString(GLES31.GL_RENDERER)).append('\n');
-            Pearl pearl = new Pearl(getTargetContext(), false, PearlNetSwitch.net());
+            Pearl pearl = new Pearl(getTargetContext(), false, com.limelight.preferences.PearlNet.DEFAULT);
             try {
                 benchmark(report, pearl, 960, 540, 1920, 1080);
                 benchmark(report, pearl, 1280, 720, 1920, 1080);
@@ -116,7 +116,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             double[] ms = new double[FRAMES];
             for (int i = 0; i < WARMUP + FRAMES; i++) {
                 long start = System.nanoTime();
-                pearl.render(source, w, h, false, framebuffer, ow, oh, sharpness, 1f, false, PearlQuality.normalised(0.16f), STEPS);
+                pearl.render(source, w, h, false, framebuffer, ow, oh, sharpness, false, PearlQuality.normalised(0.16f), STEPS);
                 GLES31.glFinish();
                 if (i >= WARMUP) ms[i - WARMUP] = (System.nanoTime() - start) / 1e6;
             }
@@ -126,10 +126,10 @@ public final class PearlGpuInstrumentation extends Instrumentation {
                     w, h, ow, oh, Math.round(sharpness * 100), ms[FRAMES / 2], ms[FRAMES * 95 / 100]));
         }
         // Frames back to back, the GPU drained once: the GPU's time per frame without the wait for each frame
-        for (int i = 0; i < WARMUP; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
+        for (int i = 0; i < WARMUP; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f), STEPS);
         GLES31.glFinish();
         long start = System.nanoTime();
-        for (int i = 0; i < FRAMES; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
+        for (int i = 0; i < FRAMES; i++) pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f), STEPS);
         GLES31.glFinish();
         double backToBack = (System.nanoTime() - start) / 1e6 / FRAMES;
         // The CPU's time to issue one frame's calls (the GPU drained before each)
@@ -147,7 +147,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             GLES31.glFinish();
             current[0] = null;
             long t = System.nanoTime();
-            pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
+            pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f), STEPS);
             cpu[i] = (System.nanoTime() - t) / 1e6;
         }
         pearl.marks = null;
@@ -195,7 +195,7 @@ public final class PearlGpuInstrumentation extends Instrumentation {
             for (int i = 0; i < WARMUP + FRAMES; i++) {
                 names.clear();
                 if (!queries) GLES31.glFinish();
-                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, 1f, false, PearlQuality.normalised(0.16f), STEPS);
+                pearl.render(source, w, h, false, framebuffer, ow, oh, 0f, false, PearlQuality.normalised(0.16f), STEPS);
                 GLES31.glFinish();
                 if (i < WARMUP) {
                     times.clear();

@@ -1,7 +1,7 @@
 #version 310 es
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl's net, pass 2 of 3, at half the stream's size: the depthwise 3x3 layer (the edge repeated), the 1x1
-// layer, ReLU. NacreNet.heads is the CPU reference; keep the two in step. The weights come from NacreNet.WEIGHTS:
+// layer, ReLU. NacreNet.heads is the CPU reference; keep the two in step. The weights come from the neural model's file (PearlNet.weights):
 // Pearl puts them in place of the marker line.
 precision highp float;
 precision highp int;

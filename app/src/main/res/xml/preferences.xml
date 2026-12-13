@@ -178,6 +178,15 @@
             android:entries="@array/sgsr_quality_names"
             android:entryValues="@array/sgsr_quality_values"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="nacre-1.2"
+            android:key="list_pearl_net"
+            android:dependency="checkbox_sgsr"
+            android:title="@string/title_pearl_net"
+            android:summary="@string/summary_pearl_net"
+            android:entries="@array/pearl_net_names"
+            android:entryValues="@array/pearl_net_values"
+            app:iconSpaceReserved="false" />
         <com.limelight.preferences.SeekBarPreference
             android:defaultValue="0"
             android:key="seekbar_sgsr_sharpness"

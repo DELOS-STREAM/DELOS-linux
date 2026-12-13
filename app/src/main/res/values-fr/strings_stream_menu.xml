@@ -48,6 +48,8 @@
     <string name="stream_menu_row_enabled">Activé</string>
     <string name="stream_menu_row_supersampling_quality">Qualité du supersampling</string>
     <string name="stream_menu_row_mode">Mode</string>
+    <string name="stream_menu_row_neural_model">Modèle neuronal</string>
+    <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Netteté</string>
     <string name="stream_menu_row_touchscreen_mode">Mode écran tactile</string>
     <string name="stream_menu_row_local_cursor">Curseur de souris local</string>

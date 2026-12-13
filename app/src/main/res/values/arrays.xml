@@ -8,6 +8,13 @@
         <item>pearl</item>
         <item>sharpen</item>
     </string-array>
+    <!-- PearlNet: the Neural model row's names (product names, never translated) and stored values, in its order -->
+    <string-array name="pearl_net_names" translatable="false">
+        <item>Nacre 1.2</item>
+    </string-array>
+    <string-array name="pearl_net_values" translatable="false">
+        <item>nacre-1.2</item>
+    </string-array>
     <string-array name="sgsr_supersampling_level_names">
         <item>@string/sgsr_supersampling_level_1</item>
         <item>@string/sgsr_supersampling_level_2</item>

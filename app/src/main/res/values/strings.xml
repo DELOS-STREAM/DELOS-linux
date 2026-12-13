@@ -260,6 +260,8 @@
     <string name="summary_sgsr">DELOS Pearl is our own upscaler, guided by Nacre, a small neural network we trained ourselves. Nacre adapts it to each part of the picture and to the stream\'s bitrate: it cleans up compression and keeps texture sharp. It runs on the GPU and needs OpenGL ES 3.1; HDR uses ten-bit P010 output where supported. Toggle it live in the stream menu. Choose a stream resolution below the display resolution.</string>
     <string name="title_sgsr_quality">Mode</string>
     <string name="summary_sgsr_quality">DELOS Pearl, our own upscaler, enlarges each frame; Nacre, a small neural network we trained ourselves, adapts it to each part of the picture and to the bitrate, cleaning up compression and keeping texture sharp. Sharpen only sharpens at stream size. HDR and live switching work in both modes.</string>
+    <string name="title_pearl_net">Neural model</string>
+    <string name="summary_pearl_net">The neural network that guides DELOS Pearl.</string>
     <string name="title_sgsr_sharpness">Sharpness</string>
     <string name="summary_sgsr_sharpness">Extra sharpening on top of what DELOS Pearl already sharpens, from 0 to 100; 0 adds none. With Sharpen only it adds to the mode\'s own 50 %. It can be adjusted live.</string>
     <string name="title_sgsr_supersampling_level">Supersampling quality</string>

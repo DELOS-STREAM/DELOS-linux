@@ -49,6 +49,9 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         // Sharpen only never scales, so there is no supersampling quality to choose
         if (spec.key == "list_sgsr_supersampling_level" &&
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
+        // The neural model guides DELOS Pearl only: Sharpen only and PyroWave's own upscale do not run it
+        if (spec.key == "list_pearl_net" && (state.value["video_format"] == "pyrowave" ||
+            UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY)) return false
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
         if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(gamepadSensorSdk, state.value)) return false

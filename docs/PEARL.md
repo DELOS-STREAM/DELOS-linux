@@ -19,11 +19,11 @@ version: a tiny trained network that steers the same filter per pixel ([The net]
 2. MediaCodec streams run it (`binding/video/Pearl.java`). PyroWave streams have no Vulkan version yet and upscale
    with their SGSR 1 (Normal) pass while Pearl is chosen.
 3. Pearl has its own look and always sharpens on its own (owner, 2026-12-06 and 2026-12-11): a tiny trained network
-   (**Nacre**, since 2026-12-13 its second version Nacre 2, see [Nacre](#nacre); before it `gq1` from 2026-12-12 and `g6r`) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
+   (**Nacre**, since 2026-12-13 Nacre 1.2, see [Nacre](#nacre); before it `gq1` from 2026-12-12 and `g6r`) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
    sharpens and lifts clarity there, behind a noise gate; no setting turns it off. It also follows the stream's measured
    bit rate, the upscale's scale and Pearl's output height ([Bit rate and scale](#bit-rate-and-scale)): sharper on
-   usual streams, gentler as the picture gets cleaner, and about equally crisp on every screen (Nacre 2 learned that
-   itself; the old rule, [Small streams on small screens](#small-streams-on-small-screens), now applies to `gq1` only). The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
+   usual streams, gentler as the picture gets cleaner, and about equally crisp on every screen (Nacre 1.2 learned that
+   itself). The Sharpness setting (default 0) is a separate extra on top: it adds to the net's sharpen
    and clarity, linearly (see [Sharpness](#sharpness)); in Sharpen only it adds to that mode's own 50 %
    (`effectiveSharpness`: 50 + setting / 2). Without the upscaler (frame generation's pass-through) nothing is
    sharpened.
@@ -54,8 +54,7 @@ stream's encoding (SDR gamma, or HDR PQ/HLG code values), per colour channel. Th
 | Step: CDEF directions (`delos/pearl_cdef_dir.frag`) | per 8×8 px | Per block: 0 where the block with its 4 px apron spans less than 0.08 of luma, else 1 + its direction (of AV1's eight: the one along the structure tensor's lines), RGBA8 |
 | Smooth (`delos/pearl_smooth.frag`) | stream | In a block with a direction (step): the CDEF-like filter of x1 along it (primary taps ±1, ±2 px, weights 4 and 2 of 16; secondary taps 45° either side, weights 2 and 1, at a quarter of the strength; each tap's difference constrained as AV1's `constrain`, damping 4; kept within the taps' range; in 8-bit units), mixed in by smoothstep(0.08, 0.2) of the luma range of the pixel and its twelve taps. Then a 3×3 blur (1 2 1 × 1 2 1) of x1 as four bilinear reads at the pixel's corners (each the mean of the 2×2 there), mixed in by the net's smoothing map m (0..1), read bilinearly at the pixel's centre. Mixing once per pixel in its own pass instead of in each of the blur's nine taps |
 | Step: Change (`delos/pearl_change.frag`) | a quarter of the stream | The largest \|now − before\| of the deblocked picture's 4 px means over each texel's 3×3, R16F: where the picture stayed still |
-| Detail (`delos/pearl_detail.frag`) | stream | Sharpen only's contrast-adaptive filter on the smoothed picture at the net's strength s (0..1.4, peak lobe 0.2 · √s), then the clarity lift: the result's luma minus the smoothed picture's mean (mip level 2, read bilinearly: a 4 px local mean), d, adds c · d / (1 + \|d\| / 0.06) to R, G and B alike (c from the net, 0..0.8; never more than c · 0.06). The net's s, c and residual are first scaled by its strength k
-([Small streams on small screens](#small-streams-on-small-screens)). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1. Steps: the gate's closed share starts from the debanded pixel (when deband is on), and the still blend mixes in the previous result where the change stays low. The gate goes into alpha and, while Tide runs, the result's luma into a second R16F target (the carry's inputs). The result is Pearl's history (two in turn) |
+| Detail (`delos/pearl_detail.frag`) | stream | Sharpen only's contrast-adaptive filter on the smoothed picture at the net's strength s (0..1.4, peak lobe 0.2 · √s), then the clarity lift: the result's luma minus the smoothed picture's mean (mip level 2, read bilinearly: a 4 px local mean), d, adds c · d / (1 + \|d\| / 0.06) to R, G and B alike (c from the net, 0..0.8; never more than c · 0.06). Both are faded in by the noise gate: smoothstep of the five-pixel cross's BT.709 luma range from 1/255 to 6/255, both thresholds scaled by the net's gate map (¼..4), so flat-area noise, banding steps and mosquito are not lifted. Then the net's residual (±6/255 per pixel) is added to R, G and B. Clamped to 0..1. Steps: the gate's closed share starts from the debanded pixel (when deband is on), and the still blend mixes in the previous result where the change stays low. The gate goes into alpha and, while Tide runs, the result's luma into a second R16F target (the carry's inputs). The result is Pearl's history (two in turn) |
 | Step: Carry (`delos/pearl_carry.frag`) | stream | While DELOS Tide's motion is there: the previous result's finest band where it holds more detail (below, [Detail carry](#detail-carry)); its 3×3 lumas from four `textureGather` reads each |
 | Step: Grain (`delos/pearl_grain_measure.frag`, `pearl_grain_detect.frag`) | half the stream | Only while the grain is on (off): per 2×2 block of the result its luma mean, mean deviation and range, then the smear map |
 | Upscale (`delos/pearl_upscale.frag`) | upscaler's internal size | Twelve source pixels around the target position's 2×2 quad. The gradient of a 0.5 R + G + 0.5 B luma, weighted bilinearly over the quad, gives the edge's direction; how steadily each quad pixel's neighbours step gives how much of an edge it is. The Lanczos-2-like kernel (two polynomial factors) narrows across the edge and lengthens along it as that grows, its negative lobe deepening; the result is clamped to the quad's range so this pass never rings. The colours and the kernel's weights are half precision, the edge analysis full precision (below, [Cost](#cost)). While the grain is on, the grain is added. Straight into the DELOS output's internal picture |
@@ -81,24 +80,6 @@ a held-out frame the net's average maps at about 20 Mbps (0.17 bits per pixel) a
 finest-band sharpening and less mid-band clarity than `g6r`'s 0.40 and 0.72); at Sharpness 100 that is about s 0.88
 and c 0.67. Sharpen only's peak lobe is 0.2 × √strength (`SharpenOnly.peak`); Pearl's own sharpen
 (`PearlFilter.sharpen`) lets the strength go past 1.
-
-### Small streams on small screens
-
-**gq1 only** (the debug comparison switch, [Nacre](#nacre)): Nacre 2 runs at k 1 and picks its sharpening on every
-screen size itself. The owner, 2026-12-12: at Sharpness 0 a 720p stream on the Odin's 1080p 7" screen looked a little over-sharpened,
-a 1080p stream on the iPad (2752×1548) did not. Before the Sharpness setting adds to them, the net's detail strength s,
-clarity c and residual are multiplied by the net's strength k (`NacreNet.strength`, 1 for Nacre; the detail pass's
-`netStrength` uniform, set once per frame); the deblocking, smoothing and gate maps are not touched:
-
-k = 1 − (1 − 0.7) · (1 − a) · (1 − b), a = clamp((stream height − 720) / (1080 − 720), 0, 1),
-b = clamp((display height − 1080) / (1440 − 1080), 0, 1)
-
-The display height is the picture's presentation height, after any supersampling (what the player sees). So 720p or
-less on a 1080p or smaller display runs at 0.7, a 1080p stream or a 1440p-or-larger display at exactly 1 (the maps
-bit for bit as before), and both heights ramp linearly between (900p on 1080p: 0.85; 720p on 1260p: 0.85). The
-constants (`SMALL_OUTPUT_STRENGTH` 0.7, `SMALL_STREAM_HEIGHT` 720, `FULL_STREAM_HEIGHT` 1080, `SMALL_OUTPUT_HEIGHT`
-1080, `FULL_OUTPUT_HEIGHT` 1440) are the one set to tune. The net's own training and its golden pictures are at k 1;
-the dump and GPU-time tools run at k 1.
 
 ## Steps around the net
 
@@ -222,12 +203,13 @@ fixed Pearl's own overshoot; a zero-mean residual; and the owner's rule: edges n
 
 ### Nacre
 
-**Nacre** (owner, 2026-12-13: the name of DELOS Pearl's net, never translated) is the net since 2026-12-13. **Nacre 2**
-(run `n2b`, `build/sr-bench/out/nacre2.md`) replaced its first version (run `j3`, `build/sr-bench/out/pearl-round3.md`)
-the same day: same layout, same three frame inputs (`q`, `scale`, `out`), same passes and cost, weights file `format` 3,
-name "Nacre 2". It runs at k 1 (the small-output strength rule is `gq1`'s only).
+**Nacre** (owner, 2026-12-13: the name of DELOS Pearl's net, never translated) is the net since 2026-12-13. **Nacre 1.2**
+(run `n2b`, `build/sr-bench/out/nacre2.md`, called Nacre 2 while it was trained) replaced its first version (run `j3`,
+`build/sr-bench/out/pearl-round3.md`) the same day: same layout, same three frame inputs (`q`, `scale`, `out`), same
+passes and cost, weights file `format` 3. Users see it as Nacre 1.2 (owner, 2026-12-13: a refinement of the first
+version, not a new major one); its weights file keeps the training name "Nacre 2".
 
-How Nacre 2 was trained (lead and owner, 2026-12-13): no anchor on `gq1` or on a rule per screen size. The same terms at
+How Nacre 1.2 was trained (lead and owner, 2026-12-13): no anchor on `gq1` or on a rule per screen size. The same terms at
 every output size: L1, LPIPS, DISTS, band energy and temporal stability against the clean original, plus penalties for
 overshoot near edges, flat-area noise above a plain upscale, out-of-phase detail, and a texture term that keeps the
 original's fine detail in low-contrast surfaces (the owner's iPad screenshots: the first Nacre smoothed a concrete
@@ -237,7 +219,7 @@ floor is needed: LPIPS and DISTS against the original are lowest at edges about 
 1.00-1.05) at every output size and at every viewing distance tried (45-140 pixels per degree), which the owner finds too
 soft; the viewing distance did not move that optimum, so no screen-density input was added.
 
-| Check (held-out gameplay, Sharpness 0): acutance / halo p99 / flat noise / LPIPS / fine texture vs `gq1` | Nacre 2 | first Nacre | `gq1` |
+| Check (held-out gameplay, Sharpness 0): acutance / halo p99 / flat noise / LPIPS / fine texture vs `gq1` | Nacre 1.2 | first Nacre | `gq1` |
 |---|---|---|---|
 | 720p 10 Mbps → 1080p (handheld) | 1.179 / 15.8 / 1.04 / 0.083 / 0.93 | 1.220 / 18.6 / 0.94 / 0.084 / 0.89 | 1.264 / 21.4 / 1.11 / 0.091 |
 | 1080p 20 Mbps → 2752×1548 (iPad) | 1.224 / 16.2 / 0.89 / 0.063 / 0.88 | 1.333 / 23.3 / 0.87 / 0.072 / 0.97 | 1.332 / 23.2 / 0.98 / 0.081 |
@@ -247,17 +229,15 @@ soft; the viewing distance did not move that optimum, so no screen-density input
 | 540p 6 Mbps → 1080p (62 of 104 frames) | 1.128 / 18.6 / 1.42 / 0.136 / 1.03 | 1.115 / 17.1 / 1.14 / 0.123 / 0.87 | 1.170 / 20.6 / 1.37 / 0.127 |
 | 30 fps sent at 60 (1080p 20 Mbps → 2752×1548) | 1.271 / 19.4 / 0.99 / 0.069 | 1.395 / 26.9 / 0.98 / 0.079 | 1.394 / 26.9 / 1.10 / 0.086 |
 
-Nacre 2 keeps about two thirds of `gq1`'s edge contrast above the original at 1440p and more, with about a third less
+Nacre 1.2 keeps about two thirds of `gq1`'s edge contrast above the original at 1440p and more, with about a third less
 halo and the lowest LPIPS of the three. At 540p it stays at `gq1`'s level with more flat-area noise than the first Nacre.
 
-**Comparison switch (debug builds only, temporary).** Debug builds keep Nacre 2's **faithful** variant (run `u4t`: the
-same training with the floor below the optimum, so edges about as sharp as the original: acutance 1.02-1.16, halo
-7-11, LPIPS 0.03-0.08; `app/src/debug/assets/delos/nacre_faithful.json`) and `gq1` (`app/src/debug/assets/delos/
-pearl_net_gq1.json`, `format` 2), all read by the same `NacreNet`, and offer a **Pearl net: Nacre 2 / Nacre 2 faithful /
-gq1 (old)** row on the stream menu's DELOS Pearl page (`PearlNetSwitch`, Nacre 2 at every start): Pearl starts again
-with the chosen net at its next picture, so they can be compared live in one stream. With `gq1` the small-output rule
-applies as before. Release builds have neither the files nor the row. The switch is removed once the comparison is
-done.
+**Neural model setting.** The net Pearl runs is a setting, **Neural model** (`list_pearl_net`, `PearlNet`), in
+Settings under the upscaler and on the stream menu's upscaler page after Sharpness. It lists the models this build
+ships; today only Nacre 1.2 (owner, 2026-12-13, after comparing it live with its faithful variant `u4t` and with `gq1`,
+which were then removed). A new model (a beta, say) is one more `PearlNet` constant with its own weights file. A change
+in the stream menu applies live (Pearl starts again with the model at its next picture) and is kept like the other
+upscaler rows; a stored model this build no longer has runs the default.
 
 DELOS for Linux runs Nacre the same way since 2026-12-13 (DELOS-linux#32), in SDR and HDR streams, `on` from `LinuxPearl`'s own
 output height. Its debug build is one made with `-PdelosDebug` (`linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, DELOS output):
@@ -284,7 +264,7 @@ The net's three frame inputs, as it was trained:
   (the upscaler's internal size), recomputed every frame: 1080p → 1548p −0.13, → 2160p 1. 1:1 and downscales were not
   trained and count as 1× (−1).
 - **on** = clamp(2 · log₂(output height / 1440), −2, 2) (`NacreNet.on`), from the same output height as sn: 1080 →
-  −0.83, 1200 → −0.53, 1440 → 0, 1548 → 0.21, 2160 → 1.17. `gq1` has no such input.
+  −0.83, 1200 → −0.53, 1440 → 0, 1548 → 0.21, 2160 → 1.17.
 
 PyroWave streams do not run the net (see Behavior 2), so they have no bit-rate input.
 
@@ -353,17 +333,14 @@ the first slice are scanned).
   and per layer `weight` [out][in] or [channel][ky · 3 + kx] and `bias`; layer 1's rows have the 13 inputs' columns).
   `Pearl` turns it into the net shaders' GLSL constants when it starts (`NacreNet.glsl`, at the `// PEARL_NET_WEIGHTS`
   line; layer 1 without the frame inputs' columns and bias), and `NacreNet.parse` refuses a file of another format or
-  shape, or whose last inputs are not `q`, `scale`, `out` (`format` 2, `gq1`'s, without `out`);
+  shape, or whose last inputs are not `q`, `scale`, `out`;
 - `app/src/test/resources/nacre_golden.json`: three small synthetic pictures run through the PyTorch Pearl with those
   weights, each at its own bit rate, scale and output height (SDR at 0.16 bpp, 1.5×; SDR at 1.2 bpp, 1.44×, beyond the app's cap on
   purpose; HDR at Sharpness 100, 0.08 bpp, 2×): the raw heads, the detailed picture, the output.
 
 The tool takes a checkpoint trained with the frame inputs (`build/pearl-r3/train3.py`, `cfg` `q`, `scale` and `out`;
-default `build/pearl-r4/runs/n2b/last.pt`, Nacre 2, which it reproduces bit for bit; `--faithful` writes Nacre 2's
-faithful variant, default `build/pearl-r4/runs/u4t/last.pt`, to `app/src/debug/assets/delos/nacre_faithful.json` and
-`app/src/test/resources/nacre_faithful_golden.json`) or one of an older layout (`gq1`
-without `out`, `g6r` without any), whose missing columns are then zero. `gq1`'s own file and golden pictures
-(`pearl_gq1_golden.json`) stay as they were exported. It refuses other extras
+default `build/pearl-r4/runs/n2b/last.pt`, Nacre 1.2, which it reproduces bit for bit) or one of an older layout (`gq1`
+without `out`, `g6r` without any), whose missing columns are then zero. It refuses other extras
 (the temporal input, the clarity knee head, another clarity bound). A retrained net of the same layout (depth 3, up to
 8 channels, with or without the residual heads) replaces Pearl's net by running the tool and committing both files; no
 code changes. Then run `NacreNetTest` (CPU reference against PyTorch) and `tools/pearl/check_glsl.py` (the shaders on

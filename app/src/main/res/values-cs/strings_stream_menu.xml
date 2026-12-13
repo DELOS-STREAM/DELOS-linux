@@ -57,6 +57,8 @@
     <string name="stream_menu_row_enabled">Zapnuto</string>
     <string name="stream_menu_row_supersampling_quality">Kvalita supersamplingu</string>
     <string name="stream_menu_row_mode">Režim</string>
+    <string name="stream_menu_row_neural_model">Neuronový model</string>
+    <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Ostrost</string>
     <string name="stream_menu_row_touchscreen_mode">Režim dotykové obrazovky</string>
     <string name="stream_menu_row_local_cursor">Místní kurzor myši</string>

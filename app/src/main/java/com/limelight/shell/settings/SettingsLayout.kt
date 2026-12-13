@@ -51,6 +51,7 @@ internal object SettingsLayout {
         Section(SettingsTab.DISPLAY, R.string.settings_section_enhancement, listOf(
             "checkbox_sgsr",
             "list_sgsr_quality",
+            "list_pearl_net",
             "seekbar_sgsr_sharpness",
             "list_sgsr_supersampling_level",
             "list_frame_generation",

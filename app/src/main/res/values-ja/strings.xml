@@ -239,6 +239,8 @@
     <string name="summary_sgsr">DELOS Pearl は私たちが独自に開発したアップスケーラーで、私たちが自ら学習させた小さなニューラルネットワーク Nacre が導きます。Nacre が、映像の各部分とストリームのビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。GPU で動作し、OpenGL ES 3.1 が必要です。HDR では対応していれば 10 ビットの P010 出力を使います。ストリームメニューでいつでも切り替えられます。ストリーム解像度はディスプレイより低く設定してください。</string>
     <string name="title_sgsr_quality">モード</string>
     <string name="summary_sgsr_quality">私たち独自のアップスケーラー DELOS Pearl は各フレームを拡大します。私たちが自ら学習させた小さなニューラルネットワーク Nacre が映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにします。HDR とライブ切り替えはどちらのモードでも使えます。</string>
+    <string name="title_pearl_net">ニューラルモデル</string>
+    <string name="summary_pearl_net">DELOS Pearl を導くニューラルネットワークです。</string>
     <string name="title_sgsr_sharpness">シャープネス</string>
     <string name="summary_sgsr_sharpness">DELOS Pearl がすでにかけているシャープに追加するシャープ (0〜100)。0 では何も追加しません。シャープのみでは、モード自体の 50% に加算されます。ライブで調整できます。</string>
     <string name="title_sgsr_supersampling_level">スーパーサンプリング品質</string>

@@ -353,11 +353,10 @@ class StreamMenu(private val game: StreamSession) {
         override fun setUpscalingMode(mode: Int) { upscaler.setUpscalingMode(mode); upscalerChanged() }
         override fun setUpscalingSharpness(percent: Int) { upscaler.setUpscalingSharpness(percent); upscalerChanged() }
         override fun setSupersamplingLevel(level: Int) { upscaler.setSupersamplingLevel(level); upscalerChanged() }
-        // The debug-only net comparison is live and never kept (Android's StreamMenu)
-        override val pearlNet get() = upscaler.pearlNet
-        override fun setPearlNet(net: Int) = upscaler.setPearlNet(net)
+        override val pearlNet get() = prefs.pearlNet.index()
+        override fun setPearlNet(net: Int) { upscaler.setPearlNet(net); upscalerChanged() }
         private fun upscalerChanged() = keepSetting(com.limelight.shell.settings.upscalerSaveValues(upscaler.isUpscalingRequested,
-            prefs.upscalerMode.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel))
+            prefs.upscalerMode.index(), prefs.pearlNet.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel))
 
         override val frameGenAvailable get() = upscaler.isFrameGenAvailable
         override val frameGenMultiplier get() = upscaler.frameGenMultiplier

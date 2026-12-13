@@ -78,12 +78,13 @@ object SettingsHelp {
                 res.getString(R.string.help_note_lfr_balanced)
             key == "frame_pacing" && values["pref_low_latency_frame_balance"] == true && values[key] == "fast-vsync" ->
                 res.getString(R.string.help_note_fast_vsync_lfr)
+            key == "list_pearl_net" && pyro -> res.getString(R.string.help_note_not_with_pyrowave)
             key in setOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance") && pyro ->
                 res.getString(R.string.help_note_not_with_pyrowave)
             key == "list_pyrowave_chroma" && !pyro -> res.getString(R.string.help_note_needs_pyrowave)
             key == "list_pyrowave_chroma" && values["checkbox_enable_hdr"] == true -> res.getString(R.string.help_note_hdr_420)
             key == "list_sgsr_quality" && pyro -> res.getString(R.string.help_note_pyrowave_modes)
-            key == "list_sgsr_supersampling_level" && values["list_sgsr_quality"] == UpscalerMode.SHARPEN_ONLY.value() ->
+            key in setOf("list_sgsr_supersampling_level", "list_pearl_net") && values["list_sgsr_quality"] == UpscalerMode.SHARPEN_ONLY.value() ->
                 res.getString(R.string.help_note_sharpen_only)
             key == "checkbox_enable_hdr" && platformHdrEdrNote -> res.getString(R.string.help_note_hdr_edr)
             else -> ""

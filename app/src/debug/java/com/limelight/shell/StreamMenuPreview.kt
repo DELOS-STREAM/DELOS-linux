@@ -167,6 +167,9 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
     override fun setUpscalingEnabled(on: Boolean) { upscalerRequested = on }
     override fun setUpscalingMode(mode: Int) { upscalerMode = mode }
     override fun setUpscalingSharpness(percent: Int) { upscalerSharpness = percent }
+    private var chosenNet = 0
+    override val pearlNet get() = chosenNet
+    override fun setPearlNet(net: Int) { chosenNet = net }
     override fun setSupersamplingLevel(level: Int) { this.level = level }
 
     override val frameGenAvailable = true

@@ -512,20 +512,19 @@ final class PearlSteps {
     }
 
     /**
-     * One picture of DELOS Pearl with its steps, as Pearl.render draws it: the stream picture at the net's inputs and
-     * strength (as {@link PearlFilter#run}), the stream's {@code meanQstep} and this picture's {@code qstep}; with the
+     * One picture of DELOS Pearl with its steps, as Pearl.render draws it: the stream picture at the net's inputs (as {@link PearlFilter#run}), the stream's {@code meanQstep} and this picture's {@code qstep}; with the
      * previous picture's {@code history} (updated) and, for the carry, each pixel's integer motion {@code vx},
      * {@code vy} (null: no carry). {@code picture}: Pearl's picture number (the grain's offset).
      */
     static PearlFilter.Picture frame(PearlFilter.Picture stream, int outWidth, int outHeight, float sharpness,
-                                     float strength, NacreNet net, boolean hdr, float qn, float meanQstep, float qstep,
+                                     NacreNet net, boolean hdr, float qn, float meanQstep, float qstep,
                                      History history, int[] vx, int[] vy, int picture, Tuning tuning) {
         int w = stream.width, h = stream.height;
         float scale = qpScale(qstep, meanQstep, tuning.qpGateExp);
         PearlFilter.Picture deblocked = PearlFilter.deblock(stream, scale);
         float[][] z = net.heads(NacreNet.features(deblocked, hdr), NacreNet.half(w), NacreNet.half(h), qn,
                 NacreNet.sn(outHeight, h), NacreNet.on(outHeight));
-        PearlFilter.Params p = NacreNet.params(z, w, h, sharpness, strength);
+        PearlFilter.Params p = NacreNet.params(z, w, h, sharpness);
         PearlFilter.Picture x1 = PearlFilter.mix(stream, deblocked, p);
         float cdef = cdefStrength(meanQstep, tuning.cdef);
         PearlFilter.Picture smoothed = smooth(x1, cdef > 0f ? cdefCodes(x1) : null, cdef, p.smooth);

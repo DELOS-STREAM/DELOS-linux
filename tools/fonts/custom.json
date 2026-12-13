@@ -1723,5 +1723,10 @@
     "codepoint": "F158",
     "regular": "pearl/pearl-regular.svg",
     "fill": "pearl/pearl-fill.svg"
+  },
+  "delos-neural-model": {
+    "codepoint": "F159",
+    "regular": "neural/neural-model-regular.svg",
+    "fill": "neural/neural-model-fill.svg"
   }
 }

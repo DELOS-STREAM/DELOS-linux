@@ -140,12 +140,9 @@ internal interface StreamMenuHost {
     fun setUpscalingSharpness(percent: Int)
     fun setSupersamplingLevel(level: Int)
 
-    /**
-     * DELOS Pearl's net comparison, debug builds only (Android's PearlNetSwitch): the net Pearl runs, 0 Nacre 2, 1 its
-     * faithful variant, 2 the old net gq1 ([PEARL_NETS]); null hides the row (release builds, platforms without the switch).
-     */
-    val pearlNet: Int? get() = null
-    fun setPearlNet(net: Int) {}
+    /** The position in the Neural model row ([com.limelight.preferences.PearlNet.index]): the model DELOS Pearl runs. */
+    val pearlNet: Int
+    fun setPearlNet(net: Int)
 
     // Frame generation: frames shown per game frame (1 = off); [frameGenChoice] the multiplier the switch turns on (2 to 4)
     val frameGenAvailable: Boolean get() = false

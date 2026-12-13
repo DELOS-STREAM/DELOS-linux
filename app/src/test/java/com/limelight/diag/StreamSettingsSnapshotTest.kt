@@ -27,7 +27,7 @@ class StreamSettingsSnapshotTest {
 
     @Test fun theUpscalerIsDescribedByItsModeOnlyWhenOn() {
         assertEquals("off", read(emptyMap())["Upscaler"])
-        assertEquals("on, mode sharpen, sharpness 20, supersampling 1",
+        assertEquals("on, mode sharpen, neural model default, sharpness 20, supersampling 1",
             read(mapOf("checkbox_sgsr" to true, "list_sgsr_quality" to "sharpen"))["Upscaler"])
     }
 

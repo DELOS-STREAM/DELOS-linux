@@ -80,17 +80,15 @@ public class PearlFilterTest {
     private static final float USUAL_QN = PearlQuality.normalised(0.16f);
     /** The ends and the middle of the bit-rate input's whole range (the app's cap keeps it at or below 0.42). */
     private static final float[] QNS = {-1.5f, 0f, 1.5f};
-    /** The net's strength at both ends: a small stream on a small output, and full. */
-    private static final float[] STRENGTHS = {NacreNet.SMALL_OUTPUT_STRENGTH, 1f};
 
     /** The whole of Pearl with the shipped net, on SDR video of the usual bit rate. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness) {
         return pearl(in, w, h, sharpness, USUAL_QN);
     }
 
-    /** The whole of Pearl with the shipped net at full strength, on SDR video, the net's bit-rate input at {@code qn}. */
+    /** The whole of Pearl with the shipped net, on SDR video, the net's bit-rate input at {@code qn}. */
     private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn) {
-        return pearl(in, w, h, sharpness, qn, 1f);
+        return pearl(in, w, h, sharpness, qn, DISPLAY_HEIGHT);
     }
 
     /**
@@ -104,15 +102,9 @@ public class PearlFilterTest {
      */
     private static final int[] DISPLAY_HEIGHTS = {300, DISPLAY_HEIGHT, 2160};
 
-    /** The whole of Pearl with the shipped net at {@code strength}, on SDR video, the bit-rate input at {@code qn}. */
-    private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, float strength) {
-        return pearl(in, w, h, sharpness, qn, strength, DISPLAY_HEIGHT);
-    }
-
-    /** As {@link #pearl(PearlFilter.Picture, int, int, float, float, float)}, the net told the output is {@code display} tall. */
-    private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, float strength,
-                                             int display) {
-        return PearlFilter.upscale(PearlFilter.detailed(in, sharpness, strength, NET, false, qn, NacreNet.sn(h, in.height),
+    /** As {@link #pearl(PearlFilter.Picture, int, int, float, float)}, the net told the output is {@code display} tall. */
+    private static PearlFilter.Picture pearl(PearlFilter.Picture in, int w, int h, float sharpness, float qn, int display) {
+        return PearlFilter.upscale(PearlFilter.detailed(in, sharpness, NET, false, qn, NacreNet.sn(h, in.height),
                 NacreNet.on(display)), w, h);
     }
 
@@ -187,13 +179,12 @@ public class PearlFilterTest {
     @Test
     public void flatAreasStayFlatAtAnyScale() {
         // Flat stays flat (the net's maps barely vary on it, a quarter of a code value at most) and within a few tenths of
-        // a code value of its level, at any bit rate, output height and the net's strength
+        // a code value of its level, at any bit rate and output height
         PearlFilter.Picture flat = grey(12, 10, (x, y) -> 0.37f);
-        for (float strength : STRENGTHS)
-            for (float qn : QNS)
-                for (int display : DISPLAY_HEIGHTS)
+        for (float qn : QNS)
+            for (int display : DISPLAY_HEIGHTS)
                 for (int[] size : new int[][]{{24, 20}, {18, 15}, {12, 10}, {31, 17}}) {
-                    PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn, strength, display);
+                    PearlFilter.Picture out = pearl(flat, size[0], size[1], 1f, qn, display);
                     assertEquals(0.37f, min(out), 0.3f / 255f);
                     assertEquals(0.37f, max(out), 0.3f / 255f);
                     assertTrue("qn " + qn + ": " + (max(out) - min(out)) * 255f, max(out) - min(out) < 0.25f / 255f);
@@ -204,22 +195,20 @@ public class PearlFilterTest {
     public void blackStaysBlackAndWhiteStaysWhite() {
         // The net's residual must not lift black (dark scenes, OLED), in SDR and HDR, at any bit rate and scale, nor dim
         // SDR white by more than a quarter of a code value (the residual's black-level fold leaves it a little below; the
-        // 8-bit picture rounds it back to white), at the net's full and small-output strength and any output height
+        // 8-bit picture rounds it back to white), at any output height
         PearlFilter.Picture dark = grey(24, 16, (x, y) -> 0f);
-        for (float strength : STRENGTHS) {
-            for (boolean hdr : new boolean[]{false, true})
-                for (float qn : QNS)
-                    for (int display : DISPLAY_HEIGHTS)
-                    for (int[] size : new int[][]{{24, 16}, {36, 24}, {48, 32}})
-                        for (float sharpness : new float[]{0f, 1f}) {
-                            PearlFilter.Picture black = PearlFilter.upscale(PearlFilter.detailed(dark, sharpness, strength,
-                                    NET, hdr, qn, NacreNet.sn(size[1], 16), NacreNet.on(display)), size[0], size[1]);
-                            assertEquals(0f, max(black), 0f);
-                        }
+        for (boolean hdr : new boolean[]{false, true})
             for (float qn : QNS)
                 for (int display : DISPLAY_HEIGHTS)
-                    assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn, strength, display)), 0.25f / 255f);
-        }
+                for (int[] size : new int[][]{{24, 16}, {36, 24}, {48, 32}})
+                    for (float sharpness : new float[]{0f, 1f}) {
+                        PearlFilter.Picture black = PearlFilter.upscale(PearlFilter.detailed(dark, sharpness,
+                                NET, hdr, qn, NacreNet.sn(size[1], 16), NacreNet.on(display)), size[0], size[1]);
+                        assertEquals(0f, max(black), 0f);
+                    }
+        for (float qn : QNS)
+            for (int display : DISPLAY_HEIGHTS)
+                assertEquals(1f, min(pearl(grey(24, 16, (x, y) -> 1f), 36, 24, 0f, qn, display)), 0.25f / 255f);
     }
 
     @Test
@@ -227,15 +216,14 @@ public class PearlFilterTest {
         // Black bars above and below a picture: beyond the net's reach (8 px) from the picture they stay exact black
         PearlFilter.Picture box = grey(64, 48,
                 (x, y) -> y < 16 || y >= 32 ? 0f : 0.4f + 0.2f * (float) (Math.sin(x / 3.0) * Math.cos(y / 2.0)));
-        for (float strength : STRENGTHS)
-            for (boolean hdr : new boolean[]{false, true})
-                for (float qn : QNS) {
-                    PearlFilter.Picture out = PearlFilter.detailed(box, 1f, strength, NET, hdr, qn, NacreNet.sn(72, 48),
-                            NacreNet.on(72));
-                    for (int y = 0; y < 48; y++)
-                        if (y < 8 || y >= 40)
-                            for (int x = 0; x < 64; x++) assertEquals(0f, out.at(1, x, y), 0f);
-                }
+        for (boolean hdr : new boolean[]{false, true})
+            for (float qn : QNS) {
+                PearlFilter.Picture out = PearlFilter.detailed(box, 1f, NET, hdr, qn, NacreNet.sn(72, 48),
+                        NacreNet.on(72));
+                for (int y = 0; y < 48; y++)
+                    if (y < 8 || y >= 40)
+                        for (int x = 0; x < 64; x++) assertEquals(0f, out.at(1, x, y), 0f);
+            }
     }
 
     // ---------------------------------------------------------------- detail
@@ -299,8 +287,8 @@ public class PearlFilterTest {
         float s100 = largestStepAcross(pearl(soft, 48, 32, 1f));
         assertTrue("Sharpness 0: " + s0 / upscaled, s0 > upscaled * 1.3f);
         assertTrue("Sharpness 100: " + s100 / s0, s100 > s0 * 1.05f);
-        // Nacre 2 picks its sharpening by the same perceptual measure on every screen: the smallest one still gets it
-        float small = largestStepAcross(pearl(soft, 48, 32, 0f, USUAL_QN, 1f, DISPLAY_HEIGHTS[0]));
+        // Nacre picks its sharpening by the same perceptual measure on every screen: the smallest one still gets it
+        float small = largestStepAcross(pearl(soft, 48, 32, 0f, USUAL_QN, DISPLAY_HEIGHTS[0]));
         assertTrue("small screen: " + small / upscaled, small > upscaled * 1.1f);
     }
 

@@ -9,7 +9,7 @@ object StreamSettingsSnapshot {
     /** The keys in report order; also the complete list of what a report may say about the settings. */
     val KEYS = listOf(
         "video_format", "list_resolution", "list_fps", "seekbar_bitrate_kbps", "list_pyrowave_chroma", "checkbox_enable_hdr",
-        "frame_pacing", "list_vrr", "checkbox_sgsr", "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
+        "frame_pacing", "list_vrr", "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
     )
 
     fun read(values: Map<String, *>, defaults: Map<String, Any?>): List<Pair<String, String>> {
@@ -17,7 +17,7 @@ object StreamSettingsSnapshot {
         fun text(key: String) = raw(key)?.toString()?.takeIf { it.isNotBlank() } ?: "default"
         fun flag(key: String) = if (raw(key) == true) "on" else "off"
         val upscaler = if (raw("checkbox_sgsr") == true) {
-            "on, mode ${text("list_sgsr_quality")}, sharpness ${text("seekbar_sgsr_sharpness")}, supersampling ${text("list_sgsr_supersampling_level")}"
+            "on, mode ${text("list_sgsr_quality")}, neural model ${text("list_pearl_net")}, sharpness ${text("seekbar_sgsr_sharpness")}, supersampling ${text("list_sgsr_supersampling_level")}"
         } else "off"
         return listOf(
             "Codec" to text("video_format"),

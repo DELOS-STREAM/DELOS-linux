@@ -8,6 +8,7 @@ import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.DelosStreamActivity
 import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
+import com.limelight.preferences.PearlNet
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import com.limelight.preferences.PyroWaveBitrate
@@ -509,7 +510,7 @@ class GameSettingsTest {
         val before = profile.all.toMap()
         // Touch mode, on-screen controls opacity, the upscaler and the overlay become this game's own values
         MenuSaveRule.save(profile, selected, mapOf("mouse_mode_list" to "2", "seekbar_osc_opacity" to 55,
-            "checkbox_enable_perf_overlay" to true) + upscalerSaveValues(true, 1, 70, 2))
+            "checkbox_enable_perf_overlay" to true) + upscalerSaveValues(true, 1, 0, 70, 2))
         assertEquals("2", selected.preferences.getString("mouse_mode_list", null))
         assertEquals(55, selected.preferences.getInt("seekbar_osc_opacity", -1))
         assertTrue(selected.preferences.getBoolean("checkbox_enable_perf_overlay", false))
@@ -584,7 +585,7 @@ class GameSettingsTest {
     }
 
     @Test fun sharpenOnlySavedForAGameIsReadBackByItsNextLaunchOnly() {
-        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, UpscalerMode.SHARPEN_ONLY.index(), 65, 2))
+        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, UpscalerMode.SHARPEN_ONLY.index(), 0, 65, 2))
         val next = PreferenceConfiguration.readPreferences(launched())
         assertTrue(next.upscalerEnabled)
         assertEquals(UpscalerMode.SHARPEN_ONLY, next.upscalerMode)
@@ -600,7 +601,7 @@ class GameSettingsTest {
 
     private fun profileValues() = profiles.settings().all.filterKeys { !it.startsWith("ui_game_") }
 
-    @Test fun savingTheLiveUpscalerWritesOnlyItsFourOverridesForThatGame() {
+    @Test fun savingTheLiveUpscalerWritesOnlyItsOwnOverridesForThatGame() {
         profiles.settings().edit().putBoolean("checkbox_sgsr", false).putString("list_sgsr_quality", "sharpen")
             .putInt("seekbar_sgsr_sharpness", 40).putString("list_sgsr_supersampling_level", "1").commit()
         game().preferences.edit().putString("list_resolution", "1280x720").putInt("seekbar_bitrate_kbps", 17000)
@@ -612,10 +613,10 @@ class GameSettingsTest {
         val otherPcBefore = game(pc = "pc-b").overrides()
         val gameBefore = game().overrides()
 
-        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, 0, 75, 2))
+        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, 0, 0, 75, 2))
 
         val saved = game().overrides().filterKeys { it !in gameBefore.keys }
-        assertEquals(mapOf("checkbox_sgsr" to true, "list_sgsr_quality" to "pearl",
+        assertEquals(mapOf("checkbox_sgsr" to true, "list_sgsr_quality" to "pearl", "list_pearl_net" to "nacre-1.2",
             "seekbar_sgsr_sharpness" to 75, "list_sgsr_supersampling_level" to "2"), saved)
         // The game's other overrides, the profile, other games and other PCs are untouched
         assertEquals(gameBefore, game().overrides().filterKeys { it in gameBefore.keys })
@@ -627,7 +628,7 @@ class GameSettingsTest {
     @Test fun aLaterLaunchUsesTheSavedUpscalerWhileOtherGamesKeepTheProfile() {
         profiles.settings().edit().putBoolean("checkbox_sgsr", false).putString("list_sgsr_quality", "sharpen")
             .putInt("seekbar_sgsr_sharpness", 40).putString("list_sgsr_supersampling_level", "1").commit()
-        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, 0, 75, 2))
+        GameSettingsStore.forLaunch(launched())!!.save(upscalerSaveValues(true, 0, 0, 75, 2))
 
         val next = PreferenceConfiguration.readPreferences(launched())
         assertTrue(next.upscalerEnabled)
@@ -726,23 +727,32 @@ class GameSettingsTest {
         assertEquals(2, PreferenceConfiguration.readPreferences(context).supersamplingLevel)
     }
 
+    @Test fun aStoredNeuralModelThisBuildNoLongerHasRunsTheDefault() {
+        profiles.settings().edit().putString("list_pearl_net", "retired-model").commit()
+        assertEquals(PearlNet.DEFAULT, PreferenceConfiguration.readPreferences(context).pearlNet)
+    }
+
     @Test fun upscalerSaveValuesAreClampedToWhatALaterLaunchReadsBack() {
-        assertEquals(UPSCALER_KEYS.toSet(), upscalerSaveValues(false, 0, 50, 1).keys)
+        assertEquals(UPSCALER_KEYS.toSet(), upscalerSaveValues(false, 0, 0, 50, 1).keys)
         listOf(-5 to 0, 0 to 0, 5 to 5, 100 to 100, 105 to 100).forEach { (live, stored) ->
-            assertEquals(stored, upscalerSaveValues(true, 0, live, 1)["seekbar_sgsr_sharpness"])
+            assertEquals(stored, upscalerSaveValues(true, 0, 0, live, 1)["seekbar_sgsr_sharpness"])
         }
         listOf(-1 to "1", 0 to "1", 1 to "1", 2 to "2", 3 to "2").forEach { (live, stored) ->
-            assertEquals(stored, upscalerSaveValues(true, 0, 50, live)["list_sgsr_supersampling_level"])
+            assertEquals(stored, upscalerSaveValues(true, 0, 0, 50, live)["list_sgsr_supersampling_level"])
         }
         listOf(-1 to "pearl", 0 to "pearl", 1 to "sharpen", 2 to "sharpen")
-            .forEach { (live, stored) -> assertEquals(stored, upscalerSaveValues(true, live, 50, 1)["list_sgsr_quality"]) }
-        assertEquals(false, upscalerSaveValues(false, 0, 50, 1)["checkbox_sgsr"])
-        assertEquals(true, upscalerSaveValues(true, 0, 50, 1)["checkbox_sgsr"])
+            .forEach { (live, stored) -> assertEquals(stored, upscalerSaveValues(true, live, 0, 50, 1)["list_sgsr_quality"]) }
+        assertEquals(false, upscalerSaveValues(false, 0, 0, 50, 1)["checkbox_sgsr"])
+        assertEquals(true, upscalerSaveValues(true, 0, 0, 50, 1)["checkbox_sgsr"])
         // Every value is one the settings screen offers for that key
         UpscalerMode.values().indices.forEach { mode ->
-            val values = upscalerSaveValues(true, mode, 50, 2)
+            val values = upscalerSaveValues(true, mode, 0, 50, 2)
             assertTrue(spec("list_sgsr_quality").choices.any { it.value == values["list_sgsr_quality"] })
             assertTrue(spec("list_sgsr_supersampling_level").choices.any { it.value == values["list_sgsr_supersampling_level"] })
+        }
+        // The neural model: a position outside the list keeps the nearest model, always one the Neural model row offers
+        listOf(-1, 0, PearlNet.values().size).forEach { live ->
+            assertTrue(spec("list_pearl_net").choices.any { it.value == upscalerSaveValues(true, 0, live, 50, 1)["list_pearl_net"] })
         }
     }
 

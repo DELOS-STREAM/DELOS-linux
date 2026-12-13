@@ -149,6 +149,7 @@ object Symbols {
     const val FRAME_GENERATION = "\uF154"
     const val DELOS_TIDE = "\uF155"
     const val DELOS_PEARL = "\uF158"
+    const val NEURAL_MODEL = "\uF159"
     const val MICROPHONE = "\uE326"
     const val GYRO_AIM = "\uEDD8"
     const val GYRO_AIM_SENSITIVITY = "\uEDD6"

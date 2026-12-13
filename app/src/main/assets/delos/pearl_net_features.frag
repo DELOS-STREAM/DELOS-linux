@@ -2,7 +2,7 @@
 // Copyright (c) 2026 DELOS team. GPL-3.0-or-later.
 // DELOS Pearl's net, pass 1 of 3, at half the stream's size: the features of the deblocked picture's 2x2 block, then the
 // net's first 1x1 layer with ReLU. NacreNet.features and NacreNet.heads are the CPU reference and explain the
-// features; keep the two in step. The weights come from NacreNet.WEIGHTS: Pearl puts them in place of the marker line.
+// features; keep the two in step. The weights come from the neural model's file (PearlNet.weights): Pearl puts them in place of the marker line.
 // Layer 1's bias is a uniform: the net's two inputs that are constant over a frame (the stream's bit rate and the
 // upscale's scale) are folded into it on the CPU (NacreNet.l1Bias).
 // The net's textures hold the picture's top row first, whatever the stream copy's orientation.

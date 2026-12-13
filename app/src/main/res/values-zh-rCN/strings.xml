@@ -230,6 +230,8 @@
     <string name="summary_sgsr">DELOS Pearl 是我们自己开发的超分，由我们亲自训练的小型神经网络 Nacre 引导。Nacre 会根据画面的每个部分和串流码率进行调整：清除压缩痕迹，同时保持纹理清晰。它在 GPU 上运行，需要 OpenGL ES 3.1；HDR 在支持时使用 10 位 P010 输出。可在串流菜单中实时开关。请选择低于屏幕分辨率的串流分辨率。</string>
     <string name="title_sgsr_quality">模式</string>
     <string name="summary_sgsr_quality">DELOS Pearl 是我们自己开发的超分，会放大每一帧；我们亲自训练的小型神经网络 Nacre 根据画面的每个部分和码率进行调整，清除压缩痕迹并保持纹理清晰。仅锐化只在串流尺寸下锐化。HDR 和实时切换在两种模式下都可用。</string>
+    <string name="title_pearl_net">神经模型</string>
+    <string name="summary_pearl_net">引导 DELOS Pearl 的神经网络。</string>
     <string name="title_sgsr_sharpness">锐度</string>
     <string name="summary_sgsr_sharpness">在 DELOS Pearl 自带锐化之外的额外锐化，0 到 100；0 表示不额外添加。在仅锐化模式下，叠加在该模式自带的 50% 之上。可实时调整。</string>
     <string name="title_sgsr_supersampling_level">超采样质量</string>

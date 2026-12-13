@@ -22,6 +22,7 @@ import com.limelight.diag.DiagLog;
 import com.limelight.diag.StreamEvents;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
+import com.limelight.preferences.PearlNet;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.UpscalerMode;
 import com.limelight.utils.TrafficStatsHelper;
@@ -1084,7 +1085,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** The GL output stage for the current settings, null when it is unavailable; {@code attachLater} for a live switch. */
     private DelosOutput createOutputStage(boolean attachLater) {
         return DelosOutput.create(context, surfaceHost, renderTarget, initialWidth, initialHeight, pearlQuality,
-                outputSharpness(),
+                outputSharpness(), prefs.pearlNet,
                 upscalerRequested ? prefs.upscalerMode.index() : UpscalerMode.SHARPEN_ONLY.index(),
                 prefs.supersamplingLevel,
                 (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0, outputHdrActive, attachLater, () -> {
@@ -1502,6 +1503,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private int outputSharpness() {
         return effectiveSharpness(upscalerRequested, prefs.upscalerMode, prefs.upscalerSharpness);
+    }
+
+    /** The Neural model setting, live: DELOS Pearl starts again with the model at its next picture. */
+    public void setPearlNet(PearlNet net) {
+        prefs.pearlNet = net;
+        DelosOutput current = output;
+        if (current != null) current.setPearlNet(net);
     }
 
     private void applySharpness() {

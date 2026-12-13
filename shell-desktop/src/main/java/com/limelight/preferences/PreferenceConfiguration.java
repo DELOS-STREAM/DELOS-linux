@@ -356,6 +356,8 @@ public class PreferenceConfiguration {
     /** The upscaler's mode; the stream menu changes it per session. Unknown stored values read as Standard. */
     public UpscalerMode upscalerMode = UpscalerMode.PEARL;
     public int upscalerSharpness;
+    /** DELOS Pearl's neural model (Neural model); a stored model this build no longer has reads as the default. */
+    public PearlNet pearlNet = PearlNet.DEFAULT;
     /** Native-resolution supersampling level: 1 = 1.33x (1440p), 2 = 2x (2160p) from 1080p. The stored choice; the stream menu changes it per session. */
     public int supersamplingLevel;
     /** Frame generation: frames shown per decoded frame (1 = off, 2 to 4); docs/VIDEO_FRAME_GENERATION_RESEARCH.md. */
@@ -840,6 +842,7 @@ public class PreferenceConfiguration {
         config.upscalerEnabled = prefs.getBoolean("checkbox_sgsr", false);
         config.upscalerMode = UpscalerMode.fromValue(prefs.getString("list_sgsr_quality", UpscalerMode.PEARL.value()));
         config.upscalerSharpness = Math.max(0, Math.min(100, prefs.getInt("seekbar_sgsr_sharpness", 0)));
+        config.pearlNet = PearlNet.fromValue(prefs.getString("list_pearl_net", PearlNet.DEFAULT.value()));
         config.supersamplingLevel = parseSupersamplingLevel(prefs.getString("list_sgsr_supersampling_level", "1"));
         config.frameGenMultiplier = parseFrameGenMultiplier(prefs.getString("list_frame_generation", "1"));
         config.preferLowerDelays = getPreferLowerDelays(prefs);

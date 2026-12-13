@@ -11,6 +11,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **Neural model on Linux:** A new Neural model setting, in Settings and on the stream menu's upscaler page, shows which neural network guides DELOS Pearl. Nacre 1.2 is the only one for now; new models will be added there to choose from.
 - **Remove letterboxing:** With Ambient mode on, DELOS can cut off the black bars a game draws inside its own picture, such as in film-style cutscenes, and fill that space with the ambient background instead, in HDR streams too (not verified on Linux hardware yet).
 - **Kishi V3 Pro XL feels DualSense haptics on Linux (not verified on Linux hardware yet):** On the Razer Kishi V3 Pro XL, a PS5 game's DualSense haptics now play as detailed vibration in both grips, with a deep rumble underneath, instead of plain rumble. Games on a PC through Vibepollo that use DualSense haptics play the same way. The Rumble feel choice is hidden for PlayStation streams while the XL is plugged in, because it does not apply.
 - **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux (not verified on Linux hardware yet):** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
@@ -46,8 +47,8 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Sharper default resolution on big screens:** Until you pick a resolution, tablets, TVs and computer monitors now stream at 1080p in their own shape. Phones and handhelds keep a lighter 720p size.
 - **DELOS Pearl cleans compression ringing and flicker better:** Pearl now calms the ringing next to edges, keeps still parts of the picture steady from frame to frame, and with DELOS Tide on keeps fine detail across frames. A repeated frame shows the last picture again instead of being worked on twice.
 - **Pearl's cleaner picture on Linux:** Linux streams get the same calmer edges, steadier still parts and kept detail with DELOS Tide, in SDR and HDR.
-- **DELOS Pearl's new network, Nacre 2:** Pearl is now guided by Nacre 2, the second version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
-- **Nacre on Linux:** DELOS Pearl on Linux is guided by Nacre 2 too, in SDR and HDR streams.
+- **DELOS Pearl's new network, Nacre 1.2:** Pearl is now guided by Nacre 1.2, a refined version of our own small neural network. It sharpens edges a little less than before, with less halo around them, and keeps the fine texture of surfaces, on small and big screens alike.
+- **Nacre on Linux:** DELOS Pearl on Linux is guided by Nacre 1.2 too, in SDR and HDR streams.
 - **Even DELOS Tide frames on a slowing graphics chip:** When your device slows its graphics chip down during play, DELOS Tide shows its frames a moment later but evenly, instead of stuttering. A 60 fps game on a 120 Hz screen keeps its frames on time and never falls into that slower mode.
 - **Lighter statistics:** The moving row of the Compact statistics now moves an even 30 times a second and rests in between instead of waking at every screen refresh, so watching the statistics takes less from your device while you play.
 - **PlayStation bitrate unlock:** Unlock bitrate now goes up to 100 Mbit/s instead of 200, because a PS5 never sends more.

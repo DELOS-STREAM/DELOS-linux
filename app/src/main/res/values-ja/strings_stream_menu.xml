@@ -52,6 +52,8 @@
     <string name="stream_menu_row_enabled">有効</string>
     <string name="stream_menu_row_supersampling_quality">スーパーサンプリング品質</string>
     <string name="stream_menu_row_mode">モード</string>
+    <string name="stream_menu_row_neural_model">ニューラルモデル</string>
+    <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">シャープネス</string>
     <string name="stream_menu_row_touchscreen_mode">タッチスクリーンモード</string>
     <string name="stream_menu_row_local_cursor">ローカルのマウスカーソル</string>

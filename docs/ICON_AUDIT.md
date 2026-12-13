@@ -130,6 +130,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Upscaler | `frame-corners` | `UPSCALER` | same glyph as the stream menu tile |
 | Upscaler mode | `stack` | `UPSCALER_MODE` |  |
 | Sharpness | `aperture` | `SHARPNESS` | aperture = focus/sharpness; the magic wand is the Wizard avatar |
+| Neural model | local `delos-neural-model` (U+F159, "Direct feed") | `NEURAL_MODEL` | traces feeding a sparkle = the network that guides DELOS Pearl |
 | Supersampling quality | `high-definition` | `HIGH_QUALITY` |  |
 | Virtual display | `monitor-play` | `SCREEN_SHARE` | same as the Virtual display chip |
 | Auto orientation | `device-rotate` | `SCREEN_ROTATION` |  |
@@ -592,6 +593,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Page: Supersampling quality | `high-definition` | `HIGH_QUALITY` |  |
 | Page: Upscaler mode | `stack` | `UPSCALER_MODE` |  |
 | Page: Sharpness | `aperture` | `SHARPNESS` | same as the setting |
+| Page: Neural model | local `delos-neural-model` | `NEURAL_MODEL` | same as the setting |
 | Page: Touchscreen mode | `hand-tap` | `TOUCH_APP` |  |
 | Page: Local mouse cursor | `cursor` | `CURSOR` |  |
 | Page: rumble presets | the preset glyphs of [Debug info](#debug-info) | `PRESET_*` | each preset has its own glyph, same as Debug |
