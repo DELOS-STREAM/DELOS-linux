@@ -250,6 +250,20 @@ consume the PCM, `ps/PsStream.kt` converts its per-channel strength into rumble 
 when controller motors are unavailable. The PlayStation USB setting is `ps_dualsense_usb`; the PC
 setting is `checkbox_dualsense_usb`. See [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md).
 
+**DELOS for Linux** follows the same rules (`linux-desktop/.../input/PadVoiceCoils.kt`, a port of the
+`ControllerHandler` parts above, with the shared `RumbleVoiceCoils.kt` and `DualSenseSamples.kt`). SDL drives the
+DualSense; a pad has voice coils when it is a DualSense (Edge) on USB with a sound card on the same USB device
+(sysfs, `usbAudioBehind` in `sdl_controller.cpp`), and only such a pad is announced with `LI_CCAP_HAPTICS_PCM`
+(not while the DualSense USB setting is off). The output is the DualSense's four-channel sink as PipeWire or
+PulseAudio lists it (`LinuxDualSenseHaptics.kt`; the PlayStation stream uses the same class). A pad is known by its
+SDL instance, so a replugged DualSense gets a fresh output. The motor stop on takeover is an SDL rumble of zero, which
+hands the actuators back to the audio. Known limits: when the sound server offers the DualSense only as a stereo
+sink (no four-channel profile), the output does not open and the motors keep the rumble; a DualSense that reaches
+DELOS only as Steam Input's virtual pad (its path is no USB device) has no voice coils.
+
+**DELOS for Apple** has no voice-coil path: GameController gives no PCM output to a DualSense's actuators
+(DELOS-apple `docs/PLAYSTATION.md`). Vibepollo waveforms there drive a Razer Kishi V3 Pro XL's Sensa haptics instead.
+
 Hardware behavior across USB controllers, host waveform sources and trigger effects is not verified
 by this document; these statements describe the routing in code.
 

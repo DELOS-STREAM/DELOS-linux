@@ -276,6 +276,7 @@ class StreamMenu(private val game: StreamSession) {
         override val gameName: String = (if (game.playStation != null) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
         override val playStation get() = game.playStation != null
+        override val sensaPad get() = com.limelight.shell.ps.PsDesktopStreams.sensaPad?.invoke() == true
         override val keyboardAndMouse get() = game.playStation?.supportsKeyboardAndMouse() ?: true
         override fun pressCreateButton() {
             game.playStation?.tapButton(com.limelight.ps.PsButton.SHARE)

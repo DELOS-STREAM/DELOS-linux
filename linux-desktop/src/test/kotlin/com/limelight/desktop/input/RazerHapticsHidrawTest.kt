@@ -57,6 +57,35 @@ class RazerHapticsHidrawTest {
         assertFalse(output.rumble(kishi, 65535, 65535))
     }
 
+    /** 90 frames (15 ms) of a 6 kHz stereo tone, as a PS5 sends DualSense haptics. */
+    private fun consoleUnit(start: Int): ByteArray = ByteArray(360).also { pcm ->
+        for (f in 0 until 90) {
+            val s = (8000 * kotlin.math.sin(2 * Math.PI * 100 * (start + f) / 6000.0)).toInt()
+            for (k in 0..1) { pcm[f * 4 + k * 2] = (s and 0xFF).toByte(); pcm[f * 4 + k * 2 + 1] = (s shr 8).toByte() }
+        }
+    }
+
+    @Test fun aKishiXlPlaysDualSenseHapticsAsTwoBandFrames() {
+        node("hidraw2", "0003:00001532:00000729", hapticsPage)
+        assertTrue(RazerHapticsHidraw.sensaConnected(sysfs, dev))
+        val output = RazerHapticsHidraw(onDead = {}, sysfs = sysfs, dev = dev)
+        assertFalse(output.waveform(intArrayOf((0x045E shl 16) or 0x0B13), consoleUnit(0), 360, 6000, 100))
+        assertTrue(output.waveform(intArrayOf((0x1532 shl 16) or 0x0729), consoleUnit(0), 360, 6000, 100))
+        output.close()
+        val written = File(dev, "hidraw2").readBytes()
+        // The first frame carries two bands per channel (its length byte counts 28 frame bytes), the last is the silent frame
+        assertEquals(4 + 28, written[1].toInt())
+        assertArrayEquals(RazerHaptics.silentReport(), written.copyOfRange(written.size - 64, written.size))
+    }
+
+    @Test fun aKishiV3ProKeepsTheLevels() {
+        node("hidraw2", "0003:00001532:00000724", hapticsPage)
+        assertFalse(RazerHapticsHidraw.sensaConnected(sysfs, dev))
+        val output = RazerHapticsHidraw(onDead = {}, sysfs = sysfs, dev = dev)
+        assertFalse(output.waveform(intArrayOf((0x1532 shl 16) or 0x0724), consoleUnit(0), 360, 6000, 100))
+        output.close()
+    }
+
     @Test fun noNodeMeansSdlKeepsTheRumble() {
         val output = RazerHapticsHidraw(onDead = {}, sysfs = sysfs, dev = dev)
         assertFalse(output.rumble(intArrayOf((0x1532 shl 16) or 0x0729), 65535, 0))

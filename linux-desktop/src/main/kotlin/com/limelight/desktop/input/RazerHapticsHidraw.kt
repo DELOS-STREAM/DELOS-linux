@@ -62,6 +62,23 @@ internal class RazerHapticsHidraw(
         }
     }
 
+    /**
+     * One unit of DualSense haptics PCM (the first [bytes] of [pcm], signed 16-bit little-endian stereo at [sampleRate]: a console's
+     * 6 kHz, a PC's 48 kHz) for a pad with the USB ids [padIds], played as Sensa HD frames ([RazerHapticsStream.playWaveform]) at
+     * the controller rumble [strength] (0-100 %) when it is a Kishi V3 Pro XL whose haptics node is open. False otherwise, so the
+     * caller plays the levels instead. [pcm] may be reused once this returns.
+     */
+    fun waveform(padIds: IntArray, pcm: ByteArray, bytes: Int, sampleRate: Int, strength: Int): Boolean {
+        if (padIds.none { RazerHaptics.hasSensa(it ushr 16, it and 0xFFFF) }) return false
+        synchronized(lock) {
+            if (closed) return false
+            val output = opened ?: open() ?: return false
+            if (!RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, output.node.productId)) return false
+            output.stream.playWaveform(pcm.copyOf(bytes), sampleRate, strength)
+            return !output.failed || run { release("write failed (unplugged?)"); false }
+        }
+    }
+
     override fun close() {
         synchronized(lock) {
             if (closed) return
@@ -194,6 +211,10 @@ internal class RazerHapticsHidraw(
                 ?: (usbInterface == RazerHaptics.hapticsInterface(product))
             if (haptics) Node(File(dev, entry.name), product) else null
         }
+
+        /** Whether a Kishi V3 Pro XL's haptics node is under [sysfs]: its Sensa HD frames play a console's DualSense haptics. */
+        fun sensaConnected(sysfs: File = File("/sys/class/hidraw"), dev: File = File("/dev")): Boolean =
+            nodes(sysfs, dev).any { RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, it.productId) }
 
         /** Whether a Kishi's haptics node under [sysfs] can be written by this user (the udev rule is installed). */
         fun writable(sysfs: File = File("/sys/class/hidraw"), dev: File = File("/dev")): Boolean = nodes(sysfs, dev).any { it.path.canWrite() }

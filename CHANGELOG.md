@@ -11,6 +11,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 ## [Unreleased]
 
 ### Added
+- **Kishi V3 Pro XL feels DualSense haptics on Linux:** On the Razer Kishi V3 Pro XL, a PS5 game's DualSense haptics now play as detailed vibration in both grips, with a deep rumble underneath, instead of plain rumble. Games on a PC through Vibepollo that use DualSense haptics play the same way. The Rumble feel choice is hidden for PlayStation streams while the XL is plugged in, because it does not apply.
 - **Razer Kishi V3 Pro / Pro XL vibrate in DELOS on Linux:** Plugged in by cable, these controllers now rumble in your games. The installer asks once to add the small device rule this needs. If the controller pauses after you change its own vibration strength, the rumble comes back when it wakes up.
 - **Interface haptics on Linux:** With a controller that can vibrate connected, moving through the menus, selecting and errors give it a short tap, as on Android. A wired Razer Kishi V3 Pro / Pro XL taps too. Turn it off with Haptics in the side menu or Settings → Controls; the switch shows only while such a controller is connected.
 - **DualSense haptics on Linux:** A DualSense plugged in by cable plays a PC game's haptic effects on its own haptic motors when the PC sends them (Vibepollo), and the Haptic rumble feel turns ordinary rumble into haptic vibration, as on Android.

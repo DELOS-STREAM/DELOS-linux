@@ -35,6 +35,8 @@ internal object PsStreams {
         // Internet play as on Android (registerInternetPlay): opt-in, on while a PSN sign-in for it is kept (PsnFileSeal)
         PsRoutes.internet = com.limelight.ps.remote.PsRemotePlay
         PsDesktopStreams.launch = { consoleId, name, resumed -> app.startActivity(intent(app, consoleId, name, resumed)) }
+        // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames: the Rumble feel row is left out
+        PsDesktopStreams.sensaPad = { com.limelight.desktop.input.RazerHapticsHidraw.sensaConnected() }
     }
 
     /** The stream request of console [consoleId] (PsPlatform.android.kt's launchPsStream). */
