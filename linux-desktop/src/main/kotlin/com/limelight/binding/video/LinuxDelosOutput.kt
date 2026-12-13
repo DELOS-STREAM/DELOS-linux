@@ -214,13 +214,15 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var lastOutput: Output? = null
     // The last [upscaled] call drew the picture (false: it reused the cached one)
     private var drewPicture = false
-    // Frame generation with supersampling: the supersampled picture resampled to the display, which Tide works on
+    // Frame generation on a picture larger than the display: the picture resampled to the display, which Tide works on; the decoded
+    // picture it holds when it is one (-1: the upscaler's)
     private var generationTexture = 0
     private var generationFramebuffer = 0
     private var generationProgram = 0
     private var generationWidth = 0
     private var generationHeight = 0
     private var generationTenBit = false
+    private var generationPicture = -1L
     private val queries = IntArray(QUERIES)
     private val queryPending = BooleanArray(QUERIES)
     private var nextQuery = 0
@@ -350,7 +352,18 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             // What Pearl draws changed since its last picture: the repeat's new output picture replaces the newest of the pair
             kind = LinuxTide.UPDATE
         }
-        val picked = base ?: Output(source, width, height, picture)
+        // Frame generation runs at the display's size: the decoded picture larger than it (a 1080p stream on the Steam Deck's
+        // 1280 × 800) is resampled to it once per picture, so Tide's passes cost the pixels shown (DeckPerfBlack, 2026-12-13: Tide on
+        // the raw 1080p picture, a 960 × 536 luma)
+        val picked = base ?: if (width.toLong() * height > presentationWidth.toLong() * presentationHeight) {
+            if (generationPicture != picture || generationWidth != presentationWidth || generationHeight != presentationHeight ||
+                generationTenBit != tenBit) {
+                vertexArray()
+                downscaleForGeneration(source, presentationWidth, presentationHeight, tenBit)
+                generationPicture = picture
+            }
+            Output(generationTexture, presentationWidth, presentationHeight, picture)
+        } else Output(source, width, height, picture)
         return try {
             frame(generator(), kind, fresh, picked, picture, timestampNs, presentNanos, refreshNanos)
         } catch (e: RuntimeException) {
@@ -378,10 +391,11 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
 
     /**
      * The upscaler's picture (cached per picture and settings); null after it failed (the picture is drawn directly). With frame
-     * generation ([generating]) and supersampling it is the supersampled picture resampled to the display ([w] × [h]), which Tide works
-     * on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached picture while its settings hold; without
-     * frame generation so does a near-empty repeat of the picture Pearl last drew (DelosOutput.java: the drawn picture's quantiser record
-     * by its [timestampNs], below a fifth of the stream's mean size, whose picture did not change on the repeat test's grid).
+     * generation ([generating]) a picture larger than the display (supersampled, or Sharpen only's at the stream's size) is resampled
+     * to the display ([w] × [h]), which Tide works on and the window shows unscaled. An exact repeat ([kind] REPEAT) reuses the cached
+     * picture while its settings hold; without frame generation so does a near-empty repeat of the picture Pearl last drew
+     * (DelosOutput.java: the drawn picture's quantiser record by its [timestampNs], below a fifth of the stream's mean size, whose
+     * picture did not change on the repeat test's grid).
      */
     private fun upscaled(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, picture: Long, generating: Boolean,
                          kind: Int, tenBit: Boolean, hdr: Boolean, timestampNs: Long): Output? {
@@ -432,10 +446,11 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             }
             readTimes()
             var output = draw(source, width, height, topRowLast, w, h, quality, sharpness, level, tenBit, hdr)
-            if (generating && supersampling && quality != UpscalerMode.SHARPEN_ONLY) {
+            if (generating && output.width.toLong() * output.height > w.toLong() * h) {
                 // Frame generation runs at the display's size (DelosOutput.downscaleForGeneration): at 1440p for a 1080p display
                 // Tide's passes cost 1.8 times as much
                 output = Output(downscaleForGeneration(output.texture, w, h, tenBit), w, h, output.version)
+                generationPicture = -1L
             }
             lastKey = key
             lastSettings = settings
@@ -667,9 +682,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     }
 
     /**
-     * Frame generation with supersampling (DelosOutput.downscaleForGeneration): the supersampled [source] resampled bilinearly to the
-     * display's [w] × [h], the same picture the window's presentation makes of it (DelosOutputPass), made once per picture instead of
-     * per shown frame. Tide works on it and the window then shows it and the frames made from it unscaled.
+     * Frame generation on a picture larger than the display (DelosOutput.downscaleForGeneration): [source] resampled bilinearly to
+     * the display's [w] × [h], the same picture the window's presentation makes of it (DelosOutputPass), made once per picture
+     * instead of per shown frame. Tide works on it and the window then shows it and the frames made from it unscaled.
      */
     private fun downscaleForGeneration(source: Int, w: Int, h: Int, tenBit: Boolean): Int {
         if (generationProgram == 0) generationProgram = LinuxGlPrograms.program(TideShaders.FULLSCREEN, GENERATION_DOWNSCALE)
@@ -712,6 +727,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         generationProgram = 0
         generationWidth = 0
         generationHeight = 0
+        generationPicture = -1L
     }
 
     private fun draw(source: Int, width: Int, height: Int, topRowLast: Boolean, w: Int, h: Int, quality: UpscalerMode, sharpness: Int,
@@ -917,6 +933,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         generationProgram = 0
         generationWidth = 0
         generationHeight = 0
+        generationPicture = -1L
     }
 
     companion object {

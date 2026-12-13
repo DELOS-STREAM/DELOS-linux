@@ -136,6 +136,34 @@ class LinuxTideGlTest {
         }
     }
 
+    /** A stream twice the window's size (1080p on the Steam Deck's 1280 × 800, scaled down): Tide works on, and shows, the window's size. */
+    @Test fun aStreamLargerThanTheWindowRunsTideAtTheWindowsSize() {
+        gl()
+        val w = 480
+        val h = 272
+        val period = 8_333_333L
+        val prefs = PreferenceConfiguration().apply {
+            upscalerEnabled = false
+            frameGenMultiplier = 2
+        }
+        val stage = LinuxDelosOutput(prefs) {}
+        val pictures = IntArray(4) { picture(w * 2, h * 2, it * 18.0) }
+        val context = NativeVideoFrames.currentGlContext()
+        try {
+            var present = 1_000_000_000L
+            for (k in pictures.indices) {
+                val output = assertNotNull(stage.render(pictures[k], w * 2, h * 2, false, w, h, k + 1L, context, k * 33_333_333L, present, period))
+                assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
+                assertEquals(w to h, output.width to output.height)
+                assertNotEquals(pictures[k], output.texture)
+                present += 4 * period
+            }
+        } finally {
+            stage.release()
+            for (t in pictures) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
     @Test fun anHdrPanKeepsItsPqCodeValuesInTheHalfwayFrame() {
         gl()
         val w = 480
