@@ -390,14 +390,17 @@ fun Shell(
     // problem card and shows on the same screens and never over a layer, the portal, the launch loader or the result
     val updates = remember { Updates.controller(appContext) }
     val updateState by updates.state.collectAsStateWithLifecycle()
-    // Asked at every start and every return to the interface, then again every UpdateSchedule.RECHECK_WHILE_OPEN_MS while it stays open,
-    // so a release made meanwhile shows without a restart; never during a stream (the stream is another activity)
+    // Asked at start, at a return to the interface and every UpdateSchedule.RECHECK_WHILE_OPEN_MS while it stays open, so a release made
+    // meanwhile shows without a restart, but never more often than that: a desktop window whose focus comes and goes resumes the
+    // shell each time (a loop of them hit GitHub's rate limit, DELOS-linux#37). Never during a stream (the stream is another activity)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lastUpdateCheck = remember { longArrayOf(0L) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
+                delay(UpdateSchedule.nextCheckIn(System.currentTimeMillis(), lastUpdateCheck[0]))
+                lastUpdateCheck[0] = System.currentTimeMillis()
                 updates.checkInBackground().join()
-                delay(UpdateSchedule.RECHECK_WHILE_OPEN_MS)
             }
         }
     }
