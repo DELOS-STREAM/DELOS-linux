@@ -253,7 +253,7 @@ fun runLinuxShell(args: Array<String>) {
             }
             // Sony's PSN sign-in in a window of DELOS (PsDesktopSignIn), as Android's in-app sign-in
             DisposableEffect(window) {
-                LinuxPsSignIn.install(window) { desktopSettings.settings.fullscreen }
+                LinuxPsSignIn.install(window, shell.context) { desktopSettings.settings.fullscreen }
                 onDispose { LinuxPsSignIn.uninstall() }
             }
             // The keyboard is the stream's while the mouse is captured or the window is full screen (setMetaKeyCaptureState)

@@ -79,7 +79,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
             DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
             if (inGamescope) {
-                if (shell.streams.active?.hdrStreamWindow == null) EventQueue.invokeLater { window.toFront(); window.requestFocus() }
+                // Sony's sign-in window (LinuxPsSignIn) has the focus while it shows: taking it back made the two windows hand it
+                // to each other every few milliseconds (DELOS-linux#37)
+                if (shell.streams.active?.hdrStreamWindow == null && !LinuxPsSignIn.showing) {
+                    EventQueue.invokeLater { if (!LinuxPsSignIn.showing) { window.toFront(); window.requestFocus() } }
+                }
                 return
             }
             shell.streams.active?.handleFocusChange(false)

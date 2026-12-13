@@ -76,10 +76,14 @@ internal object LinuxPsSignIn {
     /** Whether the sign-in window shows: the pads work its page, not the shell behind it. Any thread. */
     val showing: Boolean get() = page != null
 
-    /** Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now. UI thread. */
-    fun install(window: java.awt.Window, fullscreen: () -> Boolean) {
+    /**
+     * Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now; [context] gives the
+     * loading screen its title. UI thread.
+     */
+    fun install(window: java.awt.Window, context: com.limelight.shell.platform.Context, fullscreen: () -> Boolean) {
         PsDesktopSignIn.open = { url, result ->
-            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), url, result)
+            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), url,
+                context.getString(com.limelight.R.string.ps_sign_in_title), result)
             // JavaFX starts once, off the window's thread (its first start takes a moment)
             Thread({
                 toolkit.onSuccess { Platform.runLater { show(request) } }.onFailure { result(Result.failure(it)) }
@@ -113,7 +117,8 @@ internal object LinuxPsSignIn {
     }
 
     private class Request(
-        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val url: String, val result: (Result<String?>) -> Unit,
+        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val url: String, val title: String,
+        val result: (Result<String?>) -> Unit,
     )
 
     /**
@@ -125,6 +130,9 @@ internal object LinuxPsSignIn {
         runCatching {
             // The page's cookies are the sign-in's own (Page), never a cookie store for DELOS's other HTTP connections
             System.setProperty("com.sun.webkit.setDefaultCookieHandler", "false")
+            // Prism draws in software: OpenGL beside the DELOS window's and the HDR window's on gamescope's Xwayland lost its
+            // renderer on the Steam Deck (no pipeline when a click picked the page, DELOS-linux#37); one page needs no GPU
+            System.setProperty("prism.order", "sw")
             val started = CountDownLatch(1)
             Platform.startup { started.countDown() }
             check(started.await(TOOLKIT_WAIT_S, TimeUnit.SECONDS)) { "JavaFX did not start" } // l10n-ignore
@@ -153,10 +161,13 @@ internal object LinuxPsSignIn {
     /** One sign-in's window. Created, used and finished on JavaFX's thread. */
     private class Page(private val request: Request) {
         private val storage: File = freshStorage()
-        private val view = WebView()
+        private val view = WebView().apply { isVisible = false }
         private val engine = view.engine
         val stage = Stage()
         private var veiled = false
+        // DELOS's look until Sony's page has drawn (PlayStation colours, the heading and Controls.kt's Spinner), never a white page
+        private val colors = com.limelight.shell.ps.playStationColors()
+        private val loading = loadingScreen(request.title, colors, request.bounds.width / STAGE_WIDTH)
         // DELOS's trackpad pointer (TrackpadCursor's arrow) over the page; it hides after the same pause
         private val arrow = Polygon(0.0, 0.0, 0.0, 17.0, 4.5, 13.0, 7.5, 19.5, 10.5, 18.2, 7.6, 11.8, 13.0, 11.8).apply {
             fill = Color.WHITE
@@ -174,7 +185,13 @@ internal object LinuxPsSignIn {
             engine.userDataDirectory = storage
             // A link that asks for a new window opens in this one (Android's WebView without multiple windows)
             engine.setCreatePopupHandler { engine }
-            // Caught as the page moves there; finished once the address change is through
+            // Caught as the page moves there; finished once the address change is through. The page shows once it has loaded
+            engine.loadWorker.stateProperty().addListener { _, _, state ->
+                if (state == javafx.concurrent.Worker.State.SUCCEEDED && !view.isVisible && page === this) {
+                    view.isVisible = true
+                    loading.isVisible = false
+                }
+            }
             engine.locationProperty().addListener { _, _, location ->
                 PsOAuth.codeFrom(location.orEmpty())?.let { code -> Platform.runLater { finish(code) } }
             }
@@ -184,10 +201,14 @@ internal object LinuxPsSignIn {
                     act(PadAction.BACK)
                 }
             }
+            // A tap, a click or the trackpads' click into a field: the on-screen keyboard comes up by itself
+            view.addEventFilter(MouseEvent.MOUSE_RELEASED) { Platform.runLater { if (textFieldFocused()) openKeyboard() } }
             stage.title = "DELOS" // l10n-ignore
             LinuxPsSignIn::class.java.getResourceAsStream("/delos-icon.png")?.use { stage.icons += Image(it) }
             val pointerLayer = Pane(arrow).apply { isMouseTransparent = true }
-            stage.scene = Scene(StackPane(view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), Color.BLACK)
+            val background = fx(colors.bg)
+            view.pageFill = background
+            stage.scene = Scene(StackPane(loading, view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), background)
             stage.x = request.bounds.x.toDouble()
             stage.y = request.bounds.y.toDouble()
             if (request.fullscreen) {
@@ -206,15 +227,37 @@ internal object LinuxPsSignIn {
         fun act(action: PadAction) {
             if (page !== this) return
             when (action) {
-                PadAction.NEXT -> key(KeyCode.TAB, null, shift = false)
-                PadAction.PREVIOUS -> key(KeyCode.TAB, null, shift = true)
+                PadAction.NEXT -> { key(KeyCode.TAB, null, shift = false); keyboardIfTextField() }
+                PadAction.PREVIOUS -> { key(KeyCode.TAB, null, shift = true); keyboardIfTextField() }
                 PadAction.LEFT -> key(KeyCode.LEFT, null, shift = false)
                 PadAction.RIGHT -> key(KeyCode.RIGHT, null, shift = false)
-                PadAction.PRESS -> key(KeyCode.ENTER, "\r", shift = false)
+                // A on a field brings the keyboard (Enter would send the form half filled); elsewhere it presses
+                PadAction.PRESS -> if (textFieldFocused()) openKeyboard() else key(KeyCode.ENTER, "\r", shift = false)
                 // Back goes back in the page, then cancels (PsSignInActivity.onBackPressed)
                 PadAction.BACK -> if (engine.history.currentIndex > 0) engine.history.go(-1) else finish(null)
-                PadAction.KEYBOARD -> if (SteamClient.running()) SteamClient.open(NativeStream.STEAM_KEYBOARD)
+                PadAction.KEYBOARD -> openKeyboard()
             }
+        }
+
+        /** The D-pad moved the focus: on a text field the keyboard comes up, as on a tap. */
+        private fun keyboardIfTextField() {
+            Platform.runLater { if (textFieldFocused()) openKeyboard() }
+        }
+
+        /** Whether the page's focused element takes text (an input that is not a button or box, a text area, editable content). */
+        private fun textFieldFocused(): Boolean = runCatching { engine.executeScript(TEXT_FIELD_FOCUSED) == true }.getOrDefault(false)
+
+        private var keyboardOpened = 0L
+
+        /**
+         * Steam's on-screen keyboard (steam://open/keyboard, what Steam+X opens) under Steam, Game Mode or Desktop Mode, once per
+         * [KEYBOARD_REPEAT_MS] (a tap and a pad press on the same field ask once). Without Steam, the computer's keyboard types.
+         */
+        private fun openKeyboard() {
+            val now = System.currentTimeMillis()
+            if (!SteamClient.running() || now - keyboardOpened < KEYBOARD_REPEAT_MS) return
+            keyboardOpened = now
+            SteamClient.open(NativeStream.STEAM_KEYBOARD)
         }
 
         /** A key typed into the page as a keyboard would: pressed, its character (Enter's carriage return), released. */
@@ -274,9 +317,55 @@ internal object LinuxPsSignIn {
             if (veiled) X11Opacity.set(request.owner, transparent = false)
             stage.hide()
             storage.deleteRecursively()
+            // gamescope and the desktop give the focus back to DELOS
+            java.awt.EventQueue.invokeLater { request.owner.toFront(); request.owner.requestFocus() }
             DiagLog.i(TAG, if (code != null) "PSN sign-in window: signed in" else "PSN sign-in window closed") // l10n-ignore
             request.result(Result.success(code))
         }
+    }
+
+    /** A Compose colour as JavaFX's. */
+    private fun fx(color: androidx.compose.ui.graphics.Color): Color =
+        Color.color(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble(), color.alpha.toDouble())
+
+    /**
+     * The sign-in screen's look while Sony's page loads: [title] as the shell's Heading (Unbounded, 64 stage px, text colour) over
+     * Controls.kt's Spinner (an accent ring at a quarter alpha, a 100° arc of it turning once in 900 ms, stroke 12 % of its size),
+     * on the page background. [scale]: stage pixels to window pixels.
+     */
+    private fun loadingScreen(title: String, colors: com.limelight.shell.ui.DelosColors, scale: Double): javafx.scene.layout.VBox {
+        val heading = javafx.scene.text.Text(title).apply {
+            fill = fx(colors.text)
+            val unbounded = LinuxPsSignIn::class.java.getResourceAsStream("/fonts/unbounded.ttf")?.use { javafx.scene.text.Font.loadFont(it, 64 * scale) }
+            font = unbounded ?: javafx.scene.text.Font.font(64 * scale)
+        }
+        val size = SPINNER_PX * scale
+        val stroke = size * .12
+        val radius = (size - stroke) / 2
+        val accent = fx(colors.accent)
+        val track = javafx.scene.shape.Arc(0.0, 0.0, radius, radius, 0.0, 360.0).apply {
+            this.stroke = accent.deriveColor(0.0, 1.0, 1.0, .25)
+            strokeWidth = stroke
+            fill = null
+            type = javafx.scene.shape.ArcType.OPEN
+        }
+        val arc = javafx.scene.shape.Arc(0.0, 0.0, radius, radius, 0.0, 100.0).apply {
+            this.stroke = accent
+            strokeWidth = stroke
+            strokeLineCap = javafx.scene.shape.StrokeLineCap.ROUND
+            fill = null
+            type = javafx.scene.shape.ArcType.OPEN
+        }
+        // Compose's angles turn clockwise, JavaFX's counterclockwise: the arc's start goes down by a turn
+        javafx.animation.Timeline(
+            javafx.animation.KeyFrame(Duration.ZERO, javafx.animation.KeyValue(arc.startAngleProperty(), 0.0)),
+            javafx.animation.KeyFrame(Duration.millis(900.0), javafx.animation.KeyValue(arc.startAngleProperty(), -360.0, javafx.animation.Interpolator.LINEAR)),
+        ).apply {
+            cycleCount = javafx.animation.Animation.INDEFINITE
+            play()
+        }
+        val spinner = javafx.scene.Group(track, arc)
+        return javafx.scene.layout.VBox(44 * scale, heading, spinner).apply { alignment = javafx.geometry.Pos.CENTER }
     }
 
     /** A new, empty folder for the page's web storage; folders an earlier sign-in left (DELOS was killed meanwhile) go first. */
@@ -288,6 +377,20 @@ internal object LinuxPsSignIn {
 
     private const val TAG = "PlayStation"
     private const val STORAGE_PREFIX = "ps-sign-in-"
+
+    /** The shell's stage width (the 1920-pixel layout its sizes are given in). */
+    private const val STAGE_WIDTH = 1920.0
+
+    /** Asks the page whether its focused element takes text. */
+    private const val TEXT_FIELD_FOCUSED = "(function(){var e=document.activeElement;if(!e)return false;" +
+        "if(e.isContentEditable||e.tagName=='TEXTAREA')return true;" +
+        "return e.tagName=='INPUT'&&!/^(button|submit|reset|checkbox|radio|hidden|image|file|range|color)$/i.test(e.type||'')})()"
+
+    /** The keyboard is asked for at most once in this time (a tap and a pad press on the same field). */
+    private const val KEYBOARD_REPEAT_MS = 1_000L
+
+    /** The loading spinner's size in stage pixels. */
+    private const val SPINNER_PX = 72.0
 
     /** How far a notch of the trackpad's wheel scrolls the page, in pixels (a desktop mouse wheel's notch in JavaFX). */
     private const val WHEEL_NOTCH_PX = 40.0
