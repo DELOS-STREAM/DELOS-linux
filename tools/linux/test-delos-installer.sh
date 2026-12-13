@@ -66,13 +66,13 @@ for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.Del
     printf '{}' > "$dir/shared_prefs/ps_consoles.json"
 done
 left() { find "$home" "$fixtures/xdg" -type f | sed "s|^$fixtures/||" | sort | tr '\n' ' '; }
-HOME="$home" XDG_DATA_HOME= installer_shell remove_psn_sign_in
+HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
 expect "uninstall signs out of PSN in the standard and Flatpak data, keeps the consoles" \
     "home/.local/share/delos/shared_prefs/ps_consoles.json home/.var/app/io.github.delos_stream.DelosPreview/data/delos/shared_prefs/ps_consoles.json xdg/delos/psn_tokens.key xdg/delos/shared_prefs/ps_consoles.json xdg/delos/shared_prefs/ps_psn.json " \
     "$(left)"
 HOME="$home" XDG_DATA_HOME="$fixtures/xdg" installer_shell remove_psn_sign_in
 expect "uninstall follows XDG_DATA_HOME" "xdg/delos/shared_prefs/ps_consoles.json" "$(left | tr ' ' '\n' | grep '^xdg/' | tr -d '\n')"
-HOME="$home" XDG_DATA_HOME= installer_shell remove_psn_sign_in
+HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
 expect "nothing to sign out is no error" 0 "$?"
 
 # --- Steam shortcuts.vdf -----------------------------------------------------------------------------------------------
