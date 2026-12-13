@@ -1,5 +1,13 @@
 # Android upstream synchronization
 
+## 2026-12-13 — merge of Android main 57dbd8a7c (Sensa HD haptics on the Kishi XL)
+
+Merged Android `main` through `57dbd8a7c`: Sensa HD haptics on a Kishi V3 Pro XL (`94eba03f7`, shared SensaAnalyser and
+RazerHapticsStream.playWaveform), coverage floors (`9375dc0a4`), the desktop stream menu's `sensaPad` hook (`57dbd8a7c`) and
+the voice-coil refactor and docs (`94e44f113`, `1726a09a8`, `30d8c891b`). Linux routes a PS5's haptics units to the XL's hidraw
+node (`07915a7a6`); the PC's 0x5601 for the XL joins the DualSense voice-coil branch's native path when that lands. The only
+conflict was CHANGELOG.md (the Linux lines kept, one Linux Sensa line added).
+
 ## 2026-12-12 — merge of Android main a81d0d3fc (internet play at a glance)
 
 Merged Android `main` `a81d0d3fc` (`git merge android/main`). New: a docs note (`17f060fba`), the PlayStation bitrate
