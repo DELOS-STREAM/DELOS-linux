@@ -10,6 +10,16 @@ remain pending. Development stops for maintainer testing. Current evidence:
 [publication audit](docs/LINUX_PREVIEW_39_PUBLICATION_AUDIT.md) and [handover](HANDOVER.md).
 Historical checkpoints below are superseded by the verified publication record.
 
+## 2026-12-13 — main after Preview 39 (not in a published package yet)
+
+Merged into `main` since Preview 39, from the Android merges and Linux ports: Razer Kishi V3 Pro / Pro XL rumble
+(hidraw, the installer's device rule) with the stall recovery, Sensa HD haptics on the Kishi XL from PS5 and Vibepollo
+waveforms, interface haptics on Linux controllers, wired DualSense voice-coil haptics, DELOS Pearl's Nacre 2 net, the
+DELOS Tide pacing fix for a slowing GPU, the default resolution by screen class, the tablet library layout and the
+1.7.0 bug fixes in the changelog. None of the controller features has run on Linux hardware yet (the Deck was offline).
+Pearl and Tide run in Linux streams, so the HANDOVER note that the Linux Pearl output stays disabled is superseded.
+Not on Linux yet: Ambient mode's Remove letterboxing renderer (DELOS-android#289; the shared setting exists).
+
 ## 2026-12-11 — Preview 39 publication preflight held
 
 The maintainer explicitly authorized experimental pre-release publication.

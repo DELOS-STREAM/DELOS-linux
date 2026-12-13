@@ -26,8 +26,9 @@ interface and the same stream core, running natively on Linux. It streams from a
 [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work), and from a
 PlayStation 5 through Remote Play on the home network.
 
-> **Preview.** DELOS for Linux is under active development and tested on one Steam Deck OLED. There is no packaged
-> release yet; build it from source (below). Reports from other devices are welcome.
+> **Preview.** DELOS for Linux is under active development and tested on one Steam Deck OLED. Packages are published
+> as experimental preview pre-releases (it follows the Android version, 1.7.0 next); you can also build it from source
+> (below). Reports from other devices are welcome.
 
 > **Maintainers, contributors and agents:** start with [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md), then
 > [AGENTS.md](AGENTS.md).
@@ -43,7 +44,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | | Area | Details |
 |---|---|---|
 | 🖥️ | **Hosts** | Vibepollo on Windows (tested). Apollo and Sunshine are expected to work. |
-| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network. |
+| 🎮 | **PlayStation** | A PlayStation 5 through Remote Play on the home network. Play over the internet through PSN is not verified on a console yet. |
 | 🐧 | **Systems** | SteamOS on the Steam Deck (Desktop Mode and Game Mode), Arch and CachyOS. Wayland (KDE Plasma, GNOME) and gamescope; x86-64. |
 | 🎨 | **GPUs** | VA-API hardware decoding (AMD, Intel); software decoding as the fallback. |
 
@@ -57,12 +58,14 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🌊 | **PyroWave** | Vibepollo's low-latency codec, decoded on the GPU (SDR). |
 | 🔊 | **Surround** | Stereo, 5.1 and 7.1, or Auto (what your sound output plays), with a stereo downmix; PulseAudio or PipeWire. |
 | 🕹️ | **Steam Deck** | Back buttons: R4 stream menu, L4 Guide, R5 mouse, L5 Task View; trackpads as mouse and scroll wheel; gyro on other pads as an option. |
+| 🔍 | **DELOS Pearl and DELOS Tide** | The upscaler, guided by Nacre 2, a small neural network trained by the DELOS team, Sharpen only, and frame generation (2×, 3× or 4×), in SDR and HDR streams. |
+| 📳 | **Haptics** | Short taps in the menus on controllers that can vibrate. A wired DualSense plays a PC game's haptics on its own haptic motors (Vibepollo). A wired Razer Kishi V3 Pro or Pro XL rumbles (the installer adds the device rule it needs), and the Pro XL plays PS5 and PC DualSense haptics as detailed vibration. These controller features are new and not yet verified on Linux hardware. |
 | 📊 | **Statistics** | The full panel and the compact pill with all readings, as on Android. |
-| 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen. |
+| 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |
 | 🖼️ | **Everything else** | The library, artwork, per-app settings, Ambient mode, the volume dial, screenshots (saved to Pictures/DELOS), ten languages: the Android features. |
 
-Not on Linux yet: upscaling and frame generation (waiting for new research,
-[DELOS-android#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170)). The full list of gaps:
+Not on Linux yet: Remove letterboxing in Ambient mode. Android-only: Camera cutout and the Android TV home screen row. DELOS
+for Linux tells you about a newer preview and opens its release page; the installer installs it. The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 
 ## 📥 Install
@@ -135,7 +138,7 @@ The goal is to maintain Delos for the long term, build a community around it and
 
 ## 📜 License and credits
 
-Delos is licensed under the [GNU General Public License v3.0](LICENSE), like Moonlight and Artemis. It stands on the work of many people, above all the Moonlight authors and ClassicOldSong; the full list is in [docs/CREDITS.md](docs/CREDITS.md).
+DELOS for Linux is made by the DELOS team: [@waspsoton](https://github.com/waspsoton) maintains it, with [@Meitoncz](https://github.com/Meitoncz) as lead developer. Delos is licensed under the [GNU General Public License v3.0](LICENSE), like Moonlight and Artemis. It stands on the work of many people, above all the Moonlight authors, ClassicOldSong (Artemis and Apollo) and Nonary (Vibepollo); the full list is in [docs/CREDITS.md](docs/CREDITS.md).
 
 ## ™️ PlayStation notice
 
