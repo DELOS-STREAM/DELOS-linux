@@ -1524,6 +1524,22 @@ Java_com_limelight_desktop_input_SdlController_nativeRumble(JNIEnv*, jobject, ji
     return rumbled ? JNI_TRUE : JNI_FALSE;
 }
 
+// The USB ids (vendor << 16 | product) of the pads the PC's rumble for controller [number] reaches (nativeRumble's choice): a
+// Razer Kishi's motors are behind its own haptics interface (RazerHapticsHidraw), not SDL's rumble.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativePadIds(JNIEnv* env, jobject, jint number) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    std::vector<jint> ids;
+    for (const Pad& pad : pads) {
+        if (!(pad.assigned ? pad.number == number : (!streamForwarding && &pad == &pads.front()))) continue;
+        ids.push_back(static_cast<jint>((static_cast<Uint32>(SDL_GameControllerGetVendor(pad.controller)) << 16)
+            | SDL_GameControllerGetProduct(pad.controller)));
+    }
+    jintArray result = env->NewIntArray(static_cast<jsize>(ids.size()));
+    if (result != nullptr && !ids.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(ids.size()), ids.data());
+    return result;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeRumbleTriggers(JNIEnv*, jobject, jint number, jint left, jint right, jint milliseconds) {
     std::lock_guard<std::mutex> guard(sdlMutex);

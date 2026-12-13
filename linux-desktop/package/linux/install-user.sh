@@ -53,6 +53,14 @@ if [[ -f "$archive_root/check-native-deps.sh" ]] && ! bash "$archive_root/check-
     printf 'Warning: with this package DELOS cannot stream or read controllers on this system.\n' >&2
 fi
 
+# A wired Razer Kishi V3 Pro / Pro XL vibrates once its device rule gives the user its haptics interface (root needed once;
+# delos-installer.sh offers it)
+kishi_rule="$archive_root/70-delos-razer-kishi.rules"
+if [[ -f $kishi_rule && ! -f /etc/udev/rules.d/70-delos-razer-kishi.rules && ! -f /usr/lib/udev/rules.d/70-delos-razer-kishi.rules ]]; then
+    printf 'For a Razer Kishi V3 Pro or Pro XL to vibrate in DELOS, install its device rule once:\n'
+    printf '  sudo install -Dm644 "%s" /etc/udev/rules.d/70-delos-razer-kishi.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --action=add --subsystem-match=hidraw\n' "$kishi_rule"
+fi
+
 # Optional: DELOS in Steam (Game Mode on the Steam Deck lists only Steam's games). Steam's own window adds it.
 if command -v steam >/dev/null 2>&1; then
     if [[ $add_to_steam == ask && -t 0 ]]; then

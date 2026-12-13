@@ -40,6 +40,18 @@ With "Gamepad motion sensors" on, a pad with a gyroscope or accelerometer (DualS
 Input off) announces them to the PC, and SDL's readings go to the PC at the rate the PC asks for (at most 200 Hz), the gyroscope
 through the shared `GyroSmoother` at the "Gyro smoothing" strength (`PadMotion.kt`).
 
+## Razer Kishi V3 Pro / Pro XL rumble
+
+SDL drives a wired Razer Kishi V3 Pro (1532:0724) or V3 Pro XL (1532:0729, 1532:0728) as a gamepad without rumble: the motors
+sit on the pad's own haptics interface. When the PC's rumble is for a Kishi (`SdlController.padIds`), `RazerHapticsHidraw.kt`
+plays it there instead, through the interface's hidraw node, with the frames and device rules shared with Android
+(`RazerHaptics.java`, `RazerHapticsStream.java`; [RUMBLE.md](RUMBLE.md#razer-kishi-haptics)): the rumble feel and strength
+apply, one 30 ms frame every 30 ms while it rumbles, a silent frame when it stops and at the end of the stream, nothing while
+idle. The node belongs to root unless `70-delos-razer-kishi.rules` gives the logged-in user access (`TAG+="uaccess"`): the Arch
+package installs it, `delos-installer.sh` offers it for the standard and Flatpak installs (one password prompt; `--kishi`), and
+`install-user.sh` prints the command. Without the rule the pad keeps SDL's silent rumble and the log says why once. An
+unplugged pad (also its own 15-minute sleep) is looked for again at most every two seconds while rumble arrives.
+
 ## Touchpads and the Steam Deck's trackpads
 
 Only a PlayStation pad's touchpad is announced to the PC (PadArrival); its click is the pad's touchpad button and each finger a

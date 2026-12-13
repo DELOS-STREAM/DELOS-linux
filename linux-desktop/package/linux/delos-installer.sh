@@ -25,6 +25,8 @@ Usage: delos-installer.sh [options]
   --portable, --flatpak, --pacman   the same as --mode MODE
   --steam          add DELOS to Steam with its artwork (Steam closes for a moment and starts again)
   --no-steam       do not add DELOS to Steam
+  --kishi          let a wired Razer Kishi V3 Pro / Pro XL vibrate: installs a device rule (asks for your password)
+  --no-kishi       do not install that rule
   --release TAG    install this release (default: the installer's own release, else the newest)
   --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
   --uninstall      remove DELOS (every installed package), its Steam entry and its PSN sign-in; settings stay
@@ -39,6 +41,7 @@ USAGE
 action=install
 mode=ask
 steam=ask
+kishi=ask
 release=
 from=
 ui=auto
@@ -75,6 +78,8 @@ parse_args() {
             --portable|--flatpak|--pacman) mode=${option#--} ;;
             --steam) steam=yes ;;
             --no-steam) steam=no ;;
+            --kishi) kishi=yes ;;
+            --no-kishi) kishi=no ;;
             --uninstall) action=uninstall ;;
             --yes|-y|--non-interactive) interactive=0 ;;
             --launch) launch=yes ;;
@@ -90,6 +95,7 @@ parse_args() {
     if (( ! interactive )); then
         [[ $mode == ask ]] && mode=auto
         [[ $steam == ask ]] && steam=no
+        [[ $kishi == ask ]] && kishi=no
         [[ $launch == ask ]] && launch=no
     fi
     return 0
@@ -389,6 +395,30 @@ start_delos() {
     esac
 }
 
+# --- Razer Kishi ------------------------------------------------------------------------------------------------------
+# The udev rule that lets the logged-in user open a Razer Kishi V3 Pro (XL)'s haptics interface, so DELOS can make it vibrate
+# (RazerHapticsHidraw). The same text as the package's 70-delos-razer-kishi.rules (test-delos-installer.sh checks it); the Arch
+# package installs that file itself.
+KISHI_RULE=/etc/udev/rules.d/70-delos-razer-kishi.rules
+kishi_rule() {
+    cat <<'RULE'
+# DELOS: lets the logged-in user open the haptics interface (hidraw) of a Razer Kishi V3 Pro (1532:0724) or V3 Pro XL
+# (1532:0728, 1532:0729), so DELOS can make the controller vibrate. Nothing else on the controller is touched.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0724|0728|0729", TAG+="uaccess"
+RULE
+}
+kishi_rule_installed() { [[ -f $KISHI_RULE || -f /usr/lib/udev/rules.d/70-delos-razer-kishi.rules ]]; }
+
+# install_kishi_rule: writes the rule and applies it to a plugged-in Kishi (one password prompt); a refusal only warns
+install_kishi_rule() {
+    kishi_rule > "$work/kishi.rules"
+    # shellcheck disable=SC2016 # expanded by the root shell
+    if ! run_root sh -c 'install -Dm644 "$1" "$2" && udevadm control --reload-rules && udevadm trigger --action=add --subsystem-match=hidraw' \
+        sh "$work/kishi.rules" "$KISHI_RULE"; then
+        kishi_note="The Razer Kishi rule was not installed, so a Kishi will not vibrate; run the installer again to retry."
+    fi
+}
+
 # --- Steam -------------------------------------------------------------------------------------------------------------
 # steam_users: every local Steam account's config directory (native and Flatpak Steam)
 steam_users() {
@@ -624,6 +654,10 @@ uninstall_delos() {
         run_root pacman -R --noconfirm "$ARCH_PACKAGE" || fail "pacman could not remove the DELOS package."
         removed+=("Arch package")
     fi
+    if [[ -f $KISHI_RULE ]]; then
+        progress 60 "Removing the Razer Kishi rule (your password may be asked)"
+        run_root rm -f -- "$KISHI_RULE" || true
+    fi
     progress 70 "Removing DELOS from Steam"
     steam_remove
     if (( ${#removed[@]} )); then remove_psn_sign_in; fi
@@ -659,6 +693,14 @@ install_delos() {
         fi
     fi
 
+    if [[ $kishi == ask ]]; then
+        kishi=no
+        if [[ $mode != pacman ]] && ! kishi_rule_installed &&
+            ask "Do you play with a Razer Kishi V3 Pro or Pro XL plugged in by cable?"$'\n\n'"DELOS can make it vibrate after it adds a small device rule. Your password is asked for that."; then
+            kishi=yes
+        fi
+    fi
+
     progress_begin "Installing DELOS"
     progress 5 "Reading the DELOS release"
     [[ -n $from ]] || release_assets
@@ -669,6 +711,10 @@ install_delos() {
         flatpak) install_flatpak ;;
     esac
     installed_mode=$mode
+    if [[ $kishi == yes && $mode != pacman ]]; then
+        progress 80 "Adding the Razer Kishi rule (your password may be asked)"
+        install_kishi_rule
+    fi
     if [[ $steam == yes ]]; then
         progress 85 "Adding DELOS to Steam"
         steam_add
@@ -676,9 +722,9 @@ install_delos() {
     progress 100 "Done"
     progress_end
     if [[ $launch == ask ]]; then
-        if ask "DELOS is installed.${steam_note:+ $steam_note}"$'\n\n'"Start DELOS now?"; then launch=yes; else launch=no; fi
+        if ask "DELOS is installed.${steam_note:+ $steam_note}${kishi_note:+ $kishi_note}"$'\n\n'"Start DELOS now?"; then launch=yes; else launch=no; fi
     else
-        printf 'DELOS is installed (%s).%s\n' "$mode" "${steam_note:+ $steam_note}"
+        printf 'DELOS is installed (%s).%s%s\n' "$mode" "${steam_note:+ $steam_note}" "${kishi_note:+ $kishi_note}"
     fi
     [[ $launch == yes ]] && start_delos
     return 0
@@ -700,6 +746,7 @@ main() {
     pretty=$(os_field /etc/os-release PRETTY_NAME || printf 'Linux')
     printf 'DELOS installer on %s (%s), mode %s\n' "$pretty" "$system" "$mode" >>"$log_file"
     steam_note=
+    kishi_note=
     if [[ $action == install && $backend != none ]] && { installed_portable || installed_flatpak || installed_pacman; }; then
         choice=$(choose "Found: $pretty"$'\n\n'"DELOS is already installed." update \
             update "Update or reinstall DELOS" uninstall "Remove DELOS") || exit 1

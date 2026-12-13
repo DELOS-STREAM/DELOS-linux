@@ -57,6 +57,15 @@ expect "--release needs a value" 2 "$(status '--release')"
 expect "--release takes no option as its value" 2 "$(status '--release --yes')"
 expect "unsafe release tag" 2 "$(status "--release '../x'")"
 
+# --- Razer Kishi rule ----------------------------------------------------------------------------------------------------
+kishi() { installer_shell "parse_args $1; printf '%s' \"\$kishi\""; }
+expect "Kishi rule asked by default" ask "$(kishi '')"
+expect "--yes installs no Kishi rule" no "$(kishi '--yes')"
+expect "--kishi" yes "$(kishi '--yes --kishi')"
+expect "--no-kishi" no "$(kishi '--no-kishi')"
+expect "installer's Kishi rule is the package's file" \
+    "$(cat "$(dirname -- "$installer")/70-delos-razer-kishi.rules")" "$(installer_shell kishi_rule)"
+
 # --- Uninstall: the PSN sign-in goes, settings and paired consoles stay ---------------------------------------------
 home="$fixtures/home"
 for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.DelosPreview/data/delos" "$fixtures/xdg/delos"; do

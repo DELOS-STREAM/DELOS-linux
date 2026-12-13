@@ -1,0 +1,3 @@
+# DELOS: lets the logged-in user open the haptics interface (hidraw) of a Razer Kishi V3 Pro (1532:0724) or V3 Pro XL
+# (1532:0728, 1532:0729), so DELOS can make the controller vibrate. Nothing else on the controller is touched.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0724|0728|0729", TAG+="uaccess"

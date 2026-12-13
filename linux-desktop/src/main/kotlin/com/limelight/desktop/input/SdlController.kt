@@ -137,6 +137,10 @@ object SdlController {
     fun rumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean =
         initialized && runCatching { nativeRumbleTriggers(number, left, right, milliseconds) }.getOrDefault(false)
 
+    /** The USB ids (vendor shl 16 or product) of the pads the PC's rumble for controller [number] reaches. */
+    fun padIds(number: Int): IntArray =
+        if (initialized) runCatching { nativePadIds(number) }.getOrDefault(IntArray(0)) else IntArray(0)
+
     /**
      * Forwards the pads' full state to Moonlight during an active stream, each under its own controller number as Android's
      * ControllerHandler numbers them: with [multiController] each pad takes the lowest free number on its first input and the pads
@@ -335,6 +339,7 @@ object SdlController {
     private external fun nativeSetAdaptiveTriggers(number: Int, flags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray)
     private external fun nativeControllerName(instance: Int): String
     private external fun nativeRumble(number: Int, low: Int, high: Int, milliseconds: Int): Boolean
+    private external fun nativePadIds(number: Int): IntArray
     private external fun nativeRumbleTriggers(number: Int, left: Int, right: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)

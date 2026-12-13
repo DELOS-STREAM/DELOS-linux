@@ -22,6 +22,9 @@ package() {
         "$pkgdir/opt/delos-linux-preview/lib/runtime/bin/java" \
         "$pkgdir/opt/delos-linux-preview/lib/runtime/lib/jspawnhelper" \
         "$pkgdir/opt/delos-linux-preview/lib/runtime/lib/jexec"
+    # A Razer Kishi's haptics for the logged-in user (the controller's rumble, RazerHapticsHidraw)
+    install -Dm644 "$repo_root/linux-desktop/package/linux/70-delos-razer-kishi.rules" \
+        "$pkgdir/usr/lib/udev/rules.d/70-delos-razer-kishi.rules"
     install -dm755 "$pkgdir/usr/bin"
     ln -sfn /opt/delos-linux-preview/bin/delos-linux-preview "$pkgdir/usr/bin/delos-linux-preview"
     install -Dm644 "$app_root/lib/delos-linux-preview.png" \

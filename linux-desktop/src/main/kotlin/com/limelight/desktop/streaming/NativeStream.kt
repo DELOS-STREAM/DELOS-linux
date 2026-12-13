@@ -637,10 +637,17 @@ internal class NativeStream(
         clock = com.limelight.shell.platform.SystemClock::uptimeMillis,
         schedule = { delay, action -> RUMBLE_TIMER.schedule(action, delay, java.util.concurrent.TimeUnit.MILLISECONDS) },
         motors = { number, low, high, left, right ->
-            SdlController.rumble(number, low, high, RUMBLE_MS)
+            // A Razer Kishi's motors are behind its own haptics interface, not SDL's rumble (Android: ControllerHandler.rumbleTransport)
+            if (!kishi.rumble(SdlController.padIds(number), low, high)) SdlController.rumble(number, low, high, RUMBLE_MS)
             SdlController.rumbleTriggers(number, left, right, RUMBLE_MS)
         },
     )
+
+    /** A wired Razer Kishi V3 Pro (XL): its haptics interface through hidraw (Android's RazerHapticsOutput). */
+    private val kishi = com.limelight.desktop.input.RazerHapticsHidraw(onDead = {
+        com.limelight.utils.DelosToast.show(app, R.string.razer_haptics_dead_toast, com.limelight.utils.DelosToast.LONG,
+            com.limelight.utils.ToastKind.WARNING)
+    })
 
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return
@@ -698,6 +705,7 @@ internal class NativeStream(
         }
         input.stop()
         rumble.stop()
+        kishi.close()
         // The panel's own brightness again (Android's window brightness ends with the stream window), and the zoom kept for the next
         // stream when the user keeps it (StreamPointerHandler.saveZoomAndPan)
         backlight?.let { light -> Thread({ light.restore() }, "DELOS backlight").apply { isDaemon = true }.start() }
