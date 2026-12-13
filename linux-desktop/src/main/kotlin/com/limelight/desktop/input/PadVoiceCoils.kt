@@ -86,12 +86,15 @@ internal class PadVoiceCoils(
         }
     }
 
-    /** Native DualSense haptics from the host (0x5601) for controller [number] (ControllerHandler.handleControllerHaptics). */
-    fun native(number: Int, pcm: ByteArray, frames: Int) {
+    /**
+     * Native DualSense haptics from the host (0x5601) for controller [number] (ControllerHandler.handleControllerHaptics). False when
+     * that controller is no pad with voice coils, so another output may take them (a Kishi XL's Sensa HD).
+     */
+    fun native(number: Int, pcm: ByteArray, frames: Int): Boolean {
         val pad = voiceCoilPad(number)
-        if (pad < 0) return
+        if (pad < 0) return false
         synchronized(lock) {
-            if (stopped || frames <= 0) return
+            if (stopped || frames <= 0) return true
             forgetGone(pad)
             nativeReceived = true
             stopVoiceCoils()
@@ -101,6 +104,7 @@ internal class PadVoiceCoils(
                 LimeLog.info("Waveform haptics for controller $number: " + if (out != null) "playing on the DualSense" else "no DualSense audio output")
             }
             out?.playNative(pcm, frames)
+            return true
         }
     }
 

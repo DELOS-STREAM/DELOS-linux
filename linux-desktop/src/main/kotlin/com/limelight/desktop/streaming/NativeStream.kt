@@ -664,7 +664,9 @@ internal class NativeStream(
         motorStop = { number -> SdlController.rumble(number, 0, 0, RUMBLE_MS) },
     )
 
-    override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) = voiceCoils.native(controllerNumber, pcm, frames)
+    override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) {
+        voiceCoils.native(controllerNumber, pcm, frames)
+    }
 
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return

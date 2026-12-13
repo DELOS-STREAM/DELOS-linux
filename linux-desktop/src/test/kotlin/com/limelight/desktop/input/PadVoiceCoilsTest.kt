@@ -73,8 +73,9 @@ class PadVoiceCoilsTest {
     @Test fun nativeHapticsForAPadWithoutVoiceCoilsAreDropped() {
         pads[0] = 7
         val coils = coils()
-        coils.native(1, ByteArray(960), 240)
-        assertTrue(events.isEmpty())
+        assertFalse("another output may take them", coils.native(1, ByteArray(960), 240))
+        assertTrue(coils.native(0, ByteArray(960), 240))
+        assertEquals(listOf("open1", "native1:240"), events)
     }
 
     @Test fun theFirstPadOwnsTheVoiceCoilsAndTheSecondTakesOverWhenItIsUnplugged() {
