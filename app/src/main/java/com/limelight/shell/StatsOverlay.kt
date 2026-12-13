@@ -310,6 +310,13 @@ private const val STATS_ROW_HOLD_NS = 5_000_000_000L
 private const val STATS_ROW_FADE = 64f
 
 /**
+ * The shortest time between two moves of Compact's row (30 a second, about 1.8 stage px at its speed): the notch lies over the
+ * running stream, and moving it at every refresh made the system draw the notch again at the display's full rate (2026-12-13,
+ * DELOS Tide judder on the iPad).
+ */
+private const val STATS_ROW_FRAME_NS = 1_000_000_000L / 30
+
+/**
  * The F capsule at its fixed stage size: a 64 px pill, labels 16 px, readings 22 px and the four pinned readings 24 px, each
  * reading 8 px after its label and 32 px (pins 20 px) before the next. Every other reading the stream can have runs in one endless row to the left, faded at both ends
  * (owner, 2026-12-10, instead of the five-second pages); a swipe moves it either way, and it runs on [STATS_ROW_HOLD_NS] after.
@@ -357,9 +364,11 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
     var unitWidth by remember { mutableIntStateOf(0) }
     var windowWidth by remember { mutableIntStateOf(0) }
     val runs = unitWidth > windowWidth && windowWidth > 0
-    // One clock for every view that draws the notch: only the layer redraws each frame, nothing recomposes
+    // One clock for every view that draws the notch: only the layer redraws, at most every STATS_ROW_FRAME_NS, nothing recomposes
     var frame by remember { mutableLongStateOf(0L) }
-    if (runs) LaunchedEffect(Unit) { while (true) withFrameNanos { frame = it } }
+    if (runs) LaunchedEffect(Unit) {
+        while (true) withFrameNanos { if (it - frame >= STATS_ROW_FRAME_NS) frame = it }
+    }
     val rise = with(density) { Motion.RISE.px.toPx() }
     Row(modifier.fillMaxWidth().heightIn(min = StreamMenuLayout.STATS_COMPACT_HEIGHT.px).padding(horizontal = 28.px)
             .graphicsLayer {
@@ -399,7 +408,7 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
             contentAlignment = Alignment.CenterStart) {
             Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer {
                     if (runs) {
-                        frame // redraw on every frame
+                        frame // redraw at each move of the clock (STATS_ROW_FRAME_NS)
                         translationX = -ticker.advance(System.nanoTime(), if (reduceMotion) 0f else STATS_ROW_SPEED,
                             unitWidth / stagePx) * stagePx
                     }

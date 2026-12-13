@@ -1,5 +1,8 @@
 package com.limelight.update
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -9,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class UpdateHttpTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -119,6 +124,38 @@ class UpdateHttpTest {
         val body = http().latest("https://api.github.com/x", null) as Latest.Body
         assertEquals("\"n\"", body.etag)
         assertEquals(null, web.requests[1].header("If-None-Match"))
+    }
+
+    @Test fun aCancelledDownloadCancelsTheStalledCallAndLeavesNoFile() = runBlocking<Unit> {
+        val reading = CountDownLatch(1)
+        web.handler = { FakeWeb.replyStalled(it, web.calls.last(), reading) }
+        val target = tmp.newFile("a.apk")
+        var failure: Throwable? = null
+        val job = launch(Dispatchers.IO) {
+            try { http().download("https://github.com/a.apk", target, 1_000_000) { _, _ -> } } catch (e: Throwable) { failure = e; throw e }
+        }
+        assertTrue(reading.await(10, TimeUnit.SECONDS))
+        job.cancel()
+        job.join()
+        assertTrue(web.calls.single().isCanceled())
+        // The broken read must not surface as a network error: the cancellation wins
+        assertTrue("got $failure", failure is CancellationException)
+        assertFalse(target.exists())
+    }
+
+    @Test fun aRedirectWithoutALocationIsABadAnswer() {
+        web.handler = { FakeWeb.reply(it, 302) }
+        assertEquals(UpdateErrorKind.BAD_ANSWER, assertThrows(UpdateException::class.java) { http().text("https://github.com/s") }.kind)
+        assertEquals(1, web.requests.size)
+    }
+
+    @Test fun aForbiddenAnswerIsARateLimitOnlyWhenNoRequestsAreLeft() {
+        web.handler = { FakeWeb.reply(it, 403, "", "X-RateLimit-Remaining" to "0") }
+        assertEquals(UpdateErrorKind.RATE_LIMITED, assertThrows(UpdateException::class.java) { http().latest("https://api.github.com/x", null) }.kind)
+        web.handler = { FakeWeb.reply(it, 403, "", "X-RateLimit-Remaining" to "41") }
+        assertEquals(UpdateErrorKind.HTTP_STATUS, assertThrows(UpdateException::class.java) { http().latest("https://api.github.com/x", null) }.kind)
+        web.handler = { FakeWeb.reply(it, 403) }
+        assertEquals(UpdateErrorKind.HTTP_STATUS, assertThrows(UpdateException::class.java) { http().latest("https://api.github.com/x", null) }.kind)
     }
 
 }

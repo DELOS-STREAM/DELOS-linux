@@ -1,5 +1,6 @@
 package com.limelight.update
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -61,8 +62,9 @@ class UpdateHttp(client: OkHttpClient, private val userAgent: String, private va
     suspend fun download(url: String, target: File, maxBytes: Long, progress: (Long, Long) -> Unit) = coroutineScope {
         target.parentFile?.mkdirs()
         val call = java.util.concurrent.atomic.AtomicReference<okhttp3.Call?>()
-        // The read below blocks its thread, so a second one watches for the cancellation and cancels the call
-        val watcher = launch(Dispatchers.Default) { try { awaitCancellation() } finally { call.get()?.cancel() } }
+        // The read below blocks its thread, so a second one watches for the cancellation and cancels the call. It starts in place
+        // so its finally is armed at once: a watcher still queued behind busy threads would be cancelled before it ever ran.
+        val watcher = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.get()?.cancel() } }
         try {
             open(url, emptyMap()) { call.set(it) }.use { response ->
                 if (response.code != 200) throw failure(response)

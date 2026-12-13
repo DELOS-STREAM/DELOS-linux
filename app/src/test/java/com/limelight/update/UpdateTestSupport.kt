@@ -9,14 +9,17 @@ import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.BufferedSource
+import okio.buffer
 import java.security.MessageDigest
 
 /** A fake web for the updater's tests: loopback-free, an application interceptor answers every request and records it. */
 class FakeWeb(var handler: (Request) -> Response) {
     val requests = mutableListOf<Request>()
+    val calls = mutableListOf<okhttp3.Call>()
 
     fun client(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
         requests += chain.request()
+        calls += chain.call()
         handler(chain.request())
     }.build()
 
@@ -37,6 +40,27 @@ class FakeWeb(var handler: (Request) -> Response) {
                 override fun contentLength() = -1L
                 override fun source(): BufferedSource = Buffer().apply { write(ByteArray(size.toInt())) }
             }).build()
+
+        /**
+         * A body whose first read stalls like a dead connection until [call] is cancelled (at most ten seconds), then fails the way
+         * OkHttp fails a cancelled read. [reading] opens once the read has started.
+         */
+        fun replyStalled(request: Request, call: okhttp3.Call, reading: java.util.concurrent.CountDownLatch): Response =
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fake")
+                .body(object : ResponseBody() {
+                    override fun contentType() = "application/octet-stream".toMediaType()
+                    override fun contentLength() = -1L
+                    override fun source(): BufferedSource = object : okio.Source {
+                        override fun read(sink: Buffer, byteCount: Long): Long {
+                            reading.countDown()
+                            val giveUp = System.nanoTime() + 10_000_000_000L
+                            while (!call.isCanceled() && System.nanoTime() < giveUp) Thread.sleep(5)
+                            throw java.io.IOException("Canceled")
+                        }
+                        override fun timeout() = okio.Timeout.NONE
+                        override fun close() {}
+                    }.buffer()
+                }).build()
     }
 }
 
