@@ -273,7 +273,7 @@ fun SettingsScreen(
     val navigation = key(tab) { rememberFocusedListNavigation(rows.map { it.key }) }
     val scroll = remember(tab) { ScrollState(0) }
     val compact = stage.shape == StageShape.COMPACT
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k)
+    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k, toEnds = true)
     val window = LocalWindowInfo.current
     val target = shell.settingsFocus?.takeIf { id -> rows.any { it.key == id } } ?: rows.firstOrNull()?.key
     LaunchedEffect(tab, target, navigation) {

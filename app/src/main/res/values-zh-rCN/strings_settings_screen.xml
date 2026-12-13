@@ -61,16 +61,16 @@
     <string name="settings_native_theme_description">为 Delos 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。</string>
     <string name="settings_native_material_you_title">Material You 配色</string>
     <string name="settings_native_material_you_description">界面使用Android根据壁纸生成的颜色，而不是 Delos 配色。关闭后可手动选择颜色。</string>
-    <string name="settings_native_material_you_fallback_description">此设备上的Android不提供壁纸颜色，因此界面改用%1$s配色。关闭Material You颜色可选择其他配色。</string>
+    <string name="settings_native_material_you_fallback_description">此设备上的系统不提供壁纸颜色，因此界面改用%1$s配色。关闭Material You颜色可选择其他配色。</string>
     <string name="settings_native_palette_title">调色板</string>
     <string name="settings_native_palette_description">选择界面元素和动态背景使用的颜色。关闭Material You颜色后才能选择配色；串流画面不受影响。</string>
     <string name="settings_native_needs_material_you_off">需要关闭 Material You 配色。</string>
     <string name="settings_native_match_colors_title">匹配应用配色</string>
     <string name="settings_native_match_colors_description">根据所选应用图片中取样的颜色调整动态背景。需要关闭Material You颜色；串流游戏本身不受影响。</string>
     <string name="settings_native_clock_title">时钟</string>
-    <string name="settings_native_clock_description">选择状态栏时钟跟随Android，还是始终使用12小时制或24小时制。不会更改设备时间。</string>
+    <string name="settings_native_clock_description">选择状态栏时钟跟随系统，还是始终使用12小时制或24小时制。不会更改设备时间。</string>
     <string name="settings_native_background_title">动态背景</string>
-    <string name="settings_native_background_description">选择界面后方的动态图案，或无动效的静态背景。动态着色器图案需要Android 13或更高版本；旧设备使用备用背景。</string>
+    <string name="settings_native_background_description">选择界面后方的动态图案，或无动效的静态背景。不支持动态着色器图案的设备使用备用背景。</string>
     <string name="settings_native_hero_background_title">应用背景</string>
     <string name="settings_native_hero_background_description">在主屏幕应用库后方显示所选应用的图片。如果想使用不含应用图片的界面背景，请关闭此项。</string>
     <string name="settings_native_hero_blur_title">应用背景模糊</string>
@@ -138,7 +138,7 @@
     <string name="settings_native_choose_artwork_description">在主屏幕上选择一个应用，按右侧菜单键并打开“图片”。可分别选择其封面、宽封面、背景或标志，而不使用自动选择。</string>
 
     <string name="settings_native_version_title">版本</string>
-    <string name="settings_native_version_description">显示已安装的 Delos for Android版本。报告问题时请附上此版本，以便确定受影响的版本。</string>
+    <string name="settings_native_version_description">显示已安装的 Delos 版本。报告问题时请附上此版本，以便确定受影响的版本。</string>
     <string name="settings_native_based_title">基于</string>
     <string name="settings_native_based_description">列出 Delos 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。</string>
     <string name="settings_native_welcome_title">重新查看欢迎页</string>
@@ -156,7 +156,7 @@
 
     <string name="settings_native_help_theme_dark">使用深色界面和浅色文字。适合较暗的房间或希望界面不那么亮时；串流画面颜色不变。</string>
     <string name="settings_native_help_theme_light">使用浅色界面和深色文字。适合明亮的房间或在浅色背景上更易阅读；串流画面颜色不变。</string>
-    <string name="settings_native_help_clock_system">状态栏时钟跟随 Android 的 12/24 小时制设置。选择此项可与系统保持相同的时间格式。</string>
+    <string name="settings_native_help_clock_system">状态栏时钟跟随系统的 12/24 小时制设置。选择此项可与系统保持相同的时间格式。</string>
     <string name="settings_native_help_clock_12">状态栏时钟以 12 小时制显示，并标注上午或下午。无论 Android 时间格式如何均使用此格式。</string>
     <string name="settings_native_help_clock_24">状态栏时钟以 24 小时制显示。选择此项可避免上午/下午，无论 Android 时间格式如何。</string>
     <string name="settings_native_help_motion_reduced">减少界面过渡和焦点动效。适合希望减少动态效果时；串流应用的 FPS 不变。</string>
@@ -167,16 +167,16 @@
     <string name="settings_native_help_stats_top_right">将完整的串流统计信息面板放在右上角。选择此项可让其他角落保持空闲。简洁统计信息仍位于顶部居中。</string>
     <string name="settings_native_help_stats_bottom_left">将完整的串流统计信息面板放在左下角。选择此项可让上方角落保持空闲。简洁统计信息仍位于顶部居中。</string>
     <string name="settings_native_help_stats_bottom_right">将完整的串流统计信息面板放在右下角。选择此项可让上方角落保持空闲。简洁统计信息仍位于顶部居中。</string>
-    <string name="settings_native_help_background_aurora">界面背景为柔和流动的色带，如同极光。适合宽广、舒缓的动态效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_tide">界面背景为横跨屏幕下方的大片色彩潮汐。选择此项可让大部分动态集中在下方。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_silk">界面背景为缓慢流动的色彩褶皱，如同织物。适合柔和、连续的动态效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_contour">界面背景为所选颜色的平滑流动等高线。适合偏好线条图案而非色彩云团时。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_nebula">界面背景为云雾状的色彩区域，如同太空。适合偏好弥散色彩而非锐利形状时。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_plasma">界面背景为流动的色彩波浪，如同等离子体。适合流畅的色彩图案。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_lava">界面背景为缓慢移动并相互融合的彩色形状。适合圆润的、熔岩般的动态效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_caustics">界面背景为变幻的光影图案，如同水下的反光。适合波光粼粼的效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_bokeh">界面背景为柔和的失焦光圈。适合模糊的光斑效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
-    <string name="settings_native_help_background_orbit">界面背景为沿轨道运动的彩色形状。适合环绕式的动态效果。动画着色器需要 Android 13 或更高版本；旧设备使用备用效果。</string>
+    <string name="settings_native_help_background_aurora">界面背景为柔和流动的色带，如同极光。适合宽广、舒缓的动态效果。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_tide">界面背景为横跨屏幕下方的大片色彩潮汐。选择此项可让大部分动态集中在下方。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_silk">界面背景为缓慢流动的色彩褶皱，如同织物。适合柔和、连续的动态效果。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_contour">界面背景为所选颜色的平滑流动等高线。适合偏好线条图案而非色彩云团时。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_nebula">界面背景为云雾状的色彩区域，如同太空。适合偏好弥散色彩而非锐利形状时。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_plasma">界面背景为流动的色彩波浪，如同等离子体。适合流畅的色彩图案。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_lava">界面背景为缓慢移动并相互融合的彩色形状。适合圆润的、熔岩般的动态效果。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_caustics">界面背景为变幻的光影图案，如同水下的反光。适合波光粼粼的效果。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_bokeh">界面背景为柔和的失焦光圈。适合模糊的光斑效果。不支持动画着色器的设备使用备用效果。</string>
+    <string name="settings_native_help_background_orbit">界面背景为沿轨道运动的彩色形状。适合环绕式的动态效果。不支持动画着色器的设备使用备用效果。</string>
     <string name="settings_native_help_background_still">使用无动画的静态界面背景。适合不想要背景动态时；无需动画着色器支持。</string>
     <string name="settings_native_help_palette_delos">使用 DELOS 配色：深海军蓝搭配琥珀色、青色和粉色点缀，用于菜单和动态背景。需关闭Material You配色才能使用。串流游戏的颜色不受影响。</string>
     <string name="settings_native_help_palette_ember">使用深青色搭配暖红橙色和琥珀色点缀，用于菜单和动态背景。适合想要更暖色调点缀时选择；需关闭Material You配色。串流游戏的颜色不受影响。</string>

@@ -121,4 +121,21 @@ class ListScrollMotionTest {
         assertEquals(-42f, MarginBringIntoView.distance(30f, 96f, 1000f, 72f, 110f), 0f)
         assertEquals(106f, MarginBringIntoView.distance(900f, 96f, 1000f, 72f, 110f), 0f)
     }
+
+    @Test
+    fun aSettingsListGoesToItsEndsWithinTheMargins() {
+        // A list scrolling 0..832 in a 700 viewport (140 of padding under the last row): the last row would stop 30 short of
+        // the end, where the bottom fade still lies over its glow, so it goes the whole way
+        val last = MarginBringIntoView.Ends(72f, 110f, rowStart = 498f, rowEnd = 590f, container = 700f)
+        assertEquals(832f, MarginBringIntoView.toEnds(802f, 0f, 832f, last), 0f)
+        // Back up from 300, a row 28 from the start goes to the start; one 128 from it stays
+        val near = MarginBringIntoView.Ends(72f, 110f, rowStart = 72f, rowEnd = 164f, container = 700f)
+        assertEquals(-300f, MarginBringIntoView.toEnds(-272f, 300f, 900f, near), 0f)
+        assertEquals(-172f, MarginBringIntoView.toEnds(-172f, 300f, 900f, near), 0f)
+        // Only toward the edge it travels to: going back near the end never runs on to the end
+        assertEquals(-122f, MarginBringIntoView.toEnds(-122f, 850f, 832f, near), 0f)
+        // A short viewport: going on to the end would push the row into the top margin, so it stops at its own margin
+        val tall = MarginBringIntoView.Ends(72f, 110f, rowStart = 90f, rowEnd = 190f, container = 300f)
+        assertEquals(500f, MarginBringIntoView.toEnds(500f, 0f, 560f, tall), 0f)
+    }
 }

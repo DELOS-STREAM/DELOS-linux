@@ -61,16 +61,16 @@
     <string name="settings_native_theme_description">Delos のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。</string>
     <string name="settings_native_material_you_title">Material Youカラー</string>
     <string name="settings_native_material_you_description">Delos のパレットの代わりに、Android の壁紙から生成された色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。</string>
-    <string name="settings_native_material_you_fallback_description">このデバイスでは Android が壁紙の色を提供しないため、インターフェースには代わりに %1$s パレットが使用されます。別のパレットを選ぶには Material You の色をオフにしてください。</string>
+    <string name="settings_native_material_you_fallback_description">このデバイスではシステムが壁紙の色を提供しないため、インターフェースには代わりに %1$s パレットが使用されます。別のパレットを選ぶには Material You の色をオフにしてください。</string>
     <string name="settings_native_palette_title">カラーパレット</string>
     <string name="settings_native_palette_description">インターフェース要素とアニメーション背景に使う色を選びます。パレットを選ぶには Material You の色をオフにしてください。ストリーミング映像は変わりません。</string>
     <string name="settings_native_needs_material_you_off">Material Youカラーをオフにする必要があります。</string>
     <string name="settings_native_match_colors_title">アプリの色に合わせる</string>
     <string name="settings_native_match_colors_description">選択中のアプリのアートワークから抽出した色にアニメーション背景を合わせます。Material You の色をオフにする必要があります。ストリーミング中のゲーム自体は変わりません。</string>
     <string name="settings_native_clock_title">時計</string>
-    <string name="settings_native_clock_description">ステータスバーの時計を Android の設定に合わせるか、常に12時間表示または24時間表示にするかを選びます。デバイスの時刻は変わりません。</string>
+    <string name="settings_native_clock_description">ステータスバーの時計を システムの設定に合わせるか、常に12時間表示または24時間表示にするかを選びます。デバイスの時刻は変わりません。</string>
     <string name="settings_native_background_title">アニメーション背景</string>
-    <string name="settings_native_background_description">インターフェースの背後に表示する動くパターン、または動きのない静止背景を選びます。アニメーションするシェーダーパターンには Android 13 以降が必要です。古いデバイスでは代替表示が使われます。</string>
+    <string name="settings_native_background_description">インターフェースの背後に表示する動くパターン、または動きのない静止背景を選びます。アニメーションするシェーダーパターンに対応していないデバイスでは代替表示が使われます。</string>
     <string name="settings_native_hero_background_title">アプリ背景</string>
     <string name="settings_native_hero_background_description">ホーム画面のライブラリの背後に、選択中のアプリのアートワークを表示します。アプリのアートワークなしでインターフェースの背景を使いたい場合はオフにしてください。</string>
     <string name="settings_native_hero_blur_title">アプリ背景のぼかし</string>
@@ -138,7 +138,7 @@
     <string name="settings_native_choose_artwork_description">ホーム画面でアプリを選択し、右のメニューボタンを押して「アートワーク」を開きます。自動選択を使わずに、カバー、ワイドカバー、背景、ロゴを個別に選べます。</string>
 
     <string name="settings_native_version_title">バージョン</string>
-    <string name="settings_native_version_description">インストールされている Android 版 Delos のバージョンを表示します。問題を報告する際は、該当するビルドを特定できるようこのバージョンを含めてください。</string>
+    <string name="settings_native_version_description">インストールされている Delos のバージョンを表示します。問題を報告する際は、該当するビルドを特定できるようこのバージョンを含めてください。</string>
     <string name="settings_native_based_title">ベース</string>
     <string name="settings_native_based_description">Delos のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。</string>
     <string name="settings_native_welcome_title">ウェルカム画面を再表示</string>
@@ -156,7 +156,7 @@
 
     <string name="settings_native_help_theme_dark">暗い背景に明るい文字のインターフェースを使用します。暗い部屋や、まぶしさを抑えたいときに選んでください。ストリームの色は変わりません。</string>
     <string name="settings_native_help_theme_light">明るい背景に暗い文字のインターフェースを使用します。明るい部屋や、明るい背景で読みやすくしたいときに選んでください。ストリームの色は変わりません。</string>
-    <string name="settings_native_help_clock_system">ステータスバーの時計はAndroidの12/24時間表示設定に従います。システムと同じ時刻形式にしたいときに選んでください。</string>
+    <string name="settings_native_help_clock_system">ステータスバーの時計はシステムの12/24時間表示設定に従います。システムと同じ時刻形式にしたいときに選んでください。</string>
     <string name="settings_native_help_clock_12">ステータスバーの時計を午前/午後付きの12時間形式で表示します。Androidの時刻形式に関係なく適用されます。</string>
     <string name="settings_native_help_clock_24">ステータスバーの時計を24時間形式で表示します。Androidの時刻形式に関係なく、午前/午後表示を避けたいときに選んでください。</string>
     <string name="settings_native_help_motion_reduced">インターフェースの切り替えやフォーカスの動きを減らします。動きを少なくしたいときに選んでください。ストリーミング中のアプリのFPSは変わりません。</string>
@@ -167,16 +167,16 @@
     <string name="settings_native_help_stats_top_right">ストリーミング統計の詳細パネルを右上に表示します。ほかの隅を空けておきたいときに選んでください。簡易統計は上部中央のままです。</string>
     <string name="settings_native_help_stats_bottom_left">ストリーミング統計の詳細パネルを左下に表示します。上の隅を空けておきたいときに選んでください。簡易統計は上部中央のままです。</string>
     <string name="settings_native_help_stats_bottom_right">ストリーミング統計の詳細パネルを右下に表示します。上の隅を空けておきたいときに選んでください。簡易統計は上部中央のままです。</string>
-    <string name="settings_native_help_background_aurora">オーロラのように柔らかな色の帯が動くインターフェース背景です。広がりのある穏やかな動きを好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_tide">画面下部に広い色の波が広がるインターフェース背景です。動きを主に下部に収めたいときに選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_silk">布のように色のひだがゆっくり流れるインターフェース背景です。柔らかく途切れない動きを好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_contour">選択した色で滑らかな等高線が動くインターフェース背景です。色の雲ではなく線の模様を好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_nebula">宇宙のような雲状の色が広がるインターフェース背景です。はっきりした形より拡散した色を好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_plasma">プラズマのように色の波が流れるインターフェース背景です。流れるような色の模様を好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_lava">色の付いた形がゆっくり動いて溶け合うインターフェース背景です。溶岩のような丸みのある動きを好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_caustics">水中の反射のように光の模様が揺らめくインターフェース背景です。波打つ光を好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_bokeh">ピントの外れた柔らかな光の円が浮かぶインターフェース背景です。ぼやけた光の形を好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
-    <string name="settings_native_help_background_orbit">色の付いた形が軌道を描いて動くインターフェース背景です。回るような動きを好む場合に選んでください。アニメーションシェーダーにはAndroid 13以降が必要です。古いデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_aurora">オーロラのように柔らかな色の帯が動くインターフェース背景です。広がりのある穏やかな動きを好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_tide">画面下部に広い色の波が広がるインターフェース背景です。動きを主に下部に収めたいときに選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_silk">布のように色のひだがゆっくり流れるインターフェース背景です。柔らかく途切れない動きを好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_contour">選択した色で滑らかな等高線が動くインターフェース背景です。色の雲ではなく線の模様を好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_nebula">宇宙のような雲状の色が広がるインターフェース背景です。はっきりした形より拡散した色を好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_plasma">プラズマのように色の波が流れるインターフェース背景です。流れるような色の模様を好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_lava">色の付いた形がゆっくり動いて溶け合うインターフェース背景です。溶岩のような丸みのある動きを好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_caustics">水中の反射のように光の模様が揺らめくインターフェース背景です。波打つ光を好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_bokeh">ピントの外れた柔らかな光の円が浮かぶインターフェース背景です。ぼやけた光の形を好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
+    <string name="settings_native_help_background_orbit">色の付いた形が軌道を描いて動くインターフェース背景です。回るような動きを好む場合に選んでください。アニメーションシェーダーに対応していないデバイスでは代替表示になります。</string>
     <string name="settings_native_help_background_still">アニメーションのない静止したインターフェース背景を使用します。背景の動きが不要なときに選んでください。アニメーションシェーダーへの対応は必要ありません。</string>
     <string name="settings_native_help_palette_delos">DELOS のパレットを使用します。メニューやアニメーション背景が、ディープネイビーにアンバー、シアン、ピンクのアクセントになります。使用するには Material You のカラーをオフにしてください。ストリーミング中のゲームの色は変わりません。</string>
     <string name="settings_native_help_palette_ember">メニューやアニメーション背景に、ダークティールと暖かみのあるレッドオレンジ、アンバーのアクセントを使用します。暖色系のアクセントにしたい場合に選択してください。Material You のカラーはオフにする必要があります。ストリーミング中のゲームの色は変わりません。</string>

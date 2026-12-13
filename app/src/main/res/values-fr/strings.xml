@@ -285,7 +285,7 @@
     <string name="dialog_custom_refresh_rate">Saisis la fréquence en Hz. Peut être fractionnaire.</string>
     <string name="title_touchscreen_mode">Mode écran tactile</string>
     <string name="summary_touchscreen_mode">Choisis entre les modes multitouch, monotouch, trackpad ou désactivé.\nLe stylet reste utilisable quand Désactivé est choisi.\nForcé en mode trackpad (naturel) avec un écran externe.</string>
-    <string name="title_checkbox_mouse_local_cursor">Pointeur de souris Android</string>
+    <string name="title_checkbox_mouse_local_cursor">Pointeur de souris local</string>
     <string name="summary_checkbox_mouse_local_cursor">Par défaut, le curseur de la souris physique externe est capturé ; cette option permet d’afficher le curseur système d’Android</string>
     <string name="title_checkbox_multi_touch_gestures">Appuis à plusieurs doigts</string>
     <string name="summary_checkbox_multi_touch_gestures">En mode multitouch : toucher à 3 doigts pour le clavier, à 4 doigts pour le clavier complet, à 5 doigts pour le menu rapide.</string>

@@ -46,7 +46,7 @@
     <string name="help_analog_scrolling">「コントローラーをマウスとして使用」が有効なときにスクロールに使うスティックを選びます。もう一方のスティックの動作は変わりません。スティックのスクロールで誤ってページが動いてしまう場合は「なし」を選んでください。</string>
     <string name="help_checkbox_flip_face_buttons">ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 Delos のメニュー操作は変わりません。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">コントローラーのタッチパッドを常にPCのマウス移動に変換します。オフにすると、PCとゲームが対応している場合はタッチパッドの入力をそのまま送信します。</string>
-    <string name="help_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。Android 12以降と、アクセス可能なコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。</string>
+    <string name="help_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。システムが読み取れるコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。</string>
     <string name="help_checkbox_gamepad_motion_other_pads">初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXboxコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。</string>
     <string name="help_checkbox_gamepad_motion_fallback">接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとPCにモーション入力が送られ、PCからはPlayStationコントローラーとして認識されることがあります。</string>
     <string name="help_checkbox_force_device_motion">外部コントローラーのセンサーが動作していても、常にこのデバイスからモーション入力を取得します。「内蔵デバイスのジャイロスコープ」も有効にしてください。コントローラーではなく携帯機を動かして照準を合わせたい場合に使用します。</string>
@@ -59,8 +59,8 @@
     <string name="help_checkbox_enable_device_rumble">接続中のコントローラーが振動できる場合でも、このデバイスの振動モーターでゲームの振動を再生します。USBコントローラードライバー使用時はこのオプションは使われません。</string>
     <string name="help_seekbar_vibrate_fallback_strength">このデバイスで再生するゲームの振動の強さを調整します。操作時のタッチフィードバックには影響しません。振幅制御に対応した振動モーターが必要で、非対応のデバイスでは強さの違いを再現できません。</string>
     <string name="help_mouse_mode_list">ストリームへのタッチでPCをどう操作するかを選びます。ダイレクトタッチ、マウス移動、トラックパッド、タッチ入力なしから選べます。デスクトップやゲームに合ったモードを選んでください。ストリームメニューでの変更も保存されます。</string>
-    <string name="help_checkbox_mouse_local_cursor">物理マウスの使用時に Android のポインターを表示します。映像内に表示されるPCのカーソルとは別のものです。ポインターが2つ見えて気になる場合はオフのままにしてください。</string>
-    <string name="help_checkbox_multi_touch_gestures">マルチタッチモードにショートカットを追加します。3本指で Android のキーボード、4本指で Delos のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。</string>
+    <string name="help_checkbox_mouse_local_cursor">物理マウスの使用時に システムのポインターを表示します。映像内に表示されるPCのカーソルとは別のものです。ポインターが2つ見えて気になる場合はオフのままにしてください。</string>
+    <string name="help_checkbox_multi_touch_gestures">マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で Delos のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。</string>
     <string name="help_checkbox_mouse_nav_buttons">物理マウスの「戻る」「進む」ボタンをPCに送信します。お使いのマウスでこれらのボタン、右クリック、ナビゲーションが正しく動作しない場合はオフにしてください。</string>
     <string name="help_checkbox_absolute_mouse_mode">相対的なマウス移動ではなく、ポインターの正確な位置を送信します。デスクトップ操作に便利です。マウスで照準を合わせるゲームの多くは相対移動が必要なため、そうしたゲームではオフにしてください。</string>
     <string name="help_seekbar_trackpad_sensitivity_x">物理トラックパッドでの操作に対し、ポインターが横方向にどれだけ動くかを設定します。値が大きいほど遠くまで動き、負の値にすると横方向が反転します。</string>
@@ -74,7 +74,7 @@
     <string name="help_checkbox_enable_commit_text">スワイプ入力や音声入力で確定したテキストを、個々のキー入力だけに頼らずまとめて送信します。デスクトップでは便利ですが、物理キー入力を前提とするゲームでは受け付けられない場合があります。</string>
     <string name="help_checkbox_smart_clipboard_sync">ストリーミングの開始時やフォーカスが戻ったときにこのデバイスのクリップボードをPCへ自動送信し、ストリームのフォーカスが外れたときにPCのクリップボードを取得します。VibepolloまたはApolloのクリップボード機能が必要です。クリップボードの内容を自動で転送したい場合にのみ有効にしてください。</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">クリップボードの自動転送が成功または失敗したときに短い通知を表示します。通知のみを制御する設定で、クリップボードの自動同期は別途有効にする必要があります。</string>
-    <string name="help_checkbox_hide_clipboard_content">PCのクリップボードから受信したテキストを機密としてマークし、Androidがクリップボードのプレビューを非表示にできるようにします。テキストは通常どおり転送され、暗号化やクリップボード同期の無効化は行われません。</string>
+    <string name="help_checkbox_hide_clipboard_content">PCのクリップボードから受信したテキストを機密としてマークし、システムがクリップボードのプレビューを非表示にできるようにします。テキストは通常どおり転送され、暗号化やクリップボード同期の無効化は行われません。</string>
     <string name="help_seekbar_keyboard_axi_opacity">映像に重ねて表示するフルキーボードの不透明度を設定します。低くすると背後のゲームがよく見え、高くするとキーが見やすくなります。仮想コントローラーの不透明度は別の設定です。</string>
     <string name="help_onscreen_keyboard_autofit">画面上のフルキーボードの自動調整を無効にし、幅・高さ・位置を自分で設定できるようにします。自動サイズが画面に合わない場合にのみ有効にしてください。</string>
     <string name="help_seekbar_onscreen_keyboard_height">キーボードサイズの手動設定が有効なときのフルキーボードの高さを設定します。高くするとキーが大きくなりますが、ストリーム映像を覆う範囲も広がります。</string>
@@ -174,8 +174,8 @@
 
     <string name="help_dynamic_resolution">%1$s ピクセルの映像を要求します。大きいサイズほど細部を保てますが、より多くの帯域とデコード性能が必要です。小さいサイズはストリーミングしやすくなります。PCが要求したサイズに対応している必要があります。</string>
     <string name="help_dynamic_fps">PCに毎秒 %1$s フレームを要求します。高いレートほど動きが滑らかになりますが、PCとデコーダーの負荷が増えます。画面に表示できるのはリフレッシュレートまでです。ワープモードでは要求レートが倍増されます。</string>
-    <string name="help_list_languages_default">Delos が対応している最初のAndroidシステム言語を使います。対応言語がない場合は英語を使います。今後のシステム言語の変更にアプリを追従させたい場合に選択してください。</string>
-    <string name="help_dynamic_language">Androidのシステム言語とは別に、選択した言語を Delos のメニュー、ヘルプ、ストリーミングメッセージに使います。翻訳のないテキストは英語で表示されます。この設定はすべてのプロフィールに適用されます。</string>
+    <string name="help_list_languages_default">Delos が対応している最初のシステム言語を使います。対応言語がない場合は英語を使います。今後のシステム言語の変更にアプリを追従させたい場合に選択してください。</string>
+    <string name="help_dynamic_language">システム言語とは別に、選択した言語を Delos のメニュー、ヘルプ、ストリーミングメッセージに使います。翻訳のないテキストは英語で表示されます。この設定はすべてのプロフィールに適用されます。</string>
     <string name="help_dynamic_keyboard_layout">このプロフィールで選択した特殊キーレイアウトのスロットを有効にします。インポートはこのスロットを置き換え、エクスポートはファイルに保存し、リセットは初期値に戻します。他の4つのスロットは変更されません。</string>
 
     <string name="help_note_unavailable">保存された選択は、現在の設定またはこのデバイスでは使用できません。</string>
@@ -193,7 +193,7 @@
     <string name="help_note_frame_budget_supersampling">前回、この端末はこの設定でフレームを落としました。スーパーサンプリングを下げる（1.33×）か、DELOS Pearl または DELOS Tide をオフにしてください。</string>
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
-    <string name="stream_help_keyboard">Delos の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。Androidのシステムキーボードではありません（その他）。</string>
+    <string name="stream_help_keyboard">Delos の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>
     <string name="stream_help_overlay">フル統計、コンパクト統計、オフを順に切り替えます。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。</string>
     <string name="stream_help_brightness">このストリームの間、この端末の明るさを調整します。終了後はシステム設定に戻ります。</string>
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
@@ -217,7 +217,7 @@
     <string name="stream_help_task_manager">PCにCtrl + Shift + Escを送信します。Windowsではタスクマネージャーが開きます。</string>
     <string name="stream_help_zoom">ズームとパンをオン/オフします。変わるのは自分の表示だけです。「ズームとパンを記憶」で保持されます。</string>
     <string name="stream_help_mouse_mode">タッチでPCを操作する方法を選びます：直接タッチ、トラックパッド、またはオフ。すぐに適用され、保存されます。</string>
-    <string name="stream_help_local_mouse_cursor">物理マウスのAndroidのポインターを表示または非表示にし、保存します。映像内のPCのカーソルではありません。</string>
+    <string name="stream_help_local_mouse_cursor">物理マウスのシステムポインターを表示または非表示にし、保存します。映像内のPCのカーソルではありません。</string>
     <string name="stream_help_on_screen_controls">仮想コントローラーを表示または非表示にし、次回も保持します。不透明度とレイアウトは「操作」で設定します。</string>
     <string name="stream_help_open_android_keyboard">このメニューを閉じた後に、Androidのシステムキーボードを開閉します。 Delos のキーボード（キーボードタイル）ではありません。</string>
     <string name="stream_help_open_steam_keyboard">このメニューを閉じた後に、Steamのオンスクリーンキーボードを開きます。入力した内容はPCに送られます。</string>

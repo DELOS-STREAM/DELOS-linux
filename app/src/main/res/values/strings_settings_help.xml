@@ -54,7 +54,7 @@
     <string name="help_analog_scrolling">Chooses which stick scrolls while Gamepad as mouse is active. The other stick behavior is unchanged; choose None if stick scrolling causes accidental movement through pages.</string>
     <string name="help_checkbox_flip_face_buttons">Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in Delos menus is unchanged.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Always translates the controller touchpad into PC mouse movement. Turn it off to send native touchpad input when supported by the host and game.</string>
-    <string name="help_checkbox_gamepad_motion_sensors">Sends an external gamepad\'s gyroscope and accelerometer readings to the PC. Requires Android 12 or later and accessible controller sensors. Disable it if your games do not use motion input to avoid unnecessary sensor traffic.</string>
+    <string name="help_checkbox_gamepad_motion_sensors">Sends an external gamepad\'s gyroscope and accelerometer readings to the PC. Requires controller sensors the system can read. Disable it if your games do not use motion input to avoid unnecessary sensor traffic.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Off by default: only PlayStation controllers send their motion sensors, so the PC keeps an Xbox controller for every other gamepad. Turn it on to use the gyroscope of another gamepad; the PC then sees it as a PlayStation controller, with PlayStation button prompts.</string>
     <string name="help_checkbox_gamepad_motion_fallback">Uses this device\'s gyroscope and accelerometer if the connected gamepad has no readable motion sensors. Moving the handheld then supplies motion input to the PC, which may see a PlayStation controller.</string>
     <string name="help_checkbox_force_device_motion">Always takes motion input from this device, even when the external gamepad has working sensors. Enable Built-in device gyroscope too. Use it when you want to aim by moving the handheld rather than the controller.</string>
@@ -67,8 +67,8 @@
     <string name="help_checkbox_enable_device_rumble">Plays game rumble through this device\'s vibration motor even if the connected controller can rumble too. This option is not used with the USB gamepad driver.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Adjusts the strength of game rumble played by this device, not interface touch feedback. Requires a vibration motor with amplitude control; devices without it cannot reproduce different strengths.</string>
     <string name="help_mouse_mode_list">Chooses how touching the stream controls the PC: direct touch, mouse movement, a trackpad or no touch input. Pick the mode that suits the desktop or game. Changes from the stream menu are saved too.</string>
-    <string name="help_checkbox_mouse_local_cursor">Shows Android\'s pointer when using a physical mouse. This is separate from the PC cursor visible inside the video; leave it off if seeing both pointers is distracting.</string>
-    <string name="help_checkbox_multi_touch_gestures">Adds shortcuts in Multi-touch mode: three fingers open Android\'s keyboard, four open the full Delos keyboard and five open the stream menu. Disable it if these gestures interfere with game input.</string>
+    <string name="help_checkbox_mouse_local_cursor">Shows the system\'s pointer when using a physical mouse. This is separate from the PC cursor visible inside the video; leave it off if seeing both pointers is distracting.</string>
+    <string name="help_checkbox_multi_touch_gestures">Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full Delos keyboard and five open the stream menu. Disable it if these gestures interfere with game input.</string>
     <string name="help_checkbox_mouse_nav_buttons">Sends a physical mouse\'s Back and Forward buttons to the PC. Turn it off if those buttons, right-click or navigation behave incorrectly with your mouse.</string>
     <string name="help_checkbox_absolute_mouse_mode">Sends exact pointer positions instead of relative mouse movement. Useful for desktop interaction; many mouse-aimed games need relative movement, so turn this off for those games.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Sets how far the pointer moves horizontally for movement on a physical trackpad. Larger values move farther; a negative value reverses the horizontal direction.</string>
@@ -82,7 +82,7 @@
     <string name="help_checkbox_enable_commit_text">Sends completed text from swipe typing or dictation in chunks rather than relying only on individual key presses. Useful on the desktop; games expecting physical key presses may not accept it.</string>
     <string name="help_checkbox_smart_clipboard_sync">Automatically sends this device\'s clipboard to the PC when streaming starts or regains focus, and retrieves the PC clipboard when the stream loses focus. Requires Vibepollo or Apollo clipboard support. Enable only if you want clipboard contents transferred automatically.</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">Shows a short notification when automatic clipboard transfer succeeds or fails. This only controls feedback; automatic clipboard sync must be enabled separately.</string>
-    <string name="help_checkbox_hide_clipboard_content">Marks text received from the PC clipboard as sensitive so Android can hide its clipboard preview. The text is still transferred normally; this does not encrypt it or disable clipboard sync.</string>
+    <string name="help_checkbox_hide_clipboard_content">Marks text received from the PC clipboard as sensitive so the system can hide its clipboard preview. The text is still transferred normally; this does not encrypt it or disable clipboard sync.</string>
     <string name="help_seekbar_keyboard_axi_opacity">Sets how opaque the full on-screen keyboard appears over the video. Lower opacity shows more of the game behind it; higher opacity makes keys easier to see. Virtual gamepad opacity is separate.</string>
     <string name="help_onscreen_keyboard_autofit">Disables automatic fitting of the full on-screen keyboard so you can set its width, height and position yourself. Enable it only when the automatic size does not suit your screen.</string>
     <string name="help_seekbar_onscreen_keyboard_height">Sets the full keyboard\'s height when Manual keyboard size is enabled. A taller keyboard has larger keys but covers more of the streamed picture.</string>
@@ -185,8 +185,8 @@
     <string name="help_dynamic_resolution">Requests video at %1$s pixels. Larger sizes can preserve finer detail but need more bandwidth and decoding power; smaller sizes are easier to stream. The host must support the requested size.</string>
     <!-- %1$s: a frame rate such as 59.94 -->
     <string name="help_dynamic_fps">Requests %1$s frames per second from the PC. Higher rates can make motion smoother but increase PC and decoder work; the screen can only display up to its refresh rate. Warp modes multiply the requested rate.</string>
-    <string name="help_list_languages_default">Uses the first Android system language supported by Delos, or English if none is supported. Choose this to let the app follow future system-language changes.</string>
-    <string name="help_dynamic_language">Uses the selected language for Delos menus, help and streaming messages, independently of the Android system language. Text without a translation appears in English. This choice applies across profiles.</string>
+    <string name="help_list_languages_default">Uses the first system language supported by Delos, or English if none is supported. Choose this to let the app follow future system-language changes.</string>
+    <string name="help_dynamic_language">Uses the selected language for Delos menus, help and streaming messages, independently of the system language. Text without a translation appears in English. This choice applies across profiles.</string>
     <string name="help_dynamic_keyboard_layout">Activates this profile\'s selected special-key layout slot. Import replaces this slot, export saves it to a file and reset restores its defaults; the other four slots are unchanged.</string>
     <!-- Status notes shown when a setting cannot currently use its saved value. -->
     <string name="help_note_unavailable">The saved choice cannot currently be used with these settings or on this device.</string>
@@ -208,7 +208,7 @@
 
     <!-- Stream menu help: fixed-height captions. -->
     <string name="stream_help_resume">Closes this menu and continues the stream.</string>
-    <string name="stream_help_keyboard">Opens or closes the Delos on-screen keyboard: D-pad moves, %1$s types, %2$s closes. Not Android\'s system keyboard (More).</string>
+    <string name="stream_help_keyboard">Opens or closes the Delos on-screen keyboard: D-pad moves, %1$s types, %2$s closes. Not the system keyboard (More).</string>
     <string name="stream_help_overlay">Cycles full statistics, compact statistics, off. 1%% low FPS covers the slowest frames of about ten seconds.</string>
     <string name="stream_help_brightness">Adjusts this device\'s brightness for this stream; the system setting returns afterwards.</string>
     <string name="stream_help_screen_brightness">Changes this device\'s screen brightness now; the system setting returns afterwards. Not the PC or a monitor.</string>
@@ -232,7 +232,7 @@
     <string name="stream_help_task_manager">Sends Ctrl + Shift + Esc to the PC, which opens Task Manager on Windows.</string>
     <string name="stream_help_zoom">Turns zoom and pan on or off. Only your view changes; Remember zoom and pan keeps it.</string>
     <string name="stream_help_mouse_mode">Chooses how touch controls the PC: direct touch, trackpad or off. Applies at once and is kept.</string>
-    <string name="stream_help_local_mouse_cursor">Shows or hides Android\'s pointer for a physical mouse; kept for later streams. Not the PC cursor in the video.</string>
+    <string name="stream_help_local_mouse_cursor">Shows or hides the system\'s pointer for a physical mouse; kept for later streams. Not the PC cursor in the video.</string>
     <string name="stream_help_on_screen_controls">Shows or hides the virtual gamepad; kept for later streams. Opacity and layout are set under Controls.</string>
     <string name="stream_help_open_android_keyboard">Opens or closes Android\'s system keyboard, after closing this menu. Not the Delos keyboard (the Keyboard tile).</string>
     <string name="stream_help_open_steam_keyboard">Opens Steam\'s on-screen keyboard after closing this menu. What you type there goes to the PC.</string>

@@ -86,16 +86,16 @@
     <string name="settings_native_material_you_title">Material You colors</string>
     <string name="settings_native_material_you_description">Uses Android\'s wallpaper-derived colors for the interface instead of a Delos palette. Turn it off to choose colors manually.</string>
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
-    <string name="settings_native_material_you_fallback_description">Android does not provide wallpaper colors on this device, so the interface uses the %1$s palette instead. Turn Material You colors off to choose another palette.</string>
+    <string name="settings_native_material_you_fallback_description">The system does not provide wallpaper colors on this device, so the interface uses the %1$s palette instead. Turn Material You colors off to choose another palette.</string>
     <string name="settings_native_palette_title">Color palette</string>
     <string name="settings_native_palette_description">Chooses the colors used by interface elements and animated backgrounds. Turn Material You colors off to select a palette; the streamed picture is unchanged.</string>
     <string name="settings_native_needs_material_you_off">Needs Material You colors off.</string>
     <string name="settings_native_match_colors_title">Match the app\'s colors</string>
     <string name="settings_native_match_colors_description">Adapts the animated background to colors sampled from the selected app\'s artwork. Requires Material You colors off; the streamed game itself is unchanged.</string>
     <string name="settings_native_clock_title">Clock</string>
-    <string name="settings_native_clock_description">Chooses whether the status-bar clock follows Android or always uses 12-hour or 24-hour time. It does not change the device time.</string>
+    <string name="settings_native_clock_description">Chooses whether the status-bar clock follows the system or always uses 12-hour or 24-hour time. It does not change the device time.</string>
     <string name="settings_native_background_title">Animated background</string>
-    <string name="settings_native_background_description">Chooses the moving pattern behind the interface, or a still background without motion. Animated shader patterns require Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_background_description">Chooses the moving pattern behind the interface, or a still background without motion. Devices that cannot run animated shader patterns use a fallback.</string>
     <string name="settings_native_hero_background_title">App background</string>
     <string name="settings_native_hero_background_description">Shows artwork for the selected app behind the home-screen library. Turn it off if you prefer the interface background without app artwork.</string>
     <string name="settings_native_hero_blur_title">App background blur</string>
@@ -170,7 +170,7 @@
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Version</string>
-    <string name="settings_native_version_description">Shows the installed version of Delos for Android. Include this version when reporting a problem so the affected build can be identified.</string>
+    <string name="settings_native_version_description">Shows the installed version of Delos. Include this version when reporting a problem so the affected build can be identified.</string>
     <string name="settings_native_based_title">Based on</string>
     <string name="settings_native_based_description">Identifies the open-source game-streaming projects Delos is based on. Their code is distributed under the GNU General Public License version 3.</string>
     <string name="settings_native_welcome_title">Replay the welcome</string>
@@ -189,7 +189,7 @@
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
     <string name="settings_native_help_theme_dark">Uses dark interface surfaces with light text. Choose it for a darker room or a less bright interface; stream colors are unchanged.</string>
     <string name="settings_native_help_theme_light">Uses light interface surfaces with dark text. Choose it for a bright room or easier reading on light surfaces; stream colors are unchanged.</string>
-    <string name="settings_native_help_clock_system">The status-bar clock follows Android\'s 12/24-hour setting. Choose it to keep the same time format as the system.</string>
+    <string name="settings_native_help_clock_system">The status-bar clock follows the system\'s 12/24-hour setting. Choose it to keep the same time format as the system.</string>
     <string name="settings_native_help_clock_12">Shows the status-bar clock in 12-hour format with AM or PM. Choose it regardless of Android\'s time format.</string>
     <string name="settings_native_help_clock_24">Shows the status-bar clock in 24-hour format. Choose it to avoid AM/PM, regardless of Android\'s time format.</string>
     <string name="settings_native_help_motion_reduced">Reduces interface transitions and focus motion. Choose it for less movement; streamed app FPS is unchanged.</string>
@@ -200,16 +200,16 @@
     <string name="settings_native_help_stats_top_right">Places the full streaming statistics panel in the top right. Choose it to keep the other corners clear. Compact statistics stay top center.</string>
     <string name="settings_native_help_stats_bottom_left">Places the full streaming statistics panel in the bottom left. Choose it to keep the upper corners clear. Compact statistics stay top center.</string>
     <string name="settings_native_help_stats_bottom_right">Places the full streaming statistics panel in the bottom right. Choose it to keep the upper corners clear. Compact statistics stay top center.</string>
-    <string name="settings_native_help_background_aurora">An interface background with soft moving bands of color, like an aurora. Choose it for broad, gentle motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_tide">An interface background with a broad tide of color across the lower screen. Choose it to keep most movement low down. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_silk">An interface background with slow flowing folds of color, like fabric. Choose it for soft, continuous motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_contour">An interface background with smooth moving contour lines in the selected colors. Choose it for a line pattern rather than color clouds. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_nebula">An interface background with cloud-like fields of color, like space. Choose it for diffuse color rather than sharp shapes. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_plasma">An interface background with flowing waves of color, like plasma. Choose it for fluid color patterns. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_lava">An interface background with slowly moving, merging colored shapes. Choose it for rounded, lava-like motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_caustics">An interface background with shifting light patterns, like reflections under water. Choose it for rippling light. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_bokeh">An interface background with soft, out-of-focus circles of light. Choose it for blurred light shapes. Animated shaders need Android 13 or later; older devices use a fallback.</string>
-    <string name="settings_native_help_background_orbit">An interface background with moving colored forms in an orbital pattern. Choose it for circling motion. Animated shaders need Android 13 or later; older devices use a fallback.</string>
+    <string name="settings_native_help_background_aurora">An interface background with soft moving bands of color, like an aurora. Choose it for broad, gentle motion. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_tide">An interface background with a broad tide of color across the lower screen. Choose it to keep most movement low down. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_silk">An interface background with slow flowing folds of color, like fabric. Choose it for soft, continuous motion. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_contour">An interface background with smooth moving contour lines in the selected colors. Choose it for a line pattern rather than color clouds. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_nebula">An interface background with cloud-like fields of color, like space. Choose it for diffuse color rather than sharp shapes. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_plasma">An interface background with flowing waves of color, like plasma. Choose it for fluid color patterns. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_lava">An interface background with slowly moving, merging colored shapes. Choose it for rounded, lava-like motion. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_caustics">An interface background with shifting light patterns, like reflections under water. Choose it for rippling light. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_bokeh">An interface background with soft, out-of-focus circles of light. Choose it for blurred light shapes. Devices that cannot run animated shaders use a fallback.</string>
+    <string name="settings_native_help_background_orbit">An interface background with moving colored forms in an orbital pattern. Choose it for circling motion. Devices that cannot run animated shaders use a fallback.</string>
     <string name="settings_native_help_background_still">Uses a static interface background without animation. Choose it when you do not want background motion; it does not require animated shader support.</string>
     <string name="settings_native_help_palette_delos">Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and animated backgrounds. Turn Material You colors off to use it. Streamed game colors are unchanged.</string>
     <string name="settings_native_help_palette_ember">Uses dark teal with warm red-orange and amber accents for menus and animated backgrounds. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged.</string>

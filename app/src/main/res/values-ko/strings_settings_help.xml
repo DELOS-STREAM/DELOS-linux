@@ -46,7 +46,7 @@
     <string name="help_analog_scrolling">게임패드를 마우스로 사용할 때 스크롤할 스틱을 선택해요. 다른 스틱의 동작은 바뀌지 않아요. 스틱 스크롤 때문에 페이지가 의도치 않게 움직이면 없음을 선택하세요.</string>
     <string name="help_checkbox_flip_face_buttons">게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. Delos 메뉴 탐색은 바뀌지 않아요.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">컨트롤러 터치패드를 항상 PC 마우스 움직임으로 변환해요. PC와 게임이 지원할 때 기본 터치패드 입력을 보내려면 끄세요.</string>
-    <string name="help_checkbox_gamepad_motion_sensors">외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. Android 12 이상과 접근 가능한 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요.</string>
+    <string name="help_checkbox_gamepad_motion_sensors">외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. 시스템이 읽을 수 있는 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 Xbox 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요.</string>
     <string name="help_checkbox_gamepad_motion_fallback">연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 PC에 모션 입력을 보내며, PC에서는 PlayStation 컨트롤러로 인식될 수 있어요.</string>
     <string name="help_checkbox_force_device_motion">외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 기기 내장 자이로스코프도 켜세요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요.</string>
@@ -59,8 +59,8 @@
     <string name="help_checkbox_enable_device_rumble">연결된 컨트롤러가 럼블을 지원해도 이 기기의 진동 모터로 게임 럼블을 재생해요. 이 옵션은 USB 게임패드 드라이버에서는 사용되지 않아요.</string>
     <string name="help_seekbar_vibrate_fallback_strength">인터페이스 터치 피드백이 아니라 이 기기에서 재생되는 게임 럼블의 세기를 조절해요. 진폭 제어를 지원하는 진동 모터가 필요하며, 지원하지 않는 기기는 세기 차이를 재현할 수 없어요.</string>
     <string name="help_mouse_mode_list">스트림을 터치해 PC를 조작하는 방식을 선택해요: 직접 터치, 마우스 이동, 트랙패드 또는 터치 입력 없음. 데스크톱이나 게임에 맞는 모드를 고르세요. 스트림 메뉴에서 변경한 내용도 저장돼요.</string>
-    <string name="help_checkbox_mouse_local_cursor">실제 마우스를 사용할 때 Android의 포인터를 표시해요. 영상 안에 보이는 PC 커서와는 별개예요. 포인터 두 개가 보여 거슬린다면 꺼 두세요.</string>
-    <string name="help_checkbox_multi_touch_gestures">멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 Android 키보드, 네 손가락은 전체 Delos 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요.</string>
+    <string name="help_checkbox_mouse_local_cursor">실제 마우스를 사용할 때 시스템 포인터를 표시해요. 영상 안에 보이는 PC 커서와는 별개예요. 포인터 두 개가 보여 거슬린다면 꺼 두세요.</string>
+    <string name="help_checkbox_multi_touch_gestures">멀티 터치 모드에 단축 동작을 추가해요: 세 손가락은 시스템 키보드, 네 손가락은 전체 Delos 키보드, 다섯 손가락은 스트림 메뉴를 열어요. 이 제스처가 게임 입력을 방해한다면 끄세요.</string>
     <string name="help_checkbox_mouse_nav_buttons">실제 마우스의 뒤로 및 앞으로 버튼을 PC로 보내요. 사용하는 마우스에서 이 버튼, 오른쪽 클릭 또는 탐색이 제대로 작동하지 않는다면 끄세요.</string>
     <string name="help_checkbox_absolute_mouse_mode">상대적인 마우스 이동 대신 정확한 포인터 위치를 보내요. 데스크톱 조작에 유용해요. 마우스로 조준하는 게임은 대부분 상대 이동이 필요하니 그런 게임에서는 꺼 주세요.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">실제 트랙패드에서 움직일 때 포인터가 가로로 얼마나 이동할지 설정해요. 값이 클수록 더 멀리 이동하고, 음수 값은 가로 방향을 반대로 바꿔요.</string>
@@ -74,7 +74,7 @@
     <string name="help_checkbox_enable_commit_text">스와이프 입력이나 음성 입력으로 완성된 텍스트를 개별 키 입력에만 의존하지 않고 묶음으로 보내요. 데스크톱에서 유용해요. 실제 키 입력을 기대하는 게임에서는 받아들이지 않을 수 있어요.</string>
     <string name="help_checkbox_smart_clipboard_sync">스트리밍이 시작되거나 다시 포커스를 받으면 이 기기의 클립보드를 PC로 자동으로 보내고, 스트림이 포커스를 잃으면 PC 클립보드를 가져와요. Vibepollo 또는 Apollo의 클립보드 지원이 필요해요. 클립보드 내용을 자동으로 전송하고 싶을 때만 켜 주세요.</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">자동 클립보드 전송이 성공하거나 실패하면 짧은 알림을 표시해요. 알림만 제어하며, 자동 클립보드 동기화는 따로 켜야 해요.</string>
-    <string name="help_checkbox_hide_clipboard_content">PC 클립보드에서 받은 텍스트를 민감한 정보로 표시해 Android가 클립보드 미리보기를 숨길 수 있게 해요. 텍스트는 평소처럼 전송되며, 암호화되거나 클립보드 동기화가 꺼지지는 않아요.</string>
+    <string name="help_checkbox_hide_clipboard_content">PC 클립보드에서 받은 텍스트를 민감한 정보로 표시해 시스템이 클립보드 미리보기를 숨길 수 있게 해요. 텍스트는 평소처럼 전송되며, 암호화되거나 클립보드 동기화가 꺼지지는 않아요.</string>
     <string name="help_seekbar_keyboard_axi_opacity">영상 위에 표시되는 전체 화면 키보드의 불투명도를 설정해요. 불투명도가 낮으면 뒤의 게임이 더 많이 보이고, 높으면 키가 더 잘 보여요. 가상 게임패드 불투명도는 따로 설정해요.</string>
     <string name="help_onscreen_keyboard_autofit">전체 화면 키보드의 자동 맞춤을 꺼서 너비, 높이, 위치를 직접 설정할 수 있게 해요. 자동 크기가 화면에 맞지 않을 때만 켜 주세요.</string>
     <string name="help_seekbar_onscreen_keyboard_height">수동 키보드 크기가 켜져 있을 때 전체 키보드의 높이를 설정해요. 키보드가 높을수록 키가 커지지만 스트리밍 화면을 더 많이 가려요.</string>
@@ -174,8 +174,8 @@
 
     <string name="help_dynamic_resolution">%1$s 픽셀 영상을 요청해요. 크기가 클수록 세부 묘사를 더 잘 살릴 수 있지만 대역폭과 디코딩 성능이 더 필요하고, 작을수록 스트리밍이 쉬워요. PC가 요청한 크기를 지원해야 해요.</string>
     <string name="help_dynamic_fps">PC에 초당 %1$s프레임을 요청해요. 높을수록 움직임이 부드러워질 수 있지만 PC와 디코더 부담이 커지고, 화면은 주사율까지만 표시할 수 있어요. Warp 모드는 요청한 프레임 레이트를 배로 늘려요.</string>
-    <string name="help_list_languages_default">Delos 가 지원하는 첫 번째 Android 시스템 언어를 사용하고, 지원되는 언어가 없으면 영어를 사용해요. 앞으로 시스템 언어가 바뀔 때 앱도 따라가게 하려면 선택하세요.</string>
-    <string name="help_dynamic_language">Android 시스템 언어와 관계없이 Delos 메뉴, 도움말, 스트리밍 메시지에 선택한 언어를 사용해요. 번역이 없는 텍스트는 영어로 표시돼요. 이 설정은 모든 프로필에 적용돼요.</string>
+    <string name="help_list_languages_default">Delos 가 지원하는 첫 번째 시스템 언어를 사용하고, 지원되는 언어가 없으면 영어를 사용해요. 앞으로 시스템 언어가 바뀔 때 앱도 따라가게 하려면 선택하세요.</string>
+    <string name="help_dynamic_language">시스템 언어와 관계없이 Delos 메뉴, 도움말, 스트리밍 메시지에 선택한 언어를 사용해요. 번역이 없는 텍스트는 영어로 표시돼요. 이 설정은 모든 프로필에 적용돼요.</string>
     <string name="help_dynamic_keyboard_layout">이 프로필에서 선택한 특수 키 레이아웃 슬롯을 활성화해요. 가져오기는 이 슬롯을 대체하고, 내보내기는 파일로 저장하며, 초기화는 기본값으로 되돌려요. 나머지 네 슬롯은 바뀌지 않아요.</string>
 
     <string name="help_note_unavailable">저장된 선택은 현재 이 설정이나 이 기기에서 사용할 수 없어요.</string>
@@ -193,7 +193,7 @@
     <string name="help_note_frame_budget_supersampling">지난번에 이 기기는 이 설정에서 프레임을 놓쳤어요. 슈퍼샘플링을 낮추거나(1.33×) DELOS Pearl이나 DELOS Tide를 꺼 보세요.</string>
 
     <string name="stream_help_resume">이 메뉴를 닫고 스트림을 이어서 진행해요.</string>
-    <string name="stream_help_keyboard">Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. Android 시스템 키보드(더보기)와는 달라요.</string>
+    <string name="stream_help_keyboard">Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>
     <string name="stream_help_overlay">전체 통계, 간단 통계, 끄기를 순환해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요.</string>
     <string name="stream_help_brightness">이번 스트림 동안 이 기기의 밝기를 조절해요. 끝나면 시스템 설정으로 돌아가요.</string>
     <string name="stream_help_screen_brightness">이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. PC나 모니터에는 적용되지 않아요.</string>
@@ -217,7 +217,7 @@
     <string name="stream_help_task_manager">PC로 Ctrl + Shift + Esc를 보내요. Windows에서는 작업 관리자가 열려요.</string>
     <string name="stream_help_zoom">확대와 이동을 켜고 꺼요. 내 화면만 바뀌어요. 확대와 이동 기억을 켜면 유지돼요.</string>
     <string name="stream_help_mouse_mode">터치로 PC를 조작하는 방식을 고르세요: 직접 터치, 트랙패드, 끄기. 바로 적용되고 저장돼요.</string>
-    <string name="stream_help_local_mouse_cursor">물리 마우스용 Android 포인터를 표시하거나 숨기며 저장돼요. 영상 속 PC 커서와는 달라요.</string>
+    <string name="stream_help_local_mouse_cursor">물리 마우스용 시스템 포인터를 표시하거나 숨기며 저장돼요. 영상 속 PC 커서와는 달라요.</string>
     <string name="stream_help_on_screen_controls">가상 게임패드를 표시하거나 숨기며 저장돼요. 투명도와 레이아웃은 컨트롤에서 설정해요.</string>
     <string name="stream_help_open_android_keyboard">이 메뉴를 닫은 뒤 Android 시스템 키보드를 열거나 닫아요. Delos 키보드(키보드 타일)와는 달라요.</string>
     <string name="stream_help_open_steam_keyboard">이 메뉴를 닫은 뒤 Steam 화면 키보드를 열어요. 입력한 내용은 PC로 전달돼요.</string>

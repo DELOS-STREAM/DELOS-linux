@@ -1,5 +1,6 @@
 package com.limelight.diag
 
+import com.limelight.R
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Log
 import com.limelight.shell.platform.SteamClient
@@ -46,6 +47,12 @@ internal fun shareReportFile(@Suppress("UNUSED_PARAMETER") context: Context, fil
     val folder = saved.absoluteFile.parentFile
     return ReportShare(true, saved.path) { openFolder(folder) }
 }
+
+/** What Debug info's Share row tells: the log goes to Downloads ([shareReportFile]), there is no share sheet. */
+internal val shareRowDescription: Int get() = R.string.debug_share_description_desktop
+
+/** The toast when [shareReportFile] could not save the log. */
+internal val shareFailedToast: Int get() = R.string.debug_share_failed_toast_desktop
 
 /** The file manager showing [folder], through AWT's Desktop or `xdg-open`; false when neither could start. */
 internal fun openFolder(folder: File): Boolean = openWithDesktop(folder.path, Desktop.Action.OPEN) { open(folder) }

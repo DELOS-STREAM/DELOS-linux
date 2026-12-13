@@ -54,7 +54,7 @@
     <string name="help_analog_scrolling">Legt fest, welcher Stick scrollt, während „Gamepad als Maus“ aktiv ist. Das Verhalten des anderen Sticks bleibt gleich; wähle „Keiner“, wenn das Scrollen per Stick versehentlich durch Seiten blättert.</string>
     <string name="help_checkbox_flip_face_buttons">Tauscht A mit B und X mit Y für Spieleingaben und die Bildschirmsteuerung, passend zur Nintendo-Tastenanordnung. Die Navigation in den Delos-Menüs bleibt unverändert.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Wandelt das Controller-Touchpad immer in PC-Mausbewegungen um. Schalte das aus, um native Touchpad-Eingaben zu senden, wenn PC und Spiel das unterstützen.</string>
-    <string name="help_checkbox_gamepad_motion_sensors">Sendet die Gyroskop- und Beschleunigungswerte eines externen Gamepads an den PC. Erfordert Android 12 oder neuer und zugängliche Controller-Sensoren. Deaktiviere das, wenn deine Spiele keine Bewegungssteuerung nutzen, um unnötigen Sensordatenverkehr zu vermeiden.</string>
+    <string name="help_checkbox_gamepad_motion_sensors">Sendet die Gyroskop- und Beschleunigungswerte eines externen Gamepads an den PC. Erfordert Controller-Sensoren, die das System lesen kann. Deaktiviere das, wenn deine Spiele keine Bewegungssteuerung nutzen, um unnötigen Sensordatenverkehr zu vermeiden.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Standardmäßig aus: Nur PlayStation-Controller senden ihre Bewegungssensoren, daher behält der PC für jedes andere Gamepad einen Xbox-Controller. Schalte es ein, um das Gyroskop eines anderen Gamepads zu nutzen; der PC erkennt es dann als PlayStation-Controller mit PlayStation-Tasten.</string>
     <string name="help_checkbox_gamepad_motion_fallback">Nutzt Gyroskop und Beschleunigungssensor dieses Geräts, wenn das verbundene Gamepad keine lesbaren Bewegungssensoren hat. Bewegungen des Handhelds liefern dann die Bewegungseingabe an den PC, der eventuell einen PlayStation-Controller erkennt.</string>
     <string name="help_checkbox_force_device_motion">Nimmt die Bewegungseingabe immer von diesem Gerät, auch wenn das externe Gamepad funktionierende Sensoren hat. Aktiviere zusätzlich „Integriertes Gerätegyroskop“. Nutze das, wenn du durch Bewegen des Handhelds statt des Controllers zielen willst.</string>
@@ -67,8 +67,8 @@
     <string name="help_checkbox_enable_device_rumble">Gibt Spielvibration über den Vibrationsmotor dieses Geräts wieder, auch wenn der verbundene Controller ebenfalls vibrieren kann. Diese Option wird mit dem USB-Gamepad-Treiber nicht genutzt.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Stellt die Stärke der Spielvibration auf diesem Gerät ein, nicht das Touch-Feedback der Oberfläche. Erfordert einen Vibrationsmotor mit Amplitudensteuerung; Geräte ohne diese können keine unterschiedlichen Stärken wiedergeben.</string>
     <string name="help_mouse_mode_list">Legt fest, wie Berührungen des Streams den PC steuern: direkte Berührung, Mausbewegung, Trackpad oder keine Touch-Eingabe. Wähle den Modus, der zum Desktop oder Spiel passt. Änderungen im Stream-Menü werden ebenfalls gespeichert.</string>
-    <string name="help_checkbox_mouse_local_cursor">Zeigt den Android-Mauszeiger bei Verwendung einer physischen Maus. Das ist unabhängig vom PC-Cursor im Video; lass das aus, wenn dich zwei Zeiger stören.</string>
-    <string name="help_checkbox_multi_touch_gestures">Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Android-Tastatur, vier die vollständige Delos-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören.</string>
+    <string name="help_checkbox_mouse_local_cursor">Zeigt den Mauszeiger des Systems bei Verwendung einer physischen Maus. Das ist unabhängig vom PC-Cursor im Video; lass das aus, wenn dich zwei Zeiger stören.</string>
+    <string name="help_checkbox_multi_touch_gestures">Fügt im Multi-Touch-Modus Kurzbefehle hinzu: Drei Finger öffnen die Systemtastatur, vier die vollständige Delos-Tastatur und fünf das Stream-Menü. Deaktiviere das, wenn diese Gesten Spieleingaben stören.</string>
     <string name="help_checkbox_mouse_nav_buttons">Sendet die Zurück- und Vorwärts-Tasten einer physischen Maus an den PC. Schalte das aus, wenn diese Tasten, der Rechtsklick oder die Navigation mit deiner Maus nicht richtig funktionieren.</string>
     <string name="help_checkbox_absolute_mouse_mode">Sendet exakte Zeigerpositionen statt relativer Mausbewegung. Praktisch für die Bedienung des Desktops; viele Spiele, in denen mit der Maus gezielt wird, brauchen relative Bewegung, also schalte es für diese Spiele aus.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Legt fest, wie weit sich der Zeiger bei Bewegung auf einem physischen Trackpad horizontal bewegt. Höhere Werte bewegen ihn weiter; ein negativer Wert kehrt die horizontale Richtung um.</string>
@@ -82,7 +82,7 @@
     <string name="help_checkbox_enable_commit_text">Sendet fertigen Text aus Wischeingabe oder Diktat in Abschnitten, statt sich nur auf einzelne Tastendrücke zu verlassen. Praktisch auf dem Desktop; Spiele, die physische Tastendrücke erwarten, akzeptieren das eventuell nicht.</string>
     <string name="help_checkbox_smart_clipboard_sync">Sendet die Zwischenablage dieses Geräts automatisch an den PC, wenn der Stream startet oder wieder in den Fokus kommt, und holt die Zwischenablage des PCs, wenn der Stream den Fokus verliert. Erfordert Zwischenablage-Unterstützung von Vibepollo oder Apollo. Aktiviere es nur, wenn Inhalte der Zwischenablage automatisch übertragen werden sollen.</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">Zeigt eine kurze Meldung, wenn die automatische Übertragung der Zwischenablage gelingt oder fehlschlägt. Das steuert nur die Rückmeldung; die automatische Synchronisierung der Zwischenablage muss separat aktiviert werden.</string>
-    <string name="help_checkbox_hide_clipboard_content">Markiert Text aus der Zwischenablage des PCs als vertraulich, damit Android die Vorschau der Zwischenablage ausblenden kann. Der Text wird weiterhin normal übertragen; er wird dadurch weder verschlüsselt noch wird die Synchronisierung deaktiviert.</string>
+    <string name="help_checkbox_hide_clipboard_content">Markiert Text aus der Zwischenablage des PCs als vertraulich, damit das System die Vorschau der Zwischenablage ausblenden kann. Der Text wird weiterhin normal übertragen; er wird dadurch weder verschlüsselt noch wird die Synchronisierung deaktiviert.</string>
     <string name="help_seekbar_keyboard_axi_opacity">Legt fest, wie deckend die vollständige Bildschirmtastatur über dem Video erscheint. Geringere Deckkraft zeigt mehr vom Spiel dahinter; höhere macht die Tasten besser sichtbar. Die Deckkraft des virtuellen Gamepads ist separat einstellbar.</string>
     <string name="help_onscreen_keyboard_autofit">Deaktiviert die automatische Anpassung der vollständigen Bildschirmtastatur, damit du Breite, Höhe und Position selbst festlegen kannst. Aktiviere es nur, wenn die automatische Größe nicht zu deinem Bildschirm passt.</string>
     <string name="help_seekbar_onscreen_keyboard_height">Legt die Höhe der vollständigen Tastatur fest, wenn „Manuelle Tastaturgröße“ aktiviert ist. Eine höhere Tastatur hat größere Tasten, verdeckt aber mehr vom gestreamten Bild.</string>
@@ -186,8 +186,8 @@
     <string name="help_dynamic_resolution">Fordert Video mit %1$s Pixeln an. Größere Auflösungen können feinere Details erhalten, brauchen aber mehr Bandbreite und Dekodierleistung; kleinere lassen sich leichter streamen. Der PC muss die angeforderte Größe unterstützen.</string>
     <!-- %1$s: a frame rate such as 59.94 -->
     <string name="help_dynamic_fps">Fordert %1$s Bilder pro Sekunde vom PC an. Höhere Raten können Bewegungen flüssiger machen, belasten aber PC und Decoder stärker; der Bildschirm zeigt höchstens seine Bildwiederholrate an. Warp-Modi vervielfachen die angeforderte Rate.</string>
-    <string name="help_list_languages_default">Nutzt die erste Android-Systemsprache, die Delos unterstützt, oder Englisch, falls keine unterstützt wird. Wähle das, damit die App künftigen Änderungen der Systemsprache folgt.</string>
-    <string name="help_dynamic_language">Nutzt die gewählte Sprache für Menüs, Hilfe und Stream-Meldungen in Delos, unabhängig von der Android-Systemsprache. Text ohne Übersetzung erscheint auf Englisch. Diese Wahl gilt für alle Profile.</string>
+    <string name="help_list_languages_default">Nutzt die erste Systemsprache, die Delos unterstützt, oder Englisch, falls keine unterstützt wird. Wähle das, damit die App künftigen Änderungen der Systemsprache folgt.</string>
+    <string name="help_dynamic_language">Nutzt die gewählte Sprache für Menüs, Hilfe und Stream-Meldungen in Delos, unabhängig von der Systemsprache. Text ohne Übersetzung erscheint auf Englisch. Diese Wahl gilt für alle Profile.</string>
     <string name="help_dynamic_keyboard_layout">Aktiviert den gewählten Sondertasten-Layoutplatz dieses Profils. Import ersetzt diesen Platz, Export speichert ihn in eine Datei und Zurücksetzen stellt seine Standardwerte wieder her; die anderen vier Plätze bleiben unverändert.</string>
 
     <!-- Notes added to the help of the selected value -->
@@ -210,7 +210,7 @@
 
     <!-- Stream menu help: stream_help_<slug of the item key>. The keys are the English item names the menu uses as identifiers. -->
     <string name="stream_help_resume">Schließt das Menü und setzt den Stream fort.</string>
-    <string name="stream_help_keyboard">Delos-Tastatur öffnen/schließen: Steuerkreuz bewegt, %1$s tippt, %2$s schließt. Android-Tastatur unter Mehr.</string>
+    <string name="stream_help_keyboard">Delos-Tastatur öffnen/schließen: Steuerkreuz bewegt, %1$s tippt, %2$s schließt. Systemtastatur unter Mehr.</string>
     <string name="stream_help_overlay">Statistik: voll, kompakt, aus. 1%% Low FPS zeigt die langsamsten Bilder aus etwa zehn Sekunden.</string>
     <string name="stream_help_brightness">Gerätehelligkeit für diesen Stream; danach gilt wieder die Systemeinstellung.</string>
     <string name="stream_help_screen_brightness">Ändert die Gerätehelligkeit sofort, nicht PC oder Monitor. Danach gilt die Systemeinstellung.</string>
@@ -234,7 +234,7 @@
     <string name="stream_help_task_manager">Sendet Ctrl + Shift + Esc; öffnet unter Windows den Task-Manager.</string>
     <string name="stream_help_zoom">Zoom und Schwenken umschalten. Nur die Ansicht ändert sich; optional gespeichert.</string>
     <string name="stream_help_mouse_mode">Touch als direkte Eingabe, Trackpad oder aus. Gilt sofort und wird gespeichert.</string>
-    <string name="stream_help_local_mouse_cursor">Android-Zeiger für physische Maus umschalten; gespeichert. Nicht der PC-Cursor im Video.</string>
+    <string name="stream_help_local_mouse_cursor">Systemzeiger für physische Maus umschalten; gespeichert. Nicht der PC-Cursor im Video.</string>
     <string name="stream_help_on_screen_controls">Virtuelles Gamepad umschalten; gespeichert. Deckkraft und Layout unter Steuerung.</string>
     <string name="stream_help_open_android_keyboard">Schließt das Menü und schaltet die Android-Tastatur um. Nicht die Delos-Tastatur.</string>
     <string name="stream_help_open_steam_keyboard">Öffnet nach dem Schließen dieses Menüs die Bildschirmtastatur von Steam. Was du dort tippst, geht an den PC.</string>

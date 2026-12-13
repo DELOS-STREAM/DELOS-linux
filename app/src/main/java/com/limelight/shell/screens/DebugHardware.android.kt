@@ -12,6 +12,7 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Handler
 import com.limelight.shell.platform.Looper
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.ui.Symbols
 import com.limelight.utils.DeviceUtils
 
 /** A connected game controller as the debug screen lists it: Android's InputDevice. */
@@ -22,6 +23,11 @@ internal typealias DebugVibrator = android.os.Vibrator
 
 /** The system's version for the debug screen's first row: its name and API level. */
 internal fun systemVersionLine(): String = "${DeviceUtils.getSDKVersionName()} · API ${Build.VERSION.SDK_INT}" // l10n-ignore
+
+/** The debug screen's first row: the system's [name] (a brand, never translated), its [icon] and what the row tells ([description]). */
+internal class SystemRow(val name: String, val icon: String, val description: Int)
+
+internal fun systemRow(): SystemRow = SystemRow("Android", Symbols.ANDROID_LOGO, R.string.debug_android_description) // l10n-ignore
 
 /** The maker, model, board, hardware, chip ([soc] null when the system does not say) and build of the device. */
 internal class BuildFacts(val maker: String, val model: String, val board: String, val hardware: String, val soc: String?, val display: String)

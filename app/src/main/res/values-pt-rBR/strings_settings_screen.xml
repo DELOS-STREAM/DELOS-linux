@@ -62,16 +62,16 @@
     <string name="settings_native_theme_description">Escolhe superfícies escuras ou claras para os menus do app Delos. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido.</string>
     <string name="settings_native_material_you_title">Cores Material You</string>
     <string name="settings_native_material_you_description">Usa as cores derivadas do papel de parede do Android na interface em vez de uma paleta do app Delos. Desative para escolher as cores manualmente.</string>
-    <string name="settings_native_material_you_fallback_description">O Android não fornece cores do papel de parede neste dispositivo, então a interface usa a paleta %1$s. Desative as cores Material You para escolher outra paleta.</string>
+    <string name="settings_native_material_you_fallback_description">O sistema não fornece cores do papel de parede neste dispositivo, então a interface usa a paleta %1$s. Desative as cores Material You para escolher outra paleta.</string>
     <string name="settings_native_palette_title">Paleta de cores</string>
     <string name="settings_native_palette_description">Escolhe as cores usadas pelos elementos da interface e pelos fundos animados. Desative as cores Material You para selecionar uma paleta; a imagem transmitida não muda.</string>
     <string name="settings_native_needs_material_you_off">Requer as cores Material You desativadas.</string>
     <string name="settings_native_match_colors_title">Combinar com as cores do app</string>
     <string name="settings_native_match_colors_description">Adapta o fundo animado às cores extraídas da arte do app selecionado. Requer as cores Material You desativadas; o jogo transmitido não muda.</string>
     <string name="settings_native_clock_title">Relógio</string>
-    <string name="settings_native_clock_description">Escolhe se o relógio da barra de status segue o Android ou sempre usa o formato de 12 ou 24 horas. Isso não altera a hora do dispositivo.</string>
+    <string name="settings_native_clock_description">Escolhe se o relógio da barra de status segue o sistema ou sempre usa o formato de 12 ou 24 horas. Isso não altera a hora do dispositivo.</string>
     <string name="settings_native_background_title">Fundo animado</string>
-    <string name="settings_native_background_description">Escolhe o padrão em movimento atrás da interface ou um fundo estático sem movimento. Padrões animados com shader exigem Android 13 ou posterior; dispositivos mais antigos usam uma alternativa.</string>
+    <string name="settings_native_background_description">Escolhe o padrão em movimento atrás da interface ou um fundo estático sem movimento. Dispositivos sem suporte a padrões animados com shader usam uma alternativa.</string>
     <string name="settings_native_hero_background_title">Fundo do app</string>
     <string name="settings_native_hero_background_description">Mostra a arte do app selecionado atrás da biblioteca na tela inicial. Desative se preferir o fundo da interface sem arte de app.</string>
     <string name="settings_native_hero_blur_title">Desfoque do fundo do app</string>
@@ -141,7 +141,7 @@
     <string name="settings_native_choose_artwork_description">Na tela inicial, selecione um app, pressione o botão de menu direito e abra Arte. Escolha a capa, a capa larga, o fundo ou o logo individualmente em vez de usar a seleção automática.</string>
 
     <string name="settings_native_version_title">Versão</string>
-    <string name="settings_native_version_description">Mostra a versão instalada do app Delos para Android. Inclua essa versão ao relatar um problema para que a build afetada possa ser identificada.</string>
+    <string name="settings_native_version_description">Mostra a versão instalada do app Delos. Inclua essa versão ao relatar um problema para que a build afetada possa ser identificada.</string>
     <string name="settings_native_based_title">Baseado em</string>
     <string name="settings_native_based_description">Identifica os projetos de código aberto de streaming de jogos em que o app Delos se baseia. O código deles é distribuído sob a GNU General Public License versão 3.</string>
     <string name="settings_native_welcome_title">Rever as boas-vindas</string>
@@ -159,7 +159,7 @@
 
     <string name="settings_native_help_theme_dark">Usa superfícies escuras na interface com texto claro. Escolha para um ambiente mais escuro ou uma interface menos brilhante; as cores da transmissão não mudam.</string>
     <string name="settings_native_help_theme_light">Usa superfícies claras na interface com texto escuro. Escolha para um ambiente claro ou leitura mais fácil em superfícies claras; as cores da transmissão não mudam.</string>
-    <string name="settings_native_help_clock_system">O relógio da barra de status segue a configuração de 12/24 horas do Android. Escolha para manter o mesmo formato de hora do sistema.</string>
+    <string name="settings_native_help_clock_system">O relógio da barra de status segue a configuração de 12/24 horas do sistema. Escolha para manter o mesmo formato de hora do sistema.</string>
     <string name="settings_native_help_clock_12">Mostra o relógio da barra de status no formato de 12 horas com AM ou PM. Escolha independentemente do formato de hora do Android.</string>
     <string name="settings_native_help_clock_24">Mostra o relógio da barra de status no formato de 24 horas. Escolha para evitar AM/PM, independentemente do formato de hora do Android.</string>
     <string name="settings_native_help_motion_reduced">Reduz as transições da interface e o movimento do foco. Escolha para menos movimento; o FPS do app transmitido não muda.</string>
@@ -170,16 +170,16 @@
     <string name="settings_native_help_stats_top_right">Coloca o painel completo de estatísticas da transmissão no canto superior direito. Escolha para deixar os outros cantos livres. As estatísticas compactas ficam no centro superior.</string>
     <string name="settings_native_help_stats_bottom_left">Coloca o painel completo de estatísticas da transmissão no canto inferior esquerdo. Escolha para deixar os cantos superiores livres. As estatísticas compactas ficam no centro superior.</string>
     <string name="settings_native_help_stats_bottom_right">Coloca o painel completo de estatísticas da transmissão no canto inferior direito. Escolha para deixar os cantos superiores livres. As estatísticas compactas ficam no centro superior.</string>
-    <string name="settings_native_help_background_aurora">Um fundo de interface com faixas suaves de cor em movimento, como uma aurora. Escolha para um movimento amplo e suave. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_tide">Um fundo de interface com uma ampla maré de cor na parte inferior da tela. Escolha para manter a maior parte do movimento embaixo. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_silk">Um fundo de interface com dobras de cor fluindo lentamente, como tecido. Escolha para um movimento suave e contínuo. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_contour">Um fundo de interface com linhas de contorno suaves em movimento nas cores selecionadas. Escolha para um padrão de linhas em vez de nuvens de cor. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_nebula">Um fundo de interface com campos de cor parecidos com nuvens, como o espaço. Escolha para cores difusas em vez de formas nítidas. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_plasma">Um fundo de interface com ondas de cor fluindo, como plasma. Escolha para padrões de cor fluidos. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_lava">Um fundo de interface com formas coloridas que se movem lentamente e se fundem. Escolha para um movimento arredondado, como lava. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_caustics">Um fundo de interface com padrões de luz em mudança, como reflexos sob a água. Escolha para uma luz ondulante. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_bokeh">Um fundo de interface com círculos de luz suaves e desfocados. Escolha para formas de luz desfocadas. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
-    <string name="settings_native_help_background_orbit">Um fundo de interface com formas coloridas se movendo em um padrão orbital. Escolha para um movimento circular. Shaders animados exigem Android 13 ou mais recente; dispositivos mais antigos usam uma alternativa.</string>
+    <string name="settings_native_help_background_aurora">Um fundo de interface com faixas suaves de cor em movimento, como uma aurora. Escolha para um movimento amplo e suave. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_tide">Um fundo de interface com uma ampla maré de cor na parte inferior da tela. Escolha para manter a maior parte do movimento embaixo. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_silk">Um fundo de interface com dobras de cor fluindo lentamente, como tecido. Escolha para um movimento suave e contínuo. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_contour">Um fundo de interface com linhas de contorno suaves em movimento nas cores selecionadas. Escolha para um padrão de linhas em vez de nuvens de cor. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_nebula">Um fundo de interface com campos de cor parecidos com nuvens, como o espaço. Escolha para cores difusas em vez de formas nítidas. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_plasma">Um fundo de interface com ondas de cor fluindo, como plasma. Escolha para padrões de cor fluidos. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_lava">Um fundo de interface com formas coloridas que se movem lentamente e se fundem. Escolha para um movimento arredondado, como lava. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_caustics">Um fundo de interface com padrões de luz em mudança, como reflexos sob a água. Escolha para uma luz ondulante. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_bokeh">Um fundo de interface com círculos de luz suaves e desfocados. Escolha para formas de luz desfocadas. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
+    <string name="settings_native_help_background_orbit">Um fundo de interface com formas coloridas se movendo em um padrão orbital. Escolha para um movimento circular. Dispositivos sem suporte a shaders animados usam uma alternativa.</string>
     <string name="settings_native_help_background_still">Usa um fundo de interface estático, sem animação. Escolha quando não quiser movimento no fundo; não exige suporte a shaders animados.</string>
     <string name="settings_native_help_palette_delos">Usa a paleta DELOS: azul-marinho escuro com detalhes em âmbar, ciano e rosa nos menus e fundos animados. Desative as cores do Material You para usá-la. As cores do jogo transmitido não mudam.</string>
     <string name="settings_native_help_palette_ember">Usa verde-azulado escuro com detalhes em vermelho-alaranjado quente e âmbar nos menus e fundos animados. Escolha para detalhes mais quentes; as cores do Material You precisam estar desativadas. As cores do jogo transmitido não mudam.</string>

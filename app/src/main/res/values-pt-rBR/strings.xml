@@ -281,7 +281,7 @@
     <string name="dialog_custom_refresh_rate">Digite a taxa de atualização em Hz. Pode ser fracionária.</string>
     <string name="title_touchscreen_mode">Modo da tela touch</string>
     <string name="summary_touchscreen_mode">Escolha entre os modos Multitoque/Toque único/Trackpad/Desativado.\nCaneta continua utilizável com Desativado selecionado.\nForçado para o modo Trackpad (natural) ao usar tela externa.</string>
-    <string name="title_checkbox_mouse_local_cursor">Ponteiro do mouse do Android</string>
+    <string name="title_checkbox_mouse_local_cursor">Ponteiro do mouse local</string>
     <string name="summary_checkbox_mouse_local_cursor">O cursor do mouse físico externo padrão será capturado; esta opção pode exibir o cursor do sistema Android</string>
     <string name="title_checkbox_multi_touch_gestures">Toques com vários dedos</string>
     <string name="summary_checkbox_multi_touch_gestures">Ativa toque com 3 dedos para o teclado, 4 dedos para o teclado completo e 5 dedos para o menu rápido no modo multitoque.</string>

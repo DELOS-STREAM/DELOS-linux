@@ -73,16 +73,16 @@
     <string name="settings_native_material_you_title">Material-You-Farben</string>
     <string name="settings_native_material_you_description">Verwendet für die Oberfläche die aus dem Hintergrundbild abgeleiteten Farben von Android statt einer Delos-Palette. Schalte es aus, um Farben selbst zu wählen.</string>
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
-    <string name="settings_native_material_you_fallback_description">Android stellt auf diesem Gerät keine Hintergrundbild-Farben bereit, daher verwendet die Oberfläche stattdessen die Palette %1$s. Schalte Material You-Farben aus, um eine andere Palette zu wählen.</string>
+    <string name="settings_native_material_you_fallback_description">Das System stellt auf diesem Gerät keine Hintergrundbild-Farben bereit, daher verwendet die Oberfläche stattdessen die Palette %1$s. Schalte Material You-Farben aus, um eine andere Palette zu wählen.</string>
     <string name="settings_native_palette_title">Farbpalette</string>
     <string name="settings_native_palette_description">Wählt die Farben für Bedienelemente und animierte Hintergründe. Schalte Material You-Farben aus, um eine Palette auszuwählen; das gestreamte Bild bleibt unverändert.</string>
     <string name="settings_native_needs_material_you_off">Erfordert ausgeschaltete Material-You-Farben.</string>
     <string name="settings_native_match_colors_title">Farben der App übernehmen</string>
     <string name="settings_native_match_colors_description">Passt den animierten Hintergrund an Farben aus dem Artwork der ausgewählten App an. Erfordert ausgeschaltete Material You-Farben; das gestreamte Spiel selbst bleibt unverändert.</string>
     <string name="settings_native_clock_title">Uhr</string>
-    <string name="settings_native_clock_description">Legt fest, ob die Uhr in der Statusleiste Android folgt oder immer das 12- oder 24-Stunden-Format nutzt. Die Gerätezeit wird nicht geändert.</string>
+    <string name="settings_native_clock_description">Legt fest, ob die Uhr in der Statusleiste dem System folgt oder immer das 12- oder 24-Stunden-Format nutzt. Die Gerätezeit wird nicht geändert.</string>
     <string name="settings_native_background_title">Animierter Hintergrund</string>
-    <string name="settings_native_background_description">Wählt das bewegte Muster hinter der Oberfläche oder einen ruhenden Hintergrund ohne Bewegung. Animierte Shader-Muster erfordern Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
+    <string name="settings_native_background_description">Wählt das bewegte Muster hinter der Oberfläche oder einen ruhenden Hintergrund ohne Bewegung. Geräte ohne Unterstützung für animierte Shader-Muster nutzen eine Alternative.</string>
     <string name="settings_native_hero_background_title">App-Hintergrund</string>
     <string name="settings_native_hero_background_description">Zeigt das Artwork der ausgewählten App hinter der Bibliothek auf dem Startbildschirm. Schalte es aus, wenn du den Oberflächenhintergrund ohne App-Artwork bevorzugst.</string>
     <string name="settings_native_hero_blur_title">Unschärfe des App-Hintergrunds</string>
@@ -157,7 +157,7 @@
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Version</string>
-    <string name="settings_native_version_description">Zeigt die installierte Version von Delos für Android. Gib diese Version an, wenn du ein Problem meldest, damit der betroffene Build erkannt werden kann.</string>
+    <string name="settings_native_version_description">Zeigt die installierte Version von Delos. Gib diese Version an, wenn du ein Problem meldest, damit der betroffene Build erkannt werden kann.</string>
     <string name="settings_native_based_title">Basiert auf</string>
     <string name="settings_native_based_description">Nennt die Open-Source-Game-Streaming-Projekte, auf denen Delos basiert. Ihr Code wird unter der GNU General Public License Version 3 verbreitet.</string>
     <string name="settings_native_welcome_title">Willkommen erneut ansehen</string>
@@ -176,7 +176,7 @@
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
     <string name="settings_native_help_theme_dark">Verwendet dunkle Oberflächen mit hellem Text. Wähle das für einen dunkleren Raum oder eine weniger helle Oberfläche. Die Farben des Streams bleiben unverändert.</string>
     <string name="settings_native_help_theme_light">Verwendet helle Oberflächen mit dunklem Text. Wähle das für einen hellen Raum oder besser lesbare helle Flächen. Die Farben des Streams bleiben unverändert.</string>
-    <string name="settings_native_help_clock_system">Die Uhr in der Statusleiste folgt der 12/24-Stunden-Einstellung von Android. Wähle das, um dasselbe Zeitformat wie das System zu nutzen.</string>
+    <string name="settings_native_help_clock_system">Die Uhr in der Statusleiste folgt der 12/24-Stunden-Einstellung des Systems. Wähle das, um dasselbe Zeitformat wie das System zu nutzen.</string>
     <string name="settings_native_help_clock_12">Zeigt die Uhr in der Statusleiste im 12-Stunden-Format mit AM oder PM, unabhängig vom Zeitformat von Android.</string>
     <string name="settings_native_help_clock_24">Zeigt die Uhr in der Statusleiste im 24-Stunden-Format. Wähle das, um AM/PM zu vermeiden, unabhängig vom Zeitformat von Android.</string>
     <string name="settings_native_help_motion_reduced">Reduziert Übergänge und Fokusbewegungen der Oberfläche. Wähle das für weniger Bewegung. Die FPS der gestreamten App bleiben unverändert.</string>
@@ -187,16 +187,16 @@
     <string name="settings_native_help_stats_top_right">Platziert das vollständige Stream-Statistikfeld oben rechts. Wähle das, um die anderen Ecken frei zu halten. Kompakte Statistiken bleiben oben mittig.</string>
     <string name="settings_native_help_stats_bottom_left">Platziert das vollständige Stream-Statistikfeld unten links. Wähle das, um die oberen Ecken frei zu halten. Kompakte Statistiken bleiben oben mittig.</string>
     <string name="settings_native_help_stats_bottom_right">Platziert das vollständige Stream-Statistikfeld unten rechts. Wähle das, um die oberen Ecken frei zu halten. Kompakte Statistiken bleiben oben mittig.</string>
-    <string name="settings_native_help_background_aurora">Ein Hintergrund mit sanft bewegten Farbbändern wie bei Polarlichtern. Wähle das für weite, ruhige Bewegung. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_tide">Ein Hintergrund mit einer breiten Farbflut im unteren Bildschirmbereich. Wähle das, damit die meiste Bewegung unten bleibt. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_silk">Ein Hintergrund mit langsam fließenden Farbfalten wie Stoff. Wähle das für sanfte, fortlaufende Bewegung. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_contour">Ein Hintergrund mit weich bewegten Konturlinien in den gewählten Farben. Wähle das für ein Linienmuster statt Farbwolken. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_nebula">Ein Hintergrund mit wolkenartigen Farbfeldern wie im Weltraum. Wähle das für diffuse Farben statt scharfer Formen. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_plasma">Ein Hintergrund mit fließenden Farbwellen wie Plasma. Wähle das für fließende Farbmuster. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_lava">Ein Hintergrund mit langsam bewegten, verschmelzenden Farbformen. Wähle das für runde, lavaartige Bewegung. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_caustics">Ein Hintergrund mit wechselnden Lichtmustern wie Reflexionen unter Wasser. Wähle das für wellenartiges Licht. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_bokeh">Ein Hintergrund mit weichen, unscharfen Lichtkreisen. Wähle das für verschwommene Lichtformen. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
-    <string name="settings_native_help_background_orbit">Ein Hintergrund mit bewegten Farbformen in einem Umlaufmuster. Wähle das für kreisende Bewegung. Animierte Shader benötigen Android 13 oder neuer; ältere Geräte nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_aurora">Ein Hintergrund mit sanft bewegten Farbbändern wie bei Polarlichtern. Wähle das für weite, ruhige Bewegung. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_tide">Ein Hintergrund mit einer breiten Farbflut im unteren Bildschirmbereich. Wähle das, damit die meiste Bewegung unten bleibt. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_silk">Ein Hintergrund mit langsam fließenden Farbfalten wie Stoff. Wähle das für sanfte, fortlaufende Bewegung. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_contour">Ein Hintergrund mit weich bewegten Konturlinien in den gewählten Farben. Wähle das für ein Linienmuster statt Farbwolken. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_nebula">Ein Hintergrund mit wolkenartigen Farbfeldern wie im Weltraum. Wähle das für diffuse Farben statt scharfer Formen. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_plasma">Ein Hintergrund mit fließenden Farbwellen wie Plasma. Wähle das für fließende Farbmuster. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_lava">Ein Hintergrund mit langsam bewegten, verschmelzenden Farbformen. Wähle das für runde, lavaartige Bewegung. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_caustics">Ein Hintergrund mit wechselnden Lichtmustern wie Reflexionen unter Wasser. Wähle das für wellenartiges Licht. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_bokeh">Ein Hintergrund mit weichen, unscharfen Lichtkreisen. Wähle das für verschwommene Lichtformen. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
+    <string name="settings_native_help_background_orbit">Ein Hintergrund mit bewegten Farbformen in einem Umlaufmuster. Wähle das für kreisende Bewegung. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
     <string name="settings_native_help_background_still">Verwendet einen statischen Hintergrund ohne Animation. Wähle das, wenn du keine Bewegung im Hintergrund möchtest. Unterstützung für animierte Shader ist nicht nötig.</string>
     <string name="settings_native_help_palette_delos">Nutzt die DELOS-Palette: tiefes Marineblau mit Akzenten in Bernstein, Cyan und Pink für Menüs und animierte Hintergründe. Schalte Material You-Farben aus, um sie zu verwenden. Die Farben des gestreamten Spiels bleiben unverändert.</string>
     <string name="settings_native_help_palette_ember">Nutzt dunkles Petrol mit warmen Rotorange- und Bernstein-Akzenten für Menüs und animierte Hintergründe. Wähle sie für wärmere Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>

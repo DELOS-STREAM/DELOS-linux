@@ -292,7 +292,7 @@
     <string name="dialog_custom_refresh_rate">リフレッシュレートをHzで入力してください。小数も指定できます。</string>
     <string name="title_touchscreen_mode">タッチスクリーンモード</string>
     <string name="summary_touchscreen_mode">マルチタッチ/シングルタッチ/トラックパッド/無効から選びます。\n無効でもペン/スタイラスは使えます。\n外部ディスプレイ使用時は、トラックパッド（ナチュラル）モードに固定されます。</string>
-    <string name="title_checkbox_mouse_local_cursor">Androidのマウスポインター</string>
+    <string name="title_checkbox_mouse_local_cursor">ローカルのマウスポインター</string>
     <string name="summary_checkbox_mouse_local_cursor">既定では外部の物理マウスのカーソルがキャプチャされます。このオプションでAndroidシステムのカーソルを表示できます</string>
     <string name="title_checkbox_multi_touch_gestures">複数の指でタップ</string>
     <string name="summary_checkbox_multi_touch_gestures">マルチタッチモードで、3本指タップでキーボード、4本指タップでフルキーボード、5本指タップでクイックメニューを開きます。</string>

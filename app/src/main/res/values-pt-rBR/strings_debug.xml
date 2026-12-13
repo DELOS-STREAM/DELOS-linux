@@ -47,6 +47,9 @@
     <string name="debug_log_preview_reading">Lendo o log…</string>
     <string name="debug_share_label">Compartilhar log de diagnóstico</string>
     <string name="debug_share_description">Abre a tela de compartilhamento do Android com o texto exibido na prévia. Nada é enviado até você escolher um app.</string>
+    <string name="debug_system_description">O sistema operacional deste computador e a versão dele.</string>
+    <string name="debug_share_description_desktop">Salva o texto exibido na prévia como arquivo na sua pasta Downloads. Nada é enviado.</string>
+    <string name="debug_share_failed_toast_desktop">Não foi possível salvar o log em Downloads</string>
     <string name="debug_copy_label">Copiar resumo do diagnóstico</string>
     <string name="debug_copy_description">Copia o bloco do dispositivo e as últimas 100 linhas do log, pronto para colar em uma issue. Os mesmos nomes e endereços são removidos.</string>
     <string name="debug_clear_label">Limpar logs de diagnóstico</string>

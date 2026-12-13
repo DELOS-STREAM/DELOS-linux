@@ -71,16 +71,16 @@
     <string name="settings_native_theme_description">Vybere tmavé nebo světlé plochy pro nabídky aplikace Delos. Mění kontrast rozhraní, ne barvy ani jas streamované hry.</string>
     <string name="settings_native_material_you_title">Barvy Material You</string>
     <string name="settings_native_material_you_description">Pro rozhraní použije barvy, které Android odvozuje z tapety, místo palety aplikace Delos. Vypni to, pokud chceš barvy vybrat ručně.</string>
-    <string name="settings_native_material_you_fallback_description">Android na tomto zařízení barvy tapety neposkytuje, proto rozhraní používá paletu %1$s. Pro výběr jiné palety vypni barvy Material You.</string>
+    <string name="settings_native_material_you_fallback_description">Systém na tomto zařízení barvy tapety neposkytuje, proto rozhraní používá paletu %1$s. Pro výběr jiné palety vypni barvy Material You.</string>
     <string name="settings_native_palette_title">Barevná paleta</string>
     <string name="settings_native_palette_description">Vybere barvy prvků rozhraní a animovaných pozadí. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění.</string>
     <string name="settings_native_needs_material_you_off">Vyžaduje vypnuté barvy Material You.</string>
     <string name="settings_native_match_colors_title">Přizpůsobit barvy aplikaci</string>
     <string name="settings_native_match_colors_description">Přizpůsobí animované pozadí barvám z obrázků vybrané aplikace. Vyžaduje vypnuté barvy Material You; samotná streamovaná hra se nemění.</string>
     <string name="settings_native_clock_title">Hodiny</string>
-    <string name="settings_native_clock_description">Určuje, zda hodiny ve stavovém řádku řídí Android, nebo vždy používají 12hodinový či 24hodinový formát. Čas zařízení se nemění.</string>
+    <string name="settings_native_clock_description">Určuje, zda hodiny ve stavovém řádku řídí systém, nebo vždy používají 12hodinový či 24hodinový formát. Čas zařízení se nemění.</string>
     <string name="settings_native_background_title">Animované pozadí</string>
-    <string name="settings_native_background_description">Vybere pohyblivý vzor za rozhraním, nebo statické pozadí bez pohybu. Animované shaderové vzory vyžadují Android 13 nebo novější; starší zařízení použijí náhradu.</string>
+    <string name="settings_native_background_description">Vybere pohyblivý vzor za rozhraním, nebo statické pozadí bez pohybu. Zařízení, která animované shaderové vzory nezvládnou, použijí náhradu.</string>
     <string name="settings_native_hero_background_title">Pozadí aplikace</string>
     <string name="settings_native_hero_background_description">Zobrazí obrázek vybrané aplikace za knihovnou na domovské obrazovce. Vypni to, pokud chceš pozadí rozhraní bez obrázků aplikací.</string>
     <string name="settings_native_hero_blur_title">Rozostření pozadí aplikace</string>
@@ -154,7 +154,7 @@
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Verze</string>
-    <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace Delos pro Android. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
+    <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace Delos. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
     <string name="settings_native_based_title">Vychází z</string>
     <string name="settings_native_based_description">Uvádí open-source projekty pro streamování her, na kterých je aplikace Delos založena. Jejich kód je šířen pod licencí GNU General Public License verze 3.</string>
     <string name="settings_native_welcome_title">Zopakovat uvítání</string>
@@ -173,7 +173,7 @@
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
     <string name="settings_native_help_theme_dark">Používá tmavé plochy rozhraní se světlým textem. Vyber ho pro tmavší místnost nebo méně jasné rozhraní; barvy streamu se nemění.</string>
     <string name="settings_native_help_theme_light">Používá světlé plochy rozhraní s tmavým textem. Vyber ho pro jasnou místnost nebo snazší čtení na světlých plochách; barvy streamu se nemění.</string>
-    <string name="settings_native_help_clock_system">Hodiny ve stavovém řádku se řídí nastavením 12/24 hodin v systému Android. Vyber, pokud chceš stejný formát času jako systém.</string>
+    <string name="settings_native_help_clock_system">Hodiny ve stavovém řádku se řídí nastavením 12/24 hodin v systému. Vyber, pokud chceš stejný formát času jako systém.</string>
     <string name="settings_native_help_clock_12">Zobrazuje hodiny ve stavovém řádku ve 12hodinovém formátu s AM nebo PM. Vyber bez ohledu na formát času v systému Android.</string>
     <string name="settings_native_help_clock_24">Zobrazuje hodiny ve stavovém řádku ve 24hodinovém formátu. Vyber, pokud nechceš AM/PM, bez ohledu na formát času v systému Android.</string>
     <string name="settings_native_help_motion_reduced">Omezuje přechody rozhraní a pohyb výběru. Vyber pro méně pohybu; FPS streamované aplikace se nemění.</string>
@@ -184,16 +184,16 @@
     <string name="settings_native_help_stats_top_right">Umístí úplný panel statistik streamu vpravo nahoru. Vyber, pokud chceš mít ostatní rohy volné. Kompaktní statistiky zůstávají nahoře uprostřed.</string>
     <string name="settings_native_help_stats_bottom_left">Umístí úplný panel statistik streamu vlevo dolů. Vyber, pokud chceš mít horní rohy volné. Kompaktní statistiky zůstávají nahoře uprostřed.</string>
     <string name="settings_native_help_stats_bottom_right">Umístí úplný panel statistik streamu vpravo dolů. Vyber, pokud chceš mít horní rohy volné. Kompaktní statistiky zůstávají nahoře uprostřed.</string>
-    <string name="settings_native_help_background_aurora">Pozadí rozhraní s jemnými pohyblivými pruhy barev jako polární záře. Vyber pro široký, klidný pohyb. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_tide">Pozadí rozhraní se širokým přílivem barev ve spodní části obrazovky. Vyber, pokud chceš mít většinu pohybu dole. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_silk">Pozadí rozhraní s pomalu plynoucími záhyby barev jako látka. Vyber pro jemný, souvislý pohyb. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_contour">Pozadí rozhraní s plynule se pohybujícími vrstevnicemi ve zvolených barvách. Vyber pro vzor z čar místo barevných mraků. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_nebula">Pozadí rozhraní s oblačnými poli barev jako vesmír. Vyber pro rozptýlené barvy místo ostrých tvarů. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_plasma">Pozadí rozhraní s plynoucími vlnami barev jako plazma. Vyber pro tekuté barevné vzory. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_lava">Pozadí rozhraní s pomalu se pohybujícími a slévajícími barevnými tvary. Vyber pro oblý pohyb jako láva. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_caustics">Pozadí rozhraní s proměnlivými světelnými vzory jako odlesky pod vodou. Vyber pro vlnící se světlo. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_bokeh">Pozadí rozhraní s jemnými rozostřenými kruhy světla. Vyber pro rozmazané světelné tvary. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
-    <string name="settings_native_help_background_orbit">Pozadí rozhraní s pohyblivými barevnými tvary v orbitálním vzoru. Vyber pro krouživý pohyb. Animované shadery vyžadují Android 13 nebo novější; starší zařízení použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_aurora">Pozadí rozhraní s jemnými pohyblivými pruhy barev jako polární záře. Vyber pro široký, klidný pohyb. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_tide">Pozadí rozhraní se širokým přílivem barev ve spodní části obrazovky. Vyber, pokud chceš mít většinu pohybu dole. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_silk">Pozadí rozhraní s pomalu plynoucími záhyby barev jako látka. Vyber pro jemný, souvislý pohyb. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_contour">Pozadí rozhraní s plynule se pohybujícími vrstevnicemi ve zvolených barvách. Vyber pro vzor z čar místo barevných mraků. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_nebula">Pozadí rozhraní s oblačnými poli barev jako vesmír. Vyber pro rozptýlené barvy místo ostrých tvarů. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_plasma">Pozadí rozhraní s plynoucími vlnami barev jako plazma. Vyber pro tekuté barevné vzory. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_lava">Pozadí rozhraní s pomalu se pohybujícími a slévajícími barevnými tvary. Vyber pro oblý pohyb jako láva. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_caustics">Pozadí rozhraní s proměnlivými světelnými vzory jako odlesky pod vodou. Vyber pro vlnící se světlo. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_bokeh">Pozadí rozhraní s jemnými rozostřenými kruhy světla. Vyber pro rozmazané světelné tvary. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
+    <string name="settings_native_help_background_orbit">Pozadí rozhraní s pohyblivými barevnými tvary v orbitálním vzoru. Vyber pro krouživý pohyb. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
     <string name="settings_native_help_background_still">Používá statické pozadí rozhraní bez animace. Vyber, pokud nechceš pohyb v pozadí; nevyžaduje podporu animovaných shaderů.</string>
     <string name="settings_native_help_palette_delos">Použije paletu DELOS: tmavě námořnická modrá s jantarovými, azurovými a růžovými akcenty pro nabídky a animovaná pozadí. Pro použití vypni barvy Material You. Barvy streamované hry se nemění.</string>
     <string name="settings_native_help_palette_ember">Použije tmavě modrozelenou s teplými červenooranžovými a jantarovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro teplejší akcenty; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>

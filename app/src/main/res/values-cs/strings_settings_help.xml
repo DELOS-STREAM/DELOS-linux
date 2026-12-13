@@ -47,7 +47,7 @@
     <string name="help_analog_scrolling">Určuje, která páčka posouvá, když je aktivní Gamepad jako myš. Chování druhé páčky se nemění; vyber Žádná, pokud posouvání páčkou způsobuje nechtěné listování stránkami.</string>
     <string name="help_checkbox_flip_face_buttons">Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace Delos se nemění.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Touchpad gamepadu vždy převádí na pohyb myši PC. Vypni to, chceš-li posílat nativní vstup touchpadu, pokud ho PC a hra podporují.</string>
-    <string name="help_checkbox_gamepad_motion_sensors">Posílá do PC údaje gyroskopu a akcelerometru externího gamepadu. Vyžaduje Android 12 nebo novější a přístupné senzory gamepadu. Pokud tvé hry pohybové ovládání nepoužívají, vypni to, ať se zbytečně nepřenáší data senzorů.</string>
+    <string name="help_checkbox_gamepad_motion_sensors">Posílá do PC údaje gyroskopu a akcelerometru externího gamepadu. Vyžaduje senzory gamepadu, které systém dokáže číst. Pokud tvé hry pohybové ovládání nepoužívají, vypni to, ať se zbytečně nepřenáší data senzorů.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Ve výchozím stavu vypnuto: pohybové senzory posílají jen ovladače PlayStation, takže PC pro každý jiný gamepad nechá ovladač Xbox. Zapni to, pokud chceš používat gyroskop jiného gamepadu; PC ho pak uvidí jako ovladač PlayStation s tlačítky PlayStation.</string>
     <string name="help_checkbox_gamepad_motion_fallback">Použije gyroskop a akcelerometr tohoto zařízení, pokud připojený gamepad nemá čitelné pohybové senzory. Pohybový vstup pak do PC dodává pohyb handheldu; PC může vidět ovladač PlayStation.</string>
     <string name="help_checkbox_force_device_motion">Pohybový vstup vždy bere z tohoto zařízení, i když má externí gamepad funkční senzory. Zapni také Vestavěný gyroskop zařízení. Hodí se, když chceš mířit pohybem handheldu místo gamepadu.</string>
@@ -60,8 +60,8 @@
     <string name="help_checkbox_enable_device_rumble">Přehrává herní vibrace vibračním motorkem tohoto zařízení, i když vibrovat umí i připojený gamepad. S USB ovladačem gamepadu se tato možnost nepoužívá.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Upravuje sílu herních vibrací přehrávaných tímto zařízením, ne odezvu rozhraní na dotyk. Vyžaduje vibrační motorek s řízením amplitudy; zařízení bez něj různé síly nezvládnou.</string>
     <string name="help_mouse_mode_list">Určuje, jak dotyk na streamu ovládá PC: přímý dotyk, pohyb myši, trackpad nebo žádný dotykový vstup. Vyber režim, který sedí ploše nebo hře. Změny z menu streamu se také ukládají.</string>
-    <string name="help_checkbox_mouse_local_cursor">Při použití fyzické myši zobrazí ukazatel Androidu. Je to nezávislé na kurzoru PC ve videu; nech to vypnuté, pokud tě dva ukazatele ruší.</string>
-    <string name="help_checkbox_multi_touch_gestures">Přidá zkratky v režimu Multi-touch: tři prsty otevřou klávesnici Androidu, čtyři celou klávesnici aplikace Delos a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.</string>
+    <string name="help_checkbox_mouse_local_cursor">Při použití fyzické myši zobrazí ukazatel systému. Je to nezávislé na kurzoru PC ve videu; nech to vypnuté, pokud tě dva ukazatele ruší.</string>
+    <string name="help_checkbox_multi_touch_gestures">Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace Delos a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.</string>
     <string name="help_checkbox_mouse_nav_buttons">Posílá do PC tlačítka Zpět a Vpřed fyzické myši. Vypni to, pokud se tato tlačítka, pravé kliknutí nebo navigace s tvou myší chovají špatně.</string>
     <string name="help_checkbox_absolute_mouse_mode">Posílá přesnou polohu ukazatele místo relativního pohybu myši. Hodí se pro práci na ploše; mnoho her mířených myší potřebuje relativní pohyb, proto to pro ně vypni.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Určuje, jak daleko se ukazatel posune vodorovně při pohybu na fyzickém trackpadu. Vyšší hodnoty posouvají dál; záporná hodnota obrátí vodorovný směr.</string>
@@ -75,7 +75,7 @@
     <string name="help_checkbox_enable_commit_text">Posílá hotový text z psaní tahem nebo diktování po částech, místo aby spoléhal jen na jednotlivá stisknutí kláves. Hodí se na ploše; hry, které čekají fyzická stisknutí kláves, ho nemusí přijmout.</string>
     <string name="help_checkbox_smart_clipboard_sync">Automaticky posílá schránku tohoto zařízení do PC, když stream začne nebo znovu získá fokus, a načte schránku PC, když stream fokus ztratí. Vyžaduje podporu schránky ve Vibepollo nebo Apollo. Zapni jen, pokud chceš obsah schránky přenášet automaticky.</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">Zobrazí krátké oznámení, když automatický přenos schránky uspěje nebo selže. Ovládá jen zpětnou vazbu; automatickou synchronizaci schránky je třeba zapnout zvlášť.</string>
-    <string name="help_checkbox_hide_clipboard_content">Označí text přijatý ze schránky PC jako citlivý, aby Android mohl skrýt jeho náhled ve schránce. Text se přenáší normálně; nešifruje se a synchronizace schránky se nevypíná.</string>
+    <string name="help_checkbox_hide_clipboard_content">Označí text přijatý ze schránky PC jako citlivý, aby systém mohl skrýt jeho náhled ve schránce. Text se přenáší normálně; nešifruje se a synchronizace schránky se nevypíná.</string>
     <string name="help_seekbar_keyboard_axi_opacity">Určuje neprůhlednost celé klávesnice na obrazovce nad videem. Nižší neprůhlednost ukáže víc hry za ní; vyšší usnadní čtení kláves. Neprůhlednost virtuálního gamepadu se nastavuje zvlášť.</string>
     <string name="help_onscreen_keyboard_autofit">Vypne automatické přizpůsobení celé klávesnice na obrazovce, abys mohl(a) sám nastavit její šířku, výšku a polohu. Zapni to jen, když automatická velikost tvé obrazovce nesedí.</string>
     <string name="help_seekbar_onscreen_keyboard_height">Určuje výšku celé klávesnice, když je zapnutá „Ruční velikost klávesnice“. Vyšší klávesnice má větší klávesy, ale zakryje víc streamovaného obrazu.</string>
@@ -177,8 +177,8 @@
     <!-- Explanations of choices that are not fixed -->
     <string name="help_dynamic_resolution">Požaduje video v rozlišení %1$s pixelů. Větší rozlišení zachová jemnější detaily, ale potřebuje víc šířky pásma a výkonu pro dekódování; menší se streamuje snáz. PC musí požadované rozlišení podporovat.</string>
     <string name="help_dynamic_fps">Požaduje od PC %1$s snímků za sekundu. Vyšší frekvence může zplynulit pohyb, ale zvyšuje zátěž PC i dekodéru; obrazovka zobrazí nejvýš svou obnovovací frekvenci. Režimy Warp požadovanou frekvenci násobí.</string>
-    <string name="help_list_languages_default">Použije první systémový jazyk Androidu, který aplikace Delos podporuje, jinak angličtinu. Vyber, pokud má aplikace sledovat budoucí změny systémového jazyka.</string>
-    <string name="help_dynamic_language">Použije vybraný jazyk pro nabídky, nápovědu a zprávy streamu v aplikaci Delos, nezávisle na systémovém jazyce Androidu. Nepřeložený text se zobrazí anglicky. Volba platí pro všechny profily.</string>
+    <string name="help_list_languages_default">Použije první systémový jazyk, který aplikace Delos podporuje, jinak angličtinu. Vyber, pokud má aplikace sledovat budoucí změny systémového jazyka.</string>
+    <string name="help_dynamic_language">Použije vybraný jazyk pro nabídky, nápovědu a zprávy streamu v aplikaci Delos, nezávisle na systémovém jazyce. Nepřeložený text se zobrazí anglicky. Volba platí pro všechny profily.</string>
     <string name="help_dynamic_keyboard_layout">Aktivuje vybraný slot rozložení speciálních kláves tohoto profilu. Import tento slot nahradí, export ho uloží do souboru a reset obnoví výchozí hodnoty; ostatní čtyři sloty se nezmění.</string>
 
     <!-- Notes added to the help of the selected value -->
@@ -198,7 +198,7 @@
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>
-    <string name="stream_help_keyboard">Otevře nebo zavře klávesnici na obrazovce aplikace Delos: D-pad se pohybuje, %1$s píše, %2$s zavírá. Ne systémovou klávesnici Androidu (Více).</string>
+    <string name="stream_help_keyboard">Otevře nebo zavře klávesnici na obrazovce aplikace Delos: D-pad se pohybuje, %1$s píše, %2$s zavírá. Ne systémovou klávesnici (Více).</string>
     <string name="stream_help_overlay">Přepíná plné statistiky, kompaktní statistiky, vypnuto. FPS dolního 1 %% pokrývá nejpomalejší snímky za zhruba deset sekund.</string>
     <string name="stream_help_brightness">Upraví jas tohoto zařízení pro tento stream; systémové nastavení se poté vrátí.</string>
     <string name="stream_help_screen_brightness">Hned změní jas obrazovky tohoto zařízení; systémové nastavení se poté vrátí. Netýká se PC ani monitoru.</string>
@@ -222,7 +222,7 @@
     <string name="stream_help_task_manager">Pošle do PC Ctrl + Shift + Esc, což ve Windows otevře Správce úloh.</string>
     <string name="stream_help_zoom">Zapne nebo vypne přiblížení a posun. Mění se jen tvůj pohled; volba „Pamatovat si přiblížení a posun“ ho uchová.</string>
     <string name="stream_help_mouse_mode">Vybere, jak dotyk ovládá PC: přímý dotyk, trackpad, nebo vypnuto. Platí hned a uloží se.</string>
-    <string name="stream_help_local_mouse_cursor">Zobrazí nebo skryje ukazatel Androidu pro fyzickou myš; zůstane i příště. Nejde o kurzor PC ve videu.</string>
+    <string name="stream_help_local_mouse_cursor">Zobrazí nebo skryje ukazatel systému pro fyzickou myš; zůstane i příště. Nejde o kurzor PC ve videu.</string>
     <string name="stream_help_on_screen_controls">Zobrazí nebo skryje virtuální gamepad; zůstane i příště. Neprůhlednost a rozložení se nastavují na záložce Ovládání.</string>
     <string name="stream_help_open_android_keyboard">Po zavření tohoto menu otevře nebo zavře systémovou klávesnici Androidu. Ne klávesnici aplikace Delos (dlaždice Klávesnice).</string>
     <string name="stream_help_open_steam_keyboard">Po zavření tohoto menu otevře klávesnici na obrazovce ze Steamu. Co na ní napíšeš, dostane PC.</string>

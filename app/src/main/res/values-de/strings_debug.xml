@@ -55,6 +55,9 @@
     <string name="debug_log_preview_reading">Protokoll wird gelesen…</string>
     <string name="debug_share_label">Diagnoseprotokoll teilen</string>
     <string name="debug_share_description">Öffnet das Android-Teilen-Menü mit dem Text aus der Vorschau. Es wird nichts gesendet, bis du eine App wählst.</string>
+    <string name="debug_system_description">Das Betriebssystem dieses Computers und seine Version.</string>
+    <string name="debug_share_description_desktop">Speichert den Text aus der Vorschau als Datei in deinem Download-Ordner. Es wird nichts gesendet.</string>
+    <string name="debug_share_failed_toast_desktop">Das Protokoll konnte nicht in Downloads gespeichert werden</string>
     <string name="debug_copy_label">Diagnose-Zusammenfassung kopieren</string>
     <string name="debug_copy_description">Kopiert den Geräteblock und die letzten 100 Protokollzeilen, bereit zum Einfügen in ein Issue. Dieselben Namen und Adressen werden entfernt.</string>
     <string name="debug_clear_label">Diagnoseprotokolle löschen</string>

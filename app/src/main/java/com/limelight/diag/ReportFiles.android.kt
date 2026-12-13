@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import com.limelight.R
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,12 @@ internal fun shareReportFile(context: Context, file: File, title: String): Repor
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     return ReportShare(runCatching { context.startActivity(shareIntent(uri, title)) }.isSuccess)
 }
+
+/** What Debug info's Share row tells: the share sheet. */
+internal val shareRowDescription: Int get() = R.string.debug_share_description
+
+/** The toast when [shareReportFile] found no app. */
+internal val shareFailedToast: Int get() = R.string.debug_share_no_app_toast
 
 /** The subject and the clip label stay English: the receiver is a developer. */
 private fun shareIntent(uri: Uri, title: String): Intent {

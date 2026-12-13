@@ -179,7 +179,9 @@ fun Modifier.focusRoom(horizontal: Dp = 0.dp, vertical: Dp = 0.dp): Modifier = l
 
 /**
  * Brings the focused element into view with a margin of [before] / [after] pixels, so it never sits in a faded edge
- * (see [fadeEdges]), and only when it would leave that safe area.
+ * (see [fadeEdges]), and only when it would leave that safe area. With [toEnds] (the settings lists) a scroll that would stop
+ * less than its margin short of the list's start or end goes on to it ([toEnds]): nothing is left behind that edge, so its
+ * fade is gone and the first or last row's plate and glow show whole.
  *
  * The animation is driven here, not by the framework: Foundation 1.12 deprecated `BringIntoViewSpec.scrollAnimationSpec`
  * ("customization is no longer supported") and on the device a custom spec had no visible effect, the scroll stayed a
@@ -192,12 +194,14 @@ class MarginBringIntoView internal constructor(
     private val before: Float,
     private val after: Float,
     private val scroller: FocusScroller,
+    private val toEnds: Boolean = false,
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         // Where the element will be once the running scroll has arrived, so a retarget is measured against its destination.
         // While the pointer is the input it owns the scrolling: a focus it moved stays where it is (PointerFocus)
-        val distance = PointerFocus.scrollFor(distance(offset - scroller.remaining, size, containerSize, before, after))
-        if (distance != 0f) scroller.request(distance)
+        val at = offset - scroller.remaining
+        val distance = PointerFocus.scrollFor(distance(at, size, containerSize, before, after))
+        if (distance != 0f) scroller.request(distance, if (toEnds) Ends(before, after, at - distance, at - distance + size, containerSize) else null)
         return 0f
     }
 
@@ -212,7 +216,25 @@ class MarginBringIntoView internal constructor(
                 else -> 0f
             }
         }
+
+        /**
+         * [distance] from [at], the scroll's destination in a list that scrolls from 0 to [max], carried on to the start when it
+         * would stop less than [Ends.before] short of it going back, or to the end when less than [Ends.after] short of it going
+         * forward, as long as the row keeps its margins there (owner, 2026-12-13: the last row's glow sat in the bottom fade, the
+         * list stopping 30 px short of its end). Only toward the edge it travels to.
+         */
+        fun toEnds(distance: Float, at: Float, max: Float, ends: Ends): Float {
+            val next = at + distance
+            return when {
+                distance < 0f && next < ends.before && ends.rowEnd + next <= ends.container - ends.after -> -at
+                distance > 0f && max - next < ends.after && ends.rowStart - (max - next) >= ends.before -> max - at
+                else -> distance
+            }
+        }
     }
+
+    /** The margins of a settings list and where the focused row will be in its viewport once [distance] is scrolled. */
+    data class Ends(val before: Float, val after: Float, val rowStart: Float, val rowEnd: Float, val container: Float)
 }
 
 /**
@@ -233,11 +255,14 @@ class FocusScroller(
     /** Pixels the running scroll still has to go. */
     val remaining: Float get() = driver.remaining
 
-    fun request(requested: Float) {
+    /** Scrolls [requested] pixels more; a scroll area with known ends and [ends] goes on to its start or end ([MarginBringIntoView.toEnds]). */
+    fun request(requested: Float, ends: MarginBringIntoView.Ends? = null) {
         // A scroll area with known ends never aims beyond them (a margin larger than the room before the first item): what cannot be
         // scrolled would stay "remaining" and skew the next request
         val distance = if (state is androidx.compose.foundation.ScrollState && state.maxValue != Int.MAX_VALUE) {
-            (state.value + driver.remaining + requested).coerceIn(0f, state.maxValue.toFloat()) - state.value - driver.remaining
+            val at = state.value + driver.remaining
+            val max = state.maxValue.toFloat()
+            (at + (ends?.let { MarginBringIntoView.toEnds(requested, at, max, it) } ?: requested)).coerceIn(0f, max) - at
         } else requested
         if (distance == 0f) return
         if (reducedMotion) {
@@ -258,13 +283,13 @@ class FocusScroller(
     }
 }
 
-/** A [MarginBringIntoView] for the scrollable [state]; provide it as `LocalBringIntoViewSpec`. */
+/** A [MarginBringIntoView] for the scrollable [state]; provide it as `LocalBringIntoViewSpec`. [toEnds]: see [MarginBringIntoView]. */
 @Composable
-fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Float, stagePx: Float): MarginBringIntoView {
+fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Float, stagePx: Float, toEnds: Boolean = false): MarginBringIntoView {
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
-    return remember(state, before, after, stagePx, reducedMotion) {
-        MarginBringIntoView(before, after, FocusScroller(state, scope, stagePx, reducedMotion))
+    return remember(state, before, after, stagePx, reducedMotion, toEnds) {
+        MarginBringIntoView(before, after, FocusScroller(state, scope, stagePx, reducedMotion), toEnds)
     }
 }
 

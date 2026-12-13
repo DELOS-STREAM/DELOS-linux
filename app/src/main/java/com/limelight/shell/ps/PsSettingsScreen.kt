@@ -108,7 +108,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val compact = stage.shape == StageShape.COMPACT
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k)
+    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k, toEnds = true)
     fun changeTab(next: Int) {
         if (next == tabIndex) return
         transfer.request()

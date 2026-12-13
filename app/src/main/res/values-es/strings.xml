@@ -281,7 +281,7 @@
     <string name="dialog_custom_refresh_rate">Introduce la frecuencia de actualización en Hz. Puede ser fraccionaria.</string>
     <string name="title_touchscreen_mode">Modo de pantalla táctil</string>
     <string name="summary_touchscreen_mode">Elige entre los modos multitáctil/un solo toque/panel táctil/desactivado.\nEl lápiz sigue funcionando con Desactivado.\nSe fuerza el modo panel táctil (natural) al usar una pantalla externa.</string>
-    <string name="title_checkbox_mouse_local_cursor">Puntero de ratón de Android</string>
+    <string name="title_checkbox_mouse_local_cursor">Puntero de ratón local</string>
     <string name="summary_checkbox_mouse_local_cursor">Por defecto se captura el cursor del ratón físico externo; esta opción puede mostrar el cursor del sistema Android</string>
     <string name="title_checkbox_multi_touch_gestures">Toques con varios dedos</string>
     <string name="summary_checkbox_multi_touch_gestures">Activa el toque con 3 dedos para el teclado, con 4 dedos para el teclado completo y con 5 dedos para el menú rápido en modo multitáctil.</string>

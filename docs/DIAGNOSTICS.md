@@ -87,7 +87,9 @@ upscaler (mode, sharpness, supersampling). No PC names, addresses, tokens, API k
 
 ## Sharing from Debug info
 
-Settings → About → Debug info → **Diagnostics** (the first section after the device rows):
+Settings → About → Debug info → **Diagnostics** (the first section after the device rows). The first device row names the system: Android with
+its version and API level, or on DELOS for Linux the operating system (`Linux`) with the distribution's name and release (`/etc/os-release`
+`PRETTY_NAME`, e.g. `SteamOS 3.7.13`; the kernel has its own row).
 
 - **Diagnostic log**: an info row showing the size and line count of exactly what Share sends (for example `212 KB, 1,904 log lines`); the panel on
   the right previews the header, the device block and the newest 40 lines of the **scrubbed** text, built when the screen opens and after Clear. While it is being built the row shows a progress bar; the scrubber works line by line and runs a pattern only on lines that can hold it, so a full 2 MB log is ready in seconds. Share waits for that same build.
@@ -97,7 +99,8 @@ Settings → About → Debug info → **Diagnostics** (the first section after t
 - **Share diagnostic log**: writes that text to `cache/diagnostics/delos-diagnostic-<time>.txt` (older shared files are removed first), and opens
   the Android share sheet through the app's `FileProvider` (`provider_file_paths.xml`, `cache-path diagnostics`), with read access for that one file.
   DELOS for Linux has no share sheet: it saves the file to the Downloads folder (`xdg-user-dir DOWNLOAD`, else `~/Downloads`) and a toast
-  names the path, with **Open folder** (the file manager through `xdg-open`).
+  names the path, with **Open folder** (the file manager through `xdg-open`); the row's help says so, and a failed save says the log could
+  not be saved to Downloads.
 - **Copy diagnostic summary**: the device block and the last 100 lines, scrubbed, to the clipboard (a toast confirms it).
 - **Clear diagnostic logs**: deletes both log files and the shared copy.
 - **Trigger test crash**: only in debug builds (`BuildConfig.DEBUG`, the row is never added otherwise).

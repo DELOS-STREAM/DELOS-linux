@@ -285,7 +285,7 @@
     <string name="dialog_custom_refresh_rate">输入刷新率，单位 Hz，可以是小数。</string>
     <string name="title_touchscreen_mode">触摸屏模式</string>
     <string name="summary_touchscreen_mode">在多点触控/单点触控/触控板/禁用模式之间选择。\n选择禁用时，手写笔仍可使用。\n使用外接显示器时，强制为触控板（自然）模式。</string>
-    <string name="title_checkbox_mouse_local_cursor">Android 鼠标指针</string>
+    <string name="title_checkbox_mouse_local_cursor">本地鼠标指针</string>
     <string name="summary_checkbox_mouse_local_cursor">默认会捕获外接实体鼠标的光标，此选项可显示 Android 系统光标</string>
     <string name="title_checkbox_multi_touch_gestures">多指点按</string>
     <string name="summary_checkbox_multi_touch_gestures">在多点触控模式下，三指轻点呼出键盘，四指轻点呼出完整键盘，五指轻点呼出快捷菜单。</string>

@@ -247,6 +247,9 @@ Submenus are `MenuItem.children`; the path is in `ShellState.menuPath`.
 them.
 
 1. Moving focus scrolls only when the row would leave the safe margin.
+   In Settings, per-app settings and the PlayStation settings (`toEnds`) a scroll that would stop less than the before /
+   after margin short of the list's start or end goes on to it, in the direction it travels: the first and last rows,
+   their plate and glow are never left half under the faded edge (owner, 2026-12-13).
 2. Foundation 1.12 ignores a custom `BringIntoViewSpec.scrollAnimationSpec`. The spec therefore measures and returns
    zero framework distance while `FocusScroller` drives the scroll.
 3. The scroll is a critically damped spring.

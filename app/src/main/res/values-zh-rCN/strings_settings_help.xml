@@ -48,7 +48,7 @@
     <string name="help_analog_scrolling">选择“手柄模拟鼠标”启用时用哪个摇杆滚动。另一个摇杆的行为不变；如果摇杆滚动导致页面误滚动，请选择“无”。</string>
     <string name="help_checkbox_flip_face_buttons">在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 Delos 菜单中的导航不受影响。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。</string>
-    <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要Android 12或更高版本，且手柄传感器可访问。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
+    <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
     <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 Xbox 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
     <string name="help_checkbox_gamepad_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可向电脑提供体感输入，电脑可能会识别为PlayStation手柄。</string>
     <string name="help_checkbox_force_device_motion">即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。请同时开启“设备内置陀螺仪”。适合想通过移动掌机而非手柄来瞄准时使用。</string>
@@ -61,8 +61,8 @@
     <string name="help_checkbox_enable_device_rumble">即使连接的手柄也能震动，仍通过本设备的振动马达播放游戏震动。使用USB手柄驱动时此选项无效。</string>
     <string name="help_seekbar_vibrate_fallback_strength">调整本设备播放游戏震动的强度，不影响界面触感反馈。需要支持振幅控制的振动马达；不支持的设备无法呈现不同强度。</string>
     <string name="help_mouse_mode_list">选择触摸串流画面时如何操控电脑：直接触摸、鼠标移动、触控板或不使用触摸输入。请选择适合桌面或游戏的模式。在串流菜单中的更改也会保存。</string>
-    <string name="help_checkbox_mouse_local_cursor">使用实体鼠标时显示Android的指针。这与视频中可见的电脑光标是分开的；如果同时看到两个指针会让你分心，请保持关闭。</string>
-    <string name="help_checkbox_multi_touch_gestures">在多点触控模式下添加快捷手势：三指打开Android键盘，四指打开完整的 Delos 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。</string>
+    <string name="help_checkbox_mouse_local_cursor">使用实体鼠标时显示系统指针。这与视频中可见的电脑光标是分开的；如果同时看到两个指针会让你分心，请保持关闭。</string>
+    <string name="help_checkbox_multi_touch_gestures">在多点触控模式下添加快捷手势：三指打开系统键盘，四指打开完整的 Delos 键盘，五指打开串流菜单。如果这些手势干扰游戏输入，请关闭。</string>
     <string name="help_checkbox_mouse_nav_buttons">将实体鼠标的后退和前进键发送到电脑。如果这些按键、右键或导航在你的鼠标上表现异常，请关闭此项。</string>
     <string name="help_checkbox_absolute_mouse_mode">发送精确的指针位置，而不是相对鼠标移动。适合桌面操作；许多用鼠标瞄准的游戏需要相对移动，玩这些游戏时请关闭此项。</string>
     <string name="help_seekbar_trackpad_sensitivity_x">设置在实体触控板上移动时指针的水平移动距离。数值越大移动越远；负值会反转水平方向。</string>
@@ -76,7 +76,7 @@
     <string name="help_checkbox_enable_commit_text">将滑动输入或语音输入完成的文本分段发送，而不只依赖单个按键。适合桌面使用；需要实体按键的游戏可能不接受。</string>
     <string name="help_checkbox_smart_clipboard_sync">串流开始或重新获得焦点时，自动将此设备的剪贴板发送到电脑；串流失去焦点时，获取电脑的剪贴板。需要 Vibepollo 或 Apollo 的剪贴板支持。仅在希望自动传输剪贴板内容时启用。</string>
     <string name="help_checkbox_smart_clipboard_sync_toast">自动剪贴板传输成功或失败时显示简短通知。此项只控制提示；自动剪贴板同步需单独启用。</string>
-    <string name="help_checkbox_hide_clipboard_content">将从电脑剪贴板接收的文本标记为敏感，以便 Android 隐藏剪贴板预览。文本仍会正常传输；此项不会加密文本，也不会关闭剪贴板同步。</string>
+    <string name="help_checkbox_hide_clipboard_content">将从电脑剪贴板接收的文本标记为敏感，以便系统隐藏剪贴板预览。文本仍会正常传输；此项不会加密文本，也不会关闭剪贴板同步。</string>
     <string name="help_seekbar_keyboard_axi_opacity">设置完整屏幕键盘在画面上的不透明度。不透明度越低，越能看到后面的游戏；越高，按键越容易看清。虚拟手柄的不透明度单独设置。</string>
     <string name="help_onscreen_keyboard_autofit">关闭完整屏幕键盘的自动适配，以便自行设置宽度、高度和位置。仅在自动尺寸不适合屏幕时启用。</string>
     <string name="help_seekbar_onscreen_keyboard_height">启用手动键盘尺寸时，设置完整键盘的高度。键盘越高，按键越大，但遮挡的串流画面也越多。</string>
@@ -177,8 +177,8 @@
     <!-- %1$s: a frame rate such as 59.94 -->
     <!-- %1$s: a frame rate such as 59.94 -->
     <string name="help_dynamic_fps">向PC请求每秒%1$s帧。较高帧率可使画面更流畅，但会增加PC和解码器负担；屏幕最多只能显示到其刷新率。Warp模式会成倍提高请求的帧率。</string>
-    <string name="help_list_languages_default">使用 Delos 支持的第一个Android系统语言；若均不支持，则使用英语。选择此项可让应用跟随今后的系统语言更改。</string>
-    <string name="help_dynamic_language">Delos 的菜单、帮助和串流消息使用所选语言，不受Android系统语言影响。未翻译的文本以英语显示。此选择适用于所有个人资料。</string>
+    <string name="help_list_languages_default">使用 Delos 支持的第一个系统语言；若均不支持，则使用英语。选择此项可让应用跟随今后的系统语言更改。</string>
+    <string name="help_dynamic_language">Delos 的菜单、帮助和串流消息使用所选语言，不受系统语言影响。未翻译的文本以英语显示。此选择适用于所有个人资料。</string>
     <string name="help_dynamic_keyboard_layout">启用此个人资料所选的特殊按键布局槽位。导入会替换此槽位，导出会将其保存为文件，重置会恢复默认值；其他四个槽位不变。</string>
     <!-- %1$d: megabits per second -->
     <string name="help_note_unavailable">已保存的选项目前无法在这些设置或此设备上使用。</string>
@@ -198,7 +198,7 @@
     <string name="help_note_frame_budget">上次使用这些设置时，此设备出现了丢帧。请尝试关闭 DELOS Tide 或 DELOS Pearl，或降低帧率。</string>
     <string name="help_note_frame_budget_supersampling">上次使用这些设置时，此设备出现了丢帧。请尝试降低超采样（1.33×），或关闭 DELOS Pearl 或 DELOS Tide。</string>
     <string name="stream_help_resume">关闭此菜单并继续串流。</string>
-    <string name="stream_help_keyboard">打开或关闭 Delos 屏幕键盘：方向键移动，%1$s输入，%2$s关闭。不是Android系统键盘（更多）。</string>
+    <string name="stream_help_keyboard">打开或关闭 Delos 屏幕键盘：方向键移动，%1$s输入，%2$s关闭。不是系统键盘（更多）。</string>
     <string name="stream_help_overlay">在完整统计、精简统计、关闭之间循环切换。1%% Low FPS 涵盖约十秒内最慢的那些帧。</string>
     <string name="stream_help_brightness">调节本设备在本次串流中的亮度；之后会恢复系统设置。</string>
     <string name="stream_help_screen_brightness">立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响 PC 或显示器。</string>
@@ -222,7 +222,7 @@
     <string name="stream_help_task_manager">向 PC 发送 Ctrl + Shift + Esc，在 Windows 上会打开任务管理器。</string>
     <string name="stream_help_zoom">开启或关闭缩放和平移。仅改变你的视图；记住缩放和平移会保留它。</string>
     <string name="stream_help_mouse_mode">选择触摸如何控制 PC：直接触摸、触控板或关闭。立即生效并保存。</string>
-    <string name="stream_help_local_mouse_cursor">显示或隐藏实体鼠标的 Android 指针，并保留设置。不是视频中的 PC 光标。</string>
+    <string name="stream_help_local_mouse_cursor">显示或隐藏实体鼠标的系统指针，并保留设置。不是视频中的 PC 光标。</string>
     <string name="stream_help_on_screen_controls">显示或隐藏虚拟手柄，并保留设置。不透明度和布局在控制中设置。</string>
     <string name="stream_help_open_android_keyboard">关闭此菜单后，打开或关闭 Android 系统键盘。不是 Delos 键盘（键盘图块）。</string>
     <string name="stream_help_open_steam_keyboard">关闭此菜单后，打开 Steam 的屏幕键盘。在上面输入的内容会发送到电脑。</string>

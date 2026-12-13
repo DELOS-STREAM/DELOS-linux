@@ -48,6 +48,9 @@
     <string name="debug_log_preview_reading">Читання журналу…</string>
     <string name="debug_share_label">Поділитися журналом діагностики</string>
     <string name="debug_share_description">Відкриває системне меню «Поділитися» з текстом із попереднього перегляду. Нічого не надсилається, доки ти не обереш застосунок.</string>
+    <string name="debug_system_description">Операційна система цього комп’ютера та її версія.</string>
+    <string name="debug_share_description_desktop">Зберігає текст із попереднього перегляду як файл у папці «Завантаження». Нічого не надсилається.</string>
+    <string name="debug_share_failed_toast_desktop">Не вдалося зберегти журнал у папку «Завантаження»</string>
     <string name="debug_copy_label">Копіювати підсумок діагностики</string>
     <string name="debug_copy_description">Копіює блок про пристрій і останні 100 рядків журналу, щоб вставити в issue. Ті самі імена й адреси прибрано.</string>
     <string name="debug_clear_label">Очистити журнали діагностики</string>

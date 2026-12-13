@@ -295,7 +295,7 @@
     <string name="dialog_custom_refresh_rate">Zadej obnovovací frekvenci v Hz. Může být desetinná.</string>
     <string name="title_touchscreen_mode">Režim dotykové obrazovky</string>
     <string name="summary_touchscreen_mode">Vyber mezi režimy Multitouch/Jeden dotyk/Trackpad/Vypnuto.\nPero a stylus jdou používat i při vypnutém režimu.\nPři použití externího displeje se vynutí režim Trackpad (přirozený).</string>
-    <string name="title_checkbox_mouse_local_cursor">Ukazatel myši Androidu</string>
+    <string name="title_checkbox_mouse_local_cursor">Místní ukazatel myši</string>
     <string name="summary_checkbox_mouse_local_cursor">Výchozí kurzor externí fyzické myši bude zachycen; tato volba může zobrazit systémový kurzor Androidu</string>
     <string name="title_checkbox_multi_touch_gestures">Klepnutí více prsty</string>
     <string name="summary_checkbox_multi_touch_gestures">V režimu multitouch: klepnutí třemi prsty otevře klávesnici, čtyřmi prsty plnou klávesnici a pěti prsty rychlé menu.</string>

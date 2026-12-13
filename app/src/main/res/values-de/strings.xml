@@ -310,7 +310,7 @@
     <string name="dialog_custom_refresh_rate">Gib die Bildwiederholrate in Hz ein. Darf einen Bruchteil enthalten.</string>
     <string name="title_touchscreen_mode">Touchscreen-Modus</string>
     <string name="summary_touchscreen_mode">Wähle zwischen Multitouch, Singletouch, Trackpad oder Deaktiviert.\nStift/Stylus bleiben auch bei „Deaktiviert“ nutzbar.\nBei externem Display wird der Trackpad-Modus (Natürlich) erzwungen.</string>
-    <string name="title_checkbox_mouse_local_cursor">Android-Mauszeiger</string>
+    <string name="title_checkbox_mouse_local_cursor">Lokaler Mauszeiger</string>
     <string name="summary_checkbox_mouse_local_cursor">Der Standard-Mauszeiger einer externen physischen Maus wird erfasst; mit dieser Option kann der Android-Systemzeiger angezeigt werden</string>
     <string name="title_checkbox_multi_touch_gestures">Tippen mit mehreren Fingern</string>
     <string name="summary_checkbox_multi_touch_gestures">Aktiviert im Multitouch-Modus Tippen mit 3 Fingern für die Tastatur, mit 4 Fingern für die Volltastatur und mit 5 Fingern für das Schnellmenü.</string>

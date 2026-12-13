@@ -281,7 +281,7 @@
     <string name="dialog_custom_refresh_rate">Введи частоту оновлення в Hz. Може бути дробовою.</string>
     <string name="title_touchscreen_mode">Режим сенсорного екрана</string>
     <string name="summary_touchscreen_mode">Вибери між режимами «Мультитач»/«Один дотик»/«Трекпад»/«Вимкнено».\nПеро/стилус працюють і коли вибрано «Вимкнено».\nЗ зовнішнім екраном примусово вмикається режим «Трекпад (природний)».</string>
-    <string name="title_checkbox_mouse_local_cursor">Вказівник миші Android</string>
+    <string name="title_checkbox_mouse_local_cursor">Локальний вказівник миші</string>
     <string name="summary_checkbox_mouse_local_cursor">Типово курсор зовнішньої фізичної миші захоплюється; ця опція дозволяє показувати системний курсор Android</string>
     <string name="title_checkbox_multi_touch_gestures">Дотики кількома пальцями</string>
     <string name="summary_checkbox_multi_touch_gestures">У режимі мультитачу: дотик трьома пальцями — клавіатура, чотирма — повна клавіатура, п’ятьма — швидке меню.</string>

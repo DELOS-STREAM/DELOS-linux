@@ -253,7 +253,7 @@
     <string name="dialog_custom_refresh_rate">주사율을 Hz 단위로 입력해 주세요. 소수도 가능해요.</string>
     <string name="title_touchscreen_mode">터치스크린 모드</string>
     <string name="summary_touchscreen_mode">멀티터치/싱글터치/트랙패드/사용 안 함 중에서 선택해요.\n사용 안 함을 선택해도 펜/스타일러스는 사용할 수 있어요.\n외부 디스플레이를 사용할 때는 트랙패드(자연스러움) 모드로 고정돼요.</string>
-    <string name="title_checkbox_mouse_local_cursor">Android 마우스 포인터</string>
+    <string name="title_checkbox_mouse_local_cursor">로컬 마우스 포인터</string>
     <string name="summary_checkbox_mouse_local_cursor">기본적으로 외장 물리 마우스 커서가 캡처돼요. 이 옵션을 켜면 Android 시스템 커서를 표시할 수 있어요</string>
     <string name="title_checkbox_multi_touch_gestures">여러 손가락 탭</string>
     <string name="summary_checkbox_multi_touch_gestures">멀티터치 모드에서 손가락 3개로 탭하면 키보드, 4개로 탭하면 전체 키보드, 5개로 탭하면 빠른 메뉴가 열려요.</string>

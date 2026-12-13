@@ -42,6 +42,9 @@
     <string name="debug_log_preview_reading">Lecture du journal…</string>
     <string name="debug_share_label">Partager le journal de diagnostic</string>
     <string name="debug_share_description">Ouvre la feuille de partage d’Android avec le texte affiché dans l’aperçu. Rien n’est envoyé tant que tu n’as pas choisi une appli.</string>
+    <string name="debug_system_description">Le système d’exploitation de cet ordinateur et sa version.</string>
+    <string name="debug_share_description_desktop">Enregistre le texte affiché dans l’aperçu dans un fichier de ton dossier Téléchargements. Rien n’est envoyé.</string>
+    <string name="debug_share_failed_toast_desktop">Impossible d’enregistrer le journal dans Téléchargements</string>
     <string name="debug_copy_label">Copier le résumé de diagnostic</string>
     <string name="debug_copy_description">Copie le bloc appareil et les 100 dernières lignes du journal, prêts à coller dans un ticket. Les mêmes noms et adresses sont retirés.</string>
     <string name="debug_clear_label">Effacer les journaux de diagnostic</string>

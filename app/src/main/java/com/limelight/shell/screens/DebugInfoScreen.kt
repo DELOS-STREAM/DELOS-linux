@@ -66,6 +66,8 @@ import com.limelight.diag.ProblemReporter
 import com.limelight.diag.ReportMode
 import com.limelight.diag.ReportOutcomeText
 import com.limelight.diag.ReportUploader
+import com.limelight.diag.shareFailedToast
+import com.limelight.diag.shareRowDescription
 import com.limelight.shell.LocalFocusTracker
 import com.limelight.shell.LocalShell
 import com.limelight.shell.ShapeSimulatorMenu
@@ -219,7 +221,7 @@ fun DebugInfoScreen() {
             val shared = DiagExport.share(context, ready, res.getString(R.string.debug_share_label))
             val savedTo = shared.savedTo
             when {
-                !shared.shared -> shell.showToast(res.getString(R.string.debug_share_no_app_toast), Symbols.ERROR)
+                !shared.shared -> shell.showToast(res.getString(shareFailedToast), Symbols.ERROR)
                 // No share sheet (DELOS for Linux): the log is in Downloads; the toast names it and opens its folder
                 savedTo != null -> shell.showToast(res.getString(R.string.debug_share_saved_toast, savedTo), Symbols.CHECK_CIRCLE,
                     action = shared.openFolder?.let { ToastAction(res.getString(R.string.debug_open_folder), it) })
@@ -368,8 +370,10 @@ fun DebugInfoScreen() {
     val stopped = res.getString(R.string.debug_stopped)
     val playingName = playing?.let { res.getString(it.label) } ?: stopped
     val rows = buildList {
-        add(DebugRow("android", DebugSection.DEVICE, Symbols.ANDROID_LOGO, "Android", RowValue.Info(systemVersionLine()), // l10n-ignore
-            res.getString(R.string.debug_android_description)))
+        // The system the app runs on (Android; the desktop's operating system), with the platform's own name, icon and text
+        val system = systemRow()
+        add(DebugRow("android", DebugSection.DEVICE, system.icon, system.name, RowValue.Info(systemVersionLine()),
+            res.getString(system.description)))
         add(DebugRow("kernel", DebugSection.DEVICE, Symbols.MEMORY, res.getString(R.string.debug_kernel_label), RowValue.Info(System.getProperty("os.version").orEmpty().substringBefore('-')),
             res.getString(R.string.debug_kernel_description), System.getProperty("os.version")))
         val facts = buildFacts()
@@ -403,7 +407,7 @@ fun DebugInfoScreen() {
                 res.getString(R.string.debug_report_save_description)))
         }
         add(DebugRow("diag_share", DebugSection.DIAGNOSTICS, Symbols.SHARE_LOG, res.getString(R.string.debug_share_label), RowValue.Action { shareLog() },
-            res.getString(R.string.debug_share_description)))
+            res.getString(shareRowDescription)))
         add(DebugRow("diag_copy", DebugSection.DIAGNOSTICS, Symbols.COPY_SUMMARY, res.getString(R.string.debug_copy_label), RowValue.Action { copySummary() },
             res.getString(R.string.debug_copy_description)))
         add(DebugRow("diag_clear", DebugSection.DIAGNOSTICS, Symbols.DELETE, res.getString(R.string.debug_clear_label), RowValue.Action { clearLogs() },

@@ -3,6 +3,7 @@ package com.limelight.shell.screens
 import com.limelight.R
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.ui.Symbols
 import java.io.File
 
 /** A connected game controller as the debug screen lists it: a Linux joystick device (/proc/bus/input/devices). */
@@ -19,8 +20,23 @@ internal class DebugVibrator private constructor() {
     fun cancel() = Unit
 }
 
-/** The system's version for the debug screen's first row: the operating system's name and kernel release. */
-internal fun systemVersionLine(): String = "${System.getProperty("os.name")} ${System.getProperty("os.version")}" // l10n-ignore
+/**
+ * The system's version for the debug screen's first row: the distribution's name and release (/etc/os-release PRETTY_NAME, e.g.
+ * "SteamOS 3.7.13"; the kernel has its own row), else the operating system's name and kernel release.
+ */
+internal fun systemVersionLine(): String = osReleaseName(File("/etc/os-release"))
+    ?: "${System.getProperty("os.name")} ${System.getProperty("os.version")}" // l10n-ignore
+
+/** PRETTY_NAME of an os-release file, quotes removed; null when the file or the field is missing. */
+internal fun osReleaseName(file: File): String? = runCatching { file.readLines() }.getOrNull().orEmpty()
+    .firstOrNull { it.startsWith("PRETTY_NAME=") }?.substringAfter('=')?.trim()?.removeSurrounding("\"")?.removeSurrounding("'")
+    ?.takeIf { it.isNotBlank() }
+
+/** The debug screen's first row: the system's [name] (a brand, never translated), its [icon] and what the row tells ([description]). */
+internal class SystemRow(val name: String, val icon: String, val description: Int)
+
+/** The desktop's operating system (Linux) as the row's name, a computer as its icon, and a text that names no platform. */
+internal fun systemRow(): SystemRow = SystemRow(System.getProperty("os.name").orEmpty(), Symbols.DESKTOP_WINDOWS, R.string.debug_system_description)
 
 /** The maker, model, board, hardware, chip ([soc] null when the system does not say) and build of the computer. */
 internal class BuildFacts(val maker: String, val model: String, val board: String, val hardware: String, val soc: String?, val display: String)
