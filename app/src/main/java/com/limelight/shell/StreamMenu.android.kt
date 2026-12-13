@@ -549,6 +549,12 @@ class StreamMenu(private val game: DelosStreamActivity) {
             this@StreamMenu.menuSettingChanged(MenuSavedSetting.FRAME_GEN)
         }
         override fun setFrameGenChoice(multiplier: Int) { frameGenLastChoice = multiplier.coerceIn(2, 4) }
+        private val gpuFit by lazy { com.limelight.shell.settings.GpuFitStore(game) }
+        // The stream as the menu would run it now: its size and rate, the upscaler's live state and Tide's live or next multiplier
+        override val gpuVerdict get() = if (upscaler.isPyroWave) null else gpuFit.verdict(com.limelight.shell.settings.GpuStream.of(prefs).copy(
+            pearl = upscaler.isUpscalingRequested && prefs.upscalerMode == com.limelight.preferences.UpscalerMode.PEARL,
+            supersamplingLevel = upscaler.supersamplingLevel,
+            frameGenMultiplier = if (upscaler.frameGenMultiplier > 1) upscaler.frameGenMultiplier else frameGenLastChoice))
 
         override fun sendClipboard() { game.sendClipboard(true) }
         override fun getClipboard() { game.getClipboard(0) }

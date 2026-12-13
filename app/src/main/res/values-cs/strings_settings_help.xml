@@ -200,6 +200,11 @@
     <string name="help_note_gpu_pearl">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Pearl. Zkus nižší rozlišení nebo menší supersampling, nebo zvol Jen zostření.</string>
     <string name="help_note_gpu_tide">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Tide. Zkus nižší rozlišení nebo snímkovou frekvenci, nebo vypni DELOS Pearl.</string>
     <string name="help_note_tide_no_room">Při %1$d fps na obrazovce s %2$d Hz nezbývá místo pro snímky navíc. DELOS Tide potřebuje obrazovku aspoň dvakrát rychlejší než hra, třeba 60 fps na 120 Hz.</string>
+    <string name="help_note_gpu_pearl_fits">Grafický čip tohoto zařízení při %1$s DELOS Pearl stíhá.</string>
+    <string name="help_note_gpu_tide_fits">Grafický čip tohoto zařízení při %1$s DELOS Tide stíhá.</string>
+    <string name="settings_gpu_fit_tested">Otestováno na tomto zařízení</string>
+    <string name="help_note_gpu_testing">Testuje se, jestli grafický čip tohoto zařízení při %1$s stíhá…</string>
+    <string name="settings_gpu_fit_testing">Testuje se grafický čip…</string>
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>

@@ -209,15 +209,17 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val budget = rememberFrameBudget()
     val gpu = rememberGpuFit(values)
     val detail = focused?.let {
-        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget, gpu) +
+        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
             if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
     }
+    val gpuFit = focused?.let { SettingsHelp.gpuFit(res, it.key, values, gpu) }
     val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()
     val currentLabel = focused?.let { profileValueLabel(res, it, values[it.key] ?: it.default, focusedChoices) }
     val profileLabel = focused?.let { profileValueLabel(res, it, profileValues[it.key] ?: it.default, focusedChoices) }
     // On a dual-screen device the second panel shows the focused option's description, large; the list then has the room of the panel (docs/DUAL_SCREEN.md)
     val helpTitle = focused?.label ?: res.getString(R.string.settings_game_panel_title)
-    val helpBody = detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.settings_game_only_this_game, screen.app.name)
+    val helpBody = listOfNotNull(gpuFit?.text, detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.settings_game_only_this_game, screen.app.name))
+        .joinToString("\n\n")
     val help = CompanionHelp(
         identity = focused?.key ?: "game",
         icon = focused?.icon ?: Symbols.TUNE,
@@ -342,7 +344,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                     override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
                                     enabled = enabled, contextMenu = menu,
                                     impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
-                                    subtitle = settingSubtitle(res, spec.key),
+                                    subtitle = settingSubtitle(res, spec.key), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
                                     onFocused = { focusedKey = spec.key },
                                     popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
                             }
@@ -358,7 +360,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
             game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
             currentLabel = currentLabel, profileLabel = profileLabel,
             detail = detail, tabCustom = tabCustom,
-            showImpactLegend = focused != null && impact(focused.key, values) != null,
+            showImpactLegend = focused != null && impact(focused.key, values) != null, gpuFit = gpuFit,
         )
     }
 }
@@ -520,6 +522,7 @@ internal fun GameSettingsPanel(
     modifier: Modifier, game: String, focused: SettingSpec?, isCustom: Boolean, touch: Boolean,
     currentLabel: String?, profileLabel: String?, detail: String?, tabCustom: List<Int>,
     showImpactLegend: Boolean = false,
+    gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
@@ -528,6 +531,7 @@ internal fun GameSettingsPanel(
         SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, tabCustom))
     }
     val help: @Composable () -> Unit = {
+        gpuFit?.let { GpuFitHelp(it) }
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
     }

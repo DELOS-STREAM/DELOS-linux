@@ -378,7 +378,8 @@ internal fun StreamMenuRoot(
         helpLineText(res.getString(host.systemKeyboard.help))
     } else helpLineText(
         streamMenuHelp(res, key, upscalerStatus, host.upscalerMode, host.mouseMode, (host.bitrateResult as? BitrateResult.Failed)?.reason?.text(res)) +
-            (StreamMenuHelp.rumblePreset(key)?.let { host.rumbleProblemText(res, it) }?.let { "\n" + res.getString(R.string.stream_menu_rumble_problem, it) }.orEmpty())
+            (StreamMenuHelp.rumblePreset(key)?.let { host.rumbleProblemText(res, it) }?.let { "\n" + res.getString(R.string.stream_menu_rumble_problem, it) }.orEmpty()) +
+            (gpuFitNote(res, key, host)?.let { "\n\n${it.text}" }.orEmpty())
     )
     val barHelpKey = circleHelpKey(barHelpItem, supersamplingMode, ps)
 
@@ -797,10 +798,12 @@ private fun PageRows(
         }
         MenuPage.UPSCALER -> {
             val available = host.upscalerAvailable
+            // A DELOS Pearl that does not fit this device's GPU is not turned on here either (Settings greys it out); on, it can go off
+            val pearlBlocked = host.upscalerMode == UpscalerMode.PEARL.index() && host.gpuVerdict?.pearlFits == false && !host.upscalerRequested
             KeyedRow(Symbols.UPSCALER, R.string.stream_menu_row_enabled, MenuKey.ENABLED, RowValue.Toggle(host.upscalerRequested) {
                 host.setUpscalingEnabled(it)
                 changesTick()
-            }, Modifier.focusRequester(first), enabled = available && !upscalerStatus.isChanging,
+            }, Modifier.focusRequester(first), enabled = available && !upscalerStatus.isChanging && !pearlBlocked,
                 help = if (supersamplingMode) MenuKey.SUPERSAMPLING_ON else MenuKey.UPSCALING)
             if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) {
                 val level = supersamplingLevel.coerceIn(1, 2)
@@ -839,10 +842,12 @@ private fun PageRows(
         MenuPage.FRAME_GEN -> {
             val available = host.frameGenAvailable
             val multiplier = host.frameGenMultiplier
+            // DELOS Tide without room or that does not fit this device's GPU is not turned on here either (Settings greys it out)
+            val tideBlocked = host.gpuVerdict?.tideFits == false && multiplier <= 1
             KeyedRow(Symbols.FRAME_GENERATION, R.string.stream_menu_row_enabled, MenuKey.FRAME_GEN_ON, RowValue.Toggle(multiplier > 1) {
                 host.setFrameGenMultiplier(if (it) host.frameGenChoice else 1)
                 changesTick()
-            }, Modifier.focusRequester(first), enabled = available)
+            }, Modifier.focusRequester(first), enabled = available && !tideBlocked)
             // 2×, 3×, 4×: the labels of the setting's choices
             val choices = listOf(R.string.frame_generation_2x, R.string.frame_generation_3x, R.string.frame_generation_4x).map { res.getString(it) }
             val choice = (if (multiplier > 1) multiplier else host.frameGenChoice).coerceIn(2, 4)

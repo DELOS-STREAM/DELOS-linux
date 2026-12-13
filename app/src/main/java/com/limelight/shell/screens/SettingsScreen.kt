@@ -240,8 +240,9 @@ fun SettingsScreen(
             res.getString(R.string.settings_screen_hdr_firmware) else spec.description
         SettingsItem(spec.key, spec.tab, spec.section, spec.icon, spec.label,
             description, row, stream.enabled(spec, capabilities, gpu),
-            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget, gpu),
-            searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values))
+            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget),
+            searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values),
+            gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
     }
     val withLink = withLinkRows(classic, guidance, pc, values, profiles.catalog.all.firstOrNull { it.key == "seekbar_bitrate_kbps" }) { spec, kbps -> stream.write(spec, kbps) }
     val all = (nativeSettings(appearance, update, startup, updateStartup, pcs, profiles.settings()) + withLink)
@@ -396,7 +397,7 @@ private fun SettingsItemRow(item: SettingsItem, modifier: Modifier = Modifier, h
     SettingRow(item.icon, item.label, item.value, modifier,
         description = hint, enabled = item.enabled, onFocused = focused, impact = item.impact,
         beta = com.limelight.shell.settings.isBetaSetting(item.key),
-        subtitle = com.limelight.shell.settings.settingSubtitle(textResources(), item.key))
+        subtitle = com.limelight.shell.settings.settingSubtitle(textResources(), item.key), status = item.gpuFit?.takeIf { com.limelight.shell.settings.SettingsHelp.showsGpuFitDot(item.key) }?.state?.tone())
 }
 
 /**
@@ -555,6 +556,7 @@ private fun DescriptionPanel(
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
     val body: @Composable ColumnScope.() -> Unit = {
+        focused?.gpuFit?.let { GpuFitHelp(it) }
         BasicText(focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
@@ -623,7 +625,7 @@ private fun settingsHelp(tab: SettingsTab, focused: SettingsItem?, appearance: A
     val hero = LocalShell.current.hero
     val rowValue = focused?.value
     val title = focused?.label ?: tab.label(res)
-    val body = focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res)
+    val body = listOfNotNull(focused?.gpuFit?.text, focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res)).joinToString("\n\n")
     return CompanionHelp(
         identity = focused?.key ?: "tab:${tab.name}",
         icon = focused?.icon ?: tab.icon,

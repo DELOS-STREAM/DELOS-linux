@@ -212,6 +212,11 @@
     <string name="help_note_gpu_pearl">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s nicht. Wähle eine niedrigere Auflösung oder weniger Supersampling, oder „Nur schärfen“.</string>
     <string name="help_note_gpu_tide">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s nicht. Wähle eine niedrigere Auflösung oder Bildrate, oder schalte DELOS Pearl aus.</string>
     <string name="help_note_tide_no_room">Bei %1$d fps auf einem %2$d-Hz-Bildschirm ist kein Platz für zusätzliche Bilder. DELOS Tide braucht einen Bildschirm, der mindestens doppelt so schnell ist wie das Spiel, etwa 60 fps auf 120 Hz.</string>
+    <string name="help_note_gpu_pearl_fits">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s.</string>
+    <string name="help_note_gpu_tide_fits">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s.</string>
+    <string name="settings_gpu_fit_tested">Auf diesem Gerät getestet</string>
+    <string name="help_note_gpu_testing">Es wird getestet, ob der Grafikchip dieses Geräts %1$s schafft…</string>
+    <string name="settings_gpu_fit_testing">Grafikchip wird getestet…</string>
 
     <!-- Stream menu help: stream_help_<slug of the item key>. The keys are the English item names the menu uses as identifiers. -->
     <string name="stream_help_resume">Schließt das Menü und setzt den Stream fort.</string>

@@ -1,5 +1,6 @@
 package com.limelight.shell.ps
 
+import com.limelight.shell.screens.tone
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.LocalActivity
 import androidx.annotation.StringRes
@@ -63,6 +64,8 @@ private class PsRow(
     val value: RowValue,
     val enabled: Boolean = true,
     val impact: SettingImpact? = null,
+    /** DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge). */
+    val gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
 )
 
 /**
@@ -177,7 +180,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
                             key(row.key) {
                                 SettingRow(row.icon, row.label, row.value, Modifier.focusedListRow(navigation, row.key),
                                     enabled = row.enabled, impact = row.impact, beta = isBetaSetting(row.key),
-                                    subtitle = settingSubtitle(res, row.key), onFocused = { focusedKey = row.key })
+                                    subtitle = settingSubtitle(res, row.key), status = row.gpuFit?.takeIf { SettingsHelp.showsGpuFitDot(row.key) }?.state?.tone(), onFocused = { focusedKey = row.key })
                             }
                         }
                     }
@@ -261,8 +264,9 @@ private fun psRows(
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
-                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget, gpu), value,
-                enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values))
+                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget), value,
+                enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values),
+                gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
             if (bitrate) listOf(autoBitrateRow(res, auto, prefs), row, unlockBitrateRow(res, unlocked, !auto, prefs),
                 meteredBitrateRow(res, spec, values, prefs), meteredAutoBitrateRow(res, values, prefs)) else listOf(row)
@@ -470,6 +474,7 @@ private fun PsSettingsPanel(tab: PsSettingsTab, focused: PsRow?, modifier: Modif
     val title = focused?.label ?: res.getString(tab.label)
     val detail = focused?.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ps_settings_note)
     val body: @Composable ColumnScope.() -> Unit = {
+        focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
         BasicText(detail, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (compact) 21 else 22).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
@@ -532,9 +537,8 @@ internal object PsSettingsLogic {
      * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
-                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE,
-                gpu: com.limelight.shell.settings.GpuVerdict? = null): String {
-        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget, gpu)
+                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE): String {
+        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget)
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }
         val own = selected?.let { com.limelight.shell.settings.lookup(res, "ps_help_${spec.key}_${com.limelight.shell.settings.slug(it.value)}") }

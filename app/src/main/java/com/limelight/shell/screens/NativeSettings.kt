@@ -53,6 +53,10 @@ import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.shell.ui.textResources
 import com.limelight.update.Updates
+import com.limelight.shell.ui.px
+import com.limelight.shell.ui.tpx
+import androidx.compose.ui.unit.em
+import com.limelight.shell.ui.color
 
 internal data class SettingsItem(
     val key: String,
@@ -68,6 +72,8 @@ internal data class SettingsItem(
     val impact: SettingImpact? = null,
     /** Hangs under the row before it, joined by a connector: another way to do the same thing (Scan QR code under the key). */
     val attached: Boolean = false,
+    /** DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge). */
+    val gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
 )
 
 /** The device's frame budget results ([com.limelight.shell.settings.FrameBudgetStore]) for the Settings screens' notes. */
@@ -94,23 +100,70 @@ internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.setting
     val size = stream.size(display)
     val key = size.key()
     var cost by remember(key) { mutableStateOf(store.cost(size)) }
+    // True until this size's benchmark finished (or could not run): the rows show that the graphics chip is being tested
+    var testing by remember(key) { mutableStateOf(cost == null) }
     androidx.compose.runtime.LaunchedEffect(key) {
         if (cost != null) return@LaunchedEffect
         kotlinx.coroutines.delay(GPU_BENCHMARK_SETTLE_MS)
-        cost = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            gpuBenchmarkLock.lock()
-            try {
-                store.cost(size) ?: platformGpuBenchmark(context, size)?.also { store.record(size, it) }
-            } finally {
-                gpuBenchmarkLock.unlock()
-            }
-        }
+        cost = measureGpuFit(context, store, size)
+        testing = false
     }
-    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.base(stream.hdr))
+    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.base(stream.hdr)).copy(testing = testing && cost == null)
 }
 
 /** How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen. */
 private const val GPU_BENCHMARK_SETTLE_MS = 600L
+
+/** [size]'s cost from [store], or measured now off the main thread (one benchmark at a time) and kept; null when it cannot run. */
+private suspend fun measureGpuFit(context: com.limelight.shell.platform.Context, store: com.limelight.shell.settings.GpuFitStore,
+                                  size: com.limelight.binding.video.GpuFit.Size): com.limelight.binding.video.GpuFit.Cost? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        gpuBenchmarkLock.lock()
+        try {
+            store.cost(size) ?: platformGpuBenchmark(context, size)?.also { store.record(size, it) }
+        } finally {
+            gpuBenchmarkLock.unlock()
+        }
+    }
+
+/**
+ * At start, in the background (owner, 2026-12-13): the sizes of the current profile's stream settings and both consoles' settings are
+ * measured, so Settings shows DELOS Pearl's and DELOS Tide's result at once. Settings without a resolution are left to Settings.
+ */
+internal suspend fun prewarmGpuFit(context: com.limelight.shell.platform.Context) {
+    val store = com.limelight.shell.settings.GpuFitStore(context)
+    val display = platformGpuDisplay(context)?.also { store.recordDisplay(it) } ?: return
+    val sources = listOf(com.limelight.shell.data.ProfileStore.currentSettings(context),
+        context.getSharedPreferences(com.limelight.ps.PsPrefs.FILE, com.limelight.shell.platform.Context.MODE_PRIVATE),
+        context.getSharedPreferences(com.limelight.ps.PsPrefs.FILE_PS4, com.limelight.shell.platform.Context.MODE_PRIVATE))
+    for (prefs in sources) {
+        val stream = com.limelight.shell.settings.GpuStream.of(prefs.all) ?: continue
+        measureGpuFit(context, store, stream.size(display))
+    }
+}
+
+/**
+ * The background benchmark's result at the top of a help box (owner, 2026-12-13): a pill that says the device was tested (or is being
+ * tested, its dot pulsing), its dot green, red or yellow ([com.limelight.shell.ui.StatusPill]), then the result in the same state
+ * colour; the row's own help follows.
+ */
+@Composable
+internal fun GpuFitHelp(note: com.limelight.shell.settings.GpuFitNote) {
+    val tone = note.state.tone()
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.px)) {
+        com.limelight.shell.ui.StatusPill(tone, com.limelight.shell.platform.stringResource(
+            if (note.state == com.limelight.shell.settings.GpuFitState.TESTING) R.string.settings_gpu_fit_testing else R.string.settings_gpu_fit_tested))
+        androidx.compose.foundation.text.BasicText(note.text, style = androidx.compose.ui.text.TextStyle(
+            color = tone.color(), fontFamily = com.limelight.shell.ui.Figtree, fontSize = 20.tpx, lineHeight = 1.4.em))
+    }
+}
+
+/** The row dot's and help pill's state of a benchmark result. */
+internal fun com.limelight.shell.settings.GpuFitState.tone(): com.limelight.shell.ui.StatusTone = when (this) {
+    com.limelight.shell.settings.GpuFitState.FITS -> com.limelight.shell.ui.StatusTone.OK
+    com.limelight.shell.settings.GpuFitState.TOO_SLOW -> com.limelight.shell.ui.StatusTone.BAD
+    com.limelight.shell.settings.GpuFitState.TESTING -> com.limelight.shell.ui.StatusTone.BUSY
+}
 
 /** The choice names and the alias words (English and localized, see [SearchAliases]) a setting can be found by, besides its own texts. */
 internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =

@@ -890,6 +890,19 @@ internal fun streamMenuHelp(
     else -> StreamMenuHelp.description(res, key)
 }
 
+/**
+ * The background benchmark's result for the help of DELOS Pearl's switch (in its Pearl mode) and DELOS Tide's switch, in Settings'
+ * words ([SettingsHelp.gpuFit] with the menu's [StreamMenuHost.gpuVerdict]); null for other rows or without a verdict.
+ */
+internal fun gpuFitNote(res: ShellText, key: String, host: StreamMenuHost): com.limelight.shell.settings.GpuFitNote? {
+    val setting = when (key) {
+        MenuKey.UPSCALING, MenuKey.SUPERSAMPLING_ON, MenuKey.NEURAL_MODEL -> "checkbox_sgsr"
+        MenuKey.FRAME_GEN_ON -> "list_frame_generation"
+        else -> return null
+    }
+    return SettingsHelp.gpuFit(res, setting, mapOf("list_sgsr_quality" to UpscalerMode.fromIndex(host.upscalerMode).value()), host.gpuVerdict)
+}
+
 /** The Bitrate page's recommendation row (PyroWave): its focus key and help key; its label is the changing recommendation line. */
 internal const val RECOMMENDED_ROW = "Recommended bitrate"
 

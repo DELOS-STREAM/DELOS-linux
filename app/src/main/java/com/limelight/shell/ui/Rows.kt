@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -177,6 +178,11 @@ fun SettingRow(
     beta: Boolean = false,
     /** A second line under the name, in the description's style: what a product name stands for ("DELOS Tide" → "Frame Generation"). */
     subtitle: String? = null,
+    /**
+     * A checked state of this device (the GPU benchmark's verdict for DELOS Pearl and DELOS Tide): its [ToneDot] before the value,
+     * pulsing while it is being checked; null draws none. It keeps its colour on a greyed-out row.
+     */
+    status: StatusTone? = null,
     /**
      * A custom game setting's reset: its choice popup ends with "Reset to profile value"; a custom slider's Options opens [contextMenu] instead of
      * its popup (the menu has both).
@@ -312,18 +318,19 @@ fun SettingRow(
                 }
             )
         }
+        // A row that cannot be changed: faded AND without colour (owner, 2026-12-13), except its status dot, which says why
+        val greyed = if (enabled) Modifier else Modifier.alpha(.45f).desaturated()
         Row(
             Modifier.fillMaxWidth()
                 .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
-                .padding(horizontal = 26.cpx, vertical = 14.cpx)
-                .alpha(if (enabled) 1f else .45f),
+                .padding(horizontal = 26.cpx, vertical = 14.cpx),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.cpx),
         ) {
-            Box(Modifier.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
+            Box(greyed.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
                 RowIcon(icon, focused, calm)
             }
-            Column(Modifier.weight(1f)) {
+            Column(greyed.weight(1f)) {
                 // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
                 if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
                 MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
@@ -350,9 +357,10 @@ fun SettingRow(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
+                if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box {
+                Box(greyed) {
                     RowValueView(value, focused, choice, calm, onPart = { dir ->
                         partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) }
                     })
@@ -368,6 +376,18 @@ fun SettingRow(
                 }
             }
         }
+    }
+}
+
+/** Draws the content without any colour (saturation 0), in a layer of its own: a greyed-out row ([SettingRow]). */
+internal fun Modifier.desaturated(): Modifier = drawWithContent {
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) })
+    }
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
+        drawContent()
+        canvas.restore()
     }
 }
 

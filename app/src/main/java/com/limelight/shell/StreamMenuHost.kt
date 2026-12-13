@@ -151,6 +151,11 @@ internal interface StreamMenuHost {
     fun setFrameGenMultiplier(multiplier: Int) {}
     /** The multiplier the switch turns on next, without turning frame generation on. */
     fun setFrameGenChoice(multiplier: Int) {}
+    /**
+     * This device's GPU verdict for the stream as the menu would now run it ([com.limelight.shell.settings.GpuFitStore], the same one
+     * Settings greys DELOS Pearl and DELOS Tide out by): the menu does not turn on what does not fit. Null: nothing measured, or PyroWave.
+     */
+    val gpuVerdict: com.limelight.shell.settings.GpuVerdict? get() = null
 
     // More
     fun sendClipboard()

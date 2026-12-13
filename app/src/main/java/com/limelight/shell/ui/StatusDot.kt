@@ -1,5 +1,11 @@
 package com.limelight.shell.ui
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +34,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 
 /**
- * The dot of an on / off state (the internet play indicator; the side menu's PC dot draws the same glow): on, [OnlineGreen] with its
- * soft glow; off, the muted text colour sunk into the background with a shadow under it and no glow. A change crossfades in
- * [Motion.FADE]. A TV ([TvLook]) draws neither the glow's gradient nor the soft shadow: a sharp halo and a sharp offset instead.
+ * The dot of an on / off state (the internet play indicator; the side menu's PC dot draws the same glow): on, [color] ([OnlineGreen]
+ * unless a state colour of [StatusColors] says otherwise) with its soft glow; off, the muted text colour sunk into the background
+ * with a shadow under it and no glow. A change crossfades in [Motion.FADE]. A TV ([TvLook]) draws neither the glow's gradient nor
+ * the soft shadow: a sharp halo and a sharp offset instead.
  */
 @Composable
-fun StatusDot(on: Boolean, modifier: Modifier = Modifier, diameter: Float = STATUS_DOT) {
+fun StatusDot(on: Boolean, modifier: Modifier = Modifier, diameter: Float = STATUS_DOT, color: Color = OnlineGreen) {
     val colors = LocalDelosColors.current
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "statusDot")
     val tv = TvLook.on
@@ -50,10 +57,10 @@ fun StatusDot(on: Boolean, modifier: Modifier = Modifier, diameter: Float = STAT
                     1f to Color.Transparent, center = center + drop, radius = r * 1.6f), r * 1.6f, center + drop)
             }
             if (lit > 0f) {
-                if (tv) drawCircle(OnlineGreen.copy(alpha = .25f * lit), r * 1.5f)
-                else dotGlow(OnlineGreen.copy(alpha = lit), r, r * 5f / 6f)
+                if (tv) drawCircle(color.copy(alpha = .25f * lit), r * 1.5f)
+                else dotGlow(color.copy(alpha = lit), r, r * 5f / 6f)
             }
-            drawCircle(lerp(dim, OnlineGreen, lit), r)
+            drawCircle(lerp(dim, color, lit), r)
             // Off, the dot is sunk: a faint light on its upper edge
             if (shade > 0f) drawCircle(Color.White.copy(alpha = .1f * shade), r * .7f, center - Offset(0f, r * .25f))
         },
@@ -93,4 +100,47 @@ fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = M
         BasicText(text, Modifier.widthIn(max = (stage.stageWidth - 2f * Compact.SIDE - 26f).px),
             style = TextStyle(fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
     }
+}
+
+/** The state a check shows: fine, a problem, or still being checked ([StatusColors] ok / bad / warn). */
+enum class StatusTone { OK, BAD, BUSY }
+
+/**
+ * A lit [StatusDot] in [tone]'s state colour; while [StatusTone.BUSY] it pulses (a loader that something is being checked), steady
+ * with reduced motion.
+ */
+@Composable
+fun ToneDot(tone: StatusTone, modifier: Modifier = Modifier) {
+    val pulse = if (tone == StatusTone.BUSY && !LocalReducedMotion.current) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "toneDot").animateFloat(.3f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "toneDotPulse").value
+    } else 1f
+    StatusDot(true, modifier.graphicsLayer { alpha = pulse }, color = tone.color())
+}
+
+/**
+ * A result in a help box as a pill: the [ToneDot] of [tone] and [label] (what was checked, e.g. the background GPU benchmark, or that
+ * it is being checked). Display only, read as one text.
+ */
+@Composable
+fun StatusPill(tone: StatusTone, label: String, modifier: Modifier = Modifier) {
+    val colors = LocalDelosColors.current
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = label }
+            .clip(shape).glass(colors.surface2).border(1.px, colors.line, shape)
+            .padding(horizontal = 16.px, vertical = 8.px),
+        horizontalArrangement = Arrangement.spacedBy(10.px), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToneDot(tone)
+        BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 17.tpx))
+    }
+}
+
+/** [tone]'s text colour (a result sentence beside its [ToneDot]). */
+fun StatusTone.color(): Color = when (this) {
+    StatusTone.OK -> StatusColors.ok
+    StatusTone.BAD -> StatusColors.bad
+    StatusTone.BUSY -> StatusColors.warn
 }

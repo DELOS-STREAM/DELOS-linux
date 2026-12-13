@@ -42,19 +42,28 @@ data class GpuStream(
 
 /**
  * Whether DELOS Pearl and DELOS Tide fit this stream on this device ([GpuFit]). [pearlFits] and [tideFits] are true while nothing was
- * measured for these sizes yet: only a measurement greys an option out.
+ * measured for these sizes yet ([measured] false): only a measurement greys an option out.
  */
-data class GpuVerdict(val pearlFits: Boolean, val tideRoom: Boolean, val tideFits: Boolean, val fps: Int, val refreshHz: Int, val lines: Int) {
+data class GpuVerdict(val pearlFits: Boolean, val tideRoom: Boolean, val tideFits: Boolean, val fps: Int, val refreshHz: Int, val lines: Int,
+                      val measured: Boolean = true,
+                      /** Not measured yet and the benchmark for these sizes is running or waiting its turn. */
+                      val testing: Boolean = false) {
     companion object {
         /** The verdict of [stream] on [display] with the benchmark's [cost] (null: not measured yet) and the measured [baseMs]. */
         fun of(stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, baseMs: Float): GpuVerdict {
             val room = GpuFit.tideRoom(stream.fps, display.refreshHz)
             val pearl = cost == null || GpuFit.pearlFits(cost, baseMs, stream.fps)
             val tide = cost == null || GpuFit.tideFits(cost, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, stream.pearl && pearl)
-            return GpuVerdict(pearl, room, room && tide, stream.fps.roundToInt(), display.refreshHz.roundToInt(), stream.height)
+            return GpuVerdict(pearl, room, room && tide, stream.fps.roundToInt(), display.refreshHz.roundToInt(), stream.height, cost != null)
         }
     }
 }
+
+/** The benchmark's result for a row: it fits, it does not, or the benchmark is still running. */
+enum class GpuFitState { FITS, TOO_SLOW, TESTING }
+
+/** The benchmark's result as a row and its help show it ([SettingsHelp.gpuFit]): its [state] and the sentence that says so. */
+data class GpuFitNote(val state: GpuFitState, val text: String)
 
 /** What Settings knows about this device's GPU for the settings [values] (null: nothing to decide yet). */
 fun interface GpuFitHistory {

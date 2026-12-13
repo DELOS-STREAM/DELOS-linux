@@ -38,11 +38,11 @@ object SettingsHelp {
     /**
      * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
      * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice. The upscaler,
-     * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]),
-     * and DELOS Pearl's and DELOS Tide's rows the reason [gpu] greys them out ([gpuNote]).
+     * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]).
+     * DELOS Pearl's and DELOS Tide's benchmark result is not part of it: the help shows it as its own badge ([gpuFit]).
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices,
-                budget: FrameBudgetHistory = FrameBudgetHistory.NONE, gpu: GpuVerdict? = null): String {
+                budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
         val value = values[spec.key] ?: spec.default
         val selected = choices.firstOrNull { it.value == value }
             ?: spec.choices.firstOrNull { it.value == value }?.let { it.copy(label = spec.storedLabel(value)) }
@@ -52,7 +52,6 @@ object SettingsHelp {
             head.takeIf { it.isNotBlank() },
             res.getString(R.string.help_note_unavailable).takeIf { selected != null && selected !in choices },
             context(res, spec.key, values).takeIf { it.isNotBlank() },
-            gpuNote(res, spec.key, values, gpu),
             frameBudgetNote(spec.key, values, budget)?.let {
                 res.getString(if (it == FrameBudgetMiss.SUPERSAMPLED) R.string.help_note_frame_budget_supersampling else R.string.help_note_frame_budget)
             },
@@ -60,20 +59,35 @@ object SettingsHelp {
     }
 
     /**
-     * Why DELOS Pearl's or DELOS Tide's row is greyed out for [values] ([StreamSettingsStore.enabled] with the same [gpu]): this
-     * device's GPU cannot keep up at the stream's resolution, or Tide has no refresh to fill at this frame rate; null otherwise.
+     * The background benchmark's result for DELOS Pearl's rows (in its Pearl mode) and DELOS Tide's row with [values] ([gpu], the same
+     * verdict [StreamSettingsStore.enabled] greys them out by): whether it fits and the sentence that says so, or why not (no room for
+     * Tide's frames at this frame rate, or the GPU cannot keep up). Null for other rows, PyroWave and sizes not measured yet.
      */
-    fun gpuNote(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): String? {
+    fun gpuFit(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): GpuFitNote? {
         if (gpu == null || values["video_format"] == "pyrowave") return null
         val pearlMode = UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+        val size = "${gpu.lines}p"
+        val testing = GpuFitNote(GpuFitState.TESTING, res.getString(R.string.help_note_gpu_testing, size))
         return when {
-            key in setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net") && pearlMode && !gpu.pearlFits ->
-                res.getString(R.string.help_note_gpu_pearl, "${gpu.lines}p")
-            key == "list_frame_generation" && !gpu.tideRoom -> res.getString(R.string.help_note_tide_no_room, gpu.fps, gpu.refreshHz)
-            key == "list_frame_generation" && !gpu.tideFits -> res.getString(R.string.help_note_gpu_tide, "${gpu.lines}p")
-            else -> null
+            key in PEARL_ROWS && pearlMode -> when {
+                gpu.measured -> if (gpu.pearlFits) GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_pearl_fits, size))
+                    else GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_pearl, size))
+                gpu.testing -> testing
+                else -> null
+            }
+            key != TIDE_ROW -> null
+            !gpu.tideRoom -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_tide_no_room, gpu.fps, gpu.refreshHz))
+            !gpu.measured -> testing.takeIf { gpu.testing }
+            gpu.tideFits -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_tide_fits, size))
+            else -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_tide, size))
         }
     }
+
+    private val PEARL_ROWS = setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net")
+    private const val TIDE_ROW = "list_frame_generation"
+
+    /** The rows that show the benchmark's dot: DELOS Pearl's switch and DELOS Tide's row (their other rows only say it in the help). */
+    fun showsGpuFitDot(key: String): Boolean = key == "checkbox_sgsr" || key == TIDE_ROW
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */
     fun choice(res: ShellText, key: String, value: String): String = lookup(res, "help_${key}_${slug(value)}") ?: when (key) {

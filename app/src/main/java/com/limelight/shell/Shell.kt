@@ -353,6 +353,13 @@ fun Shell(
         val found = withContext(Dispatchers.IO) { ProblemMonitor.detectAtStart(appContext) }
         if (found != null && shell.problem == null) shell.problem = found
     }
+    // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13), so Settings
+    // shows their result at once. A TV offers neither, so it measures nothing.
+    LaunchedEffect(Unit) {
+        if (com.limelight.shell.ui.isTvDevice(appContext)) return@LaunchedEffect
+        delay(GPU_PREWARM_DELAY_MS)
+        com.limelight.shell.screens.prewarmGpuFit(appContext)
+    }
     // A failed stream the user got past ("Try again" streamed) is not offered when the shell shows again
     val offerShown = shell.offerShown
     LaunchedEffect(offerShown) {
@@ -1312,3 +1319,6 @@ private const val HAND_OVER_DELAY_MS = 200L
  */
 internal fun showsHiddenRow(screen: Screen, library: Library, showHidden: Boolean): Boolean =
     screen.main && library is Library.Ready && (library.hiddenCount > 0 || showHidden)
+
+/** How long after start the background GPU benchmark waits, so it never competes with the start's own animation. */
+private const val GPU_PREWARM_DELAY_MS = 4000L
