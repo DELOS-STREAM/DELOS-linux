@@ -15,7 +15,7 @@ import android.util.Log
  * channels 3–4, silence on 1–2.
  * [open] returns null when no DualSense audio output with four channels is there.
  */
-class DualSenseHaptics private constructor(private val track: AudioTrack) {
+class DualSenseHaptics private constructor(private val track: AudioTrack) : VoiceCoilOutput {
     private val samples = DualSenseSamples()
     private var units = 0
     private var firstUnitNs = 0L
@@ -42,8 +42,7 @@ class DualSenseHaptics private constructor(private val track: AudioTrack) {
         track.write(out, 0, frames * 4, AudioTrack.WRITE_NON_BLOCKING)
     }
 
-    /** Four-channel 48 kHz rumble synthesis, already interleaved with silent speaker channels. */
-    fun playSynthesized(pcm: ShortArray) {
+    override fun playSynthesized(pcm: ShortArray) {
         track.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING)
     }
 

@@ -191,8 +191,8 @@ carry no controller index; multiple-controller support is outside this specifica
     MAC checked in place; frames copied once; a table-driven Reed-Solomon decode. Motion-only state at most every 4 ms, the
     button history resent every 200 ms. The 10 s video log counts units that arrived after their short frame (whether a
     reorder window would pay off).
-24. Faster start: the start screen searches for the paired consoles; a tap within a minute skips the search. A second
-    reconnect in a row steps the session down to 720p.
+24. Faster start: the start screen searches for the paired consoles; a tap within a minute skips the search. A reconnect
+    keeps the player's resolution (`PsConnection.reconnect`); after three reconnects in a row without a packet the stream ends.
 25. Tide generates extra pictures in PlayStation streams through the shared MediaCodec/DELOS output path, for SDR and HDR.
     It has the same driver requirements and 2×/3×/4× choices as [FRAME_GENERATION.md](FRAME_GENERATION.md).
 26. Upscaler, sharpness, supersampling, gyro smoothing and frame generation changed in the stream menu are saved to
